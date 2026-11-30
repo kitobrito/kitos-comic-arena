@@ -293,13 +293,52 @@ if (ShinobiProfile.account?.ranked) {
   });
 }
 
+const shop = document.querySelector('#character-shop');
+const shopSearch = document.querySelector('#shop-search');
+const shopButton = document.querySelector('#unlock-characters');
+const shopStatus = document.querySelector('#shop-status');
+shopButton.hidden = !ShinobiProfile.account?.offers;
+shopButton.addEventListener('click', () => {
+  shopStatus.textContent = '';
+  shopSearch.value = '';
+  renderCharacterShop();
+  shop.showModal();
+  shopSearch.focus();
+});
+shopSearch.addEventListener('input', renderCharacterShop);
+
+function renderCharacterShop() {
+  const account = ShinobiProfile.account;
+  const query = shopSearch.value.trim().toLowerCase();
+  document.querySelector('#shop-points').textContent = `${account.points.toLocaleString()} points · ${account.rank}`;
+  const entries = roster.filter(fighter => account.offers[fighter.id] &&
+    !ShinobiMissions.unlocked(fighter.id) && fighter.name.toLowerCase().includes(query));
+  entries.sort((a, b) => account.offers[a.id].wins - account.offers[b.id].wins || a.name.localeCompare(b.name));
+  document.querySelector('#shop-list').replaceChildren(...(entries.length ? entries.map(fighter => {
+    const offer = account.offers[fighter.id];
+    const item = element('li');
+    const face = portrait(fighter);
+    if (face) item.append(face);
+    const info = element('div');
+    info.append(element('strong', fighter.name), element('p', `Required rank: ${offer.rank}`));
+    const buy = element('button', `Buy for ${account.characterCost} points`);
+    buy.type = 'button';
+    buy.setAttribute('aria-label', `Buy ${fighter.name} for ${account.characterCost} points`);
+    buy.disabled = purchasePending || account.points < account.characterCost || account.ranked.wins < offer.wins;
+    buy.addEventListener('click', () => purchaseCharacter(fighter));
+    item.append(info, buy);
+    return item;
+  }) : [element('li', query ? 'No matching locked characters.' : 'All characters available for purchase are unlocked.')]));
+}
+
 let purchasePending = false;
 async function purchaseCharacter(fighter) {
   if (purchasePending) return;
   purchasePending = true;
   resetRank.disabled = true;
   renderProfile();
-  const status = document.querySelector('#profile-save-status');
+  const status = shop.open ? shopStatus : document.querySelector('#profile-save-status');
+  if (shop.open) renderCharacterShop();
   status.textContent = '';
   try {
     await ShinobiProfile.flush().catch(() => {});
@@ -318,6 +357,7 @@ async function purchaseCharacter(fighter) {
     purchasePending = false;
     resetRank.disabled = false;
     renderProfile();
+    if (shop.open) renderCharacterShop();
   }
 }
 
@@ -454,10 +494,12 @@ const missionSearch = document.querySelector('#mission-search');
 
 function renderMissions() {
   const query = missionSearch.value.trim().toLowerCase();
-  const matches = ShinobiMissions.missions.filter(mission =>
+  const visibleMissions = ShinobiMissions.missions.filter(mission =>
+    mission.borderReward || mission.unlocks.some(id => byId.has(id)));
+  const matches = visibleMissions.filter(mission =>
     [mission.name, mission.category, ...mission.unlocks.map(id => byId.get(id)?.name), ...mission.objectives]
       .join(' ').toLowerCase().includes(query));
-  document.querySelector('#mission-count').textContent = `${matches.length} of ${ShinobiMissions.missions.length} missions`;
+  document.querySelector('#mission-count').textContent = `${matches.length} of ${visibleMissions.length} missions`;
   function missionEntry(mission) {
     const entry = element('details');
     const rewards = mission.unlocks.map(id => byId.get(id)).filter(Boolean);
@@ -475,6 +517,8 @@ function renderMissions() {
     const title = element('span', '', 'mission-title');
     title.append(element('strong', mission.name));
     if (rewards.length) title.append(element('span', `Unlocks ${rewards.map(fighter => fighter.name).join(', ')}`, 'mission-reward-label'));
+    const rank = ShinobiProfile.account?.missionRanks?.[mission.id];
+    if (rank) title.append(element('span', `Required rank: ${rank}`, 'mission-reward-label'));
     overview.append(banner, title);
     for (const fighter of rewards) {
       const face = portrait(fighter);

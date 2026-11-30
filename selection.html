@@ -28,12 +28,37 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     <link rel="preload" href="assets/fonts/caveat-brush.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="assets/fonts/roboto-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="styles/arena-select.css?v=arena-select-v4">
+    <style>
+        .selection-shinobi-link {
+            position: fixed;
+            right: max(12px, env(safe-area-inset-right));
+            bottom: max(12px, env(safe-area-inset-bottom));
+            z-index: 45;
+            display: inline-flex;
+            align-items: center;
+            min-height: 44px;
+            padding: 6px 14px;
+            border: 2px solid #361800;
+            border-radius: 6px;
+            background: #ffd43b;
+            color: #221200;
+            font: 800 14px/1.25 system-ui, sans-serif;
+            text-decoration: none;
+        }
+        .selection-shinobi-link:hover, .selection-shinobi-link:focus-visible {
+            background: #ffac33;
+            color: #221200;
+            text-decoration: underline;
+        }
+        .app-loading-selection .selection-shinobi-link { visibility: hidden; }
+    </style>
 </head>
 <body class="app-loading app-loading-selection">
 <!-- Google Tag Manager (noscript) -->
 <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-K64P68MT"
 height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <!-- End Google Tag Manager (noscript) -->
+<a class="selection-shinobi-link" href="/shinobi/">Play Shinobi Arena</a>
 <div class="background">
     <button type="button" class="classic-new-ui-button" title="Switch to the new selection interface">New UI</button>
     <button type="button" id="ingame-news-toggle" class="ingame-news-toggle" aria-expanded="false" aria-controls="ingame-news-backdrop" title="Patch notes and announcements">News</button>

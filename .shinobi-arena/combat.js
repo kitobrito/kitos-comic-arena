@@ -27,7 +27,7 @@ globalThis.ShinobiCombat = (() => {
     }
     const game = {
       turn: 0, winner: null, random, log: [], ticks: [], recurring: [],
-      startingTeams: teams.map(team => team.slice()), missionActions: [], battleCasts: [],
+      startingTeams: teams.map(team => team.slice()), missionActions: [], battleCasts: [], chakraLosses: [], lastChakraGain: [],
       teams: teams.map((team, side) => team.map((id, slot) => createFighter(id, side, slot))),
       chakra: teams.map(() => Object.fromEntries(chakraTypes.map(type => [type, 0]))),
     };
@@ -88,6 +88,7 @@ globalThis.ShinobiCombat = (() => {
 
   function gather(game) {
     const side = active(game);
+    const before = { ...game.chakra[side] };
     for (const unit of living(game, side)) {
       gainChakra(game, side);
       extra[unit.fighter.id]?.startTurn?.(game, unit);
@@ -95,6 +96,8 @@ globalThis.ShinobiCombat = (() => {
       if (effect(game, unit, 'kunaiIncome')) gainChakra(game, side);
       if (unit.reincarnated) gainChakra(game, side);
     }
+    game.lastChakraGain = chakraTypes.flatMap(type =>
+      Array(Math.max(0, game.chakra[side][type] - before[type])).fill(type));
   }
 
   function heal(game, unit, value) {
@@ -397,6 +400,9 @@ globalThis.ShinobiCombat = (() => {
     const type = available[Math.floor(game.random() * available.length)];
     supply[type]--;
     if (transfer) game.chakra[source.side][type]++;
+    game.chakraLosses.push({
+      side: unit.side, type, kind: transfer ? 'stolen' : 'destroyed', sourceSlot: source.slot,
+    });
     if (living(game, unit.side).some(ally => effect(game, ally, 'adaptivePainting'))) gainChakra(game, unit.side);
     game.log.push(`${nameOf(unit)} lost one ${type} chakra.`);
   }

@@ -24,7 +24,7 @@ const categoryRanks = {
 
 const { durationMs } = require('./scripts/battle-clock');
 
-module.exports = function shinobiRouter(directory, requireSession, getUsers, bots = null, turnDurationMs = durationMs, getMatches = () => null) {
+module.exports = function shinobiRouter(directory, requireSession, getUsers, bots = null, turnDurationMs = durationMs, getMatches = () => null, requirePageSession = requireSession) {
     for (const module of ['roster-data.js', 'skill-range.js', 'mission-data.js', 'madara-content.js', 'guy-content.js', 'darui-content.js', 'kage-content.js', 'torune-content.js',
         'combat-kits.js', 'combat.js', 'match-protocol.js']) {
         require(path.join(directory, module));
@@ -36,9 +36,11 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
     const games = new Map();
     const missionById = new Map(globalThis.shinobiMissions.map(mission => [mission.id, mission]));
     const offers = new Map();
+    const missionRanks = {};
     for (const mission of missionById.values()) {
         const explicit = ranks.findIndex(([name]) => mission.requirements?.includes(`Rank: At least ${name}`));
         const rank = explicit < 0 ? categoryRanks[mission.category] ?? 0 : explicit;
+        if (mission.unlocks.length) missionRanks[mission.id] = ranks[rank][0];
         for (const id of mission.unlocks) {
             const offer = offers.get(id);
             if (offer) {
@@ -280,7 +282,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
             ? avatar.startsWith('assets/') ? '/' + avatar : avatar : undefined;
         const payload = JSON.stringify({
             username, avatarUrl, team: user?.shinobiArena?.team, missions: user?.shinobiArena?.missions, unlockAll,
-            ...(await playerEconomy(user)), characterCost,
+            ...(await playerEconomy(user)), characterCost, missionRanks,
             offers: Object.fromEntries([...offers].map(([id, { rank, missions }]) =>
                 [id, { rank: ranks[rank][0], wins: ranks[rank][1], mission: missions[0] }])),
         }).replace(/</g, '\\u003c');
@@ -503,7 +505,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
     for (const file of ['home.html', 'home.css', 'news.html']) {
         router.get('/' + file, (_req, res) => res.sendFile(file, { root: directory }));
     }
-    router.get('/index.html', requireSession, async (_req, res) => {
+    router.get('/index.html', requirePageSession, async (_req, res) => {
         res.set('Cache-Control', 'private, no-store').type('html').send(await buildShinobiBattlePage(directory));
     });
     for (const file of files) router.get('/' + file, requireSession, (_req, res) => res.sendFile(file, { root: directory }));

@@ -38,6 +38,21 @@ test('Shinobi queues, cancels, reconnects and pairs both players in quick, ranke
             }));
         }
         const pages = await Promise.all(contexts.map(context => context.newPage()));
+        const guest = await browser.newContext();
+        contexts.push(guest);
+        const login = await guest.newPage();
+        await login.goto(origin + '/shinobi/index.html?view=play');
+        await expect(login).toHaveURL(/selection-login\.html\?arena=shinobi&view=play/);
+        await expect(login.locator('.logintext')).toContainText('Sign in with your Arena account');
+        await login.route('**/api/login', route => route.fulfill({
+            json: { ok: true, user: { username: usernames[0] } },
+            headers: { 'Set-Cookie': `${process.env.SESSION_COOKIE_NAME || 'comic_session'}=${jwt.sign({ username: usernames[0] }, process.env.JWT_SECRET)}; Path=/; HttpOnly` },
+        }));
+        await login.getByLabel('Username:').fill(usernames[0]);
+        await login.getByLabel('Password:').fill('local-test-password');
+        await login.getByRole('button', { name: 'OK', exact: true }).click();
+        await expect(login).toHaveURL(/shinobi\/index\.html\?view=play/);
+        await expect(login.getByRole('button', { name: 'Unlock Characters', exact: true })).toBeVisible();
         const errors = [];
         for (const page of pages) page.on('pageerror', error => errors.push(error.message));
         const [first, second] = pages;
@@ -159,10 +174,22 @@ test('Shinobi queues, cancels, reconnects and pairs both players in quick, ranke
         firstArena.earnedPoints = 12;
         await first.reload({ waitUntil: 'domcontentloaded' });
         await expect(first.locator('#character-points')).toHaveText('1,012 points · Genin · 5 W / 2 L');
+        await first.getByRole('button', { name: 'Unlock Characters', exact: true }).click();
+        const shop = first.getByRole('dialog', { name: 'Unlock Characters' });
+        await shop.getByRole('searchbox', { name: 'Find a character' }).fill('Hyuuga Hanabi');
+        await expect(shop.getByText('Required rank: Academy Student')).toBeVisible();
+        await shop.getByRole('button', { name: 'Buy Hyuuga Hanabi for 100 points' }).click();
+        await expect(shop.getByText('912 points · Genin')).toBeVisible();
+        await expect(shop.getByRole('status')).toHaveText('Hyuuga Hanabi unlocked.');
+        await shop.getByRole('button', { name: 'Close', exact: true }).click();
+        await first.locator('#browse-missions').click();
+        const missions = first.getByRole('dialog', { name: 'Missions' });
+        await missions.getByRole('searchbox', { name: 'Search missions or fighters' }).fill('Hyuuga Hanabi');
+        await expect(missions.getByText('Required rank: Academy Student')).toBeVisible();
+        await missions.getByRole('button', { name: 'Close', exact: true }).click();
         await first.getByRole('button', { name: 'Filter', exact: true }).click();
         await first.locator('#search').fill('Hyuuga Hanabi');
         await first.getByRole('button', { name: 'Hyuuga Hanabi', exact: true }).click();
-        await first.locator('#scroll-buy-fighter').click();
         await expect(first.locator('#character-points')).toHaveText('912 points · Genin · 5 W / 2 L');
         await expect(first.locator('#scroll-actions button').first()).toHaveText('Add to squad');
         await first.getByRole('button', { name: 'Close skills' }).click();

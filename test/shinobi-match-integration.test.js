@@ -39,7 +39,18 @@ test('Shinobi private match replays chakra assignments and transformations after
     ];
     const origin = `http://127.0.0.1:${server.address().port}`;
     const ingame = `${origin}/ingame.html?arena=shinobi`;
-    assert.equal((await fetch(ingame)).status, 401);
+    const guests = [
+        ['/shinobi/index.html?view=play', '/selection-login.html?arena=shinobi&view=play'],
+        ['/shinobi/index.html?view=missions', '/selection-login.html?arena=shinobi&view=missions'],
+        ['/ingame.html?arena=shinobi', '/selection-login.html?arena=shinobi&view=battle'],
+        ['/shinobi/index.html?view=https://example.org', '/selection-login.html?arena=shinobi&view=play'],
+    ];
+    for (const [url, location] of guests) {
+        const response = await fetch(origin + url, { redirect: 'manual' });
+        assert.equal(response.status, 302);
+        assert.equal(response.headers.get('location'), location);
+    }
+    assert.equal((await fetch(origin + '/shinobi/api/resume')).status, 401);
     const classic = await fetch(`${origin}/ingame.html`);
     assert.equal(classic.status, 200);
     assert.doesNotMatch(await classic.text(), /data-shinobi-battle-page/);
@@ -350,4 +361,24 @@ test('A Shinobi skill whose target falls earlier in the queue refunds its reserv
     assert.equal(sasuke.history.length, 0);
     assert.equal(sasuke.cooldown[0], 0);
     assert.deepEqual(game.chakra[0], expected.pool);
+});
+
+test('Shinobi distinguishes gained, stolen, and destroyed chakra for the battle animation', () => {
+    const engine = globalThis.ShinobiCombat;
+    const team = names => names.map(name => '/chars/' + name);
+    const game = engine.create([
+        team(['aburame-shino', 'hyuuga-hinata', 'haruno-sakura']),
+        team(['uzumaki-naruto', 'uchiha-sasuke', 'inuzuka-kiba']),
+    ], () => 0);
+    assert.deepEqual(game.lastChakraGain, ['taijutsu', 'taijutsu', 'taijutsu']);
+    for (const pool of game.chakra) for (const type of engine.chakraTypes) pool[type] = 10;
+    const [shino, hinata] = game.teams[0];
+    const [naruto] = game.teams[1];
+    assert.ok(engine.cast(game, shino, 0, naruto));
+    assert.deepEqual(game.chakraLosses[0], { side: 1, type: 'taijutsu', kind: 'stolen', sourceSlot: 0 });
+    assert.ok(engine.cast(game, hinata, 2, hinata));
+    engine.end(game);
+    engine.end(game);
+    assert.ok(engine.cast(game, hinata, 0, naruto));
+    assert.deepEqual(game.chakraLosses[1], { side: 1, type: 'taijutsu', kind: 'destroyed', sourceSlot: 1 });
 });
