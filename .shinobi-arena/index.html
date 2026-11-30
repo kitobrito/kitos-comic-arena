@@ -25,7 +25,7 @@
   <script defer src="combat-kits.js"></script>
   <script defer src="../scripts/battle-resolution.js"></script>
   <script defer src="combat.js?v=chakra-fx-v1"></script>
-  <script defer src="app.js?v=character-shop-v1"></script>
+  <script defer src="app.js?v=shinobi-audio-v2"></script>
   <script defer src="../scripts/battle-chakra.js"></script>
   <script defer src="../scripts/battle-board.js"></script>
   <script defer src="../scripts/battle-clock.js"></script>
@@ -49,7 +49,7 @@
         <button id="browse-matches" type="button">Games</button>
       </nav>
       <button type="button" data-shinobi-music aria-pressed="true">Unmute music</button>
-      <label class="arena-volume">Volume <input data-shinobi-volume type="range" min="0" max="100" value="50"></label>
+      <label class="arena-volume">Volume <input data-shinobi-volume type="range" min="0" max="100" value="25"></label>
     </header>
     <div id="match-options" class="match-buttons">
       <button id="start-match" type="button" disabled>Local Game</button>
@@ -126,7 +126,7 @@
   <dialog id="queue-dialog" aria-labelledby="queue-title">
     <h2 id="queue-title">Matchmaking</h2>
     <p id="queue-status" role="status"></p>
-    <label class="arena-volume">Volume <input data-shinobi-volume type="range" min="0" max="100" value="50"></label>
+    <label class="arena-volume">Volume <input data-shinobi-volume type="range" min="0" max="100" value="25"></label>
     <form id="private-game-form" hidden>
       <label>Opponent username <input name="targetUsername" maxlength="64" autocomplete="off" required></label>
       <button type="submit">Search</button>
@@ -155,7 +155,7 @@
           </section>
         </details>
         <button type="button" data-shinobi-music aria-pressed="true">Unmute music</button>
-        <label class="arena-volume battle-volume">Volume <input data-shinobi-volume type="range" min="0" max="100" value="50"></label>
+        <label class="arena-volume battle-volume">Volume <input data-shinobi-volume type="range" min="0" max="100" value="25"></label>
         <details class="log-panel"><summary>Battle log</summary><ol id="battle-log"></ol></details>
       </div>
       <!-- battle-skill -->
