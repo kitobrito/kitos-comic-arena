@@ -1,0 +1,5420 @@
+'use strict';
+
+globalThis.buildShinobiStarterKits = ({
+  apply, disrupt, effect, effectAction, guard, harm, heal, living, mark, marked, tick,
+}) => {
+  const targets = [
+    ['enemy', 'enemy', 'self', 'self'],
+    ['enemy', 'ally', 'self', 'self'],
+    ['enemy', 'enemy', 'enemy', 'self'],
+    ['enemy', 'all enemies', 'enemy', 'self'],
+    ['enemy', 'enemy', 'all allies', 'self'],
+    ['enemy', 'all enemies', 'self', 'self'],
+    ['enemy', 'all enemies', 'all enemies', 'self'],
+  ];
+
+  const kit = [
+    [
+      effectAction([{ type: 'damage', amount: (g, u) => effect(g, u, 'clones') ? 30 : 20 }]),
+      effectAction([{ type: 'damage', amount: 45 }, { type: 'stun', classes: 'all', rounds: 1 }]),
+      effectAction([{ type: 'status', scope: 'self', status: 'clones', rounds: 5 }]),
+      guard,
+    ], [
+      effectAction([
+        { type: 'damage', amount: (g, u) => effect(g, u, 'inner') ? 30 : 20 },
+        { type: 'stun', classes: ['physical', 'mental'], rounds: 1 },
+      ]),
+      effectAction([{ type: 'heal', amount: (g, u) => effect(g, u, 'inner') ? 30 : 20 }]),
+      effectAction([
+        { type: 'status', scope: 'self', status: 'inner', rounds: 4 },
+        { type: 'status', scope: 'self', status: 'immunity', rounds: 4 },
+      ]),
+      guard,
+    ], [
+      effectAction([{ type: 'damage', amount: (g, u, t) => effect(g, u, 'sharingan') === t ? 45 : 30 }]),
+      effectAction([{
+        type: 'damage', damageType: 'piercing', amount: (g, u, t) => effect(g, u, 'sharingan') === t ? 55 : 40,
+      }]),
+      effectAction([{ type: 'status', scope: 'self', status: 'sharingan', rounds: 4, value: (_g, _u, t) => t }]),
+      guard,
+    ], [
+      effectAction([{ type: 'damage', amount: (g, u, t) => marked(g, t, u, 'air') ? 40 : 30 }]),
+      (g, u, list) => {
+        const hit = () => list.forEach(t => harm(g, u, t, marked(g, t, u, 'air') ? 25 : 15));
+        hit();
+        tick(g, u, 3, hit);
+        apply(g, u, 'hardGuard', 6, 10);
+        u.effects.wolf = { from: g.turn + 6, until: g.turn + 11, value: true };
+      },
+      effectAction([{ type: 'mark', status: 'air', rounds: 3 }]),
+      guard,
+    ], [
+      (g, u, t) => {
+        heal(g, u, harm(g, u, t, marked(g, t, u, 'female') ? 25 : 20, 'affliction'));
+        disrupt(g, t, ['taijutsu', 'genjutsu'], u, true);
+      },
+      effectAction([{ type: 'mark', status: 'female', rounds: 3 }]),
+      effectAction([{ type: 'defense', amount: 25 }]),
+      guard,
+    ], [
+      effectAction([
+        { type: 'damage', amount: (g, u, t) => marked(g, t, u, 'palms') ? 25 : 15 },
+        { type: 'disrupt', chakra: ['taijutsu', 'ninjutsu'], when: (g, u) => effect(g, u, 'vision') },
+        { type: 'mark', status: 'palms', rounds: Infinity },
+      ]),
+      (g, u, list) => {
+        const hit = () => list.forEach(t => harm(g, u, t,
+          10 + (effect(g, u, 'vision') ? 5 : 0) + (marked(g, t, u, 'palms') ? 10 : 0), 'piercing'));
+        hit();
+        tick(g, u, 2, hit);
+        living(g, u.side).forEach(ally => apply(g, ally, 'hardGuard', 2, 10));
+      },
+      effectAction([
+        { type: 'status', scope: 'self', status: 'vision', rounds: 6 },
+        { type: 'status', scope: 'self', status: 'visionGuard', rounds: 3 },
+      ]),
+      guard,
+    ], [
+      effectAction([{ type: 'mark', status: 'plan', rounds: 5 }]),
+      (g, u, list) => list.forEach(t => {
+        harm(g, u, t, 15);
+        const rounds = marked(g, t, u, 'plan') ? 2 : 1;
+        apply(g, t, 'exposed', rounds, true, true);
+        if (rounds === 2) tick(g, u, 2, () => harm(g, u, t, 15));
+      }),
+      effectAction([{
+        type: 'stun', classes: 'non-mental', rounds: (g, u, t) => marked(g, t, u, 'plan') ? 2 : 1,
+      }]),
+      guard,
+    ],
+  ];
+
+  const rules = [
+    {
+      awakens: true,
+      damageReduction: (g, u) => u.awakened && effect(g, u, 'clones') ? 10 : 0,
+      skillName: (u, index) => index === 3 && u.awakened ? 'Kyuubi’s Presence' : undefined,
+      selectionClasses: (u, index) => index === 3 && u.awakened ? 'mental' : undefined,
+      allowsSkill: (g, u, index) => index !== 1 || Boolean(effect(g, u, 'clones')),
+      endTurn: (g, u) => { if (u.awakened) heal(g, u, 5); },
+    },
+    {},
+    {
+      awakens: true,
+      damageReduction: (_g, u) => u.awakened ? 10 : 0,
+      allowsSkill: (g, u, index) => index !== 1 || Boolean(effect(g, u, 'sharingan')),
+      sharinganTarget: (g, u, target) => effect(g, u, 'sharingan') === target,
+    },
+    {
+      adjustCost(g, u, index, costs) {
+        if (index === 0 && effect(g, u, 'wolf') && g.turn >= u.effects.wolf.from) {
+          costs.splice(costs.indexOf('random'), 1);
+        }
+        return costs;
+      },
+      singleUseMarks: { 2: 'air' },
+    },
+    { singleUseMarks: { 1: 'female' } },
+    {},
+    { singleUseMarks: { 0: 'plan' } },
+  ];
+
+  return kit.map((actions, fighter) => ({
+    ...rules[fighter],
+    moves: actions.map((action, slot) => ({ action, target: targets[fighter][slot] })),
+  }));
+};
+
+globalThis.buildShinobiKits = ({
+  apply, chakraTypes, chakraIcons, copyMoves, damageFlags, defeat, disrupt, effect, effectAction, gainChakra, guard, harm,
+  heal, later, living, mark, marked, stun, tick,
+}) => {
+  const move = (target, action, rules = {}) => ({ target, action, ...rules });
+  const enemy = (action, rules) => move('enemy', action, rules);
+  const enemies = (action, rules) => move('all enemies', action, rules);
+  const self = (action, rules) => move('self', action, rules);
+  const block = self(guard);
+  const guyPower = (g, u) => effect(g, u, 'guySeventhGate') ? 10 : effect(g, u, 'guySixthGate') ? 5 : 0;
+  const nunchukuProtection = {
+    type: 'status', scope: 'self', status: 'nunchukuDefense', rounds: 1,
+    value: (g, u) => ({ reflect: Boolean(guyPower(g, u)) }),
+  };
+  const peacockHit = effectAction([
+    { type: 'damage', amount: (g, u) => 15 + guyPower(g, u) },
+    { type: 'damage', amount: 10, damageType: 'affliction' },
+  ]);
+  const morningPeacock = enemies((g, u, targets) => {
+    targets.forEach(t => peacockHit(g, u, t));
+  }, { catalogIndex: 6 });
+  const activateSeventhGate = effectAction([
+    { type: 'status', scope: 'self', status: 'guySeventhGate', rounds: 2 },
+  ]);
+  const last = (g, u, index) => u.history.some(entry => entry.turn === g.turn - 2 && entry.index === index);
+  const hit = (g, u, t, damage, type) => harm(g, u, t, damage, type);
+  const available = (g, u, t) => t.hp && !damageFlags(g, u, t).blocked && !effect(g, t, 'immunity');
+  const allEnemies = (g, u) => living(g, 1 - u.side);
+  const repeat = (g, u, rounds, action, canContinue, removable) => {
+    action();
+    tick(g, u, rounds, action, canContinue, removable);
+  };
+  const when = (g, u, name, offset, length, value = true) => {
+    u.effects[name] = { from: g.turn + offset * 2, until: g.turn + (offset + length) * 2 - 1, value };
+  };
+  const window = (g, u, name) => g.turn >= (u.effects[name]?.from ?? Infinity) && effect(g, u, name);
+  const minusRandom = costs => {
+    const index = costs.lastIndexOf('random');
+    return index < 0 ? costs : costs.filter((_, position) => position !== index);
+  };
+  const count = (t, u, key) => t.counters.get(u)?.[key] ?? 0;
+  const setCount = (t, u, key, value) => t.counters.set(u, { ...t.counters.get(u), [key]: value });
+  const trap = (g, owner, target, rounds, run, rules = {}) => {
+    if (rules.counter && effect(g, owner, 'shortCounters')) rounds--;
+    if (rounds <= 0) return;
+    target.traps.push({ owner, until: g.turn + rounds * 2 - 1, run, spent: false, ...rules });
+  };
+
+  const valentine = enemy((g, u, t) => hit(g, u, t, marked(g, t, u, 'heart') ? 30 : 25),
+    { catalogIndex: 4, overrideCooldown: true });
+  const finalLotus = enemy((g, u, t) => {
+    for (const type of chakraTypes) g.chakra[u.side][type] = 0;
+    hit(g, u, t, 80);
+    delete u.effects.leeStrain;
+  }, { catalogIndex: 4, overrideCooldown: true });
+  const zakuCut = (g, u, t) => {
+    hit(g, u, t, 25);
+    when(g, u, 'extremeCutter', 1, 1);
+    if (g.turn % 2 !== u.side) {
+      u.effects.extremeCutter.from--;
+      u.effects.extremeCutter.until--;
+    }
+  };
+  const changedDamage = (g, unit, rounds, reduction) =>
+    unit.modifiers.push({ until: g.turn + rounds * 2 - 1,
+      reduction: Math.max(0, reduction - (effect(g, unit, 'surveillance') ? 15 : 0)) });
+  const afflictionOverTime = (g, u, t, rounds, damage, steal = false) =>
+    repeat(g, u, rounds, () => {
+      const dealt = hit(g, u, t, damage, 'affliction');
+      if (steal) heal(g, u, dealt);
+    }, undefined, { target: t, type: 'affliction' });
+  const delayedGuard = (g, u, key, delay, duration, defense) => {
+    when(g, u, key, delay, duration);
+    tick(g, u, delay + 1, () => { u.shields += defense; });
+  };
+  const chainShred = enemy((g, u, t) => {
+    hit(g, u, t, 45, 'piercing');
+    stun(g, t, 'non-mental', 1);
+  }, { catalogIndex: 4, overrideCooldown: true, validTarget: (g, u, t) => marked(g, t, u, 'chain') });
+  const youngKakashiStrike = damage => enemy((g, u, t) => {
+    const targetable = available(g, u, t);
+    hit(g, u, t, damage, 'piercing');
+    if (targetable) apply(g, t, 'weakness', 1, 5, true);
+    when(g, u, 'power', 1, 1, 10);
+    if (effect(g, u, 'copyStun')) stun(g, t, 'all', 1);
+  });
+  const hanabiStrike = (blockedClass, response) => enemy((g, u, t) => {
+    hit(g, u, t, 20);
+    tick(g, u, 2, () => hit(g, u, t, 10));
+    if (available(g, u, t)) trap(g, u, t, 1, (game, _source, target, classes) => {
+      if (classes.includes(blockedClass)) return false;
+      response(game, u, target);
+    }, { outgoing: true });
+  }, { cost: (g, u, costs) => effect(g, u, 'survival') ? ['random'] : costs });
+  const oboroAmbush = (g, u, t) => {
+    if (available(g, u, t)) stun(g, t, ['physical', 'mental'], 1);
+    hit(g, u, t, 20);
+  };
+  const shieldAlly = (g, ally) => apply(g, ally, 'absoluteGuard', 1);
+  const cleanseAffliction = (game, target) => {
+    target.nanoInfections?.clear();
+    game.ticks = game.ticks.filter(entry => {
+      if (entry.removable?.target !== target || entry.removable.type !== 'affliction') return true;
+      entry.removable.onRemove?.();
+      return false;
+    });
+    for (const [owner, marks] of target.marks) {
+      if (owner.side !== target.side) {
+        delete marks.curseSeal;
+        delete marks.amaterasu;
+      }
+    }
+    for (const enemy of living(game, 1 - target.side)) {
+      if (enemy.pinned === target) enemy.pinned = null;
+      if (enemy.parasite === target) enemy.parasite = null;
+    }
+    delete target.effects.noInvulnerability;
+  };
+  const nanoDamage = [8, 4, 2, 1];
+  const hasBeetleArmorReduction = u => u.modifiers.some(modifier => modifier.edoBeetleArmor);
+  const infections = (target, owner) => target.nanoInfections?.get(owner) ?? [];
+  const spreadable = stack => stack.tier < nanoDamage.length - 1;
+  function upgradeNanoTier(g, owner, target, tier) {
+    if (tier <= 0 || target.side === owner.side) return;
+    const stacks = infections(target, owner);
+    const matching = stacks.filter(stack => stack.tier === tier);
+    if (matching.length < 4 || stacks.filter(stack => stack.tier === tier - 1).length >= 4) return;
+    target.nanoInfections.set(owner, stacks.filter(stack => stack.tier !== tier));
+    addNanoInfection(g, owner, target, tier - 1, Math.max(...matching.map(stack => stack.remaining)));
+  }
+  function addNanoInfection(g, owner, target, tier, remaining = 5) {
+    const existing = infections(target, owner);
+    if (!target.hp || effect(g, target, 'immunity') || g.context?.noEffects ||
+        existing.filter(stack => stack.tier === tier).length >= 4) return;
+    const stack = { tier, remaining };
+    const appliedTurn = g.turn;
+    (target.nanoInfections ??= new Map()).set(owner, [...existing, stack]);
+    g.recurring.push({
+      source: owner, persistsAfterDefeat: true,
+      active: () => target.hp > 0 && stack.remaining > 0 && infections(target, owner).includes(stack),
+      run: () => {
+        if (g.turn === appliedTurn) return;
+        hit(g, owner, target, nanoDamage[stack.tier], 'affliction');
+        if (--stack.remaining === 0) {
+          target.nanoInfections.set(owner, infections(target, owner).filter(entry => entry !== stack));
+          upgradeNanoTier(g, owner, target, stack.tier + 1);
+        }
+      },
+    });
+    upgradeNanoTier(g, owner, target, tier);
+  }
+  function spreadNanoInfection(g, owner, source, targets) {
+    const stack = infections(source, owner).find(spreadable);
+    if (stack) for (const target of targets) addNanoInfection(g, owner, target, stack.tier + 1, stack.remaining);
+  }
+  const dragonFire = enemy((g, u, target) => {
+    for (const victim of allEnemies(g, u)) {
+      afflictionOverTime(g, u, victim, 2, victim === target ? 10 : 5);
+      apply(g, victim, 'afflictionFragile', 2, true, true);
+    }
+  }, { catalogIndex: 4, overrideCooldown: true, allow: (_g, u) => Boolean(u.pinned?.hp) });
+  const lifeTransfer = move('ally', (g, u, t) => {
+    heal(g, t, 25);
+    hit(g, u, u, 25, 'affliction');
+  }, { catalogIndex: 4, overrideCooldown: true });
+  const constrict = enemy((g, u, t) => {
+    if (available(g, u, t)) stun(g, t, 'all', 1);
+    tick(g, u, 2, () => hit(g, u, t, 30));
+  }, { catalogIndex: 4 });
+  const flameBullet = enemies((g, u, targets) => targets.forEach(t => afflictionOverTime(g, u, t, 2, 15)),
+    { catalogIndex: 4 });
+  const execution = (damage, threshold) => enemy((g, u, t) => {
+    const dealt = hit(g, u, t, damage, 'piercing');
+    if (dealt && t.hp && t.hp <= threshold && !effect(g, t, 'survival')) defeat(g, t);
+  });
+  const barrier = (g, t, points, rounds) => {
+    (t.barriers ??= []).push({ points: Math.max(0, points - (effect(g, t, 'surveillance') ? 15 : 0)),
+      until: g.turn + rounds * 2 - 1 });
+  };
+  const stickyAcid = enemies((g, u, targets) => {
+    targets.forEach(t => hit(g, u, t, 15, 'affliction'));
+    living(g, u.side).forEach(ally => heal(g, ally, 15));
+  }, { catalogIndex: 5 });
+  const drunkenAssault = (g, u, t) => {
+    hit(g, u, t, 20);
+    u.drunkBonus = (u.drunkBonus ?? 0) + 5;
+    if (t.hp) trap(g, u, t, 1, (game, _source, _target, _classes, { harmful }) => {
+      if (!harmful) return false;
+      heal(game, u, 10);
+    }, { outgoing: true });
+  };
+  const tigerBomb = enemy((g, u, t) => { hit(g, u, t, 45); guard(g, u); }, { catalogIndex: 4 });
+  const darkVoid = enemy((g, u, t) => {
+    stun(g, t, 'all', 2, true);
+    apply(g, t, 'absoluteGuard', 2);
+    tick(g, u, 3, () => { if (!effect(g, t, 'absoluteGuard')) hit(g, u, t, 55, 'ignoresGuard'); },
+      () => !effect(g, t, 'absoluteGuard'));
+  }, { catalogIndex: 4, overrideCooldown: true });
+  const recurring = (g, u, isActive, run) => g.recurring.push({ source: u, active: isActive, run });
+  const sandPrison = (g, u, t) => {
+    const prison = { active: true };
+    hit(g, u, t, 10);
+    recurring(g, u, () => prison.active && t.hp, () => hit(g, u, t, 10));
+    trap(g, u, t, Infinity, game => {
+      prison.active = false;
+      apply(game, t, 'poisonFragile', 1, 5, true);
+    }, { outgoing: true, cancelAction: true });
+  };
+  const driller = enemy((g, u, t) => hit(g, u, t, effect(g, u, 'trueAwake') ? 90 : 45, 'piercing'),
+    { catalogIndex: 4, overrideCooldown: true });
+  const trueAwake = self((g, u) => when(g, u, 'trueAwake', 1, 1),
+    { catalogIndex: 5, overrideCooldown: true, cost: (g, u, base) => last(g, u, 2) ? [] : base });
+  const amaterasu = (g, u, t, damage) => {
+    hit(g, u, t, damage, 'affliction');
+    if (marked(g, t, u, 'amaterasu') || !t.hp) return;
+    mark(g, t, u, 'amaterasu', Infinity);
+    recurring(g, u, () => t.hp && marked(g, t, u, 'amaterasu'), () => hit(g, u, t, 10, 'affliction'));
+  };
+  const rageStack = (g, u) => {
+    u.rageStack = (u.rageStack ?? 0) + 1;
+    if (u.rageStack < 4) return;
+    u.rageStack = 0;
+    cleanseAffliction(g, u);
+    for (const key of ['stun', 'exposed', 'weakness', 'harmTax', 'skillTax']) delete u.effects[key];
+    apply(g, u, 'threeTails', 3);
+    apply(g, u, 'stunImmune', 3);
+  };
+  const tailSmash = enemy((g, u, t) => {
+    hit(g, u, t, 40, 'piercingIgnoresGuard');
+    stun(g, t, 'non-mental', 1, true);
+    hit(g, u, u, 5, 'affliction');
+  }, { catalogIndex: 6 });
+  const tailShockwave = enemies((g, u, targets) => {
+    apply(g, u, 'immunity', 1);
+    later(g, u, 1, () => targets.forEach(t => hit(g, u, t, 20, 'affliction')));
+  }, { catalogIndex: 7 });
+  const empoweredRasengan = enemy((g, u, t) => {
+    hit(g, u, t, 25);
+    if (available(g, u, t)) stun(g, t, 'non-mental', 1);
+    rageStack(g, u);
+  }, { catalogIndex: 4, overrideCooldown: true });
+  const inkBird = enemy((g, u, t) => {
+    hit(g, u, t, 25);
+    if (available(g, u, t)) stun(g, t, ['physical', 'chakra'], 1);
+  }, { catalogIndex: 4, overrideCooldown: true });
+  const garouga = enemy((g, u, t) => {
+    hit(g, u, t, 30, 'piercing');
+    allEnemies(g, u).filter(enemy => enemy !== t).forEach(enemy => {
+      if (available(g, u, enemy)) apply(g, enemy, 'harmStun', 1, true, true);
+    });
+  }, { catalogIndex: 4, overrideCooldown: true });
+  const beetleBlast = (g, u, t) => {
+    const count = t.beetles?.get(u) ?? 0;
+    if (!count || !u.hp || !t.hp) return;
+    t.beetles.delete(u);
+    hit(g, u, t, count * 30, 'affliction');
+  };
+  const infestation = (g, u, t) => {
+    t.beetles ??= new Map();
+    t.beetles.set(u, (t.beetles.get(u) ?? 0) + 1);
+    later(g, u, 3, () => beetleBlast(g, u, t));
+  };
+  const consumption = enemy((g, u, t) => {
+    disrupt(g, t, chakraTypes, u, true);
+    if (marked(g, t, u, 'swarmInk')) hit(g, u, t, 5, 'affliction');
+  }, { catalogIndex: 4, overrideCooldown: true, validTarget: (g, u, t) => marked(g, t, u, 'swarmInk') });
+  const sewing = (g, u, t, damage) => {
+    if (available(g, u, t)) {
+      stun(g, t, 'non-mental', 1);
+      mark(g, t, u, 'sewing', 2);
+    }
+    hit(g, u, t, damage);
+    when(g, u, 'sewHold', 1, 1);
+  };
+  const sewingHold = enemy((g, u, t) => sewing(g, u, t, 20), {
+    catalogIndex: 4, overrideCooldown: true, validTarget: (g, u, t) => marked(g, t, u, 'sewing'),
+  });
+  const finalExplosion = enemy((g, u, t) => hit(g, u, t, 100), {
+    catalogIndex: 5, validTarget: (g, u, t) => marked(g, t, u, 'sewing') && marked(g, t, u, 'analysis') &&
+      Boolean(effect(g, u, 'tacticsReady')),
+  });
+  const megaPalm = (g, u, t) => {
+    if (available(g, u, t)) apply(g, t, 'harmTax', 1, true, true);
+    hit(g, u, t, 30);
+  };
+  const spikedGuard = (g, u, t) => trap(g, u, t, 1, (game, source, _target, classes) => {
+    if (classes.includes('mental')) return false;
+    const previous = game.context;
+    game.context = { source: u, classes: 'physical melee' };
+    hit(game, u, source, 10, 'piercing');
+    game.context = previous;
+    return true;
+  }, { counter: true });
+  const explosiveWave = enemies((g, u, targets) => {
+    targets.forEach(t => {
+      hit(g, u, t, 10, 'affliction');
+      for (let round = 1; round <= 3; round++) later(g, u, round, () => hit(g, u, t, 5, 'affliction'));
+    });
+  }, { catalogIndex: 4, overrideCooldown: true });
+  const finalPunch = enemy((g, u, t) => {
+    hit(g, u, t, 50, 'piercing');
+    hit(g, u, u, 5, 'affliction');
+  }, { catalogIndex: 4, overrideCooldown: true });
+  const fierySpirit = self((g, u) => {
+    g.chakra[u.side].taijutsu++;
+    heal(g, u, 10 + 10 * Math.floor((100 - u.hp) / 25));
+  }, { catalogIndex: 5 });
+  const finishingRaikiri = enemy((g, u, t) => {
+    hit(g, u, t, effect(g, t, 'stun') || marked(g, t, u, 'lightningBeast') ? 50 : 40, 'piercing');
+  }, { catalogIndex: 4, overrideCooldown: true });
+  const asakuujaku = enemy((g, u, t) => {
+    if (available(g, u, t)) stun(g, t, 'all', 1);
+    hit(g, u, t, 15, 'piercing');
+    hit(g, u, t, 10, 'affliction');
+  }, { catalogIndex: 4, overrideCooldown: true });
+  const igniteAsh = enemies((g, u, targets) => {
+    for (const t of targets) {
+      const stacks = count(t, u, 'ashPile');
+      if (stacks) hit(g, u, t, 10 * stacks, 'affliction');
+      setCount(t, u, 'ashPile', 0);
+      delete t.effects.ashCloud;
+    }
+    delete u.effects.igniteAsh;
+  }, { catalogIndex: 4, overrideCooldown: true });
+  const takedown = (name, opposite) => (g, u, t) => {
+    if (marked(g, t, u, opposite)) hit(g, u, t, 65);
+    if (t.hp) mark(g, t, u, name, 3);
+  };
+  const annihilate = enemy(takedown('annihilate', 'devastate'), { catalogIndex: 4, overrideCooldown: true });
+  const fierceBite = enemy((g, u, t) => {
+    mark(g, t, u, 'fierceBite', 1);
+    hit(g, u, t, 25, 'ignoresGuard');
+  }, { catalogIndex: 4, overrideCooldown: true });
+  const dispersion = enemies((g, u, targets) => targets.filter(t => !marked(g, t, u, 'masterShadow')).forEach(t => {
+    if (available(g, u, t)) stun(g, t, 'non-mental', 1);
+    hit(g, u, t, 20);
+  }), { catalogIndex: 4, overrideCooldown: true });
+  const sealingBarrier = enemy((g, u, t) => { hit(g, u, t, 25); guard(g, u); },
+    { catalogIndex: 4, overrideCooldown: true });
+  const venomBeetle = (g, u, t) => {
+    if (!t.hp) return;
+    setCount(t, u, 'venom', count(t, u, 'venom') + 1);
+    hit(g, u, t, 5, 'affliction');
+    recurring(g, u, () => t.hp && count(t, u, 'venom') > 0, () => hit(g, u, t, 5, 'affliction'));
+  };
+  const poisonArmor = (g, u, key, points) => {
+    const layer = { points, until: Infinity, onBreak: source => {
+      if (source.side !== u.side) venomBeetle(g, u, source);
+    } };
+    (u.barriers ??= []).push(layer);
+    u[key] = layer;
+  };
+  const borrowedKoto = enemy((g, u, t) => trap(g, u, t, 2, (game, _source, target, _classes, { harmful, skill }) => {
+    if (!harmful) return false;
+    const copied = game.context?.move;
+    if (copied) u.effects.kotoCopy = {
+      until: game.turn + 4,
+      value: { ...copied, allow: undefined, validTarget: undefined, copiedSkill: skill, cost: () => [], overrideCooldown: true },
+    };
+    apply(game, target, 'harmStun', 2, true, true);
+    return true;
+  }, { outgoing: true, counter: true }), { catalogIndex: 5, overrideCooldown: true });
+  const reverseSeal = enemies((g, u, targets) => {
+    targets.forEach(t => hit(g, u, t, 20, 'affliction'));
+    hit(g, u, u, 10, 'affliction');
+  }, { catalogIndex: 6 });
+  const lifeReincarnation = move('ally', (g, u, t) => {
+    t.hp = Math.min(100, (t.hp || 0) + u.hp);
+    t.reincarnated = true;
+    defeat(g, u);
+  }, { catalogIndex: 4, overrideCooldown: true, allowDefeated: true, validTarget: (_g, u, t) => u !== t });
+  const finishingKnife = enemy((g, u, t) => hit(g, u, t, 20, 'piercing'),
+    { catalogIndex: 4, overrideCooldown: true });
+  const salamander = move('ally', (g, _u, t) => apply(g, t, 'hardGuard', 1, 20),
+    { catalogIndex: 5, overrideCooldown: true });
+  const fanInterception = move('ally', (g, _u, t) => {
+    changedDamage(g, t, 1, 15);
+    apply(g, t, 'survival', 1);
+  }, { catalogIndex: 4 });
+  const attackBoost = (g, u, key, base, boost) => {
+    const damage = effect(g, u, key) ? base + boost : base;
+    when(g, u, key, 1, 3);
+    return damage;
+  };
+  const finalKenjutsu = enemy((g, u, t) => {
+    const damage = hit(g, u, t, 35, 'piercingIgnoresGuard');
+    if (damage && t.hp && t.hp <= 5 && !effect(g, t, 'survival')) defeat(g, t);
+  }, { catalogIndex: 4, overrideCooldown: true, validTarget: (g, u, t) => u.lastHit?.get(t) === g.turn - 2 });
+  const cleanseHarmful = (g, target) => {
+    cleanseAffliction(g, target);
+    for (const key of ['stun', 'weakness', 'exposed', 'ignoreHelpful', 'friendlyGuard', 'harmStun', 'supportStun',
+      'stunSkillBlock', 'halfPower', 'harmTax', 'skillTax', 'forcedTarget', 'blind', 'delayCast', 'classWeakness',
+      'classTax', 'supportTax', 'stunShortened', 'granite', 'daruiSoulNullification',
+      'rangedExposure', 'poisonFragile']) delete target.effects[key];
+    target.traps = target.traps.filter(entry => entry.owner.side === target.side);
+    for (const [source] of target.marks) if (source.side !== target.side) target.marks.delete(source);
+  };
+  const susanooDamage = (target, amount) => amount + (target.hp <= 40 ? 10 : 0);
+  const mountainCutter = enemies((g, u, targets) => targets.forEach(target =>
+    hit(g, u, target, susanooDamage(target, 25), 'piercingIgnoresGuard')),
+  { catalogIndex: 5, overrideCooldown: true, cannotReflect: true });
+  function buildSusanooDefense(g, u, amount) {
+    if (!u.hp) return;
+    const barriers = u.barriers ??= [];
+    let armor = barriers.find(barrier => barrier.perfectSusanoo);
+    if (!armor) {
+      armor = { points: 0, until: Infinity, perfectSusanoo: true };
+      barriers.push(armor);
+    }
+    const crossesThreshold = armor.points < 50 && armor.points + amount >= 50;
+    armor.points += amount;
+    if (crossesThreshold && !effect(g, u, 'perfectSusanoo')) {
+      cleanseHarmful(g, u);
+      apply(g, u, 'perfectSusanoo', 4);
+    }
+  }
+  const replaceWithMountainCutter = { replace: (g, u) => effect(g, u, 'perfectSusanoo') ? mountainCutter : null };
+  const blackLightningPanthers = enemy((g, u, t) => {
+    hit(g, u, t, 30, 'piercing');
+    if (available(g, u, t)) apply(g, t, 'daruiSoulNullification', 1, true, true);
+    later(g, u, 1, () => {
+      const others = allEnemies(g, u).filter(enemy => enemy !== t);
+      const distance = Math.min(...others.map(enemy => Math.abs(enemy.slot - t.slot)));
+      others.filter(enemy => Math.abs(enemy.slot - t.slot) === distance)
+        .forEach(enemy => hit(g, u, enemy, 15, 'piercing'));
+    }).ignoresStun = true;
+  }, { catalogIndex: 5, overrideCooldown: true });
+  function destroyDestructibleDefense(g, target) {
+    target.shields = 0;
+    target.barriers = [];
+    if (effect(g, target, 'jacket')?.points) {
+      delete target.effects.jacket;
+      delete target.effects.immunity;
+    }
+  }
+  const lightningCloakActive = (_g, u) => Boolean(u.allianceLightningCloak);
+  const lightningStraight = enemy((g, u, t) => hit(g, u, t, 25), { catalogIndex: 4 });
+  const rebuildStoneGolem = defense => self((_g, u) => { u.stoneGolem = defense; });
+  const rebuildSmallGolem = rebuildStoneGolem(25);
+  const rebuildLargeGolem = rebuildStoneGolem(35);
+  const cinders = (g, u, t) => {
+    if (t.hp > 60 || !t.hp) return;
+    for (let round = 1; round <= 2; round++) later(g, u, round, () => hit(g, u, t, 5, 'affliction'));
+  };
+  const aoSeal = (g, u) => trap(g, u, u, 1, (_game, _source, _target, classes) => !classes.includes('mental'), { counter: true });
+  const strider = (g, u, t, damage) => {
+    t.shields = 0;
+    t.barriers = [];
+    t.modifiers = [];
+    for (const key of ['jacket', 'hardGuard', 'clones', 'visionGuard', 'halfGuard']) delete t.effects[key];
+    hit(g, u, t, damage, 'piercing');
+  };
+  const windRasengan = (damage, count) => enemy((g, u, t) => {
+    hit(g, u, t, damage, 'piercing');
+    if (!u.windClones) return;
+    u.windClones = Math.max(0, u.windClones - 2);
+    for (const enemy of allEnemies(g, u)) {
+      if (!available(g, u, enemy)) continue;
+      apply(g, enemy, 'weakness', 1, (effect(g, enemy, 'weakness') || 0) + 5 * count, true);
+      later(g, u, 1, () => hit(g, u, enemy, 10 * count, 'piercing'));
+    }
+  });
+  const gatherKyuubi = self((_g, u) => {
+    u.shields += 10;
+    u.bombGathers = (u.bombGathers ?? 0) + 1;
+  }, { catalogIndex: 4, overrideCooldown: true, allow: (_g, u) => (u.bombGathers ?? 0) < 3 });
+  const katon = enemy((g, u, t) => {
+    hit(g, u, t, 20 + (t.oilOwners?.has(u) ? 10 : 0), 'affliction');
+    u.readyKaton = false;
+  }, { catalogIndex: 4, overrideCooldown: true });
+  const sageShuriken = enemy((g, u, t) => {
+    t.shields = 0;
+    t.barriers = [];
+    delete t.effects.jacket;
+    hit(g, u, t, 50, 'piercingIgnoresGuard');
+  }, { catalogIndex: 4, overrideCooldown: true });
+  const sageBarrage = enemy((g, u, t) => {
+    later(g, u, 1, () => hit(g, u, t, 30));
+    trap(g, u, u, 1, () => true, { counter: true });
+    delete u.effects.sageBarrage;
+  }, { catalogIndex: 5, overrideCooldown: true });
+  const extensiveKusanagi = (g, u, t) => {
+    if (available(g, u, t)) stun(g, t, 'non-mental', 1);
+    if (marked(g, t, u, 'extensiveKusanagi')) return;
+    mark(g, t, u, 'extensiveKusanagi', 3);
+    afflictionOverTime(g, u, t, 3, 10, true);
+  };
+  const snakeHorde = (g, u, t) => {
+    if (available(g, u, t)) apply(g, t, 'stunShortened', 1, 1, true);
+    hit(g, u, t, 20, 'affliction');
+    if (t.hp) trap(g, u, t, 1, (game, _source, target, _classes, { harmful }) => {
+      if (!harmful) return false;
+      apply(game, target, 'healBlock', 3, true, true);
+      afflictionOverTime(game, u, target, 3, 5);
+      return true;
+    }, { outgoing: true });
+  };
+  const lightningBonus = u => {
+    const bonus = 10 * (u.lightningStacks ?? 0);
+    u.lightningStacks = 0;
+    return bonus;
+  };
+  const lightningWave = (main, splash, type) => (g, u, target) => {
+    const bonus = lightningBonus(u);
+    allEnemies(g, u).forEach(t => hit(g, u, t, (t === target ? main : splash) + bonus, type));
+    apply(g, u, 'afflictionGuard', 1);
+  };
+  const lightningBlade = (damage, weakness) => (g, u, t) => {
+    if (available(g, u, t)) {
+      apply(g, t, 'weakness', 1, weakness, true);
+      apply(g, t, 'cooldownFreeze', 1, true, true);
+    }
+    hit(g, u, t, damage + lightningBonus(u), 'piercing');
+  };
+  const removeDefense = t => {
+    if (t.susanoo?.points) return;
+    t.shields = 0;
+    t.barriers = [];
+    delete t.effects.jacket;
+  };
+  const stripGuards = t => {
+    removeDefense(t);
+    t.modifiers = [];
+    for (const key of ['hardGuard', 'halfGuard', 'clones', 'inner', 'visionGuard']) delete t.effects[key];
+  };
+  const susanooSharingan = self((_g, u) => { u.susanooMangekyo = true; u.cooldown[2] = 0; },
+    { catalogIndex: 4, overrideCooldown: true, allow: (_g, u) => !u.susanooMangekyo });
+  const dustImplode = enemy((g, u, t) => {
+    stripGuards(t);
+    for (const key of ['invulnerable', 'absoluteGuard', 'classGuard', 'nonMentalGuard', 'immunity', 'reflectTo']) delete t.effects[key];
+    t.traps = t.traps.filter(entry => entry.owner.side !== t.side);
+    hit(g, u, t, 40, 'ignoresGuard');
+  }, { catalogIndex: 4, overrideCooldown: true, validTarget: (g, u, t) => marked(g, t, u, 'dust') });
+  const networkHealing = move('ally', (g, u, t) => {
+    heal(g, t, 20);
+    u.katsuyuHealth -= 20;
+  }, { catalogIndex: 4, overrideCooldown: true });
+  const flash = type => enemy((g, u, t) => {
+    if (available(g, u, t)) stun(g, t, 'non-mental', 1);
+    hit(g, u, t, 30, 'piercing');
+  }, { catalogIndex: 4, overrideCooldown: true, cost: () => [type] });
+  const flashes = [flash('bloodline'), flash('taijutsu'), flash('genjutsu')];
+  const woodForm = (key, guardClass, action, followUp) => enemy((g, u, t) => {
+    const rounds = effect(g, u, 'thousandHands') ? 3 : 2;
+    apply(g, u, 'classGuard', rounds, [guardClass]);
+    repeat(g, u, rounds, () => action(g, u, t));
+    when(g, u, key, rounds, 2);
+  }, {
+    cost: (g, u, costs) => effect(g, u, 'thousandHands') ? minusRandom(costs) : costs,
+    replace: (g, u) => effect(g, u, key) ? enemy(followUp, { overrideCooldown: true, cost: () => ['random'] }) : null,
+  });
+  const armoredSusanoo = enemy((g, u, t) => hit(g, u, t, 30 + 5 * ((g.turn - u.madaraArmor.start) / 2)),
+    { catalogIndex: 4, overrideCooldown: true });
+  const tsukumo = enemies((g, u, targets) => {
+    const rounds = 1 + (g.turn - u.shisuiArmor.start) / 2;
+    targets.forEach(t => {
+      if (available(g, u, t)) apply(g, t, 'weakness', rounds, 5, true);
+      hit(g, u, t, 15);
+    });
+  }, { catalogIndex: 4, overrideCooldown: true });
+  const crystalBarrage = enemies((g, u, targets) => {
+    targets.forEach(t => hit(g, u, t, marked(g, t, u, 'crystalDragon') ? 35 : 25));
+    u.crystalBarrage = false;
+  }, { catalogIndex: 4, overrideCooldown: true });
+  const crystalBreak = enemy((g, u, t) => hit(g, u, t, 30, 'piercing'), {
+    catalogIndex: 5, overrideCooldown: true, validTarget: (g, u, t) => marked(g, t, u, 'crystalPrison'),
+  });
+  const dragonMissile = enemy((g, u, t) => hit(g, u, t, 25, 'ignoresGuard'), { catalogIndex: 4, overrideCooldown: true });
+  const finalArt = enemies((g, u, targets) => {
+    targets.forEach(t => hit(g, u, t, 40, 'piercing'));
+    defeat(g, u);
+  }, { catalogIndex: 5, overrideCooldown: true });
+  const venomStack = (g, u, t) => {
+    if (!t.hp) return;
+    setCount(t, u, 'tailVenom', count(t, u, 'tailVenom') + 1);
+    for (const round of [1, 2]) later(g, u, round, () => hit(g, u, t, 5, 'affliction'));
+  };
+  const needleWaves = enemies((g, u, targets) => targets.forEach(t => {
+    mark(g, t, u, 'needleUntil', 2);
+    const entry = t.marks.get(u);
+    if (entry?.needleUntil >= g.turn) entry.needles = 2;
+  }), { catalogIndex: 4, overrideCooldown: true });
+  const prostheticSenbon = enemies((g, u, targets) => {
+    const wounds = targets.map(t => {
+      const entry = t.marks.get(u);
+      const amount = entry?.needleUntil >= g.turn ? entry.needles : 0;
+      if (entry) entry.needles = 0;
+      return [t, amount];
+    });
+    wounds.forEach(([t, amount]) => { if (amount) hit(g, u, t, 15 * amount, 'affliction'); });
+    if (wounds.reduce((sum, [, amount]) => sum + amount, 0) >= 5) guard(g, u);
+  }, { catalogIndex: 5, overrideCooldown: true });
+  const ironKaiho = enemy((g, u, t) => {
+    apply(g, t, 'exposed', 2, true, true);
+    hit(g, u, t, 30, 'piercing');
+    barrier(g, u, 15, 1);
+  }, { catalogIndex: 4, overrideCooldown: true });
+  const ironKesshu = enemies((g, u, targets) => targets.forEach(t => {
+    const damage = hit(g, u, t, 25, 'piercing');
+    if (damage && t.hp <= 10 && t.hp && !effect(g, t, 'survival')) defeat(g, t);
+  }), { catalogIndex: 5, overrideCooldown: true });
+  const elementalPuppet = (name, opposite, damage, lock) => enemy((g, u, t) => {
+    if (marked(g, t, u, opposite)) {
+      hit(g, u, t, damage, 'affliction');
+      apply(g, t, lock, 1, true, true);
+      return;
+    }
+    hit(g, u, t, 10, 'affliction');
+    if (!t.hp || marked(g, t, u, name)) return;
+    mark(g, t, u, name, Infinity);
+    recurring(g, u, () => t.hp && marked(g, t, u, name), () => hit(g, u, t, 5, 'affliction'));
+  });
+  const zukokku = enemies((g, u, targets) => targets.forEach(t => hit(g, u, t, 15, 'affliction')),
+    { catalogIndex: 4, overrideCooldown: true });
+  const infernoGust = enemy((g, u, target) => allEnemies(g, u).forEach(t => hit(g, u, t, t === target ? 40 : 15)),
+    { catalogIndex: 5, overrideCooldown: true });
+  const overexertion = bonus => enemy((g, u, t) => {
+    hit(g, u, t, 20);
+    bonus(g, u, t);
+  }, { catalogIndex: 4, overrideCooldown: true });
+  const burnOverexertion = overexertion((g, u, t) => mark(g, t, u, 'fieldOverexertion', Infinity));
+  const healOverexertion = overexertion((g, u) => heal(g, u, 15));
+  const cleanseOverexertion = overexertion(cleanseHarmful);
+  const selectAnimal = (key, replacement = {}) => self((_g, u) => {
+    (u.selectedAnimals ??= new Set()).add(key);
+  }, {
+    allow: (g, u) => !u.selectedAnimals?.has(key) && (u.animalLocks?.get(key) ?? -1) <= g.turn,
+    ...replacement,
+  });
+  const selectRhino = selectAnimal('rhino', { catalogIndex: 4 });
+  const crownShockwave = enemies((g, u, targets) => {
+    targets.forEach(t => hit(g, u, t, 20));
+    later(g, u, 1, () => targets.forEach(t => hit(g, u, t, 5, 'affliction')));
+    u.crownReady = false;
+  }, { catalogIndex: 4, overrideCooldown: true });
+  const soulSteal = enemy((g, u, t) => {
+    heal(g, u, hit(g, u, t, 20, 'affliction'));
+    hit(g, u, t, 15, 'affliction');
+    if (t.hp <= 5 && t.hp && !effect(g, t, 'survival')) defeat(g, t);
+  }, { catalogIndex: 4, overrideCooldown: true, validTarget: (g, u, t) => marked(g, t, u, 'mindInvasion') });
+  const shinraTensei = enemies((g, u, targets) => {
+    targets.forEach(t => hit(g, u, t, 30));
+    guard(g, u);
+    delete u.effects.shinraTensei;
+  }, { catalogIndex: 4, overrideCooldown: true });
+  const chibakuTensei = enemies((g, u, targets) => {
+    targets.forEach(t => {
+      hit(g, u, t, 30);
+      apply(g, t, 'weakness', 1, 5, true);
+    });
+    delete u.effects.chibakuTensei;
+  }, { catalogIndex: 5, overrideCooldown: true });
+  const parasiticGrab = enemy((g, u, t) => {
+    apply(g, t, 'forcedTarget', 1, u, true);
+    mark(g, t, u, 'parasiticGrab', 2);
+  }, { catalogIndex: 4, overrideCooldown: true });
+  const bijuudama = enemies((g, u, targets) => targets.forEach(t => hit(g, u, t, 35, 'piercing')),
+    { catalogIndex: 4, overrideCooldown: true });
+  const hiddenIzanagi = self((g, u) => {
+    u.hiddenIzanagiUsed = true;
+    const health = u.tobiStoredHealth;
+    later(g, u, 2, () => { u.hp = health; }).resolveWhileDefeated = true;
+  }, { catalogIndex: 4, overrideCooldown: true, allow: (_g, u) => !u.hiddenIzanagiUsed });
+  const detonatePaper = enemies((g, u, targets) => {
+    targets.filter(t => marked(g, t, u, 'paperOcean')).forEach(t => {
+      stun(g, t, 'all', 2);
+      hit(g, u, t, 20);
+    });
+    delete u.effects.paperOcean;
+  }, { catalogIndex: 4, overrideCooldown: true });
+  const planetary = enemy((g, u, t) => {
+    hit(g, u, t, 35);
+    if (!t.hp) {
+      apply(g, u, 'power', 2, 10);
+      apply(g, u, 'survival', 2);
+    }
+  }, { catalogIndex: 4, overrideCooldown: true });
+  const miniBijuudama = enemy((g, u, t) => {
+    hit(g, u, t, 35, 'affliction');
+    apply(g, t, 'weakness', 1, 10, true);
+    apply(g, t, 'skillTax', 1, 1, true);
+  }, { catalogIndex: 5, overrideCooldown: true });
+  const miniShuriken = enemy((g, u, t) => { removeDefense(t); hit(g, u, t, 15, 'piercing'); },
+    { catalogIndex: 6, overrideCooldown: true });
+  const hundredHeal = self((g, u) => { cleanseHarmful(g, u); heal(g, u, 25); },
+    { overrideCooldown: true, cost: () => [] });
+  const superiorHealing = (g, _u, t) => { heal(g, t, Math.floor((100 - t.hp) / 2)); cleanseAffliction(g, t); };
+  const cableLeech = (g, u, t) => {
+    const stacks = count(t, u, 'cableLeech');
+    if (stacks) heal(g, u, hit(g, u, t, 5 * stacks, 'affliction'));
+  };
+  const tacticalBind = enemies((g, u, targets) => targets.filter(t => marked(g, t, u, 'tacticalRange')).forEach(t => {
+    if (available(g, u, t)) stun(g, t, ['physical', 'chakra'], 2);
+    hit(g, u, t, 30);
+  }), { catalogIndex: 4, overrideCooldown: true,
+    allow: (g, u) => allEnemies(g, u).some(t => marked(g, t, u, 'tacticalRange')) });
+  const superPunch = enemy((g, u, t) => {
+    cleanseHarmful(g, u);
+    hit(g, u, t, 30);
+    u.extraRandomCost = (u.extraRandomCost ?? 0) + 2;
+  }, { catalogIndex: 4 });
+  const insectAssault = enemy((g, u, t) => {
+    mark(g, t, u, 'insectAssault', 3);
+    afflictionOverTime(g, u, t, 3, 10);
+  }, { validTarget: (g, u, t) => !marked(g, t, u, 'insectAssault') });
+  const lionStrike = (damage, upgradedDamage = damage) => (g, u, t) => {
+    const improved = effect(g, u, 'enhancedVision');
+    if (improved || available(g, u, t)) disrupt(g, t, improved ? chakraTypes : ['taijutsu', 'ninjutsu'], u);
+    hit(g, u, t, improved ? upgradedDamage : damage, 'piercing');
+  };
+  const chakraLionAttack = enemy(lionStrike(25), { catalogIndex: 4, overrideCooldown: true });
+  const tailRotatingFang = enemy((g, u, t) => {
+    hit(g, u, t, 45, 'piercing');
+    guard(g, u);
+    u.tailFatigue = (u.tailFatigue ?? 0) + 1;
+    t.tailFatigue = (t.tailFatigue ?? 0) + 1;
+  }, { catalogIndex: 4, overrideCooldown: true });
+  const fallenAllies = (g, u) => g.teams[u.side].filter(t => !t.hp).length;
+  const fateOfHisOwn = move('ally', (g, u, t) => {
+    u.fateUsed = true;
+    apply(g, t, 'reflectTo', Infinity, u);
+  }, { catalogIndex: 5, overrideCooldown: true, allow: (_g, u) => !u.fateUsed, validTarget: (_g, u, t) => u !== t });
+  const fatalSting = enemy((g, u, t) => {
+    if (available(g, u, t)) apply(g, t, 'damageCap', 1, 10, true);
+    hit(g, u, t, marked(g, t, u, 'stingPierce') ? 40 : 25, 'piercing');
+  }, { catalogIndex: 4, overrideCooldown: true });
+  const mainClasses = ['physical', 'chakra', 'mental', 'affliction'];
+  const sleepingForestPollen = enemy((g, u, t) => {
+    mark(g, t, u, 'sleepingForestPollen', 3);
+    afflictionOverTime(g, u, t, 3, 15);
+    trap(g, u, t, 3, (game, _source, target, classes) => {
+      const type = mainClasses.slice(0, 3).find(candidate => classes.startsWith(candidate))
+        ?? mainClasses.slice(0, 3).find(candidate => classes.includes(candidate));
+      if (type && !effect(game, target, 'stunImmune') && !effect(game, target, 'immunity')) {
+        const previous = effect(game, target, 'stun') ?? [];
+        stun(game, target, type, 1);
+        if (effect(game, target, 'stun') !== previous && target.effects.stun) target.effects.stun.until++;
+      }
+      return false;
+    }, { outgoing: true });
+  }, {
+    catalogIndex: 4,
+    overrideCooldown: true,
+    validTarget: (g, u, t) => !marked(g, t, u, 'sleepingForestPollen'),
+  });
+  const madaraWoodDragon = enemy((g, u, t) => {
+    if (available(g, u, t)) disrupt(g, t, ['taijutsu', 'ninjutsu', 'genjutsu'], u, true);
+    hit(g, u, t, 35);
+    u.shields += 15;
+  }, {
+    catalogIndex: 5, overrideCooldown: true,
+    cost: (g, u, base) => effect(g, u, 'deepForest') ? ['bloodline', 'random'] : base,
+  });
+  const madaraEntangle = (g, u, t) => {
+    if (available(g, u, t)) apply(g, t, 'harmStun', 1, true, true);
+    hit(g, u, t, 15, 'piercing');
+  };
+  const explosionCharge = (key, detonate) => self((g, u) => {
+    const armor = { points: 10, until: Infinity, onBreak: source => {
+      if (u[key] === armor) { u[key] = null; detonate(g, u, source); }
+    } };
+    (u.barriers ??= []).push(armor);
+    u[key] = armor;
+  });
+  const silentPrimer = (g, u, t) => hit(g, u, t, 15, 'piercing');
+  const silentChain = (g, u, t) => {
+    hit(g, u, t, 10, 'affliction');
+    recurring(g, u, () => t.hp, () => hit(g, u, t, 10, 'affliction'));
+  };
+  const hairSpikes = (g, u, t) => {
+    if (!t.hp) return;
+    setCount(t, u, 'hairSpikes', count(t, u, 'hairSpikes') + 1);
+    recurring(g, u, () => t.hp, () => hit(g, u, t, 2, 'piercing'));
+  };
+  const wireString = (g, u, t) => {
+    if (available(g, u, t)) {
+      setCount(t, u, 'wireString', count(t, u, 'wireString') + 1);
+      mark(g, t, u, 'wireDamage', Infinity);
+    }
+  };
+  const markBomb = (t, u, amount) => setCount(t, u, 'katsu', count(t, u, 'katsu') + amount);
+  const izanami = enemy((g, u, t) => {
+    u.sharinganUsed.add(6);
+    trap(g, u, t, Infinity, (game, _source, target, _classes, { skill }) => {
+      target.izanamiLocks ??= {};
+      target.izanamiLocks[game.context.index] = game.turn + 2 * (3 + (Number(skill.cooldown) || 0));
+      return true;
+    }, { outgoing: true, counter: true });
+  }, { catalogIndex: 6, overrideCooldown: true });
+  const edoMangekyou = enemy((g, u, t) => {
+    u.sharinganUsed.add(4);
+    hit(g, u, t, 20, 'affliction');
+    stun(g, t, 'all', 1);
+    recurring(g, u, () => t.hp, () => hit(g, u, t, 5, 'affliction'));
+  }, { catalogIndex: 4, overrideCooldown: true });
+  const edoKoto = move('ally', (g, u, t) => {
+    u.sharinganUsed.add(5);
+    apply(g, t, 'edoKoto', Infinity);
+  }, { catalogIndex: 5, overrideCooldown: true });
+  const edoSharingan = { 4: edoMangekyou, 5: edoKoto, 6: izanami };
+  const yasaka = enemies((g, u, targets) => targets.forEach(t => hit(g, u, t, 40, 'piercing')),
+    { catalogIndex: 4, overrideCooldown: true });
+  const threeFinger = self((g, u) => {
+    changedDamage(g, u, Infinity, 15);
+    u.nukiteStage = 2;
+  }, { catalogIndex: 4, overrideCooldown: true });
+  const hostageDrain = enemy((g, u, t) => {
+    heal(g, u, hit(g, u, t, 10, 'affliction'));
+    disrupt(g, t, ['bloodline', 'genjutsu'], u, true);
+    setCount(t, u, 'darkUnseal', count(t, u, 'darkUnseal') + 1);
+  }, { catalogIndex: 4, overrideCooldown: true, validTarget: (g, u, t) => marked(g, t, u, 'hostage') });
+  const webStack = (t, u) => setCount(t, u, 'edoWeb', count(t, u, 'edoWeb') + 1);
+  const stickyArrow = enemy((g, u, t) => {
+    removeDefense(t);
+    hit(g, u, t, 25 + 10 * count(t, u, 'edoWeb'), 'piercing');
+    setCount(t, u, 'edoWeb', 0);
+  }, { catalogIndex: 4, overrideCooldown: true });
+  const clayClone = enemy((g, u, t) => trap(g, u, t, 1, (game, _source, target, _classes, { harmful }) => {
+    if (!harmful) return false;
+    hit(game, u, target, 20, 'piercing');
+    return true;
+  }, { outgoing: true, counter: true }), { catalogIndex: 4, overrideCooldown: true });
+  const edoTotsuka = enemy((g, u, t) => {
+    hit(g, u, t, 20, 'piercing'); disrupt(g, t, ['bloodline', 'genjutsu'], u);
+  }, { catalogIndex: 5, overrideCooldown: true });
+  const flameMask = enemy((g, u, t) => {
+    hit(g, u, t, 20, 'affliction'); apply(g, t, 'supportStun', 1, true, true);
+  }, { catalogIndex: 6, overrideCooldown: true });
+  const humanPathCopy = enemy((g, u, t) => {
+    heal(g, u, hit(g, u, t, 20, 'affliction')); apply(g, t, 'harmStun', 1, true, true);
+  }, { catalogIndex: 7, overrideCooldown: true });
+  const storeMirror = (u, move, skill = move?.copiedSkill) => {
+    if (move?.target === 'enemy' && skill) (u.mirrorStore ??= []).push({ ...move, copiedSkill: skill });
+  };
+  const mirrorGuard = (g, u) => {
+    if (u.mirrorGuardUntil > g.turn) return;
+    u.mirrorGuardUntil = g.turn + 4;
+    trap(g, u, u, 1, (game, _source, target, classes, { skill }) => {
+      if (!classes.includes('physical') && !classes.includes('chakra')) return false;
+      storeMirror(u, game.context.move, skill);
+      (game.context.nullify ??= new Set()).add(target);
+    });
+  };
+  const masteredPalm = enemy((g, u, t) => {
+    hit(g, u, t, 30, 'piercing');
+    const before = g.ticks.length;
+    g.ticks = g.ticks.filter(entry => !(entry.source === t && entry.delayedCast));
+    if (g.ticks.length < before) stun(g, t, 'all', 1);
+  }, { catalogIndex: 4, overrideCooldown: true });
+  const equalize = (u, t) => { u.hp = t.hp = Math.ceil((u.hp + t.hp) / 2); };
+  const snakeBite = enemy((g, u, t) => {
+    equalize(u, t);
+    heal(g, u, hit(g, u, t, 25, 'affliction'));
+  }, { catalogIndex: 5, overrideCooldown: true });
+  const statueChains = (g, u, t) => {
+    heal(g, u, hit(g, u, t, 15, 'affliction'));
+    if (t.hp) trap(g, u, t, 1, () => { u.storedBloodline = (u.storedBloodline ?? 0) + 1; }, { outgoing: true });
+  };
+  const protectHabanero = (g, u) => {
+    const ally = effect(g, u, 'habanero');
+    if (ally?.hp) heal(g, ally, 15);
+  };
+  const concealedAttack = enemy((g, u, t) => {
+    hit(g, u, t, 20);
+    const allies = living(g, u.side);
+    shieldAlly(g, allies[Math.floor(g.random() * allies.length)]);
+  }, { catalogIndex: 4, overrideCooldown: true });
+
+  const kits = {
+    'akimichi-chouji': [
+      enemy((g, u, t) => hit(g, u, t, 20 + 20 * (u.pills ?? 0))),
+      enemy((g, u, t) => {
+        apply(g, u, 'invulnerable', 2);
+        repeat(g, u, 2, () => hit(g, u, t, 10 + 10 * (u.pills ?? 0)));
+      }),
+      self((g, u) => {
+        const pills = u.pills ?? 0;
+        hit(g, u, u, 15 + 5 * pills, 'affliction');
+        u.pills = pills + 1;
+        if (u.hp && u.pills === 3) g.log.push('Chouji activated Butterfly Mode.');
+      }, {
+        allow: (_g, u) => (u.pills ?? 0) < 3,
+        cost: (_g, u, base) => [...base, ...Array(2 * (u.pills ?? 0)).fill('random')],
+      }),
+      block,
+    ],
+    'yamanaka-ino': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) {
+          stun(g, t, 'non-mental', 1);
+          apply(g, t, 'exposed', marked(g, t, u, 'hair') ? 2 : 1, true, true);
+        }
+        const others = allEnemies(g, u).filter(enemy => enemy !== t);
+        if (others.length) hit(g, u, others[Math.floor(g.random() * others.length)], 20, 'ignoresGuard');
+      }),
+      enemy((g, u, t) => {
+        if (!available(g, u, t)) return;
+        const duration = marked(g, t, u, 'hair') ? 4 : 3;
+        stun(g, t, 'all', duration);
+        apply(g, t, 'exposed', duration, true, true);
+        mark(g, t, u, 'heart', duration + 2);
+        when(g, u, 'valentine', duration, 2);
+      }, { replace: (g, u) => window(g, u, 'valentine') ? valentine : null }),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) trap(g, u, t, 1, (_game, _source, _target, _classes, { harmful }) => {
+          if (!harmful) return false;
+          mark(g, t, u, 'hair', 2);
+        }, { outgoing: true });
+      }),
+      block,
+    ],
+    tenten: [
+      enemies((g, u, targets) => {
+        const boost = u.releaseUses > 0 ? 5 : 0;
+        if (boost) u.releaseUses--;
+        const splash = (t, damage) => {
+          if (hit(g, u, t, damage + boost)) setCount(t, u, 'dragons', count(t, u, 'dragons') + 1);
+        };
+        const hitAll = () => targets.forEach(t => splash(t, 10));
+        repeat(g, u, 2, hitAll);
+        apply(g, u, 'dragonsRunning', 2);
+        when(g, u, 'twinFollowUp', 2, 2);
+      }, {
+        allow: (g, u) => !effect(g, u, 'dragonsRunning'),
+        replace: (g, u) => window(g, u, 'twinFollowUp') ? enemy((game, source, target) => {
+          const boost = source.releaseUses > 0 ? 5 : 0;
+          if (boost) source.releaseUses--;
+          for (const victim of allEnemies(game, source)) {
+            if (hit(game, source, victim, (victim === target ? 20 : 10) + boost)) {
+              setCount(victim, source, 'dragons', count(victim, source, 'dragons') + 1);
+            }
+          }
+          delete source.effects.twinFollowUp;
+        }) : null,
+      }),
+      enemies((g, u, targets) => {
+        const improved = u.releaseUses > 0;
+        if (improved) u.releaseUses--;
+        for (const t of targets) {
+          if (improved && available(g, u, t)) stun(g, t, ['physical', 'chakra'], 1);
+          hit(g, u, t, 15 + 5 * count(t, u, 'dragons'), 'piercing');
+          setCount(t, u, 'dragons', 0);
+        }
+      }),
+      self((g, u) => { apply(g, u, 'nonMentalGuard', 1); u.releaseUses = 3; }),
+      block,
+    ],
+    'hyuuga-neji': [
+      enemy((g, u, t) => {
+        repeat(g, u, 2, () => hit(g, u, t, 25));
+        if (available(g, u, t)) apply(g, t, 'supportTax', 2);
+      }),
+      enemies((g, u, targets) => {
+        guard(g, u);
+        for (const t of targets) hit(g, u, t, 15);
+      }),
+      enemy((g, u, t) => {
+        const canDrain = available(g, u, t);
+        hit(g, u, t, 40);
+        if (canDrain) disrupt(g, t, chakraTypes, u);
+      }, {
+        cost: (g, u, base) => last(g, u, 0) ? ['taijutsu', 'random']
+          : last(g, u, 1) ? ['bloodline', 'random'] : base,
+      }),
+      block,
+    ],
+    'rock-lee': [
+      enemy((g, u, t) => {
+        const improved = effect(g, u, 'leeGate') || effect(g, u, 'leeStrain');
+        const pace = { until: g.turn + 5, reduction: 5, lotus: true };
+        u.modifiers.push(pace);
+        repeat(g, u, 3, () => hit(g, u, t, improved ? 20 : 10), () => u.modifiers.includes(pace));
+      }),
+      enemy((g, u, t) => {
+        const stacks = u.modifiers.filter(entry => entry.lotus && entry.until >= g.turn).length;
+        const improved = effect(g, u, 'leeGate') || effect(g, u, 'leeStrain');
+        hit(g, u, t, 35 + 10 * stacks + (improved ? 15 : 0));
+      }),
+      self((g, u) => {
+        for (const key of ['stun', 'exposed', 'weakness', 'supportTax']) delete u.effects[key];
+        u.marks.clear();
+        u.traps = u.traps.filter(entry => entry.owner.side === u.side);
+        apply(g, u, 'invulnerable', 2);
+        apply(g, u, 'afflictionGuard', 2);
+        apply(g, u, 'immunity', 2);
+        apply(g, u, 'leeGate', 2);
+        when(g, u, 'leeStrain', 2, 2);
+      }, { replace: (g, u) => window(g, u, 'leeStrain') ? finalLotus : null }),
+      block,
+    ],
+    'gaara-of-the-desert': [
+      enemy((g, u, t) => {
+        hit(g, u, t, 50 + 25 * count(t, u, 'coffin'), 'affliction');
+        setCount(t, u, 'coffin', 0);
+      }),
+      enemy((g, u, t) => {
+        if (!available(g, u, t)) return;
+        stun(g, t, 'non-mental', 1);
+        setCount(t, u, 'coffin', count(t, u, 'coffin') + 1);
+      }),
+      self((g, u) => {
+        let triggered = false;
+        for (const ally of living(g, u.side)) trap(g, u, ally, 2, (game, _source, target, classes) => {
+          if (triggered) return false;
+          if (classes.includes('affliction')) {
+            heal(game, target, 10);
+            apply(game, target, 'afflictionGuard', 1);
+          } else if (classes.includes('mental')) {
+            guard(game, target);
+          } else if (classes.includes('physical') || classes.includes('chakra')) {
+            when(game, target, 'discount', 0, 1);
+            target.effects.discount.until++;
+          } else {
+            return false;
+          }
+          triggered = true;
+          return true;
+        });
+      }),
+      block,
+    ],
+    kankuro: [
+      enemy((g, u, t) => hit(g, u, t, window(g, u, 'puppets') ? 35 : 30, 'piercing')),
+      enemies((g, u, targets) => {
+        repeat(g, u, window(g, u, 'puppets') ? 2 : 1,
+          () => targets.forEach(t => hit(g, u, t, 10, 'affliction')));
+      }),
+      self((g, u) => { u.shields += 10; when(g, u, 'puppets', 1, 3); }),
+      block,
+    ],
+    temari: [
+      enemy((g, u, t) => {
+        hit(g, u, t, 20, 'piercing');
+        for (const other of allEnemies(g, u)) if (other !== t) hit(g, u, other, 10, 'piercing');
+        apply(g, u, 'nonMentalGuard', 1);
+      }),
+      enemies((g, u, targets) => targets.forEach(t => hit(g, u, t, 35)),
+        { cost: (g, u, base) => last(g, u, 0) ? minusRandom(base) : base }),
+      enemies((g, u, targets) => {
+        for (const ally of living(g, u.side)) guard(g, ally);
+        for (const t of targets) if (available(g, u, t)) apply(g, t, 'weakness', last(g, u, 0) ? 2 : 1, 20, true);
+      }),
+      block,
+    ],
+    'tsuchi-kin': [
+      enemy((g, u, t) => hit(g, u, t, last(g, u, 1) ? 30 : last(g, u, 2) ? 40 : 15)),
+      enemy((g, u, t) => {
+        if (!available(g, u, t)) return;
+        stun(g, t, 'all', 1);
+        if (last(g, u, 0)) apply(g, t, 'exposed', 2, true, true);
+      }),
+      enemy((g, u, t) => {
+        if (!available(g, u, t)) return;
+        disrupt(g, t, chakraTypes, u);
+        if (last(g, u, 0)) mark(g, t, u, 'bell', Infinity);
+      }),
+      block,
+    ],
+    'abumi-zaku': [
+      enemy(zakuCut),
+      move('ally', (g, u, t) => trap(g, u, t, 1, (game, source) => {
+        const original = game.context;
+        game.context = { source: u, classes: 'physical instant ranged' };
+        zakuCut(game, u, source);
+        game.context = original;
+      }, { counter: true })),
+      enemies((g, u, targets) => {
+        targets.forEach(t => hit(g, u, t, 45));
+        gainChakra(g, u.side);
+      }, { allow: (g, u) => Boolean(window(g, u, 'extremeCutter')) }),
+      block,
+    ],
+    'kinuta-dosu': [
+      enemy((g, u, t) => {
+        const targetable = available(g, u, t);
+        hit(g, u, t, 20 + (last(g, u, 1) ? 10 : 0) + (window(g, u, 'arm') ? 20 : 0));
+        if (targetable) {
+          apply(g, t, 'exposed', 2, true, true);
+          mark(g, t, u, 'echo', 4);
+        }
+      }),
+      enemy((g, u, t) => {
+        const markUntil = t.marks.get(u)?.echo ?? -1;
+        const echoBonus = markUntil >= g.turn && markUntil - g.turn < 4 ? 10 : 0;
+        if (available(g, u, t)) stun(g, t, 'all', 1);
+        hit(g, u, t, 10 + echoBonus + (window(g, u, 'arm') ? 10 : 0));
+      }),
+      self((g, u) => when(g, u, 'arm', 1, 5)),
+      block,
+    ],
+    haku: [
+      enemy((g, u, t) => hit(g, u, t, effect(g, u, 'mirrors') ? 45 : 35)),
+      enemy((g, u, t) => stun(g, t, 'all', effect(g, u, 'mirrors') ? 2 : 1, true)),
+      enemies((g, u, targets) => {
+        repeat(g, u, 3, () => targets.forEach(t => hit(g, u, t, 10)));
+        delayedGuard(g, u, 'mirrors', 3, 3, 30);
+        when(g, u, 'stunImmune', 3, 3);
+      }),
+      block,
+    ],
+    'young-kakashi': [
+      youngKakashiStrike(20),
+      youngKakashiStrike(25),
+      enemy((g, u, t) => {
+        if (!available(g, u, t)) return;
+        trap(g, u, t, 1, (game, _source, _target, _classes, { skill }) => {
+          const description = skill.description.toLowerCase();
+          if (/(remov\w*|steal\w*|los\w*)[^.]{0,42}chakra/.test(description)) {
+            gainChakra(game, u.side);
+          } else if (/stun\w*/.test(description)) {
+            u.effects.copyStun = { from: game.turn + 1, until: game.turn + 2, value: true };
+          } else if (/\d+[^.]{0,25}damage/.test(description)) {
+            u.effects.power = { from: game.turn + 1, until: game.turn + 2, value: 10 };
+          } else {
+            return false;
+          }
+        }, { outgoing: true });
+      }),
+      block,
+    ],
+    'uchiha-obito': [
+      enemy((g, u, t) => effect(g, u, 'obitoSharingan')
+        ? hit(g, u, t, 25, 'piercingIgnoresGuard') : hit(g, u, t, 15)),
+      enemy((g, u, t) => afflictionOverTime(g, u, t, effect(g, u, 'obitoSharingan') ? 1 : 2,
+        effect(g, u, 'obitoSharingan') ? 30 : 15)),
+      self((g, u) => {
+        apply(g, u, 'obitoSharingan', 4);
+        changedDamage(g, u, 4, 15);
+        u.lastDiscount = null;
+      }),
+      block,
+    ],
+    'nohara-rin': [
+      enemy((g, u, t) => {
+        const targetable = available(g, u, t);
+        hit(g, u, t, 20, 'piercing');
+        if (targetable && t.hp) trap(g, u, t, 1, game => {
+          const context = game.context;
+          game.context = { source: u, classes: 'physical ranged' };
+          hit(game, u, t, 20, 'piercing');
+          game.context = context;
+        }, { outgoing: true });
+      }),
+      move('ally', (g, _u, t) => {
+        heal(g, t, 25);
+        cleanseAffliction(g, t);
+      }),
+      move('ally', (g, u, t) => {
+        changedDamage(g, t, 3, 15);
+        repeat(g, u, 3, () => heal(g, t, 15));
+      }),
+      block,
+    ],
+    'hyuuga-hanabi': [
+      hanabiStrike('chakra', (g, u, target) => disrupt(g, target, chakraTypes.filter(type => type !== 'genjutsu'), u)),
+      hanabiStrike('physical', (g, _u, target) => {
+        stun(g, target, 'all', 1);
+        if (effect(g, target, 'stun')) target.effects.stun.until++;
+      }),
+      self((g, u) => {
+        apply(g, u, 'survival', 2);
+        apply(g, u, 'stunImmune', 2);
+        apply(g, u, 'power', 2, 5);
+      }),
+      block,
+    ],
+    'demon-brothers': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) mark(g, t, u, 'chain', 4);
+        when(g, u, 'chainShred', 1, 3);
+        when(g, u, 'classGuard', 1, 3, ['mental', 'affliction']);
+      }, { replace: (g, u) => effect(g, u, 'chainShred') ? chainShred : null }),
+      enemy((g, u, t) => {
+        u.shields += 10;
+        if (effect(g, u, 'chainShred') && marked(g, t, u, 'chain')) stun(g, t, 'non-mental', 1);
+        hit(g, u, t, marked(g, t, u, 'chain') ? 35 : 30);
+      }),
+      self((g, u) => { u.shields += 20; g.chakra[u.side].taijutsu++; }),
+      block,
+    ],
+    'momochi-zabuza': [
+      enemy((g, u, t) => effect(g, u, 'mist')
+        ? hit(g, u, t, 45, 'piercingIgnoresGuard') : hit(g, u, t, 30, 'piercing')),
+      enemies((g, u, targets) => targets.forEach(t => {
+        if (available(g, u, t)) stun(g, t, ['physical', 'affliction'], 1);
+        hit(g, u, t, 10);
+      })),
+      enemies((g, u, targets) => {
+        targets.forEach(t => apply(g, t, 'classTax', 2, ['physical', 'mental']));
+        when(g, u, 'mist', 2, 2);
+        tick(g, u, 3, () => {
+          if (effect(g, u, 'mist')) changedDamage(g, u, 2, 10);
+        });
+      }),
+      block,
+    ],
+    oboro: [
+      enemy(oboroAmbush, { replace: (g, u) => effect(g, u, 'haze')
+        ? enemies((game, source, targets) => targets.forEach(target => oboroAmbush(game, source, target))) : null }),
+      enemies((g, u, targets) => targets.forEach(t => hit(g, u, t, effect(g, u, 'haze') ? 20 : 15))),
+      self((g, u) => {
+        delayedGuard(g, u, 'haze', 1, 3, 30);
+        when(g, u, 'classGuard', 1, 3, ['mental']);
+      }),
+      block,
+    ],
+    shigure: [
+      self((g, u) => {
+        changedDamage(g, u, 3, 5);
+        when(g, u, 'needles', 3, 3);
+        const lastTrigger = new Map();
+        for (const ally of living(g, u.side)) trap(g, u, ally, 3, (game, source) => {
+          if (lastTrigger.get(source) === game.turn) return false;
+          lastTrigger.set(source, game.turn);
+          const context = game.context;
+          game.context = { source: u, classes: 'physical ranged' };
+          hit(game, u, source, 5, 'piercing');
+          game.context = context;
+          return false;
+        });
+      }),
+      enemies((g, u, targets) => {
+        for (const t of targets) mark(g, t, u, 'sprinkling', 5);
+        const applyNeedles = () => targets.forEach(t => hit(g, u, t, 10, 'piercing'));
+        repeat(g, u, 3, applyNeedles);
+        when(g, u, 'barrage', 3, 2);
+      }, { allow: (g, u) => Boolean(effect(g, u, 'needles')) }),
+      enemy((g, u, t) => hit(g, u, t, 30), {
+        allow: (g, u) => Boolean(effect(g, u, 'barrage')),
+        validTarget: (g, u, t) => marked(g, t, u, 'sprinkling'),
+      }),
+      block,
+    ],
+    'shiore-orochimaru': [
+      enemy((g, u, t) => {
+        const targetable = !effect(g, t, 'immunity') && !effect(g, t, 'afflictionGuard');
+        afflictionOverTime(g, u, t, 3, 10);
+        if (targetable) {
+          apply(g, t, 'weakness', 3, 10, true);
+          apply(g, t, 'harmTax', 3, true, true);
+        }
+      }),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) stun(g, t, 'all', 1);
+        repeat(g, u, 2, () => hit(g, u, t, 20));
+      }),
+      enemy((g, u, t) => {
+        mark(g, t, u, 'curseSeal', 3);
+        apply(g, t, 'noInvulnerability', 3, true, true);
+        afflictionOverTime(g, u, t, 3, 5, true);
+      }),
+      block,
+    ],
+    jiroubou: [
+      enemy((g, u, t) => hit(g, u, t, last(g, u, 1) ? 45 : 35)),
+      enemies((g, u, targets) => targets.forEach(t => hit(g, u, t, last(g, u, 0) ? 20 : 15))),
+      enemies((g, u, targets) => {
+        if (targets.length) {
+          disrupt(g, targets[0], chakraTypes, u, true);
+          disrupt(g, targets[0], chakraTypes, u, true);
+        }
+        for (const ally of living(g, u.side)) guard(g, ally);
+      }),
+      block,
+    ],
+    kidoumaru: [
+      enemy((g, u, t) => hit(g, u, t, 50, 'piercing')),
+      enemies((g, u, targets) => {
+        repeat(g, u, 5, () => targets.forEach(t => hit(g, u, t, 10)));
+        when(g, u, 'spiderTax', 5, 5);
+      }),
+      move('ally', (g, u, t) => trap(g, u, t, 1, (game, source, _target, _classes, { skill }) => {
+        if (!/\d+[^.]{0,25}damage/i.test(skill.description)) return false;
+        apply(game, source, 'weakness', 2, 15, true);
+        u.cooldown[2] += 2;
+        return true;
+      }, { counter: true })),
+      block,
+    ],
+    sakon: [
+      enemy((g, u, t) => hit(g, u, t, 40)),
+      enemy((g, u, t) => {
+        u.parasite = t;
+        hit(g, u, t, 15, 'affliction');
+        heal(g, u, 5);
+      }, { validTarget: (_g, u, t) => u.parasite !== t }),
+      self((g, u) => { u.parasite = null; heal(g, u, 30); }),
+      block,
+    ],
+    tayuya: [
+      enemies((g, u, targets) => {
+        repeat(g, u, 2, () => targets.forEach(t => hit(g, u, t, 15, 'piercing')));
+        tick(g, u, 3, () => {
+          if (u.history.some(entry => entry.index === 0 && entry.turn === g.turn - 4)) changedDamage(g, u, 2, 10);
+        });
+      }),
+      enemy((g, u, t) => {
+        if (last(g, u, 0)) disrupt(g, t, chakraTypes, u);
+        if (last(g, u, 2) && available(g, u, t)) stun(g, t, 'all', 1);
+        hit(g, u, t, 15, 'affliction');
+      }),
+      enemies((g, u, targets) => targets.forEach(t => {
+        if (available(g, u, t)) stun(g, t, ['physical', 'chakra'], 1);
+      })),
+      block,
+    ],
+    kimimaro: [
+      enemy((g, u, t) => { hit(g, u, t, 30); hit(g, u, u, 5, 'affliction'); }),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) stun(g, t, 'all', 1);
+        hit(g, u, t, 45);
+        hit(g, u, u, 10, 'affliction');
+      }),
+      enemies((g, u, targets) => {
+        for (const t of targets) {
+          if (available(g, u, t)) apply(g, t, 'classWeakness', 1, { classes: ['physical', 'chakra'], amount: 15 }, true);
+          hit(g, u, t, 35, 'piercing');
+        }
+        afflictionOverTime(g, u, u, 2, 15);
+      }),
+      block,
+    ],
+    'touji-mizuki': [
+      enemy((g, u, t) => {
+        if (effect(g, u, 'ambushTactics')) hit(g, u, t, 30, 'piercing');
+        else repeat(g, u, 2, () => hit(g, u, t, 15, 'piercing'));
+      }),
+      enemy((g, u, t) => {
+        u.shurikenThrown = (u.shurikenThrown ?? 0) + 1;
+        hit(g, u, t, 20 + 10 * Math.floor((100 - t.hp) / 20) + (effect(g, u, 'ambushTactics') ? 30 : 0), 'piercing');
+      }, { allow: (_g, u) => (u.shurikenThrown ?? 0) < 2 }),
+      self((g, u) => {
+        when(g, u, 'ambushTactics', 1, 1);
+        tick(g, u, 2, () => { if (effect(g, u, 'ambushTactics')) guard(g, u); });
+      }),
+      block,
+    ],
+    'umino-iruka': [
+      enemy((g, u, t) => hit(g, u, t, 20 + 10 * Math.floor((100 - u.hp) / 30), 'piercing')),
+      move('ally', (g, _u, t) => shieldAlly(g, t)),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) {
+          mark(g, t, u, 'seals', 2);
+          trap(g, u, t, 2, game => {
+            t.marks.get(u) && delete t.marks.get(u).seals;
+            hit(game, u, t, 20, 'piercing');
+          }, { outgoing: true });
+        }
+        when(g, u, 'concealed', 1, 1);
+      }, { replace: (g, u) => effect(g, u, 'concealed') ? concealedAttack : null }),
+      block,
+    ],
+    'akadou-yoroi': [
+      self((g, u) => when(g, u, 'absorption', 1, 3)),
+      enemy((g, u, t) => {
+        heal(g, u, hit(g, u, t, 20, 'affliction'));
+        if (effect(g, u, 'assault')) disrupt(g, t, ['bloodline'], u, true);
+        if (!t.hp) return;
+        t.effects.weakness = { value: 5, until: Infinity };
+        trap(g, u, t, Infinity, (_g, _source, _target, _classes, { skill }) => {
+          if (!/\d+[^.]{0,25}damage/i.test(skill.description)) return false;
+          t.clearDrainAfterAct = t.effects.weakness;
+          return true;
+        }, { outgoing: true });
+      }, { allow: (g, u) => Boolean(effect(g, u, 'absorption')) }),
+      enemy((g, u, t) => {
+        apply(g, u, 'assault', 3);
+        repeat(g, u, 3, () => {
+          heal(g, u, hit(g, u, t, 12, 'affliction'));
+          disrupt(g, t, ['bloodline', 'ninjutsu'], u, true);
+        }, undefined, { target: t, type: 'affliction' });
+      }, { allow: (g, u) => Boolean(effect(g, u, 'absorption')) }),
+      block,
+    ],
+    'tsurugi-misumi': [
+      move('any', (g, u, t) => {
+        if (u.side === t.side) changedDamage(g, t, 1, 15);
+        else hit(g, u, t, 15, 'ignoresGuard');
+      }),
+      enemy((g, u, t) => {
+        if (!available(g, u, t)) return;
+        apply(g, u, 'reflectTo', 2, t);
+        apply(g, t, 'exposed', 2, true, true);
+      }),
+      self((g, u) => {
+        u.shields += 15;
+        const target = effect(g, u, 'reflectTo');
+        if (!target?.hp) return;
+        stun(g, target, 'all', 1);
+        hit(g, u, target, 20);
+      }),
+      block,
+    ],
+    'mitarashi-anko': [
+      enemy((g, u, t) => {
+        hit(g, u, t, 5, 'affliction');
+        if (t.hp) u.pinned = t;
+      }, { replace: (_g, u) => u.pinned?.hp ? dragonFire : null }),
+      self((g, u) => {
+        const targets = allEnemies(g, u);
+        if (targets.length) hit(g, u, targets[Math.floor(g.random() * targets.length)], 15, 'affliction');
+        apply(g, u, 'classGuard', 1, ['physical']);
+        when(g, u, 'discount', 1, 1);
+      }),
+      enemy((g, u, t) => {
+        hit(g, u, t, 20);
+        hit(g, u, t, 15, 'affliction');
+        u.shields += 5;
+      }),
+      block,
+    ],
+    shizune: [
+      enemy((g, u, t) => hit(g, u, t, 15)),
+      enemy((g, u, t) => {
+        afflictionOverTime(g, u, t, 3, 10);
+        if (t.hp) trap(g, u, t, 3, (game, _source, _target, _classes, { harmful }) => {
+          if (harmful) apply(game, t, 'poisonFragile', 1, 10, true);
+          return false;
+        }, { outgoing: true });
+      }),
+      move('ally', (g, _u, t) => {
+        heal(g, t, 35);
+        cleanseAffliction(g, t);
+      }),
+      block,
+    ],
+    'yakushi-kabuto': [
+      enemy((g, u, t) => {
+        const targetable = available(g, u, t);
+        hit(g, u, t, 20, 'piercing');
+        if (!targetable) return;
+        apply(g, t, 'harmTax', 1, true, true);
+        apply(g, t, 'meleeOpening', 1, true, true);
+      }),
+      // An outgoing trap fires once per enemy and stays hidden until that enemy acts.
+      self((g, u) => allEnemies(g, u).forEach(t => trap(g, u, t, 1, game => {
+        if (available(game, u, t)) {
+          stun(game, t, ['physical', 'chakra'], 1);
+          apply(game, t, 'meleeOpening', 1, true, true);
+        }
+      }, { outgoing: true }))),
+      self((g, u) => {
+        cleanseAffliction(g, u);
+        changedDamage(g, u, 1, 20);
+        heal(g, u, Math.max(0, 35 - 5 * (u.heals ?? 0)));
+        u.heals = (u.heals ?? 0) + 1;
+      }),
+      block,
+    ],
+    'hatake-kakashi': [
+      enemy((g, u, t) => hit(g, u, t, 35, 'piercing')),
+      enemy((g, u, t) => {
+        if (!available(g, u, t)) return;
+        stun(g, t, 'non-mental', 1);
+        apply(g, t, 'chakraOpening', 1, true, true);
+      }),
+      self((g, u) => when(g, u, 'copying', 1, 5),
+        { replace: (g, u) => effect(g, u, 'copying') ? u.copied : null }),
+      block,
+    ],
+    'yuhi-kurenai': [
+      enemies((g, u, targets) => {
+        for (const t of targets) if (available(g, u, t)) mark(g, t, u, 'blossoms', 3);
+        repeat(g, u, 3, () => targets.forEach(t => hit(g, u, t, 10)));
+      }),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) {
+          apply(g, t, 'exposed', 1, true, true);
+          if (marked(g, t, u, 'blossoms')) stun(g, t, ['physical', 'chakra'], 1);
+        }
+        hit(g, u, t, 20);
+      }),
+      move('ally', (g, u, t) => trap(g, u, t, 1, (game, source, _target, classes) => {
+        if (!classes.includes('physical') && !classes.includes('chakra')) return false;
+        stun(game, source, ['physical', 'chakra'], 2);
+        apply(game, source, 'mentalFragile', 2, true, true);
+        return true;
+      }, { counter: true })),
+      block,
+    ],
+    'sarutobi-asuma': [
+      enemies((g, u, targets) => {
+        let phase = 0;
+        apply(g, u, 'swallow', 3);
+        repeat(g, u, 3, () => {
+          phase++;
+          u.swallowPhase = phase;
+          for (const ally of living(g, u.side)) changedDamage(g, ally, 1, 5 + phase * 5);
+          for (const t of targets) hit(g, u, t, 5 + phase * 5);
+        });
+      }),
+      enemy((g, u, t) => {
+        const phase = effect(g, u, 'swallow') ? u.swallowPhase : 0;
+        const targetable = available(g, u, t);
+        hit(g, u, t, phase === 3 ? 40 : 35);
+        if (targetable && phase === 2) stun(g, t, 'all', 1);
+        if (targetable && phase === 3) disrupt(g, t, chakraTypes, u);
+      }),
+      move('ally', (g, _u, t) => guard(g, t)),
+      block,
+    ],
+    'maito-gai': [
+      enemy((g, u, t) => effect(g, u, 'sixthGate')
+        ? hit(g, u, t, 65, 'piercingIgnoresGuard') : hit(g, u, t, 35)),
+      self((g, u) => {
+        hit(g, u, u, Math.round(u.hp * .4), 'affliction');
+        apply(g, u, 'invulnerable', 2);
+        when(g, u, 'sixthGate', 2, 2);
+      }),
+      enemy((g, u, t) => { if (available(g, u, t)) apply(g, t, 'nextPunch', 1, u, true); }),
+      block,
+    ],
+    'namikaze-minato': [
+      move('any', (g, u, t) => {
+        if (u.side === t.side) guard(g, t);
+        else hit(g, u, t, effect(g, u, 'thunderGod') ? 35 : 20);
+        for (const enemy of allEnemies(g, u)) {
+          if (!marked(g, enemy, u, 'spaceTime')) continue;
+          hit(g, u, enemy, 10);
+          if (!enemy.hp) continue;
+          const record = enemy.marks.get(u);
+          record.spaceTime += 2;
+          enemy.effects.exposed = { value: true, until: record.spaceTime };
+        }
+        guard(g, u);
+        when(g, u, 'thunderGod', 1, 3);
+      }, { cost: (g, u, costs) => effect(g, u, 'thunderGod') ? [...costs, 'random'] : costs }),
+      enemy((g, u, t) => { mark(g, t, u, 'spaceTime', 2); apply(g, t, 'exposed', 2, true, true); }),
+      enemies((g, u, targets) => {
+        targets.forEach(t => apply(g, t, 'exposed', 2, true, true));
+        gainChakra(g, u.side);
+        when(g, u, 'kunaiIncome', 1, 1);
+      }),
+      block,
+    ],
+    'uzumaki-kushina': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) {
+          t.shields = 0;
+          delete t.effects.jacket;
+          stun(g, t, 'all', 1);
+          t.sealedStats = true;
+        }
+        hit(g, u, t, 15, 'piercing');
+      }),
+      enemy((g, u, t) => {
+        apply(g, u, 'lifeLink', 4, t);
+        apply(g, t, 'lifeLink', 4, u);
+        when(g, u, 'lifeTransfer', 4, 4);
+      }, { replace: (g, u) => effect(g, u, 'lifeTransfer') ? lifeTransfer : null }),
+      enemy((g, _u, t) => {
+        for (const key of ['invulnerable', 'hardGuard', 'absoluteGuard', 'classGuard', 'immunity',
+          'clones', 'inner', 'visionGuard', 'jacket', 'reflectTo']) delete t.effects[key];
+        t.shields = 0;
+        t.modifiers = [];
+        stun(g, t, 'all', 2, true);
+        apply(g, t, 'absoluteGuard', 2);
+      }),
+      block,
+    ],
+    'gekko-hayate': [
+      enemy((g, u, t) => {
+        hit(g, u, t, 20, 'piercing');
+        u.crescentBoost = (u.crescentBoost ?? 0) + 10;
+      }),
+      enemy((g, u, t) => { guard(g, u); hit(g, u, t, 35 + (u.crescentBoost ?? 0)); }),
+      self((g, u) => trap(g, u, u, 1, () => { u.crescentBoost = (u.crescentBoost ?? 0) + 10; },
+        { counter: true })),
+      block,
+    ],
+    baki: [
+      execution(20, 5),
+      execution(40, 10),
+      move('ally', (g, _u, t) => {
+        apply(g, t, 'jacket', 4, { points: 50 });
+        apply(g, t, 'immunity', 4);
+      }),
+      block,
+    ],
+    orochimaru: [
+      enemy((g, u, t) => {
+        const targetable = available(g, u, t);
+        hit(g, u, t, 30);
+        if (targetable) disrupt(g, t, ['bloodline', 'genjutsu'], u);
+      }),
+      move('any', (g, u, t) => { hit(g, u, t, 15, 'affliction'); if (t.hp) gainChakra(g, t.side); }),
+      enemy((g, u, t) => { hit(g, u, t, 45); u.manda = true; },
+        { replace: (_g, u) => u.manda ? constrict : null }),
+      block,
+    ],
+    jiraiya: [
+      enemy((g, u, t) => allEnemies(g, u).forEach(victim => hit(g, u, victim, victim === t ? 20 : 10, 'affliction'))),
+      enemies((g, u, targets) => {
+        targets.forEach(t => apply(g, t, 'exposed', 2, true, true));
+        living(g, u.side).forEach(t => apply(g, t, 'toadMouth', 2));
+      }),
+      enemies((g, u, targets) => {
+        targets.forEach(t => hit(g, u, t, 25, 'affliction'));
+        u.gamabunta = true;
+      }, { replace: (_g, u) => u.gamabunta ? flameBullet : null }),
+      block,
+    ],
+    tsunade: [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) stun(g, t, 'all', 1);
+        hit(g, u, t, 35);
+      }),
+      move('ally', (g, u, t) => {
+        if (u === t) {
+          cleanseAffliction(g, u);
+          heal(g, u, 35);
+          apply(g, u, 'afflictionGuard', 1);
+        } else heal(g, t, 30);
+      }),
+      enemies((g, u, targets) => {
+        targets.forEach(t => hit(g, u, t, 20, 'affliction'));
+        living(g, u.side).forEach(ally => heal(g, ally, 20));
+        u.katsuyu = true;
+      }, { replace: (_g, u) => u.katsuyu ? stickyAcid : null }),
+      block,
+    ],
+    'sandaime-hokage': [
+      enemy((g, u, t) => {
+        hit(g, u, t, 30, 'affliction');
+        tick(g, u, 2, () => hit(g, u, t, 10, 'affliction'), undefined, { target: t, type: 'affliction' });
+      }),
+      enemy((g, u, t) => {
+        u.reaperTarget = t;
+        apply(g, t, 'exposed', 1);
+        stun(g, t, 'all', 1, true);
+        hit(g, u, t, 40, 'affliction');
+        hit(g, u, u, 20, 'affliction');
+        stun(g, u, 'all', 1, true);
+      }),
+      enemies((g, u, targets) => {
+        for (const ally of living(g, u.side)) {
+          changedDamage(g, ally, 2, 15);
+          apply(g, ally, 'survival', 2);
+        }
+        repeat(g, u, 2, () => targets.forEach(t => hit(g, u, t, 15)));
+      }),
+      block,
+    ],
+    'shodai-hokage': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) stun(g, t, ['physical', 'chakra'], 1);
+        hit(g, u, t, 25, 'piercing');
+      }, { cost: (g, u, costs) => effect(g, u, 'birthTrees') ? minusRandom(costs) : costs }),
+      enemies((g, u, targets) => {
+        targets.forEach(t => hit(g, u, t, 10, 'affliction'));
+        living(g, u.side).forEach(ally => { ally.shields += 5; });
+      }, { replace: (g, u) => effect(g, u, 'birthTrees') ? {
+        action: (game, source, targets) => {
+          targets.forEach(t => hit(game, source, t, 10, 'affliction'));
+          living(game, source.side).forEach(ally => { ally.shields += 5; });
+        }, target: 'all enemies', overrideCooldown: true,
+      } : null }),
+      self((g, u) => {
+        apply(g, u, 'birthTrees', 3);
+        living(g, u.side).forEach(ally => barrier(g, ally, 10, 3));
+        allEnemies(g, u).forEach(t => trap(g, u, t, 3, (game, _source, target, _classes, { harmful }) => {
+          if (harmful) target.effects.harmTax = { from: game.turn + 2, until: game.turn + 3, value: 2 };
+          return false;
+        }, { outgoing: true }));
+      }),
+      block,
+    ],
+    'nidaime-hokage': [
+      enemy((g, u, t) => {
+        apply(g, t, 'ignoreHelpful', 1, true, true);
+        hit(g, u, t, effect(g, u, 'waterBoost') ? 30 : 15, 'ignoresGuard');
+      }),
+      enemies((g, u, targets) => {
+        repeat(g, u, 3, () => targets.forEach(t => {
+          if (available(g, u, t)) stun(g, t, ['affliction'], 1);
+          hit(g, u, t, 10);
+        }));
+        when(g, u, 'waterBoost', 3, 3);
+      }),
+      self((g, u) => living(g, u.side).forEach(ally => apply(g, ally, 'classGuard', 1, ['physical', 'mental']))),
+      block,
+    ],
+    'yondaime-hokage': [
+      enemy((g, u, t) => hit(g, u, t, last(g, u, 0) ? 35 : 40, 'ignoresGuard'), {
+        cost: (g, u, costs) => last(g, u, 0) ? ['ninjutsu'] : costs,
+        replace: (g, u) => last(g, u, 0) ? enemy((game, source, target) => hit(game, source, target, 35, 'ignoresGuard'),
+          { overrideCooldown: true, cost: () => ['ninjutsu'] }) : null,
+      }),
+      move('ally', (g, _u, t) => apply(g, t, 'reflectNonMental', 1)),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) stun(g, t, ['physical', 'chakra'], 1);
+        const damage = hit(g, u, t, 25, 'affliction');
+        if (damage && t.hp && t.hp <= 10 && !effect(g, t, 'survival')) defeat(g, t);
+        hit(g, u, u, 15, 'affliction');
+      }),
+      block,
+    ],
+    'gaara-rehabilitated': [
+      self((_g, u) => { u.shields += 5; u.sandMastery = true; }),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) {
+          apply(g, t, 'exposed', 1, true, true);
+          apply(g, t, 'skillTax', 1, marked(g, t, u, 'quicksand') ? 2 : 1, true);
+        }
+        hit(g, u, t, 25, 'piercing');
+      }),
+      enemies((g, u, targets) => {
+        living(g, u.side).forEach(ally => apply(g, ally, 'sandfall', 4));
+        targets.forEach(t => { if (available(g, u, t)) mark(g, t, u, 'quicksand', 4); });
+        repeat(g, u, 4, () => {
+          living(g, u.side).forEach(ally => barrier(g, ally, 10, 1));
+          targets.forEach(t => hit(g, u, t, 10));
+        });
+      }),
+      move('all allies', (g, _u, targets) => targets.forEach(t => barrier(g, t, 20, 3))),
+    ],
+    'drunken-lee': [
+      enemy(drunkenAssault),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'zeroPower', 1, true, true);
+        hit(g, u, t, 30);
+      }),
+      move('ally', (g, u, t) => trap(g, u, t, 1, (game, source, _target, classes) => {
+        if (!classes.includes('physical')) return false;
+        const context = game.context;
+        game.context = { source: u, classes: 'physical melee' };
+        drunkenAssault(game, u, source);
+        game.context = context;
+        return true;
+      }, { counter: true })),
+      block,
+    ],
+    'cursed-seal-mizuki': [
+      self((g, u) => delayedGuard(g, u, 'tiger', 1, 3, 35)),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'weakness', 2, 15, true);
+        hit(g, u, t, effect(g, u, 'tiger') ? 45 : 30);
+      }),
+      enemy((g, u, t) => {
+        if (!available(g, u, t)) return;
+        apply(g, t, 'exposed', 2, true, true);
+        apply(g, t, 'weakness', 2, 5, true);
+        apply(g, t, 'skillTax', 2, 1, true);
+        apply(g, t, 'punishIdle', 2, u, true);
+      }, { replace: (g, u) => effect(g, u, 'tiger') ? tigerBomb : null }),
+      block,
+    ],
+    'kyuubi-naruto': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) stun(g, t, ['physical', 'chakra'], 1);
+        const damage = effect(g, u, 'kyuubiRage') ? 50 : effect(g, u, 'kyuubiChakra') ? 30 : 40;
+        hit(g, u, t, damage);
+        hit(g, u, u, 10, 'affliction');
+      }),
+      enemies((g, u, targets) => {
+        delete u.effects.kyuubiChakra;
+        apply(g, u, 'kyuubiRage', 3);
+        repeat(g, u, 3, () => targets.forEach(t => hit(g, u, t, 10)), () => effect(g, u, 'kyuubiRage'));
+      }),
+      self((g, u) => {
+        delete u.effects.kyuubiRage;
+        apply(g, u, 'kyuubiChakra', 3);
+        repeat(g, u, 3, () => heal(g, u, 15), () => effect(g, u, 'kyuubiChakra'));
+      }),
+      block,
+    ],
+    'cursed-seal-sasuke': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'weakness', 2, 20, true);
+        hit(g, u, t, 45, 'piercing');
+      }, { cost: (g, u, base) => effect(g, u, 'corruptSeal') ? ['random'] : base }),
+      enemy((g, u, t) => {
+        hit(g, u, t, 20, 'affliction');
+        if (effect(g, u, 'corruptSeal')) hit(g, u, t, 10);
+        if (t.hp) trap(g, u, t, 1, game => hit(game, u, t, 10, 'affliction'), { outgoing: true });
+      }, { cost: (g, u, base) => effect(g, u, 'corruptSeal') ? [] : base }),
+      self((g, u) => {
+        guard(g, u);
+        hit(g, u, u, Math.min(20, u.hp - 1), 'affliction');
+        when(g, u, 'corruptSeal', 1, 1);
+      }, { replace: (g, u) => effect(g, u, 'corruptSeal') ? darkVoid : null }),
+      block,
+    ],
+    'shukaku-gaara': [
+      enemy((g, u, t) => {
+        hit(g, u, t, effect(g, u, 'trueAwake') ? 70 : 35);
+        u.shields += 5;
+      }, { cost: (g, u, base) => effect(g, u, 'shukaku') ? minusRandom(base) : base }),
+      enemy(sandPrison, { replace: (g, u) => effect(g, u, 'shukaku') ? driller : null }),
+      self((g, u) => {
+        repeat(g, u, 3, () => { u.shields += 15; });
+        when(g, u, 'shukaku', 3, 3);
+      }, { replace: (g, u) => effect(g, u, 'shukaku') ? trueAwake : null }),
+      block,
+    ],
+    'hoshigaki-kisame': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) stun(g, t, ['physical', 'chakra'], 1);
+        hit(g, u, t, 20);
+      }),
+      enemy((g, u, t) => repeat(g, u, 2, () => {
+        const targetable = available(g, u, t);
+        hit(g, u, t, 20);
+        if (targetable) disrupt(g, t, chakraTypes, u, true);
+      })),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) stun(g, t, ['chakra', 'affliction'], 1);
+        hit(g, u, t, 20);
+      }),
+      block,
+    ],
+    'uchiha-itachi': [
+      self((_g, u) => {
+        u.mangekyo = !u.mangekyo;
+        if (u.mangekyo) u.effects.invulnerable = { until: Infinity, value: true };
+        else delete u.effects.invulnerable;
+      }, { replace: (_g, u) => u.mangekyo ? self((_game, source) => {
+        source.mangekyo = false;
+        delete source.effects.invulnerable;
+      }, { overrideCooldown: true, cost: () => [] }) : null }),
+      enemy((g, u, t) => amaterasu(g, u, t, 15), { replace: (_g, u) => u.mangekyo
+        ? enemies((game, source, targets) => targets.forEach(t => amaterasu(game, source, t, 30)),
+          { cost: (_game, _source, costs) => costs.concat(costs), cooldownTax: () => 2 }) : null }),
+      enemy((g, u, t) => {
+        const duration = u.mangekyo ? 3 : 1;
+        if (available(g, u, t)) stun(g, t, 'all', duration);
+        repeat(g, u, duration, () => hit(g, u, t, 20));
+      }, { cost: (_g, u, base) => u.mangekyo ? base.concat(base) : base, cooldownTax: (_g, u) => u.mangekyo ? 2 : 0 }),
+      block,
+    ],
+    'uzumaki-naruto-(s)': [
+      enemy((g, u, t) => {
+        hit(g, u, t, 40, 'piercingIgnoresGuard');
+        if (effect(g, u, 'kyuubiBoost')) stun(g, t, 'non-mental', 1, true);
+        hit(g, u, u, 5, 'affliction');
+        rageStack(g, u);
+      }, { replace: (g, u) => effect(g, u, 'threeTails') ? tailSmash : null }),
+      enemy((g, u, t) => {
+        apply(g, u, 'immunity', 1);
+        later(g, u, 1, () => hit(g, u, t, 20, 'piercing'));
+      }, { replace: (g, u) => effect(g, u, 'threeTails') ? tailShockwave : null }),
+      self((g, u) => {
+        hit(g, u, u, 10, 'affliction');
+        g.chakra[u.side].ninjutsu++;
+        changedDamage(g, u, 3, 10);
+        apply(g, u, 'kyuubiBoost', 3);
+        when(g, u, 'stunImmune', 3, 3);
+        when(g, u, 'empowered', 3, 3);
+      }, {
+        allow: (g, u) => !effect(g, u, 'threeTails'),
+        replace: (g, u) => effect(g, u, 'empowered') && !effect(g, u, 'threeTails') ? empoweredRasengan : null,
+      }),
+      block,
+    ],
+    'haruno-sakura-(s)': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) {
+          t.shields = 0;
+          t.barriers = [];
+          delete t.effects.jacket;
+        }
+        hit(g, u, t, 25, 'piercing');
+        u.blossom = (u.blossom ?? 0) + 1;
+      }),
+      move('ally', (g, u, t) => {
+        heal(g, t, 25);
+        cleanseAffliction(g, t);
+        g.ticks = g.ticks.filter(entry => entry.removable?.target !== t);
+        u.blossom = (u.blossom ?? 0) + 1;
+      }),
+      enemies((g, u, targets) => {
+        targets.forEach(t => hit(g, u, t, 25 + 10 * (u.blossom ?? 0), 'piercing'));
+        u.blossom = 0;
+      }),
+      block,
+    ],
+    'sai-(s)': [
+      enemy((g, u, t) => { hit(g, u, t, 30); barrier(g, u, 15, 1); }),
+      enemy((g, u, t) => {
+        stun(g, t, ['physical', 'chakra'], 1, true);
+        apply(g, t, 'exposed', 1, true, true);
+      }, { replace: (g, u) => effect(g, u, 'inkBird') ? inkBird : null }),
+      self((g, u) => {
+        apply(g, u, 'adaptivePainting', 3);
+        when(g, u, 'inkBird', 3, 3);
+      }),
+      block,
+    ],
+    'inuzuka-kiba-(s)': Object.assign([
+      move('ally', (g, u, t) => {
+        u.beastPartner = t;
+        changedDamage(g, u, Infinity, 5);
+        if (u !== t) changedDamage(g, t, Infinity, 5);
+      }, { validTarget: (_g, u, t) => u !== t, replace: (_g, u) => u.beastPartner ? garouga : null }),
+      enemy((g, u, t) => {
+        hit(g, u, t, 20, 'piercing');
+        when(g, u, 'stunImmune', 1, 1);
+        when(g, u, 'discount', 1, 1);
+      }),
+      enemies((g, u, targets) => targets.forEach(t => {
+        hit(g, u, t, 20);
+        mark(g, t, u, 'fangOver', 2);
+      })),
+      block,
+    ], { damageBonus: (g, u, t) => marked(g, t, u, 'fangOver') ? 5 : 0 }),
+    'aburame-shino-(s)': [
+      enemy((g, u, t) => {
+        mark(g, t, u, 'swarmInk', 6);
+        afflictionOverTime(g, u, t, 3, 15);
+        when(g, t, 'friendlyGuard', 3, 3);
+        when(g, u, 'consumption', 3, 3);
+      }, { replace: (g, u) => effect(g, u, 'consumption') ? consumption : null }),
+      move('ally', (g, u, t) => {
+        later(g, u, 1, () => {
+          let used = false;
+          trap(g, u, t, 1, (game, source) => {
+            used = true;
+            infestation(game, u, source);
+            beetleBlast(game, u, source);
+          }, { counter: true });
+          later(g, u, 1, () => { if (!used) g.chakra[u.side].bloodline++; });
+        });
+      }),
+      enemy(infestation),
+      block,
+    ],
+    'hyuuga-hinata-(s)': [
+      enemy((g, u, t) => {
+        const targetable = available(g, u, t);
+        hit(g, u, t, 30, 'piercing');
+        if (targetable) disrupt(g, t, ['taijutsu', 'ninjutsu'], u);
+      }),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) stun(g, t, 'non-mental', 1);
+        hit(g, u, t, 30, 'piercing');
+      }),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) {
+          if (last(g, u, 0)) stun(g, t, 'non-mental', 1);
+          if (last(g, u, 1)) disrupt(g, t, ['taijutsu', 'ninjutsu'], u);
+        }
+        hit(g, u, t, 20);
+      }),
+      block,
+    ],
+    'nara-shikamaru-(s)': [
+      enemy((g, u, t) => sewing(g, u, t, 35), { replace: (g, u) => effect(g, u, 'sewHold') ? sewingHold : null }),
+      self((g, u) => { apply(g, u, 'longRange', 4); when(g, u, 'finalBlast', 4, 4); },
+        { replace: (g, u) => effect(g, u, 'finalBlast') ? finalExplosion : null }),
+      enemy((g, u, t) => {
+        mark(g, t, u, 'analysis', 3);
+        trap(g, u, t, 3, game => {
+          apply(game, t, 'ignoreHelpful', 1, true, true);
+          if (t.effects.ignoreHelpful) t.effects.ignoreHelpful.until++;
+          return false;
+        }, { outgoing: true });
+      }),
+      block,
+    ],
+    'akimichi-chouji-(s)': [
+      enemy(megaPalm, { replace: (g, u) => effect(g, u, 'expanded') ?
+        enemies((game, source, targets) => targets.forEach(t => megaPalm(game, source, t))) : null }),
+      move('any', (g, u, t) => {
+        if (u.side === t.side) {
+          spikedGuard(g, u, t);
+          u.cooldown[1] = Math.max(u.cooldown[1], g.turn + 6);
+        } else {
+          hit(g, u, t, 25);
+          guard(g, u);
+        }
+      }, { replace: (g, u) => effect(g, u, 'expanded') ? move('either team', (game, source, targets) => {
+        if (targets[0]?.side === source.side) {
+          targets.forEach(t => spikedGuard(game, source, t));
+          source.cooldown[1] = Math.max(source.cooldown[1], game.turn + 6);
+        } else {
+          targets.forEach(t => hit(game, source, t, 25));
+          guard(game, source);
+        }
+      }) : null }),
+      self((g, u) => { barrier(g, u, 45, 3); when(g, u, 'expanded', 3, 3); }),
+      block,
+    ],
+    'yamanaka-ino-(s)': [
+      enemy((g, u, t) => {
+        hit(g, u, t, 25, 'piercing');
+        g.ticks = g.ticks.filter(entry => entry.source !== t || !entry.delayedCast);
+        stun(g, t, 'all', 1);
+      }),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'delayCast', 1, true, true);
+      }),
+      move('ally', (g, u, t) => heal(g, t, u.history.some(entry => entry.turn === g.turn - 2 && entry.index !== 2) ? 30 : 20)),
+      block,
+    ],
+    'tenten-(s)': [
+      self((g, u) => { barrier(g, u, 10, 1); when(g, u, 'weaponUpgrade', 1, 1); },
+        { replace: (g, u) => effect(g, u, 'weaponUpgrade') ? explosiveWave : null }),
+      enemy((g, u, t) => allEnemies(g, u).forEach(victim => {
+        hit(g, u, victim, victim === t ? 15 : 10);
+        if (victim.hp <= 35) hit(g, u, victim, 5, 'affliction');
+      }), { cost: (g, u, base) => effect(g, u, 'weaponUpgrade') ? minusRandom(base) : base }),
+      enemies((g, u, targets) => targets.forEach(t => hit(g, u, t, 30, 'piercing')),
+        { cost: (g, u, base) => effect(g, u, 'weaponUpgrade') ? minusRandom(base) : base }),
+      block,
+    ],
+    'hyuuga-neji-(s)': Object.assign([
+      enemy((g, u, t) => {
+        if (available(g, u, t)) trap(g, u, t, 1, game => {
+          disrupt(game, t, chakraTypes.filter(type => type !== 'taijutsu'), u);
+        }, { outgoing: true });
+        hit(g, u, t, marked(g, t, u, 'crusher') ? 30 : 20);
+      }),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) {
+          t.shields = 0;
+          t.barriers = [];
+          delete t.effects.jacket;
+          mark(g, t, u, 'crusher', 2);
+          for (const type of ['taijutsu', 'genjutsu']) disrupt(g, t, [type], u);
+        }
+        hit(g, u, t, 30);
+      }),
+      move('ally', (g, u, t) => trap(g, u, t, 1, (game, source, _target, classes) => {
+        if (classes.includes('mental')) return false;
+        mark(game, source, u, 'rotation', 3);
+        return true;
+      }, { counter: true })),
+      block,
+    ], { damageBonus: (g, u, t) => marked(g, t, u, 'rotation') ? 10 : 0 }),
+    'rock-lee-(s)': [
+      enemy((g, u, t) => {
+        hit(g, u, t, 25, 'piercing');
+        hit(g, u, u, Math.min(5, u.hp - 1), 'affliction');
+      }, { allow: (_g, u) => Boolean(u.powerOfYouth) }),
+      enemy((g, u, t) => { hit(g, u, t, 35, 'piercing'); when(g, u, 'finalPunch', 1, 1); },
+        { allow: (_g, u) => Boolean(u.powerOfYouth), replace: (g, u) => effect(g, u, 'finalPunch') ? finalPunch : null }),
+      self((_g, u) => { u.powerOfYouth = true; }, { replace: (_g, u) => u.powerOfYouth ? fierySpirit : null }),
+      block,
+    ],
+    'sarutobi-konohamaru-(s)': [
+      enemy((g, u, t) => {
+        if (effect(g, t, 'blind')) hit(g, u, t, 40);
+        else later(g, u, 1, () => hit(g, u, t, t.acted === g.turn - 1 ? 40 : 25));
+      }),
+      enemies((g, u, targets) => targets.forEach(t => {
+        if (available(g, u, t)) apply(g, t, 'blind', 2, true, true);
+      })),
+      enemies((g, u, targets) => {
+        targets.forEach(t => apply(g, t, 'barrageTrigger', 2, u, true));
+        repeat(g, u, 2, () => targets.forEach(t => hit(g, u, t, 15)));
+      }),
+      block,
+    ],
+    'hatake-kakashi-(s)': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) {
+          stun(g, t, 'all', 1);
+          mark(g, t, u, 'lightningBeast', 2);
+        }
+        hit(g, u, t, 25, 'piercing');
+        when(g, u, 'finishingRaikiri', 1, 1);
+      }, { replace: (g, u) => effect(g, u, 'finishingRaikiri') ? finishingRaikiri : null }),
+      move('any', (g, u, t) => {
+        if (u.side === t.side) {
+          cleanseAffliction(g, t);
+          for (const key of ['stun', 'exposed', 'weakness', 'harmTax', 'skillTax', 'blind', 'delayCast']) delete t.effects[key];
+          t.marks.clear();
+          t.traps = t.traps.filter(entry => entry.owner.side === t.side);
+          guard(g, t);
+        } else {
+          hit(g, u, t, 45, 'piercingIgnoresGuard');
+          apply(g, t, 'skillTax', 1, 2, true);
+        }
+      }, { cost: (g, u, base) => effect(g, u, 'kamuiBoost') ? ['bloodline', 'random'] : base }),
+      self((g, u) => {
+        living(g, u.side).forEach(t => apply(g, t, 'teamTactics', 3));
+        when(g, u, 'kamuiBoost', 3, 3);
+      }),
+      block,
+    ],
+    'yamato-(s)': [
+      enemy((g, u, t) => {
+        const targetable = available(g, u, t);
+        hit(g, u, t, 30, 'piercing');
+        if (targetable) apply(g, t, 'ignoreHelpful', 1, true, true);
+      }),
+      move('any', (g, u, t) => {
+        if (u.side === t.side) t.shields += 40;
+        else {
+          stun(g, t, 'non-mental', 2, true);
+          apply(g, t, 'friendlyGuard', 2, true, true);
+        }
+      }),
+      move('ally', (g, u, t) => trap(g, u, t, 1, (game, source, _target, classes) => {
+        if (!classes.includes('physical') && !classes.includes('chakra')) return false;
+        hit(game, u, source, 20);
+        t.shields += 20;
+        return true;
+      }, { counter: true })),
+      block,
+    ],
+    'maito-gai-(s)': [
+      enemy((g, u, t) => {
+        mark(g, t, u, 'nunchaku', 3);
+        repeat(g, u, 3, () => hit(g, u, t, 10));
+        trap(g, u, u, 3, (game, enemy, _target, classes) => {
+          if (classes.includes('physical')) hit(game, u, enemy, 15);
+          return false;
+        });
+      }),
+      enemy((g, u, t) => hit(g, u, t, marked(g, t, u, 'nunchaku') ? 35 : 25)),
+      self((g, u) => {
+        u.gatesOpened = true;
+        apply(g, u, 'healBlock', 6);
+        repeat(g, u, 6, () => {
+          u.releasedGates = (u.releasedGates ?? 0) + 1;
+          hit(g, u, u, 5, 'affliction');
+        });
+      }, { replace: (_g, u) => u.gatesOpened ? asakuujaku : null }),
+      block,
+    ],
+    'sarutobi-asuma-(s)': [
+      enemy((g, u, t) => {
+        const defense = { points: 50, until: Infinity };
+        (u.barriers ??= []).push(defense);
+        u.murderBarrier = defense;
+        hit(g, u, t, 25);
+      }, {
+        replace: (g, u) => {
+          if (!u.murderBarrier) return null;
+          if (u.murderBarrier.points) return enemy((game, source, t) => hit(game, source, t, 25),
+            { overrideCooldown: true, cost: () => ['random'] });
+          return null;
+        },
+      }),
+      enemies((g, u, targets) => {
+        for (const t of targets) {
+          setCount(t, u, 'ashPile', count(t, u, 'ashPile') + 1);
+          apply(g, t, 'ashCloud', 2, true, true);
+        }
+        when(g, u, 'igniteAsh', 1, 2);
+      }, { replace: (g, u) => effect(g, u, 'igniteAsh') ? igniteAsh : null }),
+      enemy((g, _u, t) => { if (t.hp <= 25) defeat(g, t); }),
+      block,
+    ],
+    'yamashiro-aoba-(s)': [
+      enemies((g, u, targets) => {
+        living(g, u.side).forEach(ally => changedDamage(g, ally, 4, 5));
+        repeat(g, u, 4, () => targets.forEach(t => hit(g, u, t, 5)));
+      }),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'exposed', 1, true, true);
+        hit(g, u, t, 30);
+        apply(g, t, 'crowOpen', 3, true, true);
+      }),
+      enemy((g, u, t) => {
+        if (!available(g, u, t)) return;
+        mark(g, t, u, 'imbuedKunai', 2);
+        trap(g, u, t, 2, (game, _source, target, _classes, { harmful, skill }) => {
+          if (harmful || !/counter|reflect|invulnerab/i.test(skill.description)) return false;
+          apply(game, target, 'ignoreHelpful', 1, true, true);
+          delete target.marks.get(u)?.imbuedKunai;
+          return true;
+        });
+      }),
+      block,
+    ],
+    'izumo-and-kotetsu-(s)': Object.assign([
+      enemy((g, u, t) => hit(g, u, t, marked(g, t, u, 'starch') ? 40 : 30)),
+      self((g, u) => allEnemies(g, u).forEach(t => trap(g, u, t, 2, (game, _source, target, classes) => {
+        if (classes.includes('mental')) return false;
+        const type = ['physical', 'chakra', 'affliction'].find(kind => classes.includes(kind));
+        if (type) {
+          stun(game, target, type, 1);
+          if (target.effects.stun) target.effects.stun.until++;
+          mark(game, target, u, 'starch', 1);
+          if (target.marks.get(u)?.starch) target.marks.get(u).starch++;
+        }
+        return false;
+      }, { outgoing: true }))),
+      enemy(takedown('devastate', 'annihilate'), { replace: (_g, u) => u.kotetsu ? annihilate : null }),
+      self((_g, u) => {
+        [u.hp, u.reserveHealth] = [u.reserveHealth, u.hp];
+        u.kotetsu = !u.kotetsu;
+      }, { allow: (_g, u) => u.reserveHealth > 0 }),
+    ], { initialize: u => { u.reserveHealth = 100; } }),
+    'inuzuka-tsume-(s)': [
+      self((g, u) => {
+        when(g, u, 'kuromaru', 1, 4);
+        later(g, u, 1, () => trap(g, u, u, 4, (game, source, _target, classes) => {
+          if (!classes.includes('affliction')) hit(game, u, source, 10);
+          return false;
+        }));
+      }, { replace: (g, u) => effect(g, u, 'kuromaru') ? fierceBite : null }),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'stunShortened', 2, 2, true);
+        repeat(g, u, 2, () => hit(g, u, t, effect(g, u, 'kuromaru') ? 20 : 15, 'piercing'));
+      }),
+      move('all allies', (g, u, targets) => {
+        targets.forEach(t => guard(g, t));
+        u.flashbangs = (u.flashbangs ?? 0) + 1;
+      }, { allow: (_g, u) => (u.flashbangs ?? 0) < 3 }),
+      block,
+    ],
+    'yamanaka-inoichi-(s)': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) stun(g, t, 'non-mental', 1);
+        hit(g, u, t, last(g, u, 1) ? 20 : 10, 'piercing');
+      }),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'mindShatter', 1, true, true);
+        hit(g, u, t, 30, 'piercing');
+      }),
+      enemy((g, u, t) => { if (available(g, u, t)) apply(g, t, 'invasion', 1, true, true); }),
+      block,
+    ],
+    'morino-ibiki-(s)': [
+      enemy((g, u, t) => {
+        u.payback = t;
+        hit(g, u, t, 5, 'affliction');
+        recurring(g, u, () => u.payback === t && t.hp, () => hit(g, u, t, 5, 'affliction'));
+      }, { allow: (_g, u) => !u.payback?.hp }),
+      enemy((g, u, t) => {
+        hit(g, u, t, 20, 'piercing');
+        u.shields += 20;
+        if (t.hp) trap(g, u, t, 2, (game, _source, target, _classes, { harmful }) => {
+          if (harmful) hit(game, u, target, 20, 'piercing');
+          return false;
+        }, { outgoing: true });
+      }),
+      enemy((g, u, t) => {
+        hit(g, u, t, 20, 'piercing');
+        apply(g, t, 'tortureChamber', 2, u, true);
+        u.shields += 20;
+      }),
+      block,
+    ],
+    'akimichi-chouza-(s)': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'classWeakness', 1, { classes: ['physical', 'chakra'], amount: 10 }, true);
+        hit(g, u, t, 10);
+        living(g, u.side).forEach(ally => barrier(g, ally, 10, 1));
+      }),
+      enemies((g, u, targets) => repeat(g, u, 2, () => {
+        targets.forEach(t => hit(g, u, t, 15));
+        living(g, u.side).forEach(ally => { ally.shields += 15; });
+      })),
+      move('any', (g, u, t) => trap(g, u, t, 1, (game, source, _target, classes, { harmful }) => {
+        if (!harmful || classes.includes('mental')) return false;
+        hit(game, u, source, 20);
+        return true;
+      }, { counter: true, outgoing: t.side !== u.side })),
+      block,
+    ],
+    'hyuuga-hiashi-(s)': [
+      enemy((g, u, t) => {
+        hit(g, u, t, 25);
+        disrupt(g, t, chakraTypes, u);
+        later(g, u, 1, () => {
+          const others = allEnemies(g, u).filter(other => other !== t);
+          if (!others.length) return;
+          const other = others[Math.floor(g.random() * others.length)];
+          hit(g, u, other, 20);
+          disrupt(g, other, ['taijutsu', 'ninjutsu'], u);
+        });
+      }),
+      enemy((g, u, target) => {
+        apply(g, u, 'invulnerable', 2);
+        repeat(g, u, 2, () => allEnemies(g, u).forEach(t => hit(g, u, t, t === target ? 15 : 10)));
+      }),
+      move('ally', (g, u, t) => when(g, t, 'vacuumReflect', 1, 1, u)),
+      block,
+    ],
+    'nara-shikaku-(s)': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) {
+          stun(g, t, 'non-mental', 2);
+          mark(g, t, u, 'masterShadow', 2);
+        }
+        hit(g, u, t, 20);
+        when(g, u, 'dispersion', 1, 1);
+      }, { replace: (g, u) => effect(g, u, 'dispersion') ? dispersion : null }),
+      enemies((g, u, targets) => targets.forEach(t => {
+        if (!available(g, u, t)) return;
+        mark(g, t, u, 'blackLily', 3);
+        trap(g, u, t, 3, (game, _source, target, _classes, { skill }) => {
+          if (/stun/i.test(skill.description)) mark(game, target, u, 'lilyStun', 3);
+          return false;
+        }, { outgoing: true });
+      })),
+      move('ally', (g, u, t) => trap(g, u, t, 1, (game, _source, target, classes, { harmful, skill }) => {
+        if (!harmful || classes.startsWith('affliction') || !/\d+[^.]{0,25}damage/i.test(skill.description)) return false;
+        (game.context.absorb ??= new Set()).add(target);
+        return true;
+      })),
+      block,
+    ],
+    'shizune-(s)': [
+      move('all allies', (g, u, targets) => targets.forEach(t => heal(g, t, effect(g, u, 'reinforced') ? 20 : 15))),
+      move('ally', (g, u, t) => trap(g, u, t, 1, () => true, { counter: true })),
+      self((g, u) => {
+        apply(g, u, 'reinforced', 3);
+        changedDamage(g, u, 3, 10);
+        when(g, u, 'shizuneSeal', 3, 3);
+      }, { replace: (g, u) => effect(g, u, 'shizuneSeal') ? sealingBarrier : null }),
+      block,
+    ],
+    'edo-tensei-torune-aburame-(s)': Object.assign([
+      enemy((g, u, t) => nanoDamage.forEach((_, tier) => addNanoInfection(g, u, t, tier))),
+      enemy((g, u, t) => {
+        const others = living(g, t.side).filter(target => target !== t);
+        for (const target of others) {
+          hit(g, u, target, 15);
+          if (available(g, u, target)) apply(g, target, 'skillTax', 1, 1, true);
+        }
+        const survivors = others.filter(target => target.hp);
+        if (survivors.length && infections(t, u).some(spreadable)) {
+          spreadNanoInfection(g, u, t, [survivors[Math.floor(g.random() * survivors.length)]]);
+        }
+      }),
+      self((g, u) => {
+        const armor = { points: 25, until: Infinity, onBreak: () => gainChakra(g, u.side) };
+        u.barriers = [...(u.barriers ?? []).filter(barrier => barrier !== u.edoBeetleArmor), armor];
+        u.edoBeetleArmor = armor;
+        u.modifiers.push({ until: Infinity, reduction: 5, edoBeetleArmor: true });
+      }),
+      move('any', (g, u, t) => {
+        if (t.side === u.side) {
+          for (const ally of t === u ? living(g, u.side) : [t]) {
+            const removed = infections(ally, u).length;
+            ally.nanoInfections?.delete(u);
+            if (removed) heal(g, ally, removed * (t === u ? 6 : 12));
+          }
+          if (t === u) u.shields += 10;
+          return;
+        }
+        const previous = infections(t, u);
+        t.nanoInfections?.delete(u);
+        for (const stack of previous) {
+          if (stack.tier) addNanoInfection(g, u, t, stack.tier - 1, stack.remaining);
+        }
+        const primary = previous.filter(stack => stack.tier === 0).length;
+        if (primary) hit(g, u, t, 8 * primary, 'affliction');
+      }),
+    ], {
+      onInfectedCast: (g, owner, source, targets, prior) => {
+        const active = infections(source, owner);
+        for (const stack of prior.filter(stack => spreadable(stack) && active.includes(stack))) {
+          for (const target of targets) addNanoInfection(g, owner, target, stack.tier + 1, stack.remaining);
+        }
+      },
+      onTargeted: (g, u, source, classes) => {
+        if (hasBeetleArmorReduction(u) && /physical|melee/.test(classes)) {
+          addNanoInfection(g, u, source, 2);
+        }
+      },
+      afterCast: (g, u) => {
+        if (!hasBeetleArmorReduction(u) || g.context.index === 2 ||
+            !/physical|melee/.test(g.context.classes)) return;
+        for (const target of g.context.resolvedTargets ?? []) addNanoInfection(g, u, target, 1);
+      },
+      onEnemyDefeat: (g, u, target) => {
+        if (!infections(target, u).length) return;
+        const survivors = living(g, target.side);
+        if (survivors.length) addNanoInfection(g, u, survivors[Math.floor(g.random() * survivors.length)], 1);
+      },
+    }),
+    'aburame-torune-(s)': [
+      enemy((g, u, t) => { venomBeetle(g, u, t); poisonArmor(g, u, 'venomArmor', 15); }, {
+        replace: (_g, u) => u.venomArmor?.points ? enemy(venomBeetle, { overrideCooldown: true, cost: () => ['random'] }) : null,
+      }),
+      enemies((g, u, targets) => {
+        targets.forEach(t => venomBeetle(g, u, t));
+        poisonArmor(g, u, 'venomJar', 35);
+      }, { replace: (_g, u) => u.venomJar?.points ? enemies((g, u, targets) => targets.forEach(t => venomBeetle(g, u, t)),
+        { overrideCooldown: true, cost: () => ['random', 'random'] }) : null }),
+      enemy((g, u, t) => {
+        for (let beetle = 0; beetle < count(t, u, 'venom'); beetle++) disrupt(g, t, chakraTypes, u);
+      }, { validTarget: (_g, u, t) => count(t, u, 'venom') > 0 }),
+      block,
+    ],
+    'yamanaka-fu-(s)': [
+      enemy((g, u, t) => hit(g, u, t, 25 + (marked(g, t, u, 'puppetVictim') || marked(g, t, u, 'quickSwitch') ? 15 : 0))),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) {
+          apply(g, t, 'friendlyGuard', 1, true, true);
+          mark(g, t, u, 'quickSwitch', 2);
+        }
+        hit(g, u, t, 20, 'piercing');
+      }),
+      move('ally', (g, u, t) => trap(g, u, t, 1, (game, source, _target, classes) => {
+        if (!classes.includes('physical') && !classes.includes('chakra')) return false;
+        mark(game, source, u, 'puppetVictim', 3);
+        const puppet = enemy((g, caster, victim) => hit(g, caster, victim, 15),
+          { copiedSkill: u.fighter.skills[4], cost: () => [], overrideCooldown: true });
+        source.effects.puppetMove = { value: puppet, from: game.turn + 2, until: game.turn + 4 };
+        return true;
+      }, { counter: true })),
+      block,
+    ],
+    'shimura-danzo-(s)': [
+      self((_g, u) => {
+        u.sharinganStock = (u.sharinganStock ?? 10) - 2;
+        u.izanagi = 2;
+      }, { replace: (g, u) => effect(g, u, 'kotoCopy') || (u.izanagi ? borrowedKoto : u.sharinganStock === 0 ? reverseSeal : null) }),
+      enemy((g, u, t) => repeat(g, u, 5, () => hit(g, u, t, 10, 'affliction'), undefined,
+        { target: t, type: 'affliction', onRemove: () => apply(g, t, 'harmStun', 1, true, true) })),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'halfPower', 2, true, true);
+        hit(g, u, t, 25, 'piercing');
+      }),
+      block,
+    ],
+    'chiyo-(s)': [
+      self((g, u) => {
+        const targets = allEnemies(g, u);
+        if (!targets.length) return;
+        const first = targets[Math.floor(g.random() * targets.length)];
+        hit(g, u, first, 20);
+        const others = targets.filter(t => t !== first);
+        const next = others[Math.floor(g.random() * others.length)] ?? first;
+        later(g, u, 1, () => hit(g, u, next, 20));
+        u.sanbouBonus = (u.sanbouBonus ?? 0) + 5;
+      }, { harmful: true }),
+      enemy((g, u, t) => {
+        stun(g, t, ['physical', 'chakra'], 1, true);
+        hit(g, u, t, 20 + (u.sanbouBonus ?? 0), 'piercingIgnoresGuard');
+        u.sanbouBonus = 0;
+        apply(g, t, 'poisonFragile', 1, 5, true);
+      }),
+      move('ally', (g, u, t) => {
+        apply(g, t, 'puppetry', 3);
+        let triggered = -1;
+        trap(g, u, t, 3, (game, _source, target, classes) => {
+          if (triggered === game.turn || (!classes.includes('physical') && !classes.includes('chakra'))) return false;
+          triggered = game.turn;
+          (game.context.nullify ??= new Set()).add(target);
+          return false;
+        });
+        when(g, u, 'reincarnate', 3, 2);
+      }, { replace: (g, u) => effect(g, u, 'reincarnate') ? lifeReincarnation : null }),
+      block,
+    ],
+    'kankuro-(s)': [
+      enemy((g, u, t) => trap(g, u, t, 1, (game, _source, target, _classes, { harmful }) => {
+        if (!harmful) return false;
+        mark(game, target, u, 'kuroari', 2);
+        return true;
+      }, { outgoing: true, counter: true })),
+      enemy((g, u, t) => {
+        hit(g, u, t, marked(g, t, u, 'kuroari') ? 40 : 25);
+        later(g, u, 1, () => hit(g, u, t, 10, 'affliction'));
+        when(g, u, 'finishingKnife', 1, 1);
+      }, { replace: (g, u) => effect(g, u, 'finishingKnife') ? finishingKnife : null }),
+      self((g, u) => {
+        for (const ally of living(g, u.side)) {
+          changedDamage(g, ally, 3, 5);
+          apply(g, ally, 'afflictionGuard', 3);
+        }
+        apply(g, u, 'salamander', 3);
+      }, { replace: (g, u) => effect(g, u, 'salamander') ? salamander : null }),
+      block,
+    ],
+    'kazekage-gaara-(s)': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'weakness', 1, 15, true);
+        hit(g, u, t, 10 + 15 * (u.sandSummons ?? 0), 'piercing');
+      }),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) stun(g, t, ['physical', 'chakra'], 1);
+        hit(g, u, t, 10 + 20 * (u.sandSummons ?? 0), 'piercing');
+      }),
+      self((g, u) => {
+        u.sandSummons = (u.sandSummons ?? 0) + 1;
+        const start = g.turn;
+        recurring(g, u, () => true, () => {
+          if ((g.turn - start) % 6 === 0) living(g, u.side).forEach(t => { t.shields += 5; });
+        });
+      }, { allow: (_g, u) => (u.sandSummons ?? 0) < 2 }),
+      block,
+    ],
+    'temari-(s)': [
+      self((g, u) => {
+        u.fanMoons = (u.fanMoons ?? 0) + 1;
+        changedDamage(g, u, Infinity, 5);
+        apply(g, u, 'power', Infinity, 5 * u.fanMoons);
+      }, { replace: (_g, u) => u.fanMoons === 3 ? fanInterception : null }),
+      enemy((g, u, t) => hit(g, u, t, 20, 'piercing')),
+      enemies((g, u, targets) => targets.forEach(t => {
+        if (available(g, u, t)) apply(g, t, 'weakness', 1, 10, true);
+        hit(g, u, t, 20);
+      })),
+      block,
+    ],
+    'maki-(s)': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'harmStun', 1, true, true);
+        hit(g, u, t, 20 + (marked(g, t, u, 'clothSeal') ? 20 : 0) + (effect(g, u, 'weightedNet') ? 10 : 0), 'piercing');
+      }),
+      enemy((g, u, t) => {
+        stun(g, t, ['physical', 'chakra'], 1, true);
+        mark(g, t, u, 'clothSeal', 2);
+      }),
+      self((g, u) => {
+        apply(g, u, 'halfGuard', 1);
+        when(g, u, 'weightedNet', 1, 1);
+        trap(g, u, u, 1, (game, source) => {
+          apply(game, source, 'halfPower', 1, true, true);
+          return false;
+        });
+      }),
+      block,
+    ],
+    'uzuki-yugao': [
+      enemy((g, u, t) => {
+        hit(g, u, t, 20, 'piercing');
+        apply(g, t, 'moonVeil', 2, new Set([u]), true);
+      }),
+      enemy((g, u, t) => hit(g, u, t, last(g, u, 0) ? 30 : 15, 'piercing')),
+      enemy((g, u, t) => {
+        hit(g, u, t, 10, 'affliction');
+        apply(g, t, 'friendlyGuard', 2, true, true);
+        apply(g, t, 'harmStun', 2, true, true);
+        apply(g, t, 'poisonFragile', 2, 5, true);
+      }),
+      block,
+    ],
+    'dodai-(s)': [
+      move('all allies', (g, _u, targets) => targets.forEach(t => {
+        apply(g, t, 'hardGuard', 3, 10);
+        apply(g, t, 'afflictionGuard', 3);
+        apply(g, t, 'stunImmune', 3);
+      })),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) {
+          if (marked(g, t, u, 'rubberRope')) stun(g, t, 'all', 1);
+          else apply(g, t, 'stunSkillBlock', 1, true, true);
+        }
+        hit(g, u, t, 20, 'piercing');
+      }),
+      enemy((g, u, t) => {
+        hit(g, u, t, 35);
+        mark(g, t, u, 'rubberRope', 4);
+        later(g, u, 4, () => {
+          const allies = living(g, u.side);
+          if (allies.length) guard(g, allies[Math.floor(g.random() * allies.length)]);
+        });
+      }),
+      block,
+    ],
+    'akatsuchi-(s)': [
+      enemy((g, u, t) => hit(g, u, t, attackBoost(g, u, 'assaultBoost', 25, 15)), {
+        cost: (g, u, costs) => effect(g, u, 'assaultBoost') ? [...costs, 'random'] : costs,
+      }),
+      enemies((g, u, targets) => {
+        const damage = attackBoost(g, u, 'golemBoost', 15, 10);
+        targets.forEach(t => hit(g, u, t, damage));
+      }, { cost: (g, u, costs) => effect(g, u, 'golemBoost') ? [...costs, 'random'] : costs }),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) disrupt(g, t, chakraTypes, u, true);
+        hit(g, u, t, 10, 'piercing');
+        when(g, u, 'discount', 1, 2);
+      }, { cost: (g, u, costs) => ['assaultBoost', 'golemBoost'].reduce((price, key) =>
+        effect(g, u, key) ? minusRandom(price) : price, costs) }),
+      block,
+    ],
+    'kurotsuchi-(s)': [
+      enemy((g, u, t) => {
+        hit(g, u, t, last(g, u, 1) ? 30 : 25);
+        apply(g, u, 'halfGuard', 1);
+      }),
+      enemy((g, u, t) => {
+        if (last(g, u, 0) && available(g, u, t)) stun(g, t, 'non-mental', 1);
+        hit(g, u, t, 20, 'piercing');
+      }),
+      enemies((g, u, targets) => targets.forEach(t => {
+        hit(g, u, t, 20);
+        if (available(g, u, t)) {
+          apply(g, t, 'friendlyGuard', 1, true, true);
+          mark(g, t, u, 'earthSpears', 2);
+        }
+      })),
+      block,
+    ],
+    'ittan-(s)': [
+      enemies((g, u, targets) => targets.forEach(t => {
+        if (!available(g, u, t)) return;
+        apply(g, t, 'poisonFragile', 2, 5, true);
+        apply(g, t, 'weakness', 2, 5, true);
+      })),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'weakness', 1, 10, true);
+        allEnemies(g, u).forEach(enemy => hit(g, u, enemy, enemy === t ? 30 : 5));
+      }),
+      move('ally', (g, u, t) => {
+        apply(g, u, 'nonMentalGuard', 1);
+        apply(g, t, 'nonMentalGuard', 1);
+      }),
+      block,
+    ],
+    'kitsuchi-(s)': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'granite', 1, true, true);
+        hit(g, u, t, 20);
+      }),
+      enemies((g, u, targets) => {
+        targets.forEach(t => hit(g, u, t, 10));
+        living(g, u.side).forEach(t => {
+          apply(g, t, 'hardGuard', 1, 10);
+          apply(g, t, 'stunImmune', 1);
+        });
+      }, { cost: (g, u, costs) => last(g, u, 2) ? ['random'] : costs }),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) stun(g, t, 'non-mental', 2);
+        hit(g, u, t, 40, 'piercing');
+      }),
+      block,
+    ],
+    'nii-yugito-(s)': [
+      self((g, u) => {
+        u.nibi = true;
+        changedDamage(g, u, Infinity, 5);
+        allEnemies(g, u).forEach(t => trap(g, u, t, Infinity, (game, _source, _target, _classes, { harmful }) => {
+          if (harmful) u.effects.power = { value: (effect(game, u, 'power') ?? 0) + 5, until: game.turn + 2 };
+          return false;
+        }, { outgoing: true }));
+      }, { replace: (_g, u) => u.nibi ? self((g, source) => {
+        heal(g, source, 20);
+        apply(g, source, 'halfGuard', 1);
+      }) : null }),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'supportTax', 2, true, true);
+        repeat(g, u, 2, () => hit(g, u, t, 15));
+      }, { allow: (_g, u) => Boolean(u.nibi) }),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'damageCap', 1, true, true);
+        hit(g, u, t, 30, 'piercing');
+      }, { allow: (_g, u) => Boolean(u.nibi) }),
+      block,
+    ],
+    'killer-bee-(s)': [
+      self((g, u) => {
+        apply(g, u, 'kenjutsu', 4);
+        trap(g, u, u, 4, (game, source, _target, classes) => {
+          if (!classes.includes('mental')) hit(game, u, source, 10, 'piercing');
+          return false;
+        });
+      }, { replace: (g, u) => effect(g, u, 'kenjutsu') ? finalKenjutsu : null }),
+      enemy((g, u, t) => hit(g, u, t, effect(g, u, 'kenjutsu') ? 40 : 20, 'piercing')),
+      move('ally', (g, u, t) => trap(g, u, t, 1, (game, source) => {
+        hit(game, u, source, 15, 'piercing');
+        return true;
+      }, { counter: true })),
+      block,
+    ],
+    'hachibi-bee-(s)': [
+      self((g, u) => {
+        u.hachibi = Math.min(3, (u.hachibi ?? 0) + 1);
+        if (u.hachibi === 3) heal(g, u, 5);
+      }),
+      enemy((g, u, t) => {
+        heal(g, u, 10);
+        if (u.hachibi === 2) allEnemies(g, u).filter(enemy => enemy !== t).forEach(enemy => {
+          if (available(g, u, enemy)) apply(g, enemy, 'harmStun', 1, true, true);
+        });
+        hit(g, u, t, [0, 30, 40, 65][u.hachibi], u.hachibi === 3 ? 'piercingIgnoresGuard' : 'normal');
+      }, { allow: (_g, u) => Boolean(u.hachibi) }),
+      enemies((g, u, targets) => {
+        heal(g, u, 10);
+        if (u.hachibi === 2) targets.forEach(t => afflictionOverTime(g, u, t, 2, 20));
+        else targets.forEach(t => hit(g, u, t, u.hachibi === 3 ? 40 : 20));
+      }, { allow: (_g, u) => Boolean(u.hachibi) }),
+      block,
+    ],
+    'shinobi-alliance-a-(s)': Object.assign([
+      self((_g, u) => { u.allianceLightningCloak = true; },
+        { replace: (g, u) => lightningCloakActive(g, u) ? lightningStraight : null }),
+      enemy((g, u, t) => {
+        stun(g, t, 'non-affliction', 1);
+        hit(g, u, t, 25);
+      }, { allow: lightningCloakActive }),
+      enemy((g, u, t) => hit(g, u, t, 25, 'piercingIgnoresGuard'), { allow: lightningCloakActive }),
+      enemy((g, u, t) => {
+        destroyDestructibleDefense(g, t);
+        hit(g, u, t, 10 + (u.thundercutBonus ?? 0));
+      }, { allow: lightningCloakActive }),
+    ], { afterCast: (g, u) => {
+      if (!u.allianceLightningCloak || g.context.move.target !== 'enemy') return;
+      if (g.context.index === 3) {
+        u.thundercutBonus = 0;
+        u.allianceDodgeStacks = 0;
+        delete u.effects.allianceLightningDodge;
+        return;
+      }
+      u.thundercutBonus = (u.thundercutBonus ?? 0) + 10;
+      const stacks = u.allianceLastHarm === g.turn - 2 ? u.allianceDodgeStacks : 0;
+      u.allianceDodgeStacks = Math.min(6, stacks + 1);
+      u.allianceLastHarm = g.turn;
+      apply(g, u, 'allianceLightningDodge', 1, u.allianceDodgeStacks * .15);
+    } }),
+    'shinobi-alliance-ohnoki-(s)': Object.assign([
+      enemy((g, u, t) => {
+        const previous = t.history.findLast(entry => entry.turn === g.turn - 1);
+        if (previous && available(g, u, t)) apply(g, t, 'golemSmashStun', 1, previous.index, true);
+        hit(g, u, t, 25);
+      }, { replace: (_g, u) => u.stoneGolem ? null : rebuildSmallGolem }),
+      move('ally', (g, u, t) => apply(g, t, 'stoneGolemGuardian', 2, u),
+        { replace: (_g, u) => u.stoneGolem ? null : rebuildLargeGolem }),
+      enemies((g, u, targets) => {
+        const damage = u.stoneGolem ? 35 : 30;
+        targets.forEach(t => {
+          destroyDestructibleDefense(g, t);
+          hit(g, u, t, damage, 'irreduciblePiercing');
+        });
+        when(g, u, 'skyscraperDiscount', 1, 1);
+      }),
+      enemy((g, u, t) => {
+        mark(g, t, u, 'dustSkyscraper', 2);
+        later(g, u, 1, () => {
+          if (!t.hp || !marked(g, t, u, 'dustSkyscraper')) return;
+          delete t.marks.get(u).dustSkyscraper;
+          destroyDestructibleDefense(g, t);
+          hit(g, u, t, 65, 'irreduciblePiercingIgnoresGuard');
+          if (!t.hp) u.cooldown[1] = Math.max(g.turn, u.cooldown[1] - 2);
+        });
+      }, { cost: (g, u, costs) => effect(g, u, 'skyscraperDiscount') ? ['bloodline', 'ninjutsu', 'random'] : costs }),
+    ], { initialize: u => { u.stoneGolem = 15; } }),
+    'shinobi-alliance-darui-(s)': Object.assign([
+      enemy((g, u, t) => {
+        changedDamage(g, u, 1, 5);
+        if (effect(g, t, 'immunity') || effect(g, t, 'perfectSusanoo')) return;
+        trap(g, u, t, 1, game => {
+          gainChakra(game, u.side);
+          mark(game, t, u, 'daruiExposedSoul', 2);
+          apply(game, t, 'daruiSoulNullification', 2, true, true);
+        }, { outgoing: true });
+      }),
+      enemy((g, u, t) => {
+        hit(g, u, t, 25);
+        if (!marked(g, t, u, 'daruiExposedSoul')) return;
+        delete t.marks.get(u).daruiExposedSoul;
+        hit(g, u, t, 10, 'affliction');
+        mark(g, t, u, 'daruiSoulCutter', 3);
+        apply(g, t, 'daruiSoulNullification', 3, true, true);
+      }),
+      enemy((g, u, t) => {
+        const cut = marked(g, t, u, 'daruiSoulCutter');
+        hit(g, u, t, cut ? 40 : 25, 'affliction');
+        if (cut) {
+          disrupt(g, t, chakraTypes, u);
+          stun(g, t, 'all', 1, true);
+        }
+      }),
+      self((g, u) => {
+        guard(g, u);
+        u.panthersReady = true;
+      }, { replace: (_g, u) => u.panthersReady ? blackLightningPanthers : null }),
+    ], { afterCast: (g, u) => {
+      if (g.context.move !== blackLightningPanthers) return;
+      u.panthersReady = false;
+      u.cooldown[3] = Math.max(u.cooldown[3], g.turn + 6);
+    } }),
+    'darui-(s)': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) stun(g, t, 'all', 1);
+        allEnemies(g, u).filter(enemy => enemy !== t).forEach(enemy =>
+          hit(g, u, enemy, marked(g, enemy, u, 'electricWall') ? 20 : 15, 'piercing'));
+      }),
+      enemies((g, u, targets) => targets.forEach(t => {
+        if (!available(g, u, t)) return;
+        mark(g, t, u, 'electricWall', 2);
+        trap(g, u, t, 1, game => hit(game, u, t, 5, 'affliction'), { outgoing: true });
+      })),
+      enemy((g, u, t) => {
+        hit(g, u, t, marked(g, t, u, 'electricWall') ? 40 : 35, 'piercingIgnoresGuard');
+        apply(g, t, 'lightningTax', 1, 2, true);
+      }),
+      block,
+    ],
+    'omoi-(s)': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'noInvulnerability', 1, true, true);
+        hit(g, u, t, 20, 'piercing');
+        living(g, u.side).forEach(ally => cleanseHarmful(g, ally));
+      }),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) {
+          apply(g, t, 'supportStun', 1, true, true);
+          apply(g, t, 'friendlyGuard', 1, true, true);
+        }
+        hit(g, u, t, 20, 'piercing');
+      }),
+      enemy((g, u, t) => trap(g, u, t, 1, (game, _source, target, _classes, { harmful, skill }) => {
+        if (!harmful || !/\d+[^.]{0,25}damage/i.test(skill.description)) return false;
+        hit(game, u, target, 10, 'piercing');
+        stun(game, target, 'physical', 1);
+        return true;
+      }, { outgoing: true, counter: true })),
+      block,
+    ],
+    'shee-(s)': [
+      enemy((g, u, t) => {
+        hit(g, u, t, 25);
+        trap(g, u, u, 1, (game, _source, target) => guard(game, target));
+      }),
+      move('ally', (g, _u, t) => heal(g, t, 25)),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'friendlyGuard', 1, true, true);
+        hit(g, u, t, 35);
+      }),
+      block,
+    ],
+    'atsui-(s)': [
+      self((g, u) => trap(g, u, u, 4, (game, source, _target, classes) => {
+        if (!classes.includes('mental')) hit(game, u, source, 10, 'affliction');
+        u.cooldown[1] = u.cooldown[2] = 0;
+        return false;
+      })),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'forcedTarget', 1, u, true);
+        hit(g, u, t, 25, 'piercing');
+        cinders(g, u, t);
+      }),
+      enemies((g, u, targets) => targets.forEach(t => {
+        hit(g, u, t, 20, 'affliction');
+        cinders(g, u, t);
+      })),
+      block,
+    ],
+    'ao-(s)': [
+      enemy((g, u, t) => trap(g, u, t, 3, (game, _source, target, _classes, { skill }) => {
+        target.effects.rangedExposure = { until: game.turn + 1, value: true };
+        if (/invisible/i.test(skill.description)) game.log.push(`${target.fighter.name}'s ${skill.name} was revealed.`);
+        return false;
+      }, { outgoing: true })),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'exposed', 1, true, true);
+        hit(g, u, t, marked(g, t, u, 'sensingBarrier') ? 25 : 20);
+        mark(g, t, u, 'sensingBarrier', 2);
+        if (u.aoSealUsed) aoSeal(g, u);
+      }),
+      self((g, u) => {
+        u.aoSealUsed = true;
+        aoSeal(g, u);
+        later(g, u, 3, () => aoSeal(g, u));
+      }, { allow: (_g, u) => !u.aoSealUsed }),
+      block,
+    ],
+    'chojuro-(s)': [
+      enemies((g, u, targets) => {
+        targets.forEach(t => strider(g, u, t, 10));
+        when(g, u, 'striderSingle', 1, 2);
+      }, { replace: (g, u) => effect(g, u, 'striderSingle') ? enemy((game, source, t) => strider(game, source, t, 20),
+        { overrideCooldown: true }) : null }),
+      enemy((g, u, t) => {
+        if (t.shields || t.barriers?.some(layer => layer.points && layer.until >= g.turn) ||
+            t.modifiers.some(entry => entry.until >= g.turn) || effect(g, t, 'hardGuard') || effect(g, t, 'jacket')) {
+          strider(g, u, t, effect(g, u, 'striderSingle') ? 20 : 10);
+        }
+        hit(g, u, t, 40, 'piercing');
+      }),
+      self((g, u) => trap(g, u, u, 1, (game, source, _target, classes) => {
+        if (classes.includes('chakra')) return false;
+        mark(game, source, u, 'hiramekarei', Infinity);
+        return true;
+      }, { counter: true, repeatCounter: true })),
+      block,
+    ],
+    'fuuton-naruto-(s)': [
+      windRasengan(25, 1),
+      windRasengan(40, 2),
+      self((_g, u) => { u.windClones = 5; }, { allow: (_g, u) => !u.windClones }),
+      block,
+    ],
+    'four-tail-kyuubi-naruto-(s)': [
+      self((g, u) => {
+        u.fourTails = true;
+        changedDamage(g, u, Infinity, 15);
+        u.shields += 20;
+        apply(g, u, 'stunImmune', Infinity);
+      }, { replace: (_g, u) => u.fourTails ? gatherKyuubi : null }),
+      enemies((g, u, targets) => targets.forEach(t => hit(g, u, t, last(g, u, 2) ? 20 : 15, 'piercing')),
+        { allow: (_g, u) => Boolean(u.fourTails) }),
+      enemy((g, u, t) => hit(g, u, t, 50 + 5 * (u.bombGathers ?? 0), 'piercing'), {
+        allow: (_g, u) => Boolean(u.fourTails),
+        cost: (g, u, costs) => last(g, u, 1) ? minusRandom(costs) : costs,
+      }),
+      block,
+    ],
+    'jiraiya-(s)': [
+      enemies((g, u, targets) => {
+        for (const t of targets) {
+          hit(g, u, t, 10, 'affliction');
+          (t.oilOwners ??= new Set()).add(u);
+          if (marked(g, t, u, 'lionMane')) {
+            g.ticks = g.ticks.filter(entry => entry.source !== t || !/action|control/.test(entry.context?.classes ?? ''));
+          }
+        }
+        u.readyKaton = true;
+      }, { replace: (_g, u) => u.readyKaton ? katon : null }),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'weakness', 1, 10, true);
+        hit(g, u, t, marked(g, t, u, 'lionMane') ? 45 : 35);
+      }),
+      move('ally', (g, u, t) => trap(g, u, t, 2, (game, source) => {
+        hit(game, u, source, 10, 'piercing');
+        apply(game, source, 'weakness', 1, 15, true);
+        mark(game, source, u, 'lionMane', 2);
+        return false;
+      })),
+      block,
+    ],
+    'sennin-jiraiya-(s)': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'shortCounters', 1, true, true);
+        hit(g, u, t, 20, 'piercing');
+        hit(g, u, t, 15);
+      }),
+      enemies((g, u, targets) => {
+        targets.forEach(t => hit(g, u, t, 15, 'piercing'));
+        apply(g, u, 'nonMentalDamageGuard', 1);
+      }),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'exposed', 1, true, true);
+        hit(g, u, t, 45);
+      }, { cost: (g, u, costs) => last(g, u, 0) ? ['ninjutsu', 'random']
+        : last(g, u, 1) ? ['taijutsu', 'random'] : costs }),
+      block,
+    ],
+    'fukasaku-and-shima-(s)': [
+      enemy((g, u, t) => afflictionOverTime(g, u, t, 2, 15),
+        { cost: (g, u, costs) => effect(g, u, 'toadSinging') ? ['random'] : costs }),
+      move('all allies', (g, _u, targets) => targets.forEach(t => apply(g, t, 'nonMentalGuard', 1))),
+      enemies((g, u, targets) => {
+        repeat(g, u, 2, () => targets.forEach(t => hit(g, u, t, 15)));
+        apply(g, u, 'toadSinging', 2);
+        for (const t of targets) trap(g, u, t, 1, (game, _source, target, classes, { harmful }) => {
+          if (!harmful || classes.includes('mental')) return false;
+          target.effects.nonMentalHarmStun = { from: game.turn + 2, until: game.turn + 2, value: true };
+          return true;
+        }, { outgoing: true });
+      }),
+      block,
+    ],
+    'sennin-naruto-(s)': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) stun(g, t, ['physical', 'chakra'], 1);
+        hit(g, u, t, 25);
+        when(g, u, 'sageShuriken', 1, 1);
+      }, { replace: (g, u) => effect(g, u, 'sageShuriken') ? sageShuriken : null }),
+      self((g, u) => { cleanseHarmful(g, u); heal(g, u, 25); }),
+      enemies((g, u, targets) => {
+        for (const t of targets) if (available(g, u, t) && !effect(g, t, 'stunImmune')) {
+          apply(g, t, 'stunSkillBlock', 1, true, true);
+          apply(g, t, 'drainSkillBlock', 1, true, true);
+        }
+        when(g, u, 'sageBarrage', 1, 2);
+      }, { replace: (g, u) => effect(g, u, 'sageBarrage') ? sageBarrage : null }),
+      block,
+    ],
+    'orochimaru-(s)': [
+      enemy(extensiveKusanagi),
+      enemy(snakeHorde),
+      enemy((g, u, t) => {
+        extensiveKusanagi(g, u, t);
+        snakeHorde(g, u, t);
+        const layer = { points: 20, until: g.turn + 5, onBreak: () => delete u.effects.stunImmune };
+        (u.barriers ??= []).push(layer);
+        apply(g, u, 'stunImmune', 3);
+      }),
+      block,
+    ],
+    'yakushi-kabuto-(s)': [
+      move('any', (g, u, t) => {
+        const bonus = 10 * (u.deadSoul ?? 0);
+        if (u.side !== t.side) {
+          heal(g, u, 5 + bonus);
+          if (available(g, u, t)) apply(g, t, 'stunSkillBlock', 1, true, true);
+          hit(g, u, t, 20 + bonus, 'piercing');
+        } else {
+          heal(g, t, 20 + bonus);
+          cleanseAffliction(g, t);
+          apply(g, t, 'stunImmune', 1);
+        }
+      }),
+      enemy((g, u, t) => {
+        hit(g, u, t, 25);
+        allEnemies(g, u).filter(other => other !== t && available(g, u, other))
+          .forEach(other => apply(g, other, 'healSkillBlock', 2, true, true));
+        u.deadSoul = (u.deadSoul ?? 0) + 1;
+      }),
+      self((g, u) => apply(g, u, 'cellsTakeover', 2)),
+      block,
+    ],
+    'uchiha-sasuke-(s)': Object.assign([
+      self((_g, u) => { u.lightningStarted = true; u.lightningStacks = 1; }, { allow: (_g, u) => !u.lightningStarted }),
+      enemy(lightningWave(15, 5), { replace: (g, u) => effect(g, u, 'sasukeCurse')
+        ? enemy(lightningWave(25, 15, 'affliction'), { catalogIndex: 5 }) : null }),
+      enemy(lightningBlade(20, 10), { replace: (g, u) => effect(g, u, 'sasukeCurse')
+        ? enemy(lightningBlade(35, 20), { catalogIndex: 6 }) : null }),
+      block,
+    ], { onLowHealth: (g, u) => {
+      if (u.sasukeCurseUsed) return;
+      u.sasukeCurseUsed = true;
+      const context = g.context;
+      g.context = null;
+      cleanseAffliction(g, u);
+      barrier(g, u, 30, 3);
+      when(g, u, 'sasukeCurse', 3, 3);
+      g.context = context;
+    } }),
+    'hozuki-suigetsu-(s)': [
+      enemy((g, u, t) => {
+        hit(g, u, t, 20);
+        u.shields += 10;
+        barrier(g, u, 5, 1);
+        u.hydroBonus = (u.hydroBonus ?? 0) + 5;
+      }),
+      enemy((g, u, t) => {
+        hit(g, u, t, 40 + (u.hydroBonus ?? 0), 'piercing');
+        u.hydroBonus = 0;
+        u.shields += 15;
+        barrier(g, u, 10, 1);
+      }),
+      self((g, u) => repeat(g, u, 3, () => { gainChakra(g, u.side); u.shields += 10; })),
+      block,
+    ],
+    'karin-(s)': [
+      enemy((g, u, t) => trap(g, u, t, 1, (game, _source, target, _classes, { harmful }) => {
+        if (!harmful) {
+          target.effects.skillTax = { value: 1, from: game.turn + 2, until: game.turn + 4 };
+          return true;
+        }
+        target.effects.harmStun = { value: true, from: game.turn + 2, until: game.turn + 2 };
+        return true;
+      }, { outgoing: true, counterWhen: ({ harmful }) => harmful })),
+      enemy((g, u, t) => {
+        if (!effect(g, t, 'stunImmune')) apply(g, t, 'stunSkillBlock', 2, true, true);
+        hit(g, u, t, 30, 'ignoresGuard');
+      }),
+      move('ally', (g, u, t) => { heal(g, t, 35); hit(g, u, u, 5, 'affliction'); },
+        { validTarget: (_g, u, t) => u !== t }),
+      block,
+    ],
+    'juugo-(s)': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) stun(g, t, ['physical', 'chakra'], 1);
+        hit(g, u, t, 35);
+      }, { cost: (g, u, base) => effect(g, u, 'killerImpulse') ? ['random', 'random'] : base }),
+      self((g, u) => {
+        apply(g, u, 'killerImpulse', 3);
+        repeat(g, u, 3, () => {
+          for (let index = 0; index < 3; index++) {
+            const enemies = allEnemies(g, u);
+            if (!enemies.length) break;
+            hit(g, u, enemies[Math.floor(g.random() * enemies.length)], 25, 'piercingIgnoresGuard');
+          }
+        });
+      }, { harmful: true }),
+      move('ally', (g, u, t) => {
+        heal(g, t, 25);
+        t.shields += 10;
+        u.fusionTax = (u.fusionTax ?? 0) + 1;
+      }),
+      block,
+    ],
+    'cursed-seal-juugo-(s)': [
+      enemy((g, u, t) => {
+        afflictionOverTime(g, u, t, 3, 10, true);
+        trap(g, u, t, 3, (game, _source, _target, _classes, { harmful }) => {
+          if (harmful) u.effects.psychotic = { value: true, until: game.turn + 2 };
+          return false;
+        }, { outgoing: true });
+      }),
+      enemy((g, u, t) => hit(g, u, t, 45),
+        { cost: (g, u, base) => effect(g, u, 'psychotic') ? ['random', 'random'] : base }),
+      enemy((g, u, t) => {
+        heal(g, u, hit(g, u, t, 15, 'affliction'));
+        apply(g, t, 'exposed', 2, true, true);
+        apply(g, u, 'immunity', 1);
+      }, { cost: (g, u, base) => effect(g, u, 'psychotic') ? ['random'] : base }),
+      block,
+    ],
+    'hebi-sasuke-(s)': [
+      enemy((g, u, t) => { hit(g, u, t, 20, 'piercing'); when(g, u, 'power', 1, 3, 10); }),
+      self((g, u) => trap(g, u, u, 1, (game, source) => {
+        hit(game, u, source, 10, 'piercing');
+        u.shields += 10;
+        return true;
+      }, { counter: true })),
+      execution(35, 15),
+      block,
+    ],
+    'mangekyou-sasuke-(s)': [
+      enemies((g, u, targets) => targets.forEach(t => {
+        if (marked(g, t, u, 'flameWave')) return;
+        hit(g, u, t, 12, 'affliction');
+        mark(g, t, u, 'flameWave', Infinity);
+        let remaining = 1;
+        recurring(g, u, () => t.hp && remaining > 0, () => {
+          hit(g, u, t, 12, 'affliction');
+          if (t.acted === g.turn - 1) remaining--;
+          if (!remaining) delete t.marks.get(u)?.flameWave;
+        });
+      })),
+      self((g, u) => {
+        barrier(g, u, 15, 3);
+        trap(g, u, u, 3, (game, source, _target, classes) => {
+          if (classes.includes('mental')) return false;
+          hit(game, u, source, 5, 'affliction');
+          recurring(game, u, () => source.hp, () => hit(game, u, source, 5, 'affliction'));
+          return false;
+        });
+      }),
+      enemy((g, u, t) => { if (available(g, u, t)) stun(g, t, 'non-mental', 1); hit(g, u, t, 25, 'piercing'); }),
+      block,
+    ],
+    'susanoo-sasuke-(s)': [
+      self((g, u) => {
+        u.susanooMangekyo = false;
+        u.susanoo = { points: 50, until: Infinity, onBreak: () => {
+          u.susanooMangekyo = false;
+          stun(g, u, 'all', 2, true);
+        } };
+        (u.barriers ??= []).push(u.susanoo);
+      }, { replace: (_g, u) => u.susanoo?.points ? susanooSharingan : null }),
+      enemy((g, u, t) => {
+        removeDefense(t);
+        hit(g, u, t, 20 + 5 * Math.floor(u.susanoo.points / 10), 'piercing');
+      }, { allow: (_g, u) => Boolean(u.susanoo?.points) }),
+      enemy((g, u, t) => {
+        let damage = 2;
+        hit(g, u, t, damage, 'affliction');
+        recurring(g, u, () => {
+          if (t.hp) return true;
+          u.cooldown[2] = 0;
+          return false;
+        }, () => hit(g, u, t, damage, 'affliction'));
+        trap(g, u, t, Infinity, () => { damage = Math.min(100, damage * 2); return false; }, { outgoing: true });
+      }, { allow: (_g, u) => Boolean(u.susanoo?.points) }),
+      block,
+    ],
+    'raikage-(s)': [
+      self((_g, u) => {
+        u.raikageUses = (u.raikageUses ?? 0) + 1;
+        u.raikageCharge = u.raikageUses;
+      }, { cost: (_g, u, costs) => [...costs, ...Array(u.raikageUses ?? 0).fill('random')] }),
+      enemy((g, u, t) => {
+        hit(g, u, t, 30);
+        if (available(g, u, t)) {
+          apply(g, t, 'weakness', 1, 15, true);
+          later(g, u, 1, () => stun(g, t, 'all', 1));
+        }
+      }),
+      enemy((g, u, t) => { removeDefense(t); hit(g, u, t, 20, 'piercing'); }),
+      block,
+    ],
+    'mizukage-(s)': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) stun(g, t, ['physical', 'chakra'], 1);
+        hit(g, u, t, effect(g, u, 'prisonLava') ? 35 : 25, 'affliction');
+      }, { cost: (g, u, costs) => effect(g, u, 'prisonLava') ? [...costs, 'random'] : costs }),
+      enemies((g, u, targets) => {
+        apply(g, u, 'prisonLava', 3);
+        repeat(g, u, 3, () => {
+          targets.forEach(t => hit(g, u, t, 5, 'affliction'));
+          const enemies = allEnemies(g, u);
+          if (enemies.length) apply(g, enemies[Math.floor(g.random() * enemies.length)], 'friendlyGuard', 1, true, true);
+        });
+      }),
+      enemies((g, u, targets) => {
+        targets.forEach(removeDefense);
+        const damage = effect(g, u, 'prisonLava') ? 20 : 15;
+        repeat(g, u, 2, () => targets.forEach(t => hit(g, u, t, damage, 'affliction')));
+      }),
+      block,
+    ],
+    'tsuchikage-(s)': [
+      enemy((g, u, t) => {
+        hit(g, u, t, 10, 'affliction');
+        apply(g, t, 'friendlyGuard', 1, true, true);
+        apply(g, t, 'harmStun', 1, true, true);
+        mark(g, t, u, 'dust', 2);
+        when(g, u, 'dustImplode', 1, 1);
+      }, { replace: (g, u) => effect(g, u, 'dustImplode') ? dustImplode : null }),
+      enemy((g, u, t) => { if (available(g, u, t)) apply(g, t, 'harmTax', 2, true, true); }),
+      enemy((g, u, t) => { hit(g, u, t, 30); u.shields += 15; }),
+      block,
+    ],
+    'tsunade-(s)': [
+      enemy((g, u, t) => { stripGuards(t); hit(g, u, t, 25); }),
+      self((_g, u) => { u.katsuyuHealth = 80; }, { replace: (_g, u) => u.katsuyuHealth > 0 ? networkHealing : null }),
+      move('ally', (g, u, t) => { heal(g, u, 35); t.hp = u.hp; }, { validTarget: (_g, u, t) => u !== t }),
+      block,
+    ],
+    'mifune-(s)': [
+      enemies((g, u, targets) => {
+        targets.forEach(t => {
+          if (available(g, u, t)) apply(g, t, 'weakness', 1, 5, true);
+          hit(g, u, t, 5, 'piercing');
+        });
+        living(g, u.side).forEach(t => when(g, t, 'samuraiMelee', 1, 1));
+        (u.flashSlots ??= new Set()).add(0);
+      }, { replace: (_g, u) => u.flashSlots?.has(0) ? flashes[0] : null }),
+      enemy((g, u, t) => {
+        hit(g, u, t, 15, 'piercing');
+        apply(g, u, 'classGuard', 1, ['physical']);
+        (u.flashSlots ??= new Set()).add(1);
+      }, { replace: (_g, u) => u.flashSlots?.has(1) ? flashes[1] : null }),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'friendlyGuard', 1, true, true);
+        hit(g, u, t, 15, 'piercing');
+        (u.flashSlots ??= new Set()).add(2);
+      }, { replace: (_g, u) => u.flashSlots?.has(2) ? flashes[2] : null }),
+      block,
+    ],
+    'senju-hashirama': [
+      woodForm('woodDragon', 'chakra', (g, u, t) => disrupt(g, t, chakraTypes, u, true), (g, u, t) => {
+        u.shields += t.shields;
+        t.shields = 0;
+        u.modifiers.push(...t.modifiers.filter(entry => entry.until >= g.turn));
+        t.modifiers = [];
+        for (const key of ['invulnerable', 'classGuard', 'hardGuard', 'stunImmune', 'afflictionGuard', 'absoluteGuard']) {
+          if (!effect(g, t, key)) continue;
+          u.effects[key] = t.effects[key];
+          delete t.effects[key];
+        }
+      }),
+      woodForm('woodHuman', 'physical', (g, u, t) => hit(g, u, t, 20), (g, u, t) => hit(g, u, t, 20)),
+      self((g, u) => {
+        living(g, u.side).forEach(t => { t.shields += 35; });
+        apply(g, u, 'thousandHands', 3);
+      }),
+      block,
+    ],
+    'uchiha-madara': [
+      self((g, u) => apply(g, u, 'eternalMangekyou', 4), {
+        replace: (g, u) => effect(g, u, 'eternalMangekyou') ?
+          self((game, source) => apply(game, source, 'immunity', 1), { overrideCooldown: true, cost: () => [] }) : null,
+      }),
+      enemy((g, u, target) => {
+        const enemies = allEnemies(g, u);
+        repeat(g, u, 3, () => enemies.forEach(t => hit(g, u, t, t === target ? 10 : 5, 'affliction')));
+        for (const t of enemies) trap(g, u, t, 3, (game, _source, target, _classes, { harmful }) => {
+          if (!harmful) hit(game, u, target, 10, 'affliction');
+          return false;
+        }, { outgoing: true });
+        if (effect(g, u, 'eternalMangekyou')) u.cooldown[1] = g.turn + 2;
+      }),
+      self((g, u) => {
+        u.madaraArmor = { points: 70, until: Infinity, start: g.turn };
+        (u.barriers ??= []).push(u.madaraArmor);
+      }, { replace: (_g, u) => u.madaraArmor?.points ? armoredSusanoo : null }),
+      block,
+    ],
+    'uchiha-shisui-(s)': [
+      self((g, u) => {
+        u.shisuiArmor = { points: 45, until: Infinity, start: g.turn };
+        (u.barriers ??= []).push(u.shisuiArmor);
+      }, { replace: (_g, u) => u.shisuiArmor?.points ? tsukumo : null }),
+      self((g, u) => {
+        let triggered = -1;
+        trap(g, u, u, 2, (game, source) => {
+          if (triggered === game.turn) return false;
+          triggered = game.turn;
+          hit(game, u, source, 15);
+          game.context.afterAction ??= [];
+          game.context.afterAction.push(() => guard(game, u));
+          return false;
+        });
+      }),
+      enemy((g, u, t) => {
+        apply(g, t, 'shisuiKoto', 1, u, true);
+        later(g, u, 1, () => hit(g, u, t, 25, 'piercingIgnoresGuard'));
+      }),
+      block,
+    ],
+    'utakata-(s)': [
+      enemy((g, u, t) => {
+        hit(g, u, t, 10, 'piercing');
+        u.bubbleDiscount = false;
+        u.bubbles = (u.bubbles ?? 0) + 1;
+        setCount(t, u, 'bubble', count(t, u, 'bubble') + 1);
+        hit(g, u, t, 5, 'affliction');
+        recurring(g, u, () => t.hp && count(t, u, 'bubble') > 0,
+          () => hit(g, u, t, (effect(g, t, 'drowningBubble') ? 10 : 5), 'affliction'));
+        trap(g, u, t, Infinity, (_g, _source, _target, _classes, { harmful }) => {
+          if (!harmful) return false;
+          u.bubbleDiscount = true;
+          return true;
+        }, { outgoing: true });
+      }, { cost: (_g, u, costs) => u.bubbleDiscount ? ['random'] : costs }),
+      enemies((g, u, targets) => targets.filter(t => count(t, u, 'bubble')).forEach(t => {
+        stun(g, t, 'non-mental', 1, true);
+        apply(g, t, 'drowningBubble', 2, true, true);
+        for (let index = 0; index < count(t, u, 'bubble'); index++) disrupt(g, t, chakraTypes, u);
+      })),
+      self((g, u) => {
+        heal(g, u, 10 * (u.bubbles ?? 0));
+        apply(g, u, 'classGuard', 2, ['physical', 'chakra']);
+        u.bubbles = 0;
+        allEnemies(g, u).forEach(t => setCount(t, u, 'bubble', 0));
+      }),
+      block,
+    ],
+    'karatachi-yagura': [
+      enemy((g, u, t) => {
+        const restored = Math.min(100 - u.hp, 5 + (u.bloodshedHeal ?? 0));
+        heal(g, u, restored);
+        hit(g, u, t, 20 + 10 * Math.floor(Math.max(0, restored - 5) / 15));
+      }),
+      enemies((g, u, targets) => targets.forEach(t => {
+        hit(g, u, t, 10, 'piercing');
+        for (let round = 1; round <= 2; round++) later(g, u, round, () => {
+          if (!t.hp) return;
+          if (t.acted === g.turn - 1) u.bloodshedHeal = (u.bloodshedHeal ?? 0) + 5;
+          else t.effects.bloodshedTax = { value: true, until: g.turn + 1 };
+        });
+      }), { cost: (g, u, costs) => effect(g, u, 'isobuDiscount') ? ['random'] : costs }),
+      self((g, u) => {
+        u.isobu = true;
+        apply(g, u, 'stunImmune', 1);
+        when(g, u, 'isobuDiscount', 1, 1);
+      }),
+      block,
+    ],
+    'guren-(s)': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) stun(g, t, 'all', 1);
+        hit(g, u, t, 35);
+        mark(g, t, u, 'crystalDragon', 2);
+        u.crystalBarrage = true;
+      }, { replace: (_g, u) => u.crystalBarrage ? crystalBarrage : null }),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'friendlyGuard', 1, true, true);
+        mark(g, t, u, 'crystalPrison', 2);
+        when(g, u, 'crystalBreak', 1, 1);
+      }, { replace: (g, u) => effect(g, u, 'crystalBreak') ? crystalBreak : null }),
+      self((g, u) => trap(g, u, u, 1, (game, source) => {
+        hit(game, u, source, 20, 'piercing');
+        return true;
+      }, { counter: true })),
+      block,
+    ],
+    'deidara-(s)': [
+      self((g, u) => {
+        apply(g, u, 'clayPhase', 1, 2);
+        u.shields += 5;
+        for (const phase of [3, 4]) later(g, u, phase - 2, () => {
+          apply(g, u, 'clayPhase', 1, phase);
+          u.shields += 5;
+        });
+        later(g, u, 3, () => gainChakra(g, u.side));
+      }, { allow: (g, u) => !effect(g, u, 'clayPhase') }),
+      enemies((g, u, targets) => {
+        const phase = effect(g, u, 'clayPhase');
+        const eligible = targets.filter(t => available(g, u, t));
+        const stunned = phase === 3 ? eligible[Math.floor(g.random() * eligible.length)] : null;
+        targets.forEach(t => {
+          if ((phase === 4 && eligible.includes(t)) || t === stunned) apply(g, t, 'harmStun', 1, true, true);
+          hit(g, u, t, phase === 2 ? 20 : phase === 3 ? 25 : 15, 'piercing');
+        });
+      }, { allow: (g, u) => Boolean(effect(g, u, 'clayPhase')) }),
+      enemy((g, u, t) => {
+        const phase = effect(g, u, 'clayPhase');
+        const duration = 5 - phase;
+        if (available(g, u, t)) apply(g, t, 'drainSuppressed', duration, true, true);
+        if (phase === 3) apply(g, u, 'nonMentalGuard', 1);
+        repeat(g, u, duration, () => hit(g, u, t, phase === 4 ? 30 : 10, phase === 4 ? 'piercing' : 'normal'));
+      }, { allow: (g, u) => Boolean(effect(g, u, 'clayPhase')) }),
+      block,
+    ],
+    'true-art-deidara-(s)': [
+      self((g, u) => {
+        const armor = { points: 15, until: Infinity };
+        (u.barriers ??= []).push(armor);
+        const attack = () => {
+          const targets = allEnemies(g, u);
+          if (!targets.length) return;
+          const t = targets[Math.floor(g.random() * targets.length)];
+          hit(g, u, t, 10);
+          mark(g, t, u, 'clayDoll', 2);
+        };
+        attack();
+        recurring(g, u, () => armor.points > 0, attack);
+      }, { harmful: true }),
+      self((g, u) => {
+        barrier(g, u, 20, 3);
+        apply(g, u, 'c2Dragon', 3);
+        allEnemies(g, u).forEach(t => trap(g, u, t, 3, (game, _source, target, _classes, { harmful }) => {
+          if (harmful) hit(game, u, target, 10, 'piercing');
+          return false;
+        }, { outgoing: true }));
+      }, { replace: (g, u) => effect(g, u, 'c2Dragon') ? dragonMissile : null }),
+      enemy((g, u, t) => {
+        let damage = 3;
+        hit(g, u, t, damage, 'affliction');
+        recurring(g, u, () => t.hp, () => { damage = Math.min(100, damage * 2); hit(g, u, t, damage, 'affliction'); });
+      }),
+      self(guard, { replace: (_g, u) => u.history.length >= 5 ? finalArt : null }),
+    ],
+    'hiruko-sasori-(s)': Object.assign([
+      enemy((g, u, t) => {
+        const stacks = count(t, u, 'tailVenom');
+        hit(g, u, t, 15 + 5 * stacks, 'affliction');
+        venomStack(g, u, t);
+        if (stacks) allEnemies(g, u).filter(other => other !== t).forEach(other => venomStack(g, u, other));
+      }, { cost: (g, u, base) => last(g, u, 0) ? ['random'] : base }),
+      move('ally', (g, u, t) => trap(g, u, t, 1, (game, source) => {
+        hit(game, u, source, 10, 'affliction');
+        venomStack(game, u, source);
+        return true;
+      }, { counter: true }), { replace: (g, u) => effect(g, u, 'puppetExposed') ? needleWaves : null }),
+      self((g, u) => {
+        u.puppetReveal = true;
+        if (u.hp <= 50) kits['hiruko-sasori-(s)'].onLowHealth(g, u);
+      }, { allow: (_g, u) => !u.puppetReveal, replace: (g, u) => effect(g, u, 'puppetExposed') ? prostheticSenbon : null }),
+      block,
+    ], { onLowHealth: (g, u) => {
+      if (!u.puppetReveal || u.puppetRevealed) return;
+      u.puppetRevealed = true;
+      barrier(g, u, 20, 3);
+      apply(g, u, 'puppetExposed', 3);
+    } }),
+    'kisame-body-double-(s)': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'weakness', 2, 10, true);
+        repeat(g, u, 2, () => hit(g, u, t, 25));
+      }, { cost: (g, u, base) => effect(g, u, 'waterShock') ? minusRandom(base) : base }),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) {
+          stun(g, t, 'non-mental', 1);
+          apply(g, t, 'friendlyGuard', 1, true, true);
+        }
+        hit(g, u, t, 15, 'affliction');
+      }, { cost: (g, u, base) => effect(g, u, 'waterShock') ? ['random'] : base }),
+      self((g, u) => {
+        apply(g, u, 'waterShock', 4);
+        living(g, u.side).forEach(t => apply(g, t, 'chakraShelter', 4));
+        allEnemies(g, u).forEach(t => apply(g, t, 'waterShockTax', 4, true, true));
+      }),
+      block,
+    ],
+    'itachi-body-double-(s)': [
+      enemy((g, u, t) => trap(g, u, t, 1, (game, _source, target, _classes, { harmful }) => {
+        if (!harmful) return false;
+        hit(game, u, target, 10);
+        game.chakra[u.side].genjutsu++;
+        return true;
+      }, { outgoing: true, counter: true })),
+      self((g, u) => apply(g, u, 'reversal', 2)),
+      enemy((g, u, t) => {
+        hit(g, u, t, 20, 'affliction');
+        later(g, u, 1, () => allEnemies(g, u).forEach(target => hit(g, u, target, 10, 'affliction')));
+      }),
+      block,
+    ],
+    'sasori-of-the-red-sand-(s)': [
+      enemy((g, u, t) => {
+        mark(g, t, u, 'thousandHands', 2);
+        repeat(g, u, 2, () => { hit(g, u, t, 10); u.shields += 5; });
+      }, { replace: (g, u) => effect(g, u, 'ironSand') ? ironKesshu : null }),
+      enemies((g, u, targets) => {
+        u.shields += 5;
+        targets.forEach(t => {
+          const duration = marked(g, t, u, 'thousandHands') ? 6 : 5;
+          afflictionOverTime(g, u, t, duration, 5);
+          trap(g, u, t, duration, (game, _source, target, _classes, { harmful }) => {
+            if (harmful) hit(game, u, target, 5, 'affliction');
+            return false;
+          }, { outgoing: true });
+        });
+      }),
+      self((g, u) => {
+        apply(g, u, 'ironSand', 3);
+        repeat(g, u, 3, () => { u.shields += 10; });
+        trap(g, u, u, 3, (game, source) => { hit(game, u, source, 5, 'piercing'); return false; });
+      }, { replace: (g, u) => effect(g, u, 'ironSand') ? ironKaiho : null }),
+      block,
+    ],
+    'true-form-sasori': [
+      elementalPuppet('flamethrower', 'waterShooter', 20, 'harmStun'),
+      elementalPuppet('waterShooter', 'flamethrower', 30, 'supportStun'),
+      self((g, u) => {
+        const army = { points: 50, until: Infinity };
+        (u.barriers ??= []).push(army);
+        u.puppetArmy = army;
+        const attack = () => allEnemies(g, u).forEach(t => hit(g, u, t, 15, 'piercing'));
+        attack();
+        recurring(g, u, () => u.puppetArmy === army && army.points > 0, attack);
+      }, { harmful: true, allow: (_g, u) => !u.puppetArmy?.points }),
+      block,
+    ],
+    'hidan-(s)': [
+      enemy((g, u, t) => {
+        hit(g, u, t, 20);
+        u.shields += 10;
+        apply(g, u, 'stunImmune', 1);
+        mark(g, t, u, 'reapingScythe', 2);
+      }, { validTarget: (g, u, t) => effect(g, u, 'reflectTo') !== t }),
+      enemy((g, u, t) => apply(g, u, 'reflectTo', 2, t),
+        { validTarget: (g, u, t) => marked(g, t, u, 'reapingScythe') }),
+      enemy((g, u, t) => {
+        hit(g, u, t, 40, 'piercingIgnoresGuard');
+        disrupt(g, t, ['bloodline', 'ninjutsu'], u);
+      }, { validTarget: (g, u, t) => effect(g, u, 'reflectTo') === t }),
+      block,
+    ],
+    'kakuzu-(s)': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) stun(g, t, ['physical', 'chakra', 'mental'], 1);
+        hit(g, u, t, 30);
+        when(g, u, 'zukokku', 1, 1);
+      }, { replace: (g, u) => effect(g, u, 'zukokku') ? zukokku : null }),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'skillTax', 1, 1, true);
+        hit(g, u, t, 35);
+        when(g, u, 'infernoGust', 1, 1);
+      }, { replace: (g, u) => effect(g, u, 'infernoGust') ? infernoGust : null }),
+      enemy((g, u, t) => { if (!effect(g, t, 'survival')) { defeat(g, t); heal(g, u, 35); } },
+        { validTarget: (_g, _u, t) => t.hp <= 35 }),
+      block,
+    ],
+    'hoshigaki-kisame-(s)': [
+      enemies((g, u, targets) => {
+        u.hungrySharks = true;
+        targets.forEach(t => hit(g, u, t, 5, 'affliction'));
+        let focused;
+        let markedTurn = -1;
+        recurring(g, u, () => u.hungrySharks, () => {
+          const enemies = targets.filter(t => t.hp);
+          if (focused?.hp && markedTurn === g.turn - 1) {
+            hit(g, u, focused, enemies.length * 5 + (effect(g, focused, 'sharkBait') || 0), 'affliction');
+          } else enemies.forEach(t => hit(g, u, t, 5 + (effect(g, t, 'sharkBait') || 0), 'affliction'));
+        });
+        targets.forEach(t => trap(g, u, t, Infinity, (game, _source, target, _classes, { harmful }) => {
+          if (harmful && markedTurn !== game.turn) { focused = target; markedTurn = game.turn; }
+          return false;
+        }, { outgoing: true }));
+      }, { allow: (_g, u) => !u.hungrySharks }),
+      enemy((g, u, t) => {
+        hit(g, u, t, 30);
+        disrupt(g, t, ['bloodline', 'ninjutsu'], u);
+        apply(g, t, 'sharkBait', 2, 5, true);
+      }),
+      self((g, u) => trap(g, u, u, 1, (game, source, _target, classes) => {
+        if (classes.includes('mental')) return false;
+        hit(game, u, source, 15, 'piercing');
+        disrupt(game, source, chakraTypes, u);
+        return true;
+      }, { counter: true })),
+      block,
+    ],
+    'samehada-fusion-kisame-(s)': [
+      self((g, u) => apply(g, u, 'sharkDance', 3)),
+      enemy((g, u, t) => repeat(g, u, 2, () => {
+        hit(g, u, t, 20, 'piercing');
+        disrupt(g, t, chakraTypes, u);
+      })),
+      enemies((g, u, targets) => {
+        targets.forEach(t => hit(g, u, t, 25));
+        const livingTargets = targets.filter(t => t.hp);
+        if (livingTargets.length) disrupt(g, livingTargets[Math.floor(g.random() * livingTargets.length)], chakraTypes, u);
+        u.shields += 15;
+      }),
+      block,
+    ],
+    'uchiha-itachi-(s)': [
+      self((g, u) => {
+        for (const ally of living(g, u.side)) trap(g, u, ally, 1, (game, source) => {
+          const damage = () => hit(game, u, source, marked(game, source, u, 'fieldOverexertion') ? 10 : 5, 'affliction');
+          damage();
+          recurring(game, u, () => source.hp, damage);
+          return false;
+        });
+        when(g, u, 'burnOverexertion', 1, 1);
+      }, { replace: (g, u) => effect(g, u, 'burnOverexertion') ? burnOverexertion : null }),
+      enemy((g, u, t) => {
+        trap(g, u, t, 1, (game, _source, target, _classes, { harmful }) => {
+          if (!harmful) return false;
+          target.effects.skillTax = { value: 1, until: Infinity };
+          trap(game, u, target, Infinity, () => { delete target.effects.skillTax; }, { outgoing: true });
+          return true;
+        }, { outgoing: true, counter: true });
+        when(g, u, 'healOverexertion', 1, 1);
+      }, { replace: (g, u) => effect(g, u, 'healOverexertion') ? healOverexertion : null }),
+      enemy((g, u, t) => {
+        trap(g, u, t, 1, game => {
+          if (!game.context || !['any', 'enemy', 'ally'].includes(game.context.move?.target)) return false;
+          const others = living(game, t.side).filter(other => other !== t);
+          if (!others.length) return false;
+          game.context.redirectTarget = others[Math.floor(game.random() * others.length)];
+          return true;
+        }, { outgoing: true });
+        when(g, u, 'cleanseOverexertion', 1, 1);
+      }, { replace: (g, u) => effect(g, u, 'cleanseOverexertion') ? cleanseOverexertion : null }),
+      block,
+    ],
+    'susanoo-itachi-(s)': [
+      self((g, u) => {
+        hit(g, u, u, 20, 'affliction');
+        u.itachiSusanoo = true;
+        u.shields += 5;
+        recurring(g, u, () => u.itachiSusanoo, () => { u.shields += 5; });
+      }, { allow: (_g, u) => !u.itachiSusanoo }),
+      enemy((g, u, t) => {
+        disrupt(g, t, ['genjutsu', 'bloodline'], u);
+        hit(g, u, t, 25, 'piercing');
+      }, { allow: (_g, u) => Boolean(u.itachiSusanoo) }),
+      self((g, u) => {
+        apply(g, u, 'immunity', 1);
+        trap(g, u, u, 1, (game, source) => {
+          source.effects.skillTax = { from: game.turn + 2, until: game.turn + 2, value: 1 };
+          return false;
+        });
+      }, { allow: (_g, u) => Boolean(u.itachiSusanoo) }),
+      block,
+    ],
+    'yahiko-(s)': [
+      enemies((g, u, targets) => {
+        targets.forEach(t => hit(g, u, t, 25));
+        living(g, u.side).forEach(t => { heal(g, t, 5); apply(g, t, 'afflictionGuard', 1); });
+      }),
+      move('ally', (g, u, t) => apply(g, t, 'waterPillar', Infinity, u), {
+        validTarget: (g, u, t) => u !== t && !effect(g, t, 'waterPillar')?.hp,
+      }),
+      move('ally', (g, u, t) => {
+        defeat(g, u);
+        apply(g, t, 'power', 2, 15);
+        apply(g, t, 'stunImmune', 2);
+        gainChakra(g, t.side);
+        later(g, t, 1, () => gainChakra(g, t.side));
+      }, { allow: (_g, u) => u.hp <= 25, validTarget: (_g, u, t) => u !== t }),
+      self((g, u) => {
+        living(g, u.side).filter(t => t !== u).forEach(t => apply(g, t, 'reflectTo', 1, u));
+        apply(g, u, 'hardGuard', 1, 15);
+        apply(g, u, 'afflictionGuard', 1);
+      }),
+    ],
+    'nagato-(s)': [
+      enemies((g, u, targets) => {
+        targets.forEach(t => { hit(g, u, t, 15); mark(g, t, u, 'statue', 2); });
+        u.shields += 10;
+      }),
+      enemy((g, u, t) => {
+        const targetable = available(g, u, t);
+        hit(g, u, t, marked(g, t, u, 'statue') ? 30 : 20);
+        if (targetable && t.hp <= 30) stun(g, t, ['physical', 'mental'], 1);
+      }),
+      self((g, u) => {
+        for (const t of g.teams[u.side].filter(t => t !== u)) {
+          if (t.hp) heal(g, t, 40);
+          else {
+            t.hp = 30;
+            guard(g, t);
+            u.hp = Math.max(1, Math.ceil(u.hp / 2));
+          }
+        }
+      }),
+      block,
+    ],
+    'konan-(s)': [
+      enemy((g, u, t) => {
+        const damage = hit(g, u, t, effect(g, t, 'stun') ? 35 : 25, 'piercing');
+        if (damage && t.hp <= 5 && t.hp && !effect(g, t, 'survival')) defeat(g, t);
+      }),
+      enemy((g, u, t) => repeat(g, u, 2, () => {
+        if (available(g, u, t)) {
+          apply(g, t, 'harmStun', 1, true, true);
+          apply(g, t, 'friendlyGuard', 1, true, true);
+        }
+        hit(g, u, t, 15);
+      })),
+      enemy((g, u, t) => {
+        hit(g, u, t, 25);
+        const others = allEnemies(g, u).filter(other => other !== t);
+        if (others.length) hit(g, u, others[Math.floor(g.random() * others.length)], 25);
+        guard(g, u);
+      }),
+      block,
+    ],
+    'animal-path-pein-(s)': [
+      enemies((g, u, targets) => targets.forEach(t => {
+        hit(g, u, t, 20);
+        if (t.hp) trap(g, u, t, 2, (game, _source, target) => { hit(game, u, target, 15, 'piercing'); return false; },
+          { outgoing: true });
+      }), { cost: (g, u, base) => last(g, u, 1) ? ['ninjutsu', 'random'] : base }),
+      enemy((g, u, t) => repeat(g, u, 2, () => {
+        hit(g, u, t, 20);
+        const others = allEnemies(g, u).filter(other => other !== t);
+        if (others.length) hit(g, u, others[Math.floor(g.random() * others.length)], 20);
+      })),
+      move('ally', (g, _u, t) => { apply(g, t, 'stunImmune', 4); apply(g, t, 'halfGuard', 4); }),
+      move('ally', (g, _u, t) => guard(g, t)),
+    ],
+    'female-animal-path-pein-(s)': [
+      self((g, u) => {
+        u.animalLocks ??= new Map();
+        for (const key of u.selectedAnimals) {
+          u.animalLocks.set(key, g.turn + 8);
+          u.shields += 5;
+          if (key === 'buffalo') {
+            u.preferRhino = true;
+            const summoned = g.turn;
+            repeat(g, u, 3, () => allEnemies(g, u).forEach(t =>
+              hit(g, u, t, g.turn > summoned && t.acted !== g.turn - 1 ? 20 : 10)));
+          } else if (key === 'rhino') {
+            u.preferRhino = false;
+            repeat(g, u, 3, () => {
+              const targets = allEnemies(g, u);
+              const target = targets[Math.floor(g.random() * targets.length)];
+              if (!target) return;
+              stun(g, target, 'non-mental', 1);
+              hit(g, u, target, 20);
+            });
+          } else if (key === 'centipede') {
+            living(g, u.side).forEach(t => (t.barriers ??= []).push({
+              points: 15, until: g.turn + 5, onBreak: source => hit(g, u, source, 5, 'affliction'),
+            }));
+          } else if (key === 'crab') living(g, u.side).forEach(t => guard(g, t));
+        }
+        u.selectedAnimals.clear();
+      }, { harmful: true, allow: (_g, u) => Boolean(u.selectedAnimals?.size),
+        cost: (_g, u, base) => [...base, ...Array(u.selectedAnimals?.size ?? 0).fill('random')] }),
+      selectAnimal('buffalo', { replace: (_g, u) => u.preferRhino ? selectRhino : null }),
+      selectAnimal('centipede'),
+      selectAnimal('crab'),
+    ],
+    'asura-path-pein-(s)': [
+      enemy((g, u, t) => {
+        apply(g, t, 'exposed', 1, true, true);
+        hit(g, u, t, 20);
+        trap(g, u, u, 1, (game, source) => { hit(game, u, source, 10); return false; });
+        u.crownReady = true;
+      }, { replace: (_g, u) => u.crownReady ? crownShockwave : null }),
+      enemies((g, u, targets) => targets.forEach(t => {
+        hit(g, u, t, 20, 'piercing');
+        if (t.hp) trap(g, u, t, 1, (game, _source, target, classes, { harmful }) => {
+          if (harmful && (classes.includes('physical') || classes.includes('chakra'))) hit(game, u, target, 10, 'piercing');
+          return false;
+        }, { outgoing: true });
+      })),
+      enemy((g, u, t) => later(g, u, 3, () => hit(g, u, t, 25, 'piercing'))),
+      block,
+    ],
+    'human-path-pein-(s)': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'harmStun', 1, true, true);
+        hit(g, u, t, 20, 'piercing');
+        mark(g, t, u, 'mindInvasion', 2);
+        when(g, u, 'soulSteal', 1, 1);
+      }, { replace: (g, u) => effect(g, u, 'soulSteal') ? soulSteal : null }),
+      enemy((g, u, t) => {
+        heal(g, u, hit(g, u, t, 10, 'affliction'));
+        apply(g, t, 'exposed', 1, true, true);
+        trap(g, u, t, 3, (game, _source, target, _classes, { skill }) => {
+          if (/invisible/i.test(skill.description)) game.log.push(`${target.fighter.name}'s ${skill.name} was revealed.`);
+          return false;
+        }, { outgoing: true });
+        later(g, u, 1, () => trap(g, u, u, 1, (game, _source, _target, _classes, { harmful }) => {
+          if (harmful) apply(game, t, 'supportStun', 1, true, true);
+          return harmful;
+        }, { outgoing: true }));
+      }),
+      enemy((g, u, t) => hit(g, u, t, 25, 'piercingIgnoresGuard')),
+      block,
+    ],
+    'preta-path-pein-(s)': [
+      enemy((g, u, t) => { disrupt(g, t, ['bloodline', 'genjutsu'], u); hit(g, u, t, 25, 'piercing'); }),
+      self((g, u) => {
+        apply(g, u, 'absoluteGuard', 1);
+        trap(g, u, u, 1, (game, source, _target, _classes, { skill }) => {
+          if (!/\d+[^.]{0,25}damage/i.test(skill.description)) return false;
+          for (const ref of skill.images.filter(entry => entry.kind === 'page-energy')) {
+            const type = chakraIcons[ref.asset];
+            if (type && type !== 'random') disrupt(game, source, [type], u);
+          }
+          return false;
+        });
+      }),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'harmStun', 1, true, true);
+        disrupt(g, t, ['bloodline', 'genjutsu'], u, true);
+      }),
+      block,
+    ],
+    'naraka-path-pein-(s)': [
+      enemies((g, u, targets) => targets.forEach(t => {
+        mark(g, t, u, 'outerPath', 3);
+        afflictionOverTime(g, u, t, 3, 10);
+      })),
+      enemy((g, u, t) => {
+        heal(g, u, hit(g, u, t, 35, 'affliction'));
+        apply(g, t, 'healBlock', 1, true, true);
+      }, { validTarget: (g, u, t) => marked(g, t, u, 'outerPath') }),
+      move('ally', (g, u, t) => {
+        const amount = 25 + 15 * (u.narakaRevives ?? 0);
+        if (t.hp) heal(g, t, amount);
+        else {
+          t.hp = Math.min(100, amount);
+          u.narakaRevives = (u.narakaRevives ?? 0) + 1;
+        }
+        cleanseAffliction(g, t);
+      }, { allowDefeated: true, cost: (_g, u, base) => [...base, ...Array(u.narakaRevives ?? 0).fill('genjutsu')] }),
+      block,
+    ],
+    'deva-path-pein-(s)': [
+      enemy((g, u, t) => trap(g, u, t, Infinity, (game, _source, target) => {
+        hit(game, u, target, 15, 'piercing');
+        disrupt(game, target, ['bloodline', 'ninjutsu'], u);
+      }, { outgoing: true })),
+      enemies((g, u, targets) => {
+        targets.forEach(t => apply(g, t, 'nonMentalTax', 1, true, true));
+        changedDamage(g, u, 1, 15);
+        when(g, u, 'chibakuTensei', 1, 2);
+      }, { replace: (g, u) => effect(g, u, 'chibakuTensei') ? chibakuTensei : null }),
+      enemy((g, u, t) => {
+        trap(g, u, t, 1, (game, _source, target, _classes, { harmful }) => {
+          if (!harmful) return false;
+          hit(game, u, target, 20);
+          apply(game, target, 'weakness', 1, 10, true);
+          return true;
+        }, { outgoing: true, counter: true });
+        when(g, u, 'shinraTensei', 1, 2);
+      }, { replace: (g, u) => effect(g, u, 'shinraTensei') ? shinraTensei : null }),
+      block,
+    ],
+    'zetsu-(s)': [
+      move('ally', (g, u, t) => {
+        const spores = { points: 10, until: Infinity, onBreak: () => {
+          delete t.effects.immunity;
+          gainChakra(g, t.side);
+        } };
+        (t.barriers ??= []).push(spores);
+        apply(g, t, 'immunity', Infinity);
+      }),
+      enemy((g, u, t) => { stun(g, t, ['physical', 'chakra'], 1, true); hit(g, u, t, 30, 'piercingIgnoresGuard'); }),
+      enemy((g, u, t) => {
+        if (!available(g, u, t)) return;
+        apply(g, t, 'weakness', Infinity, 10, true);
+        trap(g, u, t, Infinity, (game, _source, target, _classes, { harmful, skill }) => {
+          if (!harmful || !game.context?.move) return false;
+          delete target.effects.weakness;
+          u.effects.parasiteCopy = { from: game.turn + 1, until: game.turn + 1, value: {
+            ...game.context.move, copiedSkill: skill, allow: undefined, validTarget: undefined, overrideCooldown: true,
+          } };
+          return true;
+        }, { outgoing: true });
+      }, { replace: (g, u) => effect(g, u, 'parasiteCopy') ?? null }),
+      block,
+    ],
+    'white-zetsu-(s)': Object.assign([
+      null,
+      enemy((g, u, t) => hit(g, u, t, u.whiteClones >= 9 ? 65 : u.whiteClones >= 6 ? 45 : 25, 'piercing'),
+        { allow: (_g, u) => u.whiteClones >= 3, cost: (_g, u, base) =>
+          [...base, ...Array(Math.floor(u.whiteClones / 3)).fill('random')] }),
+      self((g, u) => {
+        repeat(g, u, 4, () => {
+          const enemies = allEnemies(g, u);
+          const allies = living(g, u.side);
+          if (enemies.length) hit(g, u, enemies[Math.floor(g.random() * enemies.length)], 10);
+          if (allies.length) changedDamage(g, allies[Math.floor(g.random() * allies.length)], 1, 10);
+        });
+        apply(g, u, 'massReproduction', 4);
+      }, { harmful: true, replace: (g, u) => effect(g, u, 'massReproduction') ? parasiticGrab : null }),
+      enemies((g, u, targets) => targets.forEach(t => {
+        apply(g, t, 'friendlyGuard', 2, true, true);
+        mark(g, t, u, 'assimilation', 2);
+      })),
+    ], { initialize: u => { u.whiteClones = 3; } }),
+    'masked-man': [
+      enemy((g, u, t) => {
+        apply(g, u, 'isolatedWith', 3, t);
+        apply(g, t, 'isolatedWith', 3, u);
+        mark(g, t, u, 'strangeJutsu', 3);
+        repeat(g, u, 3, () => hit(g, u, t, 15, 'ignoresGuard'));
+      }),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'weakness', 1, 10, true);
+        hit(g, u, t, marked(g, t, u, 'strangeJutsu') ? 30 : 20);
+      }),
+      self((_g, u) => {
+        u.maskedKyuubi = { points: 40, until: Infinity };
+        (u.barriers ??= []).push(u.maskedKyuubi);
+      }, { allow: (_g, u) => u.hp <= 50, replace: (_g, u) => u.maskedKyuubi?.points ? bijuudama : null }),
+      block,
+    ],
+    'tobi-(s)': [
+      move('any', (g, u, t) => {
+        if (u.side === t.side) {
+          if (effect(g, u, 'tobiSharingan')) cleanseHarmful(g, t);
+          guard(g, t);
+        } else {
+          const damage = 20 + (damageFlags(g, u, t).blocked ? 10 : 0) + (effect(g, u, 'tobiSharingan') ? 15 : 0);
+          hit(g, u, t, damage, 'piercingIgnoresGuard');
+          apply(g, u, 'kamuiEnemy', 2, t);
+        }
+      }),
+      enemy((g, u, t) => {
+        const improved = effect(g, u, 'tobiSharingan');
+        hit(g, u, t, improved ? 15 : 10, 'piercing');
+        apply(g, t, 'friendlyGuard', 1, true, true);
+        trap(g, u, t, improved ? 2 : 1, (game, _source, _target, _classes, { harmful }) => {
+          if (!harmful) return false;
+          game.context.noEffects = true;
+          return true;
+        }, { outgoing: true });
+      }),
+      self((g, u) => {
+        u.tobiStoredHealth = u.hp;
+        apply(g, u, 'hardGuard', 4, 10);
+        apply(g, u, 'tobiSharingan', 4);
+      }, { replace: (g, u) => effect(g, u, 'tobiSharingan') ? hiddenIzanagi : null }),
+      block,
+    ],
+    'konan-of-the-rain-(s)': [
+      enemy((g, u, t) => { hit(g, u, t, 35, 'piercing'); when(g, u, 'discount', 1, 1); }),
+      enemies((g, u, targets) => {
+        apply(g, u, 'paperOcean', 3);
+        targets.forEach(t => mark(g, t, u, 'paperOcean', 3));
+      }, { replace: (g, u) => effect(g, u, 'paperOcean') ? detonatePaper : null }),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) stun(g, t, 'all', 3);
+        repeat(g, u, 3, () => hit(g, u, t, 15));
+      }),
+      block,
+    ],
+    'shinobi-alliance-naruto-(s)': [
+      enemy((g, u, t) => {
+        hit(g, u, t, 30);
+        const others = allEnemies(g, u).filter(other => other !== t);
+        if (others.length) hit(g, u, others[Math.floor(g.random() * others.length)], 20);
+        when(g, u, 'planetary', 1, 1);
+      }, { replace: (g, u) => effect(g, u, 'planetary') ? planetary : null }),
+      enemies((g, u, targets) => {
+        u.rasenkyugan = u.rasenkyugan ?? 0;
+        targets.forEach(t => hit(g, u, t, 15 + 5 * u.rasenkyugan, 'piercing'));
+        u.rasenkyugan++;
+        when(g, u, 'miniBijuudama', 1, 1);
+      }, { replace: (g, u) => effect(g, u, 'miniBijuudama') ? miniBijuudama : null }),
+      self((g, u) => {
+        trap(g, u, u, 1, (game, source) => { mark(game, source, u, 'mayhem', Infinity); return true; }, { counter: true });
+        when(g, u, 'miniShuriken', 1, 1);
+      }, { replace: (g, u) => effect(g, u, 'miniShuriken') ? miniShuriken : null }),
+      block,
+    ],
+    'shinobi-alliance-sakura-(s)': [
+      enemy((g, u, target) => allEnemies(g, u).forEach(t =>
+        hit(g, u, t, t === target ? (u.hundredSeals ? 35 : 20) : (u.hundredSeals ? 15 : 10)))),
+      move('ally', superiorHealing, { replace: (_g, u) => u.hundredSeals ? move('ally', superiorHealing,
+        { overrideCooldown: true, cost: () => ['random'] }) : null }),
+      self((_g, u) => { u.hundredSeals = 3; },
+        { preserveSeals: true, replace: (_g, u) => u.hundredSeals ? hundredHeal : null }),
+      block,
+    ],
+    'shinobi-alliance-sai-(s)': [
+      enemy((g, u, t) => {
+        const seal = { active: true };
+        if (available(g, u, t)) apply(g, t, 'harmStun', Infinity, true, true);
+        hit(g, u, t, 25);
+        recurring(g, u, () => t.hp && seal.active, () => hit(g, u, t, 25));
+        trap(g, u, t, Infinity, game => {
+          seal.active = false;
+          delete t.effects.harmStun;
+          game.chakra[u.side].genjutsu++;
+        }, { outgoing: true });
+      }, { cost: (g, u, base) => effect(g, u, 'tigerDiscount') ? ['random'] : base }),
+      enemy((g, u, t) => {
+        const birds = { active: true };
+        apply(g, t, 'poisonFragile', Infinity, 5, true);
+        hit(g, u, t, 10, 'piercing');
+        recurring(g, u, () => t.hp && birds.active, () => hit(g, u, t, 10, 'piercing'));
+        trap(g, u, t, Infinity, game => {
+          birds.active = false;
+          delete t.effects.poisonFragile;
+          hit(game, u, t, 20, 'piercing');
+        }, { outgoing: true });
+      }, { cost: (g, u, base) => effect(g, u, 'birdDiscount') ? [] : base }),
+      move('ally', (g, u, t) => {
+        for (const recipient of [u, t]) {
+          (recipient.barriers ??= []).push({ points: 20, until: Infinity, onBreak: () => {
+            u.effects[recipient === u ? 'tigerDiscount' : 'birdDiscount'] = { until: g.turn + 2, value: true };
+          } });
+        }
+      }, { validTarget: (_g, u, t) => u !== t }),
+      block,
+    ],
+    'shinobi-alliance-kakashi-(s)': [
+      enemy((g, u, t) => {
+        removeDefense(t);
+        hit(g, u, t, 15, 'piercing');
+        heal(g, u, hit(g, u, t, 5, 'affliction'));
+        cableLeech(g, u, t);
+      }),
+      enemy((g, u, t) => {
+        hit(g, u, t, effect(g, u, 'lightningReset') ? 50 : 40, 'piercing');
+        cableLeech(g, u, t);
+        if (!t.hp) {
+          u.cooldown[1] = 0;
+          when(g, u, 'lightningReset', 1, 1);
+        }
+      }, { cost: (g, u, base) => effect(g, u, 'lightningReset') ? ['random', 'random']
+        : last(g, u, 0) ? ['ninjutsu', 'random'] : base }),
+      self((g, u) => {
+        changedDamage(g, u, 3, 15);
+        trap(g, u, u, 3, (game, source, _t, classes) => {
+          if (!classes.includes('mental')) hit(game, u, source, 10, 'piercing');
+          return false;
+        });
+        for (const t of allEnemies(g, u)) trap(g, u, t, 3, (_game, _source, target, _classes, { harmful, skill }) => {
+          if (harmful && /\d+[^.]{0,25}damage/i.test(skill.description)) {
+            setCount(target, u, 'cableLeech', count(target, u, 'cableLeech') + 1);
+          }
+          return false;
+        }, { outgoing: true });
+      }),
+      block,
+    ],
+    'shinobi-alliance-shikamaru-(s)': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) stun(g, t, ['physical', 'mental', 'affliction'], 1);
+        hit(g, u, t, effect(g, u, 'tacticalBind') ? 45 : 30, 'piercing');
+        later(g, u, 1, () => { if (t.acted !== g.turn - 1) hit(g, u, t, 15, 'piercing'); });
+      }),
+      self((g, u) => {
+        apply(g, u, 'damageGuard', 1);
+        for (const t of allEnemies(g, u)) trap(g, u, t, 1, game => mark(game, t, u, 'tacticalRange', 2),
+          { outgoing: true });
+        when(g, u, 'tacticalBind', 1, 1);
+      }, { replace: (g, u) => effect(g, u, 'tacticalBind') ? tacticalBind : null }),
+      move('ally', (g, u, t) => {
+        u.shadowAlly = t;
+        apply(g, u, 'shadowAllyLink', 3);
+        apply(g, t, 'teamTactics', 3);
+      }, { validTarget: (_g, u, t) => u !== t }),
+      block,
+    ],
+    'shinobi-alliance-chouji-(s)': [
+      enemy((g, u, t) => {
+        apply(g, u, 'immunity', 1);
+        hit(g, u, t, 30);
+        u.extraRandomCost = (u.extraRandomCost ?? 0) + 2;
+      }),
+      enemy((g, u, t) => {
+        repeat(g, u, 2, () => { hit(g, u, t, 15); u.extraRandomCost = (u.extraRandomCost ?? 0) + 1; });
+        trap(g, u, u, 2, (_g, _source, _t, classes) => classes.includes('physical') || classes.includes('chakra'),
+          { counter: true, repeatCounter: true });
+      }),
+      self((_g, u) => { u.butterflyControl = true; },
+        { replace: (_g, u) => u.butterflyControl ? superPunch : null }),
+      block,
+    ],
+    'shinobi-alliance-ino-(s)': [
+      enemy((g, u, t) => {
+        later(g, u, 1, () => {
+          hit(g, u, t, 15, 'piercing');
+          if (!t.hp) return;
+          trap(g, u, t, 1, (game, _source, _target, _classes, { harmful, skill }) => {
+            if (!harmful || !game.context?.move) return false;
+            u.interferenceCopy = { ...game.context.move, copiedSkill: skill, allow: undefined,
+              validTarget: undefined, overrideCooldown: true };
+            return true;
+          }, { outgoing: true, counter: true });
+        });
+      }, { replace: (_g, u) => u.interferenceCopy ? {
+        ...u.interferenceCopy,
+        action: (g, source, target) => {
+          const copied = source.interferenceCopy;
+          source.interferenceCopy = null;
+          copied.action(g, source, target);
+        },
+      } : null }),
+      enemies((g, _u, targets) => targets.forEach(t => apply(g, t, 'surveillance', 4, true, true))),
+      self((g, u) => living(g, u.side).filter(t => t !== u).forEach(t => apply(g, t, 'immunity', 3))),
+      block,
+    ],
+    'shinobi-alliance-shino-(s)': [
+      enemy(insectAssault.action, { validTarget: insectAssault.validTarget,
+        replace: (g, u) => u.bugBarrier ? move('any', (game, source, target) => {
+          if (target.side === source.side) repeat(game, source, 3, () => heal(game, target, 10));
+          else insectAssault.action(game, source, target);
+        }, { validTarget: (game, source, target) => target.side === source.side ||
+          insectAssault.validTarget(game, source, target) }) : null }),
+      enemy((g, u, t) => {
+        apply(g, t, 'exposed', 3, true, true);
+        apply(g, t, 'insectCoffin', 3, true, true);
+        mark(g, t, u, 'insectCoffin', 3);
+        afflictionOverTime(g, u, t, 3, 15);
+      }, { validTarget: (g, u, t) => !marked(g, t, u, 'insectCoffin') }),
+      self((g, u) => {
+        living(g, u.side).forEach(t => { heal(g, t, 15); t.shields += 15; });
+        if (!u.bugBarrier) recurring(g, u, () => true, () => living(g, u.side).forEach(t => heal(g, t, 5)));
+        u.bugBarrier = true;
+      }),
+      block,
+    ],
+    'shinobi-alliance-hinata-(s)': [
+      enemy((g, u, t) => {
+        const improved = effect(g, u, 'enhancedVision');
+        if (improved || available(g, u, t)) stun(g, t, improved ? 'non-mental' : 'chakra', 1, Boolean(improved));
+        hit(g, u, t, 25, 'piercing');
+      }),
+      enemy((g, u, t) => {
+        lionStrike(30, 35)(g, u, t);
+        when(g, u, 'chakraLionAttack', 1, 2);
+      }, { replace: (g, u) => effect(g, u, 'chakraLionAttack') ? chakraLionAttack : null }),
+      self((g, u) => {
+        apply(g, u, 'enhancedVision', 4);
+        allEnemies(g, u).forEach(t => trap(g, u, t, 4, (game, _source, target, _classes, { skill }) => {
+          if (/invisible/i.test(skill.description)) game.log.push(`${target.fighter.name}'s ${skill.name} was revealed.`);
+          return false;
+        }, { outgoing: true }));
+      }),
+      block,
+    ],
+    'shinobi-alliance-kiba-(s)': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'weakness', 1, 10, true);
+        hit(g, u, t, effect(g, u, 'threeWolves') ? 40 : 30, 'piercing');
+      }),
+      self((g, u) => {
+        apply(g, u, 'threeWolves', 3);
+        g.ticks = g.ticks.filter(entry => entry.source.side === u.side ||
+          !/physical|mental/.test(entry.context?.classes ?? ''));
+        for (const t of living(g, u.side)) {
+          const stuns = effect(g, t, 'stun')?.filter(type => !['physical', 'mental'].includes(type));
+          if (stuns) t.effects.stun.value = stuns;
+        }
+        allEnemies(g, u).forEach(t => trap(g, u, t, 3, (game, _source, target, _classes, { harmful }) => {
+          if (harmful) {
+            hit(game, u, target, 5, 'piercing');
+            apply(game, target, 'wolfExposure', Infinity, true, true);
+          }
+          return false;
+        }, { outgoing: true }));
+      }, { replace: (g, u) => effect(g, u, 'threeWolves') ? tailRotatingFang : null }),
+      move('ally', (g, u, t) => {
+        for (const ally of [u, t]) {
+          apply(g, ally, 'manAnimalPower', 2, 5);
+          trap(g, u, ally, 2, (game, _source, target) => {
+            target.effects.discount = { value: true, until: game.turn + 1 };
+            return false;
+          });
+        }
+      }, { validTarget: (_g, u, t) => u !== t }),
+      block,
+    ],
+    'shinobi-alliance-tenten-(s)': [
+      enemies((g, u, targets) => targets.forEach(t => {
+        hit(g, u, t, 15);
+        hit(g, u, t, 15, 'affliction');
+        for (const turn of [1, 2, 3]) later(g, u, turn, () => hit(g, u, t, 5, 'affliction'));
+      })),
+      self((g, u) => living(g, u.side).forEach(t => when(g, t, 'reflectNonMental', 1, 1))),
+      move('any', (g, u, t) => {
+        if (u.side === t.side) {
+          t.shields += 15;
+          if (last(g, u, 1)) apply(g, t, 'reflectNonMental', 1);
+        } else {
+          hit(g, u, t, 15, 'affliction');
+          if (last(g, u, 0)) recurring(g, u, () => t.hp, () => hit(g, u, t, 5, 'affliction'));
+        }
+      }),
+      block,
+    ],
+    'shinobi-alliance-lee-(s)': [
+      enemy((g, u, t) => {
+        const allies = fallenAllies(g, u);
+        if (available(g, u, t)) apply(g, t, 'weakness', 2 + allies, 15, true);
+        hit(g, u, t, 15 + 10 * allies);
+      }),
+      enemy((g, u, t) => {
+        u.leeFollowUp = false;
+        hit(g, u, t, 25 + 10 * fallenAllies(g, u));
+        changedDamage(g, u, 1, 10);
+      }, { replace: (g, u) => last(g, u, 1) && !u.leeFollowUp ? enemy((game, source, target) => {
+        hit(game, source, target, 35 + 10 * fallenAllies(game, source));
+        changedDamage(game, source, 1, 20);
+        source.leeFollowUp = true;
+      }, { overrideCooldown: true }) : null }),
+      enemy((g, u, t) => hit(g, u, t, 20 + 20 * fallenAllies(g, u) + 20 * Math.floor((100 - u.hp) / 30))),
+      block,
+    ],
+    'shinobi-alliance-neji-(s)': Object.assign([
+      enemies((g, u, targets) => {
+        targets.forEach(t => hit(g, u, t, 20));
+        if (u.history.length < 6) guard(g, u);
+      }),
+      enemy((g, u, t) => {
+        if (u.history.length < 6 && available(g, u, t)) disrupt(g, t, chakraTypes, u);
+        hit(g, u, t, 30);
+      }),
+      self((g, u) => { cleanseHarmful(g, u); when(g, u, 'discount', 1, 1); }),
+      self(guard, { replace: (_g, u) => u.history.length >= 6 ? fateOfHisOwn : null }),
+    ], { cooldownTax: (_g, u) => u.history.length + 1 }),
+    'shinobi-alliance-gaara-(s)': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) stun(g, t, 'non-mental', effect(g, u, 'motherDefense') ? 2 : 1);
+        hit(g, u, t, effect(g, u, 'imperialSeal') ? 40 : 30, 'piercing');
+      }),
+      enemies((g, u, targets) => {
+        delete u.effects.motherDefense;
+        apply(g, u, 'imperialSeal', 2);
+        targets.forEach(t => {
+          hit(g, u, t, 15, 'piercing');
+          trap(g, u, t, 2, (game, _source, target, _classes, { harmful }) => {
+            if (harmful && effect(game, u, 'imperialSeal')) hit(game, u, target, 5, 'piercing');
+            return false;
+          }, { outgoing: true });
+        });
+      }),
+      self((g, u) => {
+        delete u.effects.imperialSeal;
+        apply(g, u, 'motherDefense', 2);
+        for (const t of living(g, u.side)) {
+          t.shields += 15;
+          trap(g, u, t, 2, game => {
+            if (effect(game, u, 'motherDefense')) t.shields += 5;
+            return false;
+          });
+        }
+      }),
+      block,
+    ],
+    'shinobi-alliance-temari-(s)': [
+      self((g, u) => {
+        apply(g, u, 'discount', 4);
+        trap(g, u, u, 4, (game, source) => { mark(game, source, u, 'thirdMoon', Infinity); return false; });
+      }),
+      enemy((g, u, t) => {
+        apply(g, u, 'nonMentalGuard', 1);
+        if (available(g, u, t)) stun(g, t, 'non-mental', 1);
+        hit(g, u, t, 15, 'piercing');
+        later(g, u, 1, () => hit(g, u, t, 15));
+      }),
+      enemy((g, u, t) => {
+        hit(g, u, t, 40, 'piercing');
+        if (!t.hp) gainChakra(g, u.side);
+      }),
+      block,
+    ],
+    'shinobi-alliance-kankuro-(s)': [
+      self((_g, u) => { u.puppetMastery = 25; }),
+      enemies((g, u, targets) => targets.forEach(t => hit(g, u, t, u.puppetMastery ?? 0)),
+        { cost: (_g, u, costs) => (u.puppetMastery ?? 0) <= 15 ? minusRandom(costs) : costs }),
+      move('ally', (_g, u, t) => { t.shields += 2 * (u.puppetMastery ?? 0); },
+        { cost: (_g, u, costs) => (u.puppetMastery ?? 0) <= 15 ? minusRandom(costs) : costs }),
+      block,
+    ],
+    'shinobi-alliance-bee-(s)': [
+      enemy((g, u, t) => {
+        hit(g, u, t, 15, 'piercing');
+        mark(g, t, u, 'stingPierce', 3);
+        trap(g, u, u, 1, (game, _source, target, classes) => {
+          if (!classes.includes('physical') && !classes.includes('chakra')) return false;
+          (game.context.nullify ??= new Set()).add(target);
+        });
+      }, { validTarget: (g, u, t) => !marked(g, t, u, 'stingPierce') }),
+      enemies((g, u, targets) => targets.filter(t => marked(g, t, u, 'stingPierce')).forEach(t => {
+        disrupt(g, t, ['bloodline', 'ninjutsu'], u, true);
+        heal(g, u, hit(g, u, t, 15, 'affliction'));
+      }), { allow: (g, u) => allEnemies(g, u).some(t => marked(g, t, u, 'stingPierce')) }),
+      self((g, u) => {
+        const cloak = { points: 20, until: Infinity, onBreak: () => living(g, u.side).forEach(t => {
+          t.effects.manAnimalPower = { value: 5, until: g.turn + 1 };
+        }) };
+        (u.barriers ??= []).push(cloak);
+        u.beeCloak = cloak;
+        heal(g, u, 10);
+        recurring(g, u, () => cloak.points > 0, () => heal(g, u, 10));
+      }, { replace: (_g, u) => u.beeCloak?.points ? fatalSting : null }),
+      block,
+    ],
+    'shinobi-alliance-tsunade-(s)': [
+      enemy((g, u, t) => {
+        removeDefense(t);
+        if (available(g, u, t)) apply(g, t, 'classWeakness', 1, { classes: ['physical'], amount: 15 }, true);
+        hit(g, u, t, u.tsunadeEmpowered ? 40 : 20, 'piercing');
+      }),
+      move('ally', (g, u, t) => {
+        heal(g, t, u.tsunadeEmpowered ? 40 : 30);
+        for (let round = 1; round <= (u.tsunadeEmpowered ? 3 : 2); round++) later(g, u, round, () => heal(g, t, 10));
+      }),
+      self((g, u) => {
+        if (u.tsunadeEmpowered) {
+          heal(g, u, 50);
+          gainChakra(g, u.side); gainChakra(g, u.side);
+          u.tsunadeEmpowered = false;
+        } else {
+          if (u.hp <= 75) heal(g, u, 15);
+          u.tsunadeEmpowered = true;
+        }
+      }, { replace: (_g, u) => u.tsunadeEmpowered ? self((g, source) => {
+        heal(g, source, 50);
+        gainChakra(g, source.side); gainChakra(g, source.side);
+        source.tsunadeEmpowered = false;
+      }, { overrideCooldown: true }) : null }),
+      block,
+    ],
+    'shinobi-alliance-mei-(s)': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) stun(g, t, 'all', 1);
+        hit(g, u, t, 25);
+        allEnemies(g, u).filter(other => other !== t).forEach(other => apply(g, other, 'harmTax', 1, true, true));
+      }),
+      enemies((g, u, targets) => targets.forEach(t => {
+        hit(g, u, t, 10, 'affliction');
+        if (!t.hp) return;
+        apply(g, t, 'weakness', Infinity, (effect(g, t, 'weakness') ?? 0) + 5, true);
+        trap(g, u, t, Infinity, (_game, _source, target, classes, { harmful, skill }) => {
+          if (!harmful || classes.startsWith('affliction') || !/\d+[^.]{0,25}damage/i.test(skill.description)) return false;
+          const weakness = target.effects.weakness;
+          if (weakness) {
+            const expire = () => {
+              if (target.effects.weakness !== weakness) return;
+              weakness.value -= 5;
+              if (weakness.value <= 0) delete target.effects.weakness;
+            };
+            (_game.context.afterAction ??= []).push(expire);
+          }
+          return true;
+        }, { outgoing: true });
+      })),
+      enemy((g, u, t) => trap(g, u, t, 1, (game, _source, target, classes, { harmful }) => {
+        if (!harmful) return false;
+        const primary = mainClasses.find(type => classes.startsWith(type));
+        if (primary) {
+          stun(game, target, primary, 1, true);
+          if (target.effects.stun) target.effects.stun.until++;
+        }
+        return true;
+      }, { outgoing: true })),
+      block,
+    ],
+    'edo-tensei-pakura-(s)': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) {
+          apply(g, t, 'healSkillBlock', 1, true, true);
+          apply(g, t, 'healBlock', 1, true, true);
+          mark(g, t, u, 'scorched', 2);
+        }
+        hit(g, u, t, marked(g, t, u, 'searingCombat') ? 30 : 20, 'affliction');
+      }),
+      enemies((g, u, targets) => targets.forEach(t => {
+        mark(g, t, u, 'searingCombat', 3);
+        afflictionOverTime(g, u, t, 3, 5);
+        trap(g, u, t, 3, (game, _s, target, _c, { harmful }) => {
+          if (harmful) hit(game, u, target, 5, 'affliction');
+          return false;
+        }, { outgoing: true });
+      })),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'supportStun', marked(g, t, u, 'scorched') ? 2 : 1, true, true);
+        hit(g, u, t, marked(g, t, u, 'searingCombat') ? 40 : 35, 'affliction');
+        when(g, u, 'randomChakra', 1, 1);
+      }),
+      block,
+    ],
+    'edo-tensei-chukichi-(s)': [
+      self((g, u) => {
+        const veil = () => apply(g, u, 'classGuard', 1, [mainClasses[Math.floor(g.random() * mainClasses.length)]]);
+        veil();
+        u.frozenVeil = true;
+        recurring(g, u, () => u.frozenVeil, veil);
+      }, { replace: (_g, u) => u.frozenVeil ? self((g, source) => apply(g, source, 'survival', 1),
+        { overrideCooldown: true }) : null }),
+      enemies((g, _u, targets) => targets.forEach(t => {
+        apply(g, t, 'skillTax', 1, 1, true);
+        if (t.traps.some(trap => !trap.spent && trap.until >= g.turn)) g.log.push(`${t.fighter.name}'s hidden effects were detected.`);
+      })),
+      enemy((g, u, t) => {
+        hit(g, u, t, 35, 'piercingIgnoresGuard');
+        u.cooldown[1] = Math.max(0, u.cooldown[1] - 2);
+      }),
+      block,
+    ],
+    'edo-tensei-haku-(s)': [
+      enemy((g, u, t) => {
+        disrupt(g, t, ['bloodline', 'ninjutsu'], u);
+        hit(g, u, t, 20, 'piercing');
+        later(g, u, 1, () => hit(g, u, t, 10, 'piercing'));
+      }),
+      enemy((g, u, t) => {
+        hit(g, u, t, 20);
+        let reflected = false;
+        trap(g, u, t, 1, (game, _source, target, classes, { harmful }) => {
+          if (!harmful || classes.includes('mental') || game.context.move?.target !== 'enemy') return false;
+          const others = living(game, target.side).filter(other => other !== target);
+          if (!others.length) return false;
+          game.context.redirectTarget = others[Math.floor(game.random() * others.length)];
+          reflected = true;
+        }, { outgoing: true });
+        later(g, u, 1, () => { if (!reflected) disrupt(g, t, ['bloodline'], u, true); });
+      }),
+      self((g, u) => {
+        barrier(g, u, 15, 2);
+        when(g, u, 'power', 2, 2, 5);
+        for (const round of [2, 3]) later(g, u, round, () => gainChakra(g, u.side));
+      }),
+      block,
+    ],
+    'edo-tensei-zabuza-(s)': [
+      enemies((g, u, targets) => targets.forEach(t => {
+        if (!available(g, u, t)) return;
+        apply(g, t, 'harmTax', 1, true, true);
+        setCount(t, u, 'demonShroud', count(t, u, 'demonShroud') + 1);
+      })),
+      enemy((g, u, t) => {
+        hit(g, u, t, 20, 'piercing');
+        apply(g, t, 'lightningTax', 1, 1, true);
+      }),
+      enemy((g, u, t) => {
+        heal(g, u, hit(g, u, t, 10, 'affliction'));
+        apply(g, t, 'bloodlineTax', 1, true, true);
+      }),
+      block,
+    ],
+    'edo-tensei-mangetsu-(s)': [
+      enemy((g, u, t) => {
+        const sword = u.mistSword;
+        heal(g, u, hit(g, u, t, sword === 0 ? 30 : 20, 'affliction'));
+        const type = mainClasses[Math.floor(g.random() * (mainClasses.length + 1))];
+        if (type) apply(g, u, 'classGuard', 1, [type]);
+        if (sword === 1) u.shields += 10;
+        if (sword === 2) disrupt(g, t, chakraTypes, u, true);
+        if (sword === 3) stun(g, t, 'non-mental', 1);
+        if (sword === 4) recurring(g, u, () => t.hp, () => hit(g, u, t, 5, 'affliction'));
+        if (sword === 5) { removeDefense(t); hit(g, u, t, 15, 'piercing'); }
+        if (sword === 6) allEnemies(g, u).filter(other => other !== t).forEach(other => hit(g, u, other, 20, 'affliction'));
+      }),
+      self((g, u) => {
+        u.impureRegen = (u.impureRegen ?? 0) + 1;
+        if (u.impureRegen === 1) recurring(g, u, () => true, () => heal(g, u, 2 * u.impureRegen));
+      }, { allow: (_g, u) => (u.impureRegen ?? 0) < 5 }),
+      self((g, u) => {
+        const roll = () => { u.mistSword = Math.floor(g.random() * 7); };
+        roll();
+        recurring(g, u, () => true, roll);
+      }, { allow: (_g, u) => u.mistSword === undefined }),
+      block,
+    ],
+    'edo-tensei-jinpachi-(s)': [
+      explosionCharge('explosivePrimer', silentPrimer),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'weakness', 1, 5, true);
+        hit(g, u, t, 20, 'piercing');
+        if (u.explosivePrimer?.points) { silentPrimer(g, u, t); u.explosivePrimer = null; }
+        if (u.explosiveChain?.points) { silentChain(g, u, t); u.explosiveChain = null; }
+      }, { cost: (g, u, costs) => last(g, u, 0) ? [...costs, 'random'] : costs }),
+      explosionCharge('explosiveChain', silentChain),
+      block,
+    ],
+    'edo-tensei-jinin-(s)': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) {
+          const rounds = marked(g, t, u, 'jininHammer') ? 3 : 2;
+          mark(g, t, u, 'jininAxe', rounds);
+          apply(g, t, 'exposed', rounds, true, true);
+        }
+        hit(g, u, t, 20, 'piercing');
+      }),
+      enemy((g, u, t) => {
+        const open = available(g, u, t);
+        hit(g, u, t, 20);
+        if (!open) return;
+        const rounds = marked(g, t, u, 'jininAxe') ? 2 : 1;
+        stun(g, t, 'non-mental', 1);
+        mark(g, t, u, 'jininHammer', rounds);
+        apply(g, t, 'poisonFragile', rounds, 5, true);
+      }),
+      enemy((g, u, t) => {
+        const axe = marked(g, t, u, 'jininAxe');
+        const hammer = marked(g, t, u, 'jininHammer');
+        let bonus = 0;
+        if (axe) removeDefense(t);
+        if (hammer) {
+          bonus = t.modifiers.filter(entry => entry.until >= g.turn).reduce((sum, entry) => sum + entry.reduction, 0)
+            + (effect(g, t, 'hardGuard') || 0);
+          if (bonus) apply(g, t, 'exposed', 1, true, true);
+        }
+        if (axe && hammer) { bonus += 10; stun(g, t, 'all', 1); }
+        hit(g, u, t, 30 + bonus);
+      }),
+      block,
+    ],
+    'edo-tensei-ameyuri-(s)': [
+      enemy((g, u, t) => {
+        const delayed = effect(g, t, 'cooldownFreeze') || effect(g, t, 'lightningTax');
+        hit(g, u, t, delayed ? 30 : 20, 'piercing');
+        if (available(g, u, t)) apply(g, t, 'cooldownFreeze', 2, true, true);
+      }),
+      enemy((g, u, target) => allEnemies(g, u).forEach(t => {
+        hit(g, u, t, (t === target ? 35 : 15) + (effect(g, t, 'cooldownFreeze') ? 10 : 0), 'piercing');
+        if (available(g, u, t)) apply(g, t, 'lightningTax', 1, 1, true);
+      })),
+      enemies((g, u, targets) => {
+        const duration = (u.flowUses ?? 0) + 1;
+        u.flowUses = duration;
+        for (const t of targets) {
+          if (!available(g, u, t)) continue;
+          apply(g, t, 'lightningTax', duration, 1, true);
+          for (let round = 1; round <= duration; round++) later(g, u, round, () => {
+            if (t.acted !== g.turn - 1) mark(g, t, u, 'flowOpening', 1);
+          });
+        }
+      }),
+      block,
+    ],
+    'edo-tensei-fuguki-(s)': [
+      enemy((g, u, t) => {
+        hit(g, u, t, 20 + 5 * count(t, u, 'hairSpikes'), 'piercing');
+        const seen = new Set();
+        living(g, u.side).forEach(ally => trap(g, u, ally, 1, (game, source) => {
+          if (!seen.has(source)) { hairSpikes(game, u, source); seen.add(source); }
+          return false;
+        }));
+      }),
+      enemies((g, u, targets) => {
+        targets.forEach(t => hairSpikes(g, u, t));
+        living(g, u.side).forEach(t => (t.barriers ??= []).push({
+          points: 15, until: g.turn + 3, onBreak: source => hairSpikes(g, u, source),
+        }));
+      }),
+      enemy((g, u, target) => {
+        repeat(g, u, 3, () => {
+          allEnemies(g, u).forEach(t => hit(g, u, t, 5, 'piercing'));
+          hairSpikes(g, u, target);
+        });
+        allEnemies(g, u).forEach(t => trap(g, u, t, 3, (game, _source, target, _classes, { harmful }) => {
+          if (harmful) hairSpikes(game, u, target);
+          return false;
+        }, { outgoing: true }));
+      }),
+      block,
+    ],
+    'edo-tensei-kuriarare-(s)': [
+      enemies((g, u, targets) => targets.forEach(t => {
+        wireString(g, u, t);
+        if (available(g, u, t)) apply(g, t, 'weakness', 1, count(t, u, 'wireString') >= 3 ? 10 : 5, true);
+      })),
+      enemy((g, u, t) => {
+        const damage = hit(g, u, t, 20, 'piercing');
+        if (damage && t.hp && t.hp <= 15 && count(t, u, 'wireString') >= 3 && !effect(g, t, 'survival')) defeat(g, t);
+        allEnemies(g, u).filter(other => other !== t).forEach(other => wireString(g, u, other));
+      }),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) stun(g, t, count(t, u, 'wireString') >= 3 ? 'all' : 'non-mental', 1);
+        hit(g, u, t, 15, 'affliction');
+      }),
+      block,
+    ],
+    'edo-tensei-chiyo-(s)': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) stun(g, t, ['physical', 'chakra'], 1);
+        const targets = allEnemies(g, u);
+        const puppetTarget = targets[Math.floor(g.random() * targets.length)];
+        if (puppetTarget) repeat(g, u, 2, () => hit(g, u, puppetTarget, 20));
+      }),
+      enemy((g, u, t) => trap(g, u, t, 1, (game, _source, target, _classes, { harmful }) => {
+        if (!harmful) return false;
+        hit(game, u, target, 20);
+        stun(game, target, 'physical', 1);
+        return true;
+      }, { outgoing: true, counter: true })),
+      enemy((g, u, t) => { hit(g, u, t, 25); apply(g, u, 'absoluteGuard', 1); apply(g, u, 'immunity', 1); }),
+      block,
+    ],
+    'edo-tensei-hanzo-(s)': Object.assign([
+      enemy((g, u, t) => {
+        hit(g, u, t, 10);
+        hit(g, u, t, 10, 'affliction');
+        trap(g, u, t, 1, (game, _source, target, _classes, { harmful }) => {
+          if (!harmful) return false;
+          hit(game, u, target, 10);
+          return true;
+        }, { outgoing: true });
+      }),
+      enemy((g, u, t) => trap(g, u, t, 1, (game, _source, target, classes, { harmful }) => {
+        if (!harmful || classes.includes('mental')) return false;
+        game.context.noEffects = true;
+        game.context.shorter = 1;
+        hit(game, u, target, 20, 'affliction');
+        return true;
+      }, { outgoing: true })),
+      self((g, u) => {
+        apply(g, u, 'halfGuard', 1);
+        apply(g, u, 'afflictionGuard', 1);
+        trap(g, u, u, 1, (game, source) => {
+          afflictionOverTime(game, u, source, 3, 5);
+          return false;
+        });
+      }),
+      block,
+    ], { toxicField: true }),
+    'edo-tensei-kinkaku-(s)': [
+      enemy((g, u, t) => {
+        hit(g, u, t, marked(g, t, u, 'koukinjou') ? 35 : 25, 'affliction');
+        trap(g, u, u, 1, (game, source, _target, classes) => {
+          if (!classes.includes('mental')) hit(game, u, source, 10, 'affliction');
+          return false;
+        });
+      }),
+      enemies((g, u, targets) => targets.forEach(t => {
+        const burning = { active: true };
+        hit(g, u, t, 15, 'affliction');
+        apply(g, t, 'lightningTax', Infinity, 2, true);
+        recurring(g, u, () => burning.active && t.hp, () => hit(g, u, t, 15, 'affliction'));
+        trap(g, u, t, Infinity, () => {
+          burning.active = false;
+          delete t.effects.lightningTax;
+        }, { outgoing: true });
+      })),
+      enemy((g, u, t) => trap(g, u, t, 1, (game, _source, target, _classes, { harmful }) => {
+        if (!harmful) return false;
+        hit(game, u, target, 35);
+        mark(game, target, u, 'koukinjou', 2);
+        return true;
+      }, { outgoing: true, counter: true })),
+      block,
+    ],
+    'edo-tensei-ginkaku-(s)': [
+      enemy((g, u, t) => {
+        hit(g, u, t, 20 + 5 * count(t, u, 'benihisago'), 'piercing');
+        if (available(g, u, t)) apply(g, t, 'longerStun', 2, true, true);
+      }),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) {
+          stun(g, t, 'all', 1);
+          apply(g, t, 'friendlyGuard', 1, true, true);
+          apply(g, t, 'meleeFragile', 1, 5, true);
+        }
+        hit(g, u, t, 10, 'piercing');
+      }),
+      enemy((g, u, t) => {
+        const index = Math.floor(g.random() * 4);
+        trap(g, u, t, 3, (game, _source, target) => {
+          if (game.context.index !== index) return false;
+          setCount(target, u, 'benihisago', count(target, u, 'benihisago') + 1);
+          return true;
+        }, { outgoing: true, counter: true });
+      }),
+      block,
+    ],
+    'edo-tensei-deidara-(s)': [
+      enemies((g, u, targets) => {
+        guard(g, u);
+        for (const t of targets) {
+          hit(g, u, t, 5 + count(t, u, 'katsu'), 'piercing');
+          setCount(t, u, 'katsu', 0);
+        }
+        u.bombCycle = (u.bombCycle ?? 0) + 1;
+      }),
+      enemies((g, u, targets) => targets.forEach(t => {
+        hit(g, u, t, last(g, u, 2) ? 15 : 10, 'affliction');
+        markBomb(t, u, 5);
+        const cycle = u.bombCycle;
+        trap(g, u, t, 1, () => {
+          if (cycle === u.bombCycle) markBomb(t, u, 10);
+        }, { outgoing: true });
+      })),
+      enemy((g, u, t) => {
+        hit(g, u, t, last(g, u, 1) ? 30 : 25, 'piercing');
+        markBomb(t, u, 10);
+        const cycle = u.bombCycle;
+        trap(g, u, t, 1, () => {
+          if (cycle === u.bombCycle) markBomb(t, u, 10);
+        }, { outgoing: true });
+      }),
+      enemy((g, u, t) => trap(g, u, t, 1, (game, _source, target, _classes, { harmful }) => {
+        if (!harmful) return false;
+        hit(game, u, target, 10, 'piercing');
+        markBomb(target, u, 10);
+        return true;
+      }, { outgoing: true, counter: true })),
+    ],
+    'edo-tensei-sasori-(s)': [
+      self((g, u) => { barrier(g, u, 10, 3); apply(g, u, 'chakraThreads', 3); }),
+      enemy((g, u, t) => {
+        const open = available(g, u, t);
+        hit(g, u, t, effect(g, u, 'chakraThreads') ? 20 : 15);
+        if (!open) return;
+        apply(g, t, 'weakness', 1, 10, true);
+        if (t.hp <= 35) stun(g, t, ['physical', 'chakra'], 1);
+      }),
+      move('ally', (g, u, t) => apply(g, t, effect(g, u, 'chakraThreads') ? 'reflectAll' : 'reversal', 1)),
+      block,
+    ],
+    'edo-tensei-kakuzu-(s)': Object.assign([
+      enemy((g, u, t) => {
+        if (available(g, u, t)) stun(g, t, ['physical', 'mental'], 1);
+        hit(g, u, t, 25);
+      }),
+      enemy((g, u, t) => {
+        u.jionguHearts--;
+        if (available(g, u, t)) stun(g, t, ['physical', 'chakra'], 1);
+        hit(g, u, t, 60);
+      }, { allow: (_g, u) => u.jionguHearts > 0 }),
+      enemy((g, u, t) => {
+        heal(g, u, hit(g, u, t, 15, 'affliction'));
+        u.modifiers.push(...t.modifiers.filter(entry => entry.until >= g.turn));
+        t.modifiers = [];
+        if (effect(g, t, 'hardGuard')) {
+          u.effects.hardGuard = t.effects.hardGuard;
+          delete t.effects.hardGuard;
+        }
+      }),
+      block,
+    ], { initialize: u => { u.jionguHearts = 4; } }),
+    'edo-tensei-nagato-(s)': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'harmStun', 1, true, true);
+        heal(g, u, hit(g, u, t, 15, 'affliction'));
+        hit(g, u, t, 20, effect(g, u, 'animalBoost') ? 'piercing' : 'normal');
+      }),
+      enemy((g, u, t) => {
+        const improved = Boolean(effect(g, u, 'animalBoost'));
+        disrupt(g, t, ['taijutsu', 'ninjutsu'], u, improved);
+        const damage = hit(g, u, t, 10, 'affliction');
+        if (improved) heal(g, u, damage);
+      }),
+      enemies((g, u, targets) => {
+        repeat(g, u, 2, () => targets.forEach(t => hit(g, u, t, 15)));
+        trap(g, u, u, 2, (game, source) => { hit(game, u, source, 10, 'piercing'); return false; });
+        when(g, u, 'animalBoost', 1, 1);
+      }),
+      block,
+    ],
+    'edo-tensei-itachi-(s)': Object.assign([
+      enemies((g, u, targets) => targets.forEach(t => {
+        hit(g, u, t, 10, 'affliction');
+        trap(g, u, t, 1, (game, _source, target, _classes, { harmful }) => {
+          if (!harmful) return false;
+          hit(game, u, target, 10, 'affliction');
+          return true;
+        }, { outgoing: true });
+      })),
+      enemy((g, u, t) => {
+        apply(g, t, 'exposed', 2, true, true);
+        apply(g, u, 'kamuiEnemy', 2, t);
+        repeat(g, u, 2, () => hit(g, u, t, 15));
+      }),
+      self(() => {}, { allow: () => false, replace: (_g, u) =>
+        u.sharinganUsed?.has(u.edoSharingan) ? null : edoSharingan[u.edoSharingan] }),
+      block,
+    ], { startTurn: (g, u) => {
+      u.sharinganUsed ??= new Set();
+      const unused = [4, 5, 6].filter(index => !u.sharinganUsed.has(index));
+      u.edoSharingan = unused[Math.floor(g.random() * unused.length)];
+    } }),
+    'et-susanoo-itachi-(s)': Object.assign([
+      enemy((g, u, t) => {
+        hit(g, u, t, 20, 'piercing');
+        apply(g, t, 'skeletalWound', Infinity, true, true);
+      }),
+      enemy((g, u, t) => {
+        hit(g, u, t, 15, 'piercing');
+        if (available(g, u, t)) apply(g, t, 'weakness', Infinity, 5, true);
+      }),
+      enemy((g, u, t) => {
+        disrupt(g, t, ['bloodline', 'genjutsu'], u);
+        if (available(g, u, t)) apply(g, t, 'harmStun', 1, true, true);
+        hit(g, u, t, 35, 'affliction');
+      }),
+      self((g, u) => apply(g, u, 'edoSusanoo', 3), { replace: (g, u) => effect(g, u, 'yasakaForm') ? yasaka : null }),
+    ], { onLowHealth: (g, u) => {
+      if (u.hp > 35 || !effect(g, u, 'edoSusanoo')) return;
+      delete u.effects.edoSusanoo;
+      u.effects.yasakaForm = { value: true, until: g.turn + 6 };
+    } }),
+    'et-sandaime-raikage-(s)': [
+      enemy((g, u, t) => {
+        hit(g, u, t, 25);
+        changedDamage(g, u, Infinity, 5);
+        if (!u.nukiteStage) u.nukiteStage = 1;
+      }, { replace: (_g, u) => u.nukiteStage === 1 ? threeFinger : null }),
+      enemy((g, u, t) => {
+        hit(g, u, t, 30);
+        const targets = allEnemies(g, u);
+        if (targets.length) hit(g, u, targets[Math.floor(g.random() * targets.length)], 30, 'ignoresGuard');
+      }),
+      enemy((g, u, t) => hit(g, u, t, 50, 'piercing'), { allow: (_g, u) => u.nukiteStage === 2 }),
+      block,
+    ],
+    'edo-tensei-muu-(s)': [
+      move('ally', (g, u, t) => {
+        apply(g, t, 'halfGuard', 1);
+        trap(g, u, t, 1, (game, source) => { apply(game, source, 'poisonFragile', Infinity, 5, true); return false; });
+      }),
+      enemy((g, u, t) => {
+        hit(g, u, t, 20);
+        hit(g, u, t, 15, 'piercing');
+        const detachment = { active: true };
+        apply(g, t, 'skillTax', 1, 1, true);
+        trap(g, u, t, 1, () => { detachment.active = false; }, { outgoing: true });
+        later(g, u, 1, () => { if (detachment.active) hit(g, u, t, 10, 'piercing'); });
+      }, { cost: (g, u, base) => effect(g, u, 'chameleonDiscount') ? ['random', 'random'] : base }),
+      move('ally', (g, u, t) => {
+        apply(g, t, 'immunity', 1);
+        trap(g, u, t, 1, game => { u.effects.chameleonDiscount = { value: true, until: game.turn + 1 }; });
+      }),
+      block,
+    ],
+    'edo-tensei-rasa-(s)': [
+      self((g, u) => {
+        changedDamage(g, u, 4, 5);
+        apply(g, u, 'afflictionGuard', 4);
+        apply(g, u, 'magnetRelease', 4);
+      }),
+      enemy((g, u, t) => {
+        const open = available(g, u, t);
+        hit(g, u, t, effect(g, u, 'magnetRelease') ? 50 : 40, 'piercing');
+        if (open) apply(g, t, 'ignoreHelpful', 1, true, true);
+      }),
+      enemies((g, u, targets) => {
+        for (const ally of living(g, u.side)) {
+          changedDamage(g, ally, 2, 10);
+          apply(g, ally, 'afflictionGuard', 2);
+        }
+        repeat(g, u, 2, () => targets.forEach(t => hit(g, u, t, 10)));
+      }),
+      block,
+    ],
+    'et-nidaime-mizukage-(s)': [
+      self((g, u) => {
+        apply(g, u, 'giantClam', 3);
+        living(g, u.side).forEach(t => barrier(g, t, 30, 3));
+        repeat(g, u, 3, () => {
+          const allies = living(g, u.side);
+          if (!allies.length) return;
+          const t = allies[Math.floor(g.random() * allies.length)];
+          trap(g, u, t, 1, (game, _source, target) => (game.context.nullify ??= new Set()).add(target));
+        });
+      }),
+      enemy((g, u, t) => {
+        const improved = effect(g, u, 'giantClam');
+        const damage = hit(g, u, t, improved ? 25 : 20, 'piercing');
+        if (damage && t.hp && t.hp <= (improved ? 15 : 10) && !effect(g, t, 'survival')) defeat(g, t);
+      }),
+      enemies((g, u, targets) => {
+        const rounds = effect(g, u, 'giantClam') ? 2 : 1;
+        living(g, u.side).forEach(t => apply(g, t, 'stunImmune', rounds));
+        repeat(g, u, rounds, () => targets.forEach(t => hit(g, u, t, 10, 'affliction')));
+      }),
+      block,
+    ],
+    'edo-tensei-yota-(s)': [
+      self((g, u) => {
+        for (let index = 0; index <= (u.rainStacks ?? 0); index++) {
+          const targets = allEnemies(g, u);
+          if (targets.length) hit(g, u, targets[Math.floor(g.random() * targets.length)], 15);
+        }
+        u.rainStacks = (u.rainStacks ?? 0) + 1;
+      }, { harmful: true }),
+      enemies((g, u, targets) => {
+        changedDamage(g, u, 2, 15);
+        repeat(g, u, 2, () => {
+          const stunned = Boolean(effect(g, u, 'stun'));
+          u.rainStacks = (u.rainStacks ?? 0) + (stunned ? 2 : 1);
+          if (stunned) heal(g, u, 10);
+          targets.forEach(t => hit(g, u, t, 10));
+        });
+      }),
+      enemies((g, u, targets) => targets.forEach(t => hit(g, u, t, 10 * (u.rainStacks ?? 0), 'affliction'))),
+      block,
+    ],
+    'edo-tensei-jiroubou-(s)': [
+      enemy((g, u, t) => {
+        hit(g, u, t, 25);
+        if (t.hp) setCount(t, u, 'darkUnseal', count(t, u, 'darkUnseal') + 1);
+      }),
+      enemies((g, u, targets) => {
+        targets.forEach(t => {
+          hit(g, u, t, 10);
+          if (t.hp) setCount(t, u, 'darkUnseal', count(t, u, 'darkUnseal') + 1);
+        });
+        u.shields += 10;
+      }),
+      enemy((g, u, t) => {
+        const rounds = 2 + count(t, u, 'darkUnseal');
+        setCount(t, u, 'darkUnseal', 0);
+        apply(g, t, 'ignoreHelpful', rounds, true, true);
+        mark(g, t, u, 'hostage', rounds);
+        apply(g, u, 'hostageDrain', rounds);
+      }, { replace: (g, u) => effect(g, u, 'hostageDrain') ? hostageDrain : null }),
+      block,
+    ],
+    'edo-tensei-kidoumaru-(s)': [
+      self((g, u) => {
+        u.activatedWeb = true;
+        allEnemies(g, u).forEach(t => trap(g, u, t, Infinity, (_g, _s, target, _c, { harmful }) => {
+          if (harmful) webStack(target, u);
+          return false;
+        }, { outgoing: true }));
+      }, { replace: (_g, u) => u.activatedWeb ? stickyArrow : null }),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) stun(g, t, 'non-mental', 1);
+        hit(g, u, t, 20, 'piercing');
+        allEnemies(g, u).forEach(enemy => {
+          const damage = 5 * count(enemy, u, 'edoWeb');
+          if (damage) hit(g, u, enemy, damage, 'piercing');
+        });
+      }, { allow: (_g, u) => Boolean(u.activatedWeb) }),
+      enemies((g, u, targets) => targets.forEach(t => {
+        if (!available(g, u, t)) return;
+        webStack(t, u);
+        apply(g, t, 'weakness', 1, 10, true);
+      }), { allow: (_g, u) => Boolean(u.activatedWeb) }),
+      block,
+    ],
+    'edo-tensei-tayuya-(s)': [
+      enemies((g, u, targets) => {
+        targets.forEach(t => {
+          afflictionOverTime(g, u, t, 3, 5);
+          trap(g, u, t, 3, (game, _s, target, _c, { harmful, skill }) => {
+            if (harmful && /\d+[^.]{0,25}damage/i.test(skill.description)) heal(game, u, hit(game, u, target, 5, 'affliction'));
+            return false;
+          }, { outgoing: true });
+        });
+        when(g, u, 'dokiImproved', 3, 3);
+      }),
+      enemy((g, u, t) => {
+        const damage = hit(g, u, t, 20, 'affliction');
+        if (effect(g, u, 'dokiImproved')) { heal(g, u, damage); disrupt(g, t, ['ninjutsu', 'bloodline'], u, true); }
+      }),
+      move('ally', (g, u, t) => trap(g, u, t, 1, (game, source, _t, _c, { harmful, skill }) => {
+        if (!harmful || !/\d+[^.]{0,25}damage/i.test(skill.description)) return false;
+        hit(game, u, source, 5);
+        apply(game, source, 'harmStun', 1, true, true);
+        return true;
+      }, { counter: true })),
+      block,
+    ],
+    'edo-tensei-sakon-(s)': [
+      enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'weakness', 1, 15, true);
+        hit(g, u, t, last(g, u, 1) ? 25 : 20);
+        hit(g, u, t, 15, 'piercing');
+      }),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) stun(g, t, last(g, u, 0) ? 'all' : ['physical', 'chakra'], 1);
+        hit(g, u, t, 20, 'affliction');
+        mark(g, t, u, 'parasiteDemon', 2);
+      }, { validTarget: (g, u, t) => !marked(g, t, u, 'parasiteDemon') }),
+      self((g, u) => {
+        cleanseHarmful(g, u);
+        u.shields += 15 * (u.history.length - (u.rashomanUsedAt ?? 0));
+        u.rashomanUsedAt = u.history.length + 1;
+      }, { cooldownTax: (_g, u) => u.history.length - (u.rashomanUsedAt ?? 0) }),
+      block,
+    ],
+    'edo-tensei-kimimaro-(s)': [
+      enemy((g, u, t) => { hit(g, u, t, 25 + 10 * Math.floor((u.boneSpikes ?? 0) / 3)); u.boneSpikes = (u.boneSpikes ?? 0) + 1; }),
+      enemies((g, u, targets) => {
+        targets.forEach(t => hit(g, u, t, 15 + 5 * Math.floor((u.boneSpikes ?? 0) / 3), 'piercing'));
+        u.boneSpikes = (u.boneSpikes ?? 0) + 1;
+      }),
+      enemy((g, u, target) => allEnemies(g, u).forEach(t => hit(g, u, t, t === target ? 50 : 15, 'piercing')),
+        { allow: (_g, u) => u.boneSpikes >= 5 }),
+      self((g, u) => { u.shields += 20; apply(g, u, 'boneGuard', 2); }),
+    ],
+    'white-snake-kabuto-(s)': [
+      enemy((g, u, t) => {
+        if (u.snakeCoil?.target !== t) u.snakeCoil = { target: t };
+        const coil = u.snakeCoil;
+        hit(g, u, t, 10, 'affliction');
+        recurring(g, u, () => t.hp && u.snakeCoil === coil, () => hit(g, u, t, 10, 'affliction'));
+        trap(g, u, t, Infinity, (game, _s, _t, _c, { harmful }) => {
+          if (harmful && u.snakeCoil === coil) heal(game, u, 10);
+          return false;
+        }, { outgoing: true });
+      }, { replace: (_g, u) => u.akatsukiArmor?.points ? clayClone : null }),
+      enemy((g, u, t) => {
+        mark(g, t, u, 'kabutoEdo', 1);
+        hit(g, u, t, 25, 'affliction');
+        apply(g, t, 'harmStun', 1, true, true);
+      }, { replace: (_g, u) => u.akatsukiArmor?.points ? edoTotsuka : null }),
+      self((_g, u) => {
+        u.akatsukiArmor = { points: 50, until: Infinity };
+        (u.barriers ??= []).push(u.akatsukiArmor);
+        u.snakeCoil = null;
+      }, { replace: (_g, u) => u.akatsukiArmor?.points ? flameMask : null }),
+      self(guard, { replace: (_g, u) => u.akatsukiArmor?.points ? humanPathCopy : null }),
+    ],
+    'edo-tensei-yugito-(s)': Object.assign([
+      enemy((g, u, t) => { if (available(g, u, t)) stun(g, t, 'non-mental', 1); hit(g, u, t, 15 + 10 * (u.yugitoStreak ?? 0)); }),
+      enemy((g, u, t) => { disrupt(g, t, ['taijutsu'], u); hit(g, u, t, 15 + 10 * (u.yugitoStreak ?? 0)); }),
+      enemy((g, u, t) => {
+        removeDefense(t);
+        const damage = hit(g, u, t, 15 + 10 * (u.yugitoStreak ?? 0), 'piercing');
+        if (damage && t.hp && t.hp <= 10 && !effect(g, t, 'survival')) defeat(g, t);
+      }),
+      block,
+    ], {
+      afterCast(g, u, { harmful }) {
+        u.yugitoStreak = harmful ? Math.min(3, (u.yugitoStreak ?? 0) + 1) : 0;
+        if (harmful) u.lastYugitoHarm = g.turn;
+      },
+      beforeTurn(g, u) {
+        if (u.lastYugitoHarm !== g.turn - 2) u.yugitoStreak = 0;
+        if (g.turn - (u.lastYugitoHarm ?? (u.side - 2)) >= 6) apply(g, u, 'yugitoCheap', 1);
+      },
+    }),
+    'edo-tensei-yagura-(s)': [
+      enemy((g, u, t) => {
+        mark(g, t, u, 'waterMirror', 3);
+        trap(g, u, t, 3, (game, _s, target, _c, { harmful, skill }) => {
+          if (harmful) {
+            storeMirror(u, game.context.move, skill);
+            apply(game, target, 'weakness', 1, 5, true);
+          }
+          return false;
+        }, { outgoing: true });
+      }, { validTarget: (g, u, t) => !marked(g, t, u, 'waterMirror') }),
+      enemy((g, u, t) => {
+        const limit = last(g, u, 2) ? 2 : 1;
+        for (let index = 0; index < limit && u.mirrorStore?.length && t.hp; index++) {
+          const [move] = u.mirrorStore.splice(Math.floor(g.random() * u.mirrorStore.length), 1);
+          const previous = g.context;
+          g.context = { ...previous, classes: move.copiedSkill.classes.toLowerCase() };
+          move.action(g, u, t);
+          g.context = previous;
+        }
+        mirrorGuard(g, u);
+      }, { allow: (_g, u) => Boolean(u.mirrorStore?.length),
+        cost: (g, u, costs) => last(g, u, 3) ? ['random'] : costs }),
+      enemy((g, u, t) => {
+        hit(g, u, t, 30);
+        apply(g, t, 'weakness', 1, 5, true);
+        const choices = copyMoves(g, t);
+        const chosen = choices[Math.floor(g.random() * choices.length)];
+        if (chosen) storeMirror(u, chosen);
+        mirrorGuard(g, u);
+      }),
+      block,
+    ],
+    'edo-tensei-roshi-(s)': Object.assign([
+      enemy((g, u, t) => {
+        hit(g, u, t, 30, 'affliction');
+        const others = allEnemies(g, u).filter(other => other !== t);
+        if (others.length) hit(g, u, others[Math.floor(g.random() * others.length)], 10, 'affliction');
+      }, { cost: (g, u, base) => effect(g, u, 'magmaDiscount') ? minusRandom(base) : base }),
+      self((g, u) => {
+        apply(g, u, 'hardGuard', 4, 15);
+        trap(g, u, u, 4, (game, source, _t, classes) => {
+          if (!classes.includes('mental')) hit(game, u, source, 10, 'affliction');
+          return false;
+        });
+      }),
+      self((g, u) => {
+        apply(g, u, 'magmaField', 3);
+        when(g, u, 'magmaDiscount', 3, 3);
+        allEnemies(g, u).forEach(t => when(g, t, 'drainSuppressed', 3, 3));
+      }),
+      block,
+    ], {
+      afterCast(g, u) {
+        u.fieryBody = (u.fieryBody ?? 1) + 1;
+        allEnemies(g, u).forEach(enemy => harm(g, u, enemy, u.fieryBody, 'affliction'));
+      },
+    }),
+    'edo-tensei-fuu-(s)': [
+      enemy((g, u, t) => { hit(g, u, t, 15); mark(g, t, u, 'majesticSting', 2); }),
+      enemy((g, u, t) => { guard(g, u); hit(g, u, t, 30, 'ignoresGuard'); }),
+      enemy((g, u, t) => {
+        apply(g, t, 'exposed', 1, true, true);
+        hit(g, u, t, 10, 'piercing');
+        later(g, u, 1, () => { hit(g, u, t, 10); stun(g, t, 'all', 1); });
+      }),
+      enemy((g, u, t) => {
+        const { index, move } = u.lastCast;
+        g.context.bonusDamage = 5;
+        move.action(g, u, t);
+        u.fuuLocked = { index, until: g.turn + 2 };
+      }, { allow: (_g, u) => Boolean(u.lastCast && u.lastCast.index !== 3),
+        cost: (_g, u) => u.lastCast.skill.images.filter(ref => ref.kind === 'page-energy').map(() => 'random') }),
+    ],
+    'sennin-kabuto-(s)': Object.assign([
+      self((_g, u) => { u.assimilation = true; }, { replace: (_g, u) => u.assimilatedMove ?? null }),
+      enemies((g, u, targets) => targets.forEach(t => {
+        hit(g, u, t, 15, 'piercing');
+        const before = g.ticks.length;
+        g.ticks = g.ticks.filter(entry => !(entry.source === t && entry.delayedCast));
+        if (g.ticks.length < before) stun(g, t, 'non-mental', 1);
+        apply(g, t, 'skillTax', 1, 1, true);
+      })),
+      enemies((g, u, targets) => {
+        targets.forEach(t => {
+          apply(g, t, 'lightningTax', 1, 1, true);
+          apply(g, t, 'cooldownFreeze', 1, true, true);
+          apply(g, t, 'delayCast', 1, 1, true);
+        });
+        when(g, u, 'mysticalPalmWar', 1, 1);
+      }, { replace: (g, u) => effect(g, u, 'mysticalPalmWar') ? masteredPalm : null }),
+      move('ally', (g, u, t) => {
+        equalize(u, t);
+        heal(g, t, 15);
+        t.cooldown = t.cooldown.map(until => Math.max(0, until - 2));
+        when(g, u, 'whiteSnakeBite', 1, 3);
+      }, { validTarget: (_g, u, t) => u !== t,
+        replace: (g, u) => effect(g, u, 'whiteSnakeBite') ? snakeBite : null }),
+    ], { startTurn: (g, u) => {
+      if (!u.assimilation) return;
+      const slugs = ['jiroubou', 'sakon', 'tayuya', 'kidoumaru', 'kimimaro'];
+      const sources = slugs.flatMap(slug => kits[slug].map((move, index) => [slug, move, index]));
+      const [slug, move, index] = sources[Math.floor(g.random() * sources.length)];
+      const fighter = globalThis.shinobiRoster.roster.find(entry => entry.id === '/chars/' + slug);
+      const copiedSkill = fighter.skills[index];
+      u.assimilatedMove = { ...move, copiedSkill, preserveCost: true,
+        allow: undefined, validTarget: undefined, overrideCooldown: true };
+    } }),
+    'shinobi-war-tobi-(s)': [
+      enemy(statueChains),
+      enemies((g, u, targets) => {
+        g.chakra[u.side].bloodline += u.storedBloodline ?? 0;
+        u.storedBloodline = 0;
+        targets.forEach(t => hit(g, u, t, 25));
+        if (last(g, u, 0)) {
+          targets.forEach(t => statueChains(g, u, t));
+          guard(g, u);
+        }
+      }),
+      move('ally', (g, u, t) => {
+        u.sixPathsUsed = true;
+        apply(g, u, 'sixPathsPartner', Infinity, t);
+        apply(g, t, 'sixPathsPartner', Infinity, u);
+        apply(g, t, 'manAnimalPower', Infinity, 5);
+      }, { allow: (_g, u) => !u.sixPathsUsed, validTarget: (_g, u, t) => u !== t }),
+      self((g, u) => {
+        u.intangibleActive = true;
+        const start = g.turn;
+        apply(g, u, 'absoluteGuard', 1);
+        recurring(g, u, () => u.intangibleActive, () => {
+          if ((g.turn - start) % 4 === 0) apply(g, u, 'absoluteGuard', 1);
+        });
+      }, { allow: (_g, u) => !u.intangibleActive }),
+    ],
+    'young-kushina': [
+      move('ally', (g, u, t) => {
+        when(g, u, 'habanero', 1, 3, t);
+        when(g, u, 'stunImmune', 1, 3);
+      }, { validTarget: (_g, u, t) => u !== t }),
+      enemy((g, u, t) => {
+        const combo = last(g, u, 2);
+        if (combo && available(g, u, t)) stun(g, t, 'all', 1);
+        hit(g, u, t, combo ? 30 : 20);
+        protectHabanero(g, u);
+      }),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) stun(g, t, 'all', 1);
+        hit(g, u, t, last(g, u, 1) ? 30 : 10);
+        protectHabanero(g, u);
+      }),
+      block,
+    ],
+    'young-yahiko-(s)': [
+      enemy((g, u, t) => allEnemies(g, u).forEach(target => hit(g, u, target, target === t ? 30 : 20,
+        target === t ? 'piercing' : 'normal')), {
+        cost: (g, u, costs) => last(g, u, 1) || last(g, u, 2) ? minusRandom(costs) : costs,
+      }),
+      enemy((g, u, t) => { if (available(g, u, t)) stun(g, t, 'non-mental', 1); hit(g, u, t, 20); }),
+      enemy((g, u, t) => {
+        disrupt(g, t, ['taijutsu', 'bloodline'], u);
+        hit(g, u, t, 20, 'piercing');
+      }),
+      block,
+    ],
+    'young-nagato-(s)': [
+      self((g, u) => {
+        u.shields += 20;
+        u.dominionUses = (u.dominionUses ?? 0) + 1;
+        when(g, u, 'dominion', 1, u.dominionUses);
+      }, { cooldownTax: (_g, u) => u.dominionUses ?? 0 }),
+      enemy((g, u, t) => {
+        if (available(g, u, t)) stun(g, t, 'all', 1);
+        hit(g, u, t, effect(g, u, 'dominion') ? 50 : 25);
+      }),
+      move('ally', (g, u, t) => {
+        guard(g, t);
+        later(g, u, 1, () => { heal(g, t, 10); cleanseHarmful(g, t); });
+      }, { cost: (g, u, costs) => effect(g, u, 'dominion') ? ['random'] : costs }),
+      block,
+    ],
+    'young-konan-(s)': [
+      enemy((g, u, t) => {
+        hit(g, u, t, 20);
+        if (available(g, u, t)) apply(g, t, 'ignoreHelpful', 1, true, true);
+      }),
+      enemy((g, u, t) => { if (available(g, u, t)) stun(g, t, 'all', 1); hit(g, u, t, 40); },
+        { cost: (g, u, costs) => effect(g, u, 'paperOrigami') ? ['genjutsu', 'random'] : costs }),
+      enemy((g, u, t) => {
+        repeat(g, u, 3, () => hit(g, u, t, 10));
+        when(g, u, 'paperOrigami', 3, 3);
+        when(g, u, 'stunImmune', 3, 3);
+        later(g, u, 3, () => changedDamage(g, u, 3, 5));
+      }),
+      block,
+    ],
+    'et-mokuton-madara-(s)': Object.assign([
+      enemies((g, u, targets) => {
+        apply(g, u, 'deepForest', 3);
+        repeat(g, u, 3, () => {
+          living(g, u.side).forEach(t => { t.shields += 5; });
+          targets.forEach(t => hit(g, u, t, 5));
+        });
+      }, { replace: (g, u) => effect(g, u, 'deepForest') ? sleepingForestPollen : null }),
+      enemies((g, u, targets) => {
+        const burn = () => targets.forEach(t => hit(g, u, t, 5, 'affliction'));
+        burn();
+        if (effect(g, u, 'deepForest')) g.recurring.push({
+          source: u, active: () => targets.some(t => t.hp), run: burn, persistsAfterDefeat: true,
+        });
+      }),
+      enemy((g, u, t) => {
+        madaraEntangle(g, u, t);
+        when(g, u, 'madaraWoodDragon', 1, 1);
+      }, { replace: (g, u) => {
+        if (effect(g, u, 'madaraWoodDragon')) return madaraWoodDragon;
+        if (effect(g, u, 'deepForest')) return enemies((game, source, targets) => {
+          targets.forEach(t => madaraEntangle(game, source, t));
+          when(game, source, 'madaraWoodDragon', 1, 1);
+        });
+        return null;
+      } }),
+      move('all allies', (g, _u, targets) => targets.forEach(t => apply(g, t, 'madaraWoodClones', 4))),
+    ], { afterCast: (g, u) => heal(g, u, u.hp < 50 ? 10 : 5) }),
+    'edo-tensei-susanoo-madara-(s)': [
+      enemy((g, u, t) => {
+        hit(g, u, t, susanooDamage(t, 25), 'piercing');
+        buildSusanooDefense(g, u, 10);
+      }, replaceWithMountainCutter),
+      enemy((g, u, t) => {
+        const others = allEnemies(g, u).filter(target => target !== t);
+        hit(g, u, t, susanooDamage(t, 15), 'piercing');
+        const extra = others[Math.floor(g.random() * others.length)];
+        if (extra) hit(g, u, extra, susanooDamage(extra, 15), 'piercing');
+        buildSusanooDefense(g, u, 10);
+      }, replaceWithMountainCutter),
+      enemy((g, u, t) => {
+        stun(g, t, 'non-affliction', 1);
+        hit(g, u, t, susanooDamage(t, 20));
+        buildSusanooDefense(g, u, 10);
+      }, replaceWithMountainCutter),
+      self((g, u) => {
+        hit(g, u, u, 15, 'affliction');
+        if (!u.hp) return;
+        buildSusanooDefense(g, u, 20);
+        u.cooldown = u.cooldown.map(until => until > g.turn ? Math.max(g.turn, until - 2) : until);
+      }, replaceWithMountainCutter),
+    ],
+    'shinobi-war-might-guy-(s)': [
+      enemy(effectAction([
+        { type: 'damage', amount: 10 },
+        { type: 'damage', amount: (g, u) => 10 + guyPower(g, u) },
+        { ...nunchukuProtection, when: (g, u) => guyPower(g, u) },
+      ])),
+      enemy(effectAction([
+        { type: 'damage', amount: (g, u) => 45 + guyPower(g, u) },
+        { type: 'status', scope: 'self', status: 'guySixthGate', rounds: 2 },
+      ]), { replace: (g, u) => effect(g, u, 'guySixthGate') ? morningPeacock : null }),
+      enemy((g, u, t) => {
+        const power = guyPower(g, u);
+        harm(g, u, t, 35 + power, 'piercing');
+        stun(g, t, 'all', 1);
+        allEnemies(g, u).filter(other => other !== t).forEach(other => harm(g, u, other, 10 + power));
+        activateSeventhGate(g, u);
+        later(g, u, 2, () => harm(g, u, u, 25, 'affliction')).ignoresStun = true;
+      }, { cannotReflect: true }),
+      self(effectAction([nunchukuProtection])),
+    ],
+    'hanzo-of-the-salamander-(s)': [
+      enemy((g, u, t) => {
+        apply(g, u, 'sickleLink', 2, t);
+        afflictionOverTime(g, u, t, 2, 15);
+      }),
+      move('ally', (g, u, t) => {
+        heal(g, t, 15);
+        apply(g, t, 'afflictionGuard', 1);
+        if (u.ibuse?.health > 0) u.ibuse.health = Math.min(30, u.ibuse.health + 15);
+      }),
+      self((g, u) => {
+        const start = g.turn;
+        const ibuse = { health: 30, explode: () => allEnemies(g, u).forEach(t =>
+          hit(g, u, t, 15 + 5 * Math.floor((g.turn - start) / 4), 'affliction')) };
+        u.ibuse = ibuse;
+        const venom = () => allEnemies(g, u).forEach(t => hit(g, u, t, 5, 'affliction'));
+        venom();
+        recurring(g, u, () => ibuse.health > 0, venom);
+      }, { allow: (_g, u) => !(u.ibuse?.health > 0) }),
+      block,
+    ],
+  };
+  return Object.fromEntries(Object.entries(kits).map(([slug, moves]) => ['/chars/' + slug, moves]));
+};

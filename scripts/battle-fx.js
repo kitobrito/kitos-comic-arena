@@ -36,8 +36,10 @@
 (function () {
     'use strict';
 
-    const MANIFEST_URL = 'assets/data/battle-fx-manifest.json';
-    const CHARACTERS_URL = 'assets/data/battle-fx-characters.json';
+    const root = document.currentScript?.dataset.assetRoot;
+    const assetUrl = (path) => root ? new URL(path, new URL(root, location.href)).href : path;
+    const MANIFEST_URL = assetUrl('assets/data/battle-fx-manifest.json');
+    const CHARACTERS_URL = assetUrl('assets/data/battle-fx-characters.json');
     const MAX_SPRITES = 32;
     const MAX_SHEETS = 64;
     const VERSION = 'battle-fx-v5';
@@ -81,7 +83,7 @@
         if (!entry) {
             const img = new Image();
             img.decoding = 'async';
-            img.src = encodeURI(effect.src);
+            img.src = root ? assetUrl(effect.src) : encodeURI(effect.src);
             const ready = (img.decode ? img.decode() : new Promise((ok) => { img.onload = ok; })).catch(() => {});
             entry = { img, ready, used: 0 };
             sheets.set(key, entry);
@@ -456,7 +458,7 @@
         return blade;
     };
     // ---- Hand-drawn art (assets/images/battle-fx/art) ----------------------------------------
-    const ART = 'assets/images/battle-fx/art/';
+    const ART = assetUrl('assets/images/battle-fx/art/');
     const ART_FILES = ['lucille', 'saber-red', 'saber-blue', 'saber-green', 'saber-violet', 'saber-yellow', 'saber-hilt',
         'dragon-claw', 'vine', 'wave', 'jaws-top', 'jaws-bottom', 'bullet-holes', 'ash-sheet'];
     const artUrl = (name) => `${ART}${name}.webp?v=${VERSION}`;
@@ -997,10 +999,10 @@
          *  skipTravel: the skill draws its own bespoke cast effect (only the impact is added).
          *  skipWindup: the caster shows its own wind-up (pose art), so no charge-up sprite over it.
          *  Resolves when the last impact lands. */
-        async cast({ actor, targets = [], characterId, skillId, skipTravel = false, skipWindup = false, key = '' } = {}) {
+        async cast({ actor, targets = [], characterId, skillId, fallbackProfile, skipTravel = false, skipWindup = false, key = '' } = {}) {
             if (!settings.casts()) return;
             await loadData();
-            const profile = skillProfile(characterId, skillId);
+            const profile = skillProfile(characterId, skillId) || fallbackProfile;
             if (!profile || profile.delivery === 'passive') return;
             const actorAnim = animatorFor(actor);
             const from = centreOf(faceOf(actor));

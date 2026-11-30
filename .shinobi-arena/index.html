@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shinobi Arena</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="../styles/battle-fx.css">
+  <link rel="stylesheet" href="../styles/ingame-scroll.css">
+  <link rel="stylesheet" href="dashboard.css">
+  <link rel="stylesheet" href="selection-stage.css">
+  <script defer src="roster-data.js"></script>
+  <script defer src="skill-range.js"></script>
+  <script defer src="mission-data.js"></script>
+  <script defer src="mission-art.js"></script>
+  <script defer src="madara-content.js"></script>
+  <script defer src="darui-content.js"></script>
+  <script defer src="kage-content.js"></script>
+  <script defer src="torune-content.js"></script>
+  <script defer src="guy-content.js?v=soft-kick"></script>
+  <script defer src="account.js"></script>
+  <script defer src="profile.js"></script>
+  <script defer src="missions.js"></script>
+  <script defer src="combat-kits.js"></script>
+  <script defer src="../scripts/battle-resolution.js"></script>
+  <script defer src="combat.js"></script>
+  <script defer src="app.js"></script>
+  <script defer src="../scripts/battle-chakra.js"></script>
+  <script defer src="../scripts/battle-board.js"></script>
+  <script defer src="../scripts/battle-clock.js"></script>
+  <script defer src="../scripts/battle-recovery.js"></script>
+  <script defer src="match-protocol.js"></script>
+  <script defer src="matchmaking.js"></script>
+  <script defer src="../scripts/battle-fx.js" data-asset-root="../"></script>
+  <script defer src="../scripts/battle-scroll-panel.js"></script>
+  <script defer src="match.js"></script>
+</head>
+<body>
+  <main id="selection">
+    <header class="arena-header">
+      <h1><span class="arena-mark" aria-hidden="true">渦</span> Shinobi <em>Arena</em></h1>
+      <nav aria-label="Arena navigation">
+        <a class="arena-home-link" href="home.html">Home</a>
+        <button id="browse-roster" type="button">Roster</button>
+        <button id="browse-skills" type="button" aria-pressed="false">Skills</button>
+        <button id="browse-missions" type="button">Missions</button>
+        <button id="browse-matches" type="button">Games</button>
+      </nav>
+      <button type="button" data-shinobi-music aria-pressed="true">Unmute music</button>
+      <label class="arena-volume">Volume <input data-shinobi-volume type="range" min="0" max="100" value="50"></label>
+    </header>
+    <div id="match-options" class="match-buttons">
+      <button id="start-match" type="button" disabled>Local Game</button>
+      <button type="button" data-match-mode="ranked" disabled>Ranked Game</button>
+      <button type="button" data-match-mode="quick" disabled>Quick Game</button>
+      <button type="button" data-match-mode="private" disabled>Private Game</button>
+      <p id="match-status">Two players · Same screen</p>
+      <div class="rank-account">
+        <p id="character-points" hidden></p>
+        <button id="reset-rank" type="button" hidden>Reset rank</button>
+      </div>
+      <p id="profile-save-status" role="status"></p>
+    </div>
+    <div class="selection-tray">
+    <section class="preview-pane arena-pane" aria-labelledby="preview-heading">
+      <h2 id="preview-heading">Select your character</h2>
+      <div id="profile" aria-label="Fighter details"></div>
+    </section>
+    <section class="picker arena-pane" aria-labelledby="roster-heading">
+      <h2 id="roster-heading">Your characters</h2>
+      <div class="roster-tools">
+        <input id="search" type="search" autocomplete="off" aria-label="Search by fighter, move, or class" placeholder="Search fighters or skills">
+        <label class="filter"><input id="playable" type="checkbox"> <span id="ready-filter">Battle-ready only</span></label>
+      </div>
+      <div id="fighters" class="fighters"></div>
+      <div class="roster-paging" aria-label="Roster pages">
+        <button id="previous-roster-page" type="button" aria-label="Previous roster page">‹</button>
+        <button id="next-roster-page" type="button" aria-label="Next roster page">›</button>
+      </div>
+      <p id="matches" role="status"></p>
+    </section>
+    <section class="squad arena-pane" aria-labelledby="team-heading">
+      <h2 id="team-heading">Your squad</h2>
+      <ol id="team"></ol>
+      <p id="team-count" role="status"></p>
+    </section>
+    <div class="tray-tools">
+      <button id="tray-filter" type="button" aria-expanded="false">Filter</button>
+      <button id="tray-missions" type="button">Missions</button>
+      <button id="tray-skills" type="button" aria-pressed="false">Skills</button>
+    </div>
+    </div>
+  </main>
+  <dialog id="mission-dialog" aria-labelledby="mission-title">
+    <div class="mission-heading"><h2 id="mission-title">Missions</h2><form method="dialog"><button>Close</button></form></div>
+    <p>Catalog objectives progress automatically. Track any custom missions you want to work on.</p>
+    <label for="mission-search">Search missions or fighters</label>
+    <input id="mission-search" type="search">
+    <p id="mission-count" role="status"></p>
+    <details id="border-missions">
+      <summary>Borders</summary>
+      <div id="border-mission-list"></div>
+    </details>
+    <div id="mission-list"></div>
+  </dialog>
+  <dialog id="skill-scroll" aria-labelledby="skill-scroll-title">
+    <div class="mission-heading"><h2 id="skill-scroll-title"></h2><form method="dialog"><button>Close skills</button></form></div>
+    <div class="scroll-art-row">
+      <div id="scroll-portrait"></div>
+      <div id="scroll-skills" role="group" aria-label="Skill icons"></div>
+    </div>
+    <section id="scroll-skill-details" aria-live="polite"></section>
+    <div id="scroll-actions"></div>
+  </dialog>
+  <dialog id="queue-dialog" aria-labelledby="queue-title">
+    <h2 id="queue-title">Matchmaking</h2>
+    <p id="queue-status" role="status"></p>
+    <label class="arena-volume">Volume <input data-shinobi-volume type="range" min="0" max="100" value="50"></label>
+    <form id="private-game-form" hidden>
+      <label>Opponent username <input name="targetUsername" maxlength="64" autocomplete="off" required></label>
+      <button type="submit">Search</button>
+    </form>
+    <button id="cancel-queue" type="button">Cancel search</button>
+  </dialog>
+  <main id="battle" hidden aria-label="Battle">
+    <section class="board">
+      <!-- shared-battle-hud:start -->
+      <!-- shared-battle-hud:end -->
+      <div id="sides"></div>
+    </section>
+    <div class="battle-footer">
+      <div class="battle-menu">
+        <button id="leave-match" type="button">Return to selection</button>
+        <details id="shinobi-match-chat" hidden>
+          <summary>Open Chat<span id="chat-unread" hidden></span></summary>
+          <section class="shinobi-chat-panel" aria-label="Match chat">
+            <ol id="chat-messages" role="log" aria-label="Messages"></ol>
+            <form id="chat-form">
+              <input id="chat-input" type="text" maxlength="240" autocomplete="off" required
+                     placeholder="Message opponent" aria-label="Message opponent">
+              <button type="submit">Send</button>
+            </form>
+            <p id="chat-status" role="status"></p>
+          </section>
+        </details>
+        <button type="button" data-shinobi-music aria-pressed="true">Unmute music</button>
+        <label class="arena-volume battle-volume">Volume <input data-shinobi-volume type="range" min="0" max="100" value="50"></label>
+        <details class="log-panel"><summary>Battle log</summary><ol id="battle-log"></ol></details>
+      </div>
+      <!-- battle-skill -->
+      <section id="battle-opponent" aria-label="Opponent"></section>
+      <section id="turn-queue" aria-label="Queued skills"></section>
+    </div>
+  </main>
+  <!-- battle-confirm -->
+  <!-- battle-exchange -->
+</body>
+</html>

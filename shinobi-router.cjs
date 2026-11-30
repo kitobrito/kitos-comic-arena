@@ -1,0 +1,512 @@
+'use strict';
+
+const express = require('express');
+const { randomUUID, randomBytes } = require('node:crypto');
+const path = require('node:path');
+const { buildShinobiBattlePage } = require('./shinobi-battle-page.cjs');
+const chatMaxLength = 240;
+const chatMinInterval = 900;
+const chatHistoryLimit = 50;
+
+const characterCost = 100;
+const startingPoints = 1000;
+const rankedWinPoints = 10;
+const rankedLossPoints = 1;
+const ranks = [
+    ['Academy Student', 0], ['Genin', 5], ['Chuunin', 11],
+    ['Missing-Nin', 15], ['ANBU', 20], ['Jounin', 25],
+    ['Jinchuuriki', 35], ['Akatsuki', 40], ['Kage', 45],
+];
+const categoryRanks = {
+    'B Rank Missions': 2, 'A Rank Missions': 3, 'S Rank Missions': 6,
+    'Shippuuden Missions': 2, 'Five Kage Summit Missions': 5, 'Fourth Shinobi World War Pt. 1 Missions': 4,
+};
+
+const { durationMs } = require('./scripts/battle-clock');
+
+module.exports = function shinobiRouter(directory, requireSession, getUsers, bots = null, turnDurationMs = durationMs, getMatches = () => null) {
+    for (const module of ['roster-data.js', 'skill-range.js', 'mission-data.js', 'madara-content.js', 'guy-content.js', 'darui-content.js', 'kage-content.js', 'torune-content.js',
+        'combat-kits.js', 'combat.js', 'match-protocol.js']) {
+        require(path.join(directory, module));
+    }
+    const engine = globalThis.ShinobiCombat;
+    const protocol = globalThis.ShinobiMatchProtocol;
+    const router = express.Router();
+    const accounts = new Map();
+    const games = new Map();
+    const missionById = new Map(globalThis.shinobiMissions.map(mission => [mission.id, mission]));
+    const offers = new Map();
+    for (const mission of missionById.values()) {
+        const explicit = ranks.findIndex(([name]) => mission.requirements?.includes(`Rank: At least ${name}`));
+        const rank = explicit < 0 ? categoryRanks[mission.category] ?? 0 : explicit;
+        for (const id of mission.unlocks) {
+            const offer = offers.get(id);
+            if (offer) {
+                offer.missions.push(mission.id);
+                offer.rank = Math.min(offer.rank, rank);
+            } else {
+                offers.set(id, { rank, missions: [mission.id] });
+            }
+        }
+    }
+
+    function getEconomy(arena = {}) {
+        const purchased = arena.purchasedCharacters ?? [];
+        const ranked = { wins: arena.ranked?.wins ?? 0, losses: arena.ranked?.losses ?? 0 };
+        const rank = ranks.findLastIndex(([, wins]) => ranked.wins >= wins);
+        return { points: startingPoints + (arena.earnedPoints ?? 0) - characterCost * purchased.length,
+            purchased, rank: ranks[rank][0], ranked };
+    }
+
+    async function playerEconomy(user) {
+        const economy = getEconomy(user?.shinobiArena);
+        if (economy.rank !== 'Kage') return economy;
+        const leader = await getUsers().findOne({ 'shinobiArena.ranked.wins': { $gte: ranks.at(-1)[1] } }, {
+            sort: { 'shinobiArena.ranked.wins': -1, 'shinobiArena.ranked.losses': 1, username: 1 },
+            projection: { username: 1 },
+        });
+        if (leader?.username === user.username) economy.rank = 'Hokage';
+        return economy;
+    }
+
+    const hasAdminUnlock = user => user?.username?.toLowerCase() === 'kito' &&
+        String(user.role ?? '').trim().toLowerCase() === 'admin';
+    function ownsCharacter(user, id) {
+        const offer = offers.get(id);
+        const arena = user?.shinobiArena;
+        return !offer || hasAdminUnlock(user) || arena?.purchasedCharacters?.includes(id) ||
+            offer.missions.some(mission => arena?.missions?.completed?.includes(mission));
+    }
+
+    const waitingLimit = 60_000;
+    const matchLimit = 30 * 60_000;
+
+    function expire() {
+        const now = Date.now();
+        for (const [username, entry] of accounts) {
+            if (!entry.match && now - entry.seen > waitingLimit) accounts.delete(username);
+        }
+        for (const [id, match] of games) {
+            if (now - match.seen <= matchLimit) continue;
+            games.delete(id);
+            for (const player of match.players) if (accounts.get(player)?.match === id) accounts.delete(player);
+        }
+    }
+
+    let commands = Promise.resolve();
+    function serialize(handler) {
+        return (req, res, next) => {
+            const command = commands.then(() => {
+                expire();
+                return handler(req, res);
+            });
+            commands = command.catch(() => {});
+            return command.catch(next);
+        };
+    }
+
+    function forgetMatch(id) {
+        games.delete(id);
+        for (const [username, entry] of accounts) {
+            if (entry.match === id) accounts.delete(username);
+        }
+    }
+
+    async function persistMatch(id, match, force = false) {
+        const collection = getMatches();
+        if (!collection || (!force && match.seen - match.persistedSeen < 30_000)) return;
+        const { players, playerRanks, teams, seed, mode, bot, actions, forfeit, seen, turnExpiresAt,
+            botPlaysAt, departed, settled, createdAt, chat = [] } = match;
+        const document = {
+            players, playerRanks, teams, seed, mode, bot, actions, forfeit, seen, turnExpiresAt,
+            botPlaysAt: botPlaysAt ?? null, departed, chat, settled: Boolean(settled), createdAt,
+            expiresAt: new Date(seen + matchLimit),
+            storageVersion: (match.storageVersion ?? 0) + 1,
+        };
+        try {
+            if (match.storageVersion === undefined) {
+                await collection.insertOne({ _id: id, ...document });
+            } else {
+                const result = await collection.updateOne(
+                    { _id: id, storageVersion: match.storageVersion }, { $set: document },
+                );
+                if (!result.matchedCount) throw new Error('Shinobi match revision changed during persistence.');
+            }
+        } catch (error) {
+            forgetMatch(id);
+            throw error;
+        }
+        match.storageVersion = document.storageVersion;
+        match.persistedSeen = seen;
+    }
+
+    async function restoreEntry(username) {
+        const existing = accounts.get(username);
+        if (existing) return existing;
+        const collection = getMatches();
+        if (!collection) return existing;
+        const saved = await collection.findOne({
+            players: username, departed: { $ne: username }, expiresAt: { $gt: new Date() },
+        }, { sort: { createdAt: -1 } });
+        if (!saved) return existing;
+        const side = saved.players.indexOf(username);
+        if (side < 0 || (saved.bot && side === 1)) return existing;
+        const match = games.get(saved._id) ?? {
+            ...saved, game: protocol.rebuild(saved), persistedSeen: saved.seen,
+        };
+        games.set(saved._id, match);
+        const entry = { match: saved._id, side, mode: match.mode, seen: match.seen };
+        accounts.set(username, entry);
+        return entry;
+    }
+
+    function response(entry) {
+        if (!entry.match) return { waiting: true, mode: entry.mode, code: entry.code, targetUsername: entry.targetUsername };
+        const match = games.get(entry.match);
+        return {
+            id: entry.match, side: entry.side, players: match.players, playerRanks: match.playerRanks, teams: match.teams, seed: match.seed,
+            actions: match.actions, forfeit: match.forfeit, winner: match.game.winner, mode: match.mode,
+            chat: match.chat ?? [], chatEnabled: !match.bot && match.game.winner === null,
+            turnDurationMs, turnExpiresAt: match.game.winner === null ? match.turnExpiresAt : null, serverNow: Date.now(),
+            revision: match.actions.length + Number(match.forfeit !== null),
+        };
+    }
+
+    function checkTeam(team) {
+        return Array.isArray(team) && team.length === 3 && new Set(team).size === 3 && team.every(id => engine.ready.has(id));
+    }
+
+    async function createMatch(players, playerRanks, teams, mode, bot = false, id = randomUUID()) {
+        const seed = randomBytes(4).readUInt32LE(0);
+        const createdAt = Date.now();
+        const match = { players, playerRanks, teams, seed, mode, bot, actions: [], forfeit: null, departed: [],
+            createdAt, seen: createdAt, turnExpiresAt: createdAt + turnDurationMs, game: engine.create(teams, protocol.random(seed)) };
+        await persistMatch(id, match, true);
+        games.set(id, match);
+        return id;
+    }
+
+    async function addQueueBot(username, entry) {
+        if (!bots || entry.mode === 'private' || Date.now() - entry.queuedAt < bots.queueDelay) return;
+        const id = randomUUID();
+        const available = [...engine.ready.keys()];
+        const team = Array.from({ length: 3 }, () =>
+            available.splice(Math.floor(Math.random() * available.length), 1)[0]);
+        Object.assign(entry, { match: await createMatch([username, `${bots.name(id)} (Bot)`],
+            [entry.rank, ranks[0][0]], [entry.team, team], entry.mode, true, id), side: 0 });
+    }
+
+    function playBotTurn(match) {
+        if (!match.bot || match.game.winner !== null || engine.active(match.game) !== 1 ||
+            Date.now() < match.botPlaysAt) return;
+        const game = match.game;
+        const moves = [];
+        const candidates = game.teams[1].flatMap(unit => [0, 1, 2, 3].flatMap(skill =>
+            engine.options(game, unit, skill).map(target => {
+                const { description } = engine.skillFor(game, unit, skill);
+                const enemy = target === 'all enemies' || target.side === 0;
+                const allies = target === 'all allies' ? game.teams[1] : [target];
+                const damage = Number(description.match(/(\d+)\s+(?:(?:points? of|piercing|affliction)\s+)*damage/i)?.[1] ?? 0);
+                const score = enemy
+                    ? 18 + damage + (target === 'all enemies' ? 18 : (100 - target.hp) / 5) +
+                        (/stun/i.test(description) ? 10 : 0) -
+                        (typeof target !== 'string' && engine.effect(game, target, 'invulnerable') ? 50 : 0)
+                    : /heal/i.test(description) ? Math.max(...allies.map(ally => ally.hp ? (100 - ally.hp) / 2 : 0))
+                    : 8 + (100 - (target.hp ?? unit.hp)) / 5;
+                return { score: score + Math.random() * 8, move: { slot: unit.slot, skill,
+                    target: typeof target === 'string' ? target : { side: target.side, slot: target.slot } } };
+            })));
+        candidates.sort((left, right) => right.score - left.score);
+        for (const { score, move } of candidates) {
+            if (moves.length === 3) break;
+            if (score > 8 && protocol.plan(game, [...moves, move])) moves.push(move);
+        }
+        const { pool, randomCost } = protocol.plan(game, moves);
+        let remaining = randomCost;
+        const random = {};
+        for (const type of [...engine.chakraTypes].sort((a, b) => pool[b] - pool[a])) {
+            random[type] = Math.min(pool[type], remaining);
+            remaining -= random[type];
+        }
+        const action = { type: 'turn', moves, exchanges: [], random };
+        applyTurn(match, action);
+    }
+
+    function applyTurn(match, action) {
+        if (!protocol.apply(match.game, action)) return false;
+        match.actions.push(action);
+        match.turnExpiresAt = Date.now() + turnDurationMs;
+        if (match.bot && engine.active(match.game) === 1 && match.game.winner === null) {
+            const delay = bots ? bots.minTurnDelay + Math.floor(Math.random() * (bots.maxTurnDelay - bots.minTurnDelay + 1)) : 0;
+            match.botPlaysAt = Math.min(Date.now() + delay, match.turnExpiresAt);
+        }
+        return true;
+    }
+
+    function advanceMatch(match) {
+        if (match.game.winner !== null) return;
+        playBotTurn(match);
+        if (match.game.winner === null && Date.now() >= match.turnExpiresAt) {
+            applyTurn(match, { type: 'turn', moves: [], exchanges: [], random: {} });
+        }
+    }
+
+    async function settleRanked(id, match) {
+        if (match.mode !== 'ranked' || (match.game.winner !== 0 && match.game.winner !== 1) || match.settled) return;
+        await Promise.all((match.bot ? match.players.slice(0, 1) : match.players).map((username, side) => getUsers().updateOne(
+            { username, 'shinobiArena.ranked.matches': { $ne: id } },
+            {
+                $addToSet: { 'shinobiArena.ranked.matches': id },
+                $inc: {
+                    [side === match.game.winner ? 'shinobiArena.ranked.wins' : 'shinobiArena.ranked.losses']: 1,
+                    'shinobiArena.earnedPoints': side === match.game.winner ? rankedWinPoints : rankedLossPoints,
+                },
+            },
+        )));
+        match.settled = true;
+        await persistMatch(id, match, true);
+    }
+
+    router.use('/api', requireSession, (_req, res, next) => {
+        res.set('Cache-Control', 'no-store');
+        next();
+    });
+    router.get('/account.js', requireSession, async (req, res) => {
+        const username = req.authUser.username;
+        const user = await getUsers().findOne({ username }, { projection: { username: 1, shinobiArena: 1, role: 1, 'profile.avatarUrl': 1 } });
+        const unlockAll = hasAdminUnlock(user);
+        const avatar = user?.profile?.avatarUrl;
+        const avatarUrl = typeof avatar === 'string' && /^(?:https?:\/\/|\/?assets\/)/i.test(avatar)
+            ? avatar.startsWith('assets/') ? '/' + avatar : avatar : undefined;
+        const payload = JSON.stringify({
+            username, avatarUrl, team: user?.shinobiArena?.team, missions: user?.shinobiArena?.missions, unlockAll,
+            ...(await playerEconomy(user)), characterCost,
+            offers: Object.fromEntries([...offers].map(([id, { rank, missions }]) =>
+                [id, { rank: ranks[rank][0], wins: ranks[rank][1], mission: missions[0] }])),
+        }).replace(/</g, '\\u003c');
+        res.set('Cache-Control', 'no-store').type('js').send(`globalThis.shinobiAccount = ${payload};`);
+    });
+    router.put('/api/profile', async (req, res) => {
+        const { field, value } = req.body ?? {};
+        if (field === 'team') {
+            if (!Array.isArray(value) || value.length > 3 || new Set(value).size !== value.length ||
+                !value.every(id => engine.ready.has(id))) return res.status(400).json({ error: 'Invalid squad.' });
+        } else if (field === 'missions') {
+            if (!value || !Array.isArray(value.completed) || !Array.isArray(value.trackedMissions ?? []) ||
+                (value.equippedBorder !== undefined &&
+                    (!missionById.get(value.equippedBorder)?.borderReward || !value.completed.includes(value.equippedBorder))) ||
+                !value.progress || typeof value.progress !== 'object' || Array.isArray(value.progress) ||
+                ![...value.completed, ...(value.trackedMissions ?? [])].every(id => missionById.has(id)) ||
+                !Object.entries(value.progress).every(([id, counts]) => missionById.has(id) && Array.isArray(counts) &&
+                    counts.length <= (missionById.get(id).streakFighters?.length ?? (missionById.get(id).objectives.length || 1)) &&
+                    counts.every(count => Number.isInteger(count) && count >= 0 && count <= 100))) {
+                return res.status(400).json({ error: 'Invalid mission progress.' });
+            }
+            const incompleteBorder = value.completed.some(id => {
+                const mission = missionById.get(id);
+                if (!mission.borderReward) return false;
+                return mission.streakFighters.some((_, index) =>
+                    (value.progress[id]?.[index] ?? 0) < mission.streakGoal);
+            });
+            if (incompleteBorder) return res.status(400).json({ error: 'Complete every required streak to unlock this border.' });
+        } else return res.status(400).json({ error: 'Invalid profile field.' });
+        await getUsers().updateOne({ username: req.authUser.username }, { $set: { [`shinobiArena.${field}`]: value } });
+        return res.sendStatus(204);
+    });
+
+    router.post('/api/characters/purchase', async (req, res) => {
+        const id = req.body?.characterId;
+        const offer = offers.get(id);
+        if (!offer) return res.status(400).json({ error: 'This character is not available for purchase.' });
+        const username = req.authUser.username;
+        const collection = getUsers();
+        const user = await collection.findOne({ username });
+        if (!user) return res.sendStatus(404);
+        const arena = user.shinobiArena;
+        const economy = getEconomy(arena);
+        if (ownsCharacter(user, id)) return res.status(409).json({ error: 'Character is already unlocked.' });
+        const [rank, wins] = ranks[offer.rank];
+        if (economy.ranked.wins < wins) return res.status(403).json({ error: `Reach ${rank} to buy this character.` });
+        if (economy.points < characterCost) return res.status(409).json({ error: 'You need 100 points to buy this character.' });
+        const result = await collection.updateOne({
+            username,
+            'shinobiArena.purchasedCharacters': arena?.purchasedCharacters ?? { $exists: false },
+            'shinobiArena.missions.completed': { $nin: offer.missions },
+            ...(wins > 0 && { 'shinobiArena.ranked.wins': { $gte: wins } }),
+        }, { $addToSet: { 'shinobiArena.purchasedCharacters': id } });
+        if (!result.modifiedCount) return res.status(409).json({ error: 'Your unlocks changed. Refresh and try again.' });
+        const updated = await collection.findOne({ username });
+        return res.json(await playerEconomy(updated));
+    });
+
+    router.post('/api/rank/reset', serialize(async (req, res) => {
+        const username = req.authUser.username;
+        const collection = getUsers();
+        const result = await collection.updateOne({ username }, {
+            $set: { 'shinobiArena.ranked.wins': 0, 'shinobiArena.ranked.losses': 0 },
+        });
+        if (!result.matchedCount) return res.sendStatus(404);
+        const waiting = accounts.get(username);
+        if (waiting && !waiting.match) waiting.rank = ranks[0][0];
+        const user = await collection.findOne({ username });
+        return res.json(getEconomy(user.shinobiArena));
+    }));
+
+    router.post('/api/queue', serialize(async (req, res) => {
+        const username = req.authUser.username;
+        const existing = await restoreEntry(username);
+        if (existing?.match && games.get(existing.match).game.winner === null) return res.json(response(existing));
+        const team = req.body?.team;
+        const mode = req.body?.mode ?? 'quick';
+        const code = req.body?.code;
+        const targetUsername = typeof req.body?.targetUsername === 'string' ? req.body.targetUsername.trim() : '';
+        if (req.body?.targetUsername !== undefined && (!targetUsername || mode !== 'private' || code !== undefined || targetUsername.length > 64 ||
+            targetUsername.toLowerCase() === username.toLowerCase())) {
+            return res.status(400).json({ error: 'Choose another player’s username for a private game.' });
+        }
+        if (!checkTeam(team)) return res.status(400).json({ error: 'Choose three different fighters.' });
+        if (!['ranked', 'quick', 'private'].includes(mode) ||
+            (code !== undefined && (mode !== 'private' || typeof code !== 'string' || !/^[0-9A-F]{8}$/.test(code)))) {
+            return res.status(400).json({ error: 'Invalid game mode or room code.' });
+        }
+        const user = await getUsers().findOne({ username });
+        if (!team.every(id => ownsCharacter(user, id))) {
+            return res.status(403).json({ error: 'Unlock every character in your squad before joining.' });
+        }
+        const other = [...accounts.entries()].find(([name, entry]) =>
+            name.toLowerCase() !== username.toLowerCase() && !entry.match && entry.mode === mode &&
+            (mode !== 'private' || (targetUsername
+                ? name.toLowerCase() === targetUsername.toLowerCase() &&
+                    entry.targetUsername?.toLowerCase() === username.toLowerCase()
+                : code && entry.code === code)));
+        if (code && !other) return res.status(404).json({ error: 'Room unavailable. Check the code or ask for a new one.' });
+        const entry = { team, mode, rank: (await playerEconomy(user)).rank, seen: Date.now(), queuedAt: Date.now() };
+        if (targetUsername) entry.targetUsername = targetUsername;
+        if (mode === 'private' && !other && !targetUsername) {
+            do {
+                entry.code = randomBytes(4).toString('hex').toUpperCase();
+            } while ([...accounts.values()].some(waiting => waiting.code === entry.code));
+        }
+        if (!other) {
+            accounts.set(username, entry);
+            return res.json(response(entry));
+        }
+        const [opponent, first] = other;
+        const opponentRank = ['Kage', 'Hokage'].includes(first.rank)
+            ? (await playerEconomy(await getUsers().findOne({ username: opponent }))).rank : first.rank;
+        const id = await createMatch([opponent, username], [opponentRank, entry.rank], [first.team, team], mode);
+        Object.assign(first, { match: id, side: 0 });
+        Object.assign(entry, { match: id, side: 1 });
+        accounts.set(username, entry);
+        return res.json(response(entry));
+    }));
+    function readQueue(restore) {
+        return serialize(async (req, res) => {
+            const username = req.authUser.username;
+            const entry = await restoreEntry(username);
+            if (!entry) return restore ? res.sendStatus(204) : res.status(404).json({ error: 'Matchmaking session expired.' });
+            entry.seen = Date.now();
+            if (!entry.match) await addQueueBot(username, entry);
+            if (entry.match) {
+                const match = games.get(entry.match);
+                match.seen = entry.seen;
+                const before = match.actions.length;
+                advanceMatch(match);
+                await persistMatch(entry.match, match, match.actions.length !== before);
+                await settleRanked(entry.match, match);
+                if (restore && match.game.winner !== null) return res.sendStatus(204);
+            }
+            return res.json(response(entry));
+        });
+    }
+    router.get('/api/queue', readQueue(false));
+    router.get('/api/resume', readQueue(true));
+    router.delete('/api/queue', serialize(async (req, res) => {
+        const username = req.authUser.username;
+        const entry = await restoreEntry(username);
+        if (entry?.match) {
+            const match = games.get(entry.match);
+            if (match.game.winner === null) {
+                match.forfeit = entry.side;
+                match.game.winner = 1 - entry.side;
+            }
+            match.departed.push(username);
+            await persistMatch(entry.match, match, true);
+            accounts.delete(username);
+            await settleRanked(entry.match, match);
+        }
+        else accounts.delete(username);
+        return res.sendStatus(204);
+    }));
+    router.post('/api/chat', serialize(async (req, res) => {
+        const username = req.authUser.username;
+        const { match: requestedMatch, text: raw } = req.body ?? {};
+        if (typeof requestedMatch !== 'string' || typeof raw !== 'string' || raw.length > chatMaxLength) {
+            return res.status(400).json({ error: 'Enter a message of up to 240 characters.' });
+        }
+        const text = raw.replace(/\s+/g, ' ').trim();
+        if (!text) return res.status(400).json({ error: 'Enter a message first.' });
+        const entry = await restoreEntry(username);
+        const match = games.get(entry?.match);
+        if (!match || requestedMatch !== entry.match) return res.status(404).json({ error: 'Match unavailable.' });
+        if (match.bot || match.game.winner !== null) return res.status(409).json({ error: 'Chat is closed for this match.' });
+
+        const chat = match.chat ?? [];
+        const now = Date.now();
+        if (now - (chat.findLast(message => message.sender === username)?.time ?? 0) < chatMinInterval) {
+            return res.status(429).json({ error: 'Slow down before sending another message.' });
+        }
+        const id = (chat.at(-1)?.id ?? 0) + 1;
+        match.chat = [...chat, { id, sender: username, text, time: now }].slice(-chatHistoryLimit);
+        await persistMatch(entry.match, match, true);
+        return res.json({ id: entry.match, chat: match.chat, chatEnabled: true });
+    }));
+
+    router.post('/api/action', serialize(async (req, res) => {
+        const entry = await restoreEntry(req.authUser.username);
+        const match = games.get(entry?.match);
+        if (!match || req.body?.match !== entry.match) return res.status(404).json({ error: 'Match unavailable.' });
+        const before = match.actions.length;
+        advanceMatch(match);
+        if (match.actions.length !== before) {
+            await persistMatch(entry.match, match, true);
+            await settleRanked(entry.match, match);
+        }
+        if (match.game.winner !== null || match.actions.length !== req.body.revision || engine.active(match.game) !== entry.side) {
+            return res.status(409).json({ error: 'Wait for your turn or refresh the match.' });
+        }
+        const submitted = req.body.action;
+        if (submitted?.type !== 'turn' || !Array.isArray(submitted.moves) || submitted.moves.length > 3 ||
+            !Array.isArray(submitted.exchanges) || submitted.exchanges.length > 100) {
+            return res.status(400).json({ error: 'Invalid turn.' });
+        }
+        const action = {
+            type: 'turn',
+            moves: submitted.moves.map(move => ({
+                slot: move?.slot, skill: move?.skill,
+                target: typeof move?.target === 'string' ? move.target : { side: move?.target?.side, slot: move?.target?.slot },
+            })),
+            exchanges: submitted.exchanges.map(exchange => ({ from: exchange?.from, to: exchange?.to })),
+            random: submitted.random,
+        };
+        if (!applyTurn(match, action)) return res.status(400).json({ error: 'The queued skills or chakra assignment are invalid.' });
+        match.seen = Date.now();
+        await persistMatch(entry.match, match, true);
+        await settleRanked(entry.match, match);
+        return res.json(response(entry));
+    }));
+
+    const files = ['style.css', 'dashboard.css', 'selection-stage.css', 'app.js', 'match.js',
+        'roster-data.js', 'skill-range.js', 'mission-data.js', 'mission-art.js', 'missions.js', 'combat-kits.js', 'combat.js', 'match-protocol.js',
+        'matchmaking.js', 'profile.js', 'madara-content.js', 'guy-content.js', 'darui-content.js', 'kage-content.js', 'torune-content.js'];
+    router.get('/', (req, res) => res.redirect(`${req.baseUrl}/home.html`));
+    for (const file of ['home.html', 'home.css', 'news.html']) {
+        router.get('/' + file, (_req, res) => res.sendFile(file, { root: directory }));
+    }
+    router.get('/index.html', requireSession, async (_req, res) => {
+        res.set('Cache-Control', 'private, no-store').type('html').send(await buildShinobiBattlePage(directory));
+    });
+    for (const file of files) router.get('/' + file, requireSession, (_req, res) => res.sendFile(file, { root: directory }));
+    router.use('/art', express.static(path.join(directory, 'art'), { index: false, redirect: false }));
+    return router;
+};

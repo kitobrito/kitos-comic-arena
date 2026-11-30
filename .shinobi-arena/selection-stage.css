@@ -1,0 +1,226 @@
+body:has(#selection:not([hidden])) {
+  max-width: none;
+  padding: 0;
+  background: #100e16;
+}
+#selection {
+  --white: #221711;
+  --line: #977d52;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(260px, 1fr) auto auto;
+  gap: 0;
+  align-content: stretch;
+  width: min(100%, 980px);
+  min-height: 680px;
+  margin: 0 auto;
+  padding: 6px 14px 20px clamp(22px, 5vw, 62px);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: #34263a url('art/shinobi-selection-bg.png') center top / cover no-repeat;
+}
+#selection .arena-header {
+  grid-row: 1;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+#selection .arena-header h1 {
+  order: 2;
+  padding: .3rem .5rem;
+  font: 700 1rem Franklin, Tahoma, sans-serif;
+  color: #fff9e9;
+  background: #211f2c;
+  border: 1px solid #6e6771;
+  border-radius: 18px;
+}
+#selection .arena-mark { width: 20px; height: 20px; font-size: .85rem; border-radius: 50%; }
+#selection .arena-header button { padding: .5rem .7rem; border-radius: 18px; color: #fff9e9; }
+#selection .arena-home-link {
+  align-self: center;
+  padding: .45rem .65rem;
+  border-radius: 18px;
+  background: #211f2c;
+  color: #fff9e9;
+  text-decoration: none;
+  font-weight: bold;
+}
+#selection .match-buttons {
+  grid-column: 1;
+  grid-row: 3;
+  grid-template-columns: repeat(4, minmax(0, auto));
+  justify-content: space-evenly;
+  gap: .5rem;
+  margin-bottom: 15px;
+}
+#selection #start-match, #selection [data-match-mode] {
+  width: auto;
+  padding: .45em .8em;
+  border: 3px solid #22191b;
+  border-radius: 9px;
+  background: linear-gradient(#fffaf1, #f3e6b8);
+  box-shadow: 0 4px 0 #242132ba, inset 0 -3px #c9b581;
+  color: #211810;
+  transform: none;
+  font: 700 clamp(.82rem, 1.8vw, 1.15rem)/1.15 Franklin, Tahoma, sans-serif;
+  text-transform: uppercase;
+}
+#selection #match-status {
+  grid-column: 1 / -1;
+  justify-self: center;
+  color: #fff9e9;
+  background: #25212c;
+  border-radius: 20px;
+  padding: .2rem .6rem;
+}
+.rank-account {
+  grid-column: 1 / -1;
+  justify-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: .5rem;
+}
+#character-points {
+  padding: .25rem .6rem;
+  background: #25212c;
+  border-radius: 20px;
+  color: #fff9e9;
+}
+#profile-save-status { grid-column: 1 / -1; color: #fff4d8; background: #491f20; text-align: center; }
+#profile-save-status:empty { display: none; }
+.selection-tray {
+  grid-row: 4;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(150px, 241px);
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  gap: 10px;
+  padding: 10px;
+  border: 6px solid #be2426;
+  outline: 3px solid #401b1b;
+  box-shadow: 5px 7px 0 #241c24aa, inset 0 0 0 2px #927149;
+  background: radial-gradient(circle at 2px 2px, #bca46580 1px, transparent 1.7px) 0 0 / 11px 11px, #fbf1d1;
+}
+.selection-tray::before {
+  content: '';
+  position: absolute;
+  right: calc(100% + 6px);
+  top: -6px;
+  bottom: -18px;
+  width: clamp(14px, 3.8vw, 42px);
+  background: var(--anbu-scroll-rail);
+  pointer-events: none;
+}
+#selection .arena-pane { border: 0; border-radius: 0; background: none; box-shadow: none; padding: 0; }
+#selection .arena-pane > h2 { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; padding: 0; }
+#selection .picker { grid-column: 1; grid-row: 1 / 3; position: relative; justify-content: center; }
+#selection #fighters {
+  border: 0;
+  background: none;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 75px));
+  grid-template-rows: repeat(3, auto);
+  flex: none;
+  overflow: visible;
+  padding: 0;
+  gap: 7px;
+}
+#selection .fighter, #selection .squad-slot {
+  border: 0;
+  outline: 2px solid #302731;
+  border-radius: 0;
+  background: #e8dfc4;
+  box-shadow: none;
+}
+#selection .fighter[aria-pressed=true] { outline: 2px solid #c63129; outline-offset: 1px; }
+#selection #matches, #selection #team-count { margin: .3rem 0 0; color: #32221a; background: none; }
+#selection #team-count { text-transform: uppercase; font: 700 clamp(.72rem, 1.25vw, 1.2rem) Franklin, Tahoma, sans-serif; }
+.roster-paging { display: flex; gap: .35rem; justify-content: end; margin-top: .3rem; }
+#selection .roster-paging button, #selection #add-fighter {
+  padding: 0 .45rem .15rem;
+  color: #332019;
+  background: #fff8e5;
+  border-color: #977d52;
+  font: bold 1.25rem/1 Tahoma, sans-serif;
+}
+#selection .roster-tools { display: none; margin: 0 0 .35rem; }
+#selection .roster-tools[data-open] { display: flex; }
+#selection #search { color: #26201d; background: #fff9e8; }
+#selection #search::placeholder { color: #635649; }
+#selection .preview-pane { grid-column: 2; grid-row: 1; }
+#selection #profile {
+  min-height: 100px;
+  flex: none;
+  padding: 0 0 0 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+#selection .feature-art {
+  width: min(100%, 75px); aspect-ratio: 1; padding: 0; box-shadow: none; border-radius: 0;
+  border: 0; outline: 2px solid #302731; background: #e8dfc4;
+}
+#selection .feature-art .portrait { border: 0; border-radius: 0; }
+#selection .profile-feature { grid-template-columns: 75px minmax(0, 1fr); align-items: start; gap: .5rem; }
+#selection .fighter-summary { max-height: 100%; padding: 0; }
+#selection .fighter-bio { display: none; }
+#selection .preview-info, #selection .preview-navigation { display: none; }
+#selection .profile-heading h2 { color: #211711; background: none; padding: 0; }
+#selection #profile .metadata { color: #493421; }
+#selection .preview-skills { height: 100%; padding: 0; }
+#selection .squad { grid-column: 2; grid-row: 2; }
+#selection #team { max-width: 245px; grid-template-columns: repeat(3, minmax(0, 75px)); }
+.tray-tools { grid-row: 3; grid-column: 1 / -1; display: flex; justify-content: space-between; gap: .3rem; }
+#selection .tray-tools button, #selection .preview-skills button {
+  background: linear-gradient(#fffaf0,#f2e2b7);
+  color: #321e13;
+  border: 1px solid #977d52;
+  border-radius: 18px;
+  padding: .12rem .7rem;
+  text-transform: uppercase;
+  font-family: Franklin, Tahoma, sans-serif;
+}
+@media (max-width: 620px) {
+  #selection { min-height: max(590px, 100dvh); grid-template-rows: auto minmax(260px, 1fr) auto auto; background-size: cover; }
+  .selection-tray { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto; }
+  #selection .picker { grid-row: 1; }
+  #selection .preview-pane { grid-column: 1; grid-row: 2; }
+  #selection #profile { height: 100px; }
+  #selection #fighters { grid-template-columns: repeat(auto-fit, minmax(75px, 75px)); gap: 7px; }
+  #selection .profile-feature { grid-template-columns: 82px minmax(0, 1fr); }
+  #selection .squad { grid-column: 1; grid-row: 3; }
+  #selection #team { width: 100%; }
+  .tray-tools { grid-row: 4; }
+}
+@media (max-width: 620px) {
+  #selection .match-buttons { grid-column: 1; grid-template-columns: repeat(2,minmax(0,auto)); }
+}
+
+#selection .feature-art.avatar-border-equipped {
+  position: relative;
+  outline: none;
+  background: transparent;
+}
+#selection .avatar-border-equipped .portrait {
+  width: 74%;
+  height: 74%;
+  object-fit: cover;
+}
+#selection .avatar-border-overlay {
+  position: absolute;
+  width: 132%;
+  height: 132%;
+  left: -16%;
+  top: -16%;
+  pointer-events: none;
+}

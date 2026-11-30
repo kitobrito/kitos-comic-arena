@@ -2,15 +2,22 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const root = path.join(__dirname, '..');
 const script = fs.readFileSync(path.join(root, 'scripts', 'script.js'), 'utf8');
 const styles = fs.readFileSync(path.join(root, 'styles', 'style.css'), 'utf8');
 
 test('hp/hpCap/displayMaxHp and the "X/Y" text/pixel-width math are shared between renderUnitHealth and the hover flash', () => {
-    assert.match(script, /const computeUnitHealthMetrics = \(unit\) => \{/);
-    assert.match(script, /const formatHealthText = \(hp, hpCap, displayMaxHp\) =>/);
-    assert.match(script, /const healthPxWidth = \(hp, displayMaxHp\) =>/);
+    const context = {};
+    vm.runInNewContext(fs.readFileSync(path.join(root, 'scripts', 'battle-board.js'), 'utf8'), context);
+    const { healthMetrics, formatHealth } = context.BattleBoard;
+    const { hp, hpCap, displayMaxHp } = healthMetrics({ hp: 43.1, hpCap: 60, maxHp: 100 });
+    assert.deepEqual([hp, hpCap, displayMaxHp], [44, 60, 100]);
+    assert.equal(formatHealth(hp, hpCap, displayMaxHp), '44/60');
+    assert.equal(healthMetrics({ hp: 100 }, { banished: true }).hp, 0);
+    assert.match(script, /window\.BattleBoard\.healthMetrics\(unit,/);
+    assert.match(script, /const healthPxWidth = \(hp, displayMaxHp, card\) =>/);
     assert.match(script, /const \{ hp, hpCap, displayMaxHp \} = computeUnitHealthMetrics\(unit\);/);
 });
 

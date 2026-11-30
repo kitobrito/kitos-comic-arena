@@ -1,0 +1,104 @@
+'use strict';
+
+globalThis.ShinobiMatchProtocol = (() => {
+  const battleChakra = typeof module === 'object' && module.exports
+    ? require('../scripts/battle-chakra') : globalThis.BattleChakra;
+  const resolution = typeof module === 'object' && module.exports
+    ? require('../scripts/battle-resolution') : globalThis.BattleResolution;
+  function random(seed) {
+    return () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+  }
+
+  function targetFor(game, target) {
+    if (typeof target === 'string') return target;
+    if (!Number.isInteger(target?.side) || !Number.isInteger(target?.slot)) return undefined;
+    return game.teams[target.side]?.[target.slot];
+  }
+
+  function reserveTurn(game, actions, exchanges = []) {
+    const engine = globalThis.ShinobiCombat;
+    if (game.winner !== null || !Array.isArray(actions) || actions.length > 3 ||
+        !Array.isArray(exchanges) || exchanges.length > 100) return null;
+    const side = engine.active(game);
+    let pool = { ...game.chakra[side] };
+    for (const exchange of exchanges) {
+      if (!engine.chakraTypes.includes(exchange?.from) || !engine.chakraTypes.includes(exchange?.to) ||
+          exchange.from === exchange.to || pool[exchange.from] < 2) return null;
+      pool = battleChakra.projectChakraExchange({
+        pool, types: engine.chakraTypes, to: exchange.to, cost: 2, assignments: { [exchange.from]: 2 },
+      });
+    }
+    const reservations = new Map();
+    let randomCost = 0;
+    for (const action of actions) {
+      if (!Number.isInteger(action?.slot) || !Number.isInteger(action?.skill) ||
+          action.skill < 0 || action.skill > 3 || reservations.has(action.slot)) return null;
+      const unit = game.teams[side][action.slot];
+      if (!unit || !engine.options(game, unit, action.skill, { ignoreCost: true })
+        .includes(targetFor(game, action.target))) return null;
+      const reservedSpecific = {};
+      let requiredRandom = 0;
+      for (const type of engine.skillCosts(game, unit, action.skill)) {
+        if (type === 'random') requiredRandom++;
+        else if (!engine.chakraTypes.includes(type)) return null;
+        else reservedSpecific[type] = (reservedSpecific[type] ?? 0) + 1;
+      }
+      randomCost += requiredRandom;
+      try {
+        battleChakra.reserveSkillChakra(pool, engine.chakraTypes, reservedSpecific, randomCost);
+      } catch {
+        return null;
+      }
+      reservations.set(action.slot, { reservedSpecific, requiredRandom });
+    }
+    return { pool, randomCost, reservations };
+  }
+
+  function plan(game, actions, exchanges) {
+    const reserved = reserveTurn(game, actions, exchanges);
+    return reserved && { pool: reserved.pool, randomCost: reserved.randomCost };
+  }
+
+  function apply(game, action) {
+    const engine = globalThis.ShinobiCombat;
+    return resolution.resolveBattleTurn({
+      prepare() {
+        if (action?.type !== 'turn') return null;
+        const planned = reserveTurn(game, action.moves, action.exchanges);
+        if (!planned) return null;
+        const assigned = battleChakra.projectRandomChakra(planned.pool, engine.chakraTypes, planned.randomCost, action.random);
+        if (!assigned || assigned.remaining !== 0) return null;
+        const side = engine.active(game);
+        game.chakra[side] = assigned.pool;
+        return { side, reservations: planned.reservations };
+      },
+      resolveSkills({ side, reservations }) {
+        const refundableRandom = { ...action.random };
+        const queued = action.moves.map(move => ({ ...move, actorSlot: move.slot }));
+        for (const { action: move, actorSlot } of resolution.queuedSkills(queued, () => game.winner === null)) {
+          const unit = game.teams[side][actorSlot];
+          const target = targetFor(game, move.target);
+          if (!engine.cast(game, unit, move.skill, target, { prepaid: true })) {
+            battleChakra.refundReservedChakra(game.chakra[side], reservations.get(actorSlot), refundableRandom);
+            game.log.push(`${unit.fighter.name}'s queued skill could no longer be used.`);
+          }
+        }
+      },
+      turnEnd: engine.turnEnd(game),
+    });
+  }
+
+  function rebuild(match) {
+    const game = globalThis.ShinobiCombat.create(match.teams, random(match.seed));
+    for (const action of match.actions) {
+      if (!apply(game, action)) throw new Error('The match could not be synchronized.');
+    }
+    if (match.forfeit !== null) game.winner = 1 - match.forfeit;
+    return game;
+  }
+
+  return { apply, rebuild, random, plan, targetFor };
+})();

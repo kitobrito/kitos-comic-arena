@@ -141,6 +141,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     </section>
 
     <div class="end-turn-modal-backdrop" aria-hidden="true"></div>
+    <!-- shared-battle-confirm:start -->
     <div class="ChakraChooseEndTurn" role="dialog" aria-modal="true" aria-label="Confirm turn" style="background-image: url('assets/images/searchingscroll.png');">
         <p class="chakrachoose">CHOOSE <span class="chakrachoosered">0</span> RANDOM ENERGY (S)</p>
         <div class="chakra-container">
@@ -215,6 +216,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <button type="button" class="cancel-buttonendturn">CANCEL</button>
     </div>
 
+    <!-- shared-battle-confirm:end -->
+    <!-- shared-battle-exchange:start -->
     <div class="exchange_chakra">
         <p class="exchange_chakra_title">CHOOSE YOUR NEW ENERGY</p>
         <div class="exchange_chakra_choices">
@@ -296,6 +299,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <button type="button" class="cancel-buttonexchange">CANCEL</button>
     </div>
 
+    <!-- shared-battle-exchange:end -->
     <div class="surrender-confirm">
         <div class="surrender-confirm-window">
             <div class="surrender-confirm-scroll"></div>
@@ -331,7 +335,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <img class="lance-champion-side-render lance-champion-side-render-left" src="assets/images/PokemonArena/BIB/lancepokemonchampion.webp" alt="Lance, the Pokemon Champion" hidden>
     <img class="lance-champion-side-render lance-champion-side-render-right" src="assets/images/PokemonArena/BIB/lancepokemonchampion.webp" alt="Lance, the Pokemon Champion" hidden>
 
-    <div class="game-hud">
+    <!-- shared-battle-hud:start -->
+    <div class="game-hud" data-battle-hud>
         <div class="player-left">
             <div class="player-info">
                 <div class="player-name red">JAWSOFKIRJ</div>
@@ -340,13 +345,13 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             <img src="/assets/images/external-mirror/i.postimg.cc/971bcdc8d3154d6d16a9.png" alt="Player Avatar" class="player-avatar-left">
         </div>
 
-        <div class="ready-section">
-            <div class="ready-text">PRESS WHEN READY</div>
-            <div class="timer-track">
-                <div class="timer-bar"></div>
-                <div class="timer-countdown">60</div>
+        <div class="ready-section" data-battle-turn-controls>
+            <div class="ready-text" data-battle-ready>PRESS WHEN READY</div>
+            <div class="timer-track" data-battle-clock>
+                <div class="timer-bar" data-battle-clock-bar></div>
+                <div class="timer-countdown" data-battle-clock-seconds>60</div>
             </div>
-            <div class="chakra-display">
+            <div class="chakra-display" data-battle-chakra>
                 <span class="chakra-item" data-chakra="taijutsu">
                     <span class="chakra-box green"></span>
                     <span class="chakra-count">x 1</span>
@@ -368,7 +373,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
                     <span class="chakra-count">x 0</span>
                 </span>
             </div>
-            <div class="exchange-label">EXCHANGE ENERGY</div>
+            <div class="exchange-label" data-battle-exchange>EXCHANGE ENERGY</div>
         </div>
 
         <div class="player-right">
@@ -382,14 +387,16 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
     </div>
 
-    <div class="player-characters">
+    <!-- shared-battle-hud:end -->
+    <!-- shared-battle-teams:start -->
+    <div class="player-characters" data-battle-team>
 
-        <div class="character-card">
+        <div class="character-card" data-battle-fighter>
             <div class="skilltooltips">
                 <img src="assets/images/found.png" alt="Skill" class="skilltooltipimage">
             </div>
             <img src="assets/images/hats/academy.png" alt="rankhat" class="rank-hat">
-            <img src="/assets/images/external-mirror/i.imgur.com/d5d41eda2acbb46d6825.png" alt="Character" class="character-face">
+            <img src="/assets/images/external-mirror/i.imgur.com/d5d41eda2acbb46d6825.png" alt="Character" class="character-face" data-battle-portrait>
             <div class="health-bar-container">
                 <div class="health-bar">
                     <span class="health-text">100/100</span>
@@ -408,12 +415,12 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         </div>
         
 
-        <div class="character-card">
+        <div class="character-card" data-battle-fighter>
                         <div class="skilltooltips">
                             <img src="assets/images/found.png" alt="Skill" class="skilltooltipimage">
                         </div>
             <img src="assets/images/hats/academy.png" alt="rankhat" class="rank-hat">
-            <img src="/assets/images/external-mirror/i.imgur.com/d5d41eda2acbb46d6825.png" alt="Character" class="character-face">
+            <img src="/assets/images/external-mirror/i.imgur.com/d5d41eda2acbb46d6825.png" alt="Character" class="character-face" data-battle-portrait>
             <div class="health-bar-container">
                 <div class="health-bar">
                     <span class="health-text">100/100</span>
@@ -432,12 +439,12 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         </div>
         
 
-        <div class="character-card">
+        <div class="character-card" data-battle-fighter>
                         <div class="skilltooltips">
                             <img src="assets/images/found.png" alt="Skill" class="skilltooltipimage">
                         </div>
             <img src="assets/images/hats/hokage.png" alt="rankhat" class="rank-hat">
-            <img src="/assets/images/external-mirror/i.imgur.com/d5d41eda2acbb46d6825.png" alt="Character" class="character-face">
+            <img src="/assets/images/external-mirror/i.imgur.com/d5d41eda2acbb46d6825.png" alt="Character" class="character-face" data-battle-portrait>
             <div class="health-bar-container">
                 <div class="health-bar">
                     <span class="health-text">100/100</span>
@@ -458,14 +465,14 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
     </div>
 
-    <div class="enemy-characters">
+    <div class="enemy-characters" data-battle-team>
 
-        <div class="character-card">
+        <div class="character-card" data-battle-fighter>
                                     <div class="skilltooltips">
                             <img src="assets/images/found.png" alt="Skill" class="skilltooltipimage">
                         </div>
                         <img src="assets/images/hats/hokage.png" alt="rankhat" class="rank-hat">
-            <img src="/assets/images/external-mirror/i.imgur.com/d5d41eda2acbb46d6825.png" alt="Character" class="character-face">
+            <img src="/assets/images/external-mirror/i.imgur.com/d5d41eda2acbb46d6825.png" alt="Character" class="character-face" data-battle-portrait>
             <div class="health-bar-container">
                 <div class="health-bar">
                     <span class="health-text">100/100</span>
@@ -474,12 +481,12 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         </div>
         
 
-        <div class="character-card">
+        <div class="character-card" data-battle-fighter>
                                     <div class="skilltooltips">
                             <img src="assets/images/found.png" alt="Skill" class="skilltooltipimage">
                         </div>
                         <img src="assets/images/hats/academy.png" alt="rankhat" class="rank-hat">
-            <img src="/assets/images/external-mirror/i.imgur.com/d5d41eda2acbb46d6825.png" alt="Character" class="character-face">
+            <img src="/assets/images/external-mirror/i.imgur.com/d5d41eda2acbb46d6825.png" alt="Character" class="character-face" data-battle-portrait>
             <div class="health-bar-container">
                 <div class="health-bar">
                     <span class="health-text">100/100</span>
@@ -489,12 +496,12 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         </div>
         
 
-        <div class="character-card">
+        <div class="character-card" data-battle-fighter>
                                     <div class="skilltooltips">
                             <img src="assets/images/found.png" alt="Skill" class="skilltooltipimage">
                         </div>
                         <img src="assets/images/hats/academy.png" alt="rankhat" class="rank-hat">
-            <img src="/assets/images/external-mirror/i.imgur.com/d5d41eda2acbb46d6825.png" alt="Character" class="character-face">
+            <img src="/assets/images/external-mirror/i.imgur.com/d5d41eda2acbb46d6825.png" alt="Character" class="character-face" data-battle-portrait>
             <div class="health-bar-container">
                 <div class="health-bar">
                     <span class="health-text">100/100</span>
@@ -505,6 +512,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
     </div>
 
+    <!-- shared-battle-teams:end -->
+    <!-- shared-battle-skill:start -->
     <div class="skillinformation">
         <img src="/assets/images/external-mirror/i.imgur.com/96df68fe4b4d741d7033.png" alt="skillviewimage" class="skillviewimage">
         <div class="skill-browser-icons" aria-label="Character skills"></div>
@@ -516,6 +525,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <p class="ingameskilldescription">Naruto hits one enemy with a ball of chakra, dealing 45 damage to them and stunning their skills for 1 turn. Requires 'Shadow Clones'.</p>
     </div>
 
+    <!-- shared-battle-skill:end -->
     <div class="class-choice-popup" aria-hidden="true">
         <div class="class-choice-popup-panel">
             <p class="class-choice-popup-title">Choose Class</p>
@@ -538,9 +548,14 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 </div>
 <script src="characters.js?v=pokemon-target-fixes-v1&gen2-balance-v2&mewtwo-combos-v1&aegislash-special-classes-v1&ditto-community-v1&chikorita-affliction-cycle-v1&scraggy-community-v1&scraggy-balance-v2&dragapult-community-v2&nincada-community-v1&primeape-release-v1&jigglypuff-nincada-balance-v3&johto-evo-energy-v1&articuno-blizzard-snowstorm-v1&moltres-wildfire-firespin-v1&zapdos-flight-wildfire-grass-bug-v1&drowzee-hypno-rework-v1&koffing-polluted-air-v2&zubat-crobat-v1&metronome-flamewheel-fix-v1&lance-team-preset-v1&revert-cache-bust-force-v1&lance-water-pulse-v1&darkrai-slot-order-v1&pinsir-guillotine-buff-v1&darkrai-dark-portal-rework-v1&drowzee-nightmare-target-fix-v1&gyarados-outrage-free-cost-v1&ekans-arbok-skill-rename-v1&krabby-kingler-skill-rename-v1&deadpool-release-v1&blaziken-release-v1&deadpool-balance-v1&blaze-kick-visible-v1&abra-teleport-solo-v1&aerodactyl-rework-v1"></script>
 <script src="pokemon-wave-2-live.js?v=pokemon-balance-v3&aegislash-special-classes-v1&ditto-community-v1&jigglypuff-perish-v3"></script>
+    <script src="scripts/battle-board.js"></script>
+    <script src="scripts/battle-resolution.js"></script>
+    <script src="scripts/battle-clock.js"></script>
+    <script src="scripts/battle-chakra.js"></script>
+    <script src="scripts/battle-recovery.js"></script>
     <script src="scripts/battle-fx.js?v=battle-fx-v5"></script>
     <script src="scripts/energy-fx.js?v=energy-fx-v1"></script>
-    <script src="scripts/script.js?v=comic-rank-hats-v1&battle-widescreen-v1&pokemon-battle-polish-v2&gen2-missions-v2&pokemon-type-classes-v1&pokemon-ui-polish-v1&pokemon-ui-polish-v2&ui-stability-v1&ui-stability-v2&ios-audio-controls-v1&ditto-copy-ui-v1&scraggy-miss-v1&scraggy-evolution-ui-v1&battle-options-death-toggle-v1&community-animation-pass-v1&pokemon-trainer-capture-audio-v4&pokemon-evolution-cinematic-v2&mobile-battle-options-v2&cooldown-alignment-v1&matchmaking-spinner-restart-v1&chakra-queue-stability-v3&chakra-sync-batch-v1&match-sync-watchdog-v2&leech-seed-first-tick-v2&battle-intro-music-sync-v1&chakra-exchange-2-for-1-v1&nincada-community-v1&primeape-release-v1&energy-commit-guard-v1&jigglypuff-nincada-balance-v2&nincada-form-skills-v2&match-db-recovery-v1&target-damage-preview-v1&target-damage-flash-v1&damage-preview-blink-uncertain-v1&buff-debuff-burst-v1&skill-ready-glow-weather-burst-v1&weather-music-v1&weather-vfx-sheet-v1&polluted-air-v2&unlock-confirm-reset-v1&weather-scope-fix-v1&hp-ratio-fix-v1&sound-controller-layout-v3&polluted-air-fog-vfx-v1&arena-ladder-scope-fix-v1&pinsir-guillotine-cinematic-v1&pokemon-roster-dex-v2&mega-pinsir-copy-fix-v1&pinsir-struggle-bug-visible-v1&lance-champion-release-v1&lance-team-preset-v1&lance-preview-render-v3&store-character-bundles-v1&revert-cache-bust-force-v1&lance-side-render-v1&pokemon-arena-links-v1&trainer-red-champion-theme-v1&comic-selection-renders-v1&deadpool-release-v1&blaziken-release-v1&eevee-stays-v1&battle-fx-v1&no-zoom-v1&iphone-no-zoom-v1&aerodactyl-rework-v1&iphone-team-dbltap-v1&pokemon-rank-hats-v1&arcanine-hat-v2&news-images-v1"></script>
+    <script src="scripts/script.js?v=comic-rank-hats-v1&battle-widescreen-v1&pokemon-battle-polish-v2&gen2-missions-v2&pokemon-type-classes-v1&pokemon-ui-polish-v1&pokemon-ui-polish-v2&ui-stability-v1&ui-stability-v2&ios-audio-controls-v1&ditto-copy-ui-v1&scraggy-miss-v1&scraggy-evolution-ui-v1&battle-options-death-toggle-v1&community-animation-pass-v1&pokemon-trainer-capture-audio-v4&pokemon-evolution-cinematic-v2&mobile-battle-options-v2&cooldown-alignment-v1&matchmaking-spinner-restart-v1&chakra-queue-stability-v3&chakra-sync-batch-v1&match-sync-watchdog-v2&leech-seed-first-tick-v2&battle-intro-music-sync-v1&chakra-exchange-2-for-1-v1&nincada-community-v1&primeape-release-v1&energy-commit-guard-v1&jigglypuff-nincada-balance-v2&nincada-form-skills-v2&match-db-recovery-v1&target-damage-preview-v1&target-damage-flash-v1&damage-preview-blink-uncertain-v1&buff-debuff-burst-v1&skill-ready-glow-weather-burst-v1&weather-music-v1&weather-vfx-sheet-v1&polluted-air-v2&unlock-confirm-reset-v1&weather-scope-fix-v1&hp-ratio-fix-v1&sound-controller-layout-v3&polluted-air-fog-vfx-v1&arena-ladder-scope-fix-v1&pinsir-guillotine-cinematic-v1&pokemon-roster-dex-v2&mega-pinsir-copy-fix-v1&pinsir-struggle-bug-visible-v1&lance-champion-release-v1&lance-team-preset-v1&lance-preview-render-v3&store-character-bundles-v1&revert-cache-bust-force-v1&lance-side-render-v1&pokemon-arena-links-v1&trainer-red-champion-theme-v1&comic-selection-renders-v1&deadpool-release-v1&blaziken-release-v1&eevee-stays-v1&battle-fx-v1&no-zoom-v1&iphone-no-zoom-v1&aerodactyl-rework-v1&iphone-team-dbltap-v1&pokemon-rank-hats-v1&arcanine-hat-v2&news-images-v1&shared-battle-board-v2&shared-chakra-confirm-v1&shared-fighter-cards-v1&shared-skill-replacement-v1"></script>
     <script>
         (function () {
             // Experimental battlefield toggle (Settings > Options) and its presentation script.
@@ -571,7 +586,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     </script>
   <link rel="stylesheet" href="styles/ui-layout-settings.css?v=ui-layout-v2">
   <link rel="stylesheet" href="styles/ingame-scroll.css?v=ingame-scroll-v2">
-  <script src="./scripts/ingame-scroll.js?v=ingame-scroll-v1" defer></script>
+  <script src="./scripts/battle-scroll-panel.js" defer></script>
+  <script src="./scripts/ingame-scroll.js?v=shared-panel-v1" defer></script>
   <script src="./scripts/ui-layout-settings.js?v=ui-layout-v2" defer></script>
   <script src="./scripts/arena-navigation.js?v=hide-switch-ingame-v1&pokemon-home-link-v1&pokemon-page-bg-v1&pokemon-page-switch-fix-v1&comic-root-default-v1" defer></script>
 </body>

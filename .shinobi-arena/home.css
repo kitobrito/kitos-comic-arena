@@ -1,0 +1,37 @@
+@font-face {
+  font-family: Franklin;
+  src: url('art/franklin-bold.ttf');
+}
+
+:root {
+  --cheddar-orange: #ff941f;
+  --honey-bee-yellow: #ffc928;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: #15101d; color: #fff9ed; font: 1rem/1.5 system-ui, sans-serif; }
+.village {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  max-width: 1120px;
+  margin: auto;
+  padding: clamp(18px, 5vw, 58px);
+  background: linear-gradient(90deg, #1c1322 4%, #241725a8 42%, transparent 85%),
+    linear-gradient(0deg, #1c1322 0%, transparent 55%),
+    url('art/shinobi-selection-bg.png') center / cover;
+}
+.back { align-self: start; color: #fff9ed; }
+section { max-width: 530px; margin: auto 0; padding: 40px 0; }
+h1 { margin: 0; font: clamp(3.25rem, 9vw, 6.5rem)/1 Franklin, Impact, sans-serif; color: var(--cheddar-orange); }
+p { max-width: 37ch; }
+nav { display: flex; flex-wrap: wrap; gap: .65rem; margin-top: 1.4rem; }
+nav a { background: #2a2034; color: #fff9ed; text-decoration: none; border: 1px solid var(--cheddar-orange); padding: .55rem .9rem; border-radius: .25rem; font-weight: bold; }
+nav a.play { background: var(--honey-bee-yellow); color: #261620; }
+a:hover { text-decoration: underline; }
+a:focus-visible { outline: 3px solid var(--honey-bee-yellow); outline-offset: 4px; }
+
+.launch-post { max-width: 690px; margin: 1.5rem 0 0; padding: clamp(16px, 4vw, 38px); background: #1c1322f2; }
+.launch-post h1 { font-size: clamp(2.1rem, 6vw, 3.2rem); }
+.launch-post h2 { color: var(--honey-bee-yellow); }
+.launch-post p { max-width: 65ch; }

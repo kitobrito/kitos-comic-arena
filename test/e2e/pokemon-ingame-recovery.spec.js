@@ -942,6 +942,26 @@ test('periodic status icons show live damage tooltips in fullscreen', async ({ p
     await expect(tooltip).toContainText('This character takes 15 affliction damage each turn.');
 });
 
+for (const [arena, matchId, turnCounter] of [
+    ['pokemon', 'match-e2e-1', 'turnEnds'],
+    ['comic', 'match-e2e-comic-1', 'comicTurnEnds'],
+]) {
+    test(`mobile Naruto Arena layout confirms a zero-random ${arena} turn and fills the full health bar`, async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto(`${harness.baseUrl}/ingame.html?matchId=${matchId}&arena=${arena}&layout=naruto-arena`);
+        await waitForBattleIntroToFinish(page);
+        await expect(page.locator('html')).toHaveClass(/battle-scroll/);
+        const health = page.locator('.player-characters .health-bar-container').first();
+        await expect.poll(() => health.evaluate(container =>
+            container.querySelector('.health-bar').offsetWidth / container.clientWidth)).toBe(1);
+        await page.locator('.ready-section').click();
+        await expect(page.locator('.ChakraChooseEndTurn .chakrachoosered')).toHaveText('0');
+        await page.locator('.ok-buttonendturn').click();
+        await expect.poll(() => harness.state[turnCounter]).toBe(1);
+        await expect(page.locator('.ready-text')).toHaveText("OPPONENT'S TURN...");
+    });
+}
+
 test('pokemon ingame stays in pokemon arena after turn confirm and refresh', async ({ page }) => {
     await page.goto(`${harness.baseUrl}/ingame.html?matchId=match-e2e-1&arena=pokemon`);
 

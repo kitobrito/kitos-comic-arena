@@ -140,8 +140,27 @@ html.battle-scroll .bs-paper { position: absolute; left: 32px; top: 10px; width:
   background: var(--bs-paper); box-shadow: inset 0 2px 0 var(--bs-frame-dark), inset 0 -2px 0 var(--bs-frame-dark), 0 -2px 0 var(--bs-ink), 0 2px 0 var(--bs-ink); }
 html.battle-scroll body:not(.bs-pokemon) .bs-paper { background-image: radial-gradient(#e2cf9f 1px, transparent 1.4px); background-size: 9px 9px; }
 html.battle-scroll .bs-tabs { position: absolute; right: 8px; top: -8px; display: flex; gap: 4px; z-index: 4; }
-html.battle-scroll .bs-tab { padding: 2px 10px; border: 2px solid var(--bs-ink); border-bottom: 0; border-radius: 6px 6px 0 0; background: #e8dcc0; color: var(--bs-text); font: 700 11px/14px 'BS Condensed', sans-serif; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
-html.battle-scroll .bs-tab.on { background: var(--bs-frame); color: #fff; }
+.bs-panel .bs-tab { padding: 2px 10px; border: 2px solid var(--bs-ink); border-bottom: 0; border-radius: 6px 6px 0 0; background: #e8dcc0; color: var(--bs-text); font: 700 11px/14px 'BS Condensed', sans-serif; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
+.bs-panel .bs-tab.on { background: var(--bs-frame); color: #fff; }
+
+.bs-panel-responsive {
+  --bs-ink: #211928; --bs-paper: #fbf1d6; --bs-frame: #b8262b; --bs-frame-dark: #731824; --bs-text: #301c18;
+  position: relative; min-width: 0; margin-top: 18px; padding: 9px 8px 9px 21px; color: var(--bs-text);
+}
+.bs-panel-responsive .bs-paper {
+  position: absolute; inset: 0 0 0 10px; border-block: 7px solid var(--bs-frame);
+  background: radial-gradient(#e2cf9f 1px, transparent 1.4px) 0 0 / 9px 9px, var(--bs-paper);
+  box-shadow: inset 0 2px 0 var(--bs-frame-dark), inset 0 -2px 0 var(--bs-frame-dark);
+}
+.bs-panel-responsive .bs-rod {
+  position: absolute; z-index: 1; inset: -2px auto -2px 0; width: 18px; border-radius: 6px;
+  border: 2px solid var(--bs-ink);
+  background: linear-gradient(90deg, #0005, transparent 30%, #fff4 50%, transparent 70%, #0005), var(--bs-frame);
+}
+.bs-panel-responsive .bs-tabs { position: absolute; right: 5px; bottom: 100%; display: flex; gap: 4px; }
+.bs-panel-responsive > section { position: relative; min-height: 94px; }
+.bs-panel-responsive[data-show="opp"] > #move-panel,
+.bs-panel-responsive[data-show="skill"] > #battle-opponent { display: none; }
 /* The opponent: avatar 97 px at (352, 593), lines from x 462 every 16.7 px, their team (71 px) from x 716. */
 html.battle-scroll .bs-opp { position: absolute; left: 32px; top: 23px; width: 640px; height: 115px; display: none; font: 700 16px/16.7px 'BS Condensed', 'Arial Narrow', sans-serif; color: var(--bs-text); text-transform: uppercase; }
 html.battle-scroll .bs-panel[data-show="opp"] .bs-opp { display: block; }
@@ -161,6 +180,8 @@ html.battle-scroll .bs-panel .ingameskilldescription { position: absolute !impor
 html.battle-scroll .bs-panel .energytext { position: absolute !important; right: 18px !important; left: auto !important; top: 9px !important; }
 html.battle-scroll .bs-panel :is(.classestext, .cooldowntext, .ingameclasses, .ingamecooldown) { position: absolute !important; top: auto !important; bottom: 6px !important; }
 
+/* Keep the stage backdrop immediately below the scroll-layout turn dialog. */
+html.battle-scroll .end-turn-modal-backdrop { z-index: 119; }
 /* Overlays keep the whole stage. */
 html.battle-scroll :is(.ChakraChooseEndTurn, .exchange_chakra, .surrender-confirm) { left: 305px !important; top: 170px !important; z-index: 120 !important; }
 html.battle-scroll .battle-intro-overlay { z-index: 150 !important; }
