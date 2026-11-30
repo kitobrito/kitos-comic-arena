@@ -38,6 +38,21 @@ test('Shinobi queues, cancels, reconnects and pairs both players in quick, ranke
             }));
         }
         const pages = await Promise.all(contexts.map(context => context.newPage()));
+        const guest = await browser.newContext();
+        contexts.push(guest);
+        const login = await guest.newPage();
+        await login.goto(origin + '/shinobi/index.html?view=play');
+        await expect(login).toHaveURL(/selection-login\.html\?arena=shinobi&view=play/);
+        await expect(login.locator('.logintext')).toContainText('Sign in with your Arena account');
+        await login.route('**/api/login', route => route.fulfill({
+            json: { ok: true, user: { username: usernames[0] } },
+            headers: { 'Set-Cookie': `${process.env.SESSION_COOKIE_NAME || 'comic_session'}=${jwt.sign({ username: usernames[0] }, process.env.JWT_SECRET)}; Path=/; HttpOnly` },
+        }));
+        await login.getByLabel('Username:').fill(usernames[0]);
+        await login.getByLabel('Password:').fill('local-test-password');
+        await login.getByRole('button', { name: 'OK', exact: true }).click();
+        await expect(login).toHaveURL(/shinobi\/index\.html\?view=play/);
+        await expect(login.getByRole('button', { name: 'Unlock Characters', exact: true })).toBeVisible();
         const errors = [];
         for (const page of pages) page.on('pageerror', error => errors.push(error.message));
         const [first, second] = pages;

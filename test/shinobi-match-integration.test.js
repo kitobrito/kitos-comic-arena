@@ -39,7 +39,18 @@ test('Shinobi private match replays chakra assignments and transformations after
     ];
     const origin = `http://127.0.0.1:${server.address().port}`;
     const ingame = `${origin}/ingame.html?arena=shinobi`;
-    assert.equal((await fetch(ingame)).status, 401);
+    const guests = [
+        ['/shinobi/index.html?view=play', '/selection-login.html?arena=shinobi&view=play'],
+        ['/shinobi/index.html?view=missions', '/selection-login.html?arena=shinobi&view=missions'],
+        ['/ingame.html?arena=shinobi', '/selection-login.html?arena=shinobi&view=battle'],
+        ['/shinobi/index.html?view=https://example.org', '/selection-login.html?arena=shinobi&view=play'],
+    ];
+    for (const [url, location] of guests) {
+        const response = await fetch(origin + url, { redirect: 'manual' });
+        assert.equal(response.status, 302);
+        assert.equal(response.headers.get('location'), location);
+    }
+    assert.equal((await fetch(origin + '/shinobi/api/resume')).status, 401);
     const classic = await fetch(`${origin}/ingame.html`);
     assert.equal(classic.status, 200);
     assert.doesNotMatch(await classic.text(), /data-shinobi-battle-page/);

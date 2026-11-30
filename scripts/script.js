@@ -1114,6 +1114,17 @@ document.addEventListener('DOMContentLoaded', async () => {
                 },
             }));
             const selectionReturnArena = pageSearchParams.get('arena') || activeArenaMode || 'comic';
+            if (selectionReturnArena === 'shinobi') {
+                const view = pageSearchParams.get('view');
+                const destination = {
+                    battle: '/ingame.html?arena=shinobi',
+                    characters: '/shinobi/index.html?view=characters#fighters',
+                    missions: '/shinobi/index.html?view=missions',
+                };
+                window.location.href = Object.hasOwn(destination, view)
+                    ? destination[view] : '/shinobi/index.html?view=play#match-options';
+                return;
+            }
             const selectionReturnLayout = pageSearchParams.get('layout');
             const layoutQuery = ['classic', 'experimental'].includes(selectionReturnLayout)
                 ? `&layout=${encodeURIComponent(selectionReturnLayout)}`
@@ -1128,6 +1139,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     };
 
     if (loginForm && loginButton) {
+        if (pageSearchParams.get('arena') === 'shinobi') {
+            document.title = 'Shinobi Arena sign-in';
+            const loginInstructions = loginForm.closest('.login')?.querySelector('.logintext');
+            if (loginInstructions) loginInstructions.textContent =
+                'Sign in with your Arena account to play Shinobi Arena.';
+            const registerLink = loginForm.querySelector('.register-button');
+            if (registerLink) {
+                const query = new URLSearchParams({ arena: 'shinobi', view: pageSearchParams.get('view') || 'play' });
+                registerLink.href = `register.html?${query}`;
+            }
+        }
         loginButton.addEventListener('click', submitLogin);
         loginForm.addEventListener('submit', submitLogin);
     }

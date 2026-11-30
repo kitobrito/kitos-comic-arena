@@ -24,7 +24,7 @@ const categoryRanks = {
 
 const { durationMs } = require('./scripts/battle-clock');
 
-module.exports = function shinobiRouter(directory, requireSession, getUsers, bots = null, turnDurationMs = durationMs, getMatches = () => null) {
+module.exports = function shinobiRouter(directory, requireSession, getUsers, bots = null, turnDurationMs = durationMs, getMatches = () => null, requirePageSession = requireSession) {
     for (const module of ['roster-data.js', 'skill-range.js', 'mission-data.js', 'madara-content.js', 'guy-content.js', 'darui-content.js', 'kage-content.js', 'torune-content.js',
         'combat-kits.js', 'combat.js', 'match-protocol.js']) {
         require(path.join(directory, module));
@@ -505,7 +505,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
     for (const file of ['home.html', 'home.css', 'news.html']) {
         router.get('/' + file, (_req, res) => res.sendFile(file, { root: directory }));
     }
-    router.get('/index.html', requireSession, async (_req, res) => {
+    router.get('/index.html', requirePageSession, async (_req, res) => {
         res.set('Cache-Control', 'private, no-store').type('html').send(await buildShinobiBattlePage(directory));
     });
     for (const file of files) router.get('/' + file, requireSession, (_req, res) => res.sendFile(file, { root: directory }));

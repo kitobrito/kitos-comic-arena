@@ -10560,10 +10560,10 @@ const validateBackgroundUrl = async (url) => {
     return true;
 };
 
-const requireSession = async (req, res, next) => {
+const requireSession = async (req, res, next, unauthorized = () => res.status(401).json({ error: 'Unauthorized.' })) => {
     const token = req.cookies?.[SESSION_COOKIE_NAME];
     if (!token) {
-        return res.status(401).json({ error: 'Unauthorized.' });
+        return unauthorized();
     }
 
     let decoded;
@@ -10571,13 +10571,13 @@ const requireSession = async (req, res, next) => {
         decoded = jwt.verify(token, JWT_SECRET);
     } catch (error) {
         console.warn('Session token verification failed:', error?.message || String(error));
-        return res.status(401).json({ error: 'Unauthorized.' });
+        return unauthorized();
     }
 
     try {
         const user = await usersCollection.findOne({ username: decoded.username });
         if (!user) {
-            return res.status(401).json({ error: 'Unauthorized.' });
+            return unauthorized();
         }
 
         req.authUser = {
@@ -10599,14 +10599,19 @@ const shinobiDirectory = path.resolve(process.env.SHINOBI_ARENA_DIRECTORY || pat
 const shinobiEnabled = fs.existsSync(path.join(shinobiDirectory, 'index.html'));
 if (shinobiEnabled) {
     const createShinobiRouter = require('./shinobi-router.cjs');
-    require('./shinobi-battle-page.cjs').mountShinobiBattlePage(app, shinobiDirectory, requireSession);
+    const requireShinobiPageSession = (req, res, next) => requireSession(req, res, next, () => {
+        const view = ['/ingame', '/ingame.html'].includes(req.path) ? 'battle'
+            : ['characters', 'missions'].includes(req.query.view) ? req.query.view : 'play';
+        return res.set('Cache-Control', 'no-store').redirect(`/selection-login.html?arena=shinobi&view=${view}`);
+    });
+    require('./shinobi-battle-page.cjs').mountShinobiBattlePage(app, shinobiDirectory, requireShinobiPageSession);
     app.use('/shinobi', createShinobiRouter(shinobiDirectory, requireSession, () => usersCollection,
         BATTLE_BOTS_ENABLED ? {
             queueDelay: BATTLE_BOT_QUEUE_TIMEOUT_MS,
             minTurnDelay: BATTLE_BOT_ACTION_DELAY_MIN_MS,
             maxTurnDelay: BATTLE_BOT_ACTION_DELAY_MAX_MS,
             name: id => getFakeBattlePlayerAccount(id, DEFAULT_ARENA_MODE).username,
-        } : null, undefined, () => shinobiMatchesCollection));
+        } : null, undefined, () => shinobiMatchesCollection, requireShinobiPageSession));
 }
 
 const parseCookieHeader = (cookieHeader = '') => {
