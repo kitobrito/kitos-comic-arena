@@ -189,14 +189,19 @@ test('Shinobi queues, cancels, reconnects and pairs both players in quick, ranke
         const shop = first.getByRole('dialog', { name: 'Unlock Characters' });
         await shop.getByRole('searchbox', { name: 'Find a character' }).fill('Hyuuga Hanabi');
         await expect(shop.getByText('Required rank: Academy Student')).toBeVisible();
-        await shop.getByRole('button', { name: 'Buy Hyuuga Hanabi for 100 points' }).click();
-        await expect(shop.getByText('912 points · Genin')).toBeVisible();
-        await expect(shop.getByRole('status')).toHaveText('Hyuuga Hanabi unlocked.');
+        await expect(shop.getByRole('button', { name: 'Buy Hyuuga Hanabi for 100 points' })).toBeEnabled();
         await shop.getByRole('button', { name: 'Close', exact: true }).click();
         await first.locator('#browse-missions').click();
         const missions = first.getByRole('dialog', { name: 'Missions' });
         await missions.getByRole('searchbox', { name: 'Search missions or fighters' }).fill('Hyuuga Hanabi');
         await expect(missions.getByText('Required rank: Academy Student')).toBeVisible();
+        await expect(missions.locator('.mission-price')).toHaveText('100 points');
+        await expect(missions.locator('#mission-points')).toHaveText('1,012 points available');
+        await missions.locator('#mission-list summary').click();
+        await missions.getByRole('button', { name: 'Buy Hyuuga Hanabi for 100 points' }).click();
+        await expect(missions.locator('#mission-purchase-status')).toHaveText('Hyuuga Hanabi unlocked.');
+        await expect(missions.locator('#mission-points')).toHaveText('912 points available');
+        await expect(missions.getByRole('button', { name: 'Buy Hyuuga Hanabi for 100 points' })).toHaveCount(0);
         await missions.getByRole('button', { name: 'Close', exact: true }).click();
         await first.getByRole('button', { name: 'Filter', exact: true }).click();
         await first.locator('#search').fill('Hyuuga Hanabi');
@@ -208,6 +213,16 @@ test('Shinobi queues, cancels, reconnects and pairs both players in quick, ranke
         await first.getByRole('button', { name: 'Reset rank' }).click();
         await expect(first.locator('#character-points')).toHaveText('912 points · Academy Student · 0 W / 0 L');
         await expect(first.locator('#add-fighter')).toHaveText('Add to squad');
+        await first.getByRole('button', { name: 'Remove Uzumaki Naruto' }).press('Enter');
+        const hanabi = first.locator('#fighters').getByRole('button', { name: 'Hyuuga Hanabi', exact: true });
+        await expect(hanabi).toHaveAttribute('draggable', 'true');
+        const savedDrag = first.waitForRequest(request => request.method() === 'PUT' &&
+            request.url().endsWith('/shinobi/api/profile') &&
+            request.postDataJSON().value.includes('/chars/hyuuga-hanabi'));
+        await hanabi.dragTo(first.locator('#team .squad-slot').last());
+        await savedDrag;
+        await expect(first.getByRole('button', { name: 'Remove Hyuuga Hanabi' })).toBeVisible();
+        await expect(hanabi).toHaveAttribute('draggable', 'false');
         expect(errors).toEqual([]);
     } finally {
         await Promise.all(contexts.map(context => context.close()));
