@@ -76,7 +76,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
     function ownsCharacter(user, id) {
         const offer = offers.get(id);
         const arena = user?.shinobiArena;
-        return !offer || hasAdminUnlock(user) || arena?.purchasedCharacters?.includes(id) ||
+        return !offer || arena?.purchasedCharacters?.includes(id) ||
             offer.missions.some(mission => arena?.missions?.completed?.includes(mission));
     }
 
@@ -372,7 +372,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
             return res.status(400).json({ error: 'Invalid game mode or room code.' });
         }
         const user = await getUsers().findOne({ username });
-        if (!team.every(id => ownsCharacter(user, id))) {
+        if (!hasAdminUnlock(user) && !team.every(id => ownsCharacter(user, id))) {
             return res.status(403).json({ error: 'Unlock every character in your squad before joining.' });
         }
         const other = [...accounts.entries()].find(([name, entry]) =>
