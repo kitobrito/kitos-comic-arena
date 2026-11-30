@@ -46,6 +46,7 @@ test('a delayed Shinobi cast survives both players reconnecting through ingame.h
             await page.locator('#battle').waitFor({ state: 'visible' });
             assert.equal(new URL(page.url()).pathname, '/ingame.html');
         }));
+        await expect(desktop.locator('.efx-caption')).toContainText('+3 ENERGY');
         const openChat = page => page.locator('#shinobi-match-chat summary').click();
         async function sendChat(page, text) {
             await openChat(page);

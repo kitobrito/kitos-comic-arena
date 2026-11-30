@@ -20,8 +20,8 @@
 
     const visible = (el) => { const r = el?.getBoundingClientRect?.(); return r && r.width > 0 && r.height > 0 ? r : null; };
     const counterFor = (type) => {
-        for (const item of document.querySelectorAll(`.chakra-display .chakra-item[data-chakra="${type}"]`)) {
-            const box = item.querySelector('.chakra-box') || item;
+        for (const item of document.querySelectorAll(`.chakra-display .chakra-item[data-chakra="${type}"], [data-energy-counter="${type}"]`)) {
+            const box = item.querySelector('.chakra-box, .chakra-square') || item;
             if (visible(box)) return { item, box };
         }
         return null;
@@ -32,7 +32,7 @@
 
     /** Where the orbs appear: the middle of the battlefield. */
     function origin() {
-        const field = visible(document.querySelector('.scene-field'));
+        const field = visible(document.querySelector('.scene-field, #battle #sides'));
         if (field) return { x: field.left + field.width / 2, y: field.top + field.height * 0.44 };
         const a = visible(document.querySelector('.player-characters')), b = visible(document.querySelector('.enemy-characters'));
         if (a && b) return { x: (a.right + b.left) / 2, y: (Math.min(a.top, b.top) + Math.max(a.bottom, b.bottom)) / 2 };
@@ -41,9 +41,9 @@
     }
     /** Where a stolen orb goes: the enemy who took it, else the enemy team. */
     function thief(loss) {
-        const cards = document.querySelectorAll('.enemy-characters .character-card');
+        const cards = document.querySelectorAll('.enemy-characters .character-card, #battle .side.right-side [data-battle-fighter]');
         const card = Number.isInteger(loss.sourceSlot) ? cards[loss.sourceSlot] : null;
-        const r = visible(card?.querySelector('.character-face')) || visible(card) || visible(document.querySelector('.enemy-characters'));
+        const r = visible(card?.querySelector('.character-face, .battle-face')) || visible(card) || visible(document.querySelector('.enemy-characters'));
         return { point: r ? centre(r) : { x: innerWidth * 0.8, y: innerHeight * 0.3 }, card };
     }
     function colourOf(type) {
@@ -58,7 +58,7 @@
     ], { duration: 460, easing: 'ease-out' });
 
     // The match intro (VS screen) and the end-turn energy dialog cover the battlefield: wait them out.
-    const covered = () => Boolean(document.querySelector('.battle-intro-overlay.visible') || document.body.classList.contains('end-turn-modal-open'));
+    const covered = () => Boolean(document.querySelector('.battle-intro-overlay.visible') || document.body.classList.contains('end-turn-modal-open') || document.querySelector('#turn-confirmation[open], #exchange-dialog[open]'));
     function play(batch, waited = 0) {
         if (covered() && waited < 9000) { setTimeout(() => play(batch, waited + 250), 250); return; }
         const { gains, losses } = batch;
@@ -172,7 +172,7 @@
             flash.style.left = `${point.x}px`; flash.style.top = `${point.y}px`; flash.style.setProperty('--c', getComputedStyle(el).getPropertyValue('--c'));
             layer.append(flash);
             flash.animate([{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1.8)', opacity: 0 }], { duration: 480, easing: 'ease-out', fill: 'forwards' });
-            const art = card?.querySelector('.scene-actor-art') || card?.querySelector('.character-face');
+            const art = card?.querySelector('.scene-actor-art, .character-face, .battle-face .portrait');
             art?.animate?.([{ filter: 'brightness(1)' }, { filter: 'brightness(1.8) saturate(1.4)', offset: 0.3 }, { filter: 'brightness(1)' }], { duration: 420 });
             pulse(counterFor(orb.type)?.item, true);
             el.remove();

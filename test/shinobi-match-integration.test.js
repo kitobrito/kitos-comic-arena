@@ -351,3 +351,23 @@ test('A Shinobi skill whose target falls earlier in the queue refunds its reserv
     assert.equal(sasuke.cooldown[0], 0);
     assert.deepEqual(game.chakra[0], expected.pool);
 });
+
+test('Shinobi distinguishes gained, stolen, and destroyed chakra for the battle animation', () => {
+    const engine = globalThis.ShinobiCombat;
+    const team = names => names.map(name => '/chars/' + name);
+    const game = engine.create([
+        team(['aburame-shino', 'hyuuga-hinata', 'haruno-sakura']),
+        team(['uzumaki-naruto', 'uchiha-sasuke', 'inuzuka-kiba']),
+    ], () => 0);
+    assert.deepEqual(game.lastChakraGain, ['taijutsu', 'taijutsu', 'taijutsu']);
+    for (const pool of game.chakra) for (const type of engine.chakraTypes) pool[type] = 10;
+    const [shino, hinata] = game.teams[0];
+    const [naruto] = game.teams[1];
+    assert.ok(engine.cast(game, shino, 0, naruto));
+    assert.deepEqual(game.chakraLosses[0], { side: 1, type: 'taijutsu', kind: 'stolen', sourceSlot: 0 });
+    assert.ok(engine.cast(game, hinata, 2, hinata));
+    engine.end(game);
+    engine.end(game);
+    assert.ok(engine.cast(game, hinata, 0, naruto));
+    assert.deepEqual(game.chakraLosses[1], { side: 1, type: 'taijutsu', kind: 'destroyed', sourceSlot: 1 });
+});

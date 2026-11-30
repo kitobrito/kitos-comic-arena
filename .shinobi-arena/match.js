@@ -146,6 +146,7 @@
   const chakraGroups = Object.fromEntries(engine.chakraTypes.map(type => {
     const group = element('span', '', 'chakra-group');
     group.setAttribute('role', 'img');
+    group.dataset.energyCounter = type;
     group.append(element('span', '', `chakra-square ${type}`), element('span', '', 'chakra-count'));
     chakraDisplay.append(group);
     return [type, group];
@@ -239,6 +240,17 @@
   let onlineError = '';
   let trackedMissions = [];
   let shownBattle;
+  let lastEnergyTurn;
+  let seenChakraLosses;
+
+  function playTurnEnergy() {
+    const side = engine.active(game);
+    if (game.winner !== null || (online && online.side !== side) || lastEnergyTurn === game.turn) return;
+    const losses = game.chakraLosses.slice(seenChakraLosses[side]).filter(loss => loss.side === side);
+    seenChakraLosses[side] = game.chakraLosses.length;
+    lastEnergyTurn = game.turn;
+    window.EnergyFX?.play({ gains: game.lastChakraGain, losses });
+  }
   let clockSample;
   let clockTimer;
   let autoSubmittedRevision;
@@ -664,6 +676,8 @@
       banner.replaceChildren(...(photo ? [photo, label] : [label]));
     });
     shownBattle = null;
+    seenChakraLosses = game.teams.map(() => game.chakraLosses.length);
+    lastEnergyTurn = online && game.turn > 0 ? game.turn : null;
     inspectedSkill = null;
     inspectedOpponent = null;
     scrollPanel.select('opp');
@@ -672,6 +686,7 @@
     if (connectionStatus) connectionStatus.hidden = true;
     battle.hidden = false;
     render();
+    playTurnEnergy();
     readyButton.focus();
   }
   document.querySelector('#start-match').addEventListener('click', async () => {
@@ -703,7 +718,10 @@
     if (isNew) restoreDraft();
     onlineError = '';
     if (isNew) showMatch();
-    else render();
+    else {
+      render();
+      playTurnEnergy();
+    }
   }
   function showOnlineError(error) {
     onlineError = error.message;
@@ -736,6 +754,7 @@
       if (action.moves.length) playArenaSound('apply-skill');
       resetDraft();
       render();
+      playTurnEnergy();
     }
   }
   submitTurn.addEventListener('click', submitDraft);

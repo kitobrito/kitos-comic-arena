@@ -53,6 +53,6 @@ globalThis.shinobiMissions.push(...shinobiBorderMissions.map(([key, name, streak
   unlocks: [],
   objectives: [],
   borderReward: `art/borders/${key}.webp`,
-  streakGoal,
+  streakGoal: Math.min(streakGoal, 9),
   streakFighters: fighters.map(fighter => `/chars/${fighter}`),
 })));

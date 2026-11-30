@@ -796,6 +796,16 @@ test('selection URLs without a layout start in the new UI and can opt into class
     await expect(page.locator('.experimental-classic-link')).toBeVisible();
 });
 
+test('Shinobi launch button stays visible on both mobile character-select screens', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const arena of ['comic', 'pokemon']) {
+        await page.goto(`${harness.baseUrl}/selection.html?arena=${arena}&layout=naruto-arena`);
+        const link = page.getByRole('link', { name: 'Play Shinobi Arena', exact: true });
+        await expect(link).toBeInViewport();
+        await expect(link).toHaveAttribute('href', '/shinobi/');
+    }
+});
+
 test('mobile experimental battle keeps skills tappable through queue, chakra selection, and turn end', async ({ page }) => {
     const clefairyIndex = characters.findIndex((entry) => entry.id === 'clefairy');
     harness.state.payload.player.team[1] = 'clefairy';

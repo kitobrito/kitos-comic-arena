@@ -4,14 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Shinobi Arena</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=character-shop-v1">
+  <link rel="stylesheet" href="../styles/energy-fx.css?v=energy-fx-v1">
   <link rel="stylesheet" href="../styles/battle-fx.css">
   <link rel="stylesheet" href="../styles/ingame-scroll.css">
   <link rel="stylesheet" href="dashboard.css">
   <link rel="stylesheet" href="selection-stage.css">
   <script defer src="roster-data.js"></script>
   <script defer src="skill-range.js"></script>
-  <script defer src="mission-data.js"></script>
+  <script defer src="mission-data.js?v=border-streak-cap-v1"></script>
   <script defer src="mission-art.js"></script>
   <script defer src="madara-content.js"></script>
   <script defer src="darui-content.js"></script>
@@ -20,11 +21,11 @@
   <script defer src="guy-content.js?v=soft-kick"></script>
   <script defer src="account.js"></script>
   <script defer src="profile.js"></script>
-  <script defer src="missions.js"></script>
+  <script defer src="missions.js?v=mission-win-target-v1"></script>
   <script defer src="combat-kits.js"></script>
   <script defer src="../scripts/battle-resolution.js"></script>
-  <script defer src="combat.js"></script>
-  <script defer src="app.js"></script>
+  <script defer src="combat.js?v=chakra-fx-v1"></script>
+  <script defer src="app.js?v=character-shop-v1"></script>
   <script defer src="../scripts/battle-chakra.js"></script>
   <script defer src="../scripts/battle-board.js"></script>
   <script defer src="../scripts/battle-clock.js"></script>
@@ -33,7 +34,8 @@
   <script defer src="matchmaking.js"></script>
   <script defer src="../scripts/battle-fx.js" data-asset-root="../"></script>
   <script defer src="../scripts/battle-scroll-panel.js"></script>
-  <script defer src="match.js"></script>
+  <script defer src="../scripts/energy-fx.js?v=shinobi-v1"></script>
+  <script defer src="match.js?v=chakra-fx-v1"></script>
 </head>
 <body>
   <main id="selection">
@@ -57,6 +59,7 @@
       <p id="match-status">Two players · Same screen</p>
       <div class="rank-account">
         <p id="character-points" hidden></p>
+        <button type="button" id="unlock-characters" hidden>Unlock Characters</button>
         <button id="reset-rank" type="button" hidden>Reset rank</button>
       </div>
       <p id="profile-save-status" role="status"></p>
@@ -91,6 +94,14 @@
     </div>
     </div>
   </main>
+  <dialog id="character-shop" aria-labelledby="character-shop-title">
+    <div class="mission-heading"><h2 id="character-shop-title">Unlock Characters</h2><form method="dialog"><button>Close</button></form></div>
+    <p id="shop-points"></p>
+    <label for="shop-search">Find a character</label>
+    <input id="shop-search" type="search" autocomplete="off">
+    <p id="shop-status" role="status"></p>
+    <ul id="shop-list"></ul>
+  </dialog>
   <dialog id="mission-dialog" aria-labelledby="mission-title">
     <div class="mission-heading"><h2 id="mission-title">Missions</h2><form method="dialog"><button>Close</button></form></div>
     <p>Catalog objectives progress automatically. Track any custom missions you want to work on.</p>

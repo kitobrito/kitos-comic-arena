@@ -6,8 +6,9 @@ globalThis.ShinobiMissions = (() => {
   const key = 'shinobi-arena-mission-progress-v1';
   const difficulty = 4;
   const scale = count => Math.ceil(count / 10) * difficulty;
+  const winGoal = count => Math.max(1, scale(count) - 1);
   const scaledText = text => text.replace(/\bWin (\d+) (battles?|Ladder games?)\b/i,
-    (_, count, unit) => `Win ${scale(Number(count))} ${unit.replace(/s$/i, '')}s`)
+    (_, count, unit) => `Win ${winGoal(Number(count))} ${unit.replace(/s$/i, '')}s`)
     .replace(/\b(\d+) times?\.$/i, (_, count) => `${scale(Number(count))} times.`);
   const simplify = name => name.toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -17,7 +18,7 @@ globalThis.ShinobiMissions = (() => {
       const group = wins[3] === 'any Ninja of the Sound Genin (Dosu, Kin, Zaku)'
         ? ['Kinuta Dosu', 'Tsuchi Kin', 'Abumi Zaku'] : wins[3].split(' or ');
       const fighters = group.map(name => names.get(name.toLowerCase()));
-      if (fighters.every(Boolean)) return { type: wins[2] ? 'streak' : 'wins', goal: scale(Number(wins[1])), fighters };
+      if (fighters.every(Boolean)) return { type: wins[2] ? 'streak' : 'wins', goal: winGoal(Number(wins[1])), fighters };
     }
     const skill = /^Use (.+)'s "([^"]+)"(?: on an enemy affected by "([^"]+)")? (\d+) times\.$/i.exec(text);
     if (skill) {
@@ -42,8 +43,9 @@ globalThis.ShinobiMissions = (() => {
     const match = starters.find(fighter => fighter.name.toLowerCase().split(' ').some(name => words.includes(name)));
     const seed = [...mission.id].reduce((hash, character) => (Math.imul(hash, 31) + character.charCodeAt(0)) >>> 0, 0);
     const fighter = match ?? starters[seed % starters.length];
-    return { rule: { type: 'wins', goal: difficulty, fighters: [fighter.id] },
-      text: `Win ${difficulty} local battles with ${fighter.name}.` };
+    const goal = winGoal(10);
+    return { rule: { type: 'wins', goal, fighters: [fighter.id] },
+      text: `Win ${goal} local battles with ${fighter.name}.` };
   }
   const missions = globalThis.shinobiMissions.map(mission => {
     if (mission.borderReward) {
@@ -105,6 +107,17 @@ globalThis.ShinobiMissions = (() => {
     globalThis.ShinobiProfile?.account?.purchased?.includes(id) ||
     !unlocks.has(id) || required(id).some(mission => state.completed.includes(mission.id));
   const count = (mission, index) => state.progress[mission.id]?.[index] ?? 0;
+
+  const newlyCompleted = missions.filter(mission => mission.available &&
+    !state.completed.includes(mission.id) && mission.rules.some(rule => rule.type !== 'skill') &&
+    mission.rules.every((rule, index) => count(mission, index) >= rule.goal));
+  if (newlyCompleted.length) {
+    const completed = new Set(newlyCompleted.map(mission => mission.id));
+    state.completed.push(...completed);
+    state.trackedMissions = trackedMissions().filter(id => !completed.has(id));
+    delete state.activeCustom;
+    save();
+  }
 
   function equippedBorder() {
     return missions.find(mission => mission.id === state.equippedBorder &&
