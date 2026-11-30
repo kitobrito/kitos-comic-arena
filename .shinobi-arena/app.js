@@ -440,12 +440,12 @@ shopButton.addEventListener('click', () => {
 });
 shopSearch.addEventListener('input', renderCharacterShop);
 
-function purchaseButton(fighter) {
+function purchaseButton(fighter, action = 'Buy') {
   const account = ShinobiProfile.account;
   const offer = account.offers[fighter.id];
-  const buy = element('button', `Buy for ${account.characterCost} points`);
+  const buy = element('button', `${action} for ${account.characterCost} points`);
   buy.type = 'button';
-  buy.setAttribute('aria-label', `Buy ${fighter.name} for ${account.characterCost} points`);
+  buy.setAttribute('aria-label', `${action} ${fighter.name} for ${account.characterCost} points`);
   buy.disabled = purchasePending || account.points < account.characterCost || account.ranked.wins < offer.wins;
   buy.addEventListener('click', () => purchaseCharacter(fighter));
   return buy;
@@ -685,12 +685,11 @@ function renderMissions() {
       const purchase = element('div', '', 'mission-purchase');
       purchase.append(element('span', fighter.name));
       entry.append(purchase);
-      if (ShinobiMissions.unlocked(fighter.id)) {
-        const access = account.unlockAll ? 'Available with admin access' : 'Already unlocked';
-        purchase.append(element('small', access));
+      if (ShinobiMissions.owned(fighter.id)) {
+        purchase.append(element('small', 'Already unlocked'));
         continue;
       }
-      purchase.append(purchaseButton(fighter));
+      purchase.append(purchaseButton(fighter, 'Unlock'));
       const offer = account.offers[fighter.id];
       if (account.ranked.wins < offer.wins) purchase.append(element('small', `Reach ${offer.rank} to buy`));
       else if (account.points < account.characterCost) purchase.append(element('small', 'Insufficient points'));

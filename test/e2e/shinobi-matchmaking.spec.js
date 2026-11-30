@@ -9,11 +9,12 @@ const { app, setPersistenceCollectionsForTests } = require('../../server');
 test('Shinobi queues, cancels, reconnects and pairs both players in quick, ranked and private games', async ({ browser }) => {
     test.setTimeout(90_000);
     const team = ['uzumaki-naruto', 'haruno-sakura', 'uchiha-sasuke'].map(slug => '/chars/' + slug);
-    const usernames = ['shinobi-queue-first', 'shinobi-queue-second'];
+    const usernames = ['kito', 'shinobi-queue-second'];
     const rankedWrites = [];
     const firstArena = { team };
+    let firstRole;
     setPersistenceCollectionsForTests({ users: {
-        findOne: async ({ username }) => usernames.includes(username) ? { username, shinobiArena: username === usernames[0] ? firstArena : { team } } : null,
+        findOne: async ({ username }) => usernames.includes(username) ? { username, role: username === usernames[0] ? firstRole : undefined, shinobiArena: username === usernames[0] ? firstArena : { team } } : null,
         updateOne: async (filter, update) => {
             if (update.$inc) rankedWrites.push([filter, update]);
             if (update.$addToSet?.['shinobiArena.purchasedCharacters']) {
@@ -191,6 +192,9 @@ test('Shinobi queues, cancels, reconnects and pairs both players in quick, ranke
         await expect(shop.getByText('Required rank: Academy Student')).toBeVisible();
         await expect(shop.getByRole('button', { name: 'Buy Hyuuga Hanabi for 100 points' })).toBeEnabled();
         await shop.getByRole('button', { name: 'Close', exact: true }).click();
+        firstRole = 'admin';
+        await first.reload({ waitUntil: 'domcontentloaded' });
+        await expect.poll(() => first.evaluate(() => shinobiAccount.unlockAll)).toBe(true);
         await first.locator('#browse-missions').click();
         const missions = first.getByRole('dialog', { name: 'Missions' });
         await missions.getByRole('searchbox', { name: 'Search missions or fighters' }).fill('Hyuuga Hanabi');
@@ -198,12 +202,12 @@ test('Shinobi queues, cancels, reconnects and pairs both players in quick, ranke
         await expect(missions.locator('.mission-price')).toHaveText('100 points');
         await expect(missions.locator('#mission-points')).toHaveText('1,012 points available');
         await missions.locator('#mission-list summary').click();
-        await missions.getByRole('button', { name: 'Buy Hyuuga Hanabi for 100 points' }).click();
+        await missions.getByRole('button', { name: 'Unlock Hyuuga Hanabi for 100 points' }).click();
         await expect(missions.locator('#mission-purchase-status')).toHaveText('Hyuuga Hanabi unlocked.');
         await expect(missions.locator('#mission-points')).toHaveText('912 points available');
         await expect(missions.locator('.mission-price')).toHaveText('100 points');
         await expect(missions.getByText('Already unlocked', { exact: true })).toBeVisible();
-        await expect(missions.getByRole('button', { name: 'Buy Hyuuga Hanabi for 100 points' })).toHaveCount(0);
+        await expect(missions.getByRole('button', { name: 'Unlock Hyuuga Hanabi for 100 points' })).toHaveCount(0);
         await missions.getByRole('button', { name: 'Close', exact: true }).click();
         await first.getByRole('button', { name: 'Filter', exact: true }).click();
         await first.locator('#search').fill('Hyuuga Hanabi');

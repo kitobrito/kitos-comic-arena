@@ -103,9 +103,9 @@ globalThis.ShinobiMissions = (() => {
     save();
   }
   const required = id => unlocks.get(id) ?? [];
-  const unlocked = id => globalThis.ShinobiProfile?.account?.unlockAll === true ||
-    globalThis.ShinobiProfile?.account?.purchased?.includes(id) ||
+  const owned = id => globalThis.ShinobiProfile?.account?.purchased?.includes(id) ||
     !unlocks.has(id) || required(id).some(mission => state.completed.includes(mission.id));
+  const unlocked = id => globalThis.ShinobiProfile?.account?.unlockAll === true || owned(id);
   const count = (mission, index) => state.progress[mission.id]?.[index] ?? 0;
 
   const newlyCompleted = missions.filter(mission => mission.available &&
@@ -165,6 +165,6 @@ globalThis.ShinobiMissions = (() => {
     return completed;
   }
 
-  return { missions, required, unlocked, count, record, track, untrack, trackedMissions, equippedBorder, toggleBorder,
+  return { missions, required, owned, unlocked, count, record, track, untrack, trackedMissions, equippedBorder, toggleBorder,
     complete: mission => state.completed.includes(mission.id) };
 })();
