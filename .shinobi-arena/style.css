@@ -481,3 +481,15 @@ button:focus-visible, input:focus-visible, summary:focus-visible {
 #mission-purchase-status:empty { display: none; }
 .mission-purchase { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin: .45rem 0; }
 .mission-purchase button { min-height: 40px; background: #ffd43b; color: #221200; font-weight: 800; }
+
+.roster-drag-preview {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 100;
+  width: 58px;
+  height: 58px;
+  pointer-events: none;
+  border: 2px solid #ffd43b;
+  box-shadow: 0 3px 12px #0009;
+}
