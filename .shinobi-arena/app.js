@@ -73,16 +73,47 @@ music.loop = true;
 music.preload = 'none';
 music.src = '../assets/audio/track1.mp3';
 let musicMuted = true;
-let volume = 50;
+let volume = 25;
+let audioContext;
+let audioGain;
+const routedAudio = new WeakSet();
 try {
   musicMuted = localStorage.getItem(musicKey) !== 'false';
   const saved = localStorage.getItem(volumeKey);
   if (saved !== null && Number.isFinite(Number(saved))) volume = Math.max(0, Math.min(100, Number(saved)));
 } catch {}
+function setAudioLevel(audio) {
+  audio.muted = volume === 0;
+  audio.volume = routedAudio.has(audio) ? 1 : volume / 100;
+}
+
+function playArenaAudio(audio) {
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  if (AudioContext) {
+    try {
+      if (!audioContext) {
+        audioContext = new AudioContext();
+        audioGain = audioContext.createGain();
+        audioGain.connect(audioContext.destination);
+      }
+      if (!routedAudio.has(audio)) {
+        audioContext.createMediaElementSource(audio).connect(audioGain);
+        routedAudio.add(audio);
+      }
+      audioGain.gain.value = volume / 100;
+      if (audioContext.state !== 'running') void audioContext.resume().catch(() => {});
+    } catch {
+      // Browsers without media routing can still use the media element's volume and mute.
+    }
+  }
+  setAudioLevel(audio);
+  void audio.play().catch(() => {});
+}
+
 function syncMusic() {
-  music.volume = volume / 100;
+  setAudioLevel(music);
   if (musicMuted || !volume) music.pause();
-  else if (music.paused) void music.play().catch(() => {});
+  else if (music.paused) playArenaAudio(music);
 }
 function updateMusicControls() {
   for (const control of musicControls) {
@@ -114,16 +145,16 @@ function playArenaSound(name) {
   if (!volume) return;
   if (!sounds.has(name)) sounds.set(name, new Audio(`../assets/audio/sounds/${name}.mp3`));
   const sound = sounds.get(name);
-  sound.volume = volume / 100;
   sound.currentTime = 0;
-  void sound.play().catch(() => {});
+  playArenaAudio(sound);
 }
 for (const control of volumeControls) {
   control.value = volume;
   control.addEventListener('input', () => {
     volume = Number(control.value);
     for (const slider of volumeControls) slider.value = volume;
-    for (const sound of sounds.values()) sound.volume = volume / 100;
+    if (audioGain) audioGain.gain.value = volume / 100;
+    for (const sound of sounds.values()) setAudioLevel(sound);
     syncMusic();
     try { localStorage.setItem(volumeKey, String(volume)); } catch {}
   });

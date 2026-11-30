@@ -126,6 +126,16 @@ test('Shinobi queues, cancels, reconnects and pairs both players in quick, ranke
         await expect(second.locator('#queue-dialog')).toBeHidden();
         await queue(second, 'quick');
         await verifyPair('quick');
+        const slider = first.locator('#battle [data-shinobi-volume]');
+        await expect(slider).toHaveValue('25');
+        await first.locator('#battle-log').evaluate(log => log.parentElement.querySelector('summary').click());
+        await expect.poll(() => first.evaluate(() => audioGain?.gain.value)).toBe(0.25);
+        await slider.fill('10');
+        await expect.poll(() => first.evaluate(() => audioGain.gain.value)).toBeCloseTo(0.1);
+        await slider.fill('0');
+        await expect.poll(() => first.evaluate(() => audioGain.gain.value)).toBe(0);
+        await slider.fill('15');
+        await expect.poll(() => first.evaluate(() => audioGain.gain.value)).toBeCloseTo(0.15);
         const battleMusic = first.locator('#battle [data-shinobi-music]');
         await expect(battleMusic).toHaveText('Unmute music');
         const musicRequest = first.waitForResponse(response => response.url().endsWith('/assets/audio/track1.mp3') && response.ok());
@@ -173,6 +183,7 @@ test('Shinobi queues, cancels, reconnects and pairs both players in quick, ranke
         firstArena.ranked = { wins: 5, losses: 2 };
         firstArena.earnedPoints = 12;
         await first.reload({ waitUntil: 'domcontentloaded' });
+        await expect(first.locator('.arena-header [data-shinobi-volume]')).toHaveValue('15');
         await expect(first.locator('#character-points')).toHaveText('1,012 points · Genin · 5 W / 2 L');
         await first.getByRole('button', { name: 'Unlock Characters', exact: true }).click();
         const shop = first.getByRole('dialog', { name: 'Unlock Characters' });
