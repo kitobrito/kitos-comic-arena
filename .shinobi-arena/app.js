@@ -172,13 +172,89 @@ function addRankHat(frame, rank = defaultRank) {
   frame.append(hat);
 }
 
+let draggedFighter;
+let touchDrag;
+
+function canAddToTeam(fighter) {
+  return ShinobiMissions.unlocked(fighter.id) && !team.includes(fighter.id) && team.length < teamLimit;
+}
+
+function finishRosterDrag() {
+  clearTimeout(touchDrag?.timer);
+  touchDrag = null;
+  draggedFighter = null;
+  delete teamList.dataset.dragTarget;
+}
+
+function startRosterDrag(fighter) {
+  if (!canAddToTeam(fighter)) return false;
+  draggedFighter = fighter;
+  teamList.dataset.dragTarget = '';
+  return true;
+}
+
+teamList.addEventListener('dragover', event => {
+  if (!draggedFighter) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = 'copy';
+});
+teamList.addEventListener('drop', event => {
+  if (!draggedFighter) return;
+  event.preventDefault();
+  addToTeam(draggedFighter);
+  finishRosterDrag();
+});
+
 const cards = roster.map(fighter => {
   const card = element('button', '', 'fighter');
   card.type = 'button';
   card.title = fighter.name;
   card.setAttribute('aria-label', fighter.name);
   const photo = portrait(fighter);
-  if (photo) card.append(photo);
+  if (photo) {
+    photo.draggable = false;
+    card.append(photo);
+  }
+  card.addEventListener('dragstart', event => {
+    if (!startRosterDrag(fighter)) {
+      event.preventDefault();
+      return;
+    }
+    event.dataTransfer.effectAllowed = 'copy';
+    event.dataTransfer.setData('text/plain', fighter.id);
+  });
+  card.addEventListener('dragend', finishRosterDrag);
+  card.addEventListener('touchstart', event => {
+    if (!canAddToTeam(fighter) || event.touches.length !== 1) return;
+    finishRosterDrag();
+    const { identifier, clientX, clientY } = event.touches[0];
+    touchDrag = { identifier, clientX, clientY,
+      timer: setTimeout(() => startRosterDrag(fighter), 320) };
+  }, { passive: true });
+  card.addEventListener('touchmove', event => {
+    if (!touchDrag) return;
+    if (event.touches.length !== 1) return finishRosterDrag();
+    const touch = event.touches[0];
+    if (draggedFighter) {
+      event.preventDefault();
+      if (touch.clientY > innerHeight - 48) window.scrollBy(0, 20);
+      else if (touch.clientY < 48) window.scrollBy(0, -20);
+    } else if (Math.hypot(touch.clientX - touchDrag.clientX, touch.clientY - touchDrag.clientY) > 10) finishRosterDrag();
+  }, { passive: false });
+  card.addEventListener('touchend', event => {
+    if (!touchDrag) return;
+    const touch = [...event.changedTouches].find(candidate => candidate.identifier === touchDrag.identifier);
+    if (!touch) return;
+    if (draggedFighter) {
+      event.preventDefault();
+      if (teamList.contains(document.elementFromPoint(touch.clientX, touch.clientY))) addToTeam(draggedFighter);
+    }
+    finishRosterDrag();
+  });
+  card.addEventListener('touchcancel', finishRosterDrag);
+  card.addEventListener('contextmenu', event => {
+    if (touchDrag) event.preventDefault();
+  });
   if (!photo) card.append(element('span', fighter.name.split(' ').map(word => word[0]).join('').slice(0, 3)));
   card.addEventListener('click', () => {
     selected = fighter;
@@ -195,6 +271,7 @@ const cards = roster.map(fighter => {
 
 function updateSelection() {
   for (const { fighter, card } of cards) {
+    card.draggable = canAddToTeam(fighter);
     card.setAttribute('aria-pressed', String(fighter === selected));
     card.classList.toggle('mission-locked', !ShinobiMissions.unlocked(fighter.id));
   }
@@ -219,7 +296,7 @@ function renderRoster() {
 }
 
 function addToTeam(fighter) {
-  if (!ShinobiMissions.unlocked(fighter.id) || team.includes(fighter.id) || team.length >= teamLimit) return false;
+  if (!canAddToTeam(fighter)) return false;
   updateTeam([...team, fighter.id]);
   return true;
 }
@@ -232,6 +309,7 @@ function updateTeam(next) {
   } catch {
     // Squad selection still works when browser storage is disabled.
   }
+  updateSelection();
   renderTeam();
   renderProfile();
   refreshScrollTeamAction();
@@ -338,6 +416,17 @@ shopButton.addEventListener('click', () => {
 });
 shopSearch.addEventListener('input', renderCharacterShop);
 
+function purchaseButton(fighter) {
+  const account = ShinobiProfile.account;
+  const offer = account.offers[fighter.id];
+  const buy = element('button', `Buy for ${account.characterCost} points`);
+  buy.type = 'button';
+  buy.setAttribute('aria-label', `Buy ${fighter.name} for ${account.characterCost} points`);
+  buy.disabled = purchasePending || account.points < account.characterCost || account.ranked.wins < offer.wins;
+  buy.addEventListener('click', () => purchaseCharacter(fighter));
+  return buy;
+}
+
 function renderCharacterShop() {
   const account = ShinobiProfile.account;
   const query = shopSearch.value.trim().toLowerCase();
@@ -352,12 +441,7 @@ function renderCharacterShop() {
     if (face) item.append(face);
     const info = element('div');
     info.append(element('strong', fighter.name), element('p', `Required rank: ${offer.rank}`));
-    const buy = element('button', `Buy for ${account.characterCost} points`);
-    buy.type = 'button';
-    buy.setAttribute('aria-label', `Buy ${fighter.name} for ${account.characterCost} points`);
-    buy.disabled = purchasePending || account.points < account.characterCost || account.ranked.wins < offer.wins;
-    buy.addEventListener('click', () => purchaseCharacter(fighter));
-    item.append(info, buy);
+    item.append(info, purchaseButton(fighter));
     return item;
   }) : [element('li', query ? 'No matching locked characters.' : 'All characters available for purchase are unlocked.')]));
 }
@@ -368,8 +452,9 @@ async function purchaseCharacter(fighter) {
   purchasePending = true;
   resetRank.disabled = true;
   renderProfile();
-  const status = shop.open ? shopStatus : document.querySelector('#profile-save-status');
+  const status = shop.open ? shopStatus : missionDialog.open ? missionPurchaseStatus : document.querySelector('#profile-save-status');
   if (shop.open) renderCharacterShop();
+  if (missionDialog.open) renderMissions();
   status.textContent = '';
   try {
     await ShinobiProfile.flush().catch(() => {});
@@ -389,6 +474,7 @@ async function purchaseCharacter(fighter) {
     resetRank.disabled = false;
     renderProfile();
     if (shop.open) renderCharacterShop();
+    if (missionDialog.open) renderMissions();
   }
 }
 
@@ -522,8 +608,15 @@ trayFilter.addEventListener('click', () => showFilters(trayFilter.getAttribute('
 document.querySelector('#tray-skills').addEventListener('click', toggleSkills);
 const missionDialog = document.querySelector('#mission-dialog');
 const missionSearch = document.querySelector('#mission-search');
+const missionPurchaseStatus = document.querySelector('#mission-purchase-status');
 
 function renderMissions() {
+  const account = ShinobiProfile.account;
+  const balance = document.querySelector('#mission-points');
+  balance.hidden = account?.points === undefined;
+  if (!balance.hidden) balance.textContent = `${account.points.toLocaleString()} points available`;
+  const expanded = new Set([...missionDialog.querySelectorAll('details[open][data-mission-id]')]
+    .map(entry => entry.dataset.missionId));
   const query = missionSearch.value.trim().toLowerCase();
   const visibleMissions = ShinobiMissions.missions.filter(mission =>
     mission.borderReward || mission.unlocks.some(id => byId.has(id)));
@@ -533,7 +626,10 @@ function renderMissions() {
   document.querySelector('#mission-count').textContent = `${matches.length} of ${visibleMissions.length} missions`;
   function missionEntry(mission) {
     const entry = element('details');
+    entry.dataset.missionId = mission.id;
+    entry.open = expanded.has(mission.id);
     const rewards = mission.unlocks.map(id => byId.get(id)).filter(Boolean);
+    const purchasable = rewards.filter(fighter => account?.offers?.[fighter.id] && !ShinobiMissions.unlocked(fighter.id));
     const summary = element('summary');
     const overview = element('span', '', 'mission-overview');
     const artwork = mission.image && image(mission.image, 'mission-art');
@@ -550,6 +646,7 @@ function renderMissions() {
     if (rewards.length) title.append(element('span', `Unlocks ${rewards.map(fighter => fighter.name).join(', ')}`, 'mission-reward-label'));
     const rank = ShinobiProfile.account?.missionRanks?.[mission.id];
     if (rank) title.append(element('span', `Required rank: ${rank}`, 'mission-reward-label'));
+    if (purchasable.length) title.append(element('span', `${account.characterCost} points${purchasable.length > 1 ? ' each' : ''}`, 'mission-price'));
     overview.append(banner, title);
     for (const fighter of rewards) {
       const face = portrait(fighter);
@@ -560,6 +657,14 @@ function renderMissions() {
     }
     summary.append(overview);
     entry.append(summary);
+    for (const fighter of purchasable) {
+      const purchase = element('div', '', 'mission-purchase');
+      purchase.append(element('span', fighter.name), purchaseButton(fighter));
+      const offer = account.offers[fighter.id];
+      if (account.ranked.wins < offer.wins) purchase.append(element('small', `Reach ${offer.rank} to buy`));
+      else if (account.points < account.characterCost) purchase.append(element('small', 'Insufficient points'));
+      entry.append(purchase);
+    }
     if (mission.available) {
       const complete = ShinobiMissions.complete(mission);
       const tracked = ShinobiMissions.trackedMissions().includes(mission.id);
@@ -611,6 +716,7 @@ function renderMissions() {
 }
 
 function openMissions(query = '') {
+  if (!missionDialog.open) missionPurchaseStatus.textContent = '';
   missionSearch.value = query;
   renderMissions();
   if (!missionDialog.open) missionDialog.showModal();
