@@ -174,6 +174,8 @@ function addRankHat(frame, rank = defaultRank) {
 
 let draggedFighter;
 let rosterDrag;
+let dragPreview;
+let dragFrame;
 let pendingRosterClick;
 let suppressRosterClick;
 
@@ -188,6 +190,9 @@ function canAddToTeam(fighter) {
 function finishRosterDrag() {
   rosterDrag = null;
   draggedFighter = null;
+  cancelAnimationFrame(dragFrame);
+  dragPreview?.remove();
+  dragPreview = null;
   delete teamList.dataset.dragTarget;
 }
 
@@ -200,6 +205,37 @@ function startRosterDrag(fighter) {
   draggedFighter = fighter;
   teamList.dataset.dragTarget = '';
   return true;
+}
+
+function scrollRosterDrag() {
+  if (!draggedFighter || !rosterDrag) return;
+  const y = rosterDrag.y;
+  const height = window.visualViewport?.height ?? innerHeight;
+  if (y > height - 48) window.scrollBy(0, 10);
+  else if (y < 48) window.scrollBy(0, -10);
+  dragFrame = requestAnimationFrame(scrollRosterDrag);
+}
+
+function moveRosterDrag(fighter, x, y) {
+  if (!draggedFighter && Math.hypot(x - rosterDrag.clientX, y - rosterDrag.clientY) > 8 && startRosterDrag(fighter)) {
+    dragPreview = portrait(fighter) ?? element('span', fighter.name);
+    dragPreview.classList.add('roster-drag-preview');
+    dragPreview.setAttribute('aria-hidden', 'true');
+    document.body.append(dragPreview);
+    if (rosterDrag.touch) dragFrame = requestAnimationFrame(scrollRosterDrag);
+  }
+  if (draggedFighter) {
+    rosterDrag.y = y;
+    dragPreview.style.transform = `translate(${x}px, ${y}px) translate(-50%, -65%)`;
+  }
+}
+
+function releaseRosterDrag(card, x, y) {
+  if (draggedFighter) {
+    suppressRosterClick = card;
+    dropRosterFighter(document.elementFromPoint(x, y));
+  }
+  finishRosterDrag();
 }
 
 function dropRosterFighter(target) {
@@ -227,31 +263,43 @@ const cards = roster.map(fighter => {
   }
   card.addEventListener('pointerdown', event => {
     suppressRosterClick = null;
-    if (event.button !== 0 || !event.isPrimary || !canDragToTeam(fighter)) return;
+    if (event.pointerType === 'touch' || event.button !== 0 || !event.isPrimary || !canDragToTeam(fighter)) return;
     const { pointerId, clientX, clientY } = event;
     rosterDrag = { pointerId, clientX, clientY };
     card.setPointerCapture(pointerId);
   });
   card.addEventListener('pointermove', event => {
-    if (rosterDrag?.pointerId !== event.pointerId) return;
-    if (!draggedFighter && Math.hypot(event.clientX - rosterDrag.clientX, event.clientY - rosterDrag.clientY) > 8) {
-      startRosterDrag(fighter);
-    }
-    if (draggedFighter) {
-      if (event.clientY > innerHeight - 48) window.scrollBy(0, 20);
-      else if (event.clientY < 48) window.scrollBy(0, -20);
-    }
+    if (rosterDrag?.pointerId === event.pointerId) moveRosterDrag(fighter, event.clientX, event.clientY);
   });
   card.addEventListener('pointerup', event => {
-    if (rosterDrag?.pointerId !== event.pointerId) return;
-    if (draggedFighter) {
-      suppressRosterClick = card;
-      dropRosterFighter(document.elementFromPoint(event.clientX, event.clientY));
-    }
-    finishRosterDrag();
+    if (rosterDrag?.pointerId === event.pointerId) releaseRosterDrag(card, event.clientX, event.clientY);
   });
   card.addEventListener('lostpointercapture', event => {
     if (rosterDrag?.pointerId === event.pointerId) finishRosterDrag();
+  });
+  card.addEventListener('touchstart', event => {
+    suppressRosterClick = null;
+    if (event.touches.length !== 1 || !canDragToTeam(fighter)) return;
+    const { identifier, clientX, clientY } = event.touches[0];
+    rosterDrag = { touch: true, identifier, clientX, clientY };
+  }, { passive: true });
+  card.addEventListener('touchmove', event => {
+    if (!rosterDrag?.touch) return;
+    if (event.touches.length !== 1) return finishRosterDrag();
+    const touch = event.touches[0];
+    if (touch.identifier !== rosterDrag.identifier) return;
+    moveRosterDrag(fighter, touch.clientX, touch.clientY);
+    if (draggedFighter && event.cancelable) event.preventDefault();
+  }, { passive: false });
+  card.addEventListener('touchend', event => {
+    if (!rosterDrag?.touch) return;
+    const touch = Array.from(event.changedTouches).find(item => item.identifier === rosterDrag.identifier);
+    if (!touch) return;
+    if (draggedFighter && event.cancelable) event.preventDefault();
+    releaseRosterDrag(card, touch.clientX, touch.clientY);
+  }, { passive: false });
+  card.addEventListener('touchcancel', () => {
+    if (rosterDrag?.touch) finishRosterDrag();
   });
   card.addEventListener('contextmenu', event => {
     if (rosterDrag) event.preventDefault();

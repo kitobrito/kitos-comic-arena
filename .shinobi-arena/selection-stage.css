@@ -152,6 +152,12 @@ body:has(#selection:not([hidden])) {
   border-color: #977d52;
   font: bold 1.25rem/1 Tahoma, sans-serif;
 }
+#selection .roster-paging button {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 0 .12em;
+  font-size: 2.15rem;
+}
 #selection .roster-tools { display: none; margin: 0 0 .35rem; }
 #selection .roster-tools[data-open] { display: flex; }
 #selection #search { color: #26201d; background: #fff9e8; }
