@@ -1,0 +1,184 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const { once } = require('node:events');
+const path = require('node:path');
+const { randomUUID } = require('node:crypto');
+const test = require('node:test');
+const express = require('express');
+const makeRouter = require('../shinobi-router.cjs');
+
+test('Shinobi purchases and ranked results persist across a server restart', async t => {
+    const documents = new Map();
+    const profiles = { Alice: { username: 'Alice' }, Bob: { username: 'Bob' } };
+    let collection = {
+        async insertOne(match) { documents.set(match._id, structuredClone(match)); },
+        async updateOne({ _id, storageVersion }, { $set }) {
+            const match = documents.get(_id);
+            if (match.storageVersion !== storageVersion) return { matchedCount: 0 };
+            Object.assign(match, structuredClone($set));
+            return { matchedCount: 1 };
+        },
+        async findOne({ players, departed, expiresAt }) {
+            const match = [...documents.values()].reverse().find(entry =>
+                entry.players.includes(players) && !entry.departed.includes(departed.$ne) &&
+                entry.expiresAt > expiresAt.$gt);
+            return structuredClone(match);
+        },
+    };
+    let users = {
+        async findOne({ username, 'shinobiArena.ranked.wins': wins }) {
+            if (username) return structuredClone(profiles[username]);
+            return structuredClone(Object.values(profiles).filter(user => user.shinobiArena?.ranked?.wins >= wins.$gte)
+                .sort((a, b) => b.shinobiArena.ranked.wins - a.shinobiArena.ranked.wins)[0]);
+        },
+        async updateOne(filter, update) {
+            const profile = profiles[filter.username];
+            const arena = profile.shinobiArena ??= {};
+            if (update.$set) {
+                Object.assign(arena.ranked ??= {}, { wins: update.$set['shinobiArena.ranked.wins'],
+                    losses: update.$set['shinobiArena.ranked.losses'] });
+                return { matchedCount: 1 };
+            }
+            if (update.$inc) {
+                const ranked = arena.ranked ??= { wins: 0, losses: 0, matches: [] };
+                const id = filter['shinobiArena.ranked.matches'].$ne;
+                if (ranked.matches.includes(id)) return { modifiedCount: 0 };
+                ranked.matches.push(id);
+                ranked.wins += update.$inc['shinobiArena.ranked.wins'] ?? 0;
+                ranked.losses += update.$inc['shinobiArena.ranked.losses'] ?? 0;
+                arena.earnedPoints = (arena.earnedPoints ?? 0) + update.$inc['shinobiArena.earnedPoints'];
+            } else {
+                const expected = filter['shinobiArena.purchasedCharacters'];
+                if (expected.$exists === false ? arena.purchasedCharacters !== undefined :
+                    JSON.stringify(expected) !== JSON.stringify(arena.purchasedCharacters)) return { modifiedCount: 0 };
+                if (filter['shinobiArena.missions.completed'].$nin.some(id =>
+                    arena.missions?.completed?.includes(id))) return { modifiedCount: 0 };
+                (arena.purchasedCharacters ??= []).push(update.$addToSet['shinobiArena.purchasedCharacters']);
+            }
+            return { modifiedCount: 1 };
+        },
+    };
+    if (process.env.SHINOBI_TEST_MONGODB_URI) {
+        const { MongoClient } = require('mongodb');
+        const client = await new MongoClient(process.env.SHINOBI_TEST_MONGODB_URI).connect();
+        const database = client.db(`shinobi_test_${randomUUID()}`);
+        collection = database.collection('matches');
+        users = database.collection('users');
+        t.after(async () => {
+            await database.dropDatabase();
+            await client.close();
+        });
+        await users.insertMany(Object.values(profiles));
+        await collection.createIndex({ players: 1, createdAt: -1 });
+        await collection.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+    }
+    let server;
+    async function stop() {
+        if (server?.listening) await new Promise(resolve => server.close(resolve));
+    }
+    t.after(stop);
+    async function start() {
+        const app = express();
+        app.use(express.json());
+        app.use(makeRouter(path.resolve(__dirname, '../.shinobi-arena'), (req, _res, next) => {
+            req.authUser = { username: req.get('X-Player') };
+            next();
+        }, () => users, null, 60_000, () => collection));
+        server = app.listen(0, '127.0.0.1');
+        await once(server, 'listening');
+    }
+    async function request(username, endpoint, { method = 'GET', body, status = 200 } = {}) {
+        const response = await fetch(`http://127.0.0.1:${server.address().port}/${endpoint}`, {
+            method, headers: { 'X-Player': username, 'Content-Type': 'application/json' },
+            body: body === undefined ? undefined : JSON.stringify(body),
+        });
+        const data = await response.text();
+        assert.equal(response.status, status, data);
+        if (endpoint === 'account.js') return JSON.parse(data.slice('globalThis.shinobiAccount = '.length, -1));
+        return data && JSON.parse(data);
+    }
+    const team = ['/chars/uzumaki-naruto', '/chars/haruno-sakura', '/chars/uchiha-sasuke'];
+    const queue = (username, body) => request(username, 'api/queue', { method: 'POST', body: { team, ...body } });
+    const buy = (username, characterId, status = 200) =>
+        request(username, 'api/characters/purchase', { method: 'POST', body: { characterId }, status });
+    const turn = (username, { id, revision }, status = 200) => request(username, 'api/action', {
+        method: 'POST', status, body: { match: id, revision, action: { type: 'turn', moves: [], exchanges: [], random: {} } },
+    });
+
+    await start();
+    const initial = await request('Alice', 'account.js');
+    assert.equal(initial.points, 1000);
+    assert.equal(initial.rank, 'Academy Student');
+    assert.equal(initial.offers['/chars/jiroubou'].rank, 'Genin');
+    await buy('Alice', '/chars/jiroubou', 403);
+    assert.equal((await buy('Alice', '/chars/hyuuga-hanabi')).points, 900);
+    await buy('Alice', '/chars/hyuuga-hanabi', 409);
+    if (process.env.SHINOBI_TEST_MONGODB_URI) {
+        await users.updateOne({ username: 'Bob' }, { $set: { 'shinobiArena.ranked.wins': 4 } });
+    } else {
+        profiles.Bob.shinobiArena = { ranked: { wins: 4, losses: 0, matches: [] } };
+    }
+
+    assert.equal((await queue('Alice', { mode: 'private', targetUsername: 'bob' })).waiting, true);
+    assert.equal((await queue('Bob', { mode: 'private', targetUsername: 'other' })).waiting, true);
+    const privateMatch = await queue('Bob', { mode: 'private', targetUsername: ' ALICE ' });
+    assert.deepEqual(privateMatch.players, ['Alice', 'Bob']);
+    await request('Alice', 'api/queue', { method: 'DELETE', status: 204 });
+    assert.equal((await request('Bob', 'account.js')).points, 1000);
+
+    await queue('Alice', { mode: 'ranked' });
+    const ranked = await queue('Bob', { mode: 'ranked' });
+    const played = await turn('Alice', ranked);
+    const postChat = (username, match, text, status = 200) =>
+        request(username, 'api/chat', { method: 'POST', body: { match, text }, status });
+    await postChat('Alice', { $ne: null }, 'hello', 400);
+    await postChat('Alice', ranked.id, { $ne: null }, 400);
+    await postChat('Other', ranked.id, 'hello', 404);
+    const sent = await postChat('Alice', ranked.id, "Don't forget your chakra");
+    assert.equal(sent.chat[0].sender, 'Alice');
+    await postChat('Alice', ranked.id, 'too soon', 429);
+    await stop();
+    await start();
+    for (const [side, username] of ['Alice', 'Bob'].entries()) {
+        const loaded = await request(username, 'api/resume');
+        assert.equal(loaded.id, ranked.id);
+        assert.equal(loaded.seed, ranked.seed);
+        assert.equal(loaded.side, side);
+        assert.equal(loaded.turnExpiresAt, played.turnExpiresAt);
+        assert.deepEqual(loaded.actions, played.actions);
+        assert.deepEqual(loaded.chat, sent.chat);
+    }
+    await turn('Bob', ranked, 409);
+    const continued = await turn('Bob', played);
+    assert.equal(continued.revision, 2);
+    await request('Alice', 'api/queue', { method: 'DELETE', status: 204 });
+    assert.equal((await request('Bob', 'api/queue')).winner, 1);
+    await stop();
+    await start();
+    await request('Alice', 'api/resume', { status: 204 });
+    await request('Bob', 'api/resume', { status: 204 });
+    const alice = await request('Alice', 'account.js');
+    assert.equal(alice.points, 901);
+    assert.ok(alice.purchased.includes('/chars/hyuuga-hanabi'));
+    const bob = await request('Bob', 'account.js');
+    assert.equal(bob.points, 1010);
+    assert.equal(bob.rank, 'Genin');
+    assert.equal((await buy('Bob', '/chars/jiroubou')).points, 910);
+    const reset = await request('Bob', 'api/rank/reset', { method: 'POST' });
+    assert.equal(reset.rank, 'Academy Student');
+    assert.deepEqual(reset.ranked, { wins: 0, losses: 0 });
+    assert.equal(reset.points, 910);
+    assert.deepEqual(reset.purchased, ['/chars/jiroubou']);
+    await buy('Bob', '/chars/kidoumaru', 403);
+    assert.deepEqual((await users.findOne({ username: 'Bob' })).shinobiArena.ranked.matches, [ranked.id]);
+    for (const [username, wins] of [['Alice', 45], ['Bob', 46]]) {
+        if (process.env.SHINOBI_TEST_MONGODB_URI) {
+            await users.updateOne({ username }, { $set: { 'shinobiArena.ranked.wins': wins } });
+        } else {
+            profiles[username].shinobiArena.ranked.wins = wins;
+        }
+    }
+    assert.equal((await request('Alice', 'account.js')).rank, 'Kage');
+    assert.equal((await request('Bob', 'account.js')).rank, 'Hokage');
+});

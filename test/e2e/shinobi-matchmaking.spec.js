@@ -1,0 +1,179 @@
+const { once } = require('node:events');
+const { test, expect } = require('@playwright/test');
+const jwt = require('jsonwebtoken');
+
+process.env.JWT_SECRET = 'shinobi-browser-local-test-secret';
+process.env.ALLOW_INSECURE_HTTP = 'true';
+const { app, setPersistenceCollectionsForTests } = require('../../server');
+
+test('Shinobi queues, cancels, reconnects and pairs both players in quick, ranked and private games', async ({ browser }) => {
+    test.setTimeout(90_000);
+    const team = ['uzumaki-naruto', 'haruno-sakura', 'uchiha-sasuke'].map(slug => '/chars/' + slug);
+    const usernames = ['shinobi-queue-first', 'shinobi-queue-second'];
+    const rankedWrites = [];
+    const firstArena = { team };
+    setPersistenceCollectionsForTests({ users: {
+        findOne: async ({ username }) => usernames.includes(username) ? { username, shinobiArena: username === usernames[0] ? firstArena : { team } } : null,
+        updateOne: async (filter, update) => {
+            if (update.$inc) rankedWrites.push([filter, update]);
+            if (update.$addToSet?.['shinobiArena.purchasedCharacters']) {
+                firstArena.purchasedCharacters = [update.$addToSet['shinobiArena.purchasedCharacters']];
+            }
+            if (update.$set?.['shinobiArena.ranked.wins'] === 0) firstArena.ranked = { wins: 0, losses: 0 };
+            return { modifiedCount: 1, matchedCount: 1 };
+        },
+    } });
+    const server = app.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const origin = `http://127.0.0.1:${server.address().port}`;
+    const selection = origin + '/shinobi/index.html?view=play';
+    const contexts = [];
+    try {
+        for (const [index, username] of usernames.entries()) {
+            contexts.push(await browser.newContext({
+                viewport: index ? { width: 390, height: 850 } : { width: 1440, height: 900 },
+                extraHTTPHeaders: {
+                    cookie: `${process.env.SESSION_COOKIE_NAME || 'comic_session'}=${jwt.sign({ username }, process.env.JWT_SECRET)}`,
+                },
+            }));
+        }
+        const pages = await Promise.all(contexts.map(context => context.newPage()));
+        const errors = [];
+        for (const page of pages) page.on('pageerror', error => errors.push(error.message));
+        const [first, second] = pages;
+        await Promise.all(pages.map(page => page.goto(selection, { waitUntil: 'domcontentloaded' })));
+        const queue = (page, mode) => page.locator(`[data-match-mode="${mode}"]`).click();
+        const snapshot = async side => {
+            const response = await contexts[side].request.get(origin + '/shinobi/api/queue');
+            expect(response.ok()).toBe(true);
+            return response.json();
+        };
+        const verifyPair = async mode => {
+            for (const page of pages) {
+                await expect(page).toHaveURL(/ingame\.html\?arena=shinobi/);
+                await expect(page.locator('#battle')).toBeVisible();
+            }
+            const [a, b] = await Promise.all([snapshot(0), snapshot(1)]);
+            expect(a.id).toBe(b.id);
+            expect(a.mode).toBe(mode);
+            expect(b.mode).toBe(mode);
+            expect([a.side, b.side]).toEqual([0, 1]);
+            expect(a.players).toEqual(usernames);
+        };
+        const leavePair = async () => {
+            await first.locator('#leave-match').click();
+            await expect(first.getByRole('button', { name: 'Quick Game' })).toBeEnabled();
+            await expect(second.locator('#turn')).toHaveText('Player 2 wins');
+            await second.locator('#leave-match').click();
+            await expect(second.getByRole('button', { name: 'Quick Game' })).toBeEnabled();
+        };
+
+        await expect(first.getByRole('button', { name: 'Unmute music', exact: true })).toHaveAttribute('aria-pressed', 'true');
+        const clickSound = first.waitForResponse(response => response.url().endsWith('/assets/audio/sounds/click.mp3') && response.ok());
+        await first.getByRole('button', { name: 'Games', exact: true }).click();
+        await clickSound;
+        await queue(first, 'quick');
+        await expect(first.locator('#queue-status')).toContainText('Searching for a quick opponent');
+        await first.reload({ waitUntil: 'domcontentloaded' });
+        await expect(first.locator('#queue-dialog')).toBeVisible();
+        let unblockCancellation;
+        const cancellation = new Promise(resolve => { unblockCancellation = resolve; });
+        const delayCancellation = async route => {
+            if (route.request().method() === 'DELETE') await cancellation;
+            await route.continue();
+        };
+        await first.route('**/shinobi/api/queue', delayCancellation);
+        await first.locator('#cancel-queue').click();
+        try {
+            await expect(first.locator('#queue-dialog')).toBeVisible({ timeout: 1_000 });
+            await expect(first.locator('#cancel-queue')).toBeDisabled({ timeout: 1_000 });
+        } finally {
+            unblockCancellation();
+        }
+        await expect(first.locator('#queue-dialog')).toBeHidden();
+        await first.unroute('**/shinobi/api/queue', delayCancellation);
+        const resume = await contexts[0].request.get(origin + '/shinobi/api/resume');
+        expect(resume.status()).toBe(204);
+        await queue(first, 'quick');
+        await queue(second, 'ranked');
+        await expect(second.locator('#queue-status')).toContainText('Searching for a ranked opponent');
+        const centered = await second.locator('#queue-dialog').evaluate(dialog => {
+            const box = dialog.getBoundingClientRect();
+            return Math.abs(box.top + box.height / 2 - innerHeight / 2) < 2 &&
+                Math.abs(box.left + box.width / 2 - innerWidth / 2) < 2;
+        });
+        expect(centered).toBe(true);
+        await second.locator('#queue-dialog [data-shinobi-volume]').fill('25');
+        await expect(second.locator('.arena-header [data-shinobi-volume]')).toHaveValue('25');
+        expect((await snapshot(0)).waiting).toBe(true);
+        expect((await snapshot(1)).waiting).toBe(true);
+        await second.locator('#cancel-queue').click();
+        await expect(second.locator('#queue-dialog')).toBeHidden();
+        await queue(second, 'quick');
+        await verifyPair('quick');
+        const battleMusic = first.locator('#battle [data-shinobi-music]');
+        await expect(battleMusic).toHaveText('Unmute music');
+        const musicRequest = first.waitForResponse(response => response.url().endsWith('/assets/audio/track1.mp3') && response.ok());
+        await battleMusic.click();
+        await expect(battleMusic).toHaveText('Mute music');
+        await musicRequest;
+        await battleMusic.click();
+        await expect(battleMusic).toHaveText('Unmute music');
+
+        await first.locator('#end-turn').click();
+        await first.locator('#submit-turn').click();
+        await expect(second.locator('#end-turn')).toBeEnabled();
+        await second.reload({ waitUntil: 'domcontentloaded' });
+        await expect(second.locator('#end-turn')).toBeEnabled();
+        expect((await snapshot(1)).revision).toBe(1);
+        await leavePair();
+        expect(rankedWrites).toHaveLength(0);
+
+        await queue(first, 'ranked');
+        await expect(first.locator('#queue-status')).toContainText('Searching for a ranked opponent');
+        await queue(second, 'ranked');
+        await verifyPair('ranked');
+        await leavePair();
+        expect(rankedWrites).toHaveLength(2);
+        expect(rankedWrites.find(([filter]) => filter.username === usernames[0])[1].$inc)
+            .toEqual({ 'shinobiArena.ranked.losses': 1, 'shinobiArena.earnedPoints': 1 });
+        expect(rankedWrites.find(([filter]) => filter.username === usernames[1])[1].$inc)
+            .toEqual({ 'shinobiArena.ranked.wins': 1, 'shinobiArena.earnedPoints': 10 });
+
+        await queue(first, 'private');
+        const opponentInput = page => page.getByRole('textbox', { name: 'Opponent username' });
+        const search = page => page.getByRole('button', { name: 'Search', exact: true }).click();
+        await opponentInput(first).fill(usernames[0].toUpperCase());
+        await search(first);
+        await expect(first.locator('#queue-status')).toContainText('Choose another player');
+        await opponentInput(first).fill(usernames[1]);
+        await search(first);
+        await expect(first.locator('#queue-status')).toContainText(`Waiting for ${usernames[1]}`);
+        await queue(second, 'private');
+        await opponentInput(second).fill(usernames[0].toUpperCase());
+        await search(second);
+        await verifyPair('private');
+        await leavePair();
+        expect(rankedWrites).toHaveLength(2);
+        firstArena.ranked = { wins: 5, losses: 2 };
+        firstArena.earnedPoints = 12;
+        await first.reload({ waitUntil: 'domcontentloaded' });
+        await expect(first.locator('#character-points')).toHaveText('1,012 points · Genin · 5 W / 2 L');
+        await first.getByRole('button', { name: 'Filter', exact: true }).click();
+        await first.locator('#search').fill('Hyuuga Hanabi');
+        await first.getByRole('button', { name: 'Hyuuga Hanabi', exact: true }).click();
+        await first.locator('#scroll-buy-fighter').click();
+        await expect(first.locator('#character-points')).toHaveText('912 points · Genin · 5 W / 2 L');
+        await expect(first.locator('#scroll-actions button').first()).toHaveText('Add to squad');
+        await first.getByRole('button', { name: 'Close skills' }).click();
+        first.once('dialog', dialog => dialog.accept());
+        await first.getByRole('button', { name: 'Reset rank' }).click();
+        await expect(first.locator('#character-points')).toHaveText('912 points · Academy Student · 0 W / 0 L');
+        await expect(first.locator('#add-fighter')).toHaveText('Add to squad');
+        expect(errors).toEqual([]);
+    } finally {
+        await Promise.all(contexts.map(context => context.close()));
+        await new Promise(resolve => server.close(resolve));
+        setPersistenceCollectionsForTests();
+    }
+});

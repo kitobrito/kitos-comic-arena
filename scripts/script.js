@@ -3708,8 +3708,8 @@ const POKEMON_SELECTION_FEATURED_RENDER_BY_ID = Object.freeze({
         let playerCards = [];
         let enemyCards = [];
         let activeTargetOptions = null;
-        const chakraDisplay = document.querySelector('.chakra-display');
-        const exchangeLabel = document.querySelector('.exchange-label');
+        const battleHud = window.BattleBoard.bindHud(document.querySelector('[data-battle-hud]'));
+        const { chakra: chakraDisplay, exchange: exchangeLabel } = battleHud;
         const exchangeModalEl = document.querySelector('.exchange_chakra');
         const exchangeChoiceButtons = Array.from(
             exchangeModalEl?.querySelectorAll('.exchange_chakra_choice') || []
@@ -3718,8 +3718,7 @@ const POKEMON_SELECTION_FEATURED_RENDER_BY_ID = Object.freeze({
         const exchangeCancelButton = exchangeModalEl?.querySelector('.cancel-buttonexchange');
         const exchangeChooseCountEl = exchangeModalEl?.querySelector('.chakrachoosered');
         const exchangeStatusEl = exchangeModalEl?.querySelector('.exchange_chakra_status');
-        const readyTextEl = document.querySelector('.ready-text');
-        const readySectionEl = document.querySelector('.ready-section');
+        const { ready: readyTextEl, readySection: readySectionEl } = battleHud;
         const battleIntroOverlayEl = document.querySelector('.battle-intro-overlay');
         const battleIntroTopTeamEl = document.querySelector('.battle-intro-team-top');
         const battleIntroBottomTeamEl = document.querySelector('.battle-intro-team-bottom');
@@ -3755,8 +3754,7 @@ const POKEMON_SELECTION_FEATURED_RENDER_BY_ID = Object.freeze({
         const fullscreenToggleButton = document.querySelector('.ingame-fullscreen-toggle');
         const statusRevealToggleButton = document.querySelector('.ingame-status-reveal-toggle');
         const endTurnChooseCountEl = endTurnModalEl?.querySelector('.chakrachoosered');
-        const timerBar = document.querySelector('.timer-bar');
-        const timerCountdown = document.querySelector('.timer-countdown');
+        const { clockBar: timerBar } = battleHud;
         const TURN_DURATION_MS = 60_000;
         const TIMER_MAX_WIDTH = 191;
         const EXCHANGE_CHAKRA_COST = 2;
@@ -4522,34 +4520,8 @@ const POKEMON_SELECTION_FEATURED_RENDER_BY_ID = Object.freeze({
             cacheArenaSkinCatalogForIngame(normalizedArena, payload);
             return payload;
         };
-        const getSkillReplacementMapFromUnit = (unit) => {
-            const map = {};
-            const statuses = Array.isArray(unit?.state?.statuses) ? unit.state.statuses : [];
-            statuses.forEach((status) => {
-                const remaining = Number(status?.remainingTurns) || 0;
-                if (remaining <= 0) return;
-                const byRemaining = status?.metadata?.skillReplacementsByRemainingTurns;
-                const replacementsFromRemaining =
-                    byRemaining && typeof byRemaining === 'object'
-                        ? byRemaining[String(remaining)] || byRemaining[remaining]
-                        : null;
-                const replacements =
-                    replacementsFromRemaining && typeof replacementsFromRemaining === 'object'
-                        ? replacementsFromRemaining
-                        : status?.metadata?.skillReplacements;
-                if (!replacements || typeof replacements !== 'object') return;
-                const requiredSourceSkillId =
-                    typeof status?.metadata?.skillReplacementsRequireSourceSkillId === 'string'
-                        ? status.metadata.skillReplacementsRequireSourceSkillId
-                        : '';
-                if (requiredSourceSkillId && status?.sourceSkillId !== requiredSourceSkillId) return;
-                Object.entries(replacements).forEach(([fromId, toId]) => {
-                    if (!fromId || !toId) return;
-                    map[fromId] = toId;
-                });
-            });
-            return map;
-        };
+        const getSkillReplacementMapFromUnit = (unit) =>
+            window.BattleResolution.buildSkillReplacementMap(unit?.state?.statuses);
 
         const getEffectiveCharacterOverrideIdFromUnit = (unit) => {
             const statuses = Array.isArray(unit?.state?.statuses) ? unit.state.statuses : [];
@@ -4625,28 +4597,9 @@ const POKEMON_SELECTION_FEATURED_RENDER_BY_ID = Object.freeze({
                 meta?.skill ||
                 null;
             if (!baseSkill) return null;
-            const replacementMap = getSkillReplacementMapFromUnit(unit);
-            const usesEvolvedSkills = (Array.isArray(unit?.state?.statuses)
-                ? unit.state.statuses
-                : []
-            ).some(
-                (status) =>
-                    Math.max(0, Number(status?.remainingTurns) || 0) > 0 &&
-                    Boolean(status?.metadata?.useEvolvedSkills)
+            return window.BattleResolution.resolveCatalogSkill(
+                baseSkill, character?.skills, getSkillReplacementMapFromUnit(unit), unit?.state?.statuses
             );
-            let resolvedSkill =
-                usesEvolvedSkills && baseSkill?.evolvesTo ? baseSkill.evolvesTo : baseSkill;
-            const visited = new Set();
-            while (resolvedSkill?.id && replacementMap[resolvedSkill.id] && !visited.has(resolvedSkill.id)) {
-                visited.add(resolvedSkill.id);
-                const replacementId = replacementMap[resolvedSkill.id];
-                const replacementSkill = (Array.isArray(character?.skills) ? character.skills : []).find(
-                    (skill) => skill?.id === replacementId
-                );
-                if (!replacementSkill) break;
-                resolvedSkill = replacementSkill;
-            }
-            return resolvedSkill || baseSkill;
         };
         const getEnergyCost = (energy = []) => {
             const specific = emptyPool();
@@ -5036,20 +4989,7 @@ const POKEMON_SELECTION_FEATURED_RENDER_BY_ID = Object.freeze({
         const renderDisplayedChakra = () => {
             if (!chakraDisplay) return;
             const normalizedPool = buildDisplayedChakraPool();
-            Object.entries(chakraCountEls || {}).forEach(([type, el]) => {
-                if (!el) return;
-                if (type === 'total') {
-                    const totalAmount =
-                        normalizedPool.taijutsu +
-                        normalizedPool.ninjutsu +
-                        normalizedPool.bloodline +
-                        normalizedPool.genjutsu;
-                    el.textContent = `x ${totalAmount}`;
-                } else {
-                    const amount = normalizedPool[type] || 0;
-                    el.textContent = `x ${amount}`;
-                }
-            });
+            window.BattleChakra.renderChakraCounts(chakraCountEls, normalizedPool);
             updateSkillAffordability();
             if (exchangeModalEl && exchangeModalEl.style.visibility === 'visible') {
                 renderExchangeModal(normalizedPool);
@@ -6211,7 +6151,7 @@ const POKEMON_SELECTION_FEATURED_RENDER_BY_ID = Object.freeze({
                 )
                 .forEach((el) => el.remove());
             [...playerCards, ...enemyCards].forEach((card) => {
-                card?.classList.remove('targetable', 'target-invalid', 'blind-random-target');
+                if (card) window.BattleBoard.setFighterTarget(card);
             });
         };
 
@@ -6369,16 +6309,11 @@ const POKEMON_SELECTION_FEATURED_RENDER_BY_ID = Object.freeze({
             };
             [...playerCards, ...enemyCards].forEach((card) => {
                 if (!card) return;
-                if (getTargetForCardFromOptions(card, options)) {
-                    card.classList.add('targetable');
-                    if (blindedCast) {
-                        card.classList.add('blind-random-target');
-                    }
-                    card.classList.remove('target-invalid');
-                } else {
-                    card.classList.add('target-invalid');
-                    card.classList.remove('targetable');
-                }
+                window.BattleBoard.setFighterTarget(card, {
+                    selecting: true,
+                    legal: Boolean(getTargetForCardFromOptions(card, options)),
+                    blind: blindedCast,
+                });
             });
             options.targets.forEach((target) => {
                 const slot = Number.parseInt(target.slot, 10);
@@ -8943,26 +8878,18 @@ const POKEMON_SELECTION_FEATURED_RENDER_BY_ID = Object.freeze({
 
         const updateTimerBar = () => {
             if (!timerBar) return;
-            if (!turnExpiresAtMs) {
-                timerBar.style.width = `${TIMER_MAX_WIDTH}px`;
-                if (timerCountdown) {
-                    timerCountdown.textContent = String(Math.ceil((currentTurnDurationMs || TURN_DURATION_MS) / 1000));
-                }
-                return;
-            }
-            const remaining = Math.max(0, turnExpiresAtMs - getEstimatedServerNow());
-            const ratio = remaining / Math.max(1, currentTurnDurationMs || TURN_DURATION_MS);
-            const widthPx = Math.max(0, Math.round(TIMER_MAX_WIDTH * ratio));
-            timerBar.style.width = `${widthPx}px`;
-            if (timerCountdown) {
-                timerCountdown.textContent = String(Math.ceil(remaining / 1000));
-            }
+            const clock = window.BattleClock.readTurnClock(
+                turnExpiresAtMs || null, currentTurnDurationMs || TURN_DURATION_MS, getEstimatedServerNow()
+            );
+            window.BattleBoard.renderTurnClock(battleHud, clock, TIMER_MAX_WIDTH);
+            if (!turnExpiresAtMs) return;
+            const { remaining } = clock;
             const isPlayersTurn =
                 currentPlayerUsername &&
                 currentTurnUsername &&
                 usernamesMatch(currentTurnUsername, currentPlayerUsername);
             if (
-                remaining <= 750 &&
+                window.BattleClock.shouldSubmitTurn(remaining) &&
                 isPlayersTurn &&
                 normalizePendingTurn(pendingTurnState).unresolvedRandom === 0 &&
                 !normalizePendingTurn(pendingTurnState).turnStartChoice &&
@@ -9242,18 +9169,10 @@ const POKEMON_SELECTION_FEATURED_RENDER_BY_ID = Object.freeze({
         const renderEndTurnModal = (pool = {}, pending = null) => {
             const normalizedPool = normalizePool(pool);
             const normalizedPending = pending ? normalizePendingTurn(pending) : getPendingTurnWithOptimisticQueues();
-            Object.entries(normalizedPool).forEach(([type, amount]) => {
-                const leftEl = endTurnLeftAmountEls[type];
-                if (leftEl) {
-                    leftEl.textContent = String(amount);
-                }
-            });
-            Object.entries(normalizedPending.randomAssignments).forEach(([type, amount]) => {
-                const rightEl = endTurnRightAmountEls[type];
-                if (rightEl) {
-                    rightEl.textContent = String(amount);
-                }
-            });
+            window.BattleChakra.renderRandomAssignments({
+                available: endTurnLeftAmountEls,
+                assigned: endTurnRightAmountEls,
+            }, normalizedPool, normalizedPending.randomAssignments);
             if (endTurnChooseCountEl) {
                 endTurnChooseCountEl.textContent = String(normalizedPending.unresolvedRandom || 0);
             }
@@ -11191,18 +11110,10 @@ const POKEMON_SELECTION_FEATURED_RENDER_BY_ID = Object.freeze({
 
         // Shared by renderUnitHealth and the hover damage-preview flash so both always agree
         // on hp/hpCap/displayMaxHp and the resulting pixel width / "X/Y" text.
-        const computeUnitHealthMetrics = (unit) => {
-            const rawHp = isUnitBanished(unit) ? 0 : Number(unit?.hp);
-            const unitMaxHp = Number.isFinite(Number(unit?.maxHp)) ? Math.max(1, Math.ceil(Number(unit.maxHp))) : MAX_HP;
-            const hpCapRaw = Number.isFinite(Number(unit?.hpCap)) ? Math.ceil(Number(unit.hpCap)) : unitMaxHp;
-            const displayMaxHp = Math.max(1, unitMaxHp, hpCapRaw);
-            const hp = Math.max(0, Math.min(displayMaxHp, Number.isFinite(rawHp) ? Math.ceil(rawHp) : displayMaxHp));
-            const hpCap = Math.max(0, Math.min(displayMaxHp, hpCapRaw));
-            return { hp, hpCap, displayMaxHp };
-        };
-        const formatHealthText = (hp, hpCap, displayMaxHp) =>
-            hpCap < displayMaxHp ? `${hp}/${hpCap}` : `${hp}/${displayMaxHp}`;
-        const healthBarWidthForCard = (card) => window.ARENA_SCENE_VIEW
+        const computeUnitHealthMetrics = (unit) =>
+            window.BattleBoard.healthMetrics(unit, { banished: isUnitBanished(unit), defaultMaxHp: MAX_HP });
+        const formatHealthText = (hp, hpCap, displayMaxHp) => window.BattleBoard.formatHealth(hp, hpCap, displayMaxHp);
+        const healthBarWidthForCard = (card) => window.ARENA_SCENE_VIEW || document.documentElement.classList.contains('battle-scroll')
             ? card?.querySelector('.health-bar-container')?.clientWidth || HEALTH_BAR_MAX_WIDTH
             : HEALTH_BAR_MAX_WIDTH;
         const healthPxWidth = (hp, displayMaxHp, card) =>
@@ -11299,7 +11210,7 @@ const POKEMON_SELECTION_FEATURED_RENDER_BY_ID = Object.freeze({
                 removeCharacterFxElement(card, 'health-cap-icon');
                 card.classList.remove('has-health-cap');
             }
-            const face = card.querySelector('.character-face');
+            const face = window.BattleBoard.fighterPortrait(card);
             const dead = isUnitDeadLike(unit) || hp <= 0;
             if (cachedDead !== dead) {
                 card.classList.toggle('character-defeated', dead);
@@ -11416,18 +11327,8 @@ const POKEMON_SELECTION_FEATURED_RENDER_BY_ID = Object.freeze({
             const board = data.board && typeof data.board === 'object' ? data.board : null;
             if (!board) return;
             const previousBoard = latestBoardState;
-            const unitDiedBetweenStates = (previousUnit, nextUnit) => {
-                const prevHp = Number(previousUnit?.hp);
-                const nextHp = Number(nextUnit?.hp);
-                const wasAlive =
-                    previousUnit &&
-                    previousUnit.alive !== false &&
-                    (!Number.isFinite(prevHp) || prevHp > 0);
-                const isDead =
-                    nextUnit &&
-                    (nextUnit.alive === false || (Number.isFinite(nextHp) && nextHp <= 0));
-                return Boolean(wasAlive && isDead);
-            };
+            const unitDiedBetweenStates = (previousUnit, nextUnit) =>
+                window.BattleBoard.healthChange(previousUnit, nextUnit).died;
             const isNeganUnit = (unit) => {
                 const character = Number.isInteger(unit?.rosterIndex) ? rosterData?.[unit.rosterIndex] : null;
                 return character?.id === 'negan' || character?.characterId === 'negan';
@@ -11474,14 +11375,6 @@ const POKEMON_SELECTION_FEATURED_RENDER_BY_ID = Object.freeze({
             const opponentUsername = data.opponent?.username || currentOpponentUsername;
             const opponentUnits = opponentUsername ? board[opponentUsername] : null;
             const showHpAnimations = Boolean(previousBoard && typeof previousBoard === 'object');
-            const getHpDelta = (username, slot, nextUnit) => {
-                if (!showHpAnimations || !username || !Number.isInteger(slot)) return 0;
-                const previousUnit = Array.isArray(previousBoard[username]) ? previousBoard[username][slot] : null;
-                if (!previousUnit) return 0;
-                const previousHp = Math.max(0, Number(previousUnit?.hp) || 0);
-                const nextHp = Math.max(0, Number(nextUnit?.hp) || 0);
-                return roundCombatDisplayAmountUp(nextHp - previousHp);
-            };
             const getDefenseDelta = (username, slot, nextUnit) => {
                 if (!showHpAnimations || !username || !Number.isInteger(slot)) return 0;
                 const previousUnit = Array.isArray(previousBoard[username]) ? previousBoard[username][slot] : null;
@@ -11525,20 +11418,22 @@ const POKEMON_SELECTION_FEATURED_RENDER_BY_ID = Object.freeze({
                 );
             };
 
-            if (Array.isArray(playerCards) && Array.isArray(playerUnits)) {
-                playerCards.forEach((card, slot) => {
-                    const previousUnit = previousBoard?.[currentPlayerUsername]?.[slot];
-                    const delta = getHpDelta(currentPlayerUsername, slot, playerUnits[slot]);
-                    const defenseDelta = getDefenseDelta(currentPlayerUsername, slot, playerUnits[slot]);
-                    const barrierDelta = getBarrierDelta(currentPlayerUsername, slot, playerUnits[slot]);
-                    const died = unitDiedBetweenStates(previousUnit, playerUnits[slot]);
-                    const evaded = gainedEvadeNotification(currentPlayerUsername, slot, playerUnits[slot]);
-                    const missed = gainedMissNotification(currentPlayerUsername, slot, playerUnits[slot]);
-                    const seaSharkDelta = getSeaSharkStackDelta(currentPlayerUsername, slot, playerUnits[slot]);
-                    const ironRippedAway = didNeganIronRipAway(currentPlayerUsername, slot, playerUnits[slot]);
-                    renderUnitHealth(card, playerUnits[slot]);
-                    showConfirmedCombatEventFx(card, previousUnit, playerUnits[slot]);
-                    showConfirmedStatusChangeFx(card, previousUnit, playerUnits[slot]);
+            const renderTeamHealth = (cards, units, username) => {
+                if (!Array.isArray(cards) || !Array.isArray(units)) return;
+                cards.forEach((card, slot) => {
+                    const previousUnit = previousBoard?.[username]?.[slot];
+                    const nextUnit = units[slot];
+                    const { delta: hpDelta, died } = window.BattleBoard.healthChange(previousUnit, nextUnit);
+                    const delta = roundCombatDisplayAmountUp(hpDelta);
+                    const defenseDelta = getDefenseDelta(username, slot, nextUnit);
+                    const barrierDelta = getBarrierDelta(username, slot, nextUnit);
+                    const evaded = gainedEvadeNotification(username, slot, nextUnit);
+                    const missed = gainedMissNotification(username, slot, nextUnit);
+                    const seaSharkDelta = getSeaSharkStackDelta(username, slot, nextUnit);
+                    const ironRippedAway = didNeganIronRipAway(username, slot, nextUnit);
+                    renderUnitHealth(card, nextUnit);
+                    showConfirmedCombatEventFx(card, previousUnit, nextUnit);
+                    showConfirmedStatusChangeFx(card, previousUnit, nextUnit);
                     if (ironRippedAway) {
                         showTemporaryCardFx(
                             card,
@@ -11548,10 +11443,10 @@ const POKEMON_SELECTION_FEATURED_RENDER_BY_ID = Object.freeze({
                         );
                     }
                     if (seaSharkDelta > 0) {
-                        renderAquamanSeaSharkFx(card, getAquamanSeaSharkStacks(playerUnits[slot]), seaSharkDelta);
+                        renderAquamanSeaSharkFx(card, getAquamanSeaSharkStacks(nextUnit), seaSharkDelta);
                     }
                     if (died) {
-                        playCharacterDeathFx(card, previousUnit, playerUnits[slot]);
+                        playCharacterDeathFx(card, previousUnit, nextUnit);
                     }
                     if (delta) {
                         showFloatingHpDelta(card, delta);
@@ -11574,69 +11469,15 @@ const POKEMON_SELECTION_FEATURED_RENDER_BY_ID = Object.freeze({
                         animateBarrierImpact(card, barrierDelta);
                     }
                     if (evaded) {
-                        showEvadeFeedback(card, playerUnits[slot]);
+                        showEvadeFeedback(card, nextUnit);
                     }
                     if (missed) {
-                        showMissFeedback(card, playerUnits[slot]);
+                        showMissFeedback(card, nextUnit);
                     }
                 });
-            }
-            if (Array.isArray(enemyCards) && Array.isArray(opponentUnits)) {
-                enemyCards.forEach((card, slot) => {
-                    const previousUnit = previousBoard?.[opponentUsername]?.[slot];
-                    const delta = getHpDelta(opponentUsername, slot, opponentUnits[slot]);
-                    const defenseDelta = getDefenseDelta(opponentUsername, slot, opponentUnits[slot]);
-                    const barrierDelta = getBarrierDelta(opponentUsername, slot, opponentUnits[slot]);
-                    const died = unitDiedBetweenStates(previousUnit, opponentUnits[slot]);
-                    const evaded = gainedEvadeNotification(opponentUsername, slot, opponentUnits[slot]);
-                    const missed = gainedMissNotification(opponentUsername, slot, opponentUnits[slot]);
-                    const seaSharkDelta = getSeaSharkStackDelta(opponentUsername, slot, opponentUnits[slot]);
-                    const ironRippedAway = didNeganIronRipAway(opponentUsername, slot, opponentUnits[slot]);
-                    renderUnitHealth(card, opponentUnits[slot]);
-                    showConfirmedCombatEventFx(card, previousUnit, opponentUnits[slot]);
-                    showConfirmedStatusChangeFx(card, previousUnit, opponentUnits[slot]);
-                    if (ironRippedAway) {
-                        showTemporaryCardFx(
-                            card,
-                            'negan-iron-rip-away-fx',
-                            '<img src="/assets/images/external-mirror/i.imgur.com/e45f6ac5a39c4c9719e3.png" alt=""><span class="negan-iron-rip-burn a"></span><span class="negan-iron-rip-burn b"></span><span class="negan-iron-rip-smoke"></span>',
-                            1700
-                        );
-                    }
-                    if (seaSharkDelta > 0) {
-                        renderAquamanSeaSharkFx(card, getAquamanSeaSharkStacks(opponentUnits[slot]), seaSharkDelta);
-                    }
-                    if (died) {
-                        playCharacterDeathFx(card, previousUnit, opponentUnits[slot]);
-                    }
-                    if (delta) {
-                        showFloatingHpDelta(card, delta);
-                        animateUnitImpact(card, delta);
-                    }
-                    if (defenseDelta) {
-                        showFloatingCombatText(
-                            card,
-                            `${defenseDelta > 0 ? '+' : ''}${defenseDelta} ${getProtectionDisplayLabel('shield')}`,
-                            `shield ${defenseDelta < 0 ? 'break' : 'gain'}`
-                        );
-                        animateDefenseImpact(card, defenseDelta);
-                    }
-                    if (barrierDelta) {
-                        showFloatingCombatText(
-                            card,
-                            `${barrierDelta > 0 ? '+' : ''}${barrierDelta} ${getProtectionDisplayLabel('forcefield')}`,
-                            `forcefield ${barrierDelta < 0 ? 'break' : 'gain'}`
-                        );
-                        animateBarrierImpact(card, barrierDelta);
-                    }
-                    if (evaded) {
-                        showEvadeFeedback(card, opponentUnits[slot]);
-                    }
-                    if (missed) {
-                        showMissFeedback(card, opponentUnits[slot]);
-                    }
-                });
-            }
+            };
+            renderTeamHealth(playerCards, playerUnits, currentPlayerUsername);
+            renderTeamHealth(enemyCards, opponentUnits, opponentUsername);
         };
 
         const findSkillById = (skillId) => {
@@ -14383,14 +14224,7 @@ const POKEMON_SELECTION_FEATURED_RENDER_BY_ID = Object.freeze({
             });
         };
 
-        document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'visible') {
-                requestImmediateMatchSync('visibility-resume');
-            }
-        });
-        window.addEventListener('pageshow', () => requestImmediateMatchSync('page-resume'));
-        window.addEventListener('online', () => requestImmediateMatchSync('network-online'));
-        window.addEventListener('focus', () => requestImmediateMatchSync('window-focus'));
+        window.BattleRecovery.onReturnToBattle(requestImmediateMatchSync);
 
         if (matchChatToggle && matchChatEl) {
             matchChatToggle.addEventListener('click', () => {
@@ -15278,7 +15112,7 @@ const POKEMON_SELECTION_FEATURED_RENDER_BY_ID = Object.freeze({
             const queueIcon = target.closest('.player-characters .skillqueue');
             if (queueIcon) {
                 const card = queueIcon.closest('.character-card');
-                const actorSlot = Array.from(document.querySelectorAll('.player-characters .character-card')).indexOf(card);
+                const actorSlot = window.BattleBoard.fighterCards(document.querySelector('.player-characters')).indexOf(card);
                 if (actorSlot >= 0 && getQueuedSkillForActorSlot(actorSlot)) {
                     event.preventDefault();
                     clearActiveSkillTargeting();
@@ -15483,8 +15317,8 @@ const POKEMON_SELECTION_FEATURED_RENDER_BY_ID = Object.freeze({
                         .map((entry) => resolveRosterIndex(entry))
                         .filter((index) => Number.isInteger(index) && index >= 0);
 
-                const playerCardsLocal = Array.from(document.querySelectorAll('.player-characters .character-card'));
-                const enemyCardsLocal = Array.from(document.querySelectorAll('.enemy-characters .character-card'));
+                const playerCardsLocal = window.BattleBoard.fighterCards(document.querySelector('.player-characters'));
+                const enemyCardsLocal = window.BattleBoard.fighterCards(document.querySelector('.enemy-characters'));
                 playerCardsLocal.forEach((card) => card && card.classList.remove('targetable'));
                 if (!playerCardsLocal.length || !enemyCardsLocal.length) return;
                 const team = resolveTeamRosterIndices(data.player?.team);
@@ -15948,18 +15782,11 @@ const POKEMON_SELECTION_FEATURED_RENDER_BY_ID = Object.freeze({
             if (!chakraTypes.includes(normalizedType)) return false;
             const nextPool = clonePoolState(playerPoolState);
             const nextPending = clonePendingTurnState(pendingTurnState);
-            if (delta === 1) {
-                if (nextPending.unresolvedRandom <= 0) return false;
-                if ((nextPool[normalizedType] || 0) <= 0) return false;
-                nextPool[normalizedType] -= 1;
-                nextPending.randomAssignments[normalizedType] = (nextPending.randomAssignments[normalizedType] || 0) + 1;
-                nextPending.unresolvedRandom -= 1;
-            } else if (delta === -1) {
-                if ((nextPending.randomAssignments[normalizedType] || 0) <= 0) return false;
-                nextPool[normalizedType] += 1;
-                nextPending.randomAssignments[normalizedType] -= 1;
-                nextPending.unresolvedRandom += 1;
-            } else {
+            try {
+                nextPending.unresolvedRandom = window.BattleChakra.adjustRandomChakra(
+                    nextPool, nextPending.randomAssignments, nextPending.unresolvedRandom, normalizedType, delta
+                );
+            } catch {
                 return false;
             }
             renderChakra(nextPool);

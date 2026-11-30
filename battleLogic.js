@@ -7,6 +7,9 @@ const {
     getPokemonTypeEffectiveness,
 } = require('./pokemonTypeSystem');
 const { resolveDittoTransformationFacePicture } = require('./pokemonDittoTransformationFaces');
+const { queuedSkills, resolveCastEffects, recordCommittedCast, resolveReactiveDefense, buildSkillReplacementMap, resolveCatalogSkill, absorbDamage, applyResolvedDamage, applyResolvedHealing, selectSkillTargets,
+    tickCooldown, commitCastCooldown, skillClassIsBlocked, skillInterruptionRules, skillMatchesReflectRule, resolveCastRecipients, selectReflectedTarget } = require('./scripts/battle-resolution');
+const { refundReservedChakra } = require('./scripts/battle-chakra');
 const defaultCharacters = applyPokemonTypeSystem(require('./characters.js'), { strict: true });
 
 const defaultBattleRandom = () => Math.random();
@@ -303,7 +306,7 @@ const buildCopiedCharacterMetadata = ({
     const targetFaceOverride = copyBaseCharacter
         ? ''
         : String(getActiveStatusMetadataValue(targetState, 'facePictureOverride') || '').trim();
-    const targetReplacementMap = copyBaseCharacter ? {} : buildSkillReplacementMap(targetState);
+    const targetReplacementMap = copyBaseCharacter ? {} : buildSkillReplacementMap(targetState?.statuses);
     const targetPokemonTypes = copyBaseCharacter
         ? []
         : getActivePokemonTypes({ character: targetCharacter, unit: targetUnit });
@@ -604,35 +607,6 @@ const getSkillTargetType = (characters, rosterIndex, skillIndex) => {
     return skill?.target || null;
 };
 
-const buildSkillReplacementMap = (actorState) => {
-    const map = {};
-    const statuses = Array.isArray(actorState?.statuses) ? actorState.statuses : [];
-    statuses.forEach((status) => {
-        const remaining = Number(status?.remainingTurns) || 0;
-        if (remaining <= 0) return;
-        const byRemaining = status?.metadata?.skillReplacementsByRemainingTurns;
-        const replacementsFromRemaining =
-            byRemaining && typeof byRemaining === 'object'
-                ? byRemaining[String(remaining)] || byRemaining[remaining]
-                : null;
-        const replacements =
-            replacementsFromRemaining && typeof replacementsFromRemaining === 'object'
-                ? replacementsFromRemaining
-                : status?.metadata?.skillReplacements;
-        if (!replacements || typeof replacements !== 'object') return;
-        const requiredSourceSkillId =
-            typeof status?.metadata?.skillReplacementsRequireSourceSkillId === 'string'
-                ? status.metadata.skillReplacementsRequireSourceSkillId
-                : '';
-        if (requiredSourceSkillId && status?.sourceSkillId !== requiredSourceSkillId) return;
-        Object.entries(replacements).forEach(([fromId, toId]) => {
-            if (!fromId || !toId) return;
-            map[fromId] = toId;
-        });
-    });
-    return map;
-};
-
 const getEffectiveCharacterOverrideId = (actorState) => {
     const statuses = Array.isArray(actorState?.statuses) ? actorState.statuses : [];
     return statuses
@@ -726,24 +700,7 @@ const resolveEffectiveSkill = ({ characters, rosterIndex, skillIndex, actorState
     const character = resolveEffectiveCharacter({ characters, rosterIndex, actorState });
     const baseSkill = character?.skills?.[skillIndex] || null;
     if (!baseSkill) return null;
-    const replacementMap = buildSkillReplacementMap(actorState);
-    const useEvolvedSkills = (Array.isArray(actorState?.statuses) ? actorState.statuses : []).some(
-        (status) => (Number(status?.remainingTurns) || 0) > 0 && Boolean(status?.metadata?.useEvolvedSkills)
-    );
-    let resolvedSkill = useEvolvedSkills && baseSkill?.evolvesTo ? baseSkill.evolvesTo : baseSkill;
-    const visited = new Set();
-    while (resolvedSkill?.id && replacementMap[resolvedSkill.id] && !visited.has(resolvedSkill.id)) {
-        visited.add(resolvedSkill.id);
-        const replacementId = replacementMap[resolvedSkill.id];
-        const replacementSkill =
-            (Array.isArray(character?.skills) ? character.skills : []).find((skill) => skill?.id === replacementId) ||
-            null;
-        if (!replacementSkill) {
-            break;
-        }
-        resolvedSkill = replacementSkill;
-    }
-    return resolvedSkill || baseSkill;
+    return resolveCatalogSkill(baseSkill, character?.skills, buildSkillReplacementMap(actorState?.statuses), actorState?.statuses);
 };
 
 const isStatusActiveForMetadata = (status, ownerUnit = null) => {
@@ -1381,94 +1338,16 @@ const computeTargetOptions = ({ match, actingUsername, actorSlot, skillIndex, ch
                 alive: false,
             }));
 
-    switch (targetType) {
-        case 'dead-ally-first':
-        case 'dead-ally-lowest-slot': {
-            result.mode = 'single';
-            result.targets = mapDeadTargets(actingUsername, actorBoard);
-            break;
-        }
-        case 'single-ally-or-dead-ally': {
-            result.mode = 'single';
-            result.targets = [
-                ...mapTargets(actingUsername, actorBoard, { helpfulTargeting: true }).filter(
-                    (t) => t.slot !== actorSlot
-                ),
-                ...mapDeadTargets(actingUsername, actorBoard).filter((t) => t.slot !== actorSlot),
-            ];
-            break;
-        }
-        case 'single-enemy-or-ally': {
-            result.mode = 'single';
-            result.targets = [
-                ...mapTargets(actingUsername, actorBoard, { helpfulTargeting: true }).filter(
-                    (t) => t.slot !== actorSlot
-                ),
-                ...mapTargets(opponentUsername, opponentBoard, {
-                    enemyTargeting: true,
-                    skillClasses: effectiveSkill?.classes || [],
-                }),
-            ];
-            break;
-        }
-        case 'single-enemy': {
-            result.mode = 'single';
-            result.targets = mapTargets(opponentUsername, opponentBoard, {
-                enemyTargeting: true,
-                skillClasses: effectiveSkill?.classes || [],
-            });
-            break;
-        }
-        case 'all-enemy':
-        case 'random-enemy': {
-            result.mode = 'all';
-            result.targets = mapTargets(opponentUsername, opponentBoard, {
-                enemyTargeting: true,
-                skillClasses: effectiveSkill?.classes || [],
-            });
-            break;
-        }
-        case 'self': {
-            result.mode = 'self';
-            result.targets = mapTargets(actingUsername, actorBoard, { helpfulTargeting: true }).filter(
-                (t) => t.slot === actorSlot
-            );
-            break;
-        }
-        case 'single-ally': {
-            result.mode = 'single';
-            result.targets = mapTargets(actingUsername, actorBoard, { helpfulTargeting: true }).filter(
-                (t) => t.slot !== actorSlot
-            );
-            break;
-        }
-        case 'self-or-single-ally': {
-            result.mode = 'single';
-            result.targets = mapTargets(actingUsername, actorBoard, { helpfulTargeting: true });
-            break;
-        }
-        case 'all-allies': {
-            result.mode = 'all';
-            result.targets = mapTargets(actingUsername, actorBoard, { helpfulTargeting: true });
-            break;
-        }
-        case 'single-character': {
-            result.mode = 'single';
-            result.targets = [
-                ...mapTargets(actingUsername, actorBoard),
-                ...mapTargets(opponentUsername, opponentBoard, {
-                    enemyTargeting: true,
-                    skillClasses: effectiveSkill?.classes || [],
-                }),
-            ];
-            break;
-        }
-        default: {
-            result.mode = 'unknown';
-            result.targets = [];
-            break;
-        }
-    }
+    Object.assign(result, selectSkillTargets({
+        type: targetType,
+        actorSlot,
+        allies: helpful => mapTargets(actingUsername, actorBoard, helpful ? { helpfulTargeting: true } : undefined),
+        enemies: () => mapTargets(opponentUsername, opponentBoard, {
+            enemyTargeting: true,
+            skillClasses: effectiveSkill?.classes || [],
+        }),
+        deadAllies: () => mapDeadTargets(actingUsername, actorBoard),
+    }));
 
     return result;
 };
@@ -3550,25 +3429,6 @@ const getCharacterActiveSkillIndices = (character) => {
     return fallback;
 };
 
-const skillMatchesReflectRule = ({ statusMetadata = {}, skillClasses = [], skillIsHarmful = false }) => {
-    if (!statusMetadata || typeof statusMetadata !== 'object') return false;
-    if (Boolean(statusMetadata.reflectOnlyHarmfulSkills) && !skillIsHarmful) return false;
-    if (
-        Array.isArray(statusMetadata.reflectOnlySkillClasses) &&
-        statusMetadata.reflectOnlySkillClasses.length > 0 &&
-        !statusMetadata.reflectOnlySkillClasses.some((entry) => hasSkillClass(skillClasses, entry))
-    ) {
-        return false;
-    }
-    if (
-        Array.isArray(statusMetadata.reflectExcludeSkillClasses) &&
-        statusMetadata.reflectExcludeSkillClasses.some((entry) => hasSkillClass(skillClasses, entry))
-    ) {
-        return false;
-    }
-    return true;
-};
-
 const getAdditionalIncomingStatusDuration = ({ targetState, incomingStatusId, incomingMetadata }) => {
     const statuses = Array.isArray(targetState?.statuses) ? targetState.statuses : [];
     if (!statuses.length) return 0;
@@ -4062,6 +3922,21 @@ const maybeTriggerReactiveDefenses = ({
     if (classFilter.length > 0 && !classFilter.some((entry) => hasSkillClass(skillClasses, entry))) {
         return false;
     }
+    return resolveReactiveDefense({
+        trigger: () => applyReactiveTrapEffects({
+            match, actingUsername, recipient, actorUnit, sourceSkillId, targetState, trapStatus, trapMetadata,
+        }),
+        consume: () => {
+            if (!Boolean(trapMetadata?.persistOnTrigger)) statuses.splice(trapIndex, 1);
+            targetState.statuses = statuses;
+        },
+        cancels: trapMetadata?.counterCancelsSkill,
+    });
+};
+
+const applyReactiveTrapEffects = ({
+    match, actingUsername, recipient, actorUnit, sourceSkillId, targetState, trapStatus, trapMetadata,
+}) => {
     const counterDamage =
         Math.max(0, Number(trapMetadata?.counterDamage) || 0) +
         getAliveTeamMemberScalingBonus({
@@ -4282,12 +4157,6 @@ const maybeTriggerReactiveDefenses = ({
             fresh: false,
         });
     }
-
-    if (!Boolean(trapMetadata?.persistOnTrigger)) {
-        statuses.splice(trapIndex, 1);
-    }
-    targetState.statuses = statuses;
-    return Boolean(trapMetadata?.counterCancelsSkill);
 };
 
 // Lance's Champion's Six: each of his 3 starting Pokemon carries a hidden
@@ -4490,9 +4359,8 @@ const applyDamageToUnit = (unit, rawAmount, context = {}) => {
             const status = targetState.statuses[i];
             const points = Math.max(0, Number(status?.metadata?.destructibleDefensePoints) || 0);
             if (points <= 0) continue;
-            const absorbed = Math.min(incoming, points);
-            incoming -= absorbed;
-            const remainingPoints = points - absorbed;
+            const { absorbed, remainingDamage, remainingPoints } = absorbDamage(incoming, points);
+            incoming = remainingDamage;
             const nextMetadata = { ...(status.metadata || {}), destructibleDefensePoints: remainingPoints };
             const restoreConfig =
                 nextMetadata?.destructibleDefenseRestore &&
@@ -4794,14 +4662,12 @@ const applyDamageToUnit = (unit, rawAmount, context = {}) => {
             return 0;
         }
     }
-    const previousHp = Math.max(0, Number(unit.hp) || 0);
-    unit.hp = Math.max(contextualMinimumHp, previousHp - dealt);
-    if (dealt > 0 && unit.hp === contextualMinimumHp && previousHp > contextualMinimumHp) {
+    const { preventedDefeat } = applyResolvedDamage(unit, dealt, contextualMinimumHp);
+    if (preventedDefeat) {
         const preventedDeathStatus = (Array.isArray(targetState.statuses) ? targetState.statuses : []).find(
             (status) =>
                 isStatusActiveForMetadata(status, unit) &&
-                Boolean(status?.metadata?.consumeOnPreventedDeath) &&
-                Math.max(0, previousHp - dealt) < contextualMinimumHp
+                Boolean(status?.metadata?.consumeOnPreventedDeath)
         );
         if (preventedDeathStatus) {
             targetState.statuses = (Array.isArray(targetState.statuses) ? targetState.statuses : []).filter(
@@ -5316,10 +5182,8 @@ const applyHealToUnit = (unit, rawAmount, context = {}) => {
     }
     const totals = getStatusMetadataTotals(targetState);
     const heal = Math.max(0, Number(rawAmount) || 0) * Math.max(0, Number(totals.healReceivedMultiplier) || 0);
-    const before = Number(unit.hp) || 0;
     const cap = Math.max(0, Number(unit?.hpCap) || DEFAULT_HP);
-    unit.hp = Math.min(DEFAULT_HP, cap, before + heal);
-    const healed = Math.max(0, unit.hp - before);
+    const healed = applyResolvedHealing(unit, heal, Math.min(DEFAULT_HP, cap));
     if (healed > 0) {
         const sequence = Math.max(0, Number(targetState._combatAnimationSequence) || 0) + 1;
         targetState._combatAnimationSequence = sequence;
@@ -5663,14 +5527,13 @@ const consumeOutgoingBarrierOnSource = ({
             survivors.push(status);
             return;
         }
-        const absorbed = Math.min(remainingAmount, points);
+        const { absorbed, remainingDamage, remainingPoints } = absorbDamage(remainingAmount, points);
         if (absorbed <= 0) {
             survivors.push(status);
             return;
         }
-        remainingAmount -= absorbed;
+        remainingAmount = remainingDamage;
         changed = true;
-        const remainingPoints = points - absorbed;
         const nextMetadata = { ...(status.metadata || {}), barrierPoints: remainingPoints };
         if (remainingPoints <= 0) {
             const removeStatusIdsOnBreak = Array.isArray(status?.metadata?.removeStatusIdsOnBreak)
@@ -7111,26 +6974,7 @@ const refundReservedChakraForSkippedAction = ({ match, username, pending, entry 
     if (!match || !username || !entry) return;
     const pool = match.chakraPools?.[username];
     if (!pool) return;
-    const reservedSpecific =
-        entry.reservedSpecific && typeof entry.reservedSpecific === 'object' ? entry.reservedSpecific : {};
-    Object.keys(reservedSpecific).forEach((type) => {
-        const amount = Number(reservedSpecific[type]) || 0;
-        if (amount > 0) {
-            pool[type] = (Number(pool[type]) || 0) + amount;
-        }
-    });
-    let requiredRandomRemaining = Math.max(0, Number(entry.requiredRandom) || 0);
-    if (requiredRandomRemaining > 0 && pending?.randomAssignments && typeof pending.randomAssignments === 'object') {
-        Object.keys(pending.randomAssignments).forEach((type) => {
-            if (requiredRandomRemaining <= 0) return;
-            const available = Math.max(0, Number(pending.randomAssignments[type]) || 0);
-            if (available <= 0) return;
-            const refundAmount = Math.min(available, requiredRandomRemaining);
-            pending.randomAssignments[type] = available - refundAmount;
-            pool[type] = (Number(pool[type]) || 0) + refundAmount;
-            requiredRandomRemaining -= refundAmount;
-        });
-    }
+    refundReservedChakra(pool, entry, pending?.randomAssignments);
     match.chakraPools[username] = pool;
 };
 
@@ -7244,10 +7088,7 @@ const resolvePendingTurnSkills = ({ match, actingUsername, characters }) => {
     });
     const turnMarker = `${actingUsername}:${Number(match?.economy?.turnCounts?.[actingUsername]) || 0}`;
 
-    for (let queueIndex = 0; queueIndex < queuedActions.length; queueIndex += 1) {
-        const queued = queuedActions[queueIndex];
-        const actorSlot = Number.parseInt(queued?.actorSlot, 10);
-        if (!Number.isInteger(actorSlot) || actorSlot < 0) continue;
+    for (const { action: queued, actorSlot } of queuedSkills(queuedActions)) {
 
         // A manually-queued skill had its chakra reserved back when it was queued
         // (server.js queueSkillForActorSlot). If it turns out to be unusable by the
@@ -7333,12 +7174,8 @@ const resolvePendingTurnSkills = ({ match, actingUsername, characters }) => {
                     .filter(Boolean);
             })
         );
-        if (
-            blockedSkillClasses.size > 0 &&
-            (Array.isArray(skill?.classes) ? skill.classes : []).some((entry) =>
-                blockedSkillClasses.has(typeof entry === 'string' ? entry.trim().toLowerCase() : '')
-            )
-        ) {
+        if (blockedSkillClasses.size > 0 &&
+            skillClassIsBlocked(Array.isArray(skill?.classes) ? skill.classes : [], blockedSkillClasses)) {
             refundSkippedQueuedAction();
             continue;
         }
@@ -7369,12 +7206,7 @@ const resolvePendingTurnSkills = ({ match, actingUsername, characters }) => {
             refundSkippedQueuedAction();
             continue;
         }
-        if (skill?.id) {
-            const skillUses =
-                actorState.skillUses && typeof actorState.skillUses === 'object' ? actorState.skillUses : {};
-            skillUses[skill.id] = (Number(skillUses[skill.id]) || 0) + 1;
-            actorState.skillUses = skillUses;
-        }
+        recordCommittedCast(actorState, { skill });
         const preChannelCancelChakraGains = collectPreChannelCancelChakraGains({
             match,
             skill,
@@ -7849,8 +7681,8 @@ const resolvePendingTurnSkills = ({ match, actingUsername, characters }) => {
             skill,
             effects: onOwnerSkillUseEffects.length ? [...baseEffects, ...onOwnerSkillUseEffects] : baseEffects,
         });
-        const skillCannotBeCountered =
-            Boolean(skill?.cannotBeCountered) || hasSkillClass(skill?.classes || [], 'uncounterable');
+        const { counterable, reflectable } = skillInterruptionRules(skill);
+        const skillCannotBeCountered = !counterable;
         const actingCharacterId = normalizeBattleCharacterId(actorCharacter) || null;
         actorState.snapshots = actorState.snapshots || {};
         actorState.snapshots._lastUsedSkillIdThisTurn = skill.id || '';
@@ -8035,8 +7867,7 @@ const resolvePendingTurnSkills = ({ match, actingUsername, characters }) => {
                 if (mentalGuardReflectHolder) break;
             }
         }
-        const skillCannotBeReflected =
-            Boolean(skill?.cannotBeReflected) || hasSkillClass(skill?.classes || [], 'unreflectable');
+        const skillCannotBeReflected = !reflectable;
         const shouldReflectTargetsByPersonalStatus = !skillCannotBeReflected && canReflectByPersonalStatus;
         const shouldReflectTargetsByOwnerStatus = !skillCannotBeReflected && canReflectByOwnerStatus;
         const shouldReflectTargetsByMentalGuard = !skillCannotBeReflected && Boolean(mentalGuardReflectHolder);
@@ -8134,16 +7965,10 @@ const resolvePendingTurnSkills = ({ match, actingUsername, characters }) => {
             wonderGuardDecisionByRecipientKey.set(recipientKey, true);
             return true;
         };
-        const reflectRecipients = (recipients = []) =>
-            (Array.isArray(recipients) ? recipients : [])
-                .filter((recipient) => !shouldWonderGuardIgnoreRecipient(recipient))
-                .filter(
-                    (recipient) =>
-                        !counteredRecipientKeys.has(
-                            `${recipient?.username || ''}:${recipient?.slot ?? ''}`
-                        )
-                )
-                .map((recipient) => {
+        const reflectRecipients = (recipients) => resolveCastRecipients(recipients, {
+            eligible: recipient => !shouldWonderGuardIgnoreRecipient(recipient),
+            accepts: recipient => !counteredRecipientKeys.has(`${recipient?.username || ''}:${recipient?.slot ?? ''}`),
+            redirect: recipient => {
                 if (!recipient?.unit || recipient.unit.alive === false) return recipient;
                 if (recipient.username === actingUsername) return recipient;
                 if (shouldReflectTargetsByOwnerStatus) {
@@ -8169,10 +7994,9 @@ const resolvePendingTurnSkills = ({ match, actingUsername, characters }) => {
                             entry.unit.alive !== false &&
                             Number(entry.slot) !== Number(actorSlot)
                     );
-                    if (alternatives.length > 0) {
-                        return alternatives[Math.floor(battleRandom() * alternatives.length)];
-                    }
-                    return { username: actingUsername, slot: actorSlot, unit: actorUnit };
+                    return selectReflectedTarget(
+                        alternatives, { username: actingUsername, slot: actorSlot, unit: actorUnit }, battleRandom
+                    );
                 }
                 if (shouldReflectTargetsByMentalGuard) {
                     return { username: actingUsername, slot: actorSlot, unit: actorUnit };
@@ -8199,15 +8023,13 @@ const resolvePendingTurnSkills = ({ match, actingUsername, characters }) => {
                         entry.unit.alive !== false &&
                         Number(entry.slot) !== Number(actorSlot)
                 );
-                if (alternatives.length > 0) {
-                    const redirect = alternatives[Math.floor(battleRandom() * alternatives.length)];
-                    reflectedRecipientByOriginalKey.set(originalKey, redirect);
-                    return redirect;
-                }
-                const fallback = { username: actingUsername, slot: actorSlot, unit: actorUnit };
-                reflectedRecipientByOriginalKey.set(originalKey, fallback);
-                return fallback;
-            });
+                const redirect = selectReflectedTarget(
+                    alternatives, { username: actingUsername, slot: actorSlot, unit: actorUnit }, battleRandom
+                );
+                reflectedRecipientByOriginalKey.set(originalKey, redirect);
+                return redirect;
+            },
+        });
         const resolveRecipients = (effect) => {
             const scope = effect?.scope;
             if (scope === 'self') {
@@ -8786,11 +8608,8 @@ const resolvePendingTurnSkills = ({ match, actingUsername, characters }) => {
 
         const actorSilencedToNonDamage = hasStatusMetadataFlag(actorState, 'silenceNonDamageEffects');
         const chosenSkillClass = resolveSkillClassChoiceForCast({ skill, queued });
-        effects.forEach((rawEffect) => {
-            const effect = materializeEffectWithSkillClassChoice(rawEffect, chosenSkillClass);
-            if (!effect) return;
-            if (skillInterrupted) return;
-            const effectType = effect?.type;
+        const applySkillEffect = (effect, rawEffect) => {
+            const effectType = effect.type;
             if (
                 actorSilencedToNonDamage &&
                 effectType !== 'damage' &&
@@ -12893,258 +12712,267 @@ const resolvePendingTurnSkills = ({ match, actingUsername, characters }) => {
                     match.chakraPools[actingUsername] = sourcePool;
                 });
             }
-        });
-
-        const unpierceableBudgetByRecipient = new Map();
-        const standardMitigationBudgetByRecipient = new Map();
-        const percentMitigationStateByRecipient = new Map();
-        const pokemonTypeEffectivenessAppliedRecipients = new Set();
-        pendingDamage.forEach((entry) => {
-            if (!entry?.recipient?.unit || entry.recipient.unit.alive === false) return;
-            const landedOwnerStatus = entry?.onLandedDamageApplyStatusToOwner;
-            if (
-                landedOwnerStatus?.statusId &&
-                entry.recipient.username !== actingUsername
-            ) {
-                applyStatus({
-                    targetState: actorState,
-                    targetUnit: actorUnit,
-                    statusId: landedOwnerStatus.statusId,
-                    duration: landedOwnerStatus.duration,
-                    sourceSkillId: skill.id || null,
-                    sourceUsername: actingUsername,
-                    sourceSlot: actorSlot,
-                    metadata: landedOwnerStatus.metadata || {},
-                    fresh: false,
-                });
-            }
-            const mitigationBudgetKey = `${entry.recipient.username || ''}:${
-                Number.isInteger(entry.recipient.slot) ? entry.recipient.slot : ''
-            }`;
-            const recipientKey = `${entry.recipient.username || ''}:${entry.recipient.slot ?? ''}`;
-            let adjustedAmount = Math.max(0, Number(entry.amount) || 0);
-            let wasSuperEffective = false;
-            const targetState = ensureUnitStateShape(entry.recipient.unit);
-            const targetCharacter = resolveEffectiveCharacter({
-                characters,
-                rosterIndex: entry.recipient.unit.rosterIndex,
-                actorState: targetState,
-            });
-            const isPokemonMatchup =
-                String(actorCharacter?.arena || actorCharacter?.universe || '').trim().toLowerCase() === 'pokemon' &&
-                String(targetCharacter?.arena || targetCharacter?.universe || '').trim().toLowerCase() === 'pokemon';
-            if (
-                isPokemonMatchup &&
-                entry.recipient.username !== actingUsername &&
-                !entry.fixedDamage &&
-                !pokemonTypeEffectivenessAppliedRecipients.has(recipientKey)
-            ) {
-                const moveType = weatherEffectiveMoveType(match, getPokemonMoveType(skill?.classes || []));
-                const defendingTypes = getActivePokemonTypes({
-                    character: targetCharacter,
-                    unit: entry.recipient.unit,
-                });
-                const effectiveness = getPokemonTypeEffectiveness(moveType, defendingTypes);
-                pokemonTypeEffectivenessAppliedRecipients.add(recipientKey);
-                if (effectiveness.modifier !== 0) {
-                    wasSuperEffective = effectiveness.modifier > 0;
-                    adjustedAmount = effectiveness.modifier < 0
-                        ? Math.max(5, adjustedAmount + effectiveness.modifier)
-                        : adjustedAmount + effectiveness.modifier;
-                    match._pokemonTypeEffectivenessSequence =
-                        Math.max(0, Number(match._pokemonTypeEffectivenessSequence) || 0) + 1;
-                    targetState.pokemonTypeEffectivenessEvent = {
-                        label: effectiveness.label,
-                        modifier: effectiveness.modifier,
-                        sourceSkillId: entry.sourceSkillId || skill.id || null,
-                        sequence: match._pokemonTypeEffectivenessSequence,
-                    };
-                }
-            }
-            const recipientWasAlive = entry.recipient.unit.alive !== false;
-            const dealt = applyDamageToUnit(entry.recipient.unit, adjustedAmount, {
-                        match,
-                        sourceUsername: actingUsername,
-                        sourceSlot: actorSlot,
-                        sourceCharacterId: entry.sourceCharacterId,
-                        sourceSkillId: entry.sourceSkillId || skill.id || null,
-                        targetUsername: entry.recipient.username,
-                        targetSlot: entry.recipient.slot,
-                        sourceBaseDamage: entry.sourceBaseDamage,
-                        skillClasses: entry.skillClasses || skill.classes || [],
-                        fixedDamage: Boolean(entry.fixedDamage),
-                        ignoreDamageImmunity: Boolean(entry.ignoreDamageImmunity),
-                        ignoreAfflictionDamageImmunity: Boolean(entry.ignoreAfflictionDamageImmunity),
-                        ignoreDamageReduction:
-                            Boolean(entry.ignoreDamageReduction) || Boolean(entry.healthStealDamage),
-                        ignoreDestructibleDefense: entry.ignoreDestructibleDefense,
-                        unpierceableBudgetMap: unpierceableBudgetByRecipient,
-                        unpierceableBudgetKey: mitigationBudgetKey,
-                        standardMitigationBudgetMap: standardMitigationBudgetByRecipient,
-                        standardMitigationBudgetKey: mitigationBudgetKey,
-                        percentMitigationStateMap: percentMitigationStateByRecipient,
-                        percentMitigationStateKey: mitigationBudgetKey,
-                    });
-            // Trainer Red counter-strategy memory: tally how much damage the
-            // human player's Pokemon deal to Red's units across the match,
-            // so it can be folded into his cross-match "most dangerous
-            // opponent" memory once the match ends (see
-            // recordTrainerRedBotMemory in server.js). Bot-vs-bot damage and
-            // self-inflicted damage are irrelevant here.
-            if (
-                dealt > 0 &&
-                match?.specialPveMissionId === 'trainer-red' &&
-                entry.recipient.username !== actingUsername &&
-                !String(actingUsername || '').startsWith('__game_bot__:') &&
-                entry.sourceCharacterId
-            ) {
-                if (!match.trainerRedDamageByCharacterId || typeof match.trainerRedDamageByCharacterId !== 'object') {
-                    match.trainerRedDamageByCharacterId = {};
-                }
-                match.trainerRedDamageByCharacterId[entry.sourceCharacterId] =
-                    (Number(match.trainerRedDamageByCharacterId[entry.sourceCharacterId]) || 0) + dealt;
-            }
-            if (dealt > 0 && (wasSuperEffective || Boolean(entry.criticalHit))) {
-                const reactiveStatuses = (Array.isArray(targetState.statuses) ? targetState.statuses : [])
-                    .filter((status) => {
-                        if (!isStatusActiveForMetadata(status, entry.recipient.unit)) return false;
-                        return Boolean(status?.metadata?.onOwnerHitBySuperEffectiveOrCritical?.statusId);
-                    });
-                reactiveStatuses.forEach((status) => {
-                    const reaction = status.metadata.onOwnerHitBySuperEffectiveOrCritical;
-                    applyStatus({
-                        targetState,
-                        targetUnit: entry.recipient.unit,
-                        statusId: reaction.statusId,
-                        duration: reaction.duration,
-                        sourceSkillId: status?.sourceSkillId || null,
-                        sourceUsername: entry.recipient.username || null,
-                        sourceSlot: Number.isInteger(entry.recipient.slot)
-                            ? entry.recipient.slot
-                            : null,
-                        metadata: reaction.metadata || {},
-                        fresh: false,
-                    });
-                });
-            }
-            if (dealt > 0 && entry.healthStealDamage) {
-                applyDirectHpGainToUnit(actorUnit, dealt);
-            }
-            const onKillApplyStatusToOwner = entry?.onKillApplyStatusToOwner;
-            if (
-                recipientWasAlive &&
-                entry.recipient.unit.alive === false &&
-                onKillApplyStatusToOwner?.statusId
-            ) {
-                applyStatus({
-                    targetState: actorState,
-                    targetUnit: actorUnit,
-                    statusId: onKillApplyStatusToOwner.statusId,
-                    duration: onKillApplyStatusToOwner.duration,
-                    sourceSkillId: skill.id || null,
-                    sourceUsername: actingUsername,
-                    sourceSlot: actorSlot,
-                    metadata: onKillApplyStatusToOwner.metadata || {},
-                    fresh: false,
-                });
-            }
-            const onSuccess = entry?.onSuccessfulDamageApplyStatusToTarget;
-            if (dealt > 0 && onSuccess?.statusId) {
-                        applyStatus({
-                            targetState: ensureUnitStateShape(entry.recipient.unit),
-                    statusId: onSuccess.statusId,
-                    duration: onSuccess.duration,
-                    sourceSkillId: skill.id || null,
-                    sourceUsername: actingUsername,
-                    sourceSlot: actorSlot,
-                    metadata: onSuccess.metadata || {},
-                    fresh: false,
-                });
-            }
-            const ownerSuccessStatuses = [
-                ...(entry?.onSuccessfulDamageApplyStatusToOwner?.statusId
-                    ? [entry.onSuccessfulDamageApplyStatusToOwner]
-                    : []),
-                ...(Array.isArray(entry?.onSuccessfulDamageApplyStatusesToOwner)
-                    ? entry.onSuccessfulDamageApplyStatusesToOwner
-                    : []),
-            ];
-            if (dealt > 0 && ownerSuccessStatuses.length > 0) {
-                ownerSuccessStatuses.forEach((applyStatusToOwner) => {
-                    if (
-                        applyStatusToOwner.condition &&
-                        !doesEffectConditionMatch({
-                            condition: applyStatusToOwner.condition,
-                            actorState,
-                            targetState: ensureUnitStateShape(entry.recipient.unit),
-                            actorUnit,
-                            targetUnit: entry.recipient.unit,
-                            actorUsername: actingUsername,
-                            targetUsername: entry.recipient.username,
-                        })
-                    ) {
-                        return;
-                    }
-                    const nextMetadata =
-                        applyStatusToOwner?.metadata && typeof applyStatusToOwner.metadata === 'object'
-                            ? { ...applyStatusToOwner.metadata }
-                            : {};
-                    if (Boolean(nextMetadata.stackDeltaFromDamageDealt)) {
-                        nextMetadata.stackDelta = dealt;
-                    }
+        };
+        function applyPendingDamage() {
+            const unpierceableBudgetByRecipient = new Map();
+            const standardMitigationBudgetByRecipient = new Map();
+            const percentMitigationStateByRecipient = new Map();
+            const pokemonTypeEffectivenessAppliedRecipients = new Set();
+            pendingDamage.forEach((entry) => {
+                if (!entry?.recipient?.unit || entry.recipient.unit.alive === false) return;
+                const landedOwnerStatus = entry?.onLandedDamageApplyStatusToOwner;
+                if (
+                    landedOwnerStatus?.statusId &&
+                    entry.recipient.username !== actingUsername
+                ) {
                     applyStatus({
                         targetState: actorState,
                         targetUnit: actorUnit,
-                        statusId: applyStatusToOwner.statusId,
-                        duration: applyStatusToOwner.duration,
+                        statusId: landedOwnerStatus.statusId,
+                        duration: landedOwnerStatus.duration,
                         sourceSkillId: skill.id || null,
                         sourceUsername: actingUsername,
                         sourceSlot: actorSlot,
-                        metadata: nextMetadata,
+                        metadata: landedOwnerStatus.metadata || {},
                         fresh: false,
                     });
+                }
+                const mitigationBudgetKey = `${entry.recipient.username || ''}:${
+                    Number.isInteger(entry.recipient.slot) ? entry.recipient.slot : ''
+                }`;
+                const recipientKey = `${entry.recipient.username || ''}:${entry.recipient.slot ?? ''}`;
+                let adjustedAmount = Math.max(0, Number(entry.amount) || 0);
+                let wasSuperEffective = false;
+                const targetState = ensureUnitStateShape(entry.recipient.unit);
+                const targetCharacter = resolveEffectiveCharacter({
+                    characters,
+                    rosterIndex: entry.recipient.unit.rosterIndex,
+                    actorState: targetState,
                 });
-            }
-            if (
-                dealt > 0 &&
-                skill.id === 'charmander-scratch' &&
-                Number(entry?.effect?.chance) === 10 &&
-                Number(entry?.effect?.amount) === 10 &&
-                !Boolean(entry?.onSuccessfulDamageApplyStatusToOwner?.statusId) &&
-                !(
-                    Array.isArray(entry?.onSuccessfulDamageApplyStatusesToOwner) &&
-                    entry.onSuccessfulDamageApplyStatusesToOwner.length > 0
-                )
-            ) {
-                applyStatus({
-                    targetState: actorState,
-                    statusId: 'charmander_evolution_tracker',
-                    duration: 99,
-                    sourceSkillId: skill.id || null,
-                    sourceUsername: actingUsername,
-                    sourceSlot: actorSlot,
-                    metadata: {
-                        infiniteDuration: true,
-                        charmanderEvolutionProgress: 1,
-                        stackMetadataKey: 'charmanderEvolutionProgress',
-                        stackDelta: 1,
-                        stackMax: 2,
-                    },
-                    fresh: false,
-                });
-            }
-            if (dealt > 0) {
-                applyOnTeamMemberSuccessfulDamageBonuses({
-                    match,
-                    actingUsername,
-                    targetUnit: entry.recipient.unit,
-                    targetUsername: entry.recipient.username,
-                    sourceSkillId: skill.id || null,
-                    sourceSkillClasses: entry.skillClasses || skill.classes || [],
-                    sourceSlot: actorSlot,
-                });
-            }
+                const isPokemonMatchup =
+                    String(actorCharacter?.arena || actorCharacter?.universe || '').trim().toLowerCase() === 'pokemon' &&
+                    String(targetCharacter?.arena || targetCharacter?.universe || '').trim().toLowerCase() === 'pokemon';
+                if (
+                    isPokemonMatchup &&
+                    entry.recipient.username !== actingUsername &&
+                    !entry.fixedDamage &&
+                    !pokemonTypeEffectivenessAppliedRecipients.has(recipientKey)
+                ) {
+                    const moveType = weatherEffectiveMoveType(match, getPokemonMoveType(skill?.classes || []));
+                    const defendingTypes = getActivePokemonTypes({
+                        character: targetCharacter,
+                        unit: entry.recipient.unit,
+                    });
+                    const effectiveness = getPokemonTypeEffectiveness(moveType, defendingTypes);
+                    pokemonTypeEffectivenessAppliedRecipients.add(recipientKey);
+                    if (effectiveness.modifier !== 0) {
+                        wasSuperEffective = effectiveness.modifier > 0;
+                        adjustedAmount = effectiveness.modifier < 0
+                            ? Math.max(5, adjustedAmount + effectiveness.modifier)
+                            : adjustedAmount + effectiveness.modifier;
+                        match._pokemonTypeEffectivenessSequence =
+                            Math.max(0, Number(match._pokemonTypeEffectivenessSequence) || 0) + 1;
+                        targetState.pokemonTypeEffectivenessEvent = {
+                            label: effectiveness.label,
+                            modifier: effectiveness.modifier,
+                            sourceSkillId: entry.sourceSkillId || skill.id || null,
+                            sequence: match._pokemonTypeEffectivenessSequence,
+                        };
+                    }
+                }
+                const recipientWasAlive = entry.recipient.unit.alive !== false;
+                const dealt = applyDamageToUnit(entry.recipient.unit, adjustedAmount, {
+                            match,
+                            sourceUsername: actingUsername,
+                            sourceSlot: actorSlot,
+                            sourceCharacterId: entry.sourceCharacterId,
+                            sourceSkillId: entry.sourceSkillId || skill.id || null,
+                            targetUsername: entry.recipient.username,
+                            targetSlot: entry.recipient.slot,
+                            sourceBaseDamage: entry.sourceBaseDamage,
+                            skillClasses: entry.skillClasses || skill.classes || [],
+                            fixedDamage: Boolean(entry.fixedDamage),
+                            ignoreDamageImmunity: Boolean(entry.ignoreDamageImmunity),
+                            ignoreAfflictionDamageImmunity: Boolean(entry.ignoreAfflictionDamageImmunity),
+                            ignoreDamageReduction:
+                                Boolean(entry.ignoreDamageReduction) || Boolean(entry.healthStealDamage),
+                            ignoreDestructibleDefense: entry.ignoreDestructibleDefense,
+                            unpierceableBudgetMap: unpierceableBudgetByRecipient,
+                            unpierceableBudgetKey: mitigationBudgetKey,
+                            standardMitigationBudgetMap: standardMitigationBudgetByRecipient,
+                            standardMitigationBudgetKey: mitigationBudgetKey,
+                            percentMitigationStateMap: percentMitigationStateByRecipient,
+                            percentMitigationStateKey: mitigationBudgetKey,
+                        });
+                // Trainer Red counter-strategy memory: tally how much damage the
+                // human player's Pokemon deal to Red's units across the match,
+                // so it can be folded into his cross-match "most dangerous
+                // opponent" memory once the match ends (see
+                // recordTrainerRedBotMemory in server.js). Bot-vs-bot damage and
+                // self-inflicted damage are irrelevant here.
+                if (
+                    dealt > 0 &&
+                    match?.specialPveMissionId === 'trainer-red' &&
+                    entry.recipient.username !== actingUsername &&
+                    !String(actingUsername || '').startsWith('__game_bot__:') &&
+                    entry.sourceCharacterId
+                ) {
+                    if (!match.trainerRedDamageByCharacterId || typeof match.trainerRedDamageByCharacterId !== 'object') {
+                        match.trainerRedDamageByCharacterId = {};
+                    }
+                    match.trainerRedDamageByCharacterId[entry.sourceCharacterId] =
+                        (Number(match.trainerRedDamageByCharacterId[entry.sourceCharacterId]) || 0) + dealt;
+                }
+                if (dealt > 0 && (wasSuperEffective || Boolean(entry.criticalHit))) {
+                    const reactiveStatuses = (Array.isArray(targetState.statuses) ? targetState.statuses : [])
+                        .filter((status) => {
+                            if (!isStatusActiveForMetadata(status, entry.recipient.unit)) return false;
+                            return Boolean(status?.metadata?.onOwnerHitBySuperEffectiveOrCritical?.statusId);
+                        });
+                    reactiveStatuses.forEach((status) => {
+                        const reaction = status.metadata.onOwnerHitBySuperEffectiveOrCritical;
+                        applyStatus({
+                            targetState,
+                            targetUnit: entry.recipient.unit,
+                            statusId: reaction.statusId,
+                            duration: reaction.duration,
+                            sourceSkillId: status?.sourceSkillId || null,
+                            sourceUsername: entry.recipient.username || null,
+                            sourceSlot: Number.isInteger(entry.recipient.slot)
+                                ? entry.recipient.slot
+                                : null,
+                            metadata: reaction.metadata || {},
+                            fresh: false,
+                        });
+                    });
+                }
+                if (dealt > 0 && entry.healthStealDamage) {
+                    applyDirectHpGainToUnit(actorUnit, dealt);
+                }
+                const onKillApplyStatusToOwner = entry?.onKillApplyStatusToOwner;
+                if (
+                    recipientWasAlive &&
+                    entry.recipient.unit.alive === false &&
+                    onKillApplyStatusToOwner?.statusId
+                ) {
+                    applyStatus({
+                        targetState: actorState,
+                        targetUnit: actorUnit,
+                        statusId: onKillApplyStatusToOwner.statusId,
+                        duration: onKillApplyStatusToOwner.duration,
+                        sourceSkillId: skill.id || null,
+                        sourceUsername: actingUsername,
+                        sourceSlot: actorSlot,
+                        metadata: onKillApplyStatusToOwner.metadata || {},
+                        fresh: false,
+                    });
+                }
+                const onSuccess = entry?.onSuccessfulDamageApplyStatusToTarget;
+                if (dealt > 0 && onSuccess?.statusId) {
+                            applyStatus({
+                                targetState: ensureUnitStateShape(entry.recipient.unit),
+                        statusId: onSuccess.statusId,
+                        duration: onSuccess.duration,
+                        sourceSkillId: skill.id || null,
+                        sourceUsername: actingUsername,
+                        sourceSlot: actorSlot,
+                        metadata: onSuccess.metadata || {},
+                        fresh: false,
+                    });
+                }
+                const ownerSuccessStatuses = [
+                    ...(entry?.onSuccessfulDamageApplyStatusToOwner?.statusId
+                        ? [entry.onSuccessfulDamageApplyStatusToOwner]
+                        : []),
+                    ...(Array.isArray(entry?.onSuccessfulDamageApplyStatusesToOwner)
+                        ? entry.onSuccessfulDamageApplyStatusesToOwner
+                        : []),
+                ];
+                if (dealt > 0 && ownerSuccessStatuses.length > 0) {
+                    ownerSuccessStatuses.forEach((applyStatusToOwner) => {
+                        if (
+                            applyStatusToOwner.condition &&
+                            !doesEffectConditionMatch({
+                                condition: applyStatusToOwner.condition,
+                                actorState,
+                                targetState: ensureUnitStateShape(entry.recipient.unit),
+                                actorUnit,
+                                targetUnit: entry.recipient.unit,
+                                actorUsername: actingUsername,
+                                targetUsername: entry.recipient.username,
+                            })
+                        ) {
+                            return;
+                        }
+                        const nextMetadata =
+                            applyStatusToOwner?.metadata && typeof applyStatusToOwner.metadata === 'object'
+                                ? { ...applyStatusToOwner.metadata }
+                                : {};
+                        if (Boolean(nextMetadata.stackDeltaFromDamageDealt)) {
+                            nextMetadata.stackDelta = dealt;
+                        }
+                        applyStatus({
+                            targetState: actorState,
+                            targetUnit: actorUnit,
+                            statusId: applyStatusToOwner.statusId,
+                            duration: applyStatusToOwner.duration,
+                            sourceSkillId: skill.id || null,
+                            sourceUsername: actingUsername,
+                            sourceSlot: actorSlot,
+                            metadata: nextMetadata,
+                            fresh: false,
+                        });
+                    });
+                }
+                if (
+                    dealt > 0 &&
+                    skill.id === 'charmander-scratch' &&
+                    Number(entry?.effect?.chance) === 10 &&
+                    Number(entry?.effect?.amount) === 10 &&
+                    !Boolean(entry?.onSuccessfulDamageApplyStatusToOwner?.statusId) &&
+                    !(
+                        Array.isArray(entry?.onSuccessfulDamageApplyStatusesToOwner) &&
+                        entry.onSuccessfulDamageApplyStatusesToOwner.length > 0
+                    )
+                ) {
+                    applyStatus({
+                        targetState: actorState,
+                        statusId: 'charmander_evolution_tracker',
+                        duration: 99,
+                        sourceSkillId: skill.id || null,
+                        sourceUsername: actingUsername,
+                        sourceSlot: actorSlot,
+                        metadata: {
+                            infiniteDuration: true,
+                            charmanderEvolutionProgress: 1,
+                            stackMetadataKey: 'charmanderEvolutionProgress',
+                            stackDelta: 1,
+                            stackMax: 2,
+                        },
+                        fresh: false,
+                    });
+                }
+                if (dealt > 0) {
+                    applyOnTeamMemberSuccessfulDamageBonuses({
+                        match,
+                        actingUsername,
+                        targetUnit: entry.recipient.unit,
+                        targetUsername: entry.recipient.username,
+                        sourceSkillId: skill.id || null,
+                        sourceSkillClasses: entry.skillClasses || skill.classes || [],
+                        sourceSlot: actorSlot,
+                    });
+                }
+            });
+        }
+        resolveCastEffects({
+            effects,
+            materialize: effect => materializeEffectWithSkillClassChoice(effect, chosenSkillClass),
+            canApply: () => !skillInterrupted,
+            apply: applySkillEffect,
+            afterEffects: applyPendingDamage,
         });
+
 
         const applyWaveEvolution = ({ statusId, facePicture, replacements = null, heal = 0 }) => {
             if (hasStatus(actorState, statusId)) return;
@@ -13239,10 +13067,7 @@ const resolvePendingTurnSkills = ({ match, actingUsername, characters }) => {
                 selfStatusCooldownIncrease
         );
         if (cooldownSkillId && adjustedCooldownTurns > 0) {
-            actorState.cooldowns[cooldownSkillId] = Math.max(
-                getSkillCooldownRemaining(actorState, cooldownSkillId),
-                adjustedCooldownTurns + 1
-            );
+            commitCastCooldown(actorState.cooldowns, cooldownSkillId, adjustedCooldownTurns, { extend: true });
             actorState._cooldownsStartedThisTurn = actorState._cooldownsStartedThisTurn || {};
             actorState._cooldownsStartedThisTurn[cooldownSkillId] = true;
         }
@@ -13252,10 +13077,7 @@ const resolvePendingTurnSkills = ({ match, actingUsername, characters }) => {
             const turns = Math.max(0, Number(cooldownAfterUses.turns) || 0);
             const useCount = getSkillUseCount(actorState, skill.id);
             if (interval > 0 && turns > 0 && useCount > 0 && useCount % interval === 0) {
-                actorState.cooldowns[cooldownSkillId] = Math.max(
-                    getSkillCooldownRemaining(actorState, cooldownSkillId),
-                    turns + 1
-                );
+                commitCastCooldown(actorState.cooldowns, cooldownSkillId, turns, { extend: true });
                 actorState._cooldownsStartedThisTurn = actorState._cooldownsStartedThisTurn || {};
                 actorState._cooldownsStartedThisTurn[cooldownSkillId] = true;
             }
@@ -15653,7 +15475,7 @@ const tickCooldownsForTurnEnd = ({ match, endingUsername }) => {
             Object.keys(cooldowns).forEach((skillId) => {
                 if (!startedThisTurn[skillId]) return;
                 const current = Math.max(0, Number(cooldowns[skillId]) || 0);
-                const next = Math.max(0, current - 1);
+                const next = tickCooldown(current);
                 if (next <= 0) {
                     delete cooldowns[skillId];
                     if (current > 0) {
@@ -15678,7 +15500,7 @@ const tickCooldownsForTurnEnd = ({ match, endingUsername }) => {
         Object.keys(cooldowns).forEach((skillId) => {
             const current = Math.max(0, Number(cooldowns[skillId]) || 0);
             const extraTicks = getTurnEndExtraCooldownTicksForSkill(actorState, skillId);
-            const next = Math.max(0, current - 1 - extraTicks);
+            const next = tickCooldown(current, 1 + extraTicks);
             if (next <= 0) {
                 delete cooldowns[skillId];
                 if (current > 0) {

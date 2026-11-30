@@ -39,6 +39,8 @@ const { MongoClient, ObjectId } = require('mongodb');
 const { WebSocketServer, WebSocket } = require('ws');
 const { hashPassword, comparePassword } = require('./passwordHashing');
 const battleLogic = require('./battleLogic');
+const { resolveBattleTurn } = require('./scripts/battle-resolution');
+const { projectChakraExchange, adjustRandomChakra, reserveSkillChakra } = require('./scripts/battle-chakra');
 const {
     MatchRevisionConflictError,
     assertMatchInvariants,
@@ -108,7 +110,7 @@ const getPokemonUnisonHandler = () => {
 };
 
 const PORT = process.env.PORT || 4000;
-const TURN_DURATION_MS = 60 * 1000;
+const { durationMs: TURN_DURATION_MS } = require('./scripts/battle-clock');
 const TURN_EXPIRY_GRACE_MS = 3 * 1000;
 const MATCH_INACTIVITY_TURN_LIMIT = 3;
 const ABANDONED_ACTIVE_MATCH_MS = 2 * 60 * 1000;
@@ -2185,6 +2187,7 @@ const getPveMissionBackgroundForReward = (rewardCharacterId = '', fallback = '')
 let mongoClient;
 let usersCollection;
 let matchesCollection;
+let shinobiMatchesCollection;
 let appStateCollection;
 let newsPostsCollection;
 let pointPurchasesCollection;
@@ -10252,6 +10255,12 @@ const PUBLIC_SCRIPTS_FILES = new Set([
     '/scripts/arena-select-ui.js',
     '/scripts/script.js',
     '/scripts/battle-fx.js',
+    '/scripts/battle-chakra.js',
+    '/scripts/battle-board.js',
+    '/scripts/battle-clock.js',
+    '/scripts/battle-recovery.js',
+    '/scripts/battle-resolution.js',
+    '/scripts/battle-scroll-panel.js',
     '/scripts/energy-fx.js',
     '/scripts/ui-poll.js',
     '/scripts/tri-portal.js',
@@ -10293,6 +10302,7 @@ const isPrivateStaticSourcePath = (requestPath = '') => {
     }
     const isRootFile = /^\/[^/]+$/.test(normalizedPath);
     if (!isRootFile) return false;
+    if (lowerPath === '/shinobi-battle-page.cjs') return true;
     if (/^\/sync_[^/]+\.js$/i.test(normalizedPath)) return true;
     if (/^\/(?:server|battleLogic|matchStability|pokemonTypeSystem)\.js$/i.test(normalizedPath)) {
         return true;
@@ -10315,7 +10325,11 @@ app.use((req, res, next) => {
     }
     res.status(404).type('text/plain').send('Not found.');
 });
-app.use(express.static(path.join(__dirname)));
+const serveStaticPage = express.static(path.join(__dirname));
+app.use((req, res, next) => {
+    if ((req.path === '/ingame' || req.path === '/ingame.html') && req.query.arena === 'shinobi') return next();
+    return serveStaticPage(req, res, next);
+});
 app.use(express.json());
 app.use(cookieParser());
 app.use(
@@ -10580,6 +10594,20 @@ const requireSession = async (req, res, next) => {
         return res.status(503).json({ error: 'Session temporarily unavailable. Please retry.' });
     }
 };
+
+const shinobiDirectory = path.resolve(process.env.SHINOBI_ARENA_DIRECTORY || path.join(__dirname, '.shinobi-arena'));
+const shinobiEnabled = fs.existsSync(path.join(shinobiDirectory, 'index.html'));
+if (shinobiEnabled) {
+    const createShinobiRouter = require('./shinobi-router.cjs');
+    require('./shinobi-battle-page.cjs').mountShinobiBattlePage(app, shinobiDirectory, requireSession);
+    app.use('/shinobi', createShinobiRouter(shinobiDirectory, requireSession, () => usersCollection,
+        BATTLE_BOTS_ENABLED ? {
+            queueDelay: BATTLE_BOT_QUEUE_TIMEOUT_MS,
+            minTurnDelay: BATTLE_BOT_ACTION_DELAY_MIN_MS,
+            maxTurnDelay: BATTLE_BOT_ACTION_DELAY_MAX_MS,
+            name: id => getFakeBattlePlayerAccount(id, DEFAULT_ARENA_MODE).username,
+        } : null, undefined, () => shinobiMatchesCollection));
+}
 
 const parseCookieHeader = (cookieHeader = '') => {
     if (typeof cookieHeader !== 'string' || !cookieHeader.trim()) return {};
@@ -14046,20 +14074,7 @@ const queueSkillForActorSlot = ({
         actorState,
         match,
     });
-    chakraTypes.forEach((type) => {
-        if ((pool[type] || 0) < reservedSpecific[type]) {
-            throw new Error('Not enough chakra.');
-        }
-    });
-    chakraTypes.forEach((type) => {
-        pool[type] = (pool[type] || 0) - reservedSpecific[type];
-    });
-    if (getTotalChakra(pool) < pending.unresolvedRandom + requiredRandom) {
-        chakraTypes.forEach((type) => {
-            pool[type] = (pool[type] || 0) + reservedSpecific[type];
-        });
-        throw new Error('Not enough chakra for random cost.');
-    }
+    reserveSkillChakra(pool, chakraTypes, reservedSpecific, pending.unresolvedRandom + requiredRandom);
     pending.queuedByActorSlot[actorKey] = {
         actorSlot,
         skillIndex,
@@ -14142,24 +14157,7 @@ const adjustRandomAssignment = ({ match, username, chakraType, delta }) => {
     if (!pool) {
         throw new Error('Chakra pool unavailable.');
     }
-    if (delta === 1) {
-        if (pending.unresolvedRandom <= 0) {
-            throw new Error('No unresolved random chakra.');
-        }
-        if ((pool[chakraType] || 0) <= 0) {
-            throw new Error('Not enough chakra.');
-        }
-        pool[chakraType] -= 1;
-        pending.randomAssignments[chakraType] = (pending.randomAssignments[chakraType] || 0) + 1;
-        pending.unresolvedRandom -= 1;
-    } else {
-        if ((pending.randomAssignments[chakraType] || 0) <= 0) {
-            throw new Error('No assigned chakra to remove.');
-        }
-        pending.randomAssignments[chakraType] -= 1;
-        pool[chakraType] = (pool[chakraType] || 0) + 1;
-        pending.unresolvedRandom += 1;
-    }
+    pending.unresolvedRandom = adjustRandomChakra(pool, pending.randomAssignments, pending.unresolvedRandom, chakraType, delta);
     match.chakraPools[username] = pool;
     match.pendingTurns[username] = pending;
 };
@@ -14241,17 +14239,10 @@ const exchangeChakra = ({ match, username, chakraType, cost = 2, spendAssignment
     // exchange would drop the pool's total below that reservation, the player would be
     // left unable to ever finish assigning it, permanently blocking turn-end. Refuse
     // the exchange outright instead of committing it and stranding them.
-    const projectedPool = { ...pool };
-    if (normalizedAssignments) {
-        chakraTypes.forEach((type) => {
-            projectedPool[type] = Math.max(0, (Number(projectedPool[type]) || 0) - (normalizedAssignments[type] || 0));
-        });
-    } else {
-        const spendType = chakraTypes.find((type) => (Number(projectedPool[type]) || 0) >= exchangeCost);
-        if (!spendType) throw new Error('Unable to exchange chakra.');
-        projectedPool[spendType] = Math.max(0, (Number(projectedPool[spendType]) || 0) - exchangeCost);
-    }
-    projectedPool[chakraType] = (Number(projectedPool[chakraType]) || 0) + 1;
+    const projectedPool = projectChakraExchange({
+        pool, types: chakraTypes, to: chakraType, cost: exchangeCost, assignments: normalizedAssignments,
+    });
+    if (!projectedPool) throw new Error('Unable to exchange chakra.');
 
     const pendingForExchange = getPendingTurn(match, username);
     const unresolvedRandomForExchange = Math.max(0, Number(pendingForExchange.unresolvedRandom) || 0);
@@ -14399,31 +14390,29 @@ const finalizeTurn = async (match, username, options = {}) => {
     }
     const pendingTurnBeforeResolve = getPendingTurn(match, username);
     const hpBeforeResolve = snapshotBattleHpByUsername(match);
-    battleLogic.resolvePendingTurnSkills({
-        match,
-        actingUsername: username,
-        characters: charactersData,
-    });
-    battleLogic.reduceHulkRageForInactiveTurn({
-        match,
-        endingUsername: username,
-        pendingTurn: pendingTurnBeforeResolve,
-    });
-    battleLogic.tickWeatherForTurnEnd({
-        match,
-        characters: charactersData,
-    });
-    battleLogic.resolveMoltresFireSpinTeamDamage(match);
-    if (match._manualSkillActorSlotsByUsername) {
-        delete match._manualSkillActorSlotsByUsername;
-    }
-    battleLogic.tickStatusesForTurnEnd({
-        match,
-        endingUsername: username,
-    });
-    battleLogic.tickCooldownsForTurnEnd({
-        match,
-        endingUsername: username,
+    resolveBattleTurn({
+        prepare: () => pendingTurnBeforeResolve,
+        resolveSkills: () => battleLogic.resolvePendingTurnSkills({
+            match,
+            actingUsername: username,
+            characters: charactersData,
+        }),
+        turnEnd: {
+            afterSkills: (pendingTurn) => battleLogic.reduceHulkRageForInactiveTurn({
+                match,
+                endingUsername: username,
+                pendingTurn,
+            }),
+            ongoingEffects: () => {
+                battleLogic.tickWeatherForTurnEnd({ match, characters: charactersData });
+                battleLogic.resolveMoltresFireSpinTeamDamage(match);
+                if (match._manualSkillActorSlotsByUsername) {
+                    delete match._manualSkillActorSlotsByUsername;
+                }
+                battleLogic.tickStatusesForTurnEnd({ match, endingUsername: username });
+            },
+            afterEffects: () => battleLogic.tickCooldownsForTurnEnd({ match, endingUsername: username }),
+        },
     });
     (match.players || []).forEach((player) => {
         const units = Array.isArray(match.board?.[player.username]) ? match.board[player.username] : [];
@@ -14584,6 +14573,7 @@ async function initDb() {
     const db = mongoClient.db(DATABASE_NAME);
     usersCollection = db.collection(USERS_COLLECTION);
     matchesCollection = db.collection(MATCHES_COLLECTION);
+    shinobiMatchesCollection = db.collection('shinobi_matches');
     appStateCollection = db.collection(APP_STATE_COLLECTION);
     newsPostsCollection = db.collection(NEWS_POSTS_COLLECTION);
     pointPurchasesCollection = db.collection(POINT_PURCHASES_COLLECTION);
@@ -14596,6 +14586,8 @@ async function initDb() {
             { unique: true, partialFilterExpression: { email: { $type: 'string' } } }
         ),
         matchesCollection.createIndex({ matchId: 1 }, { unique: true }),
+        shinobiMatchesCollection.createIndex({ players: 1, createdAt: -1 }),
+        shinobiMatchesCollection.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
         matchesCollection.createIndex({ status: 1, turnExpiresAt: 1 }),
         matchesCollection.createIndex({
             'players.username': 1,
@@ -14611,6 +14603,9 @@ async function initDb() {
         demoFeedbackCollection.createIndex({ createdAt: -1 }),
         demoFeedbackCollection.createIndex({ demoId: 1, createdAt: -1 }),
     ]);
+    if (shinobiEnabled) {
+        await require('./shinobi-launch-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+    }
     await hydrateCharactersDataFromStoredOverrides();
     const startupMigrationState = await appStateCollection.findOne(
         { key: STARTUP_MIGRATION_STATE_KEY },
@@ -20791,8 +20786,9 @@ const getUserMatchForTests = (username) => userToMatch.get(username) || null;
 
 const compactFinishedMatchesForTests = (now) => compactFinishedMatches(now);
 
-const setPersistenceCollectionsForTests = ({ matches = null, users = null } = {}) => {
+const setPersistenceCollectionsForTests = ({ matches = null, shinobiMatches = null, users = null } = {}) => {
     matchesCollection = matches;
+    shinobiMatchesCollection = shinobiMatches;
     usersCollection = users;
 };
 

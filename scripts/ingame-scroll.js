@@ -36,20 +36,11 @@
     window.addEventListener('resize', fit);
 
     // ---- The info scroll along the bottom (rod + framed paper), holding the opponent card and the skill viewer.
-    var panel = el('div', 'bs-panel', '<i class="bs-rod" aria-hidden="true"></i><div class="bs-paper"></div>'
-        + '<div class="bs-tabs" role="group" aria-label="Info"><button type="button" class="bs-tab on" data-bs-tab="opp">Opponent</button><button type="button" class="bs-tab" data-bs-tab="skill">Skill</button></div>');
-    stage.appendChild(panel);
     var opp = el('div', 'bs-opp');
     opp.innerHTML = '<img class="bs-opp-avatar" alt=""><div class="bs-opp-lines"></div><div class="bs-opp-team"></div>';
-    panel.appendChild(opp);
-    var info = $('.skillinformation');
-    if (info) panel.appendChild(info);
-    var show = function (which) {
-        panel.dataset.show = which;
-        $$('.bs-tab', panel).forEach(function (t) { t.classList.toggle('on', t.dataset.bsTab === which); });
-    };
-    show('opp');
-    panel.addEventListener('click', function (e) { var t = e.target.closest('[data-bs-tab]'); if (t) show(t.dataset.bsTab); });
+    var scroll = window.BattleScrollPanel.create({ opponent: opp, skills: $('.skillinformation') });
+    stage.appendChild(scroll.panel);
+    var show = scroll.select;
     // Looking at a skill (or a character) switches the scroll to the skill; the opponent's avatar switches back.
     document.addEventListener('click', function (e) {
         if (e.target.closest('.skillimage, .skillqueue, .character-face, .skill-browser-icon')) show('skill');
