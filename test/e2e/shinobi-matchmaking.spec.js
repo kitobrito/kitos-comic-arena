@@ -201,6 +201,8 @@ test('Shinobi queues, cancels, reconnects and pairs both players in quick, ranke
         await missions.getByRole('button', { name: 'Buy Hyuuga Hanabi for 100 points' }).click();
         await expect(missions.locator('#mission-purchase-status')).toHaveText('Hyuuga Hanabi unlocked.');
         await expect(missions.locator('#mission-points')).toHaveText('912 points available');
+        await expect(missions.locator('.mission-price')).toHaveText('100 points');
+        await expect(missions.getByText('Already unlocked', { exact: true })).toBeVisible();
         await expect(missions.getByRole('button', { name: 'Buy Hyuuga Hanabi for 100 points' })).toHaveCount(0);
         await missions.getByRole('button', { name: 'Close', exact: true }).click();
         await first.getByRole('button', { name: 'Filter', exact: true }).click();
@@ -213,15 +215,15 @@ test('Shinobi queues, cancels, reconnects and pairs both players in quick, ranke
         await first.getByRole('button', { name: 'Reset rank' }).click();
         await expect(first.locator('#character-points')).toHaveText('912 points · Academy Student · 0 W / 0 L');
         await expect(first.locator('#add-fighter')).toHaveText('Add to squad');
-        await first.getByRole('button', { name: 'Remove Uzumaki Naruto' }).press('Enter');
         const hanabi = first.locator('#fighters').getByRole('button', { name: 'Hyuuga Hanabi', exact: true });
         await expect(hanabi).toHaveAttribute('draggable', 'true');
         const savedDrag = first.waitForRequest(request => request.method() === 'PUT' &&
             request.url().endsWith('/shinobi/api/profile') &&
             request.postDataJSON().value.includes('/chars/hyuuga-hanabi'));
-        await hanabi.dragTo(first.locator('#team .squad-slot').last());
+        await hanabi.dragTo(first.locator('#team .squad-slot').first());
         await savedDrag;
-        await expect(first.getByRole('button', { name: 'Remove Hyuuga Hanabi' })).toBeVisible();
+        await expect(first.locator('#team .squad-slot').first().getByRole('button', { name: 'Remove Hyuuga Hanabi' })).toBeVisible();
+        await expect(first.getByRole('button', { name: 'Remove Uzumaki Naruto' })).toHaveCount(0);
         await expect(hanabi).toHaveAttribute('draggable', 'false');
         expect(errors).toEqual([]);
     } finally {

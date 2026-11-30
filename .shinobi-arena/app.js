@@ -174,23 +174,41 @@ function addRankHat(frame, rank = defaultRank) {
 
 let draggedFighter;
 let touchDrag;
+let suppressRosterClick;
+const touchOnly = matchMedia('(pointer: coarse)');
+
+function canDragToTeam(fighter) {
+  return ShinobiMissions.unlocked(fighter.id) && !team.includes(fighter.id);
+}
 
 function canAddToTeam(fighter) {
-  return ShinobiMissions.unlocked(fighter.id) && !team.includes(fighter.id) && team.length < teamLimit;
+  return canDragToTeam(fighter) && team.length < teamLimit;
 }
 
 function finishRosterDrag() {
-  clearTimeout(touchDrag?.timer);
   touchDrag = null;
   draggedFighter = null;
   delete teamList.dataset.dragTarget;
 }
 
 function startRosterDrag(fighter) {
-  if (!canAddToTeam(fighter)) return false;
+  if (!canDragToTeam(fighter)) return false;
   draggedFighter = fighter;
   teamList.dataset.dragTarget = '';
   return true;
+}
+
+function dropRosterFighter(target) {
+  const slot = target?.closest('.squad-slot');
+  if (!slot || !teamList.contains(slot) || !draggedFighter || !canDragToTeam(draggedFighter)) return;
+  const index = [...teamList.children].indexOf(slot);
+  if (index >= team.length) {
+    addToTeam(draggedFighter);
+  } else {
+    const next = [...team];
+    next[index] = draggedFighter.id;
+    updateTeam(next);
+  }
 }
 
 teamList.addEventListener('dragover', event => {
@@ -201,7 +219,7 @@ teamList.addEventListener('dragover', event => {
 teamList.addEventListener('drop', event => {
   if (!draggedFighter) return;
   event.preventDefault();
-  addToTeam(draggedFighter);
+  dropRosterFighter(event.target);
   finishRosterDrag();
 });
 
@@ -224,39 +242,43 @@ const cards = roster.map(fighter => {
     event.dataTransfer.setData('text/plain', fighter.id);
   });
   card.addEventListener('dragend', finishRosterDrag);
-  card.addEventListener('touchstart', event => {
-    if (!canAddToTeam(fighter) || event.touches.length !== 1) return;
-    finishRosterDrag();
-    const { identifier, clientX, clientY } = event.touches[0];
-    touchDrag = { identifier, clientX, clientY,
-      timer: setTimeout(() => startRosterDrag(fighter), 320) };
-  }, { passive: true });
-  card.addEventListener('touchmove', event => {
-    if (!touchDrag) return;
-    if (event.touches.length !== 1) return finishRosterDrag();
-    const touch = event.touches[0];
+  card.addEventListener('pointerdown', event => {
+    suppressRosterClick = null;
+    if (event.pointerType !== 'touch' || !event.isPrimary || !canDragToTeam(fighter)) return;
+    const { pointerId, clientX, clientY } = event;
+    touchDrag = { pointerId, clientX, clientY };
+    card.setPointerCapture(pointerId);
+  });
+  card.addEventListener('pointermove', event => {
+    if (touchDrag?.pointerId !== event.pointerId) return;
+    if (!draggedFighter && Math.hypot(event.clientX - touchDrag.clientX, event.clientY - touchDrag.clientY) > 8) {
+      startRosterDrag(fighter);
+    }
     if (draggedFighter) {
-      event.preventDefault();
-      if (touch.clientY > innerHeight - 48) window.scrollBy(0, 20);
-      else if (touch.clientY < 48) window.scrollBy(0, -20);
-    } else if (Math.hypot(touch.clientX - touchDrag.clientX, touch.clientY - touchDrag.clientY) > 10) finishRosterDrag();
-  }, { passive: false });
-  card.addEventListener('touchend', event => {
-    if (!touchDrag) return;
-    const touch = [...event.changedTouches].find(candidate => candidate.identifier === touchDrag.identifier);
-    if (!touch) return;
+      if (event.clientY > innerHeight - 48) window.scrollBy(0, 20);
+      else if (event.clientY < 48) window.scrollBy(0, -20);
+    }
+  });
+  card.addEventListener('pointerup', event => {
+    if (touchDrag?.pointerId !== event.pointerId) return;
     if (draggedFighter) {
-      event.preventDefault();
-      if (teamList.contains(document.elementFromPoint(touch.clientX, touch.clientY))) addToTeam(draggedFighter);
+      suppressRosterClick = card;
+      dropRosterFighter(document.elementFromPoint(event.clientX, event.clientY));
     }
     finishRosterDrag();
   });
-  card.addEventListener('touchcancel', finishRosterDrag);
+  card.addEventListener('lostpointercapture', event => {
+    if (touchDrag?.pointerId === event.pointerId) finishRosterDrag();
+  });
   card.addEventListener('contextmenu', event => {
     if (touchDrag) event.preventDefault();
   });
   if (!photo) card.append(element('span', fighter.name.split(' ').map(word => word[0]).join('').slice(0, 3)));
-  card.addEventListener('click', () => {
+  card.addEventListener('click', event => {
+    if (suppressRosterClick === card && event.detail) {
+      suppressRosterClick = null;
+      return;
+    }
     selected = fighter;
     skillIndex = 0;
     updateSelection();
@@ -271,7 +293,9 @@ const cards = roster.map(fighter => {
 
 function updateSelection() {
   for (const { fighter, card } of cards) {
-    card.draggable = canAddToTeam(fighter);
+    const draggable = canDragToTeam(fighter);
+    card.toggleAttribute('data-roster-draggable', draggable);
+    card.draggable = draggable && !touchOnly.matches;
     card.setAttribute('aria-pressed', String(fighter === selected));
     card.classList.toggle('mission-locked', !ShinobiMissions.unlocked(fighter.id));
   }
@@ -629,7 +653,7 @@ function renderMissions() {
     entry.dataset.missionId = mission.id;
     entry.open = expanded.has(mission.id);
     const rewards = mission.unlocks.map(id => byId.get(id)).filter(Boolean);
-    const purchasable = rewards.filter(fighter => account?.offers?.[fighter.id] && !ShinobiMissions.unlocked(fighter.id));
+    const offers = rewards.filter(fighter => account?.offers?.[fighter.id]);
     const summary = element('summary');
     const overview = element('span', '', 'mission-overview');
     const artwork = mission.image && image(mission.image, 'mission-art');
@@ -646,7 +670,7 @@ function renderMissions() {
     if (rewards.length) title.append(element('span', `Unlocks ${rewards.map(fighter => fighter.name).join(', ')}`, 'mission-reward-label'));
     const rank = ShinobiProfile.account?.missionRanks?.[mission.id];
     if (rank) title.append(element('span', `Required rank: ${rank}`, 'mission-reward-label'));
-    if (purchasable.length) title.append(element('span', `${account.characterCost} points${purchasable.length > 1 ? ' each' : ''}`, 'mission-price'));
+    if (offers.length) title.append(element('span', `${account.characterCost} points${offers.length > 1 ? ' each' : ''}`, 'mission-price'));
     overview.append(banner, title);
     for (const fighter of rewards) {
       const face = portrait(fighter);
@@ -657,13 +681,19 @@ function renderMissions() {
     }
     summary.append(overview);
     entry.append(summary);
-    for (const fighter of purchasable) {
+    for (const fighter of offers) {
       const purchase = element('div', '', 'mission-purchase');
-      purchase.append(element('span', fighter.name), purchaseButton(fighter));
+      purchase.append(element('span', fighter.name));
+      entry.append(purchase);
+      if (ShinobiMissions.unlocked(fighter.id)) {
+        const access = account.unlockAll ? 'Available with admin access' : 'Already unlocked';
+        purchase.append(element('small', access));
+        continue;
+      }
+      purchase.append(purchaseButton(fighter));
       const offer = account.offers[fighter.id];
       if (account.ranked.wins < offer.wins) purchase.append(element('small', `Reach ${offer.rank} to buy`));
       else if (account.points < account.characterCost) purchase.append(element('small', 'Insufficient points'));
-      entry.append(purchase);
     }
     if (mission.available) {
       const complete = ShinobiMissions.complete(mission);
