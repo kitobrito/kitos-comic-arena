@@ -1139,14 +1139,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     };
 
     if (loginForm && loginButton) {
-        if (pageSearchParams.get('arena') === 'shinobi') {
+        const loginParams = new URLSearchParams(window.location.search);
+        if (loginParams.get('arena') === 'shinobi') {
             document.title = 'Shinobi Arena sign-in';
             const loginInstructions = loginForm.closest('.login')?.querySelector('.logintext');
             if (loginInstructions) loginInstructions.textContent =
                 'Sign in with your Arena account to play Shinobi Arena.';
             const registerLink = loginForm.querySelector('.register-button');
             if (registerLink) {
-                const query = new URLSearchParams({ arena: 'shinobi', view: pageSearchParams.get('view') || 'play' });
+                const query = new URLSearchParams({ arena: 'shinobi', view: loginParams.get('view') || 'play' });
                 registerLink.href = `register.html?${query}`;
             }
         }
