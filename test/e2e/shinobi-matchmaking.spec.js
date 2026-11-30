@@ -220,7 +220,7 @@ test('Shinobi queues, cancels, reconnects and pairs both players in quick, ranke
         await expect(first.locator('#character-points')).toHaveText('912 points · Academy Student · 0 W / 0 L');
         await expect(first.locator('#add-fighter')).toHaveText('Add to squad');
         const hanabi = first.locator('#fighters').getByRole('button', { name: 'Hyuuga Hanabi', exact: true });
-        await expect(hanabi).toHaveAttribute('draggable', 'true');
+        await expect(hanabi).toHaveAttribute('data-roster-draggable', '');
         const savedDrag = first.waitForRequest(request => request.method() === 'PUT' &&
             request.url().endsWith('/shinobi/api/profile') &&
             request.postDataJSON().value.includes('/chars/hyuuga-hanabi'));
@@ -228,7 +228,12 @@ test('Shinobi queues, cancels, reconnects and pairs both players in quick, ranke
         await savedDrag;
         await expect(first.locator('#team .squad-slot').first().getByRole('button', { name: 'Remove Hyuuga Hanabi' })).toBeVisible();
         await expect(first.getByRole('button', { name: 'Remove Uzumaki Naruto' })).toHaveCount(0);
-        await expect(hanabi).toHaveAttribute('draggable', 'false');
+        await expect(hanabi).toHaveCount(0);
+        await first.getByRole('button', { name: 'Remove Hyuuga Hanabi' }).press('Enter');
+        await expect(hanabi).toBeVisible();
+        await hanabi.dblclick();
+        await expect(first.getByRole('button', { name: 'Remove Hyuuga Hanabi' })).toBeVisible();
+        await expect(hanabi).toHaveCount(0);
         expect(errors).toEqual([]);
     } finally {
         await Promise.all(contexts.map(context => context.close()));

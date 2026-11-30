@@ -173,9 +173,9 @@ function addRankHat(frame, rank = defaultRank) {
 }
 
 let draggedFighter;
-let touchDrag;
+let rosterDrag;
+let pendingRosterClick;
 let suppressRosterClick;
-const touchOnly = matchMedia('(pointer: coarse)');
 
 function canDragToTeam(fighter) {
   return ShinobiMissions.unlocked(fighter.id) && !team.includes(fighter.id);
@@ -186,13 +186,17 @@ function canAddToTeam(fighter) {
 }
 
 function finishRosterDrag() {
-  touchDrag = null;
+  rosterDrag = null;
   draggedFighter = null;
   delete teamList.dataset.dragTarget;
 }
 
 function startRosterDrag(fighter) {
   if (!canDragToTeam(fighter)) return false;
+  clearTimeout(pendingRosterClick?.timer);
+  pendingRosterClick = null;
+  const scroll = document.querySelector('#skill-scroll.selection-skill-scroll[open]');
+  scroll?.close();
   draggedFighter = fighter;
   teamList.dataset.dragTarget = '';
   return true;
@@ -211,18 +215,6 @@ function dropRosterFighter(target) {
   }
 }
 
-teamList.addEventListener('dragover', event => {
-  if (!draggedFighter) return;
-  event.preventDefault();
-  event.dataTransfer.dropEffect = 'copy';
-});
-teamList.addEventListener('drop', event => {
-  if (!draggedFighter) return;
-  event.preventDefault();
-  dropRosterFighter(event.target);
-  finishRosterDrag();
-});
-
 const cards = roster.map(fighter => {
   const card = element('button', '', 'fighter');
   card.type = 'button';
@@ -233,25 +225,16 @@ const cards = roster.map(fighter => {
     photo.draggable = false;
     card.append(photo);
   }
-  card.addEventListener('dragstart', event => {
-    if (!startRosterDrag(fighter)) {
-      event.preventDefault();
-      return;
-    }
-    event.dataTransfer.effectAllowed = 'copy';
-    event.dataTransfer.setData('text/plain', fighter.id);
-  });
-  card.addEventListener('dragend', finishRosterDrag);
   card.addEventListener('pointerdown', event => {
     suppressRosterClick = null;
-    if (event.pointerType !== 'touch' || !event.isPrimary || !canDragToTeam(fighter)) return;
+    if (event.button !== 0 || !event.isPrimary || !canDragToTeam(fighter)) return;
     const { pointerId, clientX, clientY } = event;
-    touchDrag = { pointerId, clientX, clientY };
+    rosterDrag = { pointerId, clientX, clientY };
     card.setPointerCapture(pointerId);
   });
   card.addEventListener('pointermove', event => {
-    if (touchDrag?.pointerId !== event.pointerId) return;
-    if (!draggedFighter && Math.hypot(event.clientX - touchDrag.clientX, event.clientY - touchDrag.clientY) > 8) {
+    if (rosterDrag?.pointerId !== event.pointerId) return;
+    if (!draggedFighter && Math.hypot(event.clientX - rosterDrag.clientX, event.clientY - rosterDrag.clientY) > 8) {
       startRosterDrag(fighter);
     }
     if (draggedFighter) {
@@ -260,7 +243,7 @@ const cards = roster.map(fighter => {
     }
   });
   card.addEventListener('pointerup', event => {
-    if (touchDrag?.pointerId !== event.pointerId) return;
+    if (rosterDrag?.pointerId !== event.pointerId) return;
     if (draggedFighter) {
       suppressRosterClick = card;
       dropRosterFighter(document.elementFromPoint(event.clientX, event.clientY));
@@ -268,24 +251,40 @@ const cards = roster.map(fighter => {
     finishRosterDrag();
   });
   card.addEventListener('lostpointercapture', event => {
-    if (touchDrag?.pointerId === event.pointerId) finishRosterDrag();
+    if (rosterDrag?.pointerId === event.pointerId) finishRosterDrag();
   });
   card.addEventListener('contextmenu', event => {
-    if (touchDrag) event.preventDefault();
+    if (rosterDrag) event.preventDefault();
   });
   if (!photo) card.append(element('span', fighter.name.split(' ').map(word => word[0]).join('').slice(0, 3)));
-  card.addEventListener('click', event => {
-    if (suppressRosterClick === card && event.detail) {
-      suppressRosterClick = null;
-      return;
-    }
+  function showFighterSkills() {
     selected = fighter;
     skillIndex = 0;
     updateSelection();
     renderProfile();
     openSkillScroll(fighter, { selection: true });
+  }
+  card.addEventListener('click', event => {
+    if (suppressRosterClick === card && event.detail) {
+      suppressRosterClick = null;
+      return;
+    }
+    const previous = pendingRosterClick;
+    clearTimeout(previous?.timer);
+    pendingRosterClick = null;
+    if (event.detail && previous?.card === card && addToTeam(fighter)) return;
+    if (!event.detail || !canAddToTeam(fighter)) {
+      showFighterSkills();
+      return;
+    }
+    pendingRosterClick = { card, timer: setTimeout(() => {
+      pendingRosterClick = null;
+      showFighterSkills();
+    }, 350) };
   });
-  card.addEventListener('dblclick', () => addToTeam(fighter));
+  card.addEventListener('dblclick', () => {
+    if (addToTeam(fighter)) document.querySelector('#skill-scroll.selection-skill-scroll[open]')?.close();
+  });
   const terms = [fighter.name, ...fighter.skills.flatMap(skill => [skill.name, skill.classes])]
     .join(' ').toLowerCase();
   return { card, fighter, terms };
@@ -295,7 +294,6 @@ function updateSelection() {
   for (const { fighter, card } of cards) {
     const draggable = canDragToTeam(fighter);
     card.toggleAttribute('data-roster-draggable', draggable);
-    card.draggable = draggable && !touchOnly.matches;
     card.setAttribute('aria-pressed', String(fighter === selected));
     card.classList.toggle('mission-locked', !ShinobiMissions.unlocked(fighter.id));
   }
@@ -307,7 +305,7 @@ function rosterPageCount() {
 
 function renderRoster() {
   const terms = search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
-  matching = cards.filter(entry => (!playable.checked || ShinobiCombat.ready.has(entry.fighter.id)) &&
+  matching = cards.filter(entry => !team.includes(entry.fighter.id) && (!playable.checked || ShinobiCombat.ready.has(entry.fighter.id)) &&
     terms.every(term => entry.terms.includes(term)));
   const pageCount = rosterPageCount();
   rosterPage = Math.min(rosterPage, pageCount - 1);
@@ -335,8 +333,7 @@ function updateTeam(next) {
   }
   updateSelection();
   renderTeam();
-  renderProfile();
-  refreshScrollTeamAction();
+  renderRoster();
 }
 
 function renderTeam() {
