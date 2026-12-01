@@ -27,19 +27,15 @@ test('Shinobi purchases and ranked results persist across a server restart', asy
         },
     };
     let users = {
-        async findOne({ username, 'shinobiArena.ranked.wins': wins }) {
-            if (username) return structuredClone(profiles[username]);
-            return structuredClone(Object.values(profiles).filter(user => user.shinobiArena?.ranked?.wins >= wins.$gte)
-                .sort((a, b) => b.shinobiArena.ranked.wins - a.shinobiArena.ranked.wins)[0]);
+        async findOne({ username }) {
+            return structuredClone(profiles[username]);
+        },
+        find() {
+            return { toArray: async () => structuredClone(Object.values(profiles).filter(user => user.shinobiArena?.ranked)) };
         },
         async updateOne(filter, update) {
             const profile = profiles[filter.username];
             const arena = profile.shinobiArena ??= {};
-            if (update.$set) {
-                Object.assign(arena.ranked ??= {}, { wins: update.$set['shinobiArena.ranked.wins'],
-                    losses: update.$set['shinobiArena.ranked.losses'] });
-                return { matchedCount: 1 };
-            }
             if (update.$inc) {
                 const ranked = arena.ranked ??= { wins: 0, losses: 0, matches: [] };
                 const id = filter['shinobiArena.ranked.matches'].$ne;
@@ -47,7 +43,12 @@ test('Shinobi purchases and ranked results persist across a server restart', asy
                 ranked.matches.push(id);
                 ranked.wins += update.$inc['shinobiArena.ranked.wins'] ?? 0;
                 ranked.losses += update.$inc['shinobiArena.ranked.losses'] ?? 0;
+                ranked.experience = update.$set['shinobiArena.ranked.experience'];
                 arena.earnedPoints = (arena.earnedPoints ?? 0) + update.$inc['shinobiArena.earnedPoints'];
+            } else if (update.$set) {
+                Object.assign(arena.ranked ??= {}, { wins: update.$set['shinobiArena.ranked.wins'],
+                    losses: update.$set['shinobiArena.ranked.losses'], experience: update.$set['shinobiArena.ranked.experience'] });
+                return { matchedCount: 1 };
             } else {
                 const expected = filter['shinobiArena.purchasedCharacters'];
                 if (expected.$exists === false ? arena.purchasedCharacters !== undefined :
@@ -115,9 +116,9 @@ test('Shinobi purchases and ranked results persist across a server restart', asy
     assert.equal((await buy('Alice', '/chars/hyuuga-hanabi')).points, 900);
     await buy('Alice', '/chars/hyuuga-hanabi', 409);
     if (process.env.SHINOBI_TEST_MONGODB_URI) {
-        await users.updateOne({ username: 'Bob' }, { $set: { 'shinobiArena.ranked.wins': 4 } });
+        await users.updateOne({ username: 'Bob' }, { $set: { 'shinobiArena.ranked.wins': 4, 'shinobiArena.ranked.experience': 2900 } });
     } else {
-        profiles.Bob.shinobiArena = { ranked: { wins: 4, losses: 0, matches: [] } };
+        profiles.Bob.shinobiArena = { ranked: { wins: 4, losses: 0, experience: 2900, matches: [] } };
     }
 
     assert.equal((await queue('Alice', { mode: 'private', targetUsername: 'bob' })).waiting, true);
@@ -163,20 +164,26 @@ test('Shinobi purchases and ranked results persist across a server restart', asy
     assert.ok(alice.purchased.includes('/chars/hyuuga-hanabi'));
     const bob = await request('Bob', 'account.js');
     assert.equal(bob.points, 1010);
+    // Bob (level 5, 2900 experience) beat level-1 Alice: +150 experience reaches level 6, Genin.
+    assert.equal(bob.level, 6);
     assert.equal(bob.rank, 'Genin');
+    assert.equal(bob.ranked.experience, 3050);
+    assert.equal(alice.ranked.experience, 0, 'experience never drops below 0');
     assert.equal((await buy('Bob', '/chars/jiroubou')).points, 910);
     const reset = await request('Bob', 'api/rank/reset', { method: 'POST' });
     assert.equal(reset.rank, 'Academy Student');
-    assert.deepEqual(reset.ranked, { wins: 0, losses: 0 });
+    assert.deepEqual(reset.ranked, { wins: 0, losses: 0, experience: 0 });
+    assert.equal(reset.level, 1);
     assert.equal(reset.points, 910);
     assert.deepEqual(reset.purchased, ['/chars/jiroubou']);
     await buy('Bob', '/chars/kidoumaru', 403);
     assert.deepEqual((await users.findOne({ username: 'Bob' })).shinobiArena.ranked.matches, [ranked.id]);
-    for (const [username, wins] of [['Alice', 45], ['Bob', 46]]) {
+    // Level 46 (Kage) needs 129,500 experience; the Kage with the most experience is the Hokage.
+    for (const [username, experience] of [['Alice', 129500], ['Bob', 140000]]) {
         if (process.env.SHINOBI_TEST_MONGODB_URI) {
-            await users.updateOne({ username }, { $set: { 'shinobiArena.ranked.wins': wins } });
+            await users.updateOne({ username }, { $set: { 'shinobiArena.ranked.experience': experience } });
         } else {
-            profiles[username].shinobiArena.ranked.wins = wins;
+            profiles[username].shinobiArena.ranked.experience = experience;
         }
     }
     assert.equal((await request('Alice', 'account.js')).rank, 'Kage');

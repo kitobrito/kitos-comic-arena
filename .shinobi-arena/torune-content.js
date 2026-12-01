@@ -35,7 +35,7 @@
     id: '/mission/the-sealed-swarm',
     name: mission,
     category: 'Tales Missions',
-    requirements: [],
+    requirements: ['Rank: At least Jounin'],
     objectives: ['Win 10 battles with Aburame Shino or Aburame Torune (S).'],
     rewards: ['Edo Tensei Torune Aburame (S)'],
     unlocks: [id],

@@ -10,8 +10,9 @@
   var doc = document;
   var page = doc.body.getAttribute('data-shinobi-page') || '';
   var params = new URLSearchParams(location.search);
-  var RANKS = [['Academy Student', 0], ['Genin', 5], ['Chuunin', 11], ['Missing-Nin', 15], ['ANBU', 20], ['Jounin', 25],
-    ['Jinchuuriki', 35], ['Akatsuki', 40], ['Kage', 45]];
+  // Ten ranks, one every 5 levels (levels come from ladder experience).
+  var RANKS = [['Academy Student', 1], ['Genin', 6], ['Chuunin', 11], ['Missing-Nin', 16], ['ANBU', 21], ['Jounin', 26],
+    ['Sannin', 31], ['Jinchuuriki', 36], ['Akatsuki', 41], ['Kage', 46]];
 
   function el(tag, className, text) {
     var node = doc.createElement(tag);
@@ -283,7 +284,7 @@
   // ---- Ladder (community).
   function renderCommunity(main) {
     main.appendChild(el('h1', '', 'Shinobi Ladder'));
-    main.appendChild(el('p', '', 'The top ninja by ranked wins. Win ladder games to climb from Academy Student to Kage; the Kage with the best record is the Hokage.'));
+    main.appendChild(el('p', '', 'The top ninja by ladder experience. Win ladder games to level up and climb from Academy Student to Kage; the top Kage is the Hokage.'));
     var find = el('form', 'shinobi-find');
     var input = el('input', 'shinobi-search'); input.placeholder = 'Find a player...'; input.setAttribute('aria-label', 'Find a player'); input.required = true;
     var go = el('button', '', 'View profile'); go.type = 'submit';
@@ -296,7 +297,7 @@
       if (!players.length) { status(table, 'No ranked games have been played yet. Win a ladder game to take the first spot!'); return; }
       var t = el('table');
       var head = el('thead'); var hr = el('tr');
-      ['#', 'Ninja', 'Rank', 'Wins', 'Losses', 'Win rate'].forEach(function (h) { hr.appendChild(el('th', '', h)); });
+      ['#', 'Ninja', 'Rank', 'Level', 'Wins', 'Losses', 'Win rate'].forEach(function (h) { hr.appendChild(el('th', '', h)); });
       head.appendChild(hr); t.appendChild(head);
       var body = el('tbody');
       players.forEach(function (player, index) {
@@ -309,7 +310,7 @@
         if (player.clan) who.appendChild(el('small', '', ' [' + player.clan + ']'));
         row.appendChild(who);
         var rank = el('td', 'shinobi-ladder-rank'); rank.append(img(hatFor(player.rank), '', 'shinobi-hat-icon'), player.rank); row.appendChild(rank);
-        row.append(el('td', '', String(player.ranked.wins)), el('td', '', String(player.ranked.losses)), el('td', '', ratio(player.ranked)));
+        row.append(el('td', '', String(player.level)), el('td', '', String(player.ranked.wins)), el('td', '', String(player.ranked.losses)), el('td', '', ratio(player.ranked)));
         body.appendChild(row);
       });
       t.appendChild(body);
@@ -321,7 +322,7 @@
     RANKS.concat([['Hokage', null]]).forEach(function (entry) {
       var item = el('div', 'shinobi-rank-item');
       item.append(img(hatFor(entry[0]), '', 'shinobi-hat-icon'), el('b', '', entry[0]),
-        el('span', '', entry[1] == null ? 'Top Kage on the ladder' : entry[1] + ' ranked win' + (entry[1] === 1 ? '' : 's')));
+        el('span', '', entry[1] == null ? 'Top Kage on the ladder' : entry[1] === 46 ? 'Levels 46-50' : 'Levels ' + entry[1] + '-' + (entry[1] + 4)));
       list.appendChild(item);
     });
     ranks.appendChild(list);
@@ -371,7 +372,7 @@
         'Skills have classes (physical, chakra, mental, melee, ranged, instant, action, control, affliction and more) that decide which effects can stop them, and cooldowns: the number of turns before the skill can be used again.']],
       ['Status Icons', ['Small icons beside each portrait show the skills affecting that character. Hover an icon to see the skill and how many turns are left; red borders are harmful effects. Click one to read the skill in the bottom scroll.']],
       ['Winning', ['Defeat all three enemy characters to win. Surrender ends the match as a loss. Ranked wins move you up the ladder and earn points.']],
-      ['Ranks', ['Your rank is set by your ranked wins: Academy Student (0), Genin (5), Chuunin (11), Missing-Nin (15), ANBU (20), Jounin (25), Jinchuuriki (35), Akatsuki (40) and Kage (45). The Kage with the best record is the Hokage. Your rank hat frames your characters in battle.']],
+      ['Ranks', ['Ladder games earn experience, and experience raises your level from 1 to 50. Beating a higher-level player earns more; losing to a lower-level one costs more. Every 5 levels is a new rank: Academy Student (levels 1-5), Genin (6-10), Chuunin (11-15), Missing-Nin (16-20), ANBU (21-25), Jounin (26-30), Sannin (31-35), Jinchuuriki (36-40), Akatsuki (41-45) and Kage (46-50). The Kage with the most experience is the Hokage. Your rank hat frames your characters in battle.']],
       ['Points and Unlocks', ['Every account starts with 1,000 points. A ranked win earns 10 points and a ranked loss earns 1. Characters can be unlocked by completing their mission, or bought for 100 points in the Store once you reach the rank they require.',
         'Missions progress automatically as you play. Border missions reward avatar borders, which you equip from STYLES on the character select.']],
     ];
@@ -410,7 +411,7 @@
         var frame = el('div', 'shinobi-profile-avatar');
         frame.append(img(player.avatarUrl, player.username, ''), img(hatFor(player.rank), '', 'shinobi-profile-hat'));
         var info = el('div', 'shinobi-profile-info');
-        info.append(el('h2', '', player.username), el('p', 'shinobi-profile-rank', player.rank));
+        info.append(el('h2', '', player.username), el('p', 'shinobi-profile-rank', player.rank + ' · Level ' + player.level));
         var stats = el('dl', 'shinobi-profile-stats');
         [['Clan', player.clan || 'Clanless'], ['Ladder rank', player.ladderRank ? '#' + player.ladderRank : 'Unranked'],
           ['Ranked record', player.ranked.wins + ' - ' + player.ranked.losses + ' (' + ratio(player.ranked) + ')'],
@@ -437,7 +438,7 @@
   // ---- Reset rank.
   function renderReset(main) {
     main.appendChild(el('h1', '', 'Reset Shinobi Rank'));
-    main.appendChild(el('p', '', 'Start your Shinobi Arena climb again: your rank goes back to Academy Student and your ranked record to 0 - 0. You keep your points, your unlocked characters and your missions. Comic and Pokémon Arena are not affected.'));
+    main.appendChild(el('p', '', 'Start your Shinobi Arena climb again: you go back to level 1 (Academy Student) and your ranked record to 0 - 0. You keep your points, your unlocked characters and your missions. Comic and Pokémon Arena are not affected.'));
     var box = el('section', 'shinobi-reset');
     main.appendChild(box);
     me().then(function (user) {
@@ -508,7 +509,7 @@
         var line = el('div', 'ladder-name');
         line.appendChild(link(profileHref(player.username), player.username));
         body.appendChild(line);
-        body.appendChild(el('div', 'ladder-score', player.rank + ' · ' + player.ranked.wins + ' W'));
+        body.appendChild(el('div', 'ladder-score', player.rank + ' · Lv ' + player.level));
         row.appendChild(body);
         return row;
       }));

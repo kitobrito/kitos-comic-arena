@@ -12,13 +12,42 @@ const characterCost = 100;
 const startingPoints = 1000;
 const rankedWinPoints = 10;
 const rankedLossPoints = 1;
+// Ten ranks, one every 5 levels; the Kage with the most experience is the Hokage.
 const ranks = [
-    ['Academy Student', 0], ['Genin', 5], ['Chuunin', 11],
-    ['Missing-Nin', 15], ['ANBU', 20], ['Jounin', 25],
-    ['Jinchuuriki', 35], ['Akatsuki', 40], ['Kage', 45],
+    ['Academy Student', 1], ['Genin', 6], ['Chuunin', 11], ['Missing-Nin', 16], ['ANBU', 21],
+    ['Jounin', 26], ['Sannin', 31], ['Jinchuuriki', 36], ['Akatsuki', 41], ['Kage', 46],
 ];
+// Ladder experience: same level curve and win/loss experience as Comic and Pokémon Arena.
+const maxLevel = 50;
+const levelCosts = [
+    [3, 500], [5, 750], [11, 1000], [15, 2000], [20, 2500], [25, 3000],
+    [30, 3500], [35, 4000], [40, 4500], [45, 5000], [49, 5500],
+];
+const costOfLevel = level => level >= maxLevel ? 0 : levelCosts.find(([last]) => level <= last)[1];
+const maxExperience = Array.from({ length: maxLevel - 1 }, (_, index) => costOfLevel(index + 1)).reduce((a, b) => a + b, 0);
+function levelFor(experience) {
+    let level = 1;
+    let spent = 0;
+    while (level < maxLevel && experience >= spent + costOfLevel(level)) spent += costOfLevel(level++);
+    return level;
+}
+function experienceChange(level, opponentLevel, won) {
+    const gap = opponentLevel - level;
+    if (gap >= 11) return won ? 750 : 0;
+    if (gap >= 6) return won ? 600 : 0;
+    if (gap >= 3) return won ? 450 : -25;
+    if (gap >= 1) return won ? 350 : -50;
+    if (gap <= -6) return won ? 100 : -200;
+    if (gap <= -3) return won ? 150 : -200;
+    if (gap <= -1) return won ? 200 : -150;
+    return won ? 250 : -75;
+}
+// Accounts from before levels existed: their record counted as even-level games (+250 a win, -75 a loss).
+const experienceOf = ranked => Math.min(maxExperience, Math.max(0, Number.isFinite(ranked?.experience)
+    ? ranked.experience : (ranked?.wins ?? 0) * 250 - (ranked?.losses ?? 0) * 75));
+const rankIndexFor = level => ranks.findLastIndex(([, minimum]) => level >= minimum);
 const categoryRanks = {
-    'B Rank Missions': 2, 'A Rank Missions': 3, 'S Rank Missions': 6,
+    'B Rank Missions': 2, 'A Rank Missions': 3, 'S Rank Missions': 7,
     'Shippuuden Missions': 2, 'Five Kage Summit Missions': 5, 'Fourth Shinobi World War Pt. 1 Missions': 4,
 };
 
@@ -55,19 +84,33 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
     function getEconomy(arena = {}) {
         const purchased = arena.purchasedCharacters ?? [];
         const ranked = { wins: arena.ranked?.wins ?? 0, losses: arena.ranked?.losses ?? 0 };
-        const rank = ranks.findLastIndex(([, wins]) => ranked.wins >= wins);
+        ranked.experience = experienceOf(arena.ranked);
+        const level = levelFor(ranked.experience);
         return { points: startingPoints + (arena.earnedPoints ?? 0) - characterCost * purchased.length,
-            purchased, rank: ranks[rank][0], ranked };
+            purchased, rank: ranks[rankIndexFor(level)][0], level, ranked };
+    }
+
+    // Everyone with a ranked record, best first: most experience, then most wins, fewest losses, name.
+    async function rankedPlayers() {
+        const users = getUsers();
+        if (typeof users?.find !== 'function') return [];
+        const found = await users.find({ $or: [
+            { 'shinobiArena.ranked.wins': { $gt: 0 } }, { 'shinobiArena.ranked.losses': { $gt: 0 } },
+            { 'shinobiArena.ranked.experience': { $gt: 0 } },
+        ] }, { projection: { username: 1, shinobiArena: 1, 'profile.avatarUrl': 1, 'profile.clan': 1 } }).toArray();
+        const players = found.map(user => ({ user, ranked: getEconomy(user.shinobiArena).ranked }))
+            .sort((a, b) => b.ranked.experience - a.ranked.experience || b.ranked.wins - a.ranked.wins ||
+                a.ranked.losses - b.ranked.losses || a.user.username.localeCompare(b.user.username));
+        return players;
+    }
+    async function hokageName() {
+        const [top] = await rankedPlayers();
+        return top && levelFor(top.ranked.experience) >= ranks.at(-1)[1] ? top.user.username : null;
     }
 
     async function playerEconomy(user) {
         const economy = getEconomy(user?.shinobiArena);
-        if (economy.rank !== 'Kage') return economy;
-        const leader = await getUsers().findOne({ 'shinobiArena.ranked.wins': { $gte: ranks.at(-1)[1] } }, {
-            sort: { 'shinobiArena.ranked.wins': -1, 'shinobiArena.ranked.losses': 1, username: 1 },
-            projection: { username: 1 },
-        });
-        if (leader?.username === user.username) economy.rank = 'Hokage';
+        if (economy.rank === 'Kage' && await hokageName() === user.username) economy.rank = 'Hokage';
         return economy;
     }
 
@@ -82,15 +125,11 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         const label = clan && (clan.abbreviation || clan.name);
         return typeof label === 'string' && label.trim() ? label.trim().slice(0, 24) : undefined;
     }
-    async function ladderRank(ranked) {
-        const users = getUsers();
-        if (!ranked || ranked.wins + ranked.losses === 0 || typeof users?.countDocuments !== 'function') return undefined;
+    async function ladderRank(ranked, username) {
+        if (!ranked || ranked.wins + ranked.losses === 0) return undefined;
         try {
-            const ahead = await users.countDocuments({ $or: [
-                { 'shinobiArena.ranked.wins': { $gt: ranked.wins } },
-                { 'shinobiArena.ranked.wins': ranked.wins, 'shinobiArena.ranked.losses': { $lt: ranked.losses } },
-            ] });
-            return ahead + 1;
+            const index = (await rankedPlayers()).findIndex(entry => entry.user.username === username);
+            return index < 0 ? undefined : index + 1;
         } catch {
             return undefined;
         }
@@ -280,16 +319,27 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
 
     async function settleRanked(id, match) {
         if (match.mode !== 'ranked' || (match.game.winner !== 0 && match.game.winner !== 1) || match.settled) return;
-        await Promise.all((match.bot ? match.players.slice(0, 1) : match.players).map((username, side) => getUsers().updateOne(
-            { username, 'shinobiArena.ranked.matches': { $ne: id } },
-            {
-                $addToSet: { 'shinobiArena.ranked.matches': id },
-                $inc: {
-                    [side === match.game.winner ? 'shinobiArena.ranked.wins' : 'shinobiArena.ranked.losses']: 1,
-                    'shinobiArena.earnedPoints': side === match.game.winner ? rankedWinPoints : rankedLossPoints,
+        const players = match.bot ? match.players.slice(0, 1) : match.players;
+        // Experience depends on both players' levels before the match; against a bot it counts as an even match.
+        const before = await Promise.all(players.map(async username =>
+            getEconomy((await getUsers().findOne({ username }, { projection: { shinobiArena: 1 } }))?.shinobiArena)));
+        await Promise.all(players.map((username, side) => {
+            const won = side === match.game.winner;
+            const opponentLevel = (before[1 - side] ?? before[side]).level;
+            const experience = Math.min(maxExperience, Math.max(0,
+                before[side].ranked.experience + experienceChange(before[side].level, opponentLevel, won)));
+            return getUsers().updateOne(
+                { username, 'shinobiArena.ranked.matches': { $ne: id } },
+                {
+                    $addToSet: { 'shinobiArena.ranked.matches': id },
+                    $set: { 'shinobiArena.ranked.experience': experience },
+                    $inc: {
+                        [won ? 'shinobiArena.ranked.wins' : 'shinobiArena.ranked.losses']: 1,
+                        'shinobiArena.earnedPoints': won ? rankedWinPoints : rankedLossPoints,
+                    },
                 },
-            },
-        )));
+            );
+        }));
         match.settled = true;
         await persistMatch(id, match, true);
     }
@@ -338,14 +388,11 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
             })) });
         return missionsJson;
     }
-    function rankFor(ranked) {
-        return ranks[ranks.findLastIndex(([, wins]) => (ranked?.wins ?? 0) >= wins)][0];
-    }
-    async function sitePlayer(user, leader) {
-        const ranked = { wins: user.shinobiArena?.ranked?.wins ?? 0, losses: user.shinobiArena?.ranked?.losses ?? 0 };
-        let rank = rankFor(ranked);
+    function sitePlayer(user, leader) {
+        const { ranked, level } = getEconomy(user.shinobiArena);
+        let rank = ranks[rankIndexFor(level)][0];
         if (rank === 'Kage' && leader === user.username) rank = 'Hokage';
-        return { username: user.username, avatarUrl: publicAvatar(user), clan: clanLabel(user) ?? null, rank, ranked };
+        return { username: user.username, avatarUrl: publicAvatar(user), clan: clanLabel(user) ?? null, rank, level, ranked };
     }
     router.get('/catalog/roster.json', (_req, res) => {
         res.set('Cache-Control', 'public, max-age=300').type('json').send(siteRosterPayload());
@@ -361,14 +408,9 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         res.set('Cache-Control', 'public, max-age=86400').type(data[1]).send(Buffer.from(data[2], 'base64'));
     });
     router.get('/catalog/ladder.json', async (_req, res) => {
-        const users = getUsers();
-        if (typeof users?.find !== 'function') return res.json({ players: [] });
-        const found = await users.find({ 'shinobiArena.ranked.wins': { $gt: 0 } }, {
-            sort: { 'shinobiArena.ranked.wins': -1, 'shinobiArena.ranked.losses': 1, username: 1 }, limit: 50,
-            projection: { username: 1, shinobiArena: 1, 'profile.avatarUrl': 1, 'profile.clan': 1 },
-        }).toArray();
-        const leader = found[0] && rankFor(found[0].shinobiArena?.ranked) === 'Kage' ? found[0].username : null;
-        res.set('Cache-Control', 'no-store').json({ players: await Promise.all(found.map(user => sitePlayer(user, leader))) });
+        const players = (await rankedPlayers()).slice(0, 50);
+        const leader = await hokageName();
+        res.set('Cache-Control', 'no-store').json({ players: players.map(({ user }) => sitePlayer(user, leader)) });
     });
     router.get('/catalog/player/:username', async (req, res) => {
         const users = getUsers();
@@ -379,9 +421,9 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         }) ?? await users.findOne({ username: name }, { projection: { username: 1, shinobiArena: 1, 'profile.avatarUrl': 1, 'profile.clan': 1, createdAt: 1 } });
         if (!user) return res.sendStatus(404);
         const economy = await playerEconomy(user);
-        const player = await sitePlayer(user);
+        const player = sitePlayer(user);
         player.rank = economy.rank;
-        player.ladderRank = await ladderRank(player.ranked) ?? null;
+        player.ladderRank = await ladderRank(player.ranked, user.username) ?? null;
         const completed = new Set(user.shinobiArena?.missions?.completed ?? []);
         const byId = new Map(siteRoster.map(fighter => [fighter.id, fighter]));
         player.missionsCompleted = siteMissions.filter(mission => completed.has(mission.id)).map(mission => mission.name);
@@ -403,11 +445,11 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         const unlockAll = hasAdminUnlock(user);
         const economy = await playerEconomy(user);
         const payload = JSON.stringify({
-            username, avatarUrl: publicAvatar(user), clan: clanLabel(user), ladderRank: await ladderRank(economy.ranked),
+            username, avatarUrl: publicAvatar(user), clan: clanLabel(user), ladderRank: await ladderRank(economy.ranked, username),
             team: user?.shinobiArena?.team, missions: user?.shinobiArena?.missions, unlockAll,
             ...economy, characterCost, missionRanks,
             offers: Object.fromEntries([...offers].map(([id, { rank, missions }]) =>
-                [id, { rank: ranks[rank][0], wins: ranks[rank][1], mission: missions[0] }])),
+                [id, { rank: ranks[rank][0], level: ranks[rank][1], mission: missions[0] }])),
         }).replace(/</g, '\\u003c');
         res.set('Cache-Control', 'no-store').type('js').send(`globalThis.shinobiAccount = ${payload};`);
     });
@@ -450,14 +492,13 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         const arena = user.shinobiArena;
         const economy = getEconomy(arena);
         if (ownsCharacter(user, id)) return res.status(409).json({ error: 'Character is already unlocked.' });
-        const [rank, wins] = ranks[offer.rank];
-        if (economy.ranked.wins < wins) return res.status(403).json({ error: `Reach ${rank} to buy this character.` });
+        const [rank, level] = ranks[offer.rank];
+        if (economy.level < level) return res.status(403).json({ error: `Reach ${rank} (level ${level}) to buy this character.` });
         if (economy.points < characterCost) return res.status(409).json({ error: 'You need 100 points to buy this character.' });
         const result = await collection.updateOne({
             username,
             'shinobiArena.purchasedCharacters': arena?.purchasedCharacters ?? { $exists: false },
             'shinobiArena.missions.completed': { $nin: offer.missions },
-            ...(wins > 0 && { 'shinobiArena.ranked.wins': { $gte: wins } }),
         }, { $addToSet: { 'shinobiArena.purchasedCharacters': id } });
         if (!result.modifiedCount) return res.status(409).json({ error: 'Your unlocks changed. Refresh and try again.' });
         const updated = await collection.findOne({ username });
@@ -468,7 +509,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         const username = req.authUser.username;
         const collection = getUsers();
         const result = await collection.updateOne({ username }, {
-            $set: { 'shinobiArena.ranked.wins': 0, 'shinobiArena.ranked.losses': 0 },
+            $set: { 'shinobiArena.ranked.wins': 0, 'shinobiArena.ranked.losses': 0, 'shinobiArena.ranked.experience': 0 },
         });
         if (!result.matchedCount) return res.sendStatus(404);
         const waiting = accounts.get(username);
@@ -555,7 +596,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
             if (!user) return { username, rank: match.playerRanks?.[side] };
             const economy = await playerEconomy(user);
             return { username, rank: match.playerRanks?.[side] ?? economy.rank, avatarUrl: publicAvatar(user), clan: clanLabel(user),
-                ranked: economy.ranked, ladderRank: await ladderRank(economy.ranked) };
+                level: economy.level, ranked: economy.ranked, ladderRank: await ladderRank(economy.ranked, username) };
         }));
         return res.json({ id: entry.match, players });
     });

@@ -20,7 +20,7 @@
     });
     globalThis.shinobiMissions.push({
       id: '/mission/' + mission.toLowerCase().replaceAll(' ', '-'), name: mission, category: 'Tales Missions',
-      requirements: [], objectives: [objective], rewards: [title], unlocks: [id],
+      requirements: ['Rank: At least Sannin'], objectives: [objective], rewards: [title], unlocks: [id],
       image: picture(folder, missionFile, 'mission'),
     });
   }

@@ -37,7 +37,7 @@
     id: '/mission/the-sacred-treasures-of-the-cloud',
     name: mission,
     category: 'Tales Missions',
-    requirements: [],
+    requirements: ['Rank: At least Sannin'],
     objectives: ['Win 10 battles with Young Kakashi or Darui (S).'],
     rewards: ['Shinobi Alliance Darui (S)'],
     unlocks: [id],
