@@ -45,7 +45,7 @@ function experienceChange(level, opponentLevel, won) {
 // Accounts from before levels existed: their record counted as even-level games (+250 a win, -75 a loss).
 const experienceOf = ranked => Math.min(maxExperience, Math.max(0, Number.isFinite(ranked?.experience)
     ? ranked.experience : (ranked?.wins ?? 0) * 250 - (ranked?.losses ?? 0) * 75));
-// Titles (and hats) for the #1 to #6 Kage on the ladder; every other Kage is just "Kage".
+// Titles (and hats) for the #1 to #6 Kage on the ladder; every other Kage is "Kage" with the Kage hat.
 const topKageTitles = ['Ten-Tails Jinchuuriki', 'Hokage', 'Tsuchikage', 'Raikage', 'Mizukage', 'Kazekage'];
 const rankIndexFor = level => ranks.findLastIndex(([, minimum]) => level >= minimum);
 const categoryRanks = {
