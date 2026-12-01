@@ -126,7 +126,7 @@
     });
     var roleSelect = el('select', 'shinobi-select shinobi-role-select'); roleSelect.setAttribute('aria-label', 'Role');
     roleSelect.appendChild(new Option('All roles', ''));
-    ['Damage', 'Controller', 'Support', 'Damage Support', 'Tank', 'Disruptor', 'Hybrid'].forEach(function (role) { roleSelect.appendChild(new Option(role, role)); });
+    ['Damage', 'Controller', 'Support', 'Damage Support', 'Tank', 'Bruiser', 'Disruptor', 'Hybrid'].forEach(function (role) { roleSelect.appendChild(new Option(role, role)); });
     roleSelect.addEventListener('change', function () { draw(); });
     tools.appendChild(roleSelect);
     var search = el('input', 'shinobi-search'); search.type = 'search'; search.placeholder = 'Search characters or skills...'; search.setAttribute('aria-label', 'Search characters or skills');

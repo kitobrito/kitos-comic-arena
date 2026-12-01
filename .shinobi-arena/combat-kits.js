@@ -175,11 +175,8 @@ globalThis.buildShinobiKits = ({
 
   const valentine = enemy((g, u, t) => hit(g, u, t, marked(g, t, u, 'heart') ? 30 : 25),
     { catalogIndex: 4, overrideCooldown: true });
-  const finalLotus = enemy((g, u, t) => {
-    for (const type of chakraTypes) g.chakra[u.side][type] = 0;
-    hit(g, u, t, 80);
-    delete u.effects.leeStrain;
-  }, { catalogIndex: 4, overrideCooldown: true });
+  // Rock Lee: each active High Speed Taijutsu adds 10 damage to Front Lotus and Drop Kick.
+  const highSpeedStacks = (g, u) => u.modifiers.filter(entry => entry.lotus && entry.until >= g.turn).length;
   // 5th Gate Rock Lee: Final Lotus replaces Bandage Wrap Catch for one turn; it keeps Bandage's
   // 2-turn cooldown on that slot after use.
   const gateFinalLotus = enemy((g, u, t) => {
@@ -581,7 +578,11 @@ globalThis.buildShinobiKits = ({
   const lightningStraight = enemy((g, u, t) => hit(g, u, t, 25), { catalogIndex: 4 });
   const rebuildStoneGolem = defense => self((_g, u) => { u.stoneGolem = defense; });
   const rebuildSmallGolem = rebuildStoneGolem(25);
-  const rebuildLargeGolem = rebuildStoneGolem(35);
+  // Ohnoki's Guardian: rebuilding the golem with it also cuts Guardian's cooldown by 2 turns.
+  const rebuildGuardianGolem = self((g, u) => {
+    u.stoneGolem = 35;
+    u.cooldown[1] = Math.max(g.turn, u.cooldown[1] - 4);
+  });
   const cinders = (g, u, t) => {
     if (t.hp > 60 || !t.hp) return;
     for (let round = 1; round <= 2; round++) later(g, u, round, () => hit(g, u, t, 5, 'affliction'));
@@ -1110,26 +1111,15 @@ globalThis.buildShinobiKits = ({
     ],
     'rock-lee': [
       enemy((g, u, t) => {
-        const improved = effect(g, u, 'leeGate') || effect(g, u, 'leeStrain');
         const pace = { until: g.turn + 5, reduction: 5, lotus: true };
         u.modifiers.push(pace);
-        repeat(g, u, 3, () => hit(g, u, t, improved ? 20 : 10), () => u.modifiers.includes(pace));
+        repeat(g, u, 3, () => hit(g, u, t, 10), () => u.modifiers.includes(pace));
       }),
+      enemy((g, u, t) => hit(g, u, t, 35 + 10 * highSpeedStacks(g, u))),
       enemy((g, u, t) => {
-        const stacks = u.modifiers.filter(entry => entry.lotus && entry.until >= g.turn).length;
-        const improved = effect(g, u, 'leeGate') || effect(g, u, 'leeStrain');
-        hit(g, u, t, 35 + 10 * stacks + (improved ? 15 : 0));
+        u.shields += 20;
+        hit(g, u, t, 15 + 10 * highSpeedStacks(g, u));
       }),
-      self((g, u) => {
-        for (const key of ['stun', 'exposed', 'weakness', 'supportTax']) delete u.effects[key];
-        u.marks.clear();
-        u.traps = u.traps.filter(entry => entry.owner.side === u.side);
-        apply(g, u, 'invulnerable', 2);
-        apply(g, u, 'afflictionGuard', 2);
-        apply(g, u, 'immunity', 2);
-        apply(g, u, 'leeGate', 2);
-        when(g, u, 'leeStrain', 2, 2);
-      }, { replace: (g, u) => window(g, u, 'leeStrain') ? finalLotus : null }),
       block,
     ],
     'gaara-of-the-desert': [
@@ -2848,8 +2838,10 @@ globalThis.buildShinobiKits = ({
         if (previous && available(g, u, t)) apply(g, t, 'golemSmashStun', 1, previous.index, true);
         hit(g, u, t, 25);
       }, { replace: (_g, u) => u.stoneGolem ? null : rebuildSmallGolem }),
-      move('ally', (g, u, t) => apply(g, t, 'stoneGolemGuardian', 2, u),
-        { replace: (_g, u) => u.stoneGolem ? null : rebuildLargeGolem }),
+      move('ally', (g, u, t) => {
+        apply(g, t, 'stoneGolemGuardian', 2, u);
+        apply(g, u, 'halfGuard', 2);
+      }, { replace: (_g, u) => u.stoneGolem ? null : rebuildGuardianGolem }),
       enemies((g, u, targets) => {
         const damage = u.stoneGolem ? 35 : 30;
         targets.forEach(t => {
@@ -2865,7 +2857,7 @@ globalThis.buildShinobiKits = ({
           delete t.marks.get(u).dustSkyscraper;
           destroyDestructibleDefense(g, t);
           hit(g, u, t, 65, 'irreduciblePiercingIgnoresGuard');
-          if (!t.hp) u.cooldown[1] = Math.max(g.turn, u.cooldown[1] - 2);
+          if (!t.hp && u.hp) u.stoneGolem = Math.max(u.stoneGolem ?? 0, 15);
         });
       }, { cost: (g, u, costs) => effect(g, u, 'skyscraperDiscount') ? ['bloodline', 'ninjutsu', 'random'] : costs }),
     ], { initialize: u => { u.stoneGolem = 15; } }),
