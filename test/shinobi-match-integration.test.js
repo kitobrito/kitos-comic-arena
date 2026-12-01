@@ -382,3 +382,58 @@ test('Shinobi distinguishes gained, stolen, and destroyed chakra for the battle 
     assert.ok(engine.cast(game, hinata, 0, naruto));
     assert.deepEqual(game.chakraLosses[1], { side: 1, type: 'taijutsu', kind: 'destroyed', sourceSlot: 1 });
 });
+
+test('Shinobi Alliance Ohnoki: Guardian halves his damage taken, its rebuild is cheaper, and Skyscraper kills rebuild the golem', () => {
+    const engine = globalThis.ShinobiCombat;
+    const team = (...ids) => ids.map(id => '/chars/' + id);
+    const battle = () => engine.create([
+        team('shinobi-alliance-ohnoki-(s)', 'uzumaki-naruto', 'haruno-sakura'),
+        team('uchiha-sasuke', 'hyuuga-hinata', 'inuzuka-kiba'),
+    ], () => 0.5);
+    // Enemy damage to Ohnoki, with and without Guardian's 50% unpierceable reduction.
+    const damageTaken = useGuardian => {
+        const game = battle();
+        const [ohnoki, naruto] = game.teams[0];
+        const [sasuke] = game.teams[1];
+        if (useGuardian) assert.equal(engine.cast(game, ohnoki, 1, naruto, { prepaid: true }), true);
+        engine.end(game);
+        assert.equal(engine.cast(game, sasuke, 0, ohnoki, { prepaid: true }), true);
+        return { game, ohnoki, lost: 100 - ohnoki.hp };
+    };
+    const plain = damageTaken(false);
+    const guarded = damageTaken(true);
+    assert.ok(plain.lost > 0);
+    assert.ok(guarded.lost <= Math.ceil(plain.lost / 2), `guarded ${guarded.lost} vs plain ${plain.lost}`);
+    engine.end(guarded.game);
+    engine.end(guarded.game);
+    assert.ok(engine.effect(guarded.game, guarded.ohnoki, 'halfGuard'), 'reduction lasts through the second enemy turn');
+    engine.end(guarded.game);
+    engine.end(guarded.game);
+    assert.ok(!engine.effect(guarded.game, guarded.ohnoki, 'halfGuard'), 'reduction ends after 2 turns');
+
+    // Rebuilding the golem with Guardian: 35 defense and a cooldown 2 turns shorter than a normal Guardian.
+    const normal = battle();
+    const [normalOhnoki, normalAlly] = normal.teams[0];
+    assert.equal(engine.cast(normal, normalOhnoki, 1, normalAlly, { prepaid: true }), true);
+    const rebuild = battle();
+    const [ohnoki] = rebuild.teams[0];
+    ohnoki.stoneGolem = 0;
+    assert.equal(engine.cast(rebuild, ohnoki, 1, ohnoki, { prepaid: true }), true);
+    assert.equal(ohnoki.stoneGolem, 35);
+    assert.equal(engine.cooldownRemaining(rebuild, ohnoki, 1), engine.cooldownRemaining(normal, normalOhnoki, 1) - 2);
+    assert.ok(engine.cooldownRemaining(normal, normalOhnoki, 1) > 2);
+    assert.ok(!engine.effect(rebuild, ohnoki, 'halfGuard'), 'the rebuild does not grant the reduction');
+
+    // Skyscraper kill: rebuilds the golem at 15 and leaves Guardian's cooldown alone.
+    const kill = battle();
+    const [tsuchikage] = kill.teams[0];
+    const [victim] = kill.teams[1];
+    tsuchikage.stoneGolem = 0;
+    victim.hp = 40;
+    assert.equal(engine.cast(kill, tsuchikage, 3, victim, { prepaid: true }), true);
+    engine.end(kill);
+    engine.end(kill);
+    assert.equal(victim.hp, 0);
+    assert.equal(tsuchikage.stoneGolem, 15);
+    assert.equal(engine.cooldownRemaining(kill, tsuchikage, 1), 0);
+});

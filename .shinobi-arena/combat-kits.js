@@ -564,7 +564,11 @@ globalThis.buildShinobiKits = ({
   const lightningStraight = enemy((g, u, t) => hit(g, u, t, 25), { catalogIndex: 4 });
   const rebuildStoneGolem = defense => self((_g, u) => { u.stoneGolem = defense; });
   const rebuildSmallGolem = rebuildStoneGolem(25);
-  const rebuildLargeGolem = rebuildStoneGolem(35);
+  // Ohnoki's Guardian: rebuilding the golem with it also cuts Guardian's cooldown by 2 turns.
+  const rebuildGuardianGolem = self((g, u) => {
+    u.stoneGolem = 35;
+    u.cooldown[1] = Math.max(g.turn, u.cooldown[1] - 4);
+  });
   const cinders = (g, u, t) => {
     if (t.hp > 60 || !t.hp) return;
     for (let round = 1; round <= 2; round++) later(g, u, round, () => hit(g, u, t, 5, 'affliction'));
@@ -2831,8 +2835,10 @@ globalThis.buildShinobiKits = ({
         if (previous && available(g, u, t)) apply(g, t, 'golemSmashStun', 1, previous.index, true);
         hit(g, u, t, 25);
       }, { replace: (_g, u) => u.stoneGolem ? null : rebuildSmallGolem }),
-      move('ally', (g, u, t) => apply(g, t, 'stoneGolemGuardian', 2, u),
-        { replace: (_g, u) => u.stoneGolem ? null : rebuildLargeGolem }),
+      move('ally', (g, u, t) => {
+        apply(g, t, 'stoneGolemGuardian', 2, u);
+        apply(g, u, 'halfGuard', 2);
+      }, { replace: (_g, u) => u.stoneGolem ? null : rebuildGuardianGolem }),
       enemies((g, u, targets) => {
         const damage = u.stoneGolem ? 35 : 30;
         targets.forEach(t => {
@@ -2848,7 +2854,7 @@ globalThis.buildShinobiKits = ({
           delete t.marks.get(u).dustSkyscraper;
           destroyDestructibleDefense(g, t);
           hit(g, u, t, 65, 'irreduciblePiercingIgnoresGuard');
-          if (!t.hp) u.cooldown[1] = Math.max(g.turn, u.cooldown[1] - 2);
+          if (!t.hp && u.hp) u.stoneGolem = Math.max(u.stoneGolem ?? 0, 15);
         });
       }, { cost: (g, u, costs) => effect(g, u, 'skyscraperDiscount') ? ['bloodline', 'ninjutsu', 'random'] : costs }),
     ], { initialize: u => { u.stoneGolem = 15; } }),
