@@ -12,7 +12,7 @@ const characterCost = 100;
 const startingPoints = 1000;
 const rankedWinPoints = 10;
 const rankedLossPoints = 1;
-// Ten ranks, one every 5 levels; the Kage with the most experience is the Hokage.
+// Ten ranks, one every 5 levels; the six Kage with the most experience get their own titles.
 const ranks = [
     ['Academy Student', 1], ['Genin', 6], ['Chuunin', 11], ['Missing-Nin', 16], ['ANBU', 21],
     ['Jounin', 26], ['Sannin', 31], ['Jinchuuriki', 36], ['Akatsuki', 41], ['Kage', 46],
@@ -45,6 +45,8 @@ function experienceChange(level, opponentLevel, won) {
 // Accounts from before levels existed: their record counted as even-level games (+250 a win, -75 a loss).
 const experienceOf = ranked => Math.min(maxExperience, Math.max(0, Number.isFinite(ranked?.experience)
     ? ranked.experience : (ranked?.wins ?? 0) * 250 - (ranked?.losses ?? 0) * 75));
+// Titles (and hats) for the #1 to #6 Kage on the ladder; every other Kage is "Kage" with the Kage hat.
+const topKageTitles = ['Ten-Tails Jinchuuriki', 'Hokage', 'Tsuchikage', 'Raikage', 'Mizukage', 'Kazekage'];
 const rankIndexFor = level => ranks.findLastIndex(([, minimum]) => level >= minimum);
 const categoryRanks = {
     'B Rank Missions': 2, 'A Rank Missions': 3, 'S Rank Missions': 7,
@@ -103,14 +105,15 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
                 a.ranked.losses - b.ranked.losses || a.user.username.localeCompare(b.user.username));
         return players;
     }
-    async function hokageName() {
-        const [top] = await rankedPlayers();
-        return top && levelFor(top.ranked.experience) >= ranks.at(-1)[1] ? top.user.username : null;
+    // The six best Kage (by experience) each get their own title and hat.
+    async function kageTitles() {
+        const kage = (await rankedPlayers()).filter(entry => levelFor(entry.ranked.experience) >= ranks.at(-1)[1]);
+        return new Map(kage.slice(0, topKageTitles.length).map((entry, index) => [entry.user.username, topKageTitles[index]]));
     }
 
     async function playerEconomy(user) {
         const economy = getEconomy(user?.shinobiArena);
-        if (economy.rank === 'Kage' && await hokageName() === user.username) economy.rank = 'Hokage';
+        if (economy.rank === 'Kage') economy.rank = (await kageTitles()).get(user.username) ?? 'Kage';
         return economy;
     }
 
@@ -388,10 +391,10 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
             })) });
         return missionsJson;
     }
-    function sitePlayer(user, leader) {
+    function sitePlayer(user, titles = new Map()) {
         const { ranked, level } = getEconomy(user.shinobiArena);
         let rank = ranks[rankIndexFor(level)][0];
-        if (rank === 'Kage' && leader === user.username) rank = 'Hokage';
+        if (rank === 'Kage') rank = titles.get(user.username) ?? 'Kage';
         return { username: user.username, avatarUrl: publicAvatar(user), clan: clanLabel(user) ?? null, rank, level, ranked };
     }
     router.get('/catalog/roster.json', (_req, res) => {
@@ -409,8 +412,8 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
     });
     router.get('/catalog/ladder.json', async (_req, res) => {
         const players = (await rankedPlayers()).slice(0, 50);
-        const leader = await hokageName();
-        res.set('Cache-Control', 'no-store').json({ players: players.map(({ user }) => sitePlayer(user, leader)) });
+        const titles = await kageTitles();
+        res.set('Cache-Control', 'no-store').json({ players: players.map(({ user }) => sitePlayer(user, titles)) });
     });
     router.get('/catalog/player/:username', async (req, res) => {
         const users = getUsers();
@@ -558,7 +561,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
             return res.json(response(entry));
         }
         const [opponent, first] = other;
-        const opponentRank = ['Kage', 'Hokage'].includes(first.rank)
+        const opponentRank = ['Kage', ...topKageTitles].includes(first.rank)
             ? (await playerEconomy(await getUsers().findOne({ username: opponent }))).rank : first.rank;
         const id = await createMatch([opponent, username], [opponentRank, entry.rank], [first.team, team], mode);
         Object.assign(first, { match: id, side: 0 });

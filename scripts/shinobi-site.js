@@ -285,7 +285,7 @@
   // ---- Ladder (community).
   function renderCommunity(main) {
     main.appendChild(el('h1', '', 'Shinobi Ladder'));
-    main.appendChild(el('p', '', 'The top ninja by ladder experience. Win ladder games to level up and climb from Academy Student to Kage; the top Kage is the Hokage.'));
+    main.appendChild(el('p', '', 'The top ninja by ladder experience. Win ladder games to level up and climb from Academy Student to Kage; the six best Kage earn their own titles and hats.'));
     var find = el('form', 'shinobi-find');
     var input = el('input', 'shinobi-search'); input.placeholder = 'Find a player...'; input.setAttribute('aria-label', 'Find a player'); input.required = true;
     var go = el('button', '', 'View profile'); go.type = 'submit';
@@ -320,10 +320,10 @@
     var ranks = el('section', 'shinobi-rank-table');
     ranks.appendChild(el('h2', '', 'Ranks'));
     var list = el('div', 'shinobi-rank-list');
-    RANKS.concat([['Hokage', null]]).forEach(function (entry) {
+    RANKS.concat([['Ten-Tails Jinchuuriki', '#1 Kage'], ['Hokage', '#2 Kage'], ['Tsuchikage', '#3 Kage'], ['Raikage', '#4 Kage'], ['Mizukage', '#5 Kage'], ['Kazekage', '#6 Kage']]).forEach(function (entry) {
       var item = el('div', 'shinobi-rank-item');
       item.append(img(hatFor(entry[0]), '', 'shinobi-hat-icon'), el('b', '', entry[0]),
-        el('span', '', entry[1] == null ? 'Top Kage on the ladder' : entry[1] === 46 ? 'Levels 46-50' : 'Levels ' + entry[1] + '-' + (entry[1] + 4)));
+        el('span', '', typeof entry[1] === 'string' ? entry[1] + ' on the ladder' : entry[1] === 46 ? 'Levels 46-50' : 'Levels ' + entry[1] + '-' + (entry[1] + 4)));
       list.appendChild(item);
     });
     ranks.appendChild(list);
@@ -381,7 +381,7 @@
       ['Status Icons', ['Small icons beside each portrait show the skills affecting that character. Hover an icon to see the skill and how many turns are left; red borders are harmful effects. Click one to read the skill in the bottom scroll.']],
       ['Winning', ['Defeat all three enemy characters to win. Surrender ends the match as a loss. Ranked wins move you up the ladder and earn points.']],
       ['Roles', ['Every character has a role worked out from what their skills do. Damage dealers: Assassin (finishes off low-health enemies), Spiker (one huge hit), AoE (mostly hits all enemies), Afflicter (affliction damage), Piercer (piercing damage), Scaler (grows stronger with stacks or repeated use) and Damage (straightforward damage). Utility: Drainer (steals chakra), Remover (removes chakra), Controller (stuns), Counter (counters or reflects skills), Disruptor (raises costs and cooldowns, or stops damage reduction and invulnerability), Healer, Protector (shields allies), Support, Bruiser (hits hard and toughens up), Tank (mostly toughens up) and Hybrid (an even mix).']],
-      ['Ranks', ['Ladder games earn experience, and experience raises your level from 1 to 50. Beating a higher-level player earns more; losing to a lower-level one costs more. Every 5 levels is a new rank: Academy Student (levels 1-5), Genin (6-10), Chuunin (11-15), Missing-Nin (16-20), ANBU (21-25), Jounin (26-30), Sannin (31-35), Jinchuuriki (36-40), Akatsuki (41-45) and Kage (46-50). The Kage with the most experience is the Hokage. Your rank hat frames your characters in battle.']],
+      ['Ranks', ['Ladder games earn experience, and experience raises your level from 1 to 50. Beating a higher-level player earns more; losing to a lower-level one costs more. Every 5 levels is a new rank: Academy Student (levels 1-5), Genin (6-10), Chuunin (11-15), Missing-Nin (16-20), ANBU (21-25), Jounin (26-30), Sannin (31-35), Jinchuuriki (36-40), Akatsuki (41-45) and Kage (46-50). The six Kage with the most experience get their own titles and hats: #1 Ten-Tails Jinchuuriki, #2 Hokage, #3 Tsuchikage, #4 Raikage, #5 Mizukage and #6 Kazekage; every other Kage wears the Kage hat. Your rank hat frames your characters in battle.']],
       ['Points and Unlocks', ['Every account starts with 1,000 points. A ranked win earns 10 points and a ranked loss earns 1. Characters can be unlocked by completing their mission, or bought for 100 points in the Store once you reach the rank they require.',
         'Missions progress automatically as you play. Border missions reward avatar borders, which you equip from STYLES on the character select.']],
     ];

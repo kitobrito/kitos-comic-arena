@@ -26,7 +26,7 @@
     skills: [
       skill('Skyward Kick', 'Lee deals 30 damage to one enemy and makes them unable to reduce damage or become invulnerable for 2 turns. The following turn, Airborne Taijutsu is improved on them.',
         'None', 'skyward-kick.jpg', 'Physical, Melee, Instant.', 'random', 'random'),
-      skill('Airborne Taijutsu', 'Deals 20 damage to one enemy and makes Lee invulnerable to non-affliction skills for 1 turn. If used on an enemy affected by Skyward Kick, this deals 5 additional damage, extends its non-damage effect, and resets this skill’s cooldown.',
+      skill('Airborne Taijutsu', 'Deals 20 damage to one enemy and makes Lee invulnerable to non-affliction skills for 1 turn. If used on an enemy affected by Skyward Kick, this deals 5 additional damage, extends the non-damage effect of Skyward Kick by 1 turn, and resets this skill’s cooldown.',
         1, 'airborne-taijutsu.jpg', 'Physical, Melee, Instant.', 'taijutsu'),
       skill('Bandage Wrap Catch', 'May only be used if Airborne Taijutsu was used last turn. Refreshes the invulnerability effect on Lee and stuns one enemy’s non-mental skills for 1 turn. Swaps to Final Lotus next turn.',
         2, 'bandage-wrap-catch.jpg', 'Physical, Ranged, Instant.', 'random'),
