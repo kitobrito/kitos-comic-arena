@@ -458,3 +458,18 @@ test('Shinobi War Might Guy: Twin Dragons costs 1 random; the 7th Gate lasts his
     assert.ok(!engine.effect(game, guy, 'guySeventhGate'));
     assert.equal(guy.hp, 80);
 });
+
+test('Shinobi Alliance Darui: Soul Cutter deals 20 damage', () => {
+    const engine = globalThis.ShinobiCombat;
+    const team = (...ids) => ids.map(id => '/chars/' + id);
+    const game = engine.create([
+        team('shinobi-alliance-darui-(s)', 'uzumaki-naruto', 'haruno-sakura'),
+        team('uchiha-sasuke', 'hyuuga-hinata', 'inuzuka-kiba'),
+    ], () => 0.5);
+    const [darui] = game.teams[0];
+    const [enemy] = game.teams[1];
+    assert.equal(engine.cast(game, darui, 1, enemy, { prepaid: true }), true);
+    assert.equal(enemy.hp, 80);
+    assert.match(globalThis.shinobiRoster.roster.find(fighter => fighter.id === '/chars/shinobi-alliance-darui-(s)')
+        .skills[1].description, /^Deals 20 damage/);
+});
