@@ -437,3 +437,24 @@ test('Shinobi Alliance Ohnoki: Guardian halves his damage taken, its rebuild is 
     assert.equal(tsuchikage.stoneGolem, 15);
     assert.equal(engine.cooldownRemaining(kill, tsuchikage, 1), 0);
 });
+
+test('Shinobi War Might Guy: Twin Dragons costs 1 random; the 7th Gate lasts his next 2 turns, then 20 affliction', () => {
+    const engine = globalThis.ShinobiCombat;
+    const team = (...ids) => ids.map(id => '/chars/' + id);
+    const game = engine.create([
+        team('shinobi-war-might-guy-(s)', 'uzumaki-naruto', 'haruno-sakura'),
+        team('uchiha-sasuke', 'hyuuga-hinata', 'inuzuka-kiba'),
+    ], () => 0.5);
+    const [guy] = game.teams[0];
+    const [enemy] = game.teams[1];
+    assert.deepEqual(engine.skillCosts(game, guy, 0), ['random']);
+    assert.equal(engine.cast(game, guy, 2, enemy, { prepaid: true }), true);
+    for (const guyTurn of [2, 4]) {
+        while (game.turn < guyTurn) engine.end(game);
+        assert.ok(engine.effect(game, guy, 'guySeventhGate'), `7th Gate active on Guy's turn ${guyTurn}`);
+        assert.equal(guy.hp, 100);
+    }
+    while (game.turn < 6) engine.end(game);
+    assert.ok(!engine.effect(game, guy, 'guySeventhGate'));
+    assert.equal(guy.hp, 80);
+});

@@ -147,7 +147,7 @@ globalThis.buildShinobiKits = ({
     targets.forEach(t => peacockHit(g, u, t));
   }, { catalogIndex: 6 });
   const activateSeventhGate = effectAction([
-    { type: 'status', scope: 'self', status: 'guySeventhGate', rounds: 2 },
+    { type: 'status', scope: 'self', status: 'guySeventhGate', rounds: 3 },
   ]);
   const last = (g, u, index) => u.history.some(entry => entry.turn === g.turn - 2 && entry.index === index);
   const hit = (g, u, t, damage, type) => harm(g, u, t, damage, type);
@@ -5399,7 +5399,7 @@ globalThis.buildShinobiKits = ({
         stun(g, t, 'all', 1);
         allEnemies(g, u).filter(other => other !== t).forEach(other => harm(g, u, other, 10 + power));
         activateSeventhGate(g, u);
-        later(g, u, 2, () => harm(g, u, u, 25, 'affliction')).ignoresStun = true;
+        later(g, u, 3, () => harm(g, u, u, 20, 'affliction')).ignoresStun = true;
       }, { cannotReflect: true }),
       self(effectAction([nunchukuProtection])),
     ],

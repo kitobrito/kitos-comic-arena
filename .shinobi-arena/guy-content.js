@@ -24,10 +24,10 @@
       picture('seventh-portrait.jpg', 'seventh-gate')],
     skills: [
       skill('Twin Dragons', 'Hits one enemy twice for 10 physical damage per hit. While a Gate is active, also uses Nunchuku Defense.',
-        0, 'twin-dragons.webp', 'Physical, Instant, Melee.', 'bloodline'),
+        0, 'twin-dragons.webp', 'Physical, Instant, Melee.', 'random'),
       skill('Superhuman Leaf Hurricane', 'Deals 45 damage to one enemy and opens the 6th Gate for 2 turns. While active, Guy cannot be healed and this skill becomes Morning Peacock. This skill cannot be countered.',
         0, 'leaf-hurricane-soft.png', 'Physical, Instant, Melee.', 'taijutsu', 'taijutsu'),
-      skill('Daytime Tiger', 'Deals 35 piercing damage and stuns one enemy for 1 turn. Deals 10 damage to each other enemy. Opens the 7th Gate through Guy’s next turn, then Guy takes 25 affliction damage. This skill cannot be reflected.',
+      skill('Daytime Tiger', 'Deals 35 piercing damage and stuns one enemy for 1 turn. Deals 10 damage to each other enemy. Opens the 7th Gate for Guy’s next 2 turns, then Guy takes 20 affliction damage. This skill cannot be reflected.',
         0, 'daytime-tiger.jpg', 'Physical, Instant, Ranged.', 'genjutsu', 'genjutsu'),
       skill('Nunchuku Defense', 'Reduces incoming damage by 25 for 1 turn. While a Gate is active, also reflects 50% of physical damage taken.',
         2, 'nunchuku-defense.webp', physical, 'random'),
