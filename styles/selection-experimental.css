@@ -2793,10 +2793,8 @@ html.selection-experimental .lastpage.page-end {
     cursor: default;
 }
 
-/* Portrait phones: no zoom at all (pinch included); scrolling still works. */
-@media (orientation: portrait) {
-    html.selection-experimental,
-    html.selection-experimental body {
-        touch-action: pan-x pan-y;
-    }
+/* Phones: no double-tap zoom; a two-finger pinch still zooms, and scrolling still works. */
+html.selection-experimental,
+html.selection-experimental body {
+    touch-action: manipulation;
 }

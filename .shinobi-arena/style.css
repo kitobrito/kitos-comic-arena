@@ -493,3 +493,7 @@ button:focus-visible, input:focus-visible, summary:focus-visible {
   border: 2px solid #ffd43b;
   box-shadow: 0 3px 12px #0009;
 }
+
+/* Phones and tablets: a double tap never zooms the page (it is how you pick characters and skills);
+   zoom only with a two-finger pinch. Zero specificity, so drag areas that set touch-action keep theirs. */
+:where(html, body, body *) { touch-action: manipulation; }

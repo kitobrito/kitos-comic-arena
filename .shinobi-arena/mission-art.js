@@ -1,6 +1,7 @@
 'use strict';
 
 globalThis.shinobiMissionArt = {
+  "/mission/the-forest-reborn": "art/missions/the-forest-reborn.jpg",
   "/mission/full-release-of-the-rocks": "art/missions/full-release-of-the-rocks.png",
   "/mission/full-release-of-the-spider": "art/missions/full-release-of-the-spider.png",
   "/mission/full-release-of-the-flute": "art/missions/full-release-of-the-flute.png",

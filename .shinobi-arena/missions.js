@@ -45,7 +45,7 @@ globalThis.ShinobiMissions = (() => {
     const fighter = match ?? starters[seed % starters.length];
     const goal = winGoal(10);
     return { rule: { type: 'wins', goal, fighters: [fighter.id] },
-      text: `Win ${goal} local battles with ${fighter.name}.` };
+      text: `Win ${goal} battles with ${fighter.name} in any match type.` };
   }
   const missions = globalThis.shinobiMissions.map(mission => {
     if (mission.borderReward) {

@@ -635,7 +635,7 @@
     } else {
       const { hp, hpCap, displayMaxHp } = BattleBoard.healthMetrics(unit);
       const defense = unit.shields + (unit.barriers?.find(barrier => barrier.perfectSusanoo)?.points ?? 0);
-      const notes = [`${BattleBoard.formatHealth(hp, hpCap, displayMaxHp)} HP`];
+      const notes = [`ROLE: ${ShinobiRoles.role(unit.fighter)}`, `${BattleBoard.formatHealth(hp, hpCap, displayMaxHp)} HP`];
       if (defense) notes.push(`${defense} DESTRUCTIBLE DEFENSE`);
       if (unit.stoneGolem !== undefined) notes.push(`GOLEM: ${unit.stoneGolem} DEFENSE`);
       nodes.push(element('p', unit.fighter.name, 'ingameskillname'), element('p', notes.join(' · '), 'ingamecharacterrole'),
@@ -893,7 +893,9 @@
   function render() {
     const active = engine.active(game);
     const done = game.winner !== null;
-    if (done && (!online || online.forfeit === null)) {
+    // Every finished match counts toward missions: local, quick, ladder, private and bot games,
+    // including wins where the opponent surrendered or left.
+    if (done) {
       const completed = ShinobiMissions.record(game);
       for (const mission of completed) game.log.push(`Mission complete: ${mission.name}.`);
       updateSelection();

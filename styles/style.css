@@ -16684,3 +16684,7 @@ body.ui-disable-skill-cast-animations .pokemon-trainer-capture-ball {
 .news-image { margin: 10px 0; }
 .news-image img, .ingame-news-post-image { display: block; max-width: 100%; height: auto; border-radius: 6px; }
 .ingame-news-post-image { margin: 8px 0; }
+
+/* Phones and tablets: a double tap never zooms the page (it is how you pick characters and skills);
+   zoom only with a two-finger pinch. Zero specificity, so drag areas that set touch-action keep theirs. */
+:where(html, body, body *) { touch-action: manipulation; }

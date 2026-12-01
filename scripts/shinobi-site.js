@@ -115,7 +115,7 @@
   // ---- Characters and skills.
   function renderCharacters(main) {
     var tools = el('div', 'shinobi-filters');
-    var filters = [['all', 'All Shinobi'], ['ready', 'Battle-ready'], ['starter', 'Starters'], ['unlock', 'Unlockable']];
+    var filters = [['all', 'All Shinobi'], ['starter', 'Starters'], ['unlock', 'Unlockable']];
     var current = 'all';
     var buttons = filters.map(function (entry) {
       var b = el('button', 'shinobi-filter', entry[1]); b.type = 'button'; b.dataset.filter = entry[0];
@@ -124,6 +124,11 @@
       tools.appendChild(b);
       return b;
     });
+    var roleSelect = el('select', 'shinobi-select shinobi-role-select'); roleSelect.setAttribute('aria-label', 'Role');
+    roleSelect.appendChild(new Option('All roles', ''));
+    ['Damage', 'Controller', 'Support', 'Damage Support', 'Tank', 'Disruptor', 'Hybrid'].forEach(function (role) { roleSelect.appendChild(new Option(role, role)); });
+    roleSelect.addEventListener('change', function () { draw(); });
+    tools.appendChild(roleSelect);
     var search = el('input', 'shinobi-search'); search.type = 'search'; search.placeholder = 'Search characters or skills...'; search.setAttribute('aria-label', 'Search characters or skills');
     var count = el('p', 'shinobi-count'); count.setAttribute('role', 'status');
     var grid = el('div', 'shinobi-character-grid');
@@ -131,7 +136,7 @@
     main.append(el('h1', '', 'Shinobi Character Files'), tools, search, count, detail, grid);
     var all = [];
     function matches(fighter) {
-      if (current === 'ready' && !fighter.battleReady) return false;
+      if (roleSelect.value && fighter.role !== roleSelect.value) return false;
       if (current === 'starter' && fighter.unlock !== 'No requirements') return false;
       if (current === 'unlock' && !fighter.missions.length && fighter.price == null) return false;
       var q = search.value.trim().toLowerCase();
@@ -143,7 +148,7 @@
       count.textContent = shown.length + ' of ' + all.length + ' characters';
       grid.replaceChildren.apply(grid, shown.map(function (fighter) {
         var card = link(characterHref(fighter.slug), '', 'shinobi-character-card');
-        card.title = fighter.name;
+        card.title = fighter.name + ' (' + fighter.role + ')';
         card.setAttribute('aria-label', fighter.name);
         card.appendChild(img(fighter.portrait, '', ''));
         card.appendChild(el('span', 'shinobi-character-name', fighter.name));
@@ -163,7 +168,7 @@
       head.appendChild(img(fighter.portrait, fighter.name, 'shinobi-detail-portrait'));
       var copy = el('div', 'shinobi-detail-copy');
       copy.appendChild(el('h2', '', fighter.name));
-      copy.appendChild(el('p', 'shinobi-detail-tag', fighter.battleReady ? 'Battle-ready' : 'Profile only: not playable yet'));
+      copy.appendChild(el('p', 'shinobi-detail-tag', 'Role: ' + fighter.role));
       copy.appendChild(el('p', '', fighter.bio));
       var unlock = el('p', 'shinobi-detail-unlock');
       if (fighter.unlock === 'No requirements') unlock.textContent = 'Unlock: available to everyone from the start.';
