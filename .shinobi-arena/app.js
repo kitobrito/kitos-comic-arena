@@ -773,6 +773,29 @@ function refreshScrollTeamAction() {
     role.textContent = `Role: ${ShinobiRoles.role(fighter)}` +
       (locked ? (offer ? ` · Locked · Required rank: ${offer.rank}` : ' · Locked') : '');
   }
+  fitScrollTitle();
+  requestAnimationFrame(fitScrollTitle);
+}
+
+// Long names (e.g. "Edo Tensei Susanoo Madara (S)") shrink to fit before the unlock/buy buttons.
+function fitScrollTitle() {
+  const scroll = document.querySelector('#skill-scroll');
+  const title = document.querySelector('#skill-scroll-title');
+  title.style.fontSize = '';
+  const roleLine = document.querySelector('#scroll-role');
+  if (roleLine) roleLine.style.display = '';
+  if (!scroll.open || !scroll.classList.contains('selection-skill-scroll')) return;
+  const heading = title.parentElement;
+  const actions = document.querySelector('#scroll-actions');
+  const close = heading.querySelector('form');
+  const shown = actions ? Array.from(actions.children).filter(button => button.offsetWidth) : [];
+  const room = shown.length
+    ? actions.offsetLeft + Math.min(...shown.map(button => button.offsetLeft)) - heading.offsetLeft - 10
+    : heading.clientWidth - (close ? close.offsetWidth : 0) - 10;
+  for (let size = 20; size > 12 && title.scrollWidth > room; size -= 1) title.style.fontSize = `${size - 1}px`;
+  // Hide the role line rather than show a cut-off scrap of it when the title fills the space.
+  const role = document.querySelector('#scroll-role');
+  if (role) role.style.display = role.textContent && room - title.scrollWidth < 90 ? 'none' : '';
 }
 
 function openSkillScroll(fighter, { selection = false, activeSkills = fighter.skills, portraitKind } = {}) {
