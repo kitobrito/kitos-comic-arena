@@ -26,7 +26,7 @@
   const effects = {
     damage: new RegExp(String.raw`(?:deal|dealing|deals|does|steal|stealing|steals)\s+${num}\s+(?:additional\s+)?(?:piercing\s+|affliction\s+)?(?:damage|health)|enem(?:y|ies)[^.]*?(?:will be dealt|take|takes|receive)\s+\d+\s+(?:piercing\s+|affliction\s+)?damage`),
     execute: /health drops to \d+ or less|instantly kill|will be killed|kills? (?:them|that enemy)|health is \d+ or less|\d+ (?:hp|health) or less|at or below \d+ health|executes? (?:one|an) enemy/,
-    affliction: /(?:deal|deals|dealing|does|steal|steals|stealing)\s+\d+\s+(?:additional\s+)?affliction|enem(?:y|ies)[^.]*?takes?\s+\d+\s+affliction/,
+    affliction: /(?:deal|deals|dealing|does|steal|steals|stealing|for)\s+\d+\s+(?:additional\s+)?affliction|enem(?:y|ies)[^.]*?takes?\s+\d+\s+affliction|\binfect(?:s|ed|ion|ions)?\b|\bpoison/,
     piercing: /(?:deal|deals|dealing|does)\s+\d+\s+(?:additional\s+)?piercing/,
     scaling: /for each|per stack|stacks?\b|permanently (?:increase|deal)|increases? by \d+|each time [^.]*?(?:additional|more) damage|deals? \d+ (?:additional|more) damage each/,
     drain: /steal\w*\s+(?:\d+|one|a|all)?\s*(?:random\s+|\w+\s+)?chakra|gains? (?:\d+|one|a) (?:random )?chakra[^.]*from/,

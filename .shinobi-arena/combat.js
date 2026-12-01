@@ -727,6 +727,7 @@ globalThis.ShinobiCombat = (() => {
         : allowed.filter(recipient => !effect(game, recipient, 'friendlyGuard') || recipient === unit);
       if (eligible.length || Array.isArray(recipients)) {
         let infections;
+        let helpedInfections = [];
         const delay = harmful && effect(game, unit, 'delayCast');
         resolution.resolveCastEffects({
           effects: [move],
@@ -745,14 +746,23 @@ globalThis.ShinobiCombat = (() => {
             });
             game.context.resolvedTargets = eligible;
             infections = [...(unit.nanoInfections ?? [])];
+            // Infections on the fighters a helpful skill lands on (they spread back to its user).
+            helpedInfections = harmful ? [] : eligible.filter(recipient => recipient !== unit && recipient.nanoInfections?.size)
+              .map(recipient => [recipient, [...recipient.nanoInfections].map(([owner, stacks]) => [owner, [...stacks]])]);
             for (const target of eligible) {
               if (harmful && target.side !== unit.side) extra[target.fighter.id]?.onTargeted?.(game, target, unit, classes);
             }
           },
           apply: effect => effect.action(game, unit, Array.isArray(recipients) ? eligible : eligible[0]),
           afterEffects() {
-            if (classes.includes('physical') || classes.includes('melee')) {
-              for (const [owner, stacks] of infections) extra[owner.fighter.id]?.onInfectedCast?.(game, owner, unit, eligible, stacks);
+            // Nano infections spread from an infected fighter who uses a Melee skill (to its targets),
+            // and from an infected fighter who receives a helpful skill (to the skill's user).
+            if (classes.includes('melee')) {
+              const targets = eligible.filter(recipient => recipient !== unit);
+              for (const [owner, stacks] of infections) extra[owner.fighter.id]?.onInfectedCast?.(game, owner, unit, targets, stacks);
+            }
+            for (const [recipient, list] of helpedInfections) {
+              for (const [owner, stacks] of list) extra[owner.fighter.id]?.onInfectedCast?.(game, owner, recipient, [unit], stacks);
             }
             if (harmful && (/\d+[^.]{0,25}damage/i.test(skill.description) || classes.includes('action'))) {
               if (eligible.some(recipient => effect(game, recipient, 'insectCoffin'))) heal(game, unit, 15);

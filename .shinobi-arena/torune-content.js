@@ -19,7 +19,7 @@
     unlock: 'Mission: ' + mission,
     images: [picture('portrait.png', 'pageborda')],
     skills: [
-      skill('Nano Beetles Cloud', 'Inflicts one infection of each tier for 5 turns. Each turn, Primary deals 8, Lesser deals 4, Minor deals 2, and Trace deals 1 affliction damage. Infected fighters spread weaker infections to their targets when using Physical or Melee skills, including self-targeted skills.',
+      skill('Nano Beetles Cloud', 'Inflicts one infection of each tier for 5 turns. Each turn, Primary deals 8, Lesser deals 4, Minor deals 2, and Trace deals 1 affliction damage. Infected fighters spread a weaker infection to their targets when they use a Melee skill, and to anyone who uses a helpful skill on them.',
         0, 'nano-beetles-cloud.png', 'Physical, Instant, Ranged, Unique, Affliction.', 'bloodline', 'random'),
       skill('Kunai Swipe', 'Select an enemy. Deals 15 damage to each of their allies and adds 1 random chakra to their skill costs for 1 turn. If the selected enemy is infected, spreads one weaker infection to a random other enemy.',
         1, 'kunai-swipe.png', 'Physical, Instant, Melee.', 'random'),
