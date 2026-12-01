@@ -184,12 +184,12 @@ test('Shinobi queues, cancels, reconnects and pairs both players in quick, ranke
         await verifyPair('private');
         await leavePair();
         expect(rankedWrites).toHaveLength(2);
-        firstArena.ranked = { wins: 5, losses: 2 };
+        firstArena.ranked = { wins: 5, losses: 2, experience: 3000 };
         firstArena.earnedPoints = 12;
         await first.reload({ waitUntil: 'domcontentloaded' });
         await expect(first.locator('.arena-header [data-shinobi-volume]')).toHaveValue('15');
         await expect(first.locator('#character-points')).toHaveText('POINTS: 1,012');
-        await expect(first.locator('#profile')).toContainText('Genin');
+        await expect(first.locator('#profile')).toContainText('Genin · LEVEL 6');
         await expect(first.locator('#profile')).toContainText('RATIO: 5 - 2');
         await first.locator('#unlock-characters').click();
         const shop = first.getByRole('dialog', { name: 'Unlock Characters' });

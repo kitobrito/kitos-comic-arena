@@ -15,7 +15,9 @@
   }
   const id = '/chars/5th-gate-rock-lee';
   const mission = 'The Hidden Lotus';
-  roster.push({
+  // Sits in the roster right before Drunken Lee.
+  const before = roster.findIndex(fighter => fighter.id === '/chars/drunken-lee');
+  roster.splice(before < 0 ? roster.length : before, 0, {
     id,
     name: '5th Gate Rock Lee',
     bio: 'With the first five gates forced open, Lee moves faster than the eye can follow, launching his opponent skyward and binding them for the Hidden Lotus, even as the strain tears his own muscles apart.',

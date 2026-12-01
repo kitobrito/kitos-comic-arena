@@ -60,7 +60,7 @@ playerAvatar.src = ShinobiProfile.account?.avatarUrl || defaultAvatar;
 const defaultRank = 'Academy Student';
 const rankHats = new Map([
   'Academy Student', 'Genin', 'Chuunin', 'Missing-Nin', 'ANBU', 'Jounin',
-  'Jinchuuriki', 'Akatsuki', 'Kage', 'Hokage',
+  'Sannin', 'Jinchuuriki', 'Akatsuki', 'Kage', 'Hokage',
 ].map(rank => [rank, 'art/rank-hats/' + rank.toLowerCase().replaceAll(' ', '-') + '-v2.png']));
 
 const volumeControls = [...document.querySelectorAll('[data-shinobi-volume]')];
@@ -451,7 +451,7 @@ const resetRank = document.querySelector('#reset-rank');
 if (ShinobiProfile.account?.ranked) {
   resetRank.hidden = false;
   resetRank.addEventListener('click', async () => {
-    if (!window.confirm('Reset your Shinobi rank to Academy Student and your ranked record to 0–0? You will keep your points and unlocked characters.')) return;
+    if (!window.confirm('Reset your Shinobi rank to Academy Student (level 1) and your ranked record to 0–0? You will keep your points and unlocked characters.')) return;
     resetRank.disabled = true;
     renderProfile();
     const status = document.querySelector('#profile-save-status');
@@ -459,7 +459,7 @@ if (ShinobiProfile.account?.ranked) {
       const response = await fetch('api/rank/reset', { method: 'POST' });
       if (!response.ok) throw new Error('Rank reset failed. Please try again.');
       Object.assign(ShinobiProfile.account, await response.json());
-      status.textContent = 'Rank reset to Academy Student. Ranked record: 0–0.';
+      status.textContent = 'Rank reset to Academy Student, level 1. Ranked record: 0–0.';
     } catch (error) {
       status.textContent = error.message;
     } finally {
@@ -489,7 +489,7 @@ function purchaseButton(fighter, action = 'Buy') {
   const buy = element('button', `${action} for ${account.characterCost} points`);
   buy.type = 'button';
   buy.setAttribute('aria-label', `${action} ${fighter.name} for ${account.characterCost} points`);
-  buy.disabled = purchasePending || account.points < account.characterCost || account.ranked.wins < offer.wins;
+  buy.disabled = purchasePending || account.points < account.characterCost || (account.level ?? 1) < offer.level;
   buy.addEventListener('click', () => purchaseCharacter(fighter));
   return buy;
 }
@@ -500,7 +500,7 @@ function renderCharacterShop() {
   document.querySelector('#shop-points').textContent = `${account.points.toLocaleString()} points · ${account.rank}`;
   const entries = roster.filter(fighter => account.offers[fighter.id] &&
     !ShinobiMissions.unlocked(fighter.id) && fighter.name.toLowerCase().includes(query));
-  entries.sort((a, b) => account.offers[a.id].wins - account.offers[b.id].wins || a.name.localeCompare(b.name));
+  entries.sort((a, b) => account.offers[a.id].level - account.offers[b.id].level || a.name.localeCompare(b.name));
   document.querySelector('#shop-list').replaceChildren(...(entries.length ? entries.map(fighter => {
     const offer = account.offers[fighter.id];
     const item = element('li');
@@ -551,7 +551,7 @@ function playerLines() {
   const ranked = account.ranked ?? { wins: 0, losses: 0 };
   return [
     account.username,
-    account.rank ?? defaultRank,
+    `${account.rank ?? defaultRank} · LEVEL ${account.level ?? 1}`,
     `CLAN: ${account.clan || 'CLANLESS'}`,
     `POINTS: ${(account.points ?? 0).toLocaleString()}`,
     `LADDERRANK: ${account.ladderRank ? `#${account.ladderRank}` : '--'}`,
@@ -670,7 +670,7 @@ function renderMissions() {
       }
       purchase.append(purchaseButton(fighter, 'Unlock'));
       const offer = account.offers[fighter.id];
-      if (account.ranked.wins < offer.wins) purchase.append(element('small', `Reach ${offer.rank} to buy`));
+      if ((account.level ?? 1) < offer.level) purchase.append(element('small', `Reach ${offer.rank} (level ${offer.level}) to buy`));
       else if (account.points < account.characterCost) purchase.append(element('small', 'Insufficient points'));
     }
     if (mission.available) {
@@ -763,9 +763,9 @@ function refreshScrollTeamAction() {
   const offer = account?.offers?.[fighter.id];
   buyFighterButton.hidden = !(locked && offer);
   if (!buyFighterButton.hidden) {
-    const eligible = account.ranked.wins >= offer.wins;
+    const eligible = (account.level ?? 1) >= offer.level;
     buyFighterButton.textContent = `Buy for ${account.characterCost} points`;
-    buyFighterButton.title = eligible ? '' : `Required rank: ${offer.rank} (${offer.wins} ranked wins)`;
+    buyFighterButton.title = eligible ? '' : `Required rank: ${offer.rank} (level ${offer.level})`;
     buyFighterButton.disabled = purchasePending || resetRank.disabled || !eligible || account.points < account.characterCost;
   }
   const role = document.querySelector('#scroll-role');
