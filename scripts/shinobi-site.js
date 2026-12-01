@@ -1,0 +1,524 @@
+/*
+ * Shinobi Arena website pages (/shinobi, /shinobi-charactersandskills, /shinobi-missions, /shinobi-manual,
+ * /shinobi-community, /shinobi-events, /shinobi-profile, /shinobi-resetaccount). The same site as Comic and
+ * Pokémon Arena: scripts/tri-portal.js and scripts/reference-site.js draw the frame (masthead, menu, Arena
+ * Links); this file fills each page from Shinobi Arena's own data (/shinobi/catalog/*.json) and shared account.
+ */
+(function () {
+  'use strict';
+
+  var doc = document;
+  var page = doc.body.getAttribute('data-shinobi-page') || '';
+  var params = new URLSearchParams(location.search);
+  var RANKS = [['Academy Student', 0], ['Genin', 5], ['Chuunin', 11], ['Missing-Nin', 15], ['ANBU', 20], ['Jounin', 25],
+    ['Jinchuuriki', 35], ['Akatsuki', 40], ['Kage', 45]];
+
+  function el(tag, className, text) {
+    var node = doc.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+  function link(href, text, className) { var a = el('a', className, text); a.href = href; return a; }
+  function img(src, alt, className) {
+    var image = el('img', className);
+    image.src = src || '/shinobi/art/anbu-mask.png';
+    image.alt = alt || '';
+    image.loading = 'lazy';
+    image.addEventListener('error', function () { if (!/anbu-mask/.test(image.src)) image.src = '/shinobi/art/anbu-mask.png'; }, { once: true });
+    return image;
+  }
+  function hatFor(rank) {
+    return '/shinobi/art/rank-hats/' + String(rank || 'Academy Student').toLowerCase().replace(/ /g, '-') + '-v2.png';
+  }
+  function getJson(url) {
+    return fetch(url, { credentials: 'same-origin', cache: 'no-store' }).then(function (response) {
+      if (!response.ok) throw new Error('Request failed (' + response.status + ')');
+      return response.json();
+    });
+  }
+  var cache = {};
+  function roster() { return cache.roster || (cache.roster = getJson('/shinobi/catalog/roster.json').then(function (d) { return d.characters; })); }
+  function missions() { return cache.missions || (cache.missions = getJson('/shinobi/catalog/missions.json').then(function (d) { return d.missions; })); }
+  function ladder() { return cache.ladder || (cache.ladder = getJson('/shinobi/catalog/ladder.json').then(function (d) { return d.players; })); }
+  function me() {
+    return cache.me || (cache.me = fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { return d && d.user ? d.user : null; })
+      .catch(function () { return null; }));
+  }
+  function characterHref(slug) { return '/shinobi-charactersandskills?characterId=' + encodeURIComponent(slug); }
+  function profileHref(name) { return '/shinobi-profile?user=' + encodeURIComponent(name); }
+  function status(target, text) { target.replaceChildren(el('p', 'shinobi-status', text)); }
+  function formatDate(value) {
+    var date = value ? new Date(value) : null;
+    if (!date || isNaN(date)) return '';
+    return date.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }).toUpperCase() + ' AT ' +
+      date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }).toUpperCase();
+  }
+  function ratio(ranked) {
+    var total = ranked.wins + ranked.losses;
+    return total ? Math.round(100 * ranked.wins / total) + '%' : '—';
+  }
+
+  // ---- Sidebar: your account (or the sign-in form), on every page.
+  function accountPanel(target) {
+    if (!target) return;
+    var box = el('section', 'shinobi-account', null);
+    if (!doc.getElementById('auth-panel')) box.id = 'auth-panel';
+    box.appendChild(el('h2', 'group-title', 'Account'));
+    target.appendChild(box);
+    me().then(function (user) {
+      if (user) {
+        box.querySelector('h2').textContent = 'Account';
+        box.appendChild(el('p', 'shinobi-welcome', 'Welcome back, ' + user.username + '!'));
+        var actions = el('div', 'shinobi-account-actions');
+        actions.append(link('/shinobi-arena', 'Play Shinobi Arena', 'account-action is-play'),
+          link(profileHref(user.username), 'View Profile', 'account-action'),
+          link('/changeavatar', 'Change Avatar', 'account-action'),
+          link('/shinobi-clanpanel', 'Clan Panel', 'account-action'),
+          link('/shinobi-resetaccount', 'Reset Rank', 'account-action'));
+        var out = el('button', 'account-action', 'Log Out');
+        out.type = 'button';
+        out.addEventListener('click', function () {
+          fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }).finally(function () {
+            try { sessionStorage.removeItem('tp-me'); } catch (e) { /* storage blocked */ }
+            location.href = '/shinobi';
+          });
+        });
+        actions.appendChild(out);
+        box.appendChild(actions);
+        return;
+      }
+      box.querySelector('h2').textContent = 'Login';
+      box.appendChild(el('p', 'auth-description', 'Sign in with your Comic-Arena account. One account plays all three arenas.'));
+      var form = el('form', 'auth-form shinobi-login');
+      var name = el('input', 'auth-input'); name.name = 'username'; name.placeholder = 'Username'; name.autocomplete = 'username'; name.required = true; name.setAttribute('aria-label', 'Username');
+      var pass = el('input', 'auth-input'); pass.name = 'password'; pass.type = 'password'; pass.placeholder = 'Password'; pass.autocomplete = 'current-password'; pass.required = true; pass.setAttribute('aria-label', 'Password');
+      var submit = el('button', 'auth-button', 'Login'); submit.type = 'submit';
+      var message = el('p', 'auth-status'); message.setAttribute('role', 'status');
+      form.append(name, pass, submit, message);
+      form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        submit.disabled = true;
+        message.textContent = 'Signing in…';
+        fetch('/api/login', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: name.value.trim(), password: pass.value }) })
+          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || 'Wrong username or password.'); }); })
+          .then(function () { try { sessionStorage.removeItem('tp-me'); } catch (e) { /* storage blocked */ } location.reload(); })
+          .catch(function (error) { message.textContent = error.message; submit.disabled = false; });
+      });
+      box.append(form, link('/register.html?arena=comic', 'Need an account? Register', 'auth-switch'));
+    });
+  }
+
+  // ---- Characters and skills.
+  function renderCharacters(main) {
+    var tools = el('div', 'shinobi-filters');
+    var filters = [['all', 'All Shinobi'], ['ready', 'Battle-ready'], ['starter', 'Starters'], ['unlock', 'Unlockable']];
+    var current = 'all';
+    var buttons = filters.map(function (entry) {
+      var b = el('button', 'shinobi-filter', entry[1]); b.type = 'button'; b.dataset.filter = entry[0];
+      b.setAttribute('aria-pressed', String(entry[0] === current));
+      b.addEventListener('click', function () { current = entry[0]; buttons.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); draw(); });
+      tools.appendChild(b);
+      return b;
+    });
+    var search = el('input', 'shinobi-search'); search.type = 'search'; search.placeholder = 'Search characters or skills...'; search.setAttribute('aria-label', 'Search characters or skills');
+    var count = el('p', 'shinobi-count'); count.setAttribute('role', 'status');
+    var grid = el('div', 'shinobi-character-grid');
+    var detail = el('section', 'shinobi-character-detail'); detail.hidden = true; detail.setAttribute('aria-live', 'polite');
+    main.append(el('h1', '', 'Shinobi Character Files'), tools, search, count, detail, grid);
+    var all = [];
+    function matches(fighter) {
+      if (current === 'ready' && !fighter.battleReady) return false;
+      if (current === 'starter' && fighter.unlock !== 'No requirements') return false;
+      if (current === 'unlock' && !fighter.missions.length && fighter.price == null) return false;
+      var q = search.value.trim().toLowerCase();
+      if (!q) return true;
+      return (fighter.name + ' ' + fighter.skills.map(function (s) { return s.name + ' ' + s.classes; }).join(' ')).toLowerCase().indexOf(q) !== -1;
+    }
+    function draw() {
+      var shown = all.filter(matches);
+      count.textContent = shown.length + ' of ' + all.length + ' characters';
+      grid.replaceChildren.apply(grid, shown.map(function (fighter) {
+        var card = link(characterHref(fighter.slug), '', 'shinobi-character-card');
+        card.title = fighter.name;
+        card.setAttribute('aria-label', fighter.name);
+        card.appendChild(img(fighter.portrait, '', ''));
+        card.appendChild(el('span', 'shinobi-character-name', fighter.name));
+        if (!fighter.battleReady) card.classList.add('profile-only');
+        card.addEventListener('click', function (event) {
+          if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+          event.preventDefault();
+          history.replaceState(null, '', characterHref(fighter.slug));
+          show(fighter);
+        });
+        return card;
+      }));
+    }
+    function show(fighter) {
+      detail.hidden = false;
+      var head = el('div', 'shinobi-detail-head');
+      head.appendChild(img(fighter.portrait, fighter.name, 'shinobi-detail-portrait'));
+      var copy = el('div', 'shinobi-detail-copy');
+      copy.appendChild(el('h2', '', fighter.name));
+      copy.appendChild(el('p', 'shinobi-detail-tag', fighter.battleReady ? 'Battle-ready' : 'Profile only: not playable yet'));
+      copy.appendChild(el('p', '', fighter.bio));
+      var unlock = el('p', 'shinobi-detail-unlock');
+      if (fighter.unlock === 'No requirements') unlock.textContent = 'Unlock: available to everyone from the start.';
+      else {
+        unlock.append('Unlock: ');
+        if (fighter.missions.length) {
+          fighter.missions.forEach(function (name, i) {
+            if (i) unlock.append(' or ');
+            unlock.appendChild(link('/shinobi-missions?search=' + encodeURIComponent(name), name));
+          });
+        } else unlock.append(fighter.unlock || 'Mission reward');
+        if (fighter.price != null) unlock.append(' · or buy for ' + fighter.price + ' points (required rank: ' + fighter.rank + ')');
+      }
+      copy.appendChild(unlock);
+      head.appendChild(copy);
+      var close = el('button', 'shinobi-detail-close', '×'); close.type = 'button'; close.setAttribute('aria-label', 'Close character');
+      close.addEventListener('click', function () { detail.hidden = true; history.replaceState(null, '', '/shinobi-charactersandskills'); });
+      head.appendChild(close);
+      var skills = el('div', 'shinobi-skill-list');
+      fighter.skills.forEach(function (skill) {
+        var row = el('article', 'shinobi-skill');
+        row.appendChild(img(skill.image, skill.name, 'shinobi-skill-art'));
+        var text = el('div', 'shinobi-skill-text');
+        var title = el('h3', '', skill.name);
+        text.appendChild(title);
+        text.appendChild(el('p', '', skill.description));
+        var meta = el('p', 'shinobi-skill-meta');
+        meta.append('Classes: ' + (skill.classes || 'None') + ' · Cooldown: ' + (skill.cooldown || '0') + ' · Chakra: ');
+        if (skill.energy.length) skill.energy.forEach(function (src) { meta.appendChild(img(src, 'chakra', 'shinobi-chakra')); });
+        else meta.append(skill.chakra || 'None');
+        text.appendChild(meta);
+        row.appendChild(text);
+        skills.appendChild(row);
+      });
+      detail.replaceChildren(head, el('h3', 'shinobi-skills-title', 'Skills'), skills);
+      grid.querySelectorAll('.shinobi-character-card').forEach(function (card) { card.classList.toggle('active', card.getAttribute('href') === characterHref(fighter.slug)); });
+      detail.scrollIntoView({ block: 'nearest' });
+    }
+    search.addEventListener('input', draw);
+    status(grid, 'Loading the Shinobi roster…');
+    roster().then(function (list) {
+      all = list;
+      if (params.get('search')) search.value = params.get('search');
+      draw();
+      var wanted = params.get('characterId');
+      var fighter = wanted && all.find(function (f) { return f.slug === wanted || f.id === wanted; });
+      if (fighter) show(fighter);
+    }).catch(function () { status(grid, 'The roster could not be loaded. Please refresh the page.'); });
+  }
+
+  // ---- Missions.
+  function renderMissions(main) {
+    var intro = el('section', 'shinobi-intro');
+    intro.append(el('p', 'shinobi-kicker', 'Track your progress'), el('h1', '', 'Ninja Missions'),
+      el('p', '', 'Clear missions to unlock new shinobi, or spend points from the ladder: every account starts with 1,000 points, a ranked win earns 10 and a loss earns 1, and a character costs 100 once you reach their rank.'));
+    var tools = el('div', 'shinobi-mission-tools');
+    var search = el('input', 'shinobi-search'); search.type = 'search'; search.placeholder = 'Search for a mission or character...'; search.setAttribute('aria-label', 'Search missions');
+    var category = el('select', 'shinobi-select'); category.setAttribute('aria-label', 'Mission category');
+    category.appendChild(new Option('All categories', ''));
+    tools.append(search, category);
+    var count = el('p', 'shinobi-count'); count.setAttribute('role', 'status');
+    var grid = el('div', 'shinobi-mission-grid missions-grid');
+    main.append(intro, tools, count, grid);
+    var all = [];
+    function draw() {
+      var q = search.value.trim().toLowerCase();
+      var shown = all.filter(function (mission) {
+        if (category.value && mission.category !== category.value) return false;
+        if (!q) return true;
+        return (mission.name + ' ' + mission.category + ' ' + mission.objectives.join(' ') + ' ' + mission.unlocks.map(function (u) { return u.name; }).join(' ')).toLowerCase().indexOf(q) !== -1;
+      });
+      count.textContent = shown.length + ' of ' + all.length + ' missions';
+      grid.replaceChildren.apply(grid, shown.map(function (mission) {
+        var card = el('article', 'shinobi-mission mission-card');
+        card.id = 'mission-' + mission.slug;
+        card.appendChild(el('h2', 'shinobi-mission-title', mission.name));
+        if (mission.image) card.appendChild(img(mission.image, '', mission.border ? 'shinobi-mission-art border' : 'shinobi-mission-art'));
+        card.appendChild(el('p', 'shinobi-mission-category', mission.category + (mission.rank ? ' · Required rank: ' + mission.rank : '')));
+        var reqs = mission.requirements.filter(function (r) { return !/^Rank:/.test(r); });
+        if (reqs.length) { card.appendChild(el('p', 'shinobi-label', 'Requirements:')); var rl = el('ul'); reqs.forEach(function (r) { rl.appendChild(el('li', '', r)); }); card.appendChild(rl); }
+        card.appendChild(el('p', 'shinobi-label', 'Objectives:'));
+        var ol = el('ul'); mission.objectives.forEach(function (o) { ol.appendChild(el('li', '', o)); }); card.appendChild(ol);
+        if (mission.unlocks.length) {
+          card.appendChild(el('p', 'shinobi-label', 'Unlocks:'));
+          var rewards = el('div', 'shinobi-mission-rewards');
+          mission.unlocks.forEach(function (fighter) {
+            var a = link(characterHref(fighter.slug), '', 'shinobi-reward');
+            a.title = fighter.name;
+            a.append(img(fighter.portrait, '', ''), el('span', '', fighter.name));
+            rewards.appendChild(a);
+          });
+          card.appendChild(rewards);
+          if (mission.price != null) card.appendChild(el('p', 'shinobi-mission-price', 'Or unlock with ' + mission.price + ' points in the Store.'));
+        } else if (mission.border) card.appendChild(el('p', 'shinobi-mission-price', 'Reward: an avatar border (equip it from STYLES on the character select).'));
+        return card;
+      }));
+      var wanted = params.get('mission');
+      var target = wanted && doc.getElementById('mission-' + wanted);
+      if (target) { target.classList.add('highlight'); target.scrollIntoView({ block: 'center' }); }
+    }
+    search.addEventListener('input', draw);
+    category.addEventListener('change', draw);
+    status(grid, 'Loading missions…');
+    missions().then(function (list) {
+      all = list;
+      Array.from(new Set(list.map(function (m) { return m.category; }))).forEach(function (c) { category.appendChild(new Option(c, c)); });
+      if (params.get('search')) search.value = params.get('search');
+      draw();
+    }).catch(function () { status(grid, 'Missions could not be loaded. Please refresh the page.'); });
+  }
+
+  // ---- Ladder (community).
+  function renderCommunity(main) {
+    main.appendChild(el('h1', '', 'Shinobi Ladder'));
+    main.appendChild(el('p', '', 'The top ninja by ranked wins. Win ladder games to climb from Academy Student to Kage; the Kage with the best record is the Hokage.'));
+    var find = el('form', 'shinobi-find');
+    var input = el('input', 'shinobi-search'); input.placeholder = 'Find a player...'; input.setAttribute('aria-label', 'Find a player'); input.required = true;
+    var go = el('button', '', 'View profile'); go.type = 'submit';
+    find.append(input, go);
+    find.addEventListener('submit', function (event) { event.preventDefault(); location.href = profileHref(input.value.trim()); });
+    var table = el('div', 'table-wrap shinobi-ladder');
+    main.append(find, table);
+    status(table, 'Loading the ladder…');
+    ladder().then(function (players) {
+      if (!players.length) { status(table, 'No ranked games have been played yet. Win a ladder game to take the first spot!'); return; }
+      var t = el('table');
+      var head = el('thead'); var hr = el('tr');
+      ['#', 'Ninja', 'Rank', 'Wins', 'Losses', 'Win rate'].forEach(function (h) { hr.appendChild(el('th', '', h)); });
+      head.appendChild(hr); t.appendChild(head);
+      var body = el('tbody');
+      players.forEach(function (player, index) {
+        var row = el('tr');
+        row.appendChild(el('td', 'shinobi-ladder-pos', String(index + 1)));
+        var who = el('td', 'shinobi-ladder-player');
+        var a = link(profileHref(player.username), '', '');
+        a.append(img(player.avatarUrl, '', 'shinobi-ladder-avatar'), el('span', '', player.username));
+        who.appendChild(a);
+        if (player.clan) who.appendChild(el('small', '', ' [' + player.clan + ']'));
+        row.appendChild(who);
+        var rank = el('td', 'shinobi-ladder-rank'); rank.append(img(hatFor(player.rank), '', 'shinobi-hat-icon'), player.rank); row.appendChild(rank);
+        row.append(el('td', '', String(player.ranked.wins)), el('td', '', String(player.ranked.losses)), el('td', '', ratio(player.ranked)));
+        body.appendChild(row);
+      });
+      t.appendChild(body);
+      table.replaceChildren(t);
+    }).catch(function () { status(table, 'The ladder could not be loaded. Please refresh the page.'); });
+    var ranks = el('section', 'shinobi-rank-table');
+    ranks.appendChild(el('h2', '', 'Ranks'));
+    var list = el('div', 'shinobi-rank-list');
+    RANKS.concat([['Hokage', null]]).forEach(function (entry) {
+      var item = el('div', 'shinobi-rank-item');
+      item.append(img(hatFor(entry[0]), '', 'shinobi-hat-icon'), el('b', '', entry[0]),
+        el('span', '', entry[1] == null ? 'Top Kage on the ladder' : entry[1] + ' ranked win' + (entry[1] === 1 ? '' : 's')));
+      list.appendChild(item);
+    });
+    ranks.appendChild(list);
+    main.appendChild(ranks);
+  }
+
+  // ---- News (events).
+  function newsPost(post) {
+    var article = el('section', 'news-post shinobi-news-post');
+    article.appendChild(el('h2', 'shinobi-news-title', post.title));
+    article.appendChild(el('p', 'byline', '» ' + formatDate(post.createdAt) + ' BY ' + String(post.author || 'Kito').toUpperCase()));
+    var blocks = post.blocks && post.blocks.length ? post.blocks : (post.paragraphs || []).map(function (text) { return { type: 'paragraph', text: text }; });
+    blocks.forEach(function (block) {
+      if (block.type === 'link' && /^\/(?!\/)/.test(block.href || '')) {
+        var p = el('p'); p.appendChild(link(block.href.replace(/^\/shinobi\/$/, '/shinobi-arena').replace(/^\/shinobi\/news\.html$/, '/shinobi-events'), block.text || block.href, 'news-link'));
+        article.appendChild(p);
+      } else if (block.type === 'heading') article.appendChild(el('h3', '', block.text));
+      else if (block.type === 'list' && Array.isArray(block.items)) { var ul = el('ul'); block.items.forEach(function (i) { ul.appendChild(el('li', '', i)); }); article.appendChild(ul); }
+      else if (block.text) article.appendChild(el('p', '', block.text));
+    });
+    if (post.changes && post.changes.length) { var ul2 = el('ul'); post.changes.forEach(function (c) { ul2.appendChild(el('li', '', typeof c === 'string' ? c : c.text || '')); }); article.appendChild(ul2); }
+    return article;
+  }
+  function news() { return cache.news || (cache.news = getJson('/api/news?arena=shinobi').then(function (d) { return d.posts || []; })); }
+  function renderEvents(main) {
+    main.appendChild(el('h1', '', 'Shinobi News & Updates'));
+    var feed = el('div', 'shinobi-news-feed');
+    feed.id = 'news-feed';
+    main.appendChild(feed);
+    status(feed, 'Loading news…');
+    news().then(function (posts) {
+      if (!posts.length) { status(feed, 'No Shinobi Arena news has been published yet.'); return; }
+      feed.replaceChildren.apply(feed, posts.map(newsPost));
+    }).catch(function () { status(feed, 'News could not be loaded. Please refresh the page.'); });
+  }
+
+  // ---- Manual.
+  function renderManual(main) {
+    var sections = [
+      ['Getting Started', ['Shinobi Arena uses the same account as Comic and Pokémon Arena. Sign in, choose Start Playing, and pick three shinobi for your squad: click a character to read their scroll, and double-click (or press ADD TO SQUAD) to add them.',
+        'Start Ladder Game plays a ranked match, Start Quick Game an unranked one, and Start Private Game lets you challenge a friend by username. Local Game (in the menu) is two players on the same screen.']],
+      ['Turns and Chakra', ['Battles are turn-based, three against three. At the start of your turn you gain one random chakra for every living character on your team.',
+        'There are four chakra types: Taijutsu (green), Bloodline (red), Ninjutsu (blue) and Genjutsu (white). Some skills also need random chakra, which can be paid with any type. You choose which chakra pays for random costs when you press when ready.',
+        'Exchange Chakra trades two chakra of one type for one chakra of another. Each turn lasts 60 seconds.']],
+      ['Using Skills', ['Click a skill on a character\'s scroll, then click a highlighted character to target them. Skills that hit a whole team light up every character they reach. Each character can use one skill per turn.',
+        'Queued skills appear in the box on the left of the scroll. Double-click it to take a skill back. Press PRESS WHEN READY to end your turn, set the order your skills resolve in, and confirm.',
+        'Skills have classes (physical, chakra, mental, melee, ranged, instant, action, control, affliction and more) that decide which effects can stop them, and cooldowns: the number of turns before the skill can be used again.']],
+      ['Status Icons', ['Small icons beside each portrait show the skills affecting that character. Hover an icon to see the skill and how many turns are left; red borders are harmful effects. Click one to read the skill in the bottom scroll.']],
+      ['Winning', ['Defeat all three enemy characters to win. Surrender ends the match as a loss. Ranked wins move you up the ladder and earn points.']],
+      ['Ranks', ['Your rank is set by your ranked wins: Academy Student (0), Genin (5), Chuunin (11), Missing-Nin (15), ANBU (20), Jounin (25), Jinchuuriki (35), Akatsuki (40) and Kage (45). The Kage with the best record is the Hokage. Your rank hat frames your characters in battle.']],
+      ['Points and Unlocks', ['Every account starts with 1,000 points. A ranked win earns 10 points and a ranked loss earns 1. Characters can be unlocked by completing their mission, or bought for 100 points in the Store once you reach the rank they require.',
+        'Missions progress automatically as you play. Border missions reward avatar borders, which you equip from STYLES on the character select.']],
+    ];
+    main.appendChild(el('h1', '', 'Shinobi Arena Game Manual'));
+    var toc = el('nav', 'toc'); toc.setAttribute('aria-label', 'Manual sections');
+    main.appendChild(toc);
+    sections.forEach(function (section, index) {
+      var id = 'manual-' + (index + 1);
+      toc.appendChild(link('#' + id, section[0]));
+      var box = el('section', 'manual-section'); box.id = id;
+      box.appendChild(el('h2', '', section[0]));
+      section[1].forEach(function (text) { box.appendChild(el('p', '', text)); });
+      main.appendChild(box);
+    });
+    var chakra = el('div', 'shinobi-chakra-key');
+    [['Taijutsu', '#2fbf3a'], ['Bloodline', '#e0322b'], ['Ninjutsu', '#2a7de1'], ['Genjutsu', '#f4f4f4'], ['Random', '#1b1b1b']].forEach(function (entry) {
+      var item = el('span', 'shinobi-chakra-item'); var box = el('i'); box.style.background = entry[1]; item.append(box, entry[0]); chakra.appendChild(item);
+    });
+    main.querySelector('#manual-2').appendChild(chakra);
+  }
+
+  // ---- Profile.
+  function renderProfile(main) {
+    var wanted = params.get('user');
+    var holder = el('div', 'shinobi-profile');
+    main.append(el('h1', '', 'Shinobi Profile'), holder);
+    status(holder, 'Loading profile…');
+    (wanted ? Promise.resolve(wanted) : me().then(function (user) { return user && user.username; })).then(function (name) {
+      if (!name) {
+        holder.replaceChildren(el('p', '', 'Sign in to see your Shinobi Arena profile, or find a player on the ladder.'), link('/shinobi-community', 'Open the Shinobi ladder'));
+        return;
+      }
+      return getJson('/shinobi/catalog/player/' + encodeURIComponent(name)).then(function (player) {
+        doc.title = 'Shinobi Arena - ' + player.username;
+        var card = el('section', 'shinobi-profile-card');
+        var frame = el('div', 'shinobi-profile-avatar');
+        frame.append(img(player.avatarUrl, player.username, ''), img(hatFor(player.rank), '', 'shinobi-profile-hat'));
+        var info = el('div', 'shinobi-profile-info');
+        info.append(el('h2', '', player.username), el('p', 'shinobi-profile-rank', player.rank));
+        var stats = el('dl', 'shinobi-profile-stats');
+        [['Clan', player.clan || 'Clanless'], ['Ladder rank', player.ladderRank ? '#' + player.ladderRank : 'Unranked'],
+          ['Ranked record', player.ranked.wins + ' - ' + player.ranked.losses + ' (' + ratio(player.ranked) + ')'],
+          ['Characters unlocked', player.unlocked + ' of ' + player.rosterSize], ['Missions completed', String(player.missionsCompleted.length)],
+          ['Member since', player.joined ? new Date(player.joined).toLocaleDateString() : '—']].forEach(function (pair) {
+          stats.append(el('dt', '', pair[0]), el('dd', '', pair[1]));
+        });
+        info.appendChild(stats);
+        card.append(frame, info);
+        holder.replaceChildren(card);
+        if (player.squad.length) {
+          holder.appendChild(el('h2', '', 'Current Squad'));
+          var squad = el('div', 'shinobi-mission-rewards');
+          player.squad.forEach(function (fighter) { var a = link(characterHref(fighter.slug), '', 'shinobi-reward'); a.append(img(fighter.portrait, '', ''), el('span', '', fighter.name)); squad.appendChild(a); });
+          holder.appendChild(squad);
+        }
+        holder.appendChild(el('h2', '', 'Completed Missions'));
+        if (player.missionsCompleted.length) { var ul = el('ul', 'shinobi-columns'); player.missionsCompleted.forEach(function (m) { var li = el('li'); li.appendChild(link('/shinobi-missions?search=' + encodeURIComponent(m), m)); ul.appendChild(li); }); holder.appendChild(ul); }
+        else holder.appendChild(el('p', '', 'No missions completed yet.'));
+      });
+    }).catch(function () { status(holder, 'That player could not be found.'); });
+  }
+
+  // ---- Reset rank.
+  function renderReset(main) {
+    main.appendChild(el('h1', '', 'Reset Shinobi Rank'));
+    main.appendChild(el('p', '', 'Start your Shinobi Arena climb again: your rank goes back to Academy Student and your ranked record to 0 - 0. You keep your points, your unlocked characters and your missions. Comic and Pokémon Arena are not affected.'));
+    var box = el('section', 'shinobi-reset');
+    main.appendChild(box);
+    me().then(function (user) {
+      if (!user) { box.replaceChildren(el('p', '', 'Sign in first to reset your Shinobi rank.'), link('#auth-panel', 'Go to the sign-in form')); return; }
+      var button = el('button', 'shinobi-danger', 'Reset my Shinobi rank'); button.type = 'button';
+      var message = el('p', 'shinobi-status'); message.setAttribute('role', 'status');
+      button.addEventListener('click', function () {
+        if (!window.confirm('Reset your Shinobi rank to Academy Student and your ranked record to 0–0?')) return;
+        button.disabled = true;
+        message.textContent = 'Resetting…';
+        fetch('/shinobi/api/rank/reset', { method: 'POST', credentials: 'same-origin' }).then(function (r) {
+          if (!r.ok) throw new Error('The reset failed. Please try again.');
+          message.textContent = 'Done: you are an Academy Student again with a 0 - 0 ranked record.';
+        }).catch(function (error) { message.textContent = error.message; }).finally(function () { button.disabled = false; });
+      });
+      box.replaceChildren(el('p', '', 'Signed in as ' + user.username + '.'), button, message);
+    });
+  }
+
+  // ---- Homepage (the same three columns as Comic and Pokémon Arena).
+  function renderHome() {
+    var latest = doc.querySelector('#shinobi-latest-news');
+    var feed = doc.querySelector('#news-feed-content');
+    news().then(function (posts) {
+      if (latest) {
+        latest.replaceChildren.apply(latest, posts.slice(0, 5).map(function (post) { var li = el('li'); li.appendChild(link('#news-feed', post.title)); return li; }));
+        if (!posts.length) latest.appendChild(el('li', '', 'No updates published yet.'));
+      }
+      if (feed) {
+        var nodes = [];
+        posts.slice(0, 5).forEach(function (post, index) { if (index) nodes.push(el('hr', 'news-post-gap')); nodes.push(newsPost(post)); });
+        if (!nodes.length) nodes.push(el('p', '', 'No Shinobi Arena news has been published yet.'));
+        if (posts.length > 5) { var more = el('p', 'shinobi-more'); more.appendChild(link('/shinobi-events', 'Read all Shinobi news')); nodes.push(more); }
+        feed.replaceChildren.apply(feed, nodes);
+      }
+    }).catch(function () { if (feed) feed.replaceChildren(el('p', '', 'News could not be loaded.')); });
+    var drops = doc.querySelector('#shinobi-new-drops');
+    var spotlight = doc.querySelector('#shinobi-spotlight');
+    roster().then(function (list) {
+      var ready = list.filter(function (f) { return f.battleReady; });
+      if (drops) {
+        var newest = ['/chars/shinobi-war-might-guy-(s)', '/chars/et-mokuton-madara-(s)', '/chars/shinobi-alliance-darui-(s)']
+          .map(function (id) { return list.find(function (f) { return f.id === id; }); }).filter(Boolean);
+        if (newest.length < 3) newest = newest.concat(ready.slice(-3 + newest.length));
+        drops.replaceChildren.apply(drops, newest.slice(0, 3).map(function (fighter) {
+          var card = el('div', 'release-card');
+          var a = link(characterHref(fighter.slug), '', 'release-face-link'); a.title = fighter.name;
+          a.appendChild(img(fighter.portrait, fighter.name, 'release-face'));
+          card.append(a, el('div', 'release-label', fighter.name.replace(/ \(S\)$/, '')));
+          return card;
+        }));
+      }
+      // The spotlight keeps its full-size artwork and links to that character's file.
+      var naruto = list.find(function (f) { return f.id === '/chars/uzumaki-naruto'; });
+      if (spotlight && naruto) {
+        var a = link(characterHref(naruto.slug), '', 'shinobi-spotlight-link');
+        a.append(img('/assets/images/ShinobiArena/spotlight.jpg', naruto.name, ''), el('span', '', naruto.name));
+        spotlight.replaceChildren(a);
+      }
+    });
+    var top = doc.querySelector('#shinobi-top-ninja');
+    if (top) ladder().then(function (players) {
+      if (!players.length) { top.replaceChildren(el('p', 'group-note', 'No ranked games yet. Win one to top the ladder!')); return; }
+      top.replaceChildren.apply(top, players.slice(0, 10).map(function (player, index) {
+        var row = el('div', 'ladder-row');
+        row.appendChild(el('div', 'ladder-rank', String(index + 1).padStart(2, '0')));
+        var body = el('div');
+        var line = el('div', 'ladder-name');
+        line.appendChild(link(profileHref(player.username), player.username));
+        body.appendChild(line);
+        body.appendChild(el('div', 'ladder-score', player.rank + ' · ' + player.ranked.wins + ' W'));
+        row.appendChild(body);
+        return row;
+      }));
+    }).catch(function () { top.replaceChildren(el('p', 'group-note', 'The ladder could not be loaded.')); });
+  }
+
+  function start() {
+    var main = doc.querySelector('[data-shinobi-content]');
+    var sidebar = doc.querySelector('[data-shinobi-account]');
+    accountPanel(sidebar);
+    if (page === 'home') { renderHome(); return; }
+    if (!main) return;
+    ({ characters: renderCharacters, missions: renderMissions, community: renderCommunity, events: renderEvents,
+      manual: renderManual, profile: renderProfile, reset: renderReset })[page]?.(main);
+  }
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', start);
+  else start();
+}());

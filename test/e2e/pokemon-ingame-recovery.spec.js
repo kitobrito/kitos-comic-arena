@@ -802,7 +802,7 @@ test('Shinobi launch button stays visible on both mobile character-select screen
         await page.goto(`${harness.baseUrl}/selection.html?arena=${arena}&layout=naruto-arena`);
         const link = page.getByRole('link', { name: 'Play Shinobi Arena', exact: true });
         await expect(link).toBeInViewport();
-        await expect(link).toHaveAttribute('href', '/shinobi/');
+        await expect(link).toHaveAttribute('href', '/shinobi-arena');
     }
 });
 

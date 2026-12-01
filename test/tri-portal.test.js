@@ -63,6 +63,28 @@ test('portal routes, the Pokemon front page and universe-aware short links', asy
     assert.equal(await go('/news', 'tri_universe=comic'), '/comic#news-feed');
     assert.equal(await go('/login', 'tri_universe=bogus'), '/comic#auth-panel');
 
+    // Shinobi Arena: the same set of website pages as Comic and Pokemon Arena, and the game itself.
+    for (const route of ['/shinobi', '/shinobi-charactersandskills', '/shinobi-missions', '/shinobi-manual', '/shinobi-community',
+        '/shinobi-events', '/shinobi-profile', '/shinobi-resetaccount', '/shinobi-clanpanel', '/scripts/shinobi-site.js', '/styles/shinobi-site.css',
+        '/shinobi/catalog/roster.json', '/shinobi/catalog/missions.json']) {
+        const res = await fetch(base + route);
+        assert.equal(res.status, 200, route);
+    }
+    assert.match(await (await fetch(base + '/shinobi')).text(), /data-page-arena="shinobi"/);
+    assert.match(await (await fetch(base + '/shinobi-clanpanel')).text(), /<body data-page-arena="shinobi">/);
+    assert.equal(await go('/shinobi-arena'), '/shinobi/index.html?view=play');
+    assert.equal(await go('/characters', 'tri_universe=shinobi'), '/shinobi-charactersandskills');
+    assert.equal(await go('/ladder?universe=shinobi'), '/shinobi-community');
+    const roster = await (await fetch(base + '/shinobi/catalog/roster.json')).json();
+    assert.ok(roster.characters.length > 200);
+    const naruto = roster.characters.find((fighter) => fighter.slug === 'uzumaki-naruto');
+    assert.equal(naruto.skills.length > 3, true);
+    const art = await fetch(base + naruto.portrait);
+    assert.equal(art.status, 200);
+    assert.match(art.headers.get('content-type'), /^image\//);
+    const home = await fetch(base + '/', { redirect: 'manual' });
+    assert.match(await home.text(), /id="home-arena-shinobi" href="\/shinobi"/, 'the homepage arena switch has a Shinobi button');
+
     const csp = (await fetch(base + '/shattered')).headers.get('content-security-policy');
     assert.match(csp, /connect-src[^;]*https:\/\/shattered-realms\.onrender\.com/, 'the site may call the Shattered TCG API');
 });

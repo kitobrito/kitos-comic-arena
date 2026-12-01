@@ -9386,7 +9386,7 @@ const normalizeNewsBlocks = (value) =>
 
 const normalizeNewsArena = (post = {}) => {
     const explicitArena = typeof post.arena === 'string' ? post.arena.trim().toLowerCase() : '';
-    if (explicitArena === 'pokemon' || explicitArena === 'comic') {
+    if (explicitArena === 'pokemon' || explicitArena === 'comic' || explicitArena === 'shinobi') {
         return explicitArena;
     }
     return /pokemon\s*arena/i.test(typeof post.title === 'string' ? post.title : '')
@@ -10252,6 +10252,7 @@ const PUBLIC_SCRIPTS_FILES = new Set([
     '/scripts/arena-navigation.js',
     '/scripts/reference-home.js',
     '/scripts/reference-site.js',
+    '/scripts/shinobi-site.js',
     '/scripts/arena-select-ui.js',
     '/scripts/script.js',
     '/scripts/battle-fx.js',
@@ -10594,6 +10595,38 @@ const requireSession = async (req, res, next, unauthorized = () => res.status(40
         return res.status(503).json({ error: 'Session temporarily unavailable. Please retry.' });
     }
 };
+
+// ---- Shinobi Arena website: the same pages as Comic and Pokemon Arena (home, characters and skills,
+// missions, manual, ladder, events, profile, reset), themed for Shinobi Arena. Registered before the
+// /shinobi game router so /shinobi itself is the homepage; the game lives at /shinobi/index.html.
+const SHINOBI_SITE_PAGES = {
+    '/shinobi': 'shinobi-home.html',
+    '/shinobi-charactersandskills': 'shinobi-charactersandskills.html',
+    '/shinobi-missions': 'shinobi-missions.html',
+    '/shinobi-manual': 'shinobi-manual.html',
+    '/shinobi-community': 'shinobi-community.html',
+    '/shinobi-events': 'shinobi-events.html',
+    '/shinobi-profile': 'shinobi-profile.html',
+    '/shinobi-resetaccount': 'shinobi-resetaccount.html',
+};
+Object.entries(SHINOBI_SITE_PAGES).forEach(([route, file]) => {
+    app.get([route, `${route}.html`], (req, res) => {
+        res.sendFile(path.join(__dirname, file));
+    });
+});
+// The game itself: a memorable URL, like /pokemon-arena.
+app.get(['/shinobi-arena', '/shinobi-arena.html'], (req, res) => {
+    res.redirect(302, '/shinobi/index.html?view=play');
+});
+// The shared clan panel, opened from Shinobi Arena (clans are shared with Comic Arena).
+app.get(['/shinobi-clanpanel', '/shinobi-clanpanel.html'], async (req, res, next) => {
+    try {
+        const html = await fs.promises.readFile(path.join(__dirname, 'clan panel.html'), 'utf8');
+        res.type('html').send(html.replace(/<body([^>]*)>/, (tag, attrs) => /data-page-arena/.test(attrs) ? tag : `<body${attrs} data-page-arena="shinobi">`));
+    } catch (error) {
+        next(error);
+    }
+});
 
 const shinobiDirectory = path.resolve(process.env.SHINOBI_ARENA_DIRECTORY || path.join(__dirname, '.shinobi-arena'));
 const shinobiEnabled = fs.existsSync(path.join(shinobiDirectory, 'index.html'));
@@ -16993,15 +17026,26 @@ app.post('/api/admin/winrates/reset', requireSession, async (req, res) => {
 
 app.get('/api/news', async (req, res) => {
     try {
-        const requestedArena = typeof req.query?.arena === 'string' && req.query.arena.trim()
-            ? normalizeArenaMode(req.query.arena)
-            : '';
+        const askedArena = typeof req.query?.arena === 'string' ? req.query.arena.trim().toLowerCase() : '';
+        const requestedArena = askedArena === 'shinobi' ? 'shinobi' : askedArena ? normalizeArenaMode(askedArena) : '';
         const storedPosts = await newsPostsCollection
             .find({}, { sort: { createdAt: -1 } })
             .toArray();
-        const posts = requestedArena
-            ? storedPosts.filter((post) => normalizeNewsArena(post) === requestedArena)
-            : storedPosts;
+        // Shinobi Arena's board: its own posts, plus Comic and Pokemon posts announcing Shinobi Arena changes
+        // (each of those is published once per arena, so keep one copy of each title).
+        const shinobiTitles = new Set();
+        const posts = requestedArena === 'shinobi'
+            ? storedPosts.filter((post) => {
+                const own = normalizeNewsArena(post) === 'shinobi';
+                const title = typeof post.title === 'string' ? post.title : '';
+                if (!own && !/shinobi/i.test(title)) return false;
+                if (shinobiTitles.has(title)) return false;
+                shinobiTitles.add(title);
+                return true;
+            })
+            : requestedArena
+                ? storedPosts.filter((post) => normalizeNewsArena(post) === requestedArena)
+                : storedPosts;
         return res.json({
             ok: true,
             posts: posts.map(serializeNewsPost),
@@ -20622,13 +20666,13 @@ Object.entries(SHATTERED_PAGES).forEach(([route, file]) => {
 
 // Short links that follow the visitor's chosen game (the tri_universe cookie set by
 // scripts/tri-portal.js, or ?universe=comic|pokemon|shattered).
-const TRI_UNIVERSES = new Set(['comic', 'pokemon', 'shattered']);
+const TRI_UNIVERSES = new Set(['comic', 'pokemon', 'shinobi', 'shattered']);
 const TRI_ROUTES = {
-    characters: { comic: '/charactersandskills.html', pokemon: '/pokemon-charactersandskills.html', shattered: '/shattered-factions' },
-    missions: { comic: '/missions.html', pokemon: '/pokemon-missions', shattered: '/shattered-manual#unlocks' },
-    news: { comic: '/comic#news-feed', pokemon: '/pokemon#news-feed', shattered: '/shattered-news' },
-    ladder: { comic: '/community', pokemon: '/pokemon-community', shattered: '/shattered-ladder' },
-    login: { comic: '/comic#auth-panel', pokemon: '/pokemon#auth-panel', shattered: '/shattered-account' },
+    characters: { comic: '/charactersandskills.html', pokemon: '/pokemon-charactersandskills.html', shinobi: '/shinobi-charactersandskills', shattered: '/shattered-factions' },
+    missions: { comic: '/missions.html', pokemon: '/pokemon-missions', shinobi: '/shinobi-missions', shattered: '/shattered-manual#unlocks' },
+    news: { comic: '/comic#news-feed', pokemon: '/pokemon#news-feed', shinobi: '/shinobi#news-feed', shattered: '/shattered-news' },
+    ladder: { comic: '/community', pokemon: '/pokemon-community', shinobi: '/shinobi-community', shattered: '/shattered-ladder' },
+    login: { comic: '/comic#auth-panel', pokemon: '/pokemon#auth-panel', shinobi: '/shinobi#auth-panel', shattered: '/shattered-account' },
 };
 const triUniverseOf = (req) => {
     const asked = String(req.query?.universe || req.query?.arena || '').toLowerCase();
