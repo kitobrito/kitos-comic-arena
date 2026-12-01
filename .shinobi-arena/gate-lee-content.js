@@ -40,7 +40,7 @@
     id: '/mission/the-hidden-lotus',
     name: mission,
     category: 'Tales Missions',
-    requirements: [],
+    requirements: ['Rank: At least Genin'],
     objectives: ['Win 10 battles with Rock Lee.'],
     rewards: ['5th Gate Rock Lee'],
     unlocks: [id],
