@@ -188,6 +188,7 @@ function canAddToTeam(fighter) {
 }
 
 function finishRosterDrag() {
+  rosterDrag?.card.removeAttribute('data-roster-drag-source');
   rosterDrag = null;
   draggedFighter = null;
   cancelAnimationFrame(dragFrame);
@@ -203,6 +204,7 @@ function startRosterDrag(fighter) {
   const scroll = document.querySelector('#skill-scroll.selection-skill-scroll[open]');
   scroll?.close();
   draggedFighter = fighter;
+  rosterDrag.card.dataset.rosterDragSource = '';
   teamList.dataset.dragTarget = '';
   return true;
 }
@@ -265,7 +267,7 @@ const cards = roster.map(fighter => {
     suppressRosterClick = null;
     if (event.pointerType === 'touch' || event.button !== 0 || !event.isPrimary || !canDragToTeam(fighter)) return;
     const { pointerId, clientX, clientY } = event;
-    rosterDrag = { pointerId, clientX, clientY };
+    rosterDrag = { card, pointerId, clientX, clientY };
     card.setPointerCapture(pointerId);
   });
   card.addEventListener('pointermove', event => {
@@ -281,7 +283,7 @@ const cards = roster.map(fighter => {
     suppressRosterClick = null;
     if (event.touches.length !== 1 || !canDragToTeam(fighter)) return;
     const { identifier, clientX, clientY } = event.touches[0];
-    rosterDrag = { touch: true, identifier, clientX, clientY };
+    rosterDrag = { card, touch: true, identifier, clientX, clientY };
   }, { passive: true });
   card.addEventListener('touchmove', event => {
     if (!rosterDrag?.touch) return;
@@ -353,12 +355,17 @@ function rosterPageCount() {
 
 function renderRoster() {
   const terms = search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
-  matching = cards.filter(entry => !team.includes(entry.fighter.id) && (!playable.checked || ShinobiCombat.ready.has(entry.fighter.id)) &&
+  matching = cards.filter(entry => (!playable.checked || ShinobiCombat.ready.has(entry.fighter.id)) &&
     terms.every(term => entry.terms.includes(term)));
   const pageCount = rosterPageCount();
   rosterPage = Math.min(rosterPage, pageCount - 1);
   fighters.replaceChildren(...matching.slice(rosterPage * rosterPageSize, (rosterPage + 1) * rosterPageSize)
-    .map(entry => entry.card));
+    .map(({ card, fighter }) => {
+      if (!team.includes(fighter.id)) return card;
+      const blank = element('div', '', 'fighter roster-squad-placeholder');
+      blank.setAttribute('aria-hidden', 'true');
+      return blank;
+    }));
   previousRosterPage.disabled = nextRosterPage.disabled = pageCount === 1;
   fighters.scrollTop = 0;
   document.querySelector('#matches').textContent = `${matching.length} fighters · Page ${rosterPage + 1} of ${pageCount}`;

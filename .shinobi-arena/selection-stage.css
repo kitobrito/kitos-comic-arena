@@ -230,3 +230,7 @@ body:has(#selection:not([hidden])) {
   top: -16%;
   pointer-events: none;
 }
+
+#selection .fighter[data-roster-drag-source] > * { visibility: hidden; }
+#selection .fighter[data-roster-drag-source],
+#selection .fighter.roster-squad-placeholder { outline: 2px solid #302731; outline-offset: 0; }
