@@ -27,7 +27,7 @@ test('Ohnoki Stone Border requires both independent eight-win streaks and persis
     assert.match(normal.displayObjectives[0], /^Win 3 battles/);
     const custom = missions.missions.find(mission => mission.custom && mission.unlocks.length);
     assert.equal(custom.rules[0].goal, 3);
-    assert.match(custom.displayObjectives[0], /^Win 3 local battles/);
+    assert.match(custom.displayObjectives[0], /^Win 3 battles with .+ in any match type\.$/);
     const borders = missions.missions.filter(mission => mission.category === 'Borders');
     assert.equal(borders.length, 28);
     for (const mission of borders) {

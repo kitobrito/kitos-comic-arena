@@ -677,7 +677,7 @@ function renderMissions() {
       const complete = ShinobiMissions.complete(mission);
       const tracked = ShinobiMissions.trackedMissions().includes(mission.id);
       const equipped = mission.borderReward && ShinobiMissions.equippedBorder()?.id === mission.id;
-      const status = complete ? 'Completed' : tracked ? 'Tracked' : mission.borderReward ? 'Locked' : 'Available in local matches';
+      const status = complete ? 'Completed' : tracked ? 'Tracked' : mission.borderReward ? 'Locked' : 'Progresses in any match: local, quick, ladder or private';
       entry.append(element('p', status, 'mission-status'));
       if (mission.borderReward && complete) {
         const equip = element('button', equipped ? 'Remove border' : 'Equip border');
@@ -770,8 +770,8 @@ function refreshScrollTeamAction() {
   }
   const role = document.querySelector('#scroll-role');
   if (role && document.querySelector('#skill-scroll').classList.contains('selection-skill-scroll')) {
-    role.textContent = locked ? (offer ? `Locked · Required rank: ${offer.rank}` : `Locked · ${fighter.unlock || 'Mission reward'}`)
-      : ShinobiCombat.ready.has(fighter.id) ? 'Role: Battle-ready' : 'Role: Profile only';
+    role.textContent = `Role: ${ShinobiRoles.role(fighter)}` +
+      (locked ? (offer ? ` · Locked · Required rank: ${offer.rank}` : ' · Locked') : '');
   }
 }
 
@@ -847,6 +847,30 @@ document.querySelector('#skill-scroll').addEventListener('close', () => {
   updateSelection();
   readyLine();
 });
+
+// The Missions and Store panels close on a clear tap or click anywhere outside them: the press and the
+// release both land outside the panel, without dragging (so scrolling or pinching never closes them).
+function closeOnOutsideTap(dialog) {
+  let press = null;
+  const outside = event => {
+    const box = dialog.getBoundingClientRect();
+    return event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
+  };
+  dialog.addEventListener('pointerdown', event => {
+    press = event.isPrimary && outside(event) ? { x: event.clientX, y: event.clientY, id: event.pointerId } : null;
+  });
+  dialog.addEventListener('pointercancel', () => { press = null; });
+  dialog.addEventListener('pointerup', event => {
+    const start = press;
+    press = null;
+    if (!start || start.id !== event.pointerId || !outside(event)) return;
+    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 12) return;
+    event.preventDefault();
+    dialog.close();
+  });
+}
+closeOnOutsideTap(missionDialog);
+closeOnOutsideTap(shop);
 
 missionSearch.addEventListener('input', renderMissions);
 document.querySelector('#browse-missions').addEventListener('click', () => openMissions());

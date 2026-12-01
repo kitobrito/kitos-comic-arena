@@ -1003,3 +1003,7 @@ html.tp-on[data-theme="pokemon"] :is(.nav-link, .account-action, .pp-account-act
 /* Pictures in news posts. */
 .news-image { margin: 10px 0; }
 .news-image img { display: block; max-width: 100%; height: auto; border-radius: 6px; }
+
+/* Phones and tablets: a double tap never zooms the page (it is how you pick characters and skills);
+   zoom only with a two-finger pinch. Zero specificity, so drag areas that set touch-action keep theirs. */
+:where(html, body, body *) { touch-action: manipulation; }

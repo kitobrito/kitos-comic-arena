@@ -157,3 +157,4 @@ html#reference-home.tp-on body.home-arena-shinobi .reference-intro-note strong {
 /* Shinobi pages carry no legacy stylesheet, so give them the border-box sizing the other pages have. */
 html#reference-home.tp-on body[data-page-arena="shinobi"] *, html#reference-home.tp-on body[data-page-arena="shinobi"] *::before, html#reference-home.tp-on body[data-page-arena="shinobi"] *::after { box-sizing: border-box; }
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-shinobi .main h2.shinobi-news-title { color: var(--shinobi-red) !important; font: 20px/1.15 'Bangers', Impact, sans-serif !important; }
+.reference-inner-content .shinobi-role-select { width: auto; margin: 0 0 0 auto; }

@@ -296,7 +296,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
 
     // ---- Public data for the Shinobi Arena website pages (characters, missions, ladder, profiles).
     // Same information the selection screen shows, without needing a session.
-    for (const module of ['mission-art.js', 'missions.js']) require(path.join(directory, module));
+    for (const module of ['mission-art.js', 'missions.js', 'roles.js']) require(path.join(directory, module));
     const { roster: siteRoster, art: siteArt } = globalThis.shinobiRoster;
     const siteMissions = globalThis.ShinobiMissions.missions;
     const assetUrl = ref => (ref && siteArt[ref.asset] !== undefined ? `/shinobi/catalog/art/${ref.asset}` : null);
@@ -310,7 +310,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
     function siteRosterPayload() {
         rosterJson ??= JSON.stringify({ characters: siteRoster.map(fighter => ({
             id: fighter.id, slug: fighter.id.replace(/^\/chars\//, ''), name: fighter.name, bio: fighter.bio,
-            unlock: fighter.unlock || '', battleReady: engine.ready.has(fighter.id), portrait: portraitOf(fighter),
+            unlock: fighter.unlock || '', battleReady: engine.ready.has(fighter.id), role: globalThis.ShinobiRoles.role(fighter), portrait: portraitOf(fighter),
             missions: unlockMissions.get(fighter.id) ?? [], price: offers.has(fighter.id) ? characterCost : null,
             rank: offers.has(fighter.id) ? ranks[offers.get(fighter.id).rank][0] : null,
             skills: fighter.skills.map(skill => ({
@@ -636,7 +636,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         return res.json(response(entry));
     }));
 
-    const files = ['style.css', 'dashboard.css', 'selection-stage.css', 'scroll-select.css', 'scroll-battle.css', 'scroll-stage.js', 'app.js', 'match.js',
+    const files = ['roles.js', 'style.css', 'dashboard.css', 'selection-stage.css', 'scroll-select.css', 'scroll-battle.css', 'scroll-stage.js', 'app.js', 'match.js',
         'roster-data.js', 'skill-range.js', 'mission-data.js', 'mission-art.js', 'missions.js', 'combat-kits.js', 'combat.js', 'match-protocol.js',
         'matchmaking.js', 'profile.js', 'madara-content.js', 'guy-content.js', 'darui-content.js', 'kage-content.js', 'torune-content.js'];
     router.get(['/', '/home.html'], (_req, res) => res.redirect(301, '/shinobi'));
