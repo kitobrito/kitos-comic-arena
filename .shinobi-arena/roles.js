@@ -2,7 +2,8 @@
 
 // Each Shinobi character's role, read from what their four skills do (the standard one-turn
 // invulnerability skill is ignored). Same role names as Comic and Pokémon Arena:
-// Damage, Controller, Support, Tank, Disruptor, Hybrid and Damage Support.
+// Damage, Controller, Support, Tank, Bruiser, Disruptor, Hybrid and Damage Support.
+// Bruiser: hits hard and toughens himself up (damage on 2+ skills and self defense on 2+, or one of each).
 (() => {
   const effects = {
     damage: /(?:deal|dealing|deals|steal|stealing|steals)\s+(?:\d+|an additional \d+)\s+(?:additional\s+)?(?:piercing\s+|affliction\s+)?(?:damage|health)|enem(?:y|ies)[^.]*?(?:will be dealt|take|takes|receive)\s+\d+\s+(?:piercing\s+|affliction\s+)?damage/,
@@ -28,13 +29,14 @@
     if (c.support >= 2) return c.damage ? 'Damage Support' : 'Support';
     if (c.control >= 2) return 'Controller';
     if (c.disrupt >= 2) return 'Disruptor';
-    if (c.tank >= 2) return 'Tank';
+    if (c.tank >= 2) return c.damage >= 2 ? 'Bruiser' : 'Tank';
     if (c.damage >= 3) return 'Damage';
     if (c.damage === 2) return c.support === 1 ? 'Damage Support' : 'Damage';
     const kinds = Object.entries(c).filter(([, value]) => value > 0).sort((a, b) => b[1] - a[1]);
     if (!kinds.length || kinds.length >= 3) return 'Hybrid';
     if (kinds.length === 2) {
       if (kinds[0][0] !== 'damage') return 'Hybrid';
+      if (kinds[1][0] === 'tank') return 'Bruiser';
       return kinds[1][0] === 'support' ? 'Damage Support' : names[kinds[1][0]];
     }
     return names[kinds[0][0]];
