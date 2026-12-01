@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html id="reference-home" lang="en" data-home-design="classic-reference">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shinobi Arena Home</title>
+  <meta name="description" content="Shinobi Arena is a free browser Naruto fighting game. Build a three-shinobi squad, master your jutsu and climb from Academy Student to Hokage.">
+  <meta property="og:title" content="Shinobi Arena">
+  <meta property="og:description" content="Shinobi Arena is a free browser Naruto fighting game. Build a three-shinobi squad, master your jutsu and climb from Academy Student to Hokage.">
+  <meta property="og:type" content="website">
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bangers&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles/tri-portal.css?v=pokemon-action-colors-v1" />
+  <style>
+    /* The base the Comic / Pokémon homepage gets from index.html; reference-home.css does the rest. */
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    .app a { color: inherit; }
+    .group { margin: 0 0 12px; }
+    .group-title { margin: 0 0 8px; }
+    .nav { display: flex; flex-direction: column; }
+    .nav-link { text-decoration: none; }
+    .classic-bullet-list { margin: 0; padding-left: 14px; }
+    .release-grid img { max-width: 100%; }
+    .main .hero { padding: 10px; }
+    .main .hero-copy p { margin: 4px 0; }
+    .news-shell { padding: 0 10px 10px; }
+  </style>
+  <script src="/scripts/tri-portal.js?v=shinobi-1"></script>
+  <script src="/scripts/shinobi-site.js?v=1" defer></script>
+</head>
+<body class="home-classic-page home-arena-shinobi reference-home tp-native" data-page-arena="shinobi" data-shinobi-page="home">
+  <div class="app">
+    <section class="reference-masthead" aria-label="Game navigation">
+      <img class="reference-mascot reference-mascot-shinobi" data-home-arena="shinobi" src="/assets/images/ShinobiArena/mascot.png" alt="Naruto">
+      <section class="group">
+        <nav class="nav" aria-label="Main game navigation">
+          <a class="nav-link active" href="/shinobi"><span>Startpage</span></a>
+          <a class="nav-link play-now" href="/shinobi-arena"><span>Start Playing</span></a>
+          <a class="nav-link" href="/shinobi-manual"><span>Game Manual</span></a>
+          <a class="nav-link" href="/shinobi-community"><span>Ladders</span></a>
+          <a class="nav-link" href="/shinobi-missions"><span>Ninja Missions</span></a>
+          <a class="nav-link reference-discord" href="https://discord.gg/j3uV3Y4HAw" target="_blank" rel="noopener noreferrer"><span>Discord</span></a>
+        </nav>
+      </section>
+    </section>
+    <header class="reference-banner">
+      <div class="brand">
+        <div class="brand-copy">
+          <div class="brand-name"><span>SHINOBI</span> ARENA</div>
+          <div class="brand-tagline">Your Naruto online multiplayer game</div>
+        </div>
+      </div>
+      <div class="reference-banner-art reference-banner-shinobi">
+        <img class="reference-banner-scene" src="/assets/images/ShinobiArena/banner.jpg" alt="">
+      </div>
+    </header>
+
+    <aside class="sidebar panel">
+      <section class="group reference-community">
+        <h2 class="group-title">Our Community</h2>
+        <p>Meet other players, find a team, and follow the latest updates.</p>
+        <a href="https://discord.gg/j3uV3Y4HAw" target="_blank" rel="noopener noreferrer">Join Discord</a>
+      </section>
+      <section class="group reference-resources">
+        <h2 class="group-title">Arena Links</h2>
+        <a class="nav-link" href="/shinobi-events"><span>Events</span></a>
+        <a class="nav-link" href="/shinobi-charactersandskills">Shinobi Characters and Skills</a>
+        <div class="home-arena-switch" role="group" aria-label="Choose website arena">
+          <a class="home-arena-switch-button" id="home-arena-comic" href="/comic">Comic</a>
+          <a class="home-arena-switch-button" id="home-arena-pokemon" href="/pokemon">Pokémon</a>
+          <a class="home-arena-switch-button active" id="home-arena-shinobi" href="/shinobi" aria-current="page">Shinobi</a>
+        </div>
+        <a class="reference-portal-link" href="/shattered">Shattered TCG</a>
+        <a class="reference-portal-link" href="/split">All arenas</a>
+        <div class="hero-actions">
+          <a class="hero-link is-accent" href="/shinobi-missions">Shinobi Missions</a>
+          <a class="hero-link" href="/shinobi-charactersandskills">Shinobi Characters and Skills</a>
+          <a class="hero-link" href="/shinobi-community">Meet The Community</a>
+        </div>
+      </section>
+      <div class="group auth-shell" data-shinobi-account></div>
+      <section class="group auth-shell">
+        <h2 class="group-title">Latest News</h2>
+        <ul class="classic-bullet-list" id="shinobi-latest-news"><li>Loading the latest headlines…</li></ul>
+      </section>
+    </aside>
+
+    <main class="main" aria-label="Arena news and updates">
+      <section class="hero">
+        <div class="hero-copy">
+          <h1 id="home-arena-title" class="hero-title">Shinobi Arena</h1>
+          <p id="home-arena-description">Build your squad. Master your jutsu. Climb to Hokage.</p>
+          <a class="shinobi-play-link" href="/shinobi-arena">Play Shinobi Arena</a>
+          <p class="reference-intro-note"><strong>PLAY ONLINE</strong> Choose Start Playing to build your squad, or browse the latest news below.</p>
+        </div>
+      </section>
+      <section class="news-shell">
+        <section id="news-feed" class="news-feed">
+          <div id="news-feed-content"><p>Loading news…</p></div>
+        </section>
+      </section>
+    </main>
+
+    <aside class="aside panel">
+      <section class="group reference-spotlight">
+        <h2 class="group-title">Character Spotlight</h2>
+        <div class="reference-spotlight-art shinobi-spotlight" id="shinobi-spotlight">
+          <img src="/assets/images/ShinobiArena/spotlight.jpg" alt="Naruto">
+        </div>
+      </section>
+      <section class="group auth-shell">
+        <h2 class="group-title">First Time Playing?</h2>
+        <p class="group-note">Read the basics, pick a squad of three, and learn the chakra flow before chasing harder missions.</p>
+        <p class="group-note"><a href="/shinobi-manual">Open the game manual</a></p>
+      </section>
+      <section class="release-panel" aria-label="Latest Shinobi character releases">
+        <div class="section-heading"><div><h2 class="release-title">New Drops</h2></div></div>
+        <div class="release-grid" id="shinobi-new-drops"></div>
+      </section>
+      <section class="group shinobi-top">
+        <h2 class="group-title">Top 10 Ninja</h2>
+        <div id="shinobi-top-ninja"><p class="group-note">Loading the ladder…</p></div>
+      </section>
+    </aside>
+  </div>
+</body>
+</html>

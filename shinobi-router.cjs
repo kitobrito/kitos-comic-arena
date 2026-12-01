@@ -71,6 +71,31 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         return economy;
     }
 
+    // What the Naruto-Arena layout shows about a player: avatar, clan and ladder position.
+    function publicAvatar(user) {
+        const avatar = user?.profile?.avatarUrl;
+        return typeof avatar === 'string' && /^(?:https?:\/\/|\/?assets\/)/i.test(avatar)
+            ? avatar.startsWith('assets/') ? '/' + avatar : avatar : undefined;
+    }
+    function clanLabel(user) {
+        const clan = user?.profile?.clan;
+        const label = clan && (clan.abbreviation || clan.name);
+        return typeof label === 'string' && label.trim() ? label.trim().slice(0, 24) : undefined;
+    }
+    async function ladderRank(ranked) {
+        const users = getUsers();
+        if (!ranked || ranked.wins + ranked.losses === 0 || typeof users?.countDocuments !== 'function') return undefined;
+        try {
+            const ahead = await users.countDocuments({ $or: [
+                { 'shinobiArena.ranked.wins': { $gt: ranked.wins } },
+                { 'shinobiArena.ranked.wins': ranked.wins, 'shinobiArena.ranked.losses': { $lt: ranked.losses } },
+            ] });
+            return ahead + 1;
+        } catch {
+            return undefined;
+        }
+    }
+
     const hasAdminUnlock = user => user?.username?.toLowerCase() === 'kito' &&
         String(user.role ?? '').trim().toLowerCase() === 'admin';
     function ownsCharacter(user, id) {
@@ -269,20 +294,118 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         await persistMatch(id, match, true);
     }
 
+    // ---- Public data for the Shinobi Arena website pages (characters, missions, ladder, profiles).
+    // Same information the selection screen shows, without needing a session.
+    for (const module of ['mission-art.js', 'missions.js']) require(path.join(directory, module));
+    const { roster: siteRoster, art: siteArt } = globalThis.shinobiRoster;
+    const siteMissions = globalThis.ShinobiMissions.missions;
+    const assetUrl = ref => (ref && siteArt[ref.asset] !== undefined ? `/shinobi/catalog/art/${ref.asset}` : null);
+    const portraitOf = fighter => assetUrl(fighter.images.find(ref => ref.kind === 'pageborda') ?? fighter.images[0]);
+    const unlockMissions = new Map();
+    for (const mission of siteMissions) for (const id of mission.unlocks) {
+        if (!unlockMissions.has(id)) unlockMissions.set(id, []);
+        unlockMissions.get(id).push(mission.name);
+    }
+    let rosterJson;
+    function siteRosterPayload() {
+        rosterJson ??= JSON.stringify({ characters: siteRoster.map(fighter => ({
+            id: fighter.id, slug: fighter.id.replace(/^\/chars\//, ''), name: fighter.name, bio: fighter.bio,
+            unlock: fighter.unlock || '', battleReady: engine.ready.has(fighter.id), portrait: portraitOf(fighter),
+            missions: unlockMissions.get(fighter.id) ?? [], price: offers.has(fighter.id) ? characterCost : null,
+            rank: offers.has(fighter.id) ? ranks[offers.get(fighter.id).rank][0] : null,
+            skills: fighter.skills.map(skill => ({
+                name: skill.name, description: skill.description, classes: skill.classes || '', cooldown: skill.cooldown || '0',
+                chakra: skill.chakra || '', image: assetUrl(skill.images.find(ref => ref.kind !== 'page-energy')),
+                energy: skill.images.filter(ref => ref.kind === 'page-energy').map(assetUrl).filter(Boolean),
+            })),
+        })) });
+        return rosterJson;
+    }
+    let missionsJson;
+    function siteMissionsPayload() {
+        const byId = new Map(siteRoster.map(fighter => [fighter.id, fighter]));
+        missionsJson ??= JSON.stringify({ missions: siteMissions
+            .filter(mission => mission.borderReward || mission.unlocks.some(id => byId.has(id)))
+            .map(mission => ({
+                id: mission.id, slug: mission.id.replace(/^\/mission\//, ''), name: mission.name, category: mission.category,
+                rank: missionRanks[mission.id] ?? null, requirements: mission.requirements ?? [],
+                objectives: mission.displayObjectives ?? mission.objectives, rewards: mission.rewards ?? [],
+                image: mission.borderReward ? `/shinobi/${mission.borderReward}` : globalThis.shinobiMissionArt?.[mission.id] ? `/shinobi/${globalThis.shinobiMissionArt[mission.id]}` : null,
+                border: Boolean(mission.borderReward),
+                unlocks: mission.unlocks.map(id => byId.get(id)).filter(Boolean)
+                    .map(fighter => ({ id: fighter.id, slug: fighter.id.replace(/^\/chars\//, ''), name: fighter.name, portrait: portraitOf(fighter) })),
+                price: mission.unlocks.some(id => offers.has(id)) ? characterCost : null,
+            })) });
+        return missionsJson;
+    }
+    function rankFor(ranked) {
+        return ranks[ranks.findLastIndex(([, wins]) => (ranked?.wins ?? 0) >= wins)][0];
+    }
+    async function sitePlayer(user, leader) {
+        const ranked = { wins: user.shinobiArena?.ranked?.wins ?? 0, losses: user.shinobiArena?.ranked?.losses ?? 0 };
+        let rank = rankFor(ranked);
+        if (rank === 'Kage' && leader === user.username) rank = 'Hokage';
+        return { username: user.username, avatarUrl: publicAvatar(user), clan: clanLabel(user) ?? null, rank, ranked };
+    }
+    router.get('/catalog/roster.json', (_req, res) => {
+        res.set('Cache-Control', 'public, max-age=300').type('json').send(siteRosterPayload());
+    });
+    router.get('/catalog/missions.json', (_req, res) => {
+        res.set('Cache-Control', 'public, max-age=300').type('json').send(siteMissionsPayload());
+    });
+    router.get('/catalog/art/:asset', (req, res) => {
+        const value = siteArt[req.params.asset];
+        if (typeof value !== 'string') return res.sendStatus(404);
+        const data = /^data:([^;,]+);base64,(.*)$/s.exec(value);
+        if (!data) return res.redirect(301, `/shinobi/${value.replace(/^\/+/, '')}`);
+        res.set('Cache-Control', 'public, max-age=86400').type(data[1]).send(Buffer.from(data[2], 'base64'));
+    });
+    router.get('/catalog/ladder.json', async (_req, res) => {
+        const users = getUsers();
+        if (typeof users?.find !== 'function') return res.json({ players: [] });
+        const found = await users.find({ 'shinobiArena.ranked.wins': { $gt: 0 } }, {
+            sort: { 'shinobiArena.ranked.wins': -1, 'shinobiArena.ranked.losses': 1, username: 1 }, limit: 50,
+            projection: { username: 1, shinobiArena: 1, 'profile.avatarUrl': 1, 'profile.clan': 1 },
+        }).toArray();
+        const leader = found[0] && rankFor(found[0].shinobiArena?.ranked) === 'Kage' ? found[0].username : null;
+        res.set('Cache-Control', 'no-store').json({ players: await Promise.all(found.map(user => sitePlayer(user, leader))) });
+    });
+    router.get('/catalog/player/:username', async (req, res) => {
+        const users = getUsers();
+        const name = String(req.params.username ?? '').slice(0, 64);
+        if (!name || typeof users?.findOne !== 'function') return res.sendStatus(404);
+        const user = await users.findOne({ usernameLower: name.toLowerCase() }, {
+            projection: { username: 1, shinobiArena: 1, 'profile.avatarUrl': 1, 'profile.clan': 1, createdAt: 1 },
+        }) ?? await users.findOne({ username: name }, { projection: { username: 1, shinobiArena: 1, 'profile.avatarUrl': 1, 'profile.clan': 1, createdAt: 1 } });
+        if (!user) return res.sendStatus(404);
+        const economy = await playerEconomy(user);
+        const player = await sitePlayer(user);
+        player.rank = economy.rank;
+        player.ladderRank = await ladderRank(player.ranked) ?? null;
+        const completed = new Set(user.shinobiArena?.missions?.completed ?? []);
+        const byId = new Map(siteRoster.map(fighter => [fighter.id, fighter]));
+        player.missionsCompleted = siteMissions.filter(mission => completed.has(mission.id)).map(mission => mission.name);
+        player.squad = (user.shinobiArena?.team ?? []).map(id => byId.get(id)).filter(Boolean)
+            .map(fighter => ({ name: fighter.name, slug: fighter.id.replace(/^\/chars\//, ''), portrait: portraitOf(fighter) }));
+        player.unlocked = siteRoster.filter(fighter => ownsCharacter(user, fighter.id)).length;
+        player.rosterSize = siteRoster.length;
+        player.joined = user.createdAt ?? null;
+        res.set('Cache-Control', 'no-store').json(player);
+    });
+
     router.use('/api', requireSession, (_req, res, next) => {
         res.set('Cache-Control', 'no-store');
         next();
     });
     router.get('/account.js', requireSession, async (req, res) => {
         const username = req.authUser.username;
-        const user = await getUsers().findOne({ username }, { projection: { username: 1, shinobiArena: 1, role: 1, 'profile.avatarUrl': 1 } });
+        const user = await getUsers().findOne({ username }, { projection: { username: 1, shinobiArena: 1, role: 1, 'profile.avatarUrl': 1, 'profile.clan': 1 } });
         const unlockAll = hasAdminUnlock(user);
-        const avatar = user?.profile?.avatarUrl;
-        const avatarUrl = typeof avatar === 'string' && /^(?:https?:\/\/|\/?assets\/)/i.test(avatar)
-            ? avatar.startsWith('assets/') ? '/' + avatar : avatar : undefined;
+        const economy = await playerEconomy(user);
         const payload = JSON.stringify({
-            username, avatarUrl, team: user?.shinobiArena?.team, missions: user?.shinobiArena?.missions, unlockAll,
-            ...(await playerEconomy(user)), characterCost, missionRanks,
+            username, avatarUrl: publicAvatar(user), clan: clanLabel(user), ladderRank: await ladderRank(economy.ranked),
+            team: user?.shinobiArena?.team, missions: user?.shinobiArena?.missions, unlockAll,
+            ...economy, characterCost, missionRanks,
             offers: Object.fromEntries([...offers].map(([id, { rank, missions }]) =>
                 [id, { rank: ranks[rank][0], wins: ranks[rank][1], mission: missions[0] }])),
         }).replace(/</g, '\\u003c');
@@ -421,6 +544,21 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
             return res.json(response(entry));
         });
     }
+    // The players of your current match, for the battle's top bar and opponent card.
+    router.get('/api/match-players', async (req, res) => {
+        const entry = await restoreEntry(req.authUser.username);
+        const match = entry?.match && games.get(entry.match);
+        if (!match) return res.sendStatus(204);
+        const players = await Promise.all(match.players.map(async (username, side) => {
+            if (match.bot && side === 1) return { username, rank: match.playerRanks?.[side], bot: true };
+            const user = await getUsers().findOne({ username }, { projection: { username: 1, shinobiArena: 1, 'profile.avatarUrl': 1, 'profile.clan': 1 } });
+            if (!user) return { username, rank: match.playerRanks?.[side] };
+            const economy = await playerEconomy(user);
+            return { username, rank: match.playerRanks?.[side] ?? economy.rank, avatarUrl: publicAvatar(user), clan: clanLabel(user),
+                ranked: economy.ranked, ladderRank: await ladderRank(economy.ranked) };
+        }));
+        return res.json({ id: entry.match, players });
+    });
     router.get('/api/queue', readQueue(false));
     router.get('/api/resume', readQueue(true));
     router.delete('/api/queue', serialize(async (req, res) => {
@@ -498,11 +636,12 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         return res.json(response(entry));
     }));
 
-    const files = ['style.css', 'dashboard.css', 'selection-stage.css', 'app.js', 'match.js',
+    const files = ['style.css', 'dashboard.css', 'selection-stage.css', 'scroll-select.css', 'scroll-battle.css', 'scroll-stage.js', 'app.js', 'match.js',
         'roster-data.js', 'skill-range.js', 'mission-data.js', 'mission-art.js', 'missions.js', 'combat-kits.js', 'combat.js', 'match-protocol.js',
         'matchmaking.js', 'profile.js', 'madara-content.js', 'guy-content.js', 'darui-content.js', 'kage-content.js', 'torune-content.js'];
-    router.get('/', (req, res) => res.redirect(`${req.baseUrl}/home.html`));
-    for (const file of ['home.html', 'home.css', 'news.html']) {
+    router.get(['/', '/home.html'], (_req, res) => res.redirect(301, '/shinobi'));
+    router.get('/news.html', (_req, res) => res.redirect(301, '/shinobi-events'));
+    for (const file of ['home.css']) {
         router.get('/' + file, (_req, res) => res.sendFile(file, { root: directory }));
     }
     router.get('/index.html', requirePageSession, async (_req, res) => {

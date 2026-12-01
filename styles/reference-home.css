@@ -143,12 +143,12 @@ html#reference-home.tp-on[data-home-design="classic-reference"] .main .mainsecti
 html#reference-home.tp-on[data-home-design="classic-reference"] .main .mainsection-body :is(p,li) { color:#192b42 !important;font:12px/1.5 "Trebuchet MS",Verdana,sans-serif !important;margin-block:8px !important;text-transform:none !important; }
 html#reference-home.tp-on[data-home-design="classic-reference"] .main .mainsection-body img { max-width:100%;height:auto; }
 html#reference-home.tp-on[data-home-design="classic-reference"] .main .mainsection-body a { color:var(--reference-heading) !important;text-decoration:underline; }
-html#reference-home.tp-on[data-home-design="classic-reference"] .main .mainsection-body a.news-link[href^="/shinobi/"] {
+html#reference-home.tp-on[data-home-design="classic-reference"] .main .mainsection-body a.news-link:is([href^="/shinobi"]) {
   min-height:44px; max-width:100%; box-sizing:border-box; line-height:1.3 !important;
   background:#ffd43b !important; color:#221200 !important; border:2px solid #361800 !important;
   box-shadow:none !important; text-shadow:none !important; white-space:normal;
 }
-html#reference-home.tp-on[data-home-design="classic-reference"] .main .mainsection-body a.news-link[href^="/shinobi/"]:focus-visible {
+html#reference-home.tp-on[data-home-design="classic-reference"] .main .mainsection-body a.news-link:is([href^="/shinobi"]):focus-visible {
   outline:3px solid #221200; outline-offset:3px;
 }
 html#reference-home.tp-on[data-home-design="classic-reference"] .main .mainsection-body :is(h2,h3) { color:var(--reference-heading) !important;font-size:16px !important;text-shadow:none !important; }
@@ -219,3 +219,6 @@ html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-
 /* Pokémon home rail: the ladder promo sits on the dark rail, so its headline is yellow and its link a red button. */
 html#reference-home.tp-on[data-home-design="classic-reference"] .aside .pokemon-ladder-promo strong { color:#ffd84c !important; font-size:24px !important; }
 html#reference-home.tp-on[data-home-design="classic-reference"] .aside .pokemon-ladder-promo a { background:#c0262f !important; color:#fff !important; text-decoration:none !important; }
+
+/* Shinobi Arena has its own homepage (/shinobi); its switch button is a link. */
+html#reference-home.tp-on[data-home-design="classic-reference"] a.home-arena-switch-button { display:grid !important;place-items:center;text-decoration:none !important; }

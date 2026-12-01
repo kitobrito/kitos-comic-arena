@@ -19,8 +19,8 @@ module.exports = async function publishShinobiLaunchNews(news, appState, ObjectI
     ];
     const blocks = [
         ...paragraphs.map(text => ({ type: 'paragraph', text })),
-        { type: 'link', text: 'Read the Shinobi launch post', href: '/shinobi/news.html' },
-        { type: 'link', text: 'Open Shinobi Arena', href: '/shinobi/' },
+        { type: 'link', text: 'Read the Shinobi launch post', href: '/shinobi-events' },
+        { type: 'link', text: 'Open Shinobi Arena', href: '/shinobi-arena' },
     ];
     for (const [arena, id] of releases) {
         await news.updateOne({ _id: new ObjectId(id) }, {

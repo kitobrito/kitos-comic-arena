@@ -33,9 +33,16 @@
     root.setAttribute("data-reference-layout", referenceHomepage ? "home" : "inner");
     var referenceCSS = doc.createElement("link");
     referenceCSS.rel = "stylesheet";
-    referenceCSS.href = "/styles/reference-site.css?v=all-pages-v2";
+    referenceCSS.href = "/styles/reference-site.css?v=shinobi-v1";
     doc.head.appendChild(referenceCSS);
     // The Shattered TCG pages are dressed as the game's 1950s picture palace.
+    // Shinobi Arena pages wear the Leaf: orange, red and night blue.
+    if (/^shinobi(-|\.|$)/.test(file)) {
+      var shinobiCSS = doc.createElement("link");
+      shinobiCSS.rel = "stylesheet";
+      shinobiCSS.href = "/styles/shinobi-site.css?v=1";
+      doc.head.appendChild(shinobiCSS);
+    }
     if (/^shattered(-|$)/.test(file)) {
       root.setAttribute("data-sr-theatre", "");
       var theatreCSS = doc.createElement("link");
@@ -50,23 +57,23 @@
     set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
     del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
   };
-  var GAMES = ["comic", "pokemon", "shattered"];
+  var GAMES = ["comic", "pokemon", "shinobi", "shattered"];
   var isGame = function (g) { return GAMES.indexOf(g) !== -1; };
 
   // ---- Which page is this? --------------------------------------------------
   var bare = file.replace(/\.html$/, "");
   var SECTION_OF = {
-    "": "home", "index": "home", "comic": "home", "pokemon": "home", "pokemon-home": "home", "shattered": "home",
+    "": "home", "index": "home", "comic": "home", "pokemon": "home", "pokemon-home": "home", "shinobi": "home", "shinobi-home": "home", "shattered": "home",
     "split": "split",
-    "missions": "missions", "pokemon-missions": "missions",
-    "charactersandskills": "characters", "pokemon-charactersandskills": "characters", "shattered-factions": "characters",
-    "community": "community", "pokemon-community": "community",
-    "events": "events", "pokemon-events": "events",
-    "manual": "manual", "pokemon-manual": "manual", "shattered-manual": "manual",
-    "profile": "profile", "pokemon-profile": "profile", "shattered-account": "profile",
-    "clan panel": "clan", "clan-panel": "clan", "pokemon-clanpanel": "clan", "clanprofile": "clan",
+    "missions": "missions", "pokemon-missions": "missions", "shinobi-missions": "missions",
+    "charactersandskills": "characters", "pokemon-charactersandskills": "characters", "shinobi-charactersandskills": "characters", "shattered-factions": "characters",
+    "community": "community", "pokemon-community": "community", "shinobi-community": "community",
+    "events": "events", "pokemon-events": "events", "shinobi-events": "events",
+    "manual": "manual", "pokemon-manual": "manual", "shinobi-manual": "manual", "shattered-manual": "manual",
+    "profile": "profile", "pokemon-profile": "profile", "shinobi-profile": "profile", "shattered-account": "profile",
+    "clan panel": "clan", "clan-panel": "clan", "pokemon-clanpanel": "clan", "shinobi-clanpanel": "clan", "clanprofile": "clan",
     "changebackgrounds": "backgrounds", "pokemon-changebackgrounds": "backgrounds",
-    "resetaccount": "reset", "pokemon-resetaccount": "reset",
+    "resetaccount": "reset", "pokemon-resetaccount": "reset", "shinobi-resetaccount": "reset",
     "changeavatar": "profile",
     "winrates": "winrates", "pokemon-winrates": "winrates",
     "playeraccounts": "accounts", "pokemon-playeraccounts": "accounts",
@@ -96,6 +103,12 @@
       charadmin: "pokemon-charactereditor.html", demos: "/pokemon-demos",
       news: "/pokemon#news-feed", ladder: "/pokemon-community", login: "/pokemon#auth-panel", play: "/pokemon"
     },
+    shinobi: {
+      home: "/shinobi", missions: "/shinobi-missions", characters: "/shinobi-charactersandskills", community: "/shinobi-community",
+      events: "/shinobi-events", manual: "/shinobi-manual", profile: "/shinobi-profile", clan: "/shinobi-clanpanel",
+      reset: "/shinobi-resetaccount", winrates: "/shinobi-community", news: "/shinobi#news-feed", ladder: "/shinobi-community",
+      login: "/shinobi#auth-panel", play: "/shinobi-arena"
+    },
     shattered: {
       home: "/shattered", news: "/shattered-news", events: "/shattered-news", community: "/shattered-players", ladder: "/shattered-ladder",
       characters: "/shattered-factions", manual: "/shattered-manual", missions: "/shattered-manual#unlocks",
@@ -109,6 +122,7 @@
     var q = (params.get("universe") || params.get("arena") || "").toLowerCase();
     if (/^shattered/.test(bare)) return "shattered";
     if (/^pokemon/.test(bare)) return "pokemon";
+    if (/^shinobi/.test(bare)) return "shinobi";
     if (bare === "split") return "split";
     if (bare === "" || bare === "index" || bare === "comic") return "comic";
     if (isGame(q)) return q;
@@ -127,7 +141,7 @@
 
   // ---- Smart routing: a returning visitor on the bare root goes to their game. ----
   var preferred = store.get("tri-universe");
-  if (rawPath === "/" && !params.has("stay") && store.get("tri-onboarded") && (preferred === "pokemon" || preferred === "shattered")) {
+  if (rawPath === "/" && !params.has("stay") && store.get("tri-onboarded") && (preferred === "pokemon" || preferred === "shinobi" || preferred === "shattered")) {
     location.replace(routeFor(preferred, "home") + location.hash);
     return;
   }
@@ -189,11 +203,12 @@
   var MARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 6v6c0 5 3.4 8.8 8 10 4.6-1.2 8-5 8-10V6zm0 4 4 2v3.6c0 2.9-1.7 5.3-4 6.3-2.3-1-4-3.4-4-6.3V8z"/></svg>';
 
   // ---- Shell ---------------------------------------------------------------
-  var GAME_LABEL = { comic: "Comic-Arena", pokemon: "Pokémon-Arena", shattered: "Shattered TCG", split: "Split View" };
+  var GAME_LABEL = { comic: "Comic-Arena", pokemon: "Pokémon-Arena", shinobi: "Shinobi-Arena", shattered: "Shattered TCG", split: "Split View" };
 
   function modeLink(mode) {
     var href = mode === "split" ? "/split" : routeFor(mode, section === "split" ? "home" : section);
     var label = "<span>" + { comic: "Comic<span class=\"tp-long\">-Arena</span>", pokemon: "Pokémon<span class=\"tp-long\">-Arena</span>",
+      shinobi: "Shinobi<span class=\"tp-long\">-Arena</span>",
       shattered: "Shattered<span class=\"tp-long\"> TCG</span>", split: "Split" }[mode] + "</span>";
     var current = game === mode ? ' aria-current="page"' : "";
     return '<a class="tp-mode" data-mode="' + mode + '" href="' + href + '"' + current + ' title="' + GAME_LABEL[mode] + '"><i></i>' + label + "</a>";
@@ -203,8 +218,8 @@
     if (doc.querySelector(".tp-header")) return;
     var header = el("header", { "class": "tp-header" },
       '<a class="tp-brand" href="/split" aria-label="Arena Portal home: all three games"><span class="tp-brand-mark">' + MARK + '</span>' +
-        '<span class="tp-brand-name">Arena Portal<small>Comic · Pokémon · Shattered</small></span></a>' +
-      '<nav class="tp-switch" aria-label="Choose your game">' + ["comic", "split", "pokemon", "shattered"].map(modeLink).join("") + "</nav>" +
+        '<span class="tp-brand-name">Arena Portal<small>Comic · Pokémon · Shinobi · Shattered</small></span></a>' +
+      '<nav class="tp-switch" aria-label="Choose your game">' + ["comic", "split", "pokemon", "shinobi", "shattered"].map(modeLink).join("") + "</nav>" +
       '<div class="tp-tools">' +
         '<button class="tp-icon-btn" type="button" data-tp-guide title="Help me pick a game" aria-label="Open the welcome guide">' + icon("help") + "</button>" +
         '<a class="tp-account" href="' + routeFor(game === "split" ? "comic" : game, "login") + '" data-tp-account>' + icon("user").replace("<svg", '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"') + "<span>Sign in</span></a>" +
@@ -427,6 +442,7 @@
     if (hs.s < 0.45 || hs.v < 0.35) return false;
     if (t === "comic") return hs.h >= 190 && hs.h <= 260;
     if (t === "pokemon") return hs.h >= 345 || hs.h <= 40;
+    if (t === "shinobi") return hs.h >= 190 && hs.h <= 260;
     if (t === "shattered") return (hs.h >= 190 && hs.h <= 230) || hs.h >= 350 || hs.h <= 15;
     return false;
   }
@@ -529,7 +545,7 @@
   function start() {
     // Pages that serve both arenas settle their arena in scripts/arena-navigation.js (deferred, runs first).
     var declared = String(doc.body.getAttribute("data-page-arena") || "").toLowerCase();
-    if ((declared === "comic" || declared === "pokemon") && game !== "split" && game !== "shattered") game = declared;
+    if ((declared === "comic" || declared === "pokemon" || declared === "shinobi") && game !== "split" && game !== "shattered") game = declared;
     root.setAttribute("data-theme", game);
     GAMES.concat("split").forEach(function (g) { doc.body.classList.toggle("theme-" + g, g === game); });
     rememberGame(game, false);
@@ -537,7 +553,7 @@
       doc.body.classList.add("tp-native");
       if (!referenceHomepage) {
         var referenceScript = doc.createElement("script");
-        referenceScript.src = "/scripts/reference-site.js?v=theatre-v3";
+        referenceScript.src = "/scripts/reference-site.js?v=shinobi-v1";
         doc.head.appendChild(referenceScript);
       }
     }

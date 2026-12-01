@@ -1,4 +1,4 @@
-@import url('/styles/reference-home.css?v=classic-780-v4');
+@import url('/styles/reference-home.css?v=classic-780-v7');
 @import url('https://fonts.googleapis.com/css2?family=Bangers&display=swap');
 /* Inner-page counterpart to Haki's 780px .acct-grid: 187 + 6 + 587.
    It is only loaded by the website theme engine; playable screens are excluded. */

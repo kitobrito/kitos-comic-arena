@@ -71,7 +71,7 @@ test('a delayed Shinobi cast survives both players reconnecting through ingame.h
         for (const [side, page] of pages.entries()) {
             const game = await readGame(side);
             const opponent = game.teams[1 - side][0];
-            await page.locator('#sides .right-side .battle-face').first().click();
+            await page.locator('#sides .enemy-characters .character-face').first().click();
             const icons = page.getByRole('group', { name: `${opponent.fighter.name} skills` });
             await expect(icons).toBeVisible();
             for (const index of [0, 1]) {
@@ -96,9 +96,10 @@ test('a delayed Shinobi cast survives both players reconnecting through ingame.h
                 const game = await readGame(side);
                 const unit = game.teams[side][move.slot];
                 const name = engine.skillName(unit, move.skill, game);
-                await page.locator('#sides .side').nth(side).locator('.fighter-row').nth(move.slot)
+                await page.locator('#sides .player-characters .character-card').nth(move.slot)
                     .getByRole('button', { name, exact: true }).click();
-                await page.locator('#sides .side').nth(move.target.side).locator('.battle-face').nth(move.target.slot).click();
+                const column = move.target.side === side ? '.player-characters' : '.enemy-characters';
+                await page.locator(`#sides ${column} .character-face`).nth(move.target.slot).click();
             }
             await page.locator('#end-turn').click();
             await expect(page.locator('#turn-confirmation')).toBeVisible();
@@ -164,23 +165,28 @@ test('a delayed Shinobi cast survives both players reconnecting through ingame.h
         assert.equal(resolved.teams[0][0].hp, 80);
         assert.equal(resolved.teams[1][0].history.length, 1);
         assert.equal(resolved.ticks.some(entry => entry.delayedCast), false);
-        for (const page of pages) {
-            await page.waitForFunction(() => document.querySelector('[role=meter]').getAttribute('aria-valuenow') === '80');
+        for (const [side, page] of pages.entries()) {
+            // Naruto (side 0, slot 0) is in your own column on the first page and the opponent's on the second.
+            const column = side === 0 ? '.player-characters' : '.enemy-characters';
+            await page.waitForFunction(selector => document.querySelector(selector)?.getAttribute('aria-valuenow') === '80',
+                `#sides ${column} .character-card [role=meter]`);
         }
         for (const [side, page] of pages.entries()) {
-            assert.equal(await page.locator('#sides .battle-skill').count(), 12);
-            assert.equal(await page.locator('#sides .right-side .battle-skill').count(), 0);
-            assert.equal(await page.locator('#sides .right-side .battle-face .portrait').first().evaluate(
-                portrait => getComputedStyle(portrait).transform), 'matrix(-1, 0, 0, 1, 0, 0)');
-            assert.equal(await page.locator('#chakra .chakra-square').count(), 4);
+            assert.equal(await page.locator('#sides .player-characters .skillimage').count(), 12);
+            assert.equal(await page.locator('#sides .enemy-characters .skillimage').count(), 0);
+            assert.equal(await page.locator('#sides .enemy-characters').evaluate(
+                column => getComputedStyle(column).transform), 'matrix(-1, 0, 0, 1, 0, 0)');
+            assert.equal(await page.locator('#chakra .chakra-item[data-energy-counter]').count(), 4);
             for (const [type, count] of Object.entries(resolved.chakra[side])) {
-                assert.equal(await page.locator(`#chakra .${type} + .chakra-count`).textContent(), `${count}x`);
+                assert.equal(await page.locator(`#chakra [data-energy-counter="${type}"] .chakra-count`).textContent(), `X ${count}`);
             }
-            assert.equal(await page.locator('#sides .rank-hat[data-rank="Academy Student"]').count(), 3);
-            assert.equal(await page.locator('#sides .rank-hat[data-rank="ANBU"]').count(), 3);
-            assert.ok(await page.locator('#sides .rank-hat').evaluateAll(hats =>
-                hats.every(hat => hat.complete && hat.naturalWidth > 0)));
-            assert.ok(await page.locator('.battle-volume input').isVisible());
+            const hats = page.locator('#sides .rank-hat');
+            assert.equal(await hats.count(), 6);
+            const sources = await hats.evaluateAll(images => images.map(image => image.getAttribute('src')));
+            assert.equal(sources.filter(src => src.includes('academy-student')).length, 3);
+            assert.equal(sources.filter(src => src.includes('anbu')).length, 3);
+            assert.ok(await hats.evaluateAll(images => images.every(image => image.complete && image.naturalWidth > 0)));
+            assert.ok(await page.locator('.bs-vol input[data-shinobi-volume]').isVisible());
         }
         if (process.env.SHINOBI_SCREENSHOT) {
             await desktop.evaluate(() => document.fonts.ready);

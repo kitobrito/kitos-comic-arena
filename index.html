@@ -2135,6 +2135,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
       cursor: pointer;
     }
 
+    a.home-arena-switch-button { display: grid; place-items: center; text-decoration: none; }
     .home-arena-switch-button.active {
       background: linear-gradient(180deg, #ffb13f, #e27a12);
       box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.25);
@@ -2484,8 +2485,8 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   <link rel="stylesheet" href="styles/portal-theme.css?v=na-portal-v3&shattered-play-v1&sr-cleanup-v1" />
   <link rel="stylesheet" href="styles/gen2-starter-choice.css?v=partner-experience-v2" />
   <link rel="stylesheet" href="/styles/tri-portal.css?v=pokemon-action-colors-v1&news-images-v1" />
-  <script src="/scripts/tri-portal.js?v=theatre-4"></script>
-  <link rel="stylesheet" href="/styles/reference-home.css?v=classic-780-v6" />
+  <script src="/scripts/tri-portal.js?v=shinobi-1"></script>
+  <link rel="stylesheet" href="/styles/reference-home.css?v=classic-780-v7" />
 </head>
 <body class="home-classic-page">
 <!-- Google Tag Manager (noscript) -->
@@ -2509,6 +2510,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <div class="home-arena-switch" role="group" aria-label="Choose website arena">
           <button class="home-arena-switch-button" id="home-arena-comic" type="button" data-home-arena-switch="comic">Comic</button>
           <button class="home-arena-switch-button" id="home-arena-pokemon" type="button" data-home-arena-switch="pokemon">Pokémon</button>
+          <a class="home-arena-switch-button home-arena-switch-link" id="home-arena-shinobi" href="/shinobi">Shinobi</a>
         </div>
 
       <section class="group">
@@ -2683,7 +2685,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
           <div class="eyebrow">Live Browser Battle Arena</div>
           <h1 class="hero-title" id="home-arena-title">Comic Arena: choose your team and control the turn.</h1>
           <p id="home-arena-description">Comic Arena is a fast tactical battler built around heroes, villains, team reads, cooldown pressure, and ladder climbs.</p>
-          <a class="shinobi-home-link" href="/shinobi/">Play Shinobi Arena</a>
+          <a class="shinobi-home-link" href="/shinobi-arena">Play Shinobi Arena</a>
           <div class="hero-actions">
             <a class="hero-link is-accent" href="missions.html" data-home-arena="comic">Comic Missions</a>
             <a class="hero-link is-accent" href="missions.html?arena=pokemon" data-home-arena="pokemon"><img class="pokemon-link-art" src="assets/images/PokemonArena/chooseyourstarter/pikachuball.jpg" alt="">Pokemon Missions</a>

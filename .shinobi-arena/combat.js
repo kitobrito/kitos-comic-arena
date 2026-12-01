@@ -43,6 +43,14 @@ globalThis.ShinobiCombat = (() => {
     return entry?.until >= game.turn && (entry.from ?? -1) <= game.turn ? entry.value : undefined;
   };
 
+  // Which skill put an effect or mark on a character, for the status icons beside each portrait.
+  // Display only: nothing in the rules reads it.
+  function statusOrigin(game, harmful) {
+    const context = game.context;
+    if (!context?.source || !Number.isInteger(context.index)) return undefined;
+    return { side: context.source.side, slot: context.source.slot, index: context.index, name: context.name, harmful: Boolean(harmful) };
+  }
+
   function apply(game, unit, key, rounds, value = true, harmful = false) {
     if (game.context?.noEffects) return;
     if (game.context?.convert && unit.side !== game.context.source.side) return;
@@ -51,6 +59,8 @@ globalThis.ShinobiCombat = (() => {
         ((harmful || enemyEffect) && effect(game, unit, 'perfectSusanoo'))) return;
     if (key === 'invulnerable' && (unit.whiteClones !== null || effect(game, unit, 'noInvulnerability'))) return;
     unit.effects[key] = { until: game.turn + rounds * 2 - 1, value };
+    const origin = statusOrigin(game, harmful);
+    if (origin) unit.effects[key].origin = origin;
     if (key === 'invulnerable' && !game.sharingGuard) {
       const partner = effect(game, unit, 'sixPathsPartner');
       if (partner?.hp) {
@@ -76,6 +86,8 @@ globalThis.ShinobiCombat = (() => {
     const entries = unit.marks.get(source) ?? {};
     entries[name] = rounds === Infinity ? Infinity : game.turn + rounds * 2 - 1;
     unit.marks.set(source, entries);
+    const origin = statusOrigin(game, source.side !== unit.side);
+    if (origin) (unit.statusMarks ??= new Map()).set(`${source.side}:${source.slot}:${name}`, { origin, source, name });
   }
 
   const marked = (game, unit, source, name) => (unit.marks.get(source)?.[name] ?? -1) >= game.turn;
@@ -932,5 +944,25 @@ globalThis.ShinobiCombat = (() => {
     return resolution.tickCooldown(Math.ceil((unit.cooldown[index] - game.turn) / 2), 0);
   }
 
-  return { create, active, cast, end, turnEnd, options, skillName, skillFor, skillCosts, cooldownRemaining, ready, chakraTypes, effect };
+  // The skills currently affecting a character, newest last: one entry per skill, with the turn its
+  // longest effect ends on (Infinity for permanent ones).
+  function statuses(game, unit) {
+    const found = new Map();
+    function add(origin, until) {
+      const key = `${origin.side}:${origin.slot}:${origin.index}`;
+      const entry = found.get(key);
+      if (!entry) found.set(key, { ...origin, until });
+      else entry.until = Math.max(entry.until, until);
+    }
+    for (const entry of Object.values(unit.effects)) {
+      if (entry?.origin && entry.until >= game.turn && (entry.from ?? -1) <= game.turn + 1) add(entry.origin, entry.until);
+    }
+    for (const { origin, source, name } of unit.statusMarks?.values() ?? []) {
+      const until = unit.marks.get(source)?.[name] ?? -1;
+      if (until >= game.turn) add(origin, until);
+    }
+    return [...found.values()];
+  }
+
+  return { create, active, cast, end, turnEnd, options, skillName, skillFor, skillCosts, cooldownRemaining, ready, chakraTypes, effect, statuses };
 })();

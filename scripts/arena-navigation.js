@@ -14,6 +14,8 @@
   var declaredArena = document.body && document.body.dataset
     ? String(document.body.dataset.pageArena || "").toLowerCase()
     : "";
+  // Shinobi Arena pages (and shared pages opened from it, like /shinobi-clanpanel) keep their own links.
+  if (declaredArena === "shinobi") return;
 
   function storedArena() {
     try {
