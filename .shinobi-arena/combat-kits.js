@@ -177,6 +177,23 @@ globalThis.buildShinobiKits = ({
     { catalogIndex: 4, overrideCooldown: true });
   // Rock Lee: each active High Speed Taijutsu adds 10 damage to Front Lotus and Drop Kick.
   const highSpeedStacks = (g, u) => u.modifiers.filter(entry => entry.lotus && entry.until >= g.turn).length;
+  // 5th Gate Rock Lee: Final Lotus replaces Bandage Wrap Catch for one turn; it keeps Bandage's
+  // 2-turn cooldown on that slot after use.
+  const gateFinalLotus = enemy((g, u, t) => {
+    hit(g, u, t, 80);
+    u.cooldown[2] = g.turn + 6;
+  }, { catalogIndex: 4, overrideCooldown: true, validTarget: (g, u, t) => marked(g, t, u, 'bandageCatch') });
+  // Passive: Muscle Destruction. 5% of current HP per skill, +5% for each consecutive turn Lee uses a skill;
+  // never below 1 HP.
+  const muscleDestruction = (g, u) => {
+    const consecutive = u.history.some(entry => entry.turn === g.turn - 2);
+    u.muscleStacks = consecutive ? (u.muscleStacks ?? 0) + 1 : 1;
+    const damage = Math.round(u.hp * 0.05 * u.muscleStacks);
+    if (damage <= 0 || u.hp <= 1) return;
+    const before = u.hp;
+    u.hp = Math.max(1, u.hp - damage);
+    g.log.push(`${u.fighter.name} took ${before - u.hp} affliction damage from Muscle Destruction.`);
+  };
   const zakuCut = (g, u, t) => {
     hit(g, u, t, 25);
     when(g, u, 'extremeCutter', 1, 1);
@@ -655,7 +672,7 @@ globalThis.buildShinobiKits = ({
     { catalogIndex: 4, overrideCooldown: true, allow: (_g, u) => !u.susanooMangekyo });
   const dustImplode = enemy((g, u, t) => {
     stripGuards(t);
-    for (const key of ['invulnerable', 'absoluteGuard', 'classGuard', 'nonMentalGuard', 'immunity', 'reflectTo']) delete t.effects[key];
+    for (const key of ['invulnerable', 'absoluteGuard', 'classGuard', 'nonMentalGuard', 'nonAfflictionGuard', 'immunity', 'reflectTo']) delete t.effects[key];
     t.traps = t.traps.filter(entry => entry.owner.side !== t.side);
     hit(g, u, t, 40, 'ignoresGuard');
   }, { catalogIndex: 4, overrideCooldown: true, validTarget: (g, u, t) => marked(g, t, u, 'dust') });
@@ -1666,7 +1683,7 @@ globalThis.buildShinobiKits = ({
         when(g, u, 'lifeTransfer', 4, 4);
       }, { replace: (g, u) => effect(g, u, 'lifeTransfer') ? lifeTransfer : null }),
       enemy((g, _u, t) => {
-        for (const key of ['invulnerable', 'hardGuard', 'absoluteGuard', 'classGuard', 'immunity',
+        for (const key of ['invulnerable', 'hardGuard', 'absoluteGuard', 'classGuard', 'nonAfflictionGuard', 'immunity',
           'clones', 'inner', 'visionGuard', 'jacket', 'reflectTo']) delete t.effects[key];
         t.shields = 0;
         t.modifiers = [];
@@ -5407,6 +5424,31 @@ globalThis.buildShinobiKits = ({
       }, { allow: (_g, u) => !(u.ibuse?.health > 0) }),
       block,
     ],
+    '5th-gate-rock-lee': Object.assign([
+      enemy((g, u, t) => {
+        const canAffect = available(g, u, t);
+        hit(g, u, t, 30);
+        if (canAffect) apply(g, t, 'exposed', 1, true, true);
+        mark(g, t, u, 'skywardKick', 2);
+      }, { cost: (g, u, costs) => effect(g, u, 'gateAgilityDiscount') ? minusRandom(costs) : costs }),
+      enemy((g, u, t) => {
+        const kicked = marked(g, t, u, 'skywardKick');
+        if (kicked && available(g, u, t)) apply(g, t, 'exposed', 1, true, true);
+        hit(g, u, t, kicked ? 25 : 20);
+        apply(g, u, 'nonAfflictionGuard', 1);
+        if (kicked) u.cooldown[1] = g.turn;
+      }),
+      enemy((g, u, t) => {
+        apply(g, u, 'nonAfflictionGuard', 1);
+        if (available(g, u, t)) stun(g, t, 'non-mental', 1);
+        mark(g, t, u, 'bandageCatch', 2);
+        when(g, u, 'gateFinalLotus', 1, 1);
+      }, { allow: (g, u) => last(g, u, 1), replace: (g, u) => window(g, u, 'gateFinalLotus') ? gateFinalLotus : null }),
+      self((g, u) => {
+        apply(g, u, 'allianceLightningDodge', 1, 1);
+        when(g, u, 'gateAgilityDiscount', 1, 1);
+      }),
+    ], { afterCast: muscleDestruction }),
   };
   return Object.fromEntries(Object.entries(kits).map(([slug, moves]) => ['/chars/' + slug, moves]));
 };

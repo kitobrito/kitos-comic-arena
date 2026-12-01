@@ -25,7 +25,7 @@ const categoryRanks = {
 const { durationMs } = require('./scripts/battle-clock');
 
 module.exports = function shinobiRouter(directory, requireSession, getUsers, bots = null, turnDurationMs = durationMs, getMatches = () => null, requirePageSession = requireSession) {
-    for (const module of ['roster-data.js', 'skill-range.js', 'mission-data.js', 'madara-content.js', 'guy-content.js', 'darui-content.js', 'kage-content.js', 'torune-content.js',
+    for (const module of ['roster-data.js', 'skill-range.js', 'mission-data.js', 'madara-content.js', 'guy-content.js', 'darui-content.js', 'kage-content.js', 'torune-content.js', 'gate-lee-content.js',
         'combat-kits.js', 'combat.js', 'match-protocol.js']) {
         require(path.join(directory, module));
     }
@@ -330,7 +330,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
                 id: mission.id, slug: mission.id.replace(/^\/mission\//, ''), name: mission.name, category: mission.category,
                 rank: missionRanks[mission.id] ?? null, requirements: mission.requirements ?? [],
                 objectives: mission.displayObjectives ?? mission.objectives, rewards: mission.rewards ?? [],
-                image: mission.borderReward ? `/shinobi/${mission.borderReward}` : globalThis.shinobiMissionArt?.[mission.id] ? `/shinobi/${globalThis.shinobiMissionArt[mission.id]}` : null,
+                image: mission.borderReward ? `/shinobi/${mission.borderReward}` : globalThis.shinobiMissionArt?.[mission.id] ? `/shinobi/${globalThis.shinobiMissionArt[mission.id]}` : assetUrl(mission.image),
                 border: Boolean(mission.borderReward),
                 unlocks: mission.unlocks.map(id => byId.get(id)).filter(Boolean)
                     .map(fighter => ({ id: fighter.id, slug: fighter.id.replace(/^\/chars\//, ''), name: fighter.name, portrait: portraitOf(fighter) })),
@@ -638,7 +638,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
 
     const files = ['roles.js', 'style.css', 'dashboard.css', 'selection-stage.css', 'scroll-select.css', 'scroll-battle.css', 'scroll-stage.js', 'app.js', 'match.js',
         'roster-data.js', 'skill-range.js', 'mission-data.js', 'mission-art.js', 'missions.js', 'combat-kits.js', 'combat.js', 'match-protocol.js',
-        'matchmaking.js', 'profile.js', 'madara-content.js', 'guy-content.js', 'darui-content.js', 'kage-content.js', 'torune-content.js'];
+        'matchmaking.js', 'profile.js', 'madara-content.js', 'guy-content.js', 'darui-content.js', 'kage-content.js', 'torune-content.js', 'gate-lee-content.js'];
     router.get(['/', '/home.html'], (_req, res) => res.redirect(301, '/shinobi'));
     router.get('/news.html', (_req, res) => res.redirect(301, '/shinobi-events'));
     for (const file of ['home.css']) {
