@@ -336,8 +336,15 @@
     article.appendChild(el('h2', 'shinobi-news-title', post.title));
     article.appendChild(el('p', 'byline', '» ' + formatDate(post.createdAt) + ' BY ' + String(post.author || 'Kito').toUpperCase()));
     var blocks = post.blocks && post.blocks.length ? post.blocks : (post.paragraphs || []).map(function (text) { return { type: 'paragraph', text: text }; });
-    blocks.forEach(function (block) {
-      if (block.type === 'link' && /^\/(?!\/)/.test(block.href || '')) {
+    blocks.forEach(function (block, index) {
+      var afterDivider = index > 0 && blocks[index - 1].type === 'divider';
+      if (block.type === 'divider') article.appendChild(el('hr', 'news-post-gap'));
+      else if (block.type === 'image' && /^\/assets\//.test(block.src || '')) {
+        var figure = img(block.src, block.alt || '', 'shinobi-news-image'); article.appendChild(figure);
+      } else if (block.type === 'paragraph' && afterDivider && block.text && block.text.length <= 40) {
+        // A short line right after a divider is the section title (e.g. "December 1 update").
+        article.appendChild(el('h3', 'shinobi-news-section', block.text));
+      } else if (block.type === 'link' && /^\/(?!\/)/.test(block.href || '')) {
         var p = el('p'); p.appendChild(link(block.href.replace(/^\/shinobi\/$/, '/shinobi-arena').replace(/^\/shinobi\/news\.html$/, '/shinobi-events'), block.text || block.href, 'news-link'));
         article.appendChild(p);
       } else if (block.type === 'heading') article.appendChild(el('h3', '', block.text));

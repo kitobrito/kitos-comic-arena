@@ -158,3 +158,8 @@ html#reference-home.tp-on body.home-arena-shinobi .reference-intro-note strong {
 html#reference-home.tp-on body[data-page-arena="shinobi"] *, html#reference-home.tp-on body[data-page-arena="shinobi"] *::before, html#reference-home.tp-on body[data-page-arena="shinobi"] *::after { box-sizing: border-box; }
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-shinobi .main h2.shinobi-news-title { color: var(--shinobi-red) !important; font: 20px/1.15 'Bangers', Impact, sans-serif !important; }
 .reference-inner-content .shinobi-role-select { width: auto; margin: 0 0 0 auto; }
+
+/* News posts: pictures, section dividers and section titles. */
+.shinobi-news-post .shinobi-news-image { display: block; max-width: 100%; height: auto; margin: 8px 0 12px; border: 1px solid #e3d9c8; }
+.shinobi-news-post hr.news-post-gap { border: 0; border-top: 2px dashed #c9c0b4; margin: 14px 0; }
+.shinobi-news-post h3.shinobi-news-section { margin: 4px 0 8px; color: #c21f1f; font: 700 18px/1.2 'Bangers', 'Trebuchet MS', sans-serif; letter-spacing: 0.5px; text-transform: uppercase; }
