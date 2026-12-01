@@ -12,13 +12,12 @@ const profile = document.querySelector('#profile');
 let selected = roster[0];
 let team = loadTeam();
 let skillIndex = 0;
-let showSkills = false;
 let matching = [];
+let focusedFighter = null;
 let rosterPage = 0;
 const rosterPageSize = 21;
 const previousRosterPage = document.querySelector('#previous-roster-page');
 const nextRosterPage = document.querySelector('#next-roster-page');
-const skillToggle = document.querySelector('#browse-skills');
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -307,34 +306,30 @@ const cards = roster.map(fighter => {
     if (rosterDrag) event.preventDefault();
   });
   if (!photo) card.append(element('span', fighter.name.split(' ').map(word => word[0]).join('').slice(0, 3)));
+  card.dataset.initial = fighter.name.replace(/^[^A-Za-z]+/, '').charAt(0).toUpperCase();
   function showFighterSkills() {
     selected = fighter;
-    skillIndex = 0;
+    focusedFighter = fighter;
+    skillIndex = -1;
     updateSelection();
     renderProfile();
     openSkillScroll(fighter, { selection: true });
   }
+  // As on Comic and Pokémon Arena: one click shows the character's scroll, a double click
+  // (or a quick second tap) adds them to your team.
+  let lastTap = 0;
   card.addEventListener('click', event => {
     if (suppressRosterClick === card && event.detail) {
       suppressRosterClick = null;
       return;
     }
-    const previous = pendingRosterClick;
-    clearTimeout(previous?.timer);
-    pendingRosterClick = null;
-    if (event.detail && previous?.card === card && addToTeam(fighter)) return;
-    if (!event.detail || !canAddToTeam(fighter)) {
-      showFighterSkills();
-      return;
-    }
-    pendingRosterClick = { card, timer: setTimeout(() => {
-      pendingRosterClick = null;
-      showFighterSkills();
-    }, 350) };
+    const now = Date.now();
+    const second = event.detail >= 2 || (event.detail && now - lastTap < 380);
+    lastTap = event.detail ? now : 0;
+    if (second && addToTeam(fighter)) return;
+    if (!second || selected !== fighter) showFighterSkills();
   });
-  card.addEventListener('dblclick', () => {
-    if (addToTeam(fighter)) document.querySelector('#skill-scroll.selection-skill-scroll[open]')?.close();
-  });
+  card.addEventListener('dblclick', () => addToTeam(fighter));
   const terms = [fighter.name, ...fighter.skills.flatMap(skill => [skill.name, skill.classes])]
     .join(' ').toLowerCase();
   return { card, fighter, terms };
@@ -344,7 +339,7 @@ function updateSelection() {
   for (const { fighter, card } of cards) {
     const draggable = canDragToTeam(fighter);
     card.toggleAttribute('data-roster-draggable', draggable);
-    card.setAttribute('aria-pressed', String(fighter === selected));
+    card.setAttribute('aria-pressed', String(fighter === focusedFighter));
     card.classList.toggle('mission-locked', !ShinobiMissions.unlocked(fighter.id));
   }
 }
@@ -391,8 +386,19 @@ function updateTeam(next) {
   renderRoster();
 }
 
+function readyLine() {
+  const line = document.querySelector('#team-count');
+  const fighter = focusedFighter;
+  let text;
+  if (team.length === teamLimit) text = 'YOU ARE READY TO START A GAME';
+  else if (fighter && !ShinobiMissions.unlocked(fighter.id)) text = `COMPLETE A MISSION OR VISIT THE STORE TO UNLOCK ${fighter.name}.`;
+  else if (fighter && canAddToTeam(fighter)) text = `DOUBLE-CLICK ${fighter.name} TO ADD THEM TO YOUR TEAM.`;
+  else text = `CHOOSE 3 SHINOBI ARENA CHARACTERS TO ENABLE MATCH START. (${team.length}/${teamLimit})`;
+  line.textContent = text.toUpperCase();
+  line.classList.toggle('long', text.length > 32);
+}
+
 function renderTeam() {
-  document.querySelector('#team-count').textContent = `${team.length} of ${teamLimit} slots filled`;
   teamList.replaceChildren(...Array.from({ length: teamLimit }, (_, slot) => {
     const id = team[slot];
     const row = element('li', '', 'squad-slot');
@@ -410,50 +416,35 @@ function renderTeam() {
     else remove.textContent = fighter.name[0];
     const removeFighter = () => {
       updateTeam(team.filter(member => member !== id));
-      document.querySelector('#add-fighter').focus();
+      (fighters.querySelector('.fighter:not(.roster-squad-placeholder)') ?? document.querySelector('#tray-filter')).focus();
     };
+    let lastTap = 0;
     remove.addEventListener('dblclick', removeFighter);
     remove.addEventListener('click', event => {
+      const now = Date.now();
       if (event.detail === 0) removeFighter();
+      else if (event.detail === 1 && now - lastTap < 380) removeFighter();
+      else if (event.detail === 1) {
+        selected = fighter;
+        focusedFighter = fighter;
+        skillIndex = -1;
+        updateSelection();
+        renderProfile();
+        openSkillScroll(fighter, { selection: true });
+      }
+      lastTap = event.detail === 1 ? now : 0;
     });
     row.append(remove);
     return row;
   }));
-  document.querySelector('#start-match').disabled =
-    team.length !== teamLimit || !team.every(id => ShinobiCombat.ready.has(id));
-  for (const button of document.querySelectorAll('[data-match-mode]')) {
-    button.disabled = document.querySelector('#start-match').disabled;
-  }
+  const startDisabled = team.length !== teamLimit || !team.every(id => ShinobiCombat.ready.has(id));
+  document.querySelector('#start-match').disabled = startDisabled;
+  for (const button of document.querySelectorAll('[data-match-mode]')) button.disabled = startDisabled;
   const tracked = ShinobiMissions.trackedMissions();
   const single = tracked.length === 1 && ShinobiMissions.missions.find(mission => mission.id === tracked[0]);
-  document.querySelector('#match-status').textContent = single ? single.displayObjectives[0]
-    : tracked.length ? `${tracked.length} tracked missions` : 'Two players · Same screen';
-}
-
-function previewArrow(direction) {
-  const arrow = element('button', direction < 0 ? '‹' : '›', 'preview-arrow');
-  arrow.type = 'button';
-  arrow.setAttribute('aria-label', direction < 0 ? 'Previous fighter' : 'Next fighter');
-  arrow.disabled = matching.length === 0 || (matching.length === 1 && matching[0].fighter === selected);
-  arrow.addEventListener('click', () => {
-    const position = matching.findIndex(entry => entry.fighter === selected);
-    const next = position < 0 ? (direction < 0 ? matching.length - 1 : 0)
-      : (position + direction + matching.length) % matching.length;
-    selected = matching[next].fighter;
-    skillIndex = 0;
-    updateSelection();
-    rosterPage = Math.floor(next / rosterPageSize);
-    renderRoster();
-    profile.querySelector(direction < 0 ? '.preview-arrow:first-child' : '.preview-arrow:last-child').focus();
-  });
-  return arrow;
-}
-
-function toggleSkills() {
-  showSkills = !showSkills;
-  skillToggle.setAttribute('aria-pressed', String(showSkills));
-  document.querySelector('#tray-skills').setAttribute('aria-pressed', String(showSkills));
-  renderProfile();
+  document.querySelector('#match-status').textContent = single ? `Tracking: ${single.displayObjectives[0]}`
+    : tracked.length ? `${tracked.length} tracked missions` : '';
+  readyLine();
 }
 
 const resetRank = document.querySelector('#reset-rank');
@@ -554,29 +545,21 @@ async function purchaseCharacter(fighter) {
   }
 }
 
-function renderProfile() {
-  const fighter = selected;
-  const locked = !ShinobiMissions.unlocked(fighter.id);
+function playerLines() {
   const account = ShinobiProfile.account;
-  const offer = account?.offers?.[fighter.id];
-  const points = document.querySelector('#character-points');
-  if (account?.points !== undefined) {
-    points.hidden = false;
-    points.textContent = `${account.points.toLocaleString()} points · ${account.rank} · ${account.ranked.wins} W / ${account.ranked.losses} L`;
-  }
-  const purchase = [];
-  if (locked && offer) {
-    const buy = element('button', `Buy for ${account.characterCost} points`);
-    buy.type = 'button';
-    buy.id = 'buy-fighter';
-    const eligible = account.ranked.wins >= offer.wins;
-    buy.disabled = resetRank.disabled || !eligible || account.points < account.characterCost;
-    buy.addEventListener('click', () => purchaseCharacter(fighter));
-    purchase.push(element('p', `Required rank: ${offer.rank}${eligible ? '' : ` (${offer.wins} ranked wins)`}`, 'metadata'), buy);
-  }
-  const alreadyAdded = team.includes(fighter.id);
-  const feature = element('div', '', 'profile-feature');
-  const heading = element('div', '', 'profile-heading');
+  if (!account) return ['Local player', defaultRank, 'CLAN: CLANLESS', 'POINTS: 0', 'LADDERRANK: --', 'RATIO: 0 - 0'];
+  const ranked = account.ranked ?? { wins: 0, losses: 0 };
+  return [
+    account.username,
+    account.rank ?? defaultRank,
+    `CLAN: ${account.clan || 'CLANLESS'}`,
+    `POINTS: ${(account.points ?? 0).toLocaleString()}`,
+    `LADDERRANK: ${account.ladderRank ? `#${account.ladderRank}` : '--'}`,
+    `RATIO: ${ranked.wins} - ${ranked.losses}`,
+  ];
+}
+
+function renderProfile() {
   const avatarFrame = element('div', '', 'feature-art');
   avatarFrame.append(playerAvatar);
   const border = ShinobiMissions.equippedBorder();
@@ -587,76 +570,15 @@ function renderProfile() {
     overlay.alt = '';
     avatarFrame.append(overlay);
   }
-  heading.append(element('h2', fighter.name));
-  const add = element('button', locked ? 'View unlock mission' : alreadyAdded ? 'In your squad' : 'Add to squad');
-  add.id = 'add-fighter';
-  add.type = 'button';
-  add.disabled = !locked && (alreadyAdded || team.length === teamLimit);
-  add.addEventListener('click', () => {
-    if (locked) {
-      openMissions(ShinobiMissions.required(fighter.id)[0].name);
-      return;
-    }
-    if (addToTeam(fighter)) teamList.children[team.length - 1].querySelector('button').focus();
+  const info = element('div', '', 'ss-info');
+  playerLines().forEach((text, index) => {
+    const line = element('div', text, `ss-line${index === 0 ? ' ss-name' : ''}${text.length > 19 ? ' tight' : ''}`);
+    if (index === 3) line.id = 'character-points';
+    info.append(line);
   });
-  const list = element('div', '', 'skills');
-  const skillButtons = element('div', '', 'profile-skill-buttons');
-  fighter.skills.forEach((skill, index) => {
-    const inspect = element('button');
-    inspect.type = 'button';
-    inspect.title = skill.name;
-    inspect.setAttribute('aria-label', skill.name);
-    inspect.setAttribute('aria-pressed', String(index === skillIndex));
-    const skillArt = image(skill.images.find(ref => ref.kind !== 'page-energy'), 'portrait skill-art');
-    if (skillArt) inspect.append(skillArt);
-    else inspect.textContent = skill.name;
-    inspect.addEventListener('click', () => {
-      skillIndex = index;
-      renderProfile();
-      profile.querySelectorAll('.profile-skill-buttons button')[index].focus();
-    });
-    skillButtons.append(inspect);
-  });
-  const skill = fighter.skills[skillIndex];
-  if (skill) {
-    const item = element('div', '', 'skill-description');
-    item.append(element('h3', skill.name), element('p', skill.description));
-    item.append(element('p', `Cooldown: ${skill.cooldown || 'Unlisted'} · Classes: ${skill.classes || 'Unlisted'}`, 'metadata'));
-    const icons = skill.images.filter(ref => ref.kind === 'page-energy');
-    const cost = element('p', `Chakra required: ${skill.chakra || (icons.length ? '' : 'Unlisted')}`, 'metadata');
-    for (const icon of icons) {
-      const node = image(icon, 'energy', icon.title || icon.alt || 'Chakra cost icon');
-      if (node) cost.append(node);
-    }
-    item.append(cost);
-    list.append(item);
-  }
-  const status = locked ? 'Mission locked' : ShinobiCombat.ready.has(fighter.id) ? 'Battle-ready' : 'Profile only';
-  const summary = element('div', '', 'fighter-summary');
-  const info = element('button', 'i', 'preview-info');
-  info.type = 'button';
-  info.setAttribute('aria-label', showSkills ? 'Show fighter overview' : 'Show fighter skills');
-  info.addEventListener('click', () => {
-    toggleSkills();
-    profile.querySelector('.preview-info').focus();
-  });
-  const arrows = element('div', '', 'preview-navigation');
-  arrows.append(previewArrow(-1), previewArrow(1));
-  if (showSkills) {
-    const skillView = element('div', '', 'preview-skills');
-    skillView.append(heading, skillButtons, list, add, ...purchase);
-    profile.replaceChildren(info, skillView, arrows);
-  } else {
-    summary.append(heading, element('p', ShinobiProfile.account?.username ?? 'Local player', 'metadata'),
-      element('p', account?.rank ?? defaultRank, 'metadata rank-label'), element('p', status, 'metadata'),
-      element('p', fighter.bio, 'fighter-bio'),
-      element('p', `Unlock: ${fighter.unlock || 'Unlisted'}`, 'metadata'), add, ...purchase);
-    const ranked = ShinobiProfile.account?.ranked;
-    if (ranked) summary.insertBefore(element('p', `Ranked: ${ranked.wins} W · ${ranked.losses} L`, 'metadata'), add);
-    feature.append(avatarFrame, summary);
-    profile.replaceChildren(info, feature, arrows);
-  }
+  profile.replaceChildren(avatarFrame, info);
   refreshScrollTeamAction();
+  readyLine();
 }
 
 function resetRosterPage() {
@@ -680,8 +602,13 @@ function showFilters(open) {
   if (open) search.focus();
 }
 document.querySelector('#browse-roster').addEventListener('click', () => showFilters(true));
-trayFilter.addEventListener('click', () => showFilters(trayFilter.getAttribute('aria-expanded') !== 'true'));
-document.querySelector('#tray-skills').addEventListener('click', toggleSkills);
+trayFilter.addEventListener('click', () => {
+  showFilters(trayFilter.getAttribute('aria-expanded') !== 'true');
+});
+document.addEventListener('click', event => {
+  if (trayFilter.getAttribute('aria-expanded') !== 'true' || event.target.closest('.roster-tools, #tray-filter, #browse-roster')) return;
+  showFilters(false);
+});
 const missionDialog = document.querySelector('#mission-dialog');
 const missionSearch = document.querySelector('#mission-search');
 const missionPurchaseStatus = document.querySelector('#mission-purchase-status');
@@ -805,18 +732,47 @@ function openMissions(query = '') {
   missionSearch.focus();
 }
 
+// The actions on the character scroll: add the character to your team, open their unlock mission,
+// or buy them. Comic and Pokémon Arena add with a double click; these buttons do the same by touch.
+const scrollActions = document.querySelector('#scroll-actions');
+const addFighterButton = element('button', 'Add to squad');
+addFighterButton.type = 'button';
+addFighterButton.id = 'add-fighter';
+addFighterButton.addEventListener('click', () => {
+  const fighter = selected;
+  if (!ShinobiMissions.unlocked(fighter.id)) {
+    openMissions(ShinobiMissions.required(fighter.id)[0]?.name ?? fighter.name);
+    return;
+  }
+  if (addToTeam(fighter)) teamList.children[team.length - 1]?.querySelector('button')?.focus();
+});
+const buyFighterButton = element('button');
+buyFighterButton.type = 'button';
+buyFighterButton.id = 'buy-fighter';
+buyFighterButton.hidden = true;
+buyFighterButton.addEventListener('click', () => purchaseCharacter(selected));
+scrollActions.append(addFighterButton, buyFighterButton);
+
 function refreshScrollTeamAction() {
-  const scroll = document.querySelector('#skill-scroll');
-  const action = scroll.querySelector('#scroll-actions button');
-  if (!action || !scroll.classList.contains('selection-skill-scroll')) return;
-  const source = profile.querySelector('#add-fighter');
-  action.textContent = source.textContent;
-  action.disabled = source.disabled;
-  const buy = scroll.querySelector('#scroll-buy-fighter');
-  const purchase = profile.querySelector('#buy-fighter');
-  buy.hidden = !purchase;
-  buy.disabled = !purchase || purchase.disabled;
-  buy.textContent = purchase?.textContent ?? '';
+  const fighter = selected;
+  const locked = !ShinobiMissions.unlocked(fighter.id);
+  const alreadyAdded = team.includes(fighter.id);
+  addFighterButton.textContent = locked ? 'View unlock mission' : alreadyAdded ? 'In your squad' : 'Add to squad';
+  addFighterButton.disabled = !locked && (alreadyAdded || team.length === teamLimit);
+  const account = ShinobiProfile.account;
+  const offer = account?.offers?.[fighter.id];
+  buyFighterButton.hidden = !(locked && offer);
+  if (!buyFighterButton.hidden) {
+    const eligible = account.ranked.wins >= offer.wins;
+    buyFighterButton.textContent = `Buy for ${account.characterCost} points`;
+    buyFighterButton.title = eligible ? '' : `Required rank: ${offer.rank} (${offer.wins} ranked wins)`;
+    buyFighterButton.disabled = purchasePending || resetRank.disabled || !eligible || account.points < account.characterCost;
+  }
+  const role = document.querySelector('#scroll-role');
+  if (role && document.querySelector('#skill-scroll').classList.contains('selection-skill-scroll')) {
+    role.textContent = locked ? (offer ? `Locked · Required rank: ${offer.rank}` : `Locked · ${fighter.unlock || 'Mission reward'}`)
+      : ShinobiCombat.ready.has(fighter.id) ? 'Role: Battle-ready' : 'Role: Profile only';
+  }
 }
 
 function openSkillScroll(fighter, { selection = false, activeSkills = fighter.skills, portraitKind } = {}) {
@@ -826,11 +782,18 @@ function openSkillScroll(fighter, { selection = false, activeSkills = fighter.sk
   if (scroll.parentElement !== parent) parent.append(scroll);
   scroll.classList.toggle('selection-skill-scroll', selection);
   document.querySelector('#skill-scroll-title').textContent = fighter.name;
+  document.querySelector('#scroll-role').textContent = '';
   const face = portrait(fighter, portraitKind);
-  document.querySelector('#scroll-portrait').replaceChildren(...(face ? [face] : []));
+  const portraitBox = document.querySelector('#scroll-portrait');
+  portraitBox.replaceChildren(...(face ? [face] : []));
+  portraitBox.title = selection ? `About ${fighter.name}` : '';
   const iconsRow = document.querySelector('#scroll-skills');
   const details = document.querySelector('#scroll-skill-details');
 
+  function showBio() {
+    for (const icon of iconsRow.children) icon.setAttribute('aria-pressed', 'false');
+    details.replaceChildren(element('p', fighter.bio || 'No biography listed.', 'scroll-bio'));
+  }
   function showSkill(index) {
     const skill = activeSkills[index];
     for (const [position, icon] of Array.from(iconsRow.children).entries()) {
@@ -850,6 +813,7 @@ function openSkillScroll(fighter, { selection = false, activeSkills = fighter.sk
       element('p', `Cooldown: ${skill.cooldown || 'Unlisted'}`));
     details.replaceChildren(heading, element('p', skill.description, 'scroll-description'), stats);
   }
+  portraitBox.onclick = selection ? showBio : null;
   iconsRow.replaceChildren(...activeSkills.map((skill, index) => {
     const button = element('button', '', 'scroll-skill-icon');
     button.type = 'button';
@@ -862,24 +826,12 @@ function openSkillScroll(fighter, { selection = false, activeSkills = fighter.sk
     return button;
   }));
   iconsRow.scrollLeft = 0;
-  if (activeSkills.length) showSkill(0);
+  // Like Comic and Pokémon Arena, the scroll opens on the character's story; a skill icon shows that skill.
+  if (selection) showBio();
+  else if (activeSkills.length) showSkill(0);
   else details.replaceChildren(element('p', 'No skills listed.'));
-  const actions = document.querySelector('#scroll-actions');
-  actions.replaceChildren();
-  if (selection) {
-    const action = element('button');
-    action.type = 'button';
-    action.addEventListener('click', () => {
-      scroll.close();
-      profile.querySelector('#add-fighter').click();
-    });
-    const buy = element('button');
-    buy.type = 'button';
-    buy.id = 'scroll-buy-fighter';
-    buy.addEventListener('click', () => profile.querySelector('#buy-fighter')?.click());
-    actions.append(action, buy);
-    refreshScrollTeamAction();
-  }
+  scrollActions.hidden = !selection;
+  if (selection) refreshScrollTeamAction();
   if (!scroll.open) {
     if (selection) {
       const previouslyFocused = document.activeElement;
@@ -890,15 +842,65 @@ function openSkillScroll(fighter, { selection = false, activeSkills = fighter.sk
     } else scroll.showModal();
   }
 }
+document.querySelector('#skill-scroll').addEventListener('close', () => {
+  focusedFighter = null;
+  updateSelection();
+  readyLine();
+});
 
 missionSearch.addEventListener('input', renderMissions);
 document.querySelector('#browse-missions').addEventListener('click', () => openMissions());
 document.querySelector('#tray-missions').addEventListener('click', () => openMissions());
-skillToggle.addEventListener('click', toggleSkills);
-document.querySelector('#browse-matches').addEventListener('click', () => {
-  const start = document.querySelector('#start-match');
-  (start.disabled ? fighters.querySelector('button') : document.querySelector('[data-match-mode="quick"]'))?.focus();
+// STYLES: the avatar borders you can earn and equip.
+document.querySelector('#tray-styles').addEventListener('click', () => {
+  openMissions();
+  const borders = document.querySelector('#border-missions');
+  if (!borders.hidden) {
+    borders.open = true;
+    borders.scrollIntoView({ block: 'start' });
+  }
 });
+
+// The menu (top left), as on Comic and Pokémon Arena.
+const arenaMenu = document.querySelector('#arena-menu');
+const arenaMenuButton = document.querySelector('#arena-menu-button');
+function setArenaMenu(open) {
+  arenaMenu.hidden = !open;
+  arenaMenuButton.setAttribute('aria-expanded', String(open));
+}
+arenaMenuButton.addEventListener('click', () => {
+  setArenaMenu(arenaMenu.hidden);
+});
+document.addEventListener('click', event => {
+  if (arenaMenu.hidden || event.target.closest('#arena-menu, #arena-menu-button')) return;
+  setArenaMenu(false);
+});
+arenaMenu.addEventListener('click', event => {
+  if (event.target.closest('button:not(#reset-rank)')) setArenaMenu(false);
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !arenaMenu.hidden) {
+    setArenaMenu(false);
+    arenaMenuButton.focus();
+  }
+});
+document.querySelector('#fullscreen-toggle').addEventListener('click', () => {
+  if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => {});
+  else void document.documentElement.requestFullscreen?.().catch(() => {});
+});
+async function logout() {
+  try {
+    await ShinobiProfile.flush().catch(() => {});
+    await fetch('/api/logout', { method: 'POST', credentials: 'include' });
+  } catch {
+    // The login page clears the session either way.
+  } finally {
+    location.href = '/selection-login.html?arena=shinobi&view=play';
+  }
+}
+document.querySelector('#logout-button').addEventListener('click', logout);
+document.querySelector('#menu-logout').addEventListener('click', logout);
+
 updateSelection();
 renderRoster();
 renderTeam();

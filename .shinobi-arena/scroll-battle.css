@@ -1,0 +1,196 @@
+/*
+ * The Shinobi battle in the Naruto-Arena layout of Comic and Pokémon Arena. ../styles/ingame-scroll.css
+ * places every shared element on the 1000 x 728 stage (scaled by scroll-stage.js); this sheet adds the
+ * Shinobi theme and the pieces Shinobi builds itself (buttons instead of images, status icons, dialogs).
+ */
+@font-face { font-family: 'BS Condensed'; src: url('../assets/fonts/roboto-condensed-700.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+
+html.battle-scroll body.bs-shinobi {
+  --bs-ink: #17131f; --bs-paper: #fbf1d6; --bs-frame: #c2272d; --bs-frame-dark: #6e1216; --bs-accent: #ffd23f; --bs-text: #15110d; --bs-name: #d1141e;
+  max-width: none; min-height: 0; margin: 0; padding: 0; background: #0d0b12; color: var(--bs-text);
+}
+html.battle-scroll body.bs-shinobi #battle-connection-status { position: fixed; left: 50%; top: 8px; transform: translateX(-50%); z-index: 300; }
+
+/* ---- The stage. */
+html.battle-scroll body.bs-shinobi #battle { box-sizing: border-box; max-width: none; padding: 0; border: 0; border-radius: 0; box-shadow: none; overflow: hidden;
+  background: linear-gradient(180deg, #120a1acc, #2a10204d 45%, #12091599), url('art/shinobi-selection-bg.png') center 30% / cover no-repeat, #211726 !important; }
+html.battle-scroll body.bs-shinobi #battle .board { padding: 0; }
+html.battle-scroll body.bs-shinobi #sides { display: contents; }
+html.battle-scroll body.bs-shinobi #battle button { font-family: 'BS Condensed', 'Arial Narrow', sans-serif; color: var(--bs-text); }
+
+/* ---- Top bar. */
+html.battle-scroll body.bs-shinobi .battle-heading { display: block !important; border: 0; padding: 0 !important; }
+html.battle-scroll body.bs-shinobi .player-avatar-left, html.battle-scroll body.bs-shinobi .player-avatar-right { cursor: default; }
+html.battle-scroll body.bs-shinobi .player-avatar-right { cursor: pointer; }
+html.battle-scroll body.bs-shinobi .game-hud .player-name { color: var(--bs-name) !important; text-shadow: 0 0 4px #000, 0 1px 0 #000 !important; }
+html.battle-scroll body.bs-shinobi .game-hud .player-status, html.battle-scroll body.bs-shinobi .ready-text, html.battle-scroll body.bs-shinobi .exchange-label,
+html.battle-scroll body.bs-shinobi .chakra-item { color: #fff8ec !important; text-shadow: 0 0 4px #000, 0 1px 2px #000 !important; }
+html.battle-scroll body.bs-shinobi #end-turn.ready-text { padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; text-transform: uppercase; }
+html.battle-scroll body.bs-shinobi #end-turn.ready-text:not(:disabled):hover { color: var(--bs-accent) !important; }
+html.battle-scroll body.bs-shinobi #end-turn.ready-text:disabled { opacity: 0.85; cursor: default; }
+html.battle-scroll body.bs-shinobi #exchange-chakra.exchange-label { padding: 0 !important; border: 0 !important; background: none !important; text-transform: uppercase; }
+html.battle-scroll body.bs-shinobi #exchange-chakra.exchange-label:not(:disabled):hover { color: var(--bs-accent) !important; }
+html.battle-scroll body.bs-shinobi #exchange-chakra.exchange-label:disabled { opacity: 0.6; cursor: default; }
+html.battle-scroll body.bs-shinobi #turn-clock { display: block; gap: 0; }
+html.battle-scroll body.bs-shinobi #turn-clock[hidden] { display: none; }
+html.battle-scroll body.bs-shinobi #turn-clock-bar { display: block; width: 100%; height: 100%; margin: 0; border: 0; -webkit-appearance: none; appearance: none; background: #fff; accent-color: var(--bs-frame); }
+html.battle-scroll body.bs-shinobi #turn-clock-bar::-webkit-progress-bar { background: #fff; }
+html.battle-scroll body.bs-shinobi #turn-clock-bar::-webkit-progress-value { background: var(--bs-frame); }
+html.battle-scroll body.bs-shinobi #turn-clock-bar::-moz-progress-bar { background: var(--bs-frame); }
+html.battle-scroll body.bs-shinobi .chakra-count { color: inherit; text-shadow: inherit; }
+html.ss-shinobi .chakra-box { display: inline-block; box-sizing: border-box; width: 13px; height: 13px; border: 1px solid var(--bs-ink, #17131f); vertical-align: middle; }
+html.ss-shinobi .chakra-box.green { background: #2fbf3a; }
+html.ss-shinobi .chakra-box.red { background: #e0322b; }
+html.ss-shinobi .chakra-box.blue { background: #2a7de1; }
+html.ss-shinobi .chakra-box.white { background: #f4f4f4; }
+html.ss-shinobi .chakra-box.random { background: #1b1b1b; }
+
+/* ---- Characters: faces are buttons here (the comic layout uses images). */
+html.battle-scroll body.bs-shinobi .character-card .character-face { padding: 0 !important; margin: 0; overflow: hidden; background: #2a2433; border-radius: 0; cursor: pointer; z-index: 3; }
+html.battle-scroll body.bs-shinobi .character-card .character-face .portrait { display: block; width: 100%; height: 100%; object-fit: cover; border: 0; border-radius: 0; }
+html.battle-scroll body.bs-shinobi .character-card .rank-hat { left: -29px !important; top: -29px !important; width: 157px !important; height: 157px !important; transform: none; z-index: 4 !important; pointer-events: none; }
+html.battle-scroll body.bs-shinobi .character-card .health-bar-container { position: absolute; overflow: hidden; border-radius: 0; background: #fff; z-index: 5 !important; }
+html.battle-scroll body.bs-shinobi .character-card .health-bar { position: absolute; background: linear-gradient(180deg, #6ae878, #1fbf3b); border-radius: 0; transition: width 0.4s; }
+html.battle-scroll body.bs-shinobi .character-card .health-text { position: absolute; inset: 0; display: grid; place-items: center; color: #10220f !important; text-shadow: 0 0 2px #fff; pointer-events: none; }
+html.battle-scroll body.bs-shinobi .enemy-characters :is(.health-text, .status-icons, .defense-badge, .status-icon .portrait) { transform: scaleX(-1); }
+html.battle-scroll body.bs-shinobi .character-card.knocked-out .character-face { filter: grayscale(1) brightness(0.45); }
+html.battle-scroll body.bs-shinobi .character-card .defense-badge { position: absolute; left: 70px; top: 70px; z-index: 6; min-width: 24px; height: 24px; padding: 0 3px; box-sizing: border-box; display: grid; place-items: center;
+  border: 2px solid var(--bs-ink); border-radius: 50% 50% 45% 45%; background: #d9e2ee; color: var(--bs-ink); font: 700 12px/1 'BS Condensed', sans-serif; pointer-events: none; }
+/* Status icons beside each portrait: the skills affecting that character, and your queued skill. */
+html.battle-scroll body.bs-shinobi .character-card .status-icons { position: absolute; left: 101px; top: 0; z-index: 6; display: flex; flex-wrap: wrap; gap: 2px; width: 120px; pointer-events: auto; }
+html.battle-scroll body.bs-shinobi .enemy-characters .character-card .status-icons { flex-direction: row-reverse; }
+html.battle-scroll body.bs-shinobi .status-icon { width: 24px; height: 24px; padding: 0; margin: 0; box-sizing: border-box; overflow: hidden; border: 2px solid var(--bs-ink); border-radius: 0; background: #e2d6b4; cursor: help; }
+html.battle-scroll body.bs-shinobi .status-icon.harmful { border-color: #9b1218; }
+html.battle-scroll body.bs-shinobi .status-icon .portrait { display: block; width: 100%; height: 100%; object-fit: cover; }
+html.battle-scroll body.bs-shinobi .status-icon.queued-marker { border-color: var(--bs-accent); box-shadow: 0 0 6px var(--bs-accent); cursor: default; }
+/* Aiming a skill: the characters it can reach light up, the rest go dark. */
+html.battle-scroll body.bs-shinobi #sides.targeting .character-card.target-invalid .character-face { filter: brightness(0.35) grayscale(0.4); cursor: not-allowed; }
+html.battle-scroll body.bs-shinobi #sides.targeting .character-card.targetable .character-face { box-shadow: 0 0 0 3px var(--bs-accent), 0 0 14px var(--bs-accent); animation: bs-target 0.9s ease-in-out infinite alternate; }
+html.battle-scroll body.bs-shinobi #sides[data-area-hover="enemies"] .character-card.area-target[data-team="enemies"] .character-face,
+html.battle-scroll body.bs-shinobi #sides[data-area-hover="allies"] .character-card.area-target[data-team="allies"] .character-face { box-shadow: 0 0 0 4px #fff, 0 0 18px var(--bs-accent); }
+@keyframes bs-target { from { filter: brightness(1); } to { filter: brightness(1.18); } }
+
+/* ---- Your skill scrolls: the queued-skill box and four skills (buttons). */
+html.battle-scroll body.bs-shinobi .player-characters :is(.skillqueue, .skillimage) { padding: 0 !important; overflow: hidden; border-radius: 0; cursor: pointer; }
+html.battle-scroll body.bs-shinobi .player-characters .skillqueue { background: #3b3b3b url('art/skillqqueue.png') center / cover no-repeat; }
+html.battle-scroll body.bs-shinobi .player-characters .skillqueue.filled { background: #3b3b3b; }
+html.battle-scroll body.bs-shinobi .player-characters :is(.skillqueue, .skillimage) .portrait { display: block; width: 100%; height: 100%; object-fit: cover; }
+html.battle-scroll body.bs-shinobi .player-characters .skillimage { background: #e2d6b4; transition: transform 0.12s, filter 0.12s; }
+html.battle-scroll body.bs-shinobi .player-characters .skillimage:not(.skill-unusable):not(.queued-skill-locked):hover { transform: translateY(-2px); box-shadow: 0 0 0 2px var(--bs-accent); }
+html.battle-scroll body.bs-shinobi .player-characters .skillimage.skill-unusable .portrait,
+html.battle-scroll body.bs-shinobi .player-characters .skillimage.queued-skill-locked .portrait { filter: grayscale(0.85) brightness(1.15); opacity: 0.45; }
+html.battle-scroll body.bs-shinobi .player-characters .skillimage.selected-target { border-color: var(--bs-accent) !important; box-shadow: 0 0 0 2px var(--bs-ink), 0 0 10px var(--bs-accent); }
+html.battle-scroll body.bs-shinobi .player-characters .skillimage[aria-pressed="true"] { border-color: var(--bs-accent) !important; box-shadow: 0 0 0 2px var(--bs-ink), 0 0 14px var(--bs-accent); transform: translateY(-2px); }
+html.battle-scroll body.bs-shinobi .player-characters .skill-cooldown { position: absolute; inset: 0; display: grid; place-items: center; background: #000000a0; color: #fff; font: 700 34px/1 'BS Condensed', sans-serif; text-shadow: 0 2px 3px #000; pointer-events: none; }
+html.battle-scroll body.bs-shinobi .player-characters .queue-order { position: absolute; right: 8px; top: 2px; width: 18px; height: 18px; display: grid; place-items: center; border: 2px solid var(--bs-ink); border-radius: 50%;
+  background: var(--bs-accent); color: var(--bs-ink); font: 700 12px/1 'BS Condensed', sans-serif; }
+
+/* ---- The gear (top-left): battle options. */
+html.battle-scroll body.bs-shinobi .bs-gear { position: absolute; left: 2px; top: 4px; z-index: 60; }
+html.battle-scroll body.bs-shinobi .bs-gear-btn { width: 26px; height: 28px; padding: 6px 5px; margin: 0; display: flex; flex-direction: column; justify-content: space-between;
+  border: 1px solid #ffffff66; border-radius: 7px; background: var(--bs-ink); box-shadow: 0 1px 3px #0008; cursor: pointer; }
+html.battle-scroll body.bs-shinobi .bs-gear-btn i { display: block; height: 2px; border-radius: 1px; background: #fff; }
+html.battle-scroll body.bs-shinobi .bs-gear-menu { position: absolute; left: 0; top: 32px; width: 260px; padding: 8px; border-radius: 8px; background: #1c1a26f2; border: 1px solid #ffffff3a; box-shadow: 0 8px 24px #000a; }
+html.battle-scroll body.bs-shinobi .bs-gear-menu[hidden] { display: none; }
+html.battle-scroll body.bs-shinobi .bs-gear-menu .log-panel { margin: 0; padding: 4px 6px; border: 0; border-radius: 4px; background: transparent; color: #fff; }
+html.battle-scroll body.bs-shinobi .bs-gear-menu .log-panel summary { color: #fff; font: 700 13px/1.4 'BS Condensed', sans-serif; text-transform: uppercase; }
+html.battle-scroll body.bs-shinobi #battle-log { max-height: 220px; color: #f4ece0; font: 12px/1.35 Tahoma, Arial, sans-serif; }
+
+/* ---- Bottom-left scrolls: Surrender, Open Chat, volume. */
+html.battle-scroll body.bs-shinobi .bs-scroll-button { position: absolute; inset: 0; width: auto; height: auto; margin: 0; padding: 0 0 0 22px !important; display: flex; align-items: center;
+  border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; color: var(--bs-text); font: 700 19px/1 'BS Condensed', 'Arial Narrow', sans-serif !important; text-transform: uppercase; cursor: pointer; }
+html.battle-scroll body.bs-shinobi .bs-scroll-button:hover { color: var(--bs-frame) !important; }
+html.battle-scroll body.bs-shinobi .bs-slot > #shinobi-match-chat { position: absolute; inset: 0; margin: 0; width: auto; color: var(--bs-text); }
+html.battle-scroll body.bs-shinobi .bs-slot > #shinobi-match-chat > summary { position: absolute; inset: 0; padding: 0 0 0 22px; display: flex; align-items: center; gap: 6px; border: 0; background: transparent;
+  color: var(--bs-text); font: 700 19px/1 'BS Condensed', 'Arial Narrow', sans-serif; list-style: none; cursor: pointer; }
+html.battle-scroll body.bs-shinobi .bs-slot > #shinobi-match-chat > summary::-webkit-details-marker { display: none; }
+html.battle-scroll body.bs-shinobi .bs-slot > #shinobi-match-chat > summary:hover { color: var(--bs-frame); }
+html.battle-scroll body.bs-shinobi #chat-unread { color: var(--bs-frame); font-size: 15px; }
+html.battle-scroll body.bs-shinobi .bs-slot:has(> #shinobi-match-chat[open]) { clip-path: none; }
+html.battle-scroll body.bs-shinobi .shinobi-chat-panel { left: 0; bottom: 52px; width: 300px; border-color: var(--bs-frame-dark); background: var(--bs-paper); }
+html.battle-scroll body.bs-shinobi .bs-chat-closed { position: absolute; inset: 0; padding-left: 22px; display: flex; align-items: center; color: #15110d70; font: 700 19px/1 'BS Condensed', 'Arial Narrow', sans-serif; }
+html.battle-scroll body.bs-shinobi .bs-slot:has(> #shinobi-match-chat:not([hidden])) .bs-chat-closed { display: none; }
+html.battle-scroll body.bs-shinobi .bs-vol input[data-shinobi-volume] { position: static; width: 92px; height: 18px; margin: 0; -webkit-appearance: none; appearance: none; cursor: pointer;
+  background: linear-gradient(to top right, #5a4a35 50%, transparent 50%); border: 0; }
+html.battle-scroll body.bs-shinobi .bs-vol input[data-shinobi-volume]::-webkit-slider-thumb { -webkit-appearance: none; width: 4px; height: 20px; background: var(--bs-text); }
+html.battle-scroll body.bs-shinobi .bs-vol input[data-shinobi-volume]::-moz-range-thumb { width: 4px; height: 20px; background: var(--bs-text); border: 0; border-radius: 0; }
+html.battle-scroll body.bs-shinobi .bs-vol .bs-speaker { --speaker: var(--bs-text); margin-left: 2px; }
+
+/* ---- The info scroll along the bottom: the opponent card and the skill viewer. */
+html.battle-scroll body.bs-shinobi #battle-opponent.bs-opp { display: none; flex-wrap: nowrap; gap: 0; min-height: 0; padding: 0; }
+html.battle-scroll body.bs-shinobi .bs-panel[data-show="opp"] #battle-opponent.bs-opp { display: block; }
+html.battle-scroll body.bs-shinobi .bs-opp-lines h2.bs-opp-name { margin: 0; color: var(--bs-name); font: 700 19px/18px 'BS Condensed', 'Arial Narrow', sans-serif; text-transform: uppercase; }
+html.battle-scroll body.bs-shinobi .bs-opp-lines .bs-opp-state { color: #6e4b2c; font-size: 13px; }
+html.battle-scroll body.bs-shinobi .bs-opp-team .opponent-preview { width: 71px; height: 71px; padding: 0; margin: 0; box-sizing: border-box; overflow: hidden; border: 2px solid var(--bs-ink); border-radius: 0; background: #e2d6b4; cursor: pointer; }
+html.battle-scroll body.bs-shinobi .bs-opp-team .opponent-preview .portrait { display: block; width: 100%; height: 100%; object-fit: cover; transform: none; }
+html.battle-scroll body.bs-shinobi .bs-opp-team .opponent-preview.knocked-out .portrait { filter: grayscale(1) brightness(0.5); }
+html.battle-scroll body.bs-shinobi .bs-opp-team .opponent-preview:hover { box-shadow: 0 0 0 2px var(--bs-accent); }
+html.battle-scroll body.bs-shinobi #move-panel { display: none; flex-wrap: nowrap; gap: 0; min-height: 0; padding: 0; color: var(--bs-text); }
+html.battle-scroll body.bs-shinobi .bs-panel[data-show="skill"] #move-panel { display: block !important; }
+html.battle-scroll body.bs-shinobi #move-panel .skillviewimage { display: block; height: 72px !important; }
+html.battle-scroll body.bs-shinobi #move-panel .skill-browser-icons { display: flex; gap: 3px; width: 108px; flex-wrap: wrap; }
+html.battle-scroll body.bs-shinobi #move-panel .skill-browser-icon { width: 24px; height: 24px; flex: none; padding: 0; margin: 0; box-sizing: border-box; overflow: hidden; border: 1px solid var(--bs-ink); border-radius: 0; background: #e2d6b4; cursor: pointer; }
+html.battle-scroll body.bs-shinobi #move-panel .skill-browser-icon .portrait { display: block; width: 100%; height: 100%; object-fit: cover; }
+html.battle-scroll body.bs-shinobi #move-panel .skill-browser-icon[aria-pressed="true"] { outline: 2px solid var(--bs-frame); outline-offset: 0; }
+html.battle-scroll body.bs-shinobi #move-panel .ingameskillname { color: var(--bs-name) !important; }
+html.battle-scroll body.bs-shinobi #move-panel .ingameskilldescription { text-transform: uppercase; font: 700 13px/16px 'BS Condensed', 'Arial Narrow', sans-serif !important; color: var(--bs-text) !important; }
+html.battle-scroll body.bs-shinobi #move-panel .ingamecharacterrole { position: absolute; left: 330px; top: 11px; width: 270px; margin: 0; color: var(--bs-name); font: 700 13px/16px 'BS Condensed', sans-serif; text-transform: uppercase; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.battle-scroll body.bs-shinobi #move-panel .energytext { display: flex; align-items: center; gap: 3px; margin: 0; }
+html.battle-scroll body.bs-shinobi #move-panel .energytext .energy { width: 12px; height: 12px; margin: 0; border: 1px solid #000; }
+html.battle-scroll body.bs-shinobi #move-panel .energytext .chakra-box { width: 12px; height: 12px; }
+html.battle-scroll body.bs-shinobi #move-panel :is(.ingameclasses, .ingamecooldown, .energytext) { margin: 0; }
+html.battle-scroll body.bs-shinobi #move-panel .ingame-target-hint { position: absolute; left: 117px; top: 82px; width: 505px; margin: 0; color: #9b1218; font: 700 11px/13px 'BS Condensed', sans-serif; }
+html.battle-scroll body.bs-shinobi #move-panel .match-error, html.battle-scroll body.bs-shinobi #battle-opponent .match-error { position: absolute; right: 18px; top: -2px; margin: 0; padding: 2px 6px; background: #9b1218; color: #fff !important; font: 700 11px/1.2 'BS Condensed', sans-serif; text-transform: uppercase; }
+html.battle-scroll body.bs-shinobi #move-panel .match-error[hidden] { display: none; }
+html.battle-scroll body.bs-shinobi .bs-panel :is(.bs-paper, .bs-rod) { pointer-events: none; }
+
+/* ---- The end of the battle. */
+html.battle-scroll body.bs-shinobi .battle-end-overlay { position: absolute; left: 0; top: 0; width: 1000px; height: 728px; z-index: 140; display: grid; place-items: center; background: #0a0710b8; }
+html.battle-scroll body.bs-shinobi .battle-end-overlay[hidden] { display: none; }
+html.battle-scroll body.bs-shinobi .battle-end-panel { position: relative; width: 560px; min-height: 250px; box-sizing: border-box; padding: 22px 26px 22px 268px; border: 3px solid var(--bs-ink);
+  background: radial-gradient(#d9c79a 1px, transparent 1.4px) 0 0 / 9px 9px, var(--bs-paper); box-shadow: 0 0 0 9px var(--bs-frame), 0 0 0 11px var(--bs-ink), 6px 8px 0 11px #000a; }
+html.battle-scroll body.bs-shinobi .battle-end-portrait { position: absolute; left: 22px; top: 22px; width: 220px; height: 206px; object-fit: cover; box-sizing: border-box; border: 3px solid var(--bs-ink); background: #2a2433; }
+html.battle-scroll body.bs-shinobi .battle-end-overlay:not(.won) .battle-end-portrait { filter: grayscale(0.7); }
+html.battle-scroll body.bs-shinobi .battle-end-title { margin: 6px 0 10px; color: var(--bs-name); font: 700 44px/1 'BS Condensed', 'Arial Narrow', sans-serif; text-transform: uppercase; }
+html.battle-scroll body.bs-shinobi .battle-end-message { margin: 0 0 20px; color: var(--bs-text); font: 700 17px/1.3 'BS Condensed', 'Arial Narrow', sans-serif; text-transform: uppercase; }
+html.battle-scroll body.bs-shinobi .battle-end-continue { padding: 4px 22px; border: 3px solid var(--bs-ink); border-radius: 4px; background: #fff; color: var(--bs-ink); font: 700 22px/1.1 'BS Condensed', sans-serif; letter-spacing: 0.05em; cursor: pointer; }
+html.battle-scroll body.bs-shinobi .battle-end-continue:hover { background: var(--bs-ink); color: #fff !important; }
+
+/* ---- Dialogs over the battle (end of turn, exchange, surrender): the speech-bubble scroll, scaled with the stage. */
+html.ss-shinobi :is(#turn-confirmation, #exchange-dialog, #surrender-confirm) {
+  --bs-ink: #17131f; --bs-paper: #fbfbf8; --bs-frame: #c2272d; --bs-text: #15110d;
+  box-sizing: border-box; width: 472px; max-width: none; padding: 20px 26px 18px 78px; margin: auto; border: 3px solid var(--bs-ink); border-radius: 4px; overflow: visible;
+  color: var(--bs-text); background: radial-gradient(#e2dccd 1px, transparent 1.4px) 0 0 / 9px 9px, var(--bs-paper); box-shadow: 0 0 0 9px #262431, 6px 8px 0 9px #0009;
+  font-family: 'BS Condensed', 'Arial Narrow', sans-serif; text-transform: uppercase; transform: scale(var(--bs-k, 1)); }
+html.ss-shinobi.battle-scroll dialog:is(#turn-confirmation, #exchange-dialog, #surrender-confirm) { position: fixed !important; inset: 0 !important; left: 0 !important; top: 0 !important; height: fit-content; }
+html.ss-shinobi :is(#turn-confirmation, #exchange-dialog, #surrender-confirm)::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 52px; background: url('art/shinobi-skill-rod.png') center / 100% 100% no-repeat; }
+html.ss-shinobi :is(#turn-confirmation, #exchange-dialog, #surrender-confirm)::backdrop { background: #0a071070; }
+html.ss-shinobi :is(#turn-confirmation, #exchange-dialog, #surrender-confirm) p { margin: 4px 0 8px; }
+html.ss-shinobi #turn-confirmation .chakrachoose, html.ss-shinobi #surrender-confirm .chakrachoose, html.ss-shinobi #exchange-dialog .exchange_chakra_title { margin: 0 0 10px; text-align: center; font: 700 19px/1.2 'BS Condensed', sans-serif; }
+html.ss-shinobi #turn-confirmation .chakrachoosered { color: var(--bs-frame); }
+html.ss-shinobi #turn-confirmation .chakra-container, html.ss-shinobi #exchange-dialog .exchange_chakra_container { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; margin: 0 0 8px; }
+html.ss-shinobi #turn-confirmation .chakra-container[hidden] { display: none; }
+html.ss-shinobi :is(#turn-confirmation, #exchange-dialog) .chakra-title { margin-bottom: 4px; font: 700 13px/1 'BS Condensed', sans-serif; }
+html.ss-shinobi :is(#turn-confirmation, #exchange-dialog) :is(.chakra-row, .exchange_chakra_row) { display: flex; align-items: center; gap: 6px; min-height: 24px; font: 700 14px/1 'BS Condensed', sans-serif; }
+html.ss-shinobi :is(#turn-confirmation, #exchange-dialog) .chakra-name { flex: 1; }
+html.ss-shinobi :is(#turn-confirmation, #exchange-dialog) .chakra-amount { min-width: 18px; text-align: right; }
+html.ss-shinobi #turn-confirmation .chakra-buttons { display: inline-flex; gap: 2px; }
+html.ss-shinobi #turn-confirmation .chakra-buttons button { width: 20px; height: 20px; padding: 0; border: 0; background: none; color: var(--bs-text); font: 700 17px/1 'BS Condensed', sans-serif; cursor: pointer; }
+html.ss-shinobi #turn-confirmation .chakra-buttons button:disabled { opacity: 0.3; }
+html.ss-shinobi #turn-confirmation .chakra-buttons button:not(:disabled):hover { color: var(--bs-frame); }
+html.ss-shinobi #turn-confirmation .skillorder { display: flex; gap: 6px; min-height: 0; margin: 4px 0; }
+html.ss-shinobi #turn-confirmation .skillpreview { width: 46px; height: 46px; padding: 0; box-sizing: border-box; overflow: hidden; border: 2px solid var(--bs-ink); border-radius: 0; background: #e2d6b4; cursor: pointer; }
+html.ss-shinobi #turn-confirmation .skillpreview .portrait { display: block; width: 100%; height: 100%; object-fit: cover; }
+html.ss-shinobi #turn-confirmation .skillpreview[aria-pressed="true"] { border-color: #ffd23f; box-shadow: 0 0 8px #ffd23f; }
+html.ss-shinobi #turn-confirmation .end-turn-status { margin: 4px 0 10px; color: #9a6a1c; font: 700 12px/1.25 'BS Condensed', sans-serif; text-align: center; }
+html.ss-shinobi :is(#turn-confirmation, #exchange-dialog, #surrender-confirm) :is(.ok-buttonendturn, .cancel-buttonendturn, .ok-buttonexchange, .cancel-buttonexchange) {
+  min-width: 108px; margin: 0 6px; padding: 3px 14px; border: 3px solid var(--bs-ink); border-radius: 3px; background: #fff; color: var(--bs-ink); font: 700 21px/1.05 'BS Condensed', sans-serif; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
+html.ss-shinobi :is(#turn-confirmation, #exchange-dialog, #surrender-confirm) :is(.ok-buttonendturn, .cancel-buttonendturn, .ok-buttonexchange, .cancel-buttonexchange):not(:disabled):hover { background: var(--bs-ink); color: #fff; }
+html.ss-shinobi :is(#turn-confirmation, #exchange-dialog, #surrender-confirm) :is(.ok-buttonendturn, .ok-buttonexchange):disabled { opacity: 0.45; cursor: default; }
+html.ss-shinobi :is(#turn-confirmation, #exchange-dialog, #surrender-confirm) { text-align: center; }
+html.ss-shinobi :is(#turn-confirmation, #exchange-dialog) :is(.chakra-container, .exchange_chakra_container, .skillorder) { text-align: left; }
+html.ss-shinobi #exchange-dialog label { display: flex; justify-content: space-between; align-items: center; margin: 4px 0; font: 700 14px 'BS Condensed', sans-serif; }
+html.ss-shinobi #exchange-dialog select { padding: 2px 6px; border: 2px solid var(--bs-ink); background: #fff; color: var(--bs-ink); font: 700 14px 'BS Condensed', sans-serif; text-transform: uppercase; }
+html.ss-shinobi #exchange-dialog .exchange_chakra_choices { display: block; margin-bottom: 6px; }
+html.ss-shinobi #exchange-dialog [role="status"] { min-height: 14px; font: 700 12px/1.25 'BS Condensed', sans-serif; color: #9a6a1c; }
+html.ss-shinobi #surrender-confirm .surrender-preview { display: block; width: 150px; height: 120px; margin: 4px auto 14px; object-fit: cover; border: 3px solid var(--bs-ink); background: #2a2433; }

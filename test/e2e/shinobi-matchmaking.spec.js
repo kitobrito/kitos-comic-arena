@@ -53,7 +53,7 @@ test('Shinobi queues, cancels, reconnects and pairs both players in quick, ranke
         await login.getByLabel('Password:').fill('local-test-password');
         await login.getByRole('button', { name: 'OK', exact: true }).click();
         await expect(login).toHaveURL(/shinobi\/index\.html\?view=play/);
-        await expect(login.getByRole('button', { name: 'Unlock Characters', exact: true })).toBeVisible();
+        await expect(login.locator('#unlock-characters')).toBeVisible();
         const errors = [];
         for (const page of pages) page.on('pageerror', error => errors.push(error.message));
         const [first, second] = pages;
@@ -78,15 +78,18 @@ test('Shinobi queues, cancels, reconnects and pairs both players in quick, ranke
         };
         const leavePair = async () => {
             await first.locator('#leave-match').click();
+            await expect(first.locator('#surrender-confirm')).toBeVisible();
+            await first.locator('#surrender-confirm-ok').click();
             await expect(first.getByRole('button', { name: 'Quick Game' })).toBeEnabled();
             await expect(second.locator('#turn')).toHaveText('Player 2 wins');
-            await second.locator('#leave-match').click();
+            await expect(second.locator('#battle-end-title')).toHaveText('WINNER');
+            await second.locator('#battle-end-continue').click();
             await expect(second.getByRole('button', { name: 'Quick Game' })).toBeEnabled();
         };
 
         await expect(first.getByRole('button', { name: 'Unmute music', exact: true })).toHaveAttribute('aria-pressed', 'true');
         const clickSound = first.waitForResponse(response => response.url().endsWith('/assets/audio/sounds/click.mp3') && response.ok());
-        await first.getByRole('button', { name: 'Games', exact: true }).click();
+        await first.locator('#tray-filter').click();
         await clickSound;
         await queue(first, 'quick');
         await expect(first.locator('#queue-status')).toContainText('Searching for a quick opponent');
@@ -185,8 +188,10 @@ test('Shinobi queues, cancels, reconnects and pairs both players in quick, ranke
         firstArena.earnedPoints = 12;
         await first.reload({ waitUntil: 'domcontentloaded' });
         await expect(first.locator('.arena-header [data-shinobi-volume]')).toHaveValue('15');
-        await expect(first.locator('#character-points')).toHaveText('1,012 points · Genin · 5 W / 2 L');
-        await first.getByRole('button', { name: 'Unlock Characters', exact: true }).click();
+        await expect(first.locator('#character-points')).toHaveText('POINTS: 1,012');
+        await expect(first.locator('#profile')).toContainText('Genin');
+        await expect(first.locator('#profile')).toContainText('RATIO: 5 - 2');
+        await first.locator('#unlock-characters').click();
         const shop = first.getByRole('dialog', { name: 'Unlock Characters' });
         await shop.getByRole('searchbox', { name: 'Find a character' }).fill('Hyuuga Hanabi');
         await expect(shop.getByText('Required rank: Academy Student')).toBeVisible();
@@ -195,7 +200,7 @@ test('Shinobi queues, cancels, reconnects and pairs both players in quick, ranke
         firstRole = 'admin';
         await first.reload({ waitUntil: 'domcontentloaded' });
         await expect.poll(() => first.evaluate(() => shinobiAccount.unlockAll)).toBe(true);
-        await first.locator('#browse-missions').click();
+        await first.locator('#tray-missions').click();
         const missions = first.getByRole('dialog', { name: 'Missions' });
         await missions.getByRole('searchbox', { name: 'Search missions or fighters' }).fill('Hyuuga Hanabi');
         await expect(missions.getByText('Required rank: Academy Student')).toBeVisible();
@@ -209,15 +214,18 @@ test('Shinobi queues, cancels, reconnects and pairs both players in quick, ranke
         await expect(missions.getByText('Already unlocked', { exact: true })).toBeVisible();
         await expect(missions.getByRole('button', { name: 'Unlock Hyuuga Hanabi for 100 points' })).toHaveCount(0);
         await missions.getByRole('button', { name: 'Close', exact: true }).click();
-        await first.getByRole('button', { name: 'Filter', exact: true }).click();
+        await first.locator('#tray-filter').click();
         await first.locator('#search').fill('Hyuuga Hanabi');
         await first.getByRole('button', { name: 'Hyuuga Hanabi', exact: true }).click();
-        await expect(first.locator('#character-points')).toHaveText('912 points · Genin · 5 W / 2 L');
+        await expect(first.locator('#character-points')).toHaveText('POINTS: 912');
         await expect(first.locator('#scroll-actions button').first()).toHaveText('Add to squad');
         await first.getByRole('button', { name: 'Close skills' }).click();
         first.once('dialog', dialog => dialog.accept());
+        await first.locator('#arena-menu-button').click();
         await first.getByRole('button', { name: 'Reset rank' }).click();
-        await expect(first.locator('#character-points')).toHaveText('912 points · Academy Student · 0 W / 0 L');
+        await expect(first.locator('#character-points')).toHaveText('POINTS: 912');
+        await expect(first.locator('#profile')).toContainText('Academy Student');
+        await expect(first.locator('#profile')).toContainText('RATIO: 0 - 0');
         await expect(first.locator('#add-fighter')).toHaveText('Add to squad');
         const hanabi = first.locator('#fighters').getByRole('button', { name: 'Hyuuga Hanabi', exact: true });
         await expect(hanabi).toHaveAttribute('data-roster-draggable', '');
