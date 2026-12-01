@@ -224,16 +224,27 @@ test('Shinobi queues, cancels, reconnects and pairs both players in quick, ranke
         const savedDrag = first.waitForRequest(request => request.method() === 'PUT' &&
             request.url().endsWith('/shinobi/api/profile') &&
             request.postDataJSON().value.includes('/chars/hyuuga-hanabi'));
-        await hanabi.dragTo(first.locator('#team .squad-slot').first());
+        const squadSlot = first.locator('#team .squad-slot').first();
+        const portraitPosition = await hanabi.boundingBox();
+        const dropPosition = await squadSlot.boundingBox();
+        await first.mouse.move(portraitPosition.x + portraitPosition.width / 2, portraitPosition.y + portraitPosition.height / 2);
+        await first.mouse.down();
+        await first.mouse.move(dropPosition.x + dropPosition.width / 2, dropPosition.y + dropPosition.height / 2, { steps: 5 });
+        await expect(hanabi.locator('img')).toBeHidden();
+        await expect(first.locator('.roster-drag-preview')).toBeVisible();
+        await first.mouse.up();
         await savedDrag;
         await expect(first.locator('#team .squad-slot').first().getByRole('button', { name: 'Remove Hyuuga Hanabi' })).toBeVisible();
         await expect(first.getByRole('button', { name: 'Remove Uzumaki Naruto' })).toHaveCount(0);
         await expect(hanabi).toHaveCount(0);
+        await expect(first.locator('#fighters .roster-squad-placeholder')).toBeVisible();
         await first.getByRole('button', { name: 'Remove Hyuuga Hanabi' }).press('Enter');
         await expect(hanabi).toBeVisible();
+        await expect(first.locator('#fighters .roster-squad-placeholder')).toHaveCount(0);
         await hanabi.dblclick();
         await expect(first.getByRole('button', { name: 'Remove Hyuuga Hanabi' })).toBeVisible();
         await expect(hanabi).toHaveCount(0);
+        await expect(first.locator('#fighters .roster-squad-placeholder')).toBeVisible();
         expect(errors).toEqual([]);
     } finally {
         await Promise.all(contexts.map(context => context.close()));
