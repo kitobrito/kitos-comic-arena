@@ -128,6 +128,7 @@ globalThis.ShinobiCombat = (() => {
     const classes = game.context?.source === source ? game.context.classes : '';
     const protectedFromClass = (effect(game, target, 'nonMentalGuard') && !classes.includes('mental')) ||
       (effect(game, target, 'nonMentalDamageGuard') && !classes.includes('mental')) ||
+      (effect(game, target, 'nonAfflictionGuard') && !classes.includes('affliction')) ||
       effect(game, target, 'classGuard')?.some(type => classes.includes(type));
     return { exposed, classes, blocked: !exposed && (effect(game, target, 'invulnerable') || protectedFromClass) };
   }
