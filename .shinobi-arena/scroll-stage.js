@@ -12,6 +12,8 @@
   root.classList.add('ss-shinobi');
 
   function fit() {
+    // Pinch zoom: while the page is zoomed in, keep the stage where it is (iPhone shrinks innerWidth/Height while zoomed).
+    if (window.visualViewport && window.visualViewport.scale > 1.01) return;
     var w = window.innerWidth;
     var h = window.innerHeight;
     var select = Math.max(0.3, Math.min(w / 993, h / 729, 2));

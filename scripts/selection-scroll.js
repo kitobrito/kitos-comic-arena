@@ -27,6 +27,8 @@
     // ---- Fit the 993 x 729 stage to the window (centred, never cropped).
     var W = 993, H = 729;
     var fit = function () {
+        // Pinch zoom: while the page is zoomed in, keep the stage where it is (iPhone shrinks innerWidth/Height while zoomed).
+        if (window.visualViewport && window.visualViewport.scale > 1.01) return;
         var k = Math.min(window.innerWidth / W, window.innerHeight / H);
         k = Math.max(0.3, Math.min(k, 2));
         root.style.setProperty('--ss-k', k.toFixed(4));
@@ -35,6 +37,7 @@
     };
     fit();
     window.addEventListener('resize', fit);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
 
     // ---- The roster scroll (drawn behind the roster) and the game-button labels.
     page.insertBefore(el('div', 'ss-panel', '<i class="ss-panel-paper"></i>'), page.firstChild);

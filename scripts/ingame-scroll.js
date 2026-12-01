@@ -27,6 +27,8 @@
     // ---- Fit the 1000 x 728 stage to the window.
     var W = 1000, H = 728;
     var fit = function () {
+        // Pinch zoom: while the page is zoomed in, keep the stage where it is (iPhone shrinks innerWidth/Height while zoomed).
+        if (window.visualViewport && window.visualViewport.scale > 1.01) return;
         var k = Math.max(0.3, Math.min(window.innerWidth / W, window.innerHeight / H, 2));
         root.style.setProperty('--bs-k', k.toFixed(4));
         root.style.setProperty('--bs-x', Math.max(0, (window.innerWidth - W * k) / 2).toFixed(1) + 'px');
@@ -34,6 +36,7 @@
     };
     fit();
     window.addEventListener('resize', fit);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
 
     // ---- The info scroll along the bottom (rod + framed paper), holding the opponent card and the skill viewer.
     var opp = el('div', 'bs-opp');
