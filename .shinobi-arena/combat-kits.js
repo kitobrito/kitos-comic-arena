@@ -5428,12 +5428,16 @@ globalThis.buildShinobiKits = ({
       enemy((g, u, t) => {
         const canAffect = available(g, u, t);
         hit(g, u, t, 30);
-        if (canAffect) apply(g, t, 'exposed', 1, true, true);
+        if (canAffect) apply(g, t, 'exposed', 2, true, true);
         mark(g, t, u, 'skywardKick', 2);
       }, { cost: (g, u, costs) => effect(g, u, 'gateAgilityDiscount') ? minusRandom(costs) : costs }),
       enemy((g, u, t) => {
         const kicked = marked(g, t, u, 'skywardKick');
-        if (kicked && available(g, u, t)) apply(g, t, 'exposed', 1, true, true);
+        // Extends Skyward Kick's effect by 1 turn (or restarts it for 1 turn if it already ended).
+        if (kicked && available(g, u, t)) {
+          if (effect(g, t, 'exposed')) t.effects.exposed.until += 2;
+          else apply(g, t, 'exposed', 1, true, true);
+        }
         hit(g, u, t, kicked ? 25 : 20);
         apply(g, u, 'nonAfflictionGuard', 1);
         if (kicked) u.cooldown[1] = g.turn;
