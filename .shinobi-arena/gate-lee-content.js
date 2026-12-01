@@ -24,7 +24,7 @@
     unlock: 'Mission: ' + mission,
     images: [picture('portrait.png', 'pageborda')],
     skills: [
-      skill('Skyward Kick', 'Lee deals 30 damage to one enemy and makes them unable to reduce damage or become invulnerable for 1 turn. The following turn, Airborne Taijutsu is improved on them.',
+      skill('Skyward Kick', 'Lee deals 30 damage to one enemy and makes them unable to reduce damage or become invulnerable for 2 turns. The following turn, Airborne Taijutsu is improved on them.',
         'None', 'skyward-kick.jpg', 'Physical, Melee, Instant.', 'random', 'random'),
       skill('Airborne Taijutsu', 'Deals 20 damage to one enemy and makes Lee invulnerable to non-affliction skills for 1 turn. If used on an enemy affected by Skyward Kick, this deals 5 additional damage, extends its non-damage effect, and resets this skill’s cooldown.',
         1, 'airborne-taijutsu.jpg', 'Physical, Melee, Instant.', 'taijutsu'),

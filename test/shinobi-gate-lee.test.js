@@ -23,7 +23,7 @@ test('5th Gate Rock Lee is in the catalog with his unlock mission', () => {
     assert.deepEqual(mission.unlocks, ['/chars/5th-gate-rock-lee']);
 });
 
-test('Skyward Kick: 30 damage, no damage reduction or invulnerability, cheaper after 5th Gate Agility', () => {
+test('Skyward Kick: 30 damage, no damage reduction or invulnerability for 2 turns, cheaper after 5th Gate Agility', () => {
     const game = battle();
     const [lee] = game.teams[0];
     const [sasuke] = game.teams[1];
@@ -32,6 +32,10 @@ test('Skyward Kick: 30 damage, no damage reduction or invulnerability, cheaper a
     assert.equal(sasuke.hp, 70);
     assert.ok(engine().effect(game, sasuke, 'exposed'));
     assert.equal(lee.hp, 95, 'Muscle Destruction: 5% of 100');
+    pass(game, 3);
+    assert.ok(engine().effect(game, sasuke, 'exposed'), 'still active on the second enemy turn');
+    pass(game, 1);
+    assert.ok(!engine().effect(game, sasuke, 'exposed'), 'lasts 2 turns');
 
     const agile = battle();
     const [quick] = agile.teams[0];
@@ -62,6 +66,10 @@ test('Airborne Taijutsu: guards Lee from non-affliction skills; after Skyward Ki
     assert.equal(engine().cast(combo, rock, 1, target, { prepaid: true }), true);
     assert.equal(target.hp, 70 - 25);
     assert.ok(engine().effect(combo, target, 'exposed'), 'Skyward Kick effect extended');
+    pass(combo, 3);
+    assert.ok(engine().effect(combo, target, 'exposed'), 'extended by one more turn');
+    pass(combo, 1);
+    assert.ok(!engine().effect(combo, target, 'exposed'));
     assert.equal(engine().cooldownRemaining(combo, rock, 1), 0, 'cooldown reset');
 });
 
