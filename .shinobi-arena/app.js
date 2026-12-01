@@ -60,7 +60,9 @@ playerAvatar.src = ShinobiProfile.account?.avatarUrl || defaultAvatar;
 const defaultRank = 'Academy Student';
 const rankHats = new Map([
   'Academy Student', 'Genin', 'Chuunin', 'Missing-Nin', 'ANBU', 'Jounin',
-  'Sannin', 'Jinchuuriki', 'Akatsuki', 'Kage', 'Hokage',
+  'Sannin', 'Jinchuuriki', 'Akatsuki', 'Kage',
+  // Titles of the #1 to #6 Kage on the ladder.
+  'Ten-Tails Jinchuuriki', 'Hokage', 'Tsuchikage', 'Raikage', 'Mizukage', 'Kazekage',
 ].map(rank => [rank, 'art/rank-hats/' + rank.toLowerCase().replaceAll(' ', '-') + '-v2.png']));
 
 const volumeControls = [...document.querySelectorAll('[data-shinobi-volume]')];

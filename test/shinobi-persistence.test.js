@@ -178,7 +178,7 @@ test('Shinobi purchases and ranked results persist across a server restart', asy
     assert.deepEqual(reset.purchased, ['/chars/jiroubou']);
     await buy('Bob', '/chars/kidoumaru', 403);
     assert.deepEqual((await users.findOne({ username: 'Bob' })).shinobiArena.ranked.matches, [ranked.id]);
-    // Level 46 (Kage) needs 129,500 experience; the Kage with the most experience is the Hokage.
+    // Level 46 (Kage) needs 129,500 experience; the best Kage is the Ten-Tails Jinchuuriki, the next the Hokage.
     for (const [username, experience] of [['Alice', 129500], ['Bob', 140000]]) {
         if (process.env.SHINOBI_TEST_MONGODB_URI) {
             await users.updateOne({ username }, { $set: { 'shinobiArena.ranked.experience': experience } });
@@ -186,6 +186,6 @@ test('Shinobi purchases and ranked results persist across a server restart', asy
             profiles[username].shinobiArena.ranked.experience = experience;
         }
     }
-    assert.equal((await request('Alice', 'account.js')).rank, 'Kage');
-    assert.equal((await request('Bob', 'account.js')).rank, 'Hokage');
+    assert.equal((await request('Alice', 'account.js')).rank, 'Hokage');
+    assert.equal((await request('Bob', 'account.js')).rank, 'Ten-Tails Jinchuuriki');
 });
