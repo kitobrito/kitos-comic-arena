@@ -127,7 +127,8 @@
     });
     var roleSelect = el('select', 'shinobi-select shinobi-role-select'); roleSelect.setAttribute('aria-label', 'Role');
     roleSelect.appendChild(new Option('All roles', ''));
-    ['Damage', 'Controller', 'Support', 'Damage Support', 'Tank', 'Bruiser', 'Disruptor', 'Hybrid'].forEach(function (role) { roleSelect.appendChild(new Option(role, role)); });
+    ['Assassin', 'Spiker', 'AoE', 'Afflicter', 'Piercer', 'Scaler', 'Damage', 'Drainer', 'Remover', 'Controller', 'Counter',
+      'Disruptor', 'Healer', 'Protector', 'Support', 'Bruiser', 'Tank', 'Hybrid'].forEach(function (role) { roleSelect.appendChild(new Option(role, role)); });
     roleSelect.addEventListener('change', function () { draw(); });
     tools.appendChild(roleSelect);
     var search = el('input', 'shinobi-search'); search.type = 'search'; search.placeholder = 'Search characters or skills...'; search.setAttribute('aria-label', 'Search characters or skills');
@@ -372,6 +373,7 @@
         'Skills have classes (physical, chakra, mental, melee, ranged, instant, action, control, affliction and more) that decide which effects can stop them, and cooldowns: the number of turns before the skill can be used again.']],
       ['Status Icons', ['Small icons beside each portrait show the skills affecting that character. Hover an icon to see the skill and how many turns are left; red borders are harmful effects. Click one to read the skill in the bottom scroll.']],
       ['Winning', ['Defeat all three enemy characters to win. Surrender ends the match as a loss. Ranked wins move you up the ladder and earn points.']],
+      ['Roles', ['Every character has a role worked out from what their skills do. Damage dealers: Assassin (finishes off low-health enemies), Spiker (one huge hit), AoE (mostly hits all enemies), Afflicter (affliction damage), Piercer (piercing damage), Scaler (grows stronger with stacks or repeated use) and Damage (straightforward damage). Utility: Drainer (steals chakra), Remover (removes chakra), Controller (stuns), Counter (counters or reflects skills), Disruptor (raises costs and cooldowns, or stops damage reduction and invulnerability), Healer, Protector (shields allies), Support, Bruiser (hits hard and toughens up), Tank (mostly toughens up) and Hybrid (an even mix).']],
       ['Ranks', ['Ladder games earn experience, and experience raises your level from 1 to 50. Beating a higher-level player earns more; losing to a lower-level one costs more. Every 5 levels is a new rank: Academy Student (levels 1-5), Genin (6-10), Chuunin (11-15), Missing-Nin (16-20), ANBU (21-25), Jounin (26-30), Sannin (31-35), Jinchuuriki (36-40), Akatsuki (41-45) and Kage (46-50). The Kage with the most experience is the Hokage. Your rank hat frames your characters in battle.']],
       ['Points and Unlocks', ['Every account starts with 1,000 points. A ranked win earns 10 points and a ranked loss earns 1. Characters can be unlocked by completing their mission, or bought for 100 points in the Store once you reach the rank they require.',
         'Missions progress automatically as you play. Border missions reward avatar borders, which you equip from STYLES on the character select.']],

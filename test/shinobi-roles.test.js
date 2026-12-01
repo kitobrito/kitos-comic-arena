@@ -1,0 +1,34 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const path = require('node:path');
+
+const arena = path.join(__dirname, '..', '.shinobi-arena');
+globalThis.shinobiMissions = [];
+require(path.join(arena, 'roster-data.js'));
+for (const file of ['madara', 'guy', 'darui', 'kage', 'torune', 'gate-lee']) require(path.join(arena, `${file}-content.js`));
+require(path.join(arena, 'roles.js'));
+
+const { roster } = globalThis.shinobiRoster;
+const roleOf = name => globalThis.ShinobiRoles.role(roster.find(fighter => fighter.name === name));
+
+test('Shinobi roles describe what a character actually does', () => {
+    const expected = {
+        'Kakuzu (S)': 'Assassin', Kimimaro: 'Spiker', Temari: 'AoE', 'Mitarashi Anko': 'Afflicter',
+        'Hyuuga Neji': 'Remover', Jiroubou: 'Drainer', 'Drunken Lee': 'Counter', Tsunade: 'Healer',
+        'Akimichi Chouza (S)': 'Bruiser', 'Rock Lee': 'Scaler', Haku: 'Controller',
+    };
+    for (const [name, role] of Object.entries(expected)) assert.equal(roleOf(name), role, name);
+});
+
+test('every Shinobi character gets a listed role and no role swallows the roster', () => {
+    const counts = {};
+    for (const fighter of roster) {
+        const role = globalThis.ShinobiRoles.role(fighter);
+        assert.ok(globalThis.ShinobiRoles.names.includes(role), `${fighter.name}: ${role}`);
+        counts[role] = (counts[role] ?? 0) + 1;
+    }
+    assert.ok(Object.keys(counts).length >= 15, JSON.stringify(counts));
+    assert.ok(Math.max(...Object.values(counts)) <= roster.length * 0.15, JSON.stringify(counts));
+});
