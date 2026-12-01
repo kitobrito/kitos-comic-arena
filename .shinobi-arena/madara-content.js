@@ -21,7 +21,7 @@
     id,
     name: 'ET Mokuton Madara (S)',
     bio: 'Reanimated by Kabuto, Madara harnesses Hashirama’s stolen power, twisting nature itself to shield allies, crush enemies, and sustain himself through overwhelming battles.',
-    images: [picture('portrait.png', 'pageborda')],
+    images: [picture('portrait.png?v=mokuton-2', 'pageborda')],
     unlock: 'Mission: ' + mission,
     skills: [
       skill('Deep Forest Emergence', 'For 3 turns, Madara’s team gains 5 permanent destructible defense and all enemies take 5 damage each turn. Replaced by Sleeping Forest Pollen while active.',
@@ -65,7 +65,7 @@
     name: 'Edo Tensei Susanoo Madara (S)',
     bio: 'Reanimated Madara raises Susanoo’s armor and unleashes its full power once his defenses are complete.',
     unlock: 'Mission: ' + susanooMission,
-    images: [susanooArt('portrait.png', 'pageborda')],
+    images: [susanooArt('portrait.png?v=blue-2', 'pageborda')],
     skills: [
       susanooSkill('Susanoo Slice', 'Deals 25 piercing damage to one enemy, plus 10 if they have 40 HP or less. Madara gains 10 permanent destructible defense.',
         2, 'susanoo-slice.png', melee, 'ninjutsu'),
