@@ -21,7 +21,7 @@
     skills: [
       skill('Kokinjo Touch', 'Darui gains 5 damage reduction and secretly targets one enemy for 1 turn. If they use a new skill, Darui gains 1 random chakra and inflicts Exposed Soul for 2 turns.',
         2, 'kokinjo.png', 'Chakra, Melee, Instant.'),
-      skill('Soul Cutter', 'Deals 25 damage to one enemy. Consumes Exposed Soul to deal 10 extra affliction damage, mark the target for Soul-Body Absorption, and refresh the nullification for 3 turns.',
+      skill('Soul Cutter', 'Deals 20 damage to one enemy. Consumes Exposed Soul to deal 10 extra affliction damage, mark the target for Soul-Body Absorption, and refresh the nullification for 3 turns.',
         0, 'soul-cutter.png', 'Physical, Melee, Instant, Affliction.', 'taijutsu'),
       skill('Soul-Body Absorption', 'Deals 25 affliction damage to one enemy, ignoring invulnerability. If marked by Soul Cutter, that enemy takes 15 additional damage, loses 1 random chakra, and is fully stunned for 1 turn.',
         1, 'absorption.png', 'Affliction, Ranged, Instant.', 'genjutsu', 'random'),

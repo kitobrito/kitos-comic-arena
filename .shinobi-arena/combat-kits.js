@@ -2872,7 +2872,7 @@ globalThis.buildShinobiKits = ({
         }, { outgoing: true });
       }),
       enemy((g, u, t) => {
-        hit(g, u, t, 25);
+        hit(g, u, t, 20);
         if (!marked(g, t, u, 'daruiExposedSoul')) return;
         delete t.marks.get(u).daruiExposedSoul;
         hit(g, u, t, 10, 'affliction');
