@@ -1,0 +1,51 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const test = require('node:test');
+
+process.env.JWT_SECRET = 'shinobi-torune-test-secret';
+require('../server');
+
+const engine = () => globalThis.ShinobiCombat;
+const team = (...ids) => ids.map(id => '/chars/' + id);
+const torune = '/chars/edo-tensei-torune-aburame-(s)'.replace('/chars/', '');
+const battle = () => engine().create([
+    team(torune, 'uzumaki-naruto', 'hyuuga-hinata'),
+    team('uchiha-sasuke', 'haruno-sakura', 'tenten'),
+], () => 0.5);
+const infected = unit => (unit.nanoInfections?.size ?? 0) > 0;
+const infect = (game, target) => {
+    assert.equal(engine().cast(game, game.teams[0][0], 0, target, { prepaid: true }), true);
+    engine().end(game);
+    assert.ok(infected(target));
+};
+
+test('Edo Tensei Torune: an infected fighter spreads infection with a Melee skill', () => {
+    const game = battle();
+    const [, naruto] = game.teams[0];
+    const [sasuke] = game.teams[1];
+    infect(game, sasuke);
+    assert.equal(engine().cast(game, sasuke, 0, naruto, { prepaid: true }), true);
+    assert.ok(infected(naruto), 'Lion Combo (Melee) spreads to its target');
+});
+
+test('Edo Tensei Torune: Physical skills that are not Melee no longer spread infection', () => {
+    const game = battle();
+    const [, naruto, hinata] = game.teams[0];
+    const tenten = game.teams[1][2];
+    infect(game, tenten);
+    const [target] = engine().options(game, tenten, 1, { ignoreCost: true });
+    assert.equal(engine().cast(game, tenten, 1, target, { prepaid: true }), true);
+    assert.ok(!infected(naruto) && !infected(hinata), 'a Physical, Ranged skill does not spread');
+});
+
+test('Edo Tensei Torune: using a helpful skill on an infected fighter spreads the infection to the user', () => {
+    const game = battle();
+    const [sasuke, sakura] = game.teams[1];
+    infect(game, sasuke);
+    assert.ok(!infected(sakura));
+    assert.equal(engine().cast(game, sakura, 1, sasuke, { prepaid: true }), true);
+    assert.ok(infected(sakura), 'Cure on an infected ally infects Sakura');
+    assert.match(globalThis.shinobiRoster.roster.find(fighter => fighter.id === '/chars/' + torune).skills[0].description,
+        /when they use a Melee skill, and to anyone who uses a helpful skill on them/);
+});

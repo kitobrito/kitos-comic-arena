@@ -18,6 +18,7 @@ test('Shinobi roles describe what a character actually does', () => {
         'Kakuzu (S)': 'Assassin', Kimimaro: 'Spiker', Temari: 'AoE', 'Mitarashi Anko': 'Afflicter',
         'Hyuuga Neji': 'Remover', Jiroubou: 'Drainer', 'Drunken Lee': 'Counter', Tsunade: 'Healer',
         'Akimichi Chouza (S)': 'Bruiser', 'Rock Lee': 'Scaler', Haku: 'Controller',
+        'Edo Tensei Torune Aburame (S)': 'Afflicter',
     };
     for (const [name, role] of Object.entries(expected)) assert.equal(roleOf(name), role, name);
 });
