@@ -636,6 +636,8 @@
         lastRowStep = step;
     };
     var fit = function () {
+        // Pinch zoom: while the page is zoomed in, keep the stage where it is (iPhone shrinks innerWidth/Height while zoomed).
+        if (window.visualViewport && window.visualViewport.scale > 1.01) return;
         var vw = window.innerWidth;
         var vh = window.innerHeight;
         var portraitMode = vw < 640 || vw / vh < 0.9;
@@ -657,6 +659,7 @@
         shell.classList.toggle('as-overflowing', natural * scale + 24 > vh);
     };
     window.addEventListener('resize', fit);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
     window.addEventListener('orientationchange', function () { window.setTimeout(fit, 120); });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
     new MutationObserver(function () { window.requestAnimationFrame(fit); }).observe(frame, { childList: true, subtree: true });

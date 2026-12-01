@@ -1,26 +1,6 @@
-// Portrait phones: no zooming at all on the game screens (selection and battle). A double tap or
-// a pinch used to zoom into the fixed-size layout and wreck it. Landscape keeps pinch-zoom.
-(function lockPortraitZoom() {
-    const portraitQuery = window.matchMedia ? window.matchMedia('(orientation: portrait)') : null;
-    const isPortrait = () => Boolean(portraitQuery?.matches);
-    const viewport = document.querySelector('meta[name="viewport"]');
-    const baseViewport = viewport?.getAttribute('content') || 'width=device-width, initial-scale=1.0';
-    const syncViewport = () => {
-        if (!viewport) return;
-        viewport.setAttribute('content', isPortrait()
-            ? 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no'
-            : baseViewport);
-    };
-    syncViewport();
-    portraitQuery?.addEventListener?.('change', syncViewport);
-    // iOS Safari ignores user-scalable=no, so stop the pinch itself.
-    const stopGesture = (event) => { if (isPortrait()) event.preventDefault(); };
-    document.addEventListener('gesturestart', stopGesture, { passive: false });
-    document.addEventListener('gesturechange', stopGesture, { passive: false });
-    document.addEventListener('touchmove', (event) => {
-        if (isPortrait() && event.touches.length > 1) event.preventDefault();
-    }, { passive: false });
-})();
+// Phones: a double tap never zooms (touch-action: manipulation in the stylesheets), but a two-finger
+// pinch always does, on the selection and battle screens alike. The stage scripts hold the layout
+// still while the page is zoomed in, so the zoomed view doesn't shrink away from the fingers.
 
 document.addEventListener('DOMContentLoaded', async () => {
     const usernamesMatch = (left, right) =>
@@ -3462,6 +3442,8 @@ const POKEMON_SELECTION_FEATURED_RENDER_BY_ID = Object.freeze({
         const EXPERIMENTAL_BATTLE_MAX_SCALE = 1.6;
         const syncExperimentalBattleScale = () => {
             if (!experimentalBattleRoot) return;
+            // Pinch zoom: while the page is zoomed in, keep the stage where it is (iPhone shrinks innerWidth/Height while zoomed).
+            if (window.visualViewport && window.visualViewport.scale > 1.01) return;
             if (!isExperimentalBattleLayout()) {
                 experimentalBattleRoot.style.removeProperty('--experimental-battle-scale');
                 return;
