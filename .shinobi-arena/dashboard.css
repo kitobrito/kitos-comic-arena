@@ -275,8 +275,12 @@ body:has(#selection:not([hidden])) {
   #selection #start-match { font-size: 1.15rem; }
 }
 
-#border-missions { margin-top: 1rem; }
-#border-missions > summary { margin-bottom: .4rem; cursor: pointer; font-weight: bold; }
+#border-missions { margin: .8rem 0 .6rem; }
+/* A clear bar, so the border missions are easy to find above the character missions. */
+#border-missions > summary { margin-bottom: .5rem; padding: .55rem .8rem; border: 2px solid #ffb36d; border-radius: 4px; cursor: pointer;
+  background: linear-gradient(90deg, #c35a0c, #ff8a1f); color: #fff; font-weight: bold; letter-spacing: .02em; }
+#border-missions > summary:hover { filter: brightness(1.08); }
+#border-missions[open] > summary { margin-bottom: .6rem; }
 #border-mission-list details { padding: 7px 0; border-top: 1px solid #635048; }
 #border-mission-list summary { cursor: pointer; font-weight: bold; }
 #border-mission-list details p { margin-top: 4px; }

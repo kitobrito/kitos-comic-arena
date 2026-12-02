@@ -204,3 +204,16 @@ html#reference-home.tp-on[data-reference-layout] .reference-inner-content .shino
 html#reference-home.tp-on[data-reference-layout] .reference-inner-content .shinobi-wallet .shinobi-wallet-label { color: #ffb36d !important; }
 html#reference-home.tp-on[data-reference-layout] .reference-inner-content .shinobi-wallet .shinobi-wallet-points strong { color: #ffd27a !important; }
 html#reference-home.tp-on[data-reference-layout] .reference-inner-content .shinobi-reward-item .shinobi-buy { color: #fff !important; }
+/* Missions page: Character Missions / Border Missions tabs. */
+.shinobi-mission-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 6px; }
+.shinobi-mission-tab { flex: 1 1 180px; padding: 9px 12px; border: 2px solid #c35a0c; background: #fff7ef; color: #6b2d07;
+  font: 400 20px/1 'Bangers', 'Trebuchet MS', sans-serif; letter-spacing: 1px; cursor: pointer; }
+.shinobi-mission-tab:hover { background: #ffe9d4; }
+.shinobi-mission-tab.is-active { background: linear-gradient(#ff8a1f, #c35a0c); color: #fff; }
+html#reference-home.tp-on[data-reference-layout] .reference-inner-content button.shinobi-mission-tab {
+  color: #6b2d07 !important; background: #fff7ef !important; border: 2px solid #c35a0c !important;
+  font: 400 20px/1 'Bangers', 'Trebuchet MS', sans-serif !important; letter-spacing: 1px !important; text-transform: none !important; }
+html#reference-home.tp-on[data-reference-layout] .reference-inner-content button.shinobi-mission-tab:hover { background: #ffe9d4 !important; }
+html#reference-home.tp-on[data-reference-layout] .reference-inner-content button.shinobi-mission-tab.is-active {
+  color: #fff !important; background: linear-gradient(#ff8a1f, #c35a0c) !important; }
+.shinobi-border-note { margin: 4px 0 8px; font-size: 13px; }
