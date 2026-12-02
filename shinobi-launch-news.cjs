@@ -3,7 +3,7 @@
 // The Shinobi Arena news post: the launch announcement plus the December 1 update.
 // Bump the key whenever the text changes so every server publishes the new version once.
 const title = 'Shinobi Arena launch and December 1 update';
-const key = 'shinobi-arena-launch-news-v10';
+const key = 'shinobi-arena-launch-news-v11';
 const releases = [
     ['comic', '6a211c110000000000000001'],
     ['pokemon', '6a211c110000000000000002'],
@@ -45,9 +45,9 @@ const update = [
     ['Hoshigaki Kisame (S) rework: 1000 Hungry Sharks gives Kisame 5 permanent unpierceable damage reduction and deals 10 piercing damage to any enemy who attacks him or loses chakra, then turns into Samehada Ravage (25 piercing damage and removes a bloodline or ninjutsu chakra). Shark Bomb punishes an enemy’s harmful skills for 2 turns, Super Shark Bomb hits every enemy and drains their chakra, and Samehada Guard is now Samehada Heal: invulnerable for 1 turn, healing 15 health if Kisame drained chakra last turn. New face, Samehada Heal and Samehada Ravage pictures.',
         null, character('hoshigaki-kisame-(s)', '1000 Hungry Sharks', 'Shark Bomb', 'Super Shark Bomb', 'Samehada Heal',
             'Samehada Ravage')],
-    ['Samehada Fusion Kisame (S) is now Shark Form Kisame (S), with a new kit: Predatory Bite, Shark Spines (steals health and helpful effects and stuns chakra drain skills), Super Explosive Water Shockwave (delays the enemy team’s harmful skills), Whirlwind Spin (throws Kisame’s harmful effects onto an enemy, or cleanses Kisame and an ally, with 35% damage reduction) and the new Passive: Samehada Fusion. New face and skill pictures.',
+    ['Samehada Fusion Kisame (S) is now Shark Form Kisame (S), with a new kit: Predatory Bite, Shark Spines (steals health and helpful effects and stuns chakra drain skills), Super Explosive Water Shockwave (delays the enemy team’s harmful skills), Whirlwind Spin (throws Kisame’s harmful effects onto an enemy, or cleanses Kisame and an ally, with 35% damage reduction) and the new Passive: Samehada Fusion. After the Shockwave, Predator Hunting takes its place until used: it marks a random enemy and steals 15 health from them each turn for 3 turns, through invulnerability, while Kisame ignores stuns. New face and skill pictures.',
         null, character('samehada-fusion-kisame-(s)', 'Predatory Bite', 'Shark Spines', 'Super Explosive Water Shockwave',
-            'Whirlwind Spin', 'Passive: Samehada Fusion')],
+            'Whirlwind Spin', 'Passive: Samehada Fusion', 'Predator Hunting')],
     ['ET Mokuton Madara: Great Forest Fire deals normal damage that cannot be increased, instead of affliction damage.', null,
         character('et-mokuton-madara-(s)', 'Great Forest Fire')],
     ['Roles: every character’s role now names their play style instead of a generic Damage label: Assassin, Spiker (one skill deals 50+ damage), AoE, Afflicter, Piercer, Scaler, Drainer, Remover, Controller, Counter, Disruptor, Healer, Protector, Support, Bruiser, Tank, Damage or Hybrid. Every character was checked by hand against their skills. The Characters & Skills page can filter by role, and the manual explains each one.', null],
