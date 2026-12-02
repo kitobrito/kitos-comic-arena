@@ -9,6 +9,8 @@ globalThis.ShinobiCombat = (() => {
   const catalog = new Map(roster.map(fighter => [fighter.id, fighter]));
   const chakraTypes = ['taijutsu', 'bloodline', 'ninjutsu', 'genjutsu'];
   const chakraIcons = { 11: 'taijutsu', 24: 'bloodline', 5: 'ninjutsu', 40: 'genjutsu', 3: 'random' };
+  // Numbers changed in the website character editor (character-edits.js); unchanged numbers pass straight through.
+  const edited = (game, source, kind, value) => globalThis.ShinobiCharacterEdits?.number(game, source, kind, value) ?? value;
   function createFighter(id, side, slot) {
     const unit = {
       side, slot, fighter: ready.get(id), kind: fighterIds.indexOf(id),
@@ -16,6 +18,19 @@ globalThis.ShinobiCombat = (() => {
       history: [], counters: new Map(), modifiers: [], traps: [],
       reserveHealth: 0, whiteClones: null, jionguHearts: 0,
     };
+    // Destructible defense goes through a setter so the character editor can change how much a skill grants.
+    let shields = 0;
+    Object.defineProperty(unit, 'game', { value: null, writable: true, enumerable: false, configurable: true });
+    Object.defineProperty(unit, 'shields', {
+      enumerable: true, configurable: true,
+      get: () => shields,
+      set(next) {
+        const gained = next - shields;
+        const game = unit.game;
+        if (gained > 0 && game?.context?.source) next = shields + edited(game, game.context.source, 'defense', gained);
+        shields = next;
+      },
+    });
     extra[id]?.initialize?.(unit);
     return unit;
   }
@@ -31,6 +46,7 @@ globalThis.ShinobiCombat = (() => {
       teams: teams.map((team, side) => team.map((id, slot) => createFighter(id, side, slot))),
       chakra: teams.map(() => Object.fromEntries(chakraTypes.map(type => [type, 0]))),
     };
+    game.teams.flat().forEach(unit => { unit.game = game; });
     gather(game);
     return game;
   }
@@ -58,6 +74,7 @@ globalThis.ShinobiCombat = (() => {
     if (!unit.hp || (harmful && effect(game, unit, 'immunity')) ||
         ((harmful || enemyEffect) && effect(game, unit, 'perfectSusanoo'))) return;
     if (key === 'invulnerable' && (unit.whiteClones !== null || effect(game, unit, 'noInvulnerability'))) return;
+    if (key === 'hardGuard' && typeof value === 'number') value = edited(game, game.context?.source, 'reduction', value);
     unit.effects[key] = { until: game.turn + rounds * 2 - 1, value };
     const origin = statusOrigin(game, harmful);
     if (origin) unit.effects[key].origin = origin;
@@ -114,6 +131,7 @@ globalThis.ShinobiCombat = (() => {
 
   function heal(game, unit, value) {
     if (toxic(game)) return;
+    value = edited(game, game.context?.source, 'heal', value);
     if (!unit.hp || unit.mangekyo || effect(game, unit, 'friendlyGuard') || effect(game, unit, 'healBlock') ||
         effect(game, unit, 'guySixthGate')) return;
     const healing = resolution.applyResolvedHealing(unit, value);
@@ -201,6 +219,7 @@ globalThis.ShinobiCombat = (() => {
 
   function harm(game, source, target, value, type = 'normal') {
     if (!target.hp) return 0;
+    value = edited(game, source, 'damage', value);
     const irreducible = type.startsWith('irreducible');
     // 'fixed' damage is normal damage that nothing can increase (reductions still apply).
     const fixed = type === 'fixed';

@@ -217,3 +217,76 @@ html#reference-home.tp-on[data-reference-layout] .reference-inner-content button
 html#reference-home.tp-on[data-reference-layout] .reference-inner-content button.shinobi-mission-tab.is-active {
   color: #fff !important; background: linear-gradient(#ff8a1f, #c35a0c) !important; }
 .shinobi-border-note { margin: 4px 0 8px; font-size: 13px; }
+/* Character editor (admins). */
+.shinobi-edit-link { display: inline-block; margin-top: 6px; padding: 5px 10px; border: 2px solid #c35a0c; background: linear-gradient(#ff8a1f, #c35a0c);
+  color: #fff; font: 700 12px/1.2 'Trebuchet MS', sans-serif; text-decoration: none; }
+.shinobi-edit-intro { margin: 6px 0 10px; }
+.shinobi-edit-only { margin: 6px 0 10px; color: #6b2d07; }
+.shinobi-edit-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 8px; }
+.shinobi-edit-card { position: relative; }
+.shinobi-edit-badge { display: inline-block; margin-left: 6px; padding: 1px 6px; background: #c35a0c; color: #fff; font: 700 10px/1.4 'Trebuchet MS', sans-serif;
+  letter-spacing: .5px; text-transform: uppercase; vertical-align: middle; }
+.shinobi-edit-card .shinobi-edit-badge { position: absolute; top: 2px; right: 2px; margin: 0; }
+.shinobi-edit-form { margin: 10px 0 18px; padding: 12px; border: 2px solid #c35a0c; background: #fffaf4; }
+.shinobi-edit-title { margin: 0 0 10px; }
+.shinobi-edit-head, .shinobi-edit-skill-top { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+.shinobi-edit-face { display: grid; justify-items: center; gap: 6px; }
+.shinobi-edit-copy { flex: 1 1 280px; display: grid; gap: 8px; }
+.shinobi-edit-field { display: grid; gap: 3px; margin: 6px 0; }
+.shinobi-edit-label { font: 700 12px/1.2 'Trebuchet MS', sans-serif; letter-spacing: .5px; text-transform: uppercase; color: #6b2d07; }
+.shinobi-edit-hint { font-size: 12px; color: #7a6555; }
+.shinobi-edit-input { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #c9a98c; background: #fff; color: #2a1b16;
+  font: 14px/1.4 'Trebuchet MS', sans-serif; }
+textarea.shinobi-edit-input { resize: vertical; }
+.shinobi-edit-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(110px, 1fr); gap: 0 12px; }
+.shinobi-edit-skills { display: grid; gap: 12px; }
+.shinobi-edit-skill { padding: 10px; border: 1px solid #e0c3a6; background: #fff; }
+.shinobi-edit-skill.is-edited { border-left: 4px solid #c35a0c; }
+.shinobi-edit-slot { margin: 0; font: 400 18px/1 'Bangers', 'Trebuchet MS', sans-serif; letter-spacing: 1px; color: #c35a0c; }
+.shinobi-edit-cost { display: grid; gap: 6px; }
+.shinobi-edit-cost-chosen, .shinobi-edit-cost-add { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.shinobi-edit-button { padding: 7px 12px; border: 2px solid #c35a0c; background: #fff7ef; color: #6b2d07; font: 700 13px/1.2 'Trebuchet MS', sans-serif; cursor: pointer; }
+.shinobi-edit-button:hover:not(:disabled) { background: #ffe9d4; }
+.shinobi-edit-button:disabled { opacity: .55; cursor: default; }
+.shinobi-edit-button.is-small { padding: 4px 8px; font-size: 12px; }
+.shinobi-edit-button.is-save, .shinobi-edit-button.is-test { background: linear-gradient(#ff8a1f, #c35a0c); color: #fff; }
+.shinobi-edit-button.is-danger { border-color: #9b2a1a; color: #9b2a1a; }
+.shinobi-edit-chip { display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px; border: 1px solid #c9a98c; background: #fff7ef; color: #2a1b16;
+  font: 700 12px/1.2 'Trebuchet MS', sans-serif; cursor: pointer; }
+.shinobi-edit-chip .shinobi-chakra { width: 16px; height: 16px; }
+.shinobi-edit-numbers { margin: 8px 0; padding: 8px; background: #fff3e6; border: 1px dashed #e0a670; }
+.shinobi-edit-numbers h4 { margin: 0 0 2px; }
+.shinobi-edit-number { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 5px 0; }
+.shinobi-edit-number .shinobi-edit-input { width: 80px; }
+.shinobi-edit-number.is-changed .shinobi-edit-input { border-color: #c35a0c; background: #fff0de; font-weight: 700; }
+.shinobi-edit-number-label { min-width: 170px; font-weight: 700; }
+.shinobi-edit-arrow { font-weight: 700; color: #c35a0c; }
+.shinobi-edit-original { margin-top: 6px; font-size: 13px; color: #5a4636; }
+.shinobi-edit-result { margin-top: 8px; padding: 8px; border: 1px solid #c9a98c; background: #fdf8f2; }
+.shinobi-edit-result h4 { margin: 0 0 4px; }
+.shinobi-edit-log { margin: 4px 0; padding-left: 18px; font-size: 13px; }
+.shinobi-edit-bar { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; padding: 10px;
+  border-top: 2px solid #c35a0c; background: #2a1b16; }
+.shinobi-edit-message { margin: 0; font-weight: 700; }
+.shinobi-edit-view { font-weight: 700; }
+html#reference-home.tp-on[data-reference-layout] .reference-inner-content .shinobi-edit-form :is(input.shinobi-edit-input, textarea.shinobi-edit-input) {
+  width: 100% !important; box-sizing: border-box !important; padding: 6px 8px !important; border: 1px solid #c9a98c !important; background: #fff !important;
+  color: #2a1b16 !important; font: 14px/1.4 'Trebuchet MS', sans-serif !important; text-transform: none !important; height: auto !important; }
+html#reference-home.tp-on[data-reference-layout] .reference-inner-content .shinobi-edit-number input.shinobi-edit-input { width: 80px !important; }
+html#reference-home.tp-on[data-reference-layout] .reference-inner-content .shinobi-edit-number.is-changed input.shinobi-edit-input {
+  border-color: #c35a0c !important; background: #fff0de !important; font-weight: 700 !important; }
+html#reference-home.tp-on[data-reference-layout] .reference-inner-content button.shinobi-edit-button {
+  padding: 7px 12px !important; border: 2px solid #c35a0c !important; background: #fff7ef !important; color: #6b2d07 !important;
+  font: 700 13px/1.2 'Trebuchet MS', sans-serif !important; text-transform: none !important; letter-spacing: 0 !important; width: auto !important; height: auto !important; }
+html#reference-home.tp-on[data-reference-layout] .reference-inner-content button.shinobi-edit-button.is-small { padding: 4px 8px !important; font-size: 12px !important; }
+html#reference-home.tp-on[data-reference-layout] .reference-inner-content button.shinobi-edit-button:is(.is-save, .is-test) {
+  background: linear-gradient(#ff8a1f, #c35a0c) !important; color: #fff !important; }
+html#reference-home.tp-on[data-reference-layout] .reference-inner-content button.shinobi-edit-button.is-danger { border-color: #9b2a1a !important; color: #9b2a1a !important; background: #fff !important; }
+html#reference-home.tp-on[data-reference-layout] .reference-inner-content button.shinobi-edit-chip {
+  display: inline-flex !important; padding: 2px 6px !important; border: 1px solid #c9a98c !important; background: #fff7ef !important; color: #2a1b16 !important;
+  font: 700 12px/1.2 'Trebuchet MS', sans-serif !important; text-transform: none !important; width: auto !important; height: auto !important; }
+html#reference-home.tp-on[data-reference-layout] .reference-inner-content .shinobi-edit-bar .shinobi-edit-message { color: #ffd27a !important; }
+html#reference-home.tp-on[data-reference-layout] .reference-inner-content .shinobi-edit-bar .shinobi-edit-message.is-bad { color: #ff9b8a !important; }
+html#reference-home.tp-on[data-reference-layout] .reference-inner-content a.shinobi-edit-link:is(:link, :visited, :hover) { color: #fff !important; text-decoration: none !important; }
+html#reference-home.tp-on[data-reference-layout] .reference-inner-content .shinobi-edit-label { color: #6b2d07 !important; }
+html#reference-home.tp-on[data-reference-layout] .reference-inner-content .shinobi-edit-badge { color: #fff !important; background: #c35a0c !important; }
