@@ -536,6 +536,15 @@ globalThis.buildShinobiKits = ({
     target.traps = target.traps.filter(entry => entry.owner.side === target.side);
     for (const [source] of target.marks) if (source.side !== target.side) target.marks.delete(source);
   };
+  // Ohnoki: is he stunned in a way that stops Skyscraper (a Chakra, Ranged, Control harmful skill)?
+  const skyscraperStunned = (g, u) => {
+    if (!u.hp) return true;
+    if (effect(g, u, 'stunImmune')) return false;
+    if (effect(g, u, 'harmStun')) return true;
+    const classes = ['chakra', 'ranged', 'control'];
+    return (effect(g, u, 'stun') ?? []).some(type => type === 'all' ||
+      (type.startsWith('non-') ? !classes.includes(type.slice(4)) : classes.includes(type)));
+  };
   // Kisame (S): Samehada Ravage replaces 1000 Hungry Sharks once the sharks are out.
   const samehadaRavage = enemy((g, u, t) => {
     hit(g, u, t, 25, 'piercing');
@@ -621,7 +630,7 @@ globalThis.buildShinobiKits = ({
     }
   }
   const lightningCloakActive = (_g, u) => Boolean(u.allianceLightningCloak);
-  const lightningStraight = enemy((g, u, t) => hit(g, u, t, 25, 'piercing'), { catalogIndex: 4 });
+  const lightningStraight = enemy((g, u, t) => hit(g, u, t, 25), { catalogIndex: 4 });
   const rebuildStoneGolem = defense => self((_g, u) => { u.stoneGolem = defense; });
   const rebuildSmallGolem = rebuildStoneGolem(25);
   // Ohnoki's Guardian: rebuilding the golem with it also cuts Guardian's cooldown by 2 turns.
@@ -2504,7 +2513,10 @@ globalThis.buildShinobiKits = ({
         const armor = { points: 25, until: Infinity, onBreak: () => gainChakra(g, u.side) };
         u.barriers = [...(u.barriers ?? []).filter(barrier => barrier !== u.edoBeetleArmor), armor];
         u.edoBeetleArmor = armor;
-        u.modifiers.push({ until: Infinity, reduction: 5, edoBeetleArmor: true });
+        // The damage reduction stacks up to 2 times.
+        if (u.modifiers.filter(entry => entry.edoBeetleArmor).length < 2) {
+          u.modifiers.push({ until: Infinity, reduction: 5, edoBeetleArmor: true });
+        }
       }),
       move('any', (g, u, t) => {
         if (t.side === u.side) {
@@ -2859,7 +2871,7 @@ globalThis.buildShinobiKits = ({
         { replace: (g, u) => lightningCloakActive(g, u) ? lightningStraight : null }),
       enemy((g, u, t) => {
         stun(g, t, 'non-affliction', 1);
-        hit(g, u, t, 25);
+        hit(g, u, t, 25, 'piercing');
       }, { allow: lightningCloakActive }),
       enemy((g, u, t) => hit(g, u, t, 25, 'piercingIgnoresGuard'), { allow: lightningCloakActive }),
       enemy((g, u, t) => {
@@ -2903,8 +2915,13 @@ globalThis.buildShinobiKits = ({
         later(g, u, 1, () => {
           if (!t.hp || !marked(g, t, u, 'dustSkyscraper')) return;
           delete t.marks.get(u).dustSkyscraper;
+          // A Control skill: it is cancelled if the enemy went invulnerable or Ohnoki was stunned meanwhile.
+          if (damageFlags(g, u, t).blocked || skyscraperStunned(g, u)) {
+            g.log.push('Dust Release: Skyscraper was cancelled.');
+            return;
+          }
           destroyDestructibleDefense(g, t);
-          hit(g, u, t, 65, 'irreduciblePiercingIgnoresGuard');
+          hit(g, u, t, 65, 'irreduciblePiercing');
           if (!t.hp && u.hp) u.stoneGolem = Math.max(u.stoneGolem ?? 0, 15);
         });
       }, { cost: (g, u, costs) => effect(g, u, 'skyscraperDiscount') ? ['bloodline', 'ninjutsu', 'random'] : costs }),
@@ -3713,7 +3730,7 @@ globalThis.buildShinobiKits = ({
       enemy((g, u, t) => {
         if (marked(g, t, u, 'sharkBomb')) {
           hit(g, u, t, 20, 'piercing');
-          if (available(g, u, t)) disrupt(g, t, ['taijutsu', 'genjutsu'], u, true);
+          if (available(g, u, t)) disrupt(g, t, ['taijutsu', 'genjutsu'], u);
           return;
         }
         if (!available(g, u, t)) return;
@@ -3754,7 +3771,7 @@ globalThis.buildShinobiKits = ({
           heal(g, u, 5);
           when(g, u, 'predatoryDiscount', 1, 1);
         }
-        mark(g, t, u, 'samehadaFusion', 1);
+        mark(g, t, u, 'samehadaFusion', 2);
       }, { cost: (g, u, base) => window(g, u, 'predatoryDiscount') ? ['random'] : base }),
       enemy((g, u, t) => {
         const fused = marked(g, t, u, 'samehadaFusion');
@@ -3768,7 +3785,7 @@ globalThis.buildShinobiKits = ({
         hit(g, u, t, 5, 'affliction');
         if (!t.hp) return;
         apply(g, t, 'delayCast', fused ? 2 : 1, 1, true);
-        if (fused) mark(g, t, u, 'samehadaFusion', 1);
+        if (fused) mark(g, t, u, 'samehadaFusion', 2);
       })),
       move('any', (g, u, t) => {
         if (t.side === u.side) {
@@ -3787,7 +3804,7 @@ globalThis.buildShinobiKits = ({
         if (!attacker.hp) return;
         asPassive(game, kisame, 4, () => {
           if (marked(game, attacker, kisame, 'samehadaFusion')) samehadaSteal(game, kisame, attacker);
-          mark(game, attacker, kisame, 'samehadaFusion', 1);
+          mark(game, attacker, kisame, 'samehadaFusion', 2);
         });
       },
       onHarmfulCast(game, kisame, targets) {
@@ -5433,7 +5450,7 @@ globalThis.buildShinobiKits = ({
         });
       }, { replace: (g, u) => effect(g, u, 'deepForest') ? sleepingForestPollen : null }),
       enemies((g, u, targets) => {
-        const burn = () => targets.forEach(t => hit(g, u, t, 5, 'affliction'));
+        const burn = () => targets.forEach(t => hit(g, u, t, 5, 'fixed'));
         burn();
         if (effect(g, u, 'deepForest')) g.recurring.push({
           source: u, active: () => targets.some(t => t.hp), run: burn, persistsAfterDefeat: true,

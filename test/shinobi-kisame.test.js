@@ -52,7 +52,7 @@ test('Kisame (S): Samehada Ravage deals 25 piercing, removes a bloodline/ninjuts
   assert.equal(game.chakra[1].taijutsu, before.taijutsu);
 });
 
-test('Kisame (S): Shark Bomb punishes harmful skills, and a second bomb steals instead', () => {
+test('Kisame (S): Shark Bomb punishes harmful skills, and a second bomb deals piercing damage and removes chakra', () => {
   const game = kisameBattle();
   const [kisame, ally] = game.teams[0];
   const [naruto] = game.teams[1];
@@ -65,10 +65,10 @@ test('Kisame (S): Shark Bomb punishes harmful skills, and a second bomb steals i
   pass(game);
   fill(game, 1);
   const mine = total(game, 0);
-  cast(game, kisame, 1, naruto);
+  cast(game, kisame, 1, naruto); // no cooldown
   assert.equal(naruto.hp, 60, '20 piercing on an already-bombed enemy');
   assert.equal(game.chakra[1].taijutsu + game.chakra[1].genjutsu, 5);
-  assert.equal(total(game, 0), mine + 1, 'the chakra is stolen');
+  assert.equal(total(game, 0), mine, 'the chakra is removed, not stolen');
 });
 
 test('Kisame (S): Super Shark Bomb hits everyone and makes Kisame ignore non-physical skills', () => {
@@ -131,6 +131,19 @@ test('Shark Form Kisame (S): Predatory Bite marks, and on a marked enemy heals 5
   pass(game);
   pass(game);
   assert.deepEqual(engine().skillCosts(game, kisame, 0), ['random']);
+});
+
+test('Shark Form Kisame (S): marks last 2 turns, so a Bite mark is still there on Kisame\'s next turn', () => {
+  const game = sharkBattle();
+  const [kisame] = game.teams[0];
+  const [naruto] = game.teams[1];
+  kisame.hp = 80;
+  cast(game, kisame, 0, naruto);
+  pass(game);
+  pass(game);
+  assert.ok(engine().cast(game, kisame, 0, naruto, { prepaid: true }));
+  assert.equal(kisame.hp, 90, '5 stolen by the passive + 5 healed by the bite on a marked enemy');
+  assert.equal(naruto.hp, 100 - 20 - 5 - 20, 'second bite + passive steal on the still-marked enemy');
 });
 
 test('Shark Form Kisame (S): Shark Spines steals 30 health and a helpful effect and stuns drain skills', () => {
