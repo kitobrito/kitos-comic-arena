@@ -29,7 +29,7 @@
         'None', 'dragons-bite.jpg', physical, 'bloodline'),
       skill('Dragon’s Wings', 'Guy reflects all enemy physical and chakra skills used on him for 1 turn and increases the damage of Twin Dragons Nunchaku by 5 for 2 turns.',
         2, 'dragons-wings.jpg', physical, 'bloodline'),
-      skill('Dragon’s Claws', 'Guy destroys one enemy’s destructible defense and damage reduction, then deals 20 damage to them and fully stuns them for 1 turn. Increases the damage of Twin Dragons Nunchaku by 10 for 1 turn. This cannot be countered.',
+      skill('Dragon’s Claws', 'Guy destroys one enemy’s destructible defense and damage reduction, then deals 20 damage to them twice and fully stuns them for 1 turn. Increases the damage of Twin Dragons Nunchaku by 10 for 1 turn. This cannot be countered.',
         3, 'dragons-claws.jpg', physical, 'taijutsu', 'bloodline'),
       skill('Dragon’s Tail', 'This skill makes Guy invulnerable for 1 turn.',
         4, 'dragons-tail.jpg', physical, 'random'),

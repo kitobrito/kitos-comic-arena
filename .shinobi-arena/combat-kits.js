@@ -5625,6 +5625,7 @@ globalThis.buildShinobiKits = ({
       enemy((g, u, t) => {
         if (available(g, u, t)) stripGuards(t);
         hit(g, u, t, 20);
+        if (t.hp) hit(g, u, t, 20);
         stun(g, t, 'all', 1);
         apply(g, u, 'clawsNunchaku', 1, 10);
       }),
