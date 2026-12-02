@@ -234,12 +234,72 @@
     tools.append(search, category);
     var count = el('p', 'shinobi-count'); count.setAttribute('role', 'status');
     var grid = el('div', 'shinobi-mission-grid missions-grid');
-    main.append(intro, tools, count, grid);
+    // The player's points, and a Buy button on every shinobi a mission unlocks.
+    var wallet = el('section', 'shinobi-wallet'); wallet.setAttribute('aria-live', 'polite');
+    var buyable = el('label', 'shinobi-buyable');
+    var buyableBox = el('input'); buyableBox.type = 'checkbox';
+    buyable.append(buyableBox, ' Only show shinobi I can buy now');
+    main.append(intro, wallet, tools, count, grid);
     var all = [];
+    var store = null; // null while loading, false when signed out
+    function drawWallet() {
+      wallet.replaceChildren();
+      if (store === null) { wallet.appendChild(el('p', 'shinobi-wallet-note', 'Loading your points…')); return; }
+      if (!store) {
+        wallet.append(el('p', 'shinobi-wallet-title', 'Buy shinobi with points'),
+          el('p', 'shinobi-wallet-note', 'Sign in to see your points and buy shinobi here. Points cost no real money: you earn them by playing.'));
+        return;
+      }
+      var amount = el('div', 'shinobi-wallet-points');
+      amount.append(el('span', 'shinobi-wallet-label', 'Your points'), el('strong', '', store.points.toLocaleString()));
+      var info = el('div', 'shinobi-wallet-info');
+      info.append(el('p', 'shinobi-wallet-rank', store.rank + ' · Level ' + store.level),
+        el('p', 'shinobi-wallet-note', 'Each shinobi costs ' + store.characterCost + ' points once you reach their rank. Points cost no real money: a ranked win earns 10 and a loss earns 1.'));
+      wallet.append(amount, info, buyable);
+    }
+    function canBuy(fighter) {
+      var offer = store && store.characters[fighter.id];
+      return Boolean(offer && !offer.owned && store.level >= offer.level && store.points >= store.characterCost);
+    }
+    function buyButton(fighter) {
+      var offer = store && store.characters[fighter.id];
+      if (store === false || !offer) return null;
+      if (store === null) return null;
+      if (offer.owned) return el('span', 'shinobi-buy is-owned', 'Owned');
+      if (store.level < offer.level) return el('span', 'shinobi-buy is-locked', 'Reach ' + offer.rank);
+      if (store.points < store.characterCost) return el('span', 'shinobi-buy is-locked', 'Need ' + store.characterCost + ' pts');
+      var button = el('button', 'shinobi-buy', 'Buy · ' + store.characterCost + ' pts');
+      button.type = 'button';
+      button.addEventListener('click', function () {
+        if (!window.confirm('Buy ' + fighter.name + ' for ' + store.characterCost + ' points?')) return;
+        button.disabled = true; button.textContent = 'Buying…';
+        fetch('/shinobi/api/characters/purchase', { method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ characterId: fighter.id }) })
+          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            if (!res.ok) { window.alert(res.d.error || 'That purchase did not go through. Please try again.'); return loadStore(); }
+            store.points = res.d.points;
+            store.characters[fighter.id].owned = true;
+            drawWallet(); draw();
+          })
+          .catch(function () { window.alert('That purchase did not go through. Please try again.'); loadStore(); });
+      });
+      return button;
+    }
+    function loadStore() {
+      return fetch('/shinobi/api/store', { credentials: 'same-origin', cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : false; })
+        .catch(function () { return false; })
+        .then(function (data) { store = data; drawWallet(); if (all.length) draw(); });
+    }
+    buyableBox.addEventListener('change', function () { draw(); });
+    drawWallet();
+    loadStore();
     function draw() {
       var q = search.value.trim().toLowerCase();
       var shown = all.filter(function (mission) {
         if (category.value && mission.category !== category.value) return false;
+        if (buyableBox.checked && !mission.unlocks.some(canBuy)) return false;
         if (!q) return true;
         return (mission.name + ' ' + mission.category + ' ' + mission.objectives.join(' ') + ' ' + mission.unlocks.map(function (u) { return u.name; }).join(' ')).toLowerCase().indexOf(q) !== -1;
       });
@@ -258,13 +318,18 @@
           card.appendChild(el('p', 'shinobi-label', 'Unlocks:'));
           var rewards = el('div', 'shinobi-mission-rewards');
           mission.unlocks.forEach(function (fighter) {
+            var item = el('div', 'shinobi-reward-item');
             var a = link(characterHref(fighter.slug), '', 'shinobi-reward');
             a.title = fighter.name;
             a.append(img(fighter.portrait, '', ''), el('span', '', fighter.name));
-            rewards.appendChild(a);
+            item.appendChild(a);
+            var buy = buyButton(fighter);
+            if (buy) item.appendChild(buy);
+            rewards.appendChild(item);
           });
           card.appendChild(rewards);
-          if (mission.price != null) card.appendChild(el('p', 'shinobi-mission-price', 'Or unlock with ' + mission.price + ' points in the Store.'));
+          var allOwned = store && mission.unlocks.every(function (f) { return store.characters[f.id] && store.characters[f.id].owned; });
+          if (mission.price != null && !allOwned) card.appendChild(el('p', 'shinobi-mission-price', 'Or skip the mission and buy ' + (mission.unlocks.length > 1 ? 'them' : 'this shinobi') + ' for ' + mission.price + ' points' + (mission.unlocks.length > 1 ? ' each.' : '.')));
         } else if (mission.border) card.appendChild(el('p', 'shinobi-mission-price', 'Reward: an avatar border (equip it from STYLES on the character select).'));
         return card;
       }));

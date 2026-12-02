@@ -177,3 +177,30 @@ html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-
   font: 400 19px/1.15 'Bangers', 'Trebuchet MS', sans-serif !important; letter-spacing: 0.6px !important;
   margin: 0 0 4px !important;
 }
+/* Missions page: the player's points and Buy buttons. */
+.shinobi-wallet { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 10px 0; padding: 12px 14px; border: 2px solid #c35a0c;
+  background: linear-gradient(110deg, #2a1b16, #3a2418 55%, #5a2c10); color: #fff; box-shadow: 0 2px 8px #0003; }
+.reference-inner-content .shinobi-wallet p { margin: 0 !important; color: #f6e7d8 !important; }
+.shinobi-wallet-points { display: grid; justify-items: center; min-width: 120px; padding: 4px 14px; border: 2px solid #ffb36d; background: #1a110d; }
+.shinobi-wallet-label { font: 700 11px/1.2 'Trebuchet MS', sans-serif; letter-spacing: 1px; text-transform: uppercase; color: #ffb36d; }
+.shinobi-wallet-points strong { font: 400 34px/1.05 'Bangers', 'Trebuchet MS', sans-serif; letter-spacing: 1px; color: #ffd27a; }
+.shinobi-wallet-info { flex: 1 1 260px; display: grid; gap: 3px; }
+.reference-inner-content .shinobi-wallet .shinobi-wallet-rank { font: 700 15px/1.2 'Trebuchet MS', sans-serif; color: #fff !important; }
+.reference-inner-content .shinobi-wallet .shinobi-wallet-title { font: 400 22px/1.1 'Bangers', 'Trebuchet MS', sans-serif; letter-spacing: 1px; color: #ffd27a !important; }
+.shinobi-wallet-note { font-size: 12px; }
+.shinobi-buyable { display: flex; align-items: center; gap: 6px; font: 700 12px/1.2 'Trebuchet MS', sans-serif; color: #ffd27a; cursor: pointer; }
+.shinobi-reward-item { display: grid; justify-items: center; gap: 4px; }
+.shinobi-buy { display: inline-block; padding: 3px 6px; border: 1px solid #ffb36d; background: linear-gradient(#ff8a1f, #c35a0c); color: #fff;
+  font: 700 10px/1.2 'Trebuchet MS', sans-serif; white-space: nowrap; cursor: pointer; }
+.shinobi-buy:hover:not(:disabled) { filter: brightness(1.12); }
+.shinobi-buy:disabled { opacity: .6; cursor: wait; }
+.shinobi-buy.is-owned { background: #2b6b1e; border-color: #4f9c3c; cursor: default; }
+.shinobi-buy.is-locked { background: #5d5149; border-color: #8a7b70; cursor: default; }
+/* The page theme colours all text with an id-level rule, so the wallet repeats its colours at that level. */
+html#reference-home.tp-on[data-reference-layout] .reference-inner-content .shinobi-wallet :is(p, label) { color: #f6e7d8 !important; }
+html#reference-home.tp-on[data-reference-layout] .reference-inner-content .shinobi-wallet .shinobi-wallet-rank { color: #fff !important; }
+html#reference-home.tp-on[data-reference-layout] .reference-inner-content .shinobi-wallet .shinobi-wallet-title,
+html#reference-home.tp-on[data-reference-layout] .reference-inner-content .shinobi-wallet label.shinobi-buyable { color: #ffd27a !important; }
+html#reference-home.tp-on[data-reference-layout] .reference-inner-content .shinobi-wallet .shinobi-wallet-label { color: #ffb36d !important; }
+html#reference-home.tp-on[data-reference-layout] .reference-inner-content .shinobi-wallet .shinobi-wallet-points strong { color: #ffd27a !important; }
+html#reference-home.tp-on[data-reference-layout] .reference-inner-content .shinobi-reward-item .shinobi-buy { color: #fff !important; }
