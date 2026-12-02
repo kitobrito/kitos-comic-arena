@@ -73,3 +73,17 @@ test('Edo Tensei Torune: Kunai Swipe taxes the chosen enemy and damages their al
     assert.ok(engine().effect(game, sasuke, 'skillTax'), 'chosen enemy pays 1 more random chakra');
     assert.ok(!engine().effect(game, sakura, 'skillTax') && !engine().effect(game, tenten, 'skillTax'));
 });
+
+test('Edo Tensei Torune: Beetle Armor has a 4-turn cooldown', () => {
+    const game = battle();
+    const [torune] = game.teams[0];
+    assert.equal(engine().cast(game, torune, 2, torune, { prepaid: true }), true);
+    for (let turn = 1; turn <= 4; turn++) {
+        engine().end(game);
+        engine().end(game);
+        assert.ok(engine().cooldownRemaining(game, torune, 2) > 0, `still cooling down on turn ${turn}`);
+    }
+    engine().end(game);
+    engine().end(game);
+    assert.equal(engine().cooldownRemaining(game, torune, 2), 0, 'ready after 4 turns');
+});
