@@ -582,7 +582,7 @@
     roster().then(function (list) {
       var ready = list.filter(function (f) { return f.battleReady; });
       if (drops) {
-        var newest = ['/chars/shinobi-war-might-guy-(s)', '/chars/et-mokuton-madara-(s)', '/chars/shinobi-alliance-darui-(s)']
+        var newest = ['/chars/twin-dragons-might-guy', '/chars/5th-gate-rock-lee', '/chars/shinobi-war-might-guy-(s)']
           .map(function (id) { return list.find(function (f) { return f.id === id; }); }).filter(Boolean);
         if (newest.length < 3) newest = newest.concat(ready.slice(-3 + newest.length));
         drops.replaceChildren.apply(drops, newest.slice(0, 3).map(function (fighter) {

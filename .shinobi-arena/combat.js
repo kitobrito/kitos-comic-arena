@@ -709,6 +709,10 @@ globalThis.ShinobiCombat = (() => {
           resolution.skillMatchesReflectRule({
             statusMetadata: { reflectExcludeSkillClasses: ['mental'] }, skillClasses, skillIsHarmful: harmful,
           })) redirected = unit;
+        else if (effect(game, recipient, 'reflectPhysicalChakra') && !effect(game, recipient, 'ignoreHelpful') &&
+          resolution.skillMatchesReflectRule({
+            statusMetadata: { reflectOnlySkillClasses: ['physical', 'chakra'] }, skillClasses, skillIsHarmful: harmful,
+          })) redirected = unit;
         const vacuum = effect(game, recipient, 'vacuumReflect');
         if (vacuum?.hp && !effect(game, recipient, 'ignoreHelpful')) {
           redirected = resolution.selectReflectedTarget(living(game, unit.side), recipient, game.random);
