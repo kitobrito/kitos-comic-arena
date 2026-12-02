@@ -239,7 +239,25 @@
     var buyable = el('label', 'shinobi-buyable');
     var buyableBox = el('input'); buyableBox.type = 'checkbox';
     buyable.append(buyableBox, ' Only show shinobi I can buy now');
-    main.append(intro, wallet, tools, count, grid);
+    // Two sections: character missions and border missions (hard missions that reward avatar borders).
+    var section = params.get('section') === 'borders' ? 'borders' : 'characters';
+    var tabs = el('div', 'shinobi-mission-tabs'); tabs.setAttribute('role', 'tablist');
+    var tabButtons = {};
+    [['characters', 'Character Missions'], ['borders', 'Border Missions']].forEach(function (entry) {
+      var b = el('button', 'shinobi-mission-tab', entry[1]);
+      b.type = 'button'; b.setAttribute('role', 'tab');
+      b.addEventListener('click', function () {
+        section = entry[0];
+        var url = new URL(location.href);
+        if (section === 'borders') url.searchParams.set('section', 'borders'); else url.searchParams.delete('section');
+        url.searchParams.delete('mission');
+        history.replaceState(null, '', url);
+        draw();
+      });
+      tabButtons[entry[0]] = b; tabs.appendChild(b);
+    });
+    var borderNote = el('p', 'shinobi-border-note', 'Border missions are the hardest challenges: win in a row with the named shinobi to earn an avatar border, then equip it from STYLES on the character select.');
+    main.append(intro, wallet, tabs, borderNote, tools, count, grid);
     var all = [];
     var store = null; // null while loading, false when signed out
     function drawWallet() {
@@ -299,13 +317,23 @@
     loadStore();
     function draw() {
       var q = search.value.trim().toLowerCase();
-      var shown = all.filter(function (mission) {
-        if (category.value && mission.category !== category.value) return false;
+      Object.keys(tabButtons).forEach(function (key) {
+        var n = all.filter(function (m) { return (key === 'borders') === Boolean(m.border); }).length;
+        tabButtons[key].textContent = (key === 'borders' ? 'Border Missions' : 'Character Missions') + ' (' + n + ')';
+        tabButtons[key].setAttribute('aria-selected', String(key === section));
+        tabButtons[key].classList.toggle('is-active', key === section);
+      });
+      borderNote.hidden = section !== 'borders';
+      category.hidden = section === 'borders';
+      buyable.hidden = section === 'borders';
+      var inSection = all.filter(function (mission) { return (section === 'borders') === Boolean(mission.border); });
+      var shown = inSection.filter(function (mission) {
+        if (section !== 'borders' && category.value && mission.category !== category.value) return false;
         if (buyableBox.checked && !mission.unlocks.some(canBuy)) return false;
         if (!q) return true;
         return (mission.name + ' ' + mission.category + ' ' + mission.objectives.join(' ') + ' ' + mission.unlocks.map(function (u) { return u.name; }).join(' ')).toLowerCase().indexOf(q) !== -1;
       });
-      count.textContent = shown.length + ' of ' + all.length + ' missions';
+      count.textContent = shown.length + ' of ' + inSection.length + (section === 'borders' ? ' border missions' : ' missions');
       grid.replaceChildren.apply(grid, shown.map(function (mission) {
         var card = el('article', 'shinobi-mission mission-card');
         card.id = 'mission-' + mission.slug;
@@ -344,7 +372,10 @@
     status(grid, 'Loading missions…');
     missions().then(function (list) {
       all = list;
-      Array.from(new Set(list.map(function (m) { return m.category; }))).forEach(function (c) { category.appendChild(new Option(c, c)); });
+      Array.from(new Set(list.filter(function (m) { return !m.border; }).map(function (m) { return m.category; })))
+        .forEach(function (c) { category.appendChild(new Option(c, c)); });
+      var linked = params.get('mission') && list.find(function (m) { return m.slug === params.get('mission'); });
+      if (linked) section = linked.border ? 'borders' : 'characters';
       if (params.get('search')) search.value = params.get('search');
       draw();
     }).catch(function () { status(grid, 'Missions could not be loaded. Please refresh the page.'); });

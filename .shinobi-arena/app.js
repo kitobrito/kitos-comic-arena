@@ -728,6 +728,8 @@ function renderMissions() {
   const borders = matches.filter(mission => mission.borderReward);
   const borderSection = document.querySelector('#border-missions');
   borderSection.hidden = borders.length === 0;
+  borderSection.querySelector('summary').textContent =
+    `Border Missions (${borders.length}) · the hardest missions, rewarding avatar borders`;
   if (query && borders.length) borderSection.open = true;
   document.querySelector('#border-mission-list').replaceChildren(...borders.map(missionEntry));
 }
