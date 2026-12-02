@@ -163,3 +163,10 @@ html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-
 .shinobi-news-post .shinobi-news-image { display: block; max-width: 100%; height: auto; margin: 8px 0 12px; border: 1px solid #e3d9c8; }
 .shinobi-news-post hr.news-post-gap { border: 0; border-top: 2px dashed #c9c0b4; margin: 14px 0; }
 .shinobi-news-post h3.shinobi-news-section { margin: 4px 0 8px; color: #c21f1f; font: 700 18px/1.2 'Bangers', 'Trebuchet MS', sans-serif; letter-spacing: 0.5px; text-transform: uppercase; }
+.shinobi-news-character { margin: 6px 0 16px; }
+.shinobi-news-character:empty { display: none; }
+.shinobi-news-character-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.shinobi-news-face { display: block; flex: none; line-height: 0; }
+.shinobi-news-face img { width: 72px; height: 72px; object-fit: cover; border: 2px solid #1d1726; }
+.shinobi-news-face:hover img, .shinobi-news-face:focus-visible img { border-color: #b4232a; }
+.reference-inner-content .shinobi-news-character-name { margin: 0 !important; font-size: 18px !important; }

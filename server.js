@@ -9358,6 +9358,7 @@ const normalizeNewsChanges = (value) =>
 // Links in news posts may only point inside the site ("/missions.html", "/pokemon-missions").
 const NEWS_LINK_HREF_RE = /^\/(?!\/)[A-Za-z0-9\-._~/?=&#%]*$/;
 // Pictures in news posts may only be the site's own images.
+const NEWS_CHARACTER_ID_RE = /^\/chars\/[A-Za-z0-9\-_.()&!']{1,80}$/;
 const NEWS_IMAGE_SRC_RE = /^\/assets\/[A-Za-z0-9\-._~/%]+\.(?:png|jpe?g|webp|gif)$/i;
 const normalizeNewsBlocks = (value) =>
     (Array.isArray(value) ? value : [])
@@ -9373,6 +9374,16 @@ const normalizeNewsBlocks = (value) =>
                 block.src = NEWS_IMAGE_SRC_RE.test(src) && !src.includes('..') ? src : '';
                 block.alt = typeof entry?.alt === 'string' ? entry.alt.trim().slice(0, 300) : '';
             }
+            if (type === 'character') {
+                // A Shinobi character change: the site shows their face (linked to their character page)
+                // and the named skills exactly as they appear on Characters & Skills.
+                const id = typeof entry?.id === 'string' ? entry.id.trim() : '';
+                block.id = NEWS_CHARACTER_ID_RE.test(id) && !id.includes('..') ? id : '';
+                block.skills = (Array.isArray(entry?.skills) ? entry.skills : [])
+                    .filter((name) => typeof name === 'string' && name.trim())
+                    .map((name) => name.trim().slice(0, 80))
+                    .slice(0, 8);
+            }
             return block;
         })
         .filter(
@@ -9380,7 +9391,8 @@ const normalizeNewsBlocks = (value) =>
                 entry.type === 'divider' ||
                 (entry.type === 'image' && entry.src) ||
                 (entry.type === 'paragraph' && entry.text) ||
-                (entry.type === 'link' && entry.text && entry.href)
+                (entry.type === 'link' && entry.text && entry.href) ||
+                (entry.type === 'character' && entry.id)
         )
         .slice(0, 200);
 
