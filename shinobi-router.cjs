@@ -71,6 +71,8 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         const rank = globalThis.ShinobiMissions.rankOf(mission);
         if (mission.unlocks.length) missionRanks[mission.id] = ranks[rank][0];
         for (const id of mission.unlocks) {
+            // Only the newest characters still need unlocking; everyone owns the rest.
+            if (!globalThis.ShinobiMissions.newCharacters.has(id)) continue;
             const offer = offers.get(id);
             if (offer) {
                 offer.missions.push(mission.id);
@@ -509,6 +511,9 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
     router.post('/api/characters/purchase', async (req, res) => {
         const id = req.body?.characterId;
         const offer = offers.get(id);
+        if (!offer && siteRoster.some(fighter => fighter.id === id)) {
+            return res.status(409).json({ error: 'Character is already unlocked.' });
+        }
         if (!offer) return res.status(400).json({ error: 'This character is not available for purchase.' });
         const username = req.authUser.username;
         const collection = getUsers();
