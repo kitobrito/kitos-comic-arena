@@ -254,12 +254,13 @@
       amount.append(el('span', 'shinobi-wallet-label', 'Your points'), el('strong', '', store.points.toLocaleString()));
       var info = el('div', 'shinobi-wallet-info');
       info.append(el('p', 'shinobi-wallet-rank', store.rank + ' · Level ' + store.level),
-        el('p', 'shinobi-wallet-note', 'Each shinobi costs ' + store.characterCost + ' points once you reach their rank. Points cost no real money: a ranked win earns 10 and a loss earns 1.'));
+        el('p', 'shinobi-wallet-note', 'Shinobi cost ' + store.characterCost + ' points, plus 25 for every rank above Genin they require, once you reach that rank. Points cost no real money: a ranked win earns 10 and a loss earns 1.'));
       wallet.append(amount, info, buyable);
     }
+    function priceOf(offer) { return offer && offer.price != null ? offer.price : store.characterCost; }
     function canBuy(fighter) {
       var offer = store && store.characters[fighter.id];
-      return Boolean(offer && !offer.owned && store.level >= offer.level && store.points >= store.characterCost);
+      return Boolean(offer && !offer.owned && store.level >= offer.level && store.points >= priceOf(offer));
     }
     function buyButton(fighter) {
       var offer = store && store.characters[fighter.id];
@@ -267,11 +268,12 @@
       if (store === null) return null;
       if (offer.owned) return el('span', 'shinobi-buy is-owned', 'Owned');
       if (store.level < offer.level) return el('span', 'shinobi-buy is-locked', 'Reach ' + offer.rank);
-      if (store.points < store.characterCost) return el('span', 'shinobi-buy is-locked', 'Need ' + store.characterCost + ' pts');
-      var button = el('button', 'shinobi-buy', 'Buy · ' + store.characterCost + ' pts');
+      var cost = priceOf(offer);
+      if (store.points < cost) return el('span', 'shinobi-buy is-locked', 'Need ' + cost + ' pts');
+      var button = el('button', 'shinobi-buy', 'Buy · ' + cost + ' pts');
       button.type = 'button';
       button.addEventListener('click', function () {
-        if (!window.confirm('Buy ' + fighter.name + ' for ' + store.characterCost + ' points?')) return;
+        if (!window.confirm('Buy ' + fighter.name + ' for ' + cost + ' points?')) return;
         button.disabled = true; button.textContent = 'Buying…';
         fetch('/shinobi/api/characters/purchase', { method: 'POST', credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ characterId: fighter.id }) })
@@ -475,7 +477,7 @@
       ['Winning', ['Defeat all three enemy characters to win. Surrender ends the match as a loss. Ranked wins move you up the ladder and earn points.']],
       ['Roles', ['Every character has a role worked out from what their skills do. Damage dealers: Assassin (finishes off low-health enemies), Spiker (one skill deals 50+ damage), AoE (mostly hits all enemies), Afflicter (affliction damage), Piercer (piercing damage), Scaler (grows stronger with stacks or repeated use) and Damage (straightforward damage). Utility: Drainer (steals chakra), Remover (removes chakra), Controller (stuns), Counter (counters or reflects skills), Disruptor (raises costs and cooldowns, or stops damage reduction and invulnerability), Healer, Protector (shields allies), Support, Bruiser (hits hard and toughens up), Tank (mostly toughens up) and Hybrid (an even mix).']],
       ['Ranks', ['Ladder games earn experience, and experience raises your level from 1 to 50. Beating a higher-level player earns more; losing to a lower-level one costs more. Every 5 levels is a new rank: Academy Student (levels 1-5), Genin (6-10), Chuunin (11-15), Missing-Nin (16-20), ANBU (21-25), Jounin (26-30), Sannin (31-35), Jinchuuriki (36-40), Akatsuki (41-45) and Kage (46-50). The six Kage with the most experience get their own titles and hats: #1 Ten-Tails Jinchuuriki, #2 Hokage, #3 Tsuchikage, #4 Raikage, #5 Mizukage and #6 Kazekage; every other Kage wears the Kage hat. Your rank hat frames your characters in battle.']],
-      ['Points and Unlocks', ['Every account starts with 1,000 points. A ranked win earns 10 points and a ranked loss earns 1. Characters can be unlocked by completing their mission, or bought for 100 points in the Store once you reach the rank they require.',
+      ['Points and Unlocks', ['Every account starts with 1,000 points. A ranked win earns 10 points and a ranked loss earns 1. Characters can be unlocked by completing their mission, or bought in the Store once you reach the rank they require. Academy Student and Genin characters cost 100 points, and every rank above Genin adds 25 (Kage characters cost 300).',
         'Missions progress automatically as you play. Border missions reward avatar borders, which you equip from STYLES on the character select.']],
     ];
     main.appendChild(el('h1', '', 'Shinobi Arena Game Manual'));
@@ -582,7 +584,7 @@
     roster().then(function (list) {
       var ready = list.filter(function (f) { return f.battleReady; });
       if (drops) {
-        var newest = ['/chars/shinobi-war-might-guy-(s)', '/chars/et-mokuton-madara-(s)', '/chars/shinobi-alliance-darui-(s)']
+        var newest = ['/chars/twin-dragons-might-guy', '/chars/5th-gate-rock-lee', '/chars/shinobi-war-might-guy-(s)']
           .map(function (id) { return list.find(function (f) { return f.id === id; }); }).filter(Boolean);
         if (newest.length < 3) newest = newest.concat(ready.slice(-3 + newest.length));
         drops.replaceChildren.apply(drops, newest.slice(0, 3).map(function (fighter) {

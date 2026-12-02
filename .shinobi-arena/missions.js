@@ -37,16 +37,107 @@ globalThis.ShinobiMissions = (() => {
 
   const starters = roster.filter(fighter => fighter.unlock === 'No requirements');
   const rosterById = new Map(roster.map(fighter => [fighter.id, fighter]));
-  function customObjective(mission) {
-    const reward = rosterById.get(mission.unlocks[0]);
-    const words = `${reward?.name ?? ''} ${mission.name}`.toLowerCase().split(/[^a-z]+/);
-    const match = starters.find(fighter => fighter.name.toLowerCase().split(' ').some(name => words.includes(name)));
-    const seed = [...mission.id].reduce((hash, character) => (Math.imul(hash, 31) + character.charCodeAt(0)) >>> 0, 0);
-    const fighter = match ?? starters[seed % starters.length];
-    const goal = winGoal(10);
-    return { rule: { type: 'wins', goal, fighters: [fighter.id] },
-      text: `Win ${goal} battles with ${fighter.name} in any match type.` };
+
+  // A mission's rank: its "Rank: At least ..." requirement, or else its category. The server prices
+  // characters from the same rank (shinobi-router.cjs).
+  const rankNames = ['Academy Student', 'Genin', 'Chuunin', 'Missing-Nin', 'ANBU', 'Jounin', 'Sannin', 'Jinchuuriki',
+    'Akatsuki', 'Kage'];
+  const categoryRanks = {
+    'B Rank Missions': 2, 'A Rank Missions': 3, 'S Rank Missions': 7,
+    'Shippuuden Missions': 2, 'Five Kage Summit Missions': 5, 'Fourth Shinobi World War Pt. 1 Missions': 4,
+  };
+  // Ranks that fit who a mission's reward is (Kages at Kage, Akatsuki members at Akatsuki, and so on). A mission
+  // takes the highest of these and its category's rank, so this only ever raises a mission.
+  const rankByReward = {
+    Kage: ['Senju Hashirama', 'Shodai Hokage', 'Nidaime Hokage', 'Sandaime Hokage', 'Yondaime Hokage', 'Namikaze Minato',
+      'Uchiha Madara', 'ET Mokuton Madara (S)', 'Edo Tensei Susanoo Madara (S)', 'Raikage (S)', 'Mizukage (S)',
+      'Tsuchikage (S)', 'Kazekage Gaara (S)', 'Tsunade (S)', 'Shinobi Alliance Tsunade (S)', 'Shinobi Alliance Gaara (S)',
+      'Shinobi Alliance Mei (S)', 'ET Nidaime Mizukage (S)', 'ET Sandaime Raikage (S)', 'Edo Tensei Muu (S)',
+      'Edo Tensei Rasa (S)', 'Karatachi Yagura', 'Edo Tensei Yagura (S)', 'Shinobi War Tobi (S)'],
+    Akatsuki: ['Uchiha Itachi', 'Uchiha Itachi (S)', 'Susanoo Itachi (S)', 'Edo Tensei Itachi (S)', 'ET Susanoo Itachi (S)',
+      'Hoshigaki Kisame', 'Hoshigaki Kisame (S)', 'Deidara (S)', 'True Art Deidara (S)', 'Edo Tensei Deidara (S)',
+      'Hiruko Sasori (S)', 'Sasori of the Red Sand (S)', 'True Form Sasori', 'Edo Tensei Sasori (S)', 'Hidan (S)',
+      'Kakuzu (S)', 'Edo Tensei Kakuzu (S)', 'Konan (S)', 'Konan of the Rain (S)', 'Nagato (S)', 'Edo Tensei Nagato (S)',
+      'Deva Path Pein (S)', 'Asura Path Pein (S)', 'Animal Path Pein (S)', 'Female Animal Path Pein (S)',
+      'Human Path Pein (S)', 'Naraka Path Pein (S)', 'Preta Path Pein (S)', 'Tobi (S)', 'Zetsu (S)', 'Masked Man',
+      'Yahiko (S)'],
+    Jinchuuriki: ['Kyuubi Naruto', 'Four Tail Kyuubi Naruto (S)', 'Shukaku Gaara', 'Hachibi Bee (S)', 'Killer Bee (S)',
+      'Shinobi Alliance Bee (S)', 'Shinobi Alliance Naruto (S)', 'Nii Yugito (S)', 'Edo Tensei Yugito (S)', 'Utakata (S)',
+      'Edo Tensei Fuu (S)', 'Edo Tensei Roshi (S)', 'Edo Tensei Kinkaku (S)', 'Edo Tensei Ginkaku (S)'],
+    Sannin: ['Jiraiya', 'Orochimaru', 'Tsunade', 'Jiraiya (S)', 'Sennin Jiraiya (S)', 'Orochimaru (S)', 'Shiore Orochimaru',
+      'Sennin Naruto (S)', 'Sennin Kabuto (S)', 'White Snake Kabuto (S)', 'Hanzo of the Salamander (S)',
+      'Edo Tensei Hanzo (S)', 'Fukasaku and Shima (S)', 'Shimura Danzo (S)', 'Mangekyou Sasuke (S)', 'Susanoo Sasuke (S)',
+      'Uchiha Shisui (S)', 'Uzumaki Kushina', 'Mifune (S)', 'Shark Form Kisame (S)'],
+    Jounin: ['Hatake Kakashi', 'Hatake Kakashi (S)', 'Shinobi Alliance Kakashi (S)', 'Maito Gai', 'Maito Gai (S)',
+      'Sarutobi Asuma', 'Sarutobi Asuma (S)', 'Yuhi Kurenai', 'Yamato (S)', 'Nara Shikaku (S)', 'Hyuuga Hiashi (S)',
+      'Yamanaka Inoichi (S)', 'Akimichi Chouza (S)', 'Morino Ibiki (S)', 'Chiyo (S)', 'Edo Tensei Chiyo (S)',
+      'Uchiha Sasuke (S)', 'Gaara Rehabilitated', 'Temari (S)', 'Kankuro (S)', 'Itachi Body Double (S)',
+      'Kisame Body Double (S)', 'Edo Tensei Zabuza (S)', 'Edo Tensei Kimimaro (S)', 'Edo Tensei Mangetsu (S)',
+      'Edo Tensei Jinpachi (S)', 'Edo Tensei Ameyuri (S)', 'Edo Tensei Kuriarare (S)', 'Edo Tensei Fuguki (S)',
+      'Edo Tensei Jinin (S)', 'Edo Tensei Pakura (S)', 'Edo Tensei Haku (S)', 'Young Kushina'],
+    'Missing-Nin': ['Momochi Zabuza', 'Kimimaro', 'Yakushi Kabuto', 'Yakushi Kabuto (S)', 'Cursed Seal Sasuke',
+      'Hebi Sasuke (S)', 'Hozuki Suigetsu (S)', 'Karin (S)', 'Juugo (S)', 'Guren (S)', 'Mitarashi Anko', 'Baki',
+      'Gekko Hayate'],
+    Chuunin: ['5th Gate Rock Lee', 'Uzumaki Naruto (S)', 'Haruno Sakura (S)', 'Young Nagato (S)', 'Young Konan (S)',
+      'Young Yahiko (S)'],
+  };
+  const rewardRanks = new Map();
+  for (const [rank, list] of Object.entries(rankByReward)) {
+    for (const name of list) {
+      const id = names.get(name.toLowerCase());
+      if (id) rewardRanks.set(id, rankNames.indexOf(rank));
+    }
   }
+  function rankOf(mission) {
+    const explicit = rankNames.findIndex(name => mission.requirements?.includes(`Rank: At least ${name}`));
+    if (explicit >= 0) return explicit;
+    return Math.max(categoryRanks[mission.category] ?? 0, ...mission.unlocks.map(id => rewardRanks.get(id) ?? 0));
+  }
+  // Every unlock mission is one goal, harder the higher its rank: 4, 6, 8 or 10 wins, then 6 wins in a row
+  // for Jinchuuriki and Akatsuki missions and 8 in a row for Kage missions.
+  const goals = [[4, 'wins'], [4, 'wins'], [6, 'wins'], [6, 'wins'], [8, 'wins'], [8, 'wins'], [10, 'wins'],
+    [6, 'streak'], [6, 'streak'], [8, 'streak']];
+  const goalFor = mission => goals[Math.min(rankOf(mission), goals.length - 1)];
+
+  // The lowest mission rank that unlocks each character (characters with no mission are always owned).
+  const unlockRank = new Map();
+  for (const mission of globalThis.shinobiMissions) {
+    for (const id of mission.unlocks) unlockRank.set(id, Math.min(unlockRank.get(id) ?? Infinity, rankOf(mission)));
+  }
+  // Words that don't make two characters related.
+  const commonWords = new Set(['the', 'of', 'a', 'an', 'and', 'in', 'to', 'no', 's', 'with', 'from', 'for', 'edo', 'tensei',
+    'et', 'shinobi', 'war', 'alliance', 'young', 'kid', 'adult', 'true', 'form', 'mode', 'sage', 'mission', 'missions',
+    'his', 'her', 'their', 'last', 'first', 'new', 'old']);
+  const words = text => text.toLowerCase().split(/[^a-z]+/).filter(word => word.length > 1 && !commonWords.has(word));
+  const seedOf = mission => [...mission.id].reduce((hash, character) => (Math.imul(hash, 31) + character.charCodeAt(0)) >>> 0, 0);
+  // Up to three characters related to a mission's reward (sharing a name with it or the mission), picked from
+  // characters a player at that rank can already have: starters and characters unlocked by lower-rank missions.
+  function relatedFighters(mission) {
+    const rank = rankOf(mission);
+    const rewards = mission.unlocks.map(id => rosterById.get(id)).filter(Boolean);
+    const rewardWords = new Set(rewards.flatMap(fighter => words(fighter.name)));
+    const missionWords = new Set(words(mission.name));
+    const rewardNames = new Set(rewards.map(fighter => simplify(fighter.name)));
+    const scored = roster
+      .filter(fighter => !mission.unlocks.includes(fighter.id) && !rewardNames.has(simplify(fighter.name)) &&
+        (!unlockRank.has(fighter.id) || unlockRank.get(fighter.id) < rank))
+      .map(fighter => ({ fighter, score: words(fighter.name).reduce((sum, word) =>
+        sum + (rewardWords.has(word) ? 2 : 0) + (missionWords.has(word) ? 1 : 0), 0) }))
+      .filter(entry => entry.score > 0)
+      .sort((a, b) => b.score - a.score || Number(!starters.includes(a.fighter)) - Number(!starters.includes(b.fighter)));
+    const picked = scored.slice(0, 3).map(entry => entry.fighter.id);
+    return picked.length ? picked : [starters[seedOf(mission) % starters.length].id];
+  }
+  const listNames = ids => {
+    const list = ids.map(id => rosterById.get(id).name);
+    return list.length > 1 ? `${list.slice(0, -1).join(', ')} or ${list.at(-1)}` : list[0];
+  };
+  function unlockGoal(mission, fighters) {
+    const [goal, type] = goalFor(mission);
+    return { rule: { type, goal, fighters },
+      text: `Win ${goal} battles${type === 'streak' ? ' in a row' : ''} with ${listNames(fighters)}.` };
+  }
+
   const missions = globalThis.shinobiMissions.map(mission => {
     if (mission.borderReward) {
       const rules = mission.streakFighters.map(id => ({ type: 'streak', goal: mission.streakGoal, fighters: [id] }));
@@ -54,13 +145,16 @@ globalThis.ShinobiMissions = (() => {
         `Win ${rule.goal} battles in a row with ${rosterById.get(rule.fighters[0]).name}.`);
       return { ...mission, objectives, displayObjectives: objectives, rules, available: true };
     }
-    if (!mission.objectives.length) {
-      const { rule, text } = customObjective(mission);
-      return { ...mission, displayObjectives: [text], rules: [rule], available: true, custom: true };
+    if (!mission.unlocks.length) {
+      const rules = mission.objectives.map(objective);
+      return { ...mission, displayObjectives: mission.objectives.map(scaledText), rules, available: false };
     }
-    const rules = mission.objectives.map(objective);
-    return { ...mission, displayObjectives: mission.objectives.map(scaledText), rules,
-      available: mission.unlocks.length > 0 && rules.length > 0 && rules.every(Boolean) };
+    // Missions with their own objectives keep the characters they name (the first three); the rest get
+    // related characters and are worked on by tracking them, as before.
+    const named = [...new Set(mission.objectives.map(objective).filter(Boolean).flatMap(rule => rule.fighters))].slice(0, 3);
+    const custom = !named.length;
+    const { rule, text } = unlockGoal(mission, custom ? relatedFighters(mission) : named);
+    return { ...mission, displayObjectives: [text], rules: [rule], available: true, ...(custom ? { custom } : {}) };
   });
   const unlocks = new Map();
   for (const mission of missions) {
@@ -165,6 +259,6 @@ globalThis.ShinobiMissions = (() => {
     return completed;
   }
 
-  return { missions, required, owned, unlocked, count, record, track, untrack, trackedMissions, equippedBorder, toggleBorder,
+  return { missions, rankOf, required, owned, unlocked, count, record, track, untrack, trackedMissions, equippedBorder, toggleBorder,
     complete: mission => state.completed.includes(mission.id) };
 })();

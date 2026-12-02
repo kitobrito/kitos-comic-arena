@@ -194,6 +194,26 @@ globalThis.buildShinobiKits = ({
     u.hp = Math.max(1, u.hp - damage);
     g.log.push(`${u.fighter.name} took ${before - u.hp} affliction damage from Muscle Destruction.`);
   };
+  // Twin Dragons Might Guy. Dragon's Bite, Wings and Claws each add damage to Twin Dragons Nunchaku while active.
+  const nunchakuBonus = (g, u) => (effect(g, u, 'biteNunchaku') || 0) + (effect(g, u, 'wingsNunchaku') || 0) +
+    (effect(g, u, 'clawsNunchaku') || 0);
+  // Passive: Twin Dragons Nunchaku. After every skill Guy strikes two random enemies for 5 damage. If both strikes
+  // land on the same enemy, his active cooldowns drop by 1 turn and he gains 5 permanent destructible defense.
+  const twinDragonsNunchaku = (g, u) => {
+    const enemies = allEnemies(g, u);
+    if (!u.hp || !enemies.length) return;
+    const strikes = [0, 1].map(() => enemies[Math.floor(g.random() * enemies.length)]);
+    const combo = strikes[0] === strikes[1] && available(g, u, strikes[0]);
+    const damage = 5 + nunchakuBonus(g, u);
+    const context = g.context;
+    g.context = { ...context, classes: 'physical, instant.', name: 'Twin Dragons Nunchaku', index: 4 };
+    for (const target of strikes) hit(g, u, target, damage);
+    g.context = context;
+    if (!combo || !u.hp) return;
+    u.cooldown = u.cooldown.map(until => until > g.turn ? Math.max(g.turn, until - 2) : until);
+    u.shields += 5;
+    g.log.push(`${u.fighter.name}'s Twin Dragons Nunchaku struck the same enemy twice.`);
+  };
   const zakuCut = (g, u, t) => {
     hit(g, u, t, 25);
     when(g, u, 'extremeCutter', 1, 1);
@@ -5589,6 +5609,29 @@ globalThis.buildShinobiKits = ({
         when(g, u, 'gateAgilityDiscount', 1, 1);
       }),
     ], { afterCast: muscleDestruction }),
+    'twin-dragons-might-guy': Object.assign([
+      // Dragon's Bite
+      enemy((g, u, t) => {
+        hit(g, u, t, 20);
+        apply(g, u, 'hardGuard', 1, 10);
+        apply(g, u, 'biteNunchaku', 1, 5);
+      }),
+      // Dragon's Wings
+      self((g, u) => {
+        apply(g, u, 'reflectPhysicalChakra', 1);
+        apply(g, u, 'wingsNunchaku', 2, 5);
+      }),
+      // Dragon's Claws
+      enemy((g, u, t) => {
+        if (available(g, u, t)) stripGuards(t);
+        hit(g, u, t, 20);
+        if (t.hp) hit(g, u, t, 20);
+        stun(g, t, 'all', 1);
+        apply(g, u, 'clawsNunchaku', 1, 10);
+      }),
+      // Dragon's Tail
+      block,
+    ], { afterCast: twinDragonsNunchaku }),
   };
   return Object.fromEntries(Object.entries(kits).map(([slug, moves]) => ['/chars/' + slug, moves]));
 };

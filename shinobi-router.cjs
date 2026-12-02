@@ -9,6 +9,9 @@ const chatMinInterval = 900;
 const chatHistoryLimit = 50;
 
 const characterCost = 100;
+// Characters cost 25 more points for every rank above Genin that their unlock requires.
+const characterPriceStep = 25;
+const priceForRank = rank => characterCost + characterPriceStep * Math.max(0, rank - 1);
 const startingPoints = 1000;
 const rankedWinPoints = 10;
 const rankedLossPoints = 1;
@@ -48,16 +51,12 @@ const experienceOf = ranked => Math.min(maxExperience, Math.max(0, Number.isFini
 // Titles (and hats) for the #1 to #6 Kage on the ladder; every other Kage is "Kage" with the Kage hat.
 const topKageTitles = ['Ten-Tails Jinchuuriki', 'Hokage', 'Tsuchikage', 'Raikage', 'Mizukage', 'Kazekage'];
 const rankIndexFor = level => ranks.findLastIndex(([, minimum]) => level >= minimum);
-const categoryRanks = {
-    'B Rank Missions': 2, 'A Rank Missions': 3, 'S Rank Missions': 7,
-    'Shippuuden Missions': 2, 'Five Kage Summit Missions': 5, 'Fourth Shinobi World War Pt. 1 Missions': 4,
-};
 
 const { durationMs } = require('./scripts/battle-clock');
 
 module.exports = function shinobiRouter(directory, requireSession, getUsers, bots = null, turnDurationMs = durationMs, getMatches = () => null, requirePageSession = requireSession) {
-    for (const module of ['roster-data.js', 'skill-range.js', 'mission-data.js', 'madara-content.js', 'guy-content.js', 'darui-content.js', 'kage-content.js', 'torune-content.js', 'gate-lee-content.js',
-        'combat-kits.js', 'combat.js', 'match-protocol.js']) {
+    for (const module of ['roster-data.js', 'skill-range.js', 'mission-data.js', 'madara-content.js', 'guy-content.js', 'twin-dragons-guy-content.js', 'darui-content.js', 'kage-content.js', 'torune-content.js', 'gate-lee-content.js',
+        'combat-kits.js', 'combat.js', 'match-protocol.js', 'missions.js']) {
         require(path.join(directory, module));
     }
     const engine = globalThis.ShinobiCombat;
@@ -69,8 +68,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
     const offers = new Map();
     const missionRanks = {};
     for (const mission of missionById.values()) {
-        const explicit = ranks.findIndex(([name]) => mission.requirements?.includes(`Rank: At least ${name}`));
-        const rank = explicit < 0 ? categoryRanks[mission.category] ?? 0 : explicit;
+        const rank = globalThis.ShinobiMissions.rankOf(mission);
         if (mission.unlocks.length) missionRanks[mission.id] = ranks[rank][0];
         for (const id of mission.unlocks) {
             const offer = offers.get(id);
@@ -82,13 +80,17 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
             }
         }
     }
+    for (const offer of offers.values()) offer.price = priceForRank(offer.rank);
 
     function getEconomy(arena = {}) {
         const purchased = arena.purchasedCharacters ?? [];
         const ranked = { wins: arena.ranked?.wins ?? 0, losses: arena.ranked?.losses ?? 0 };
         ranked.experience = experienceOf(arena.ranked);
         const level = levelFor(ranked.experience);
-        return { points: startingPoints + (arena.earnedPoints ?? 0) - characterCost * purchased.length,
+        // What each purchase cost. Purchases from before prices varied by rank have no record and cost 100.
+        const paid = new Map((arena.purchaseLog ?? []).map(entry => [entry.id, entry.price]));
+        const spent = purchased.reduce((sum, id) => sum + (Number.isFinite(paid.get(id)) ? paid.get(id) : characterCost), 0);
+        return { points: startingPoints + (arena.earnedPoints ?? 0) - spent,
             purchased, rank: ranks[rankIndexFor(level)][0], level, ranked };
     }
 
@@ -368,7 +370,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         rosterJson ??= JSON.stringify({ characters: siteRoster.map(fighter => ({
             id: fighter.id, slug: fighter.id.replace(/^\/chars\//, ''), name: fighter.name, bio: fighter.bio,
             unlock: fighter.unlock || '', battleReady: engine.ready.has(fighter.id), role: globalThis.ShinobiRoles.role(fighter), portrait: portraitOf(fighter),
-            missions: unlockMissions.get(fighter.id) ?? [], price: offers.has(fighter.id) ? characterCost : null,
+            missions: unlockMissions.get(fighter.id) ?? [], price: offers.get(fighter.id)?.price ?? null,
             rank: offers.has(fighter.id) ? ranks[offers.get(fighter.id).rank][0] : null,
             skills: fighter.skills.map(skill => ({
                 name: skill.name, description: skill.description, classes: skill.classes || '', cooldown: skill.cooldown || '0',
@@ -391,7 +393,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
                 border: Boolean(mission.borderReward),
                 unlocks: mission.unlocks.map(id => byId.get(id)).filter(Boolean)
                     .map(fighter => ({ id: fighter.id, slug: fighter.id.replace(/^\/chars\//, ''), name: fighter.name, portrait: portraitOf(fighter) })),
-                price: mission.unlocks.some(id => offers.has(id)) ? characterCost : null,
+                price: mission.unlocks.map(id => offers.get(id)?.price).find(Number.isFinite) ?? null,
             })) });
         return missionsJson;
     }
@@ -456,7 +458,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
             team: user?.shinobiArena?.team, missions: user?.shinobiArena?.missions, unlockAll,
             ...economy, characterCost, missionRanks,
             offers: Object.fromEntries([...offers].map(([id, { rank, missions }]) =>
-                [id, { rank: ranks[rank][0], level: ranks[rank][1], mission: missions[0] }])),
+                [id, { rank: ranks[rank][0], level: ranks[rank][1], mission: missions[0], price: priceForRank(rank) }])),
         }).replace(/</g, '\\u003c');
         res.set('Cache-Control', 'no-store').type('js').send(`globalThis.shinobiAccount = ${payload};`);
     });
@@ -470,8 +472,8 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         const unlockAll = hasAdminUnlock(user);
         res.json({
             username: user.username, points: economy.points, rank: economy.rank, level: economy.level, characterCost,
-            characters: Object.fromEntries([...offers].map(([id, { rank }]) => [id, {
-                rank: ranks[rank][0], level: ranks[rank][1], owned: unlockAll || ownsCharacter(user, id),
+            characters: Object.fromEntries([...offers].map(([id, { rank, price }]) => [id, {
+                rank: ranks[rank][0], level: ranks[rank][1], price, owned: unlockAll || ownsCharacter(user, id),
             }])),
         });
     });
@@ -517,12 +519,12 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         if (ownsCharacter(user, id)) return res.status(409).json({ error: 'Character is already unlocked.' });
         const [rank, level] = ranks[offer.rank];
         if (economy.level < level) return res.status(403).json({ error: `Reach ${rank} (level ${level}) to buy this character.` });
-        if (economy.points < characterCost) return res.status(409).json({ error: 'You need 100 points to buy this character.' });
+        if (economy.points < offer.price) return res.status(409).json({ error: `You need ${offer.price} points to buy this character.` });
         const result = await collection.updateOne({
             username,
             'shinobiArena.purchasedCharacters': arena?.purchasedCharacters ?? { $exists: false },
             'shinobiArena.missions.completed': { $nin: offer.missions },
-        }, { $addToSet: { 'shinobiArena.purchasedCharacters': id } });
+        }, { $addToSet: { 'shinobiArena.purchasedCharacters': id }, $push: { 'shinobiArena.purchaseLog': { id, price: offer.price } } });
         if (!result.modifiedCount) return res.status(409).json({ error: 'Your unlocks changed. Refresh and try again.' });
         const updated = await collection.findOne({ username });
         return res.json(await playerEconomy(updated));
@@ -702,7 +704,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
 
     const files = ['roles.js', 'style.css', 'dashboard.css', 'selection-stage.css', 'scroll-select.css', 'scroll-battle.css', 'scroll-stage.js', 'app.js', 'match.js',
         'roster-data.js', 'skill-range.js', 'mission-data.js', 'mission-art.js', 'missions.js', 'combat-kits.js', 'combat.js', 'match-protocol.js',
-        'matchmaking.js', 'profile.js', 'madara-content.js', 'guy-content.js', 'darui-content.js', 'kage-content.js', 'torune-content.js', 'gate-lee-content.js'];
+        'matchmaking.js', 'profile.js', 'madara-content.js', 'guy-content.js', 'twin-dragons-guy-content.js', 'darui-content.js', 'kage-content.js', 'torune-content.js', 'gate-lee-content.js'];
     router.get(['/', '/home.html'], (_req, res) => res.redirect(301, '/shinobi'));
     router.get('/news.html', (_req, res) => res.redirect(301, '/shinobi-events'));
     for (const file of ['home.css']) {

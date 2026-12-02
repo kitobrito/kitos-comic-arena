@@ -3,7 +3,7 @@
 // The Shinobi Arena news post: the launch announcement plus the December 1 update.
 // Bump the key whenever the text changes so every server publishes the new version once.
 const title = 'Shinobi Arena launch and December 1 update';
-const key = 'shinobi-arena-launch-news-v11';
+const key = 'shinobi-arena-launch-news-v13';
 const releases = [
     ['comic', '6a211c110000000000000001'],
     ['pokemon', '6a211c110000000000000002'],
@@ -34,8 +34,8 @@ const update = [
     ['Shinobi Alliance Ohnoki: Stone Golem Guardian gives him 50% unpierceable damage reduction for 2 turns while redirecting and costs 2 turns less when it rebuilds the golem; a Skyscraper kill rebuilds the golem at 15 destructible defense; Massive Cube now says Skyscraper costs 1 random chakra instead of 1 genjutsu after it; Skyscraper is a Control skill, so it is cancelled if the enemy becomes invulnerable or Ohnoki is stunned before the mark ends.',
         null,
         character('shinobi-alliance-ohnoki-(s)', 'Stone Golem Guardian', 'Dust Release: Massive Cube', 'Dust Release: Skyscraper')],
-    ['Shinobi War Might Guy: Twin Dragons costs 1 random chakra, and his 7th Gate lasts 2 turns and then deals 20 affliction damage.',
-        null, character('shinobi-war-might-guy-(s)', 'Twin Dragons', 'Daytime Tiger', '7th Gate')],
+    ['Shinobi War Might Guy: Twin Dragons is now Elbow Combo and Nunchuku Defense is now Gate Opening (same effects, new pictures); Elbow Combo costs 1 random chakra, and his 7th Gate lasts 2 turns and then deals 20 affliction damage.',
+        null, character('shinobi-war-might-guy-(s)', 'Elbow Combo', 'Daytime Tiger', 'Gate Opening', '7th Gate')],
     ['Shinobi Alliance Darui: Soul Cutter deals 20 damage.', null, character('shinobi-alliance-darui-(s)', 'Soul Cutter')],
     ['Edo Tensei Torune: infected fighters now spread a weaker infection when they use a Melee skill, and to anyone who uses a helpful skill on them. Beetle Armor’s damage reduction stacks up to 2 times, and all of his skill text is simpler.',
         null, character('edo-tensei-torune-aburame-(s)', 'Nano Beetles Cloud', 'Kunai Swipe', 'Beetle Armor', 'Insect Retrieval',

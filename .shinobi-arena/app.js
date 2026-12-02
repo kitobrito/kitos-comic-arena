@@ -485,13 +485,20 @@ shopButton.addEventListener('click', () => {
 });
 shopSearch.addEventListener('input', renderCharacterShop);
 
+// A character's store price: it rises with the rank its unlock requires.
+function priceOf(id) {
+  const account = ShinobiProfile.account;
+  return account?.offers?.[id]?.price ?? account?.characterCost;
+}
+
 function purchaseButton(fighter, action = 'Buy') {
   const account = ShinobiProfile.account;
   const offer = account.offers[fighter.id];
-  const buy = element('button', `${action} for ${account.characterCost} points`);
+  const cost = priceOf(fighter.id);
+  const buy = element('button', `${action} for ${cost} points`);
   buy.type = 'button';
-  buy.setAttribute('aria-label', `${action} ${fighter.name} for ${account.characterCost} points`);
-  buy.disabled = purchasePending || account.points < account.characterCost || (account.level ?? 1) < offer.level;
+  buy.setAttribute('aria-label', `${action} ${fighter.name} for ${cost} points`);
+  buy.disabled = purchasePending || account.points < cost || (account.level ?? 1) < offer.level;
   buy.addEventListener('click', () => purchaseCharacter(fighter));
   return buy;
 }
@@ -651,7 +658,7 @@ function renderMissions() {
     if (rewards.length) title.append(element('span', `Unlocks ${rewards.map(fighter => fighter.name).join(', ')}`, 'mission-reward-label'));
     const rank = ShinobiProfile.account?.missionRanks?.[mission.id];
     if (rank) title.append(element('span', `Required rank: ${rank}`, 'mission-reward-label'));
-    if (offers.length) title.append(element('span', `${account.characterCost} points${offers.length > 1 ? ' each' : ''}`, 'mission-price'));
+    if (offers.length) title.append(element('span', `${priceOf(offers[0].id)} points${offers.length > 1 ? ' each' : ''}`, 'mission-price'));
     overview.append(banner, title);
     for (const fighter of rewards) {
       const face = portrait(fighter);
@@ -673,7 +680,7 @@ function renderMissions() {
       purchase.append(purchaseButton(fighter, 'Unlock'));
       const offer = account.offers[fighter.id];
       if ((account.level ?? 1) < offer.level) purchase.append(element('small', `Reach ${offer.rank} (level ${offer.level}) to buy`));
-      else if (account.points < account.characterCost) purchase.append(element('small', 'Insufficient points'));
+      else if (account.points < priceOf(fighter.id)) purchase.append(element('small', 'Insufficient points'));
     }
     if (mission.available) {
       const complete = ShinobiMissions.complete(mission);
@@ -766,9 +773,9 @@ function refreshScrollTeamAction() {
   buyFighterButton.hidden = !(locked && offer);
   if (!buyFighterButton.hidden) {
     const eligible = (account.level ?? 1) >= offer.level;
-    buyFighterButton.textContent = `Buy for ${account.characterCost} points`;
+    buyFighterButton.textContent = `Buy for ${priceOf(fighter.id)} points`;
     buyFighterButton.title = eligible ? '' : `Required rank: ${offer.rank} (level ${offer.level})`;
-    buyFighterButton.disabled = purchasePending || resetRank.disabled || !eligible || account.points < account.characterCost;
+    buyFighterButton.disabled = purchasePending || resetRank.disabled || !eligible || account.points < priceOf(fighter.id);
   }
   const role = document.querySelector('#scroll-role');
   if (role && document.querySelector('#skill-scroll').classList.contains('selection-skill-scroll')) {

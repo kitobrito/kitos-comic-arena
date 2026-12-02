@@ -438,7 +438,26 @@ test('Shinobi Alliance Ohnoki: Guardian halves his damage taken, its rebuild is 
     assert.equal(engine.cooldownRemaining(kill, tsuchikage, 1), 0);
 });
 
-test('Shinobi War Might Guy: Twin Dragons costs 1 random; the 7th Gate lasts his next 2 turns, then 20 affliction', () => {
+test('Shinobi War Might Guy: Elbow Combo (formerly Twin Dragons) hits twice for 10 and costs 1 random', () => {
+    const engine = globalThis.ShinobiCombat;
+    const team = (...ids) => ids.map(id => '/chars/' + id);
+    const game = engine.create([
+        team('shinobi-war-might-guy-(s)', 'uzumaki-naruto', 'haruno-sakura'),
+        team('uchiha-sasuke', 'hyuuga-hinata', 'inuzuka-kiba'),
+    ], () => 0.5);
+    const [guy] = game.teams[0];
+    const [enemy] = game.teams[1];
+    assert.equal(engine.skillName(guy, 0, game), 'Elbow Combo');
+    assert.deepEqual(engine.skillCosts(game, guy, 0), ['random']);
+    assert.equal(engine.cast(game, guy, 0, enemy, { prepaid: true }), true);
+    assert.equal(enemy.hp, 80);
+    const fighter = globalThis.shinobiRoster.roster.find(entry => entry.id === '/chars/shinobi-war-might-guy-(s)');
+    assert.ok(!JSON.stringify(fighter.skills).includes('Twin Dragons'));
+    assert.equal(fighter.skills[3].name, 'Gate Opening');
+    assert.ok(!JSON.stringify(fighter.skills).includes('Nunchuku Defense'));
+});
+
+test('Shinobi War Might Guy: Elbow Combo costs 1 random; the 7th Gate lasts his next 2 turns, then 20 affliction', () => {
     const engine = globalThis.ShinobiCombat;
     const team = (...ids) => ids.map(id => '/chars/' + id);
     const game = engine.create([
