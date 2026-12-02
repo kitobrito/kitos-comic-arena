@@ -33,7 +33,7 @@
       ['Shocking Rush', 'Deals 25 damage and stuns the target’s non-affliction skills for 1 turn. Adds 10 damage to the next Rising Thundercut. Requires Version 2 Lightning Cloak.', 2, 'shocking-rush.png', chakraMelee, 'ninjutsu'],
       ['Vertical Lightning Chop', 'Deals 25 piercing damage that ignores invulnerability. Adds 10 damage to the next Rising Thundercut. Requires Version 2 Lightning Cloak.', 2, 'vertical-chop.png', chakraMelee, 'taijutsu'],
       ['Rising Thundercut', 'Destroys one enemy’s destructible defense and deals 10 damage plus any accumulated bonus. Resets the bonus and the cloak’s dodge stacks. Requires Version 2 Lightning Cloak.', 0, 'thundercut.png', chakraMelee, 'random'],
-      ['Lightning Straight', 'Deals 25 damage to one enemy and adds 10 damage to the next Rising Thundercut.', 2, 'lightning-straight.png', chakraMelee, 'random'],
+      ['Lightning Straight', 'Deals 25 piercing damage to one enemy and adds 10 damage to the next Rising Thundercut.', 2, 'lightning-straight.png', chakraMelee, 'random'],
     ]);
   add('alliance-ohnoki', 'Shinobi Alliance Ohnoki (S)',
     'The Third Tsuchikage shields his allies with a stone golem and tears through enemy defenses with Dust Release.',

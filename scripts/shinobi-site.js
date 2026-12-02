@@ -49,6 +49,21 @@
       .catch(function () { return null; }));
   }
   function characterHref(slug) { return '/shinobi-charactersandskills?characterId=' + encodeURIComponent(slug); }
+  // One skill as it appears on the Characters & Skills page (also used by character changes in the news).
+  function skillRow(skill) {
+    var row = el('article', 'shinobi-skill');
+    row.appendChild(img(skill.image, skill.name, 'shinobi-skill-art'));
+    var text = el('div', 'shinobi-skill-text');
+    text.appendChild(el('h3', '', skill.name));
+    text.appendChild(el('p', '', skill.description));
+    var meta = el('p', 'shinobi-skill-meta');
+    meta.append('Classes: ' + (skill.classes || 'None') + ' · Cooldown: ' + (skill.cooldown || '0') + ' · Chakra: ');
+    if (skill.energy && skill.energy.length) skill.energy.forEach(function (src) { meta.appendChild(img(src, 'chakra', 'shinobi-chakra')); });
+    else meta.append(skill.chakra || 'None');
+    text.appendChild(meta);
+    row.appendChild(text);
+    return row;
+  }
   function profileHref(name) { return '/shinobi-profile?user=' + encodeURIComponent(name); }
   function status(target, text) { target.replaceChildren(el('p', 'shinobi-status', text)); }
   function formatDate(value) {
@@ -190,21 +205,7 @@
       close.addEventListener('click', function () { detail.hidden = true; history.replaceState(null, '', '/shinobi-charactersandskills'); });
       head.appendChild(close);
       var skills = el('div', 'shinobi-skill-list');
-      fighter.skills.forEach(function (skill) {
-        var row = el('article', 'shinobi-skill');
-        row.appendChild(img(skill.image, skill.name, 'shinobi-skill-art'));
-        var text = el('div', 'shinobi-skill-text');
-        var title = el('h3', '', skill.name);
-        text.appendChild(title);
-        text.appendChild(el('p', '', skill.description));
-        var meta = el('p', 'shinobi-skill-meta');
-        meta.append('Classes: ' + (skill.classes || 'None') + ' · Cooldown: ' + (skill.cooldown || '0') + ' · Chakra: ');
-        if (skill.energy.length) skill.energy.forEach(function (src) { meta.appendChild(img(src, 'chakra', 'shinobi-chakra')); });
-        else meta.append(skill.chakra || 'None');
-        text.appendChild(meta);
-        row.appendChild(text);
-        skills.appendChild(row);
-      });
+      fighter.skills.forEach(function (skill) { skills.appendChild(skillRow(skill)); });
       detail.replaceChildren(head, el('h3', 'shinobi-skills-title', 'Skills'), skills);
       grid.querySelectorAll('.shinobi-character-card').forEach(function (card) { card.classList.toggle('active', card.getAttribute('href') === characterHref(fighter.slug)); });
       detail.scrollIntoView({ block: 'nearest' });
@@ -331,6 +332,32 @@
   }
 
   // ---- News (events).
+  // A character change in a news post: their face (linking to their character page) and the
+  // changed skills, read live from the roster so they always match Characters & Skills.
+  function newsCharacter(block) {
+    var box = el('div', 'shinobi-news-character');
+    roster().then(function (list) {
+      var fighter = list.find(function (f) { return f.id === block.id; });
+      if (!fighter) return;
+      var head = el('div', 'shinobi-news-character-head');
+      var face = link(characterHref(fighter.slug), '', 'shinobi-news-face');
+      face.setAttribute('aria-label', fighter.name + ' character page');
+      face.appendChild(img(fighter.portrait, fighter.name, ''));
+      head.appendChild(face);
+      var name = el('h3', 'shinobi-news-character-name');
+      name.appendChild(link(characterHref(fighter.slug), fighter.name));
+      head.appendChild(name);
+      box.appendChild(head);
+      var wanted = block.skills || [];
+      var shown = fighter.skills.filter(function (skill) { return wanted.indexOf(skill.name) !== -1; });
+      if (shown.length) {
+        var list2 = el('div', 'shinobi-skill-list');
+        shown.forEach(function (skill) { list2.appendChild(skillRow(skill)); });
+        box.appendChild(list2);
+      }
+    }).catch(function () { /* the summary paragraph above still describes the change */ });
+    return box;
+  }
   function newsPost(post) {
     var article = el('section', 'news-post shinobi-news-post');
     article.appendChild(el('h2', 'shinobi-news-title', post.title));
@@ -339,6 +366,7 @@
     blocks.forEach(function (block, index) {
       var afterDivider = index > 0 && blocks[index - 1].type === 'divider';
       if (block.type === 'divider') article.appendChild(el('hr', 'news-post-gap'));
+      else if (block.type === 'character' && block.id) article.appendChild(newsCharacter(block));
       else if (block.type === 'image' && /^\/assets\//.test(block.src || '')) {
         var figure = img(block.src, block.alt || '', 'shinobi-news-image'); article.appendChild(figure);
       } else if (block.type === 'paragraph' && afterDivider && block.text && block.text.length <= 40) {
@@ -380,7 +408,7 @@
         'Skills have classes (physical, chakra, mental, melee, ranged, instant, action, control, affliction and more) that decide which effects can stop them, and cooldowns: the number of turns before the skill can be used again.']],
       ['Status Icons', ['Small icons beside each portrait show the skills affecting that character. Hover an icon to see the skill and how many turns are left; red borders are harmful effects. Click one to read the skill in the bottom scroll.']],
       ['Winning', ['Defeat all three enemy characters to win. Surrender ends the match as a loss. Ranked wins move you up the ladder and earn points.']],
-      ['Roles', ['Every character has a role worked out from what their skills do. Damage dealers: Assassin (finishes off low-health enemies), Spiker (one huge hit), AoE (mostly hits all enemies), Afflicter (affliction damage), Piercer (piercing damage), Scaler (grows stronger with stacks or repeated use) and Damage (straightforward damage). Utility: Drainer (steals chakra), Remover (removes chakra), Controller (stuns), Counter (counters or reflects skills), Disruptor (raises costs and cooldowns, or stops damage reduction and invulnerability), Healer, Protector (shields allies), Support, Bruiser (hits hard and toughens up), Tank (mostly toughens up) and Hybrid (an even mix).']],
+      ['Roles', ['Every character has a role worked out from what their skills do. Damage dealers: Assassin (finishes off low-health enemies), Spiker (one skill deals 50+ damage), AoE (mostly hits all enemies), Afflicter (affliction damage), Piercer (piercing damage), Scaler (grows stronger with stacks or repeated use) and Damage (straightforward damage). Utility: Drainer (steals chakra), Remover (removes chakra), Controller (stuns), Counter (counters or reflects skills), Disruptor (raises costs and cooldowns, or stops damage reduction and invulnerability), Healer, Protector (shields allies), Support, Bruiser (hits hard and toughens up), Tank (mostly toughens up) and Hybrid (an even mix).']],
       ['Ranks', ['Ladder games earn experience, and experience raises your level from 1 to 50. Beating a higher-level player earns more; losing to a lower-level one costs more. Every 5 levels is a new rank: Academy Student (levels 1-5), Genin (6-10), Chuunin (11-15), Missing-Nin (16-20), ANBU (21-25), Jounin (26-30), Sannin (31-35), Jinchuuriki (36-40), Akatsuki (41-45) and Kage (46-50). The six Kage with the most experience get their own titles and hats: #1 Ten-Tails Jinchuuriki, #2 Hokage, #3 Tsuchikage, #4 Raikage, #5 Mizukage and #6 Kazekage; every other Kage wears the Kage hat. Your rank hat frames your characters in battle.']],
       ['Points and Unlocks', ['Every account starts with 1,000 points. A ranked win earns 10 points and a ranked loss earns 1. Characters can be unlocked by completing their mission, or bought for 100 points in the Store once you reach the rank they require.',
         'Missions progress automatically as you play. Border missions reward avatar borders, which you equip from STYLES on the character select.']],
