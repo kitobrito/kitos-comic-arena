@@ -460,6 +460,22 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         }).replace(/</g, '\\u003c');
         res.set('Cache-Control', 'no-store').type('js').send(`globalThis.shinobiAccount = ${payload};`);
     });
+    // The website's character store: the player's points and, for every character that can be bought,
+    // its required rank and whether the player already has it.
+    router.get('/api/store', async (req, res) => {
+        const user = await getUsers().findOne({ username: req.authUser.username },
+            { projection: { username: 1, role: 1, shinobiArena: 1 } });
+        if (!user) return res.sendStatus(404);
+        const economy = await playerEconomy(user);
+        const unlockAll = hasAdminUnlock(user);
+        res.json({
+            username: user.username, points: economy.points, rank: economy.rank, level: economy.level, characterCost,
+            characters: Object.fromEntries([...offers].map(([id, { rank }]) => [id, {
+                rank: ranks[rank][0], level: ranks[rank][1], owned: unlockAll || ownsCharacter(user, id),
+            }])),
+        });
+    });
+
     router.put('/api/profile', async (req, res) => {
         const { field, value } = req.body ?? {};
         if (field === 'team') {
