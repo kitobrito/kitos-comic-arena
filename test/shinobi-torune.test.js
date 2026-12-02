@@ -61,3 +61,29 @@ test('Edo Tensei Torune: Beetle Armor damage reduction stacks up to 2 times', ()
     }
     assert.equal(torune.modifiers.filter(entry => entry.edoBeetleArmor).length, 2);
 });
+
+test('Edo Tensei Torune: Kunai Swipe taxes the chosen enemy and damages their allies', () => {
+    const game = battle();
+    const [torune] = game.teams[0];
+    const [sasuke, sakura, tenten] = game.teams[1];
+    assert.equal(engine().cast(game, torune, 1, sasuke, { prepaid: true }), true);
+    assert.equal(sasuke.hp, 100);
+    assert.equal(sakura.hp, 85);
+    assert.equal(tenten.hp, 85);
+    assert.ok(engine().effect(game, sasuke, 'skillTax'), 'chosen enemy pays 1 more random chakra');
+    assert.ok(!engine().effect(game, sakura, 'skillTax') && !engine().effect(game, tenten, 'skillTax'));
+});
+
+test('Edo Tensei Torune: Beetle Armor has a 4-turn cooldown', () => {
+    const game = battle();
+    const [torune] = game.teams[0];
+    assert.equal(engine().cast(game, torune, 2, torune, { prepaid: true }), true);
+    for (let turn = 1; turn <= 4; turn++) {
+        engine().end(game);
+        engine().end(game);
+        assert.ok(engine().cooldownRemaining(game, torune, 2) > 0, `still cooling down on turn ${turn}`);
+    }
+    engine().end(game);
+    engine().end(game);
+    assert.equal(engine().cooldownRemaining(game, torune, 2), 0, 'ready after 4 turns');
+});
