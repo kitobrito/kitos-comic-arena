@@ -26,14 +26,15 @@
     .main .hero { padding: 10px; }
     .main .hero-copy p { margin: 4px 0; }
     .news-shell { padding: 0 10px 10px; }
-    /* Active Users count (top of the right panel). */
+    /* Active Users count (top of the right panel, admins only). */
+    html#reference-home body.home-arena-shinobi .shinobi-active-users[hidden] { display: none !important; }
     html#reference-home body.home-arena-shinobi .shinobi-active-count { display: flex; align-items: center; gap: 8px; }
     html#reference-home body.home-arena-shinobi .shinobi-active-count i { width: 10px; height: 10px; border-radius: 50%; background: #3ddc5f; box-shadow: 0 0 6px #3ddc5f; }
     html#reference-home body.home-arena-shinobi .shinobi-active-count b { color: var(--reference-highlight, #ffb000); font: 400 30px/1 'Bangers', 'Trebuchet MS', sans-serif; letter-spacing: 1px; }
     html#reference-home body.home-arena-shinobi .shinobi-active-users .group-note { margin: 4px 0 0; }
   </style>
   <script src="/scripts/tri-portal.js?v=shinobi-5"></script>
-  <script src="/scripts/shinobi-site.js?v=active-users-v1" defer></script>
+  <script src="/scripts/shinobi-site.js?v=active-users-admin-v1" defer></script>
 </head>
 <body class="home-classic-page home-arena-shinobi reference-home tp-native" data-page-arena="shinobi" data-shinobi-page="home">
   <div class="app">
@@ -109,7 +110,7 @@
     </main>
 
     <aside class="aside panel">
-      <section class="group shinobi-active-users" aria-live="polite">
+      <section class="group shinobi-active-users" aria-live="polite" hidden>
         <h2 class="group-title">Active Users</h2>
         <div class="shinobi-active-count"><i aria-hidden="true"></i><b id="shinobi-active-users">–</b></div>
         <p class="group-note" id="shinobi-active-users-note">Players online in the last 15 minutes</p>

@@ -16858,12 +16858,15 @@ app.post('/api/activity', requireSession, async (req, res) => {
     });
 });
 
-// Public count of signed-in players seen across every arena recently (sidebar "Active Users" panels).
+// Admin-only count of signed-in players seen across every arena recently (sidebar "Active Users" panels).
 // Cached briefly so a busy homepage costs one count query per window, not one per visitor.
 const ACTIVE_USERS_WINDOW_MS = 15 * 60 * 1000;
 const ACTIVE_USERS_CACHE_MS = 30 * 1000;
 let activeUsersCache = null;
-app.get('/api/active-users', async (_req, res) => {
+app.get('/api/active-users', requireSession, async (req, res) => {
+    if (String(req.authUser?.role || '').trim().toLowerCase() !== 'admin') {
+        return res.status(403).json({ error: 'Admin access required.' });
+    }
     try {
         if (!activeUsersCache || Date.now() - activeUsersCache.at > ACTIVE_USERS_CACHE_MS) {
             const count = await usersCollection.countDocuments({

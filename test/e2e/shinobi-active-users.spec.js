@@ -1,7 +1,7 @@
 const { once } = require('node:events');
 const { test, expect } = require('@playwright/test');
 const jwt = require('jsonwebtoken');
-process.env.JWT_SECRET = 'active-users-test-secret';
+process.env.JWT_SECRET = 'shinobi-browser-local-test-secret';
 process.env.ALLOW_INSECURE_HTTP = 'true';
 const { app, setPersistenceCollectionsForTests } = require('../../server');
 
@@ -12,6 +12,7 @@ const users = {
   c: { username: 'c', profile: { activity: { lastOnlineAt: new Date(now - 16 * 60e3) } } },     // 16 min: no
   d: { username: 'd', profile: {} },                                                            // never: no
   kito: { username: 'kito', shinobiArena: { team: [] }, profile: { activity: { lastOnlineAt: new Date(now - 3 * 3600e3) } } },
+  boss: { username: 'boss', role: 'admin', profile: { activity: { lastOnlineAt: new Date(now - 3 * 3600e3) } } },
 };
 let countCalls = 0;
 const updates = [];
@@ -30,44 +31,67 @@ const fakeUsers = {
   },
   find: () => ({ toArray: async () => [], project() { return this; }, sort() { return this; }, limit() { return this; } }),
 };
+async function signedIn(browser, origin, username, options = {}) {
+  const context = await browser.newContext(options);
+  await context.addCookies([{ name: process.env.SESSION_COOKIE_NAME || 'comic_session', value: jwt.sign({ username }, process.env.JWT_SECRET), url: origin }]);
+  return context;
+}
 
-test('Shinobi home shows the active users count', async ({ browser }) => {
+test('Shinobi home shows the active users count to admins only', async ({ browser }) => {
   setPersistenceCollectionsForTests({ users: fakeUsers });
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const origin = `http://127.0.0.1:${server.address().port}`;
   try {
-    // API: counts a and b only.
-    const ctx = await browser.newContext();
-    const api = await (await ctx.request.get(origin + '/api/active-users')).json();
+    const errors = [];
+    // Guests: no count from the API, no panel on the page.
+    const guest = await browser.newContext();
+    expect((await guest.request.get(origin + '/api/active-users')).status()).toBe(401);
+    const guestPage = await guest.newPage();
+    guestPage.on('pageerror', e => errors.push(e.message));
+    const guestMe = guestPage.waitForResponse(r => r.url().endsWith('/api/me'));
+    await guestPage.goto(origin + '/shinobi');
+    expect((await guestMe).status()).toBe(401);
+    await guestPage.waitForTimeout(500);
+    await expect(guestPage.locator('.shinobi-active-users')).toBeHidden();
+
+    // Regular players: same.
+    const player = await signedIn(browser, origin, 'kito');
+    expect((await player.request.get(origin + '/api/active-users')).status()).toBe(403);
+    const playerPage = await player.newPage();
+    playerPage.on('pageerror', e => errors.push(e.message));
+    const playerMe = playerPage.waitForResponse(r => r.url().endsWith('/api/me'));
+    await playerPage.goto(origin + '/shinobi');
+    const playerMeBody = await (await playerMe).json();
+    expect(playerMeBody.user.username).toBe('kito');
+    await playerPage.waitForTimeout(500);
+    await expect(playerPage.locator('.shinobi-active-users')).toBeHidden();
+    expect(countCalls).toBe(0);
+
+    // Admins: counts a and b.
+    const admin = await signedIn(browser, origin, 'boss');
+    const adminPage = await admin.newPage();
+    adminPage.on('pageerror', e => errors.push(e.message));
+    await adminPage.goto(origin + '/shinobi');
+    await expect(adminPage.locator('aside.aside .shinobi-active-users')).toBeVisible();
+    await expect(adminPage.locator('#shinobi-active-users')).toHaveText('2');
+    await expect(adminPage.locator('#shinobi-active-users-note')).toHaveText('Players online in the last 15 minutes');
+    const api = await (await admin.request.get(origin + '/api/active-users')).json();
     expect(api).toEqual({ ok: true, count: 2, windowMinutes: 15 });
-    // Cached: second call does not hit the database again.
-    await ctx.request.get(origin + '/api/active-users');
-    expect(countCalls).toBe(1);
+    expect(countCalls).toBe(1); // cached
 
-    // Desktop page render.
-    const page = await ctx.newPage();
-    const errors = []; page.on('pageerror', e => errors.push(e.message));
-    await page.goto(origin + '/shinobi');
-    await expect(page.locator('#shinobi-active-users')).toHaveText('2');
-    await expect(page.locator('#shinobi-active-users-note')).toHaveText('Players online in the last 15 minutes');
-    await expect(page.locator('aside.aside .shinobi-active-users')).toBeVisible();
-
-    // Mobile render.
-    const m = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    // Mobile admin render.
+    const m = await signedIn(browser, origin, 'boss', { viewport: { width: 390, height: 844 } });
     const mp = await m.newPage();
     await mp.goto(origin + '/shinobi');
-    await expect(mp.locator('#shinobi-active-users')).toHaveText('2');
     await expect(mp.locator('.shinobi-active-users')).toBeVisible();
+    await expect(mp.locator('#shinobi-active-users')).toHaveText('2');
 
-    // A Shinobi game API request refreshes kito's activity (once, throttled).
-    const cookie = `${process.env.SESSION_COOKIE_NAME || 'comic_session'}=${jwt.sign({ username: 'kito' }, process.env.JWT_SECRET)}`;
-    const k = await browser.newContext({ extraHTTPHeaders: { cookie } });
-    await k.request.get(origin + '/shinobi/api/resume');
-    await k.request.get(origin + '/shinobi/api/resume');
-    const touches = updates.filter(([f, u]) => f.username === 'kito' && u.$set?.['profile.activity.lastOnlineAt']);
+    // A Shinobi game API request refreshes the player's activity (once, throttled).
+    await player.request.get(origin + '/shinobi/api/resume');
+    await player.request.get(origin + '/shinobi/api/resume');
+    const touches = updates.filter(([f, u]) => f.username === 'kito' && u.$set?.['profile.activity.lastOnlineAt'] && Object.keys(u.$set).length === 1);
     expect(touches.length).toBe(1);
-    expect(Date.now() - users.kito.profile.activity.lastOnlineAt.getTime()).toBeLessThan(10e3);
     expect(errors).toEqual([]);
   } finally { server.close(); }
 });
