@@ -38,10 +38,13 @@ html.selection-scroll .ss-pill { position: absolute; top: 4px; height: 27px; bor
 html.selection-scroll body.arena-mode-pokemon .ss-pill { background: #1d2c5ee6; }
 html.selection-scroll .ss-news { left: 38px; width: 84px; padding: 0; text-align: center; cursor: pointer; }
 html.selection-scroll .ss-news:hover { border-color: var(--ss-accent); }
-html.selection-scroll .ss-arena { left: 130px; width: 102px; display: flex; gap: 2px; padding: 2px; box-sizing: border-box; }
+html.selection-scroll .ss-arena { left: 130px; width: 160px; display: flex; gap: 2px; padding: 2px; box-sizing: border-box; }
 html.selection-scroll .ss-arena-btn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 3px; padding: 0; border: 0; border-radius: 11px; background: transparent;
   color: #ffffffcc; font: 700 10px/21px 'SS Condensed', 'Arial Narrow', sans-serif; cursor: pointer; }
 html.selection-scroll .ss-arena-btn.on { background: #fff; color: var(--ss-ink); }
+html.selection-scroll a.ss-arena-btn { text-decoration: none; }
+html.selection-scroll a.ss-arena-btn:hover, html.selection-scroll a.ss-arena-btn:focus-visible { color: var(--ss-accent); }
+html.selection-scroll .ss-flag-shinobi { width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle, #fff 0 22%, #ff9b2b 23% 55%, #c2272d 56%); }
 html.selection-scroll .ss-flag { display: inline-block; width: 11px; height: 8px; border-radius: 1px; }
 html.selection-scroll .ss-flag-comic { background: linear-gradient(135deg, #d1232a 0 45%, #ffd23f 45% 60%, #2456c8 60%); }
 html.selection-scroll .ss-flag-pokemon { background: linear-gradient(180deg, #e3350d 0 45%, #1d1d1d 45% 55%, #fff 55%); border-radius: 50%; width: 9px; height: 9px; }

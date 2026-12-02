@@ -55,7 +55,7 @@
         + '<nav class="ss-menu" hidden></nav>';
     page.appendChild(bar);
     $('.ss-news', bar).addEventListener('click', function () { click('#ingame-news-toggle'); });
-    // The arena switch becomes the two-flag pill: Comic | Pokemon (Shattered TCG in the menu).
+    // The arena switch becomes the flag pill: Comic | Pokemon | Shinobi (Shattered TCG in the menu).
     var arenaPill = $('.ss-arena', bar);
     [['comic', 'COMIC'], ['pokemon', 'POKÉMON']].forEach(function (a) {
         var b = el('button', 'ss-arena-btn', '<i class="ss-flag ss-flag-' + a[0] + '"></i>' + a[1]);
@@ -64,8 +64,13 @@
         b.addEventListener('click', function () { click('.arena-mode-button[data-arena-mode="' + a[0] + '"]'); setTimeout(syncArena, 50); });
         arenaPill.appendChild(b);
     });
+    // Shinobi Arena is its own site section, so its tab is a link.
+    var shinobiTab = el('a', 'ss-arena-btn ss-arena-shinobi', '<i class="ss-flag ss-flag-shinobi"></i>SHINOBI');
+    shinobiTab.href = '/shinobi-arena';
+    shinobiTab.setAttribute('aria-label', 'Play Shinobi Arena');
+    arenaPill.appendChild(shinobiTab);
     var syncArena = function () {
-        $$('.ss-arena-btn', bar).forEach(function (b) { b.classList.toggle('on', (b.dataset.arena === 'pokemon') === isPokemon()); });
+        $$('button.ss-arena-btn', bar).forEach(function (b) { b.classList.toggle('on', (b.dataset.arena === 'pokemon') === isPokemon()); });
     };
     syncArena();
     new MutationObserver(syncArena).observe(document.body, { attributes: true, attributeFilter: ['class'] });
