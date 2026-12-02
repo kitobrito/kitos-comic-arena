@@ -453,6 +453,8 @@ test('Shinobi War Might Guy: Elbow Combo (formerly Twin Dragons) hits twice for 
     assert.equal(enemy.hp, 80);
     const fighter = globalThis.shinobiRoster.roster.find(entry => entry.id === '/chars/shinobi-war-might-guy-(s)');
     assert.ok(!JSON.stringify(fighter.skills).includes('Twin Dragons'));
+    assert.equal(fighter.skills[3].name, 'Gate Opening');
+    assert.ok(!JSON.stringify(fighter.skills).includes('Nunchuku Defense'));
 });
 
 test('Shinobi War Might Guy: Elbow Combo costs 1 random; the 7th Gate lasts his next 2 turns, then 20 affliction', () => {
