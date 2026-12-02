@@ -99,6 +99,10 @@ globalThis.ShinobiMissions = (() => {
     [6, 'streak'], [6, 'streak'], [8, 'streak']];
   const goalFor = mission => goals[Math.min(rankOf(mission), goals.length - 1)];
 
+  // The newest characters: the only ones that still have to be unlocked (by mission or with points).
+  const newCharacters = new Set(['5th-gate-rock-lee', 'edo-tensei-torune-aburame-(s)', 'edo-tensei-susanoo-madara-(s)',
+    'et-mokuton-madara-(s)', 'shinobi-war-might-guy-(s)', 'shinobi-alliance-ohnoki-(s)', 'shinobi-alliance-darui-(s)',
+    'shinobi-alliance-a-(s)', 'hoshigaki-kisame-(s)', 'samehada-fusion-kisame-(s)', 'twin-dragons-might-guy'].map(slug => '/chars/' + slug));
   // The lowest mission rank that unlocks each character (characters with no mission are always owned).
   const unlockRank = new Map();
   for (const mission of globalThis.shinobiMissions) {
@@ -197,7 +201,8 @@ globalThis.ShinobiMissions = (() => {
     save();
   }
   const required = id => unlocks.get(id) ?? [];
-  const owned = id => globalThis.ShinobiProfile?.account?.purchased?.includes(id) ||
+  // Every character is unlocked for everyone except the newest ones, which still need their mission or the store.
+  const owned = id => !newCharacters.has(id) || globalThis.ShinobiProfile?.account?.purchased?.includes(id) ||
     !unlocks.has(id) || required(id).some(mission => state.completed.includes(mission.id));
   const unlocked = id => globalThis.ShinobiProfile?.account?.unlockAll === true || owned(id);
   const count = (mission, index) => state.progress[mission.id]?.[index] ?? 0;
@@ -259,6 +264,6 @@ globalThis.ShinobiMissions = (() => {
     return completed;
   }
 
-  return { missions, rankOf, required, owned, unlocked, count, record, track, untrack, trackedMissions, equippedBorder, toggleBorder,
+  return { newCharacters, missions, rankOf, required, owned, unlocked, count, record, track, untrack, trackedMissions, equippedBorder, toggleBorder,
     complete: mission => state.completed.includes(mission.id) };
 })();
