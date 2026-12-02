@@ -42,6 +42,15 @@ test('every unlock mission is one goal with 1 to 3 characters, scaled by its ran
         'Win 10 battles with Maito Gai or Shinobi War Might Guy (S).');
     assert.equal(byId('/mission/the-hidden-lotus').displayObjectives[0], 'Win 4 battles with Rock Lee.');
     assert.equal(rankOf(byId('/mission/the-blue-beast-of-the-leaf')), 6, 'Shinobi War Might Guy is a Sannin mission');
+    // Missions are ranked by who their reward is, never lower than their category.
+    const rankOfReward = name => rankOf(missions.find(mission => mission.unlocks.includes(
+        globalThis.shinobiRoster.roster.find(fighter => fighter.name === name).id)));
+    assert.equal(rankOfReward('Shark Form Kisame (S)'), 6);
+    assert.equal(rankOfReward('Hoshigaki Kisame (S)'), 8);
+    assert.equal(rankOfReward('Senju Hashirama'), 9);
+    assert.equal(rankOfReward('Killer Bee (S)'), 7);
+    assert.equal(rankOfReward('Hatake Kakashi (S)'), 5);
+    assert.equal(rankOfReward('Inuzuka Kiba (S)'), 2);
     assert.equal(byId('/mission/the-blue-beast-of-the-leaf').displayObjectives[0], 'Win 10 battles with Rock Lee or Maito Gai.');
 });
 
