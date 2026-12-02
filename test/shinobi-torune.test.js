@@ -47,5 +47,17 @@ test('Edo Tensei Torune: using a helpful skill on an infected fighter spreads th
     assert.equal(engine().cast(game, sakura, 1, sasuke, { prepaid: true }), true);
     assert.ok(infected(sakura), 'Cure on an infected ally infects Sakura');
     assert.match(globalThis.shinobiRoster.roster.find(fighter => fighter.id === '/chars/' + torune).skills[0].description,
-        /when they use a Melee skill, and to anyone who uses a helpful skill on them/);
+        /to the targets of their Melee skills and to anyone who uses a helpful skill on them/);
+});
+
+test('Edo Tensei Torune: Beetle Armor damage reduction stacks up to 2 times', () => {
+    const game = battle();
+    const [torune] = game.teams[0];
+    for (let use = 0; use < 3; use++) {
+        torune.cooldown[2] = 0;
+        assert.equal(engine().cast(game, torune, 2, torune, { prepaid: true }), true);
+        engine().end(game);
+        engine().end(game);
+    }
+    assert.equal(torune.modifiers.filter(entry => entry.edoBeetleArmor).length, 2);
 });

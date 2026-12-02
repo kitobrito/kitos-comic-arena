@@ -139,6 +139,7 @@
     '/chars/yamanaka-inoichi-(s)': 'Disruptor',
     '/chars/akimichi-chouza-(s)': 'Protector',
     '/chars/aburame-torune-(s)': 'Remover',
+    '/chars/edo-tensei-torune-aburame-(s)': 'Afflicter',
     '/chars/chiyo-(s)': 'Support',
     '/chars/kazekage-gaara-(s)': 'Scaler',
     '/chars/shee-(s)': 'Healer',

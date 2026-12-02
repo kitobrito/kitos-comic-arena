@@ -52,7 +52,7 @@ test('Kisame (S): Samehada Ravage deals 25 piercing, removes a bloodline/ninjuts
   assert.equal(game.chakra[1].taijutsu, before.taijutsu);
 });
 
-test('Kisame (S): Shark Bomb punishes harmful skills, and a second bomb steals instead', () => {
+test('Kisame (S): Shark Bomb punishes harmful skills, and a second bomb deals piercing damage and removes chakra', () => {
   const game = kisameBattle();
   const [kisame, ally] = game.teams[0];
   const [naruto] = game.teams[1];
@@ -64,13 +64,11 @@ test('Kisame (S): Shark Bomb punishes harmful skills, and a second bomb steals i
   assert.equal(game.chakra[1].taijutsu + game.chakra[1].genjutsu, 5, 'lost one taijutsu or genjutsu');
   pass(game);
   fill(game, 1);
-  assert.equal(engine().cast(game, kisame, 1, naruto, { prepaid: true }), false, 'Shark Bomb has a 1-turn cooldown');
-  kisame.cooldown[1] = 0; // the already-bombed branch, checked directly
   const mine = total(game, 0);
-  cast(game, kisame, 1, naruto);
+  cast(game, kisame, 1, naruto); // no cooldown
   assert.equal(naruto.hp, 60, '20 piercing on an already-bombed enemy');
   assert.equal(game.chakra[1].taijutsu + game.chakra[1].genjutsu, 5);
-  assert.equal(total(game, 0), mine + 1, 'the chakra is stolen');
+  assert.equal(total(game, 0), mine, 'the chakra is removed, not stolen');
 });
 
 test('Kisame (S): Super Shark Bomb hits everyone and makes Kisame ignore non-physical skills', () => {

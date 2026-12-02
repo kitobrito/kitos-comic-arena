@@ -2504,7 +2504,10 @@ globalThis.buildShinobiKits = ({
         const armor = { points: 25, until: Infinity, onBreak: () => gainChakra(g, u.side) };
         u.barriers = [...(u.barriers ?? []).filter(barrier => barrier !== u.edoBeetleArmor), armor];
         u.edoBeetleArmor = armor;
-        u.modifiers.push({ until: Infinity, reduction: 5, edoBeetleArmor: true });
+        // The damage reduction stacks up to 2 times.
+        if (u.modifiers.filter(entry => entry.edoBeetleArmor).length < 2) {
+          u.modifiers.push({ until: Infinity, reduction: 5, edoBeetleArmor: true });
+        }
       }),
       move('any', (g, u, t) => {
         if (t.side === u.side) {
@@ -2903,8 +2906,13 @@ globalThis.buildShinobiKits = ({
         later(g, u, 1, () => {
           if (!t.hp || !marked(g, t, u, 'dustSkyscraper')) return;
           delete t.marks.get(u).dustSkyscraper;
+          // Invulnerability when the mark ends blocks Skyscraper entirely.
+          if (damageFlags(g, u, t).blocked) {
+            g.log.push(`${t.fighter.name} avoided Dust Release: Skyscraper.`);
+            return;
+          }
           destroyDestructibleDefense(g, t);
-          hit(g, u, t, 65, 'irreduciblePiercingIgnoresGuard');
+          hit(g, u, t, 65, 'irreduciblePiercing');
           if (!t.hp && u.hp) u.stoneGolem = Math.max(u.stoneGolem ?? 0, 15);
         });
       }, { cost: (g, u, costs) => effect(g, u, 'skyscraperDiscount') ? ['bloodline', 'ninjutsu', 'random'] : costs }),
@@ -3713,7 +3721,7 @@ globalThis.buildShinobiKits = ({
       enemy((g, u, t) => {
         if (marked(g, t, u, 'sharkBomb')) {
           hit(g, u, t, 20, 'piercing');
-          if (available(g, u, t)) disrupt(g, t, ['taijutsu', 'genjutsu'], u, true);
+          if (available(g, u, t)) disrupt(g, t, ['taijutsu', 'genjutsu'], u);
           return;
         }
         if (!available(g, u, t)) return;
@@ -5433,7 +5441,7 @@ globalThis.buildShinobiKits = ({
         });
       }, { replace: (g, u) => effect(g, u, 'deepForest') ? sleepingForestPollen : null }),
       enemies((g, u, targets) => {
-        const burn = () => targets.forEach(t => hit(g, u, t, 5, 'affliction'));
+        const burn = () => targets.forEach(t => hit(g, u, t, 5, 'fixed'));
         burn();
         if (effect(g, u, 'deepForest')) g.recurring.push({
           source: u, active: () => targets.some(t => t.hp), run: burn, persistsAfterDefeat: true,

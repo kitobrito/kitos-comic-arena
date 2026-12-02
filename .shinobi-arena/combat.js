@@ -202,6 +202,9 @@ globalThis.ShinobiCombat = (() => {
   function harm(game, source, target, value, type = 'normal') {
     if (!target.hp) return 0;
     const irreducible = type.startsWith('irreducible');
+    // 'fixed' damage is normal damage that nothing can increase (reductions still apply).
+    const fixed = type === 'fixed';
+    if (fixed) type = 'normal';
     const baseValue = value;
     if (irreducible) type = type === 'irreduciblePiercing' ? 'piercing' : 'piercingIgnoresGuard';
     const isolated = effect(game, target, 'isolatedWith');
@@ -261,27 +264,28 @@ globalThis.ShinobiCombat = (() => {
     if (type === 'affliction' && effect(game, target, 'afflictionFragile') && game.context?.name !== 'Dragon Fire') value += 5;
     if (type === 'affliction' && living(game, 1 - target.side).some(unit => unit.gamabunta)) value += 5;
     if (classes.includes('mental') && effect(game, target, 'mentalFragile')) value *= 2;
+    if (fixed) value = Math.min(value, baseValue);
     if (type !== 'affliction' && !irreducible) {
       const weakened = [...source.marks.keys()].some(unit => marked(game, source, unit, 'female'));
       if (weakened) value -= 5;
       value -= effect(game, source, 'weakness') || 0;
       value -= (source.tailFatigue ?? 0) * 5;
-      value += effect(game, source, 'manAnimalPower') || 0;
+      if (!fixed) value += effect(game, source, 'manAnimalPower') || 0;
       value -= (source.sealedStats ? 5 : 0) + (target.sealedStats ? 5 : 0);
       value *= effect(game, source, 'halfPower') ? .5 : 1;
-      if (effect(game, source, 'puppetry')) value *= 1.25;
-      value += effect(game, target, 'poisonFragile') || 0;
-      if (game.context?.source === source) value += effect(game, source, 'power') || 0;
-      if (classes.includes('melee') && [...target.marks.keys()].some(unit => marked(game, target, unit, 'bell'))) value += 5;
+      if (!fixed && effect(game, source, 'puppetry')) value *= 1.25;
+      if (!fixed) value += effect(game, target, 'poisonFragile') || 0;
+      if (!fixed && game.context?.source === source) value += effect(game, source, 'power') || 0;
+      if (!fixed && classes.includes('melee') && [...target.marks.keys()].some(unit => marked(game, target, unit, 'bell'))) value += 5;
       const classPenalty = effect(game, source, 'classWeakness');
       if (classPenalty?.classes.some(type => classes.includes(type))) value -= classPenalty.amount;
-      if (classes.includes('melee') && [...target.marks.keys()].some(unit => marked(game, target, unit, 'seals'))) value *= 1.75;
-      if (classes.includes('melee') && effect(game, target, 'meleeOpening') && target.meleeHitTurn !== game.turn) {
+      if (!fixed && classes.includes('melee') && [...target.marks.keys()].some(unit => marked(game, target, unit, 'seals'))) value *= 1.75;
+      if (!fixed && classes.includes('melee') && effect(game, target, 'meleeOpening') && target.meleeHitTurn !== game.turn) {
         target.meleeHitTurn = game.turn;
         value += 10;
       }
-      if (classes.includes('melee')) value += effect(game, target, 'meleeFragile') || 0;
-      if (classes.includes('chakra') && effect(game, target, 'chakraOpening')) value += 5;
+      if (!fixed && classes.includes('melee')) value += effect(game, target, 'meleeFragile') || 0;
+      if (!fixed && classes.includes('chakra') && effect(game, target, 'chakraOpening')) value += 5;
       if (!exposed && !effect(game, target, 'ignoreHelpful')) {
         const reduction = (effect(game, target, 'hardGuard') || 0) +
           (starterKit(target)?.damageReduction?.(game, target) ?? 0);
@@ -312,7 +316,7 @@ globalThis.ShinobiCombat = (() => {
           if (target.parasite?.hp) value -= 15;
         }
       }
-      if (classes.includes('melee') && effect(game, source, 'samuraiMelee')) value += 5;
+      if (!fixed && classes.includes('melee') && effect(game, source, 'samuraiMelee')) value += 5;
       const jacket = !toxic(game) && effect(game, target, 'jacket');
       if (jacket?.points) {
         const impact = resolution.absorbDamage(value, jacket.points);
