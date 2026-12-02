@@ -23,11 +23,11 @@ test('Ohnoki Stone Border requires both independent eight-win streaks and persis
 
     const missions = start();
     const normal = missions.missions.find(mission => mission.id === '/mission/the-will-of-stone');
-    assert.equal(normal.rules[0].goal, 3);
-    assert.match(normal.displayObjectives[0], /^Win 3 battles/);
+    assert.equal(normal.rules[0].goal, 10, 'a Sannin mission needs 10 wins');
+    assert.match(normal.displayObjectives[0], /^Win 10 battles/);
     const custom = missions.missions.find(mission => mission.custom && mission.unlocks.length);
-    assert.equal(custom.rules[0].goal, 3);
-    assert.match(custom.displayObjectives[0], /^Win 3 battles with .+ in any match type\.$/);
+    assert.equal(custom.rules[0].goal, [4, 4, 6, 6, 8, 8, 10, 6, 6, 8][missions.rankOf(custom)]);
+    assert.match(custom.displayObjectives[0], /^Win \d+ battles( in a row)? with .+\.$/);
     const borders = missions.missions.filter(mission => mission.category === 'Borders');
     assert.equal(borders.length, 28);
     for (const mission of borders) {
