@@ -109,7 +109,7 @@ test('Shark Form Kisame (S): renamed, with the new skills and passive', () => {
   const fighter = globalThis.shinobiRoster.roster.find(entry => entry.id === '/chars/samehada-fusion-kisame-(s)');
   assert.equal(fighter.name, 'Shark Form Kisame (S)');
   assert.deepEqual(fighter.skills.map(skill => skill.name), ['Predatory Bite', 'Shark Spines',
-    'Super Explosive Water Shockwave', 'Whirlwind Spin', 'Passive: Samehada Fusion']);
+    'Super Explosive Water Shockwave', 'Whirlwind Spin', 'Passive: Samehada Fusion', 'Predator Hunting']);
 });
 
 test('Shark Form Kisame (S): Predatory Bite marks, and on a marked enemy heals 5 and costs 1 random next turn', () => {
@@ -238,4 +238,69 @@ test('Shark Form Kisame (S): enemy chakra removal on Kisame removes nothing', ()
   const before = total(game, 0);
   cast(game, shino, 0, kisame);
   assert.equal(total(game, 0), before);
+});
+
+test('Shark Form Kisame (S): new costs and cooldowns for Shark Spines and the Shockwave', () => {
+  const game = sharkBattle();
+  const [kisame] = game.teams[0];
+  assert.deepEqual(engine().skillCosts(game, kisame, 1), ['bloodline', 'random']);
+  assert.deepEqual(engine().skillCosts(game, kisame, 2), ['random', 'random']);
+  const spines = globalThis.shinobiRoster.roster.find(f => f.id === '/chars/samehada-fusion-kisame-(s)').skills[1];
+  assert.equal(spines.cooldown, '1');
+});
+
+test('Shark Form Kisame (S): the Shockwave swaps to Predator Hunting until it is used, then swaps back', () => {
+  const game = sharkBattle();
+  const [kisame] = game.teams[0];
+  const enemies = game.teams[1];
+  cast(game, kisame, 2, 'all enemies');
+  assert.equal(engine().skillName(kisame, 2, game), 'Predator Hunting');
+  pass(game);
+  pass(game);
+  assert.equal(engine().cooldownRemaining(game, kisame, 2), 0, 'Predator Hunting has its own cooldown');
+  assert.deepEqual(engine().skillCosts(game, kisame, 2), ['taijutsu', 'bloodline', 'random']);
+  enemies[1].effects.invulnerable = { until: game.turn + 9, value: true };
+  kisame.hp = 50;
+  cast(game, kisame, 2, kisame);
+  const prey = enemies[1]; // random pick: the test's fixed random number (0.5) lands on the middle enemy
+  assert.equal(prey.hp, 80, '5 from the Shockwave earlier, then 15 stolen through invulnerability');
+  assert.equal(kisame.hp, 65);
+  assert.ok(prey.marks.get(kisame).samehadaFusion >= game.turn + 3, 'marked for 2 turns');
+  assert.ok(engine().effect(game, kisame, 'stunImmune'));
+  assert.equal(engine().skillName(kisame, 2, game), 'Super Explosive Water Shockwave');
+  assert.ok(engine().cooldownRemaining(game, kisame, 2) > 0, 'the Shockwave is still cooling down');
+  pass(game);
+  pass(game);
+  pass(game);
+  pass(game);
+  assert.equal(prey.hp, 50, '15 stolen each turn for 3 turns');
+});
+
+test('Shark Form Kisame (S): Predator Hunting picks perfectly at random, marked or not', () => {
+  const picks = new Set();
+  for (const roll of [0, 0.4, 0.9]) {
+    const game = engine().create([
+      team('samehada-fusion-kisame-(s)', 'haruno-sakura', 'hyuuga-hinata'),
+      team('uzumaki-naruto', 'haruno-sakura', 'aburame-shino'),
+    ], () => roll);
+    const [kisame] = game.teams[0];
+    for (const enemy of game.teams[1]) enemy.marks.set(kisame, { samehadaFusion: game.turn + 3 });
+    kisame.predatorHuntingReady = true;
+    cast(game, kisame, 2, kisame);
+    picks.add(game.teams[1].findIndex(enemy => enemy.hp < 100));
+  }
+  assert.deepEqual([...picks].sort(), [0, 1, 2], 'every enemy can be picked even when all are already marked');
+});
+
+test('Shark Form Kisame (S): Predator Hunting keeps its 5-turn cooldown while the Shockwave is out', () => {
+  const game = sharkBattle();
+  const [kisame] = game.teams[0];
+  cast(game, kisame, 2, 'all enemies');
+  pass(game); pass(game);
+  cast(game, kisame, 2, kisame); // Predator Hunting
+  for (let turn = 0; turn < 3; turn++) { pass(game); pass(game); }
+  assert.equal(engine().cooldownRemaining(game, kisame, 2), 0, 'Shockwave ready (3-turn cooldown)');
+  cast(game, kisame, 2, 'all enemies');
+  assert.equal(engine().skillName(kisame, 2, game), 'Predator Hunting');
+  assert.ok(engine().cooldownRemaining(game, kisame, 2) > 0, 'Predator Hunting still on its 5-turn cooldown');
 });

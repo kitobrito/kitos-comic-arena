@@ -558,6 +558,16 @@ globalThis.buildShinobiKits = ({
     g.context = { source: u, classes: '', name: u.fighter.skills[index].name, index };
     try { run(); } finally { g.context = saved; }
   };
+  // Shark Form Kisame: Predator Hunting picks a perfectly random living enemy, even an invulnerable one,
+  // marks them for 2 turns and steals 15 health each turn for 3 turns; Kisame ignores stuns.
+  const predatorHunting = self((g, u) => {
+    const enemies = allEnemies(g, u);
+    if (!enemies.length) return;
+    const prey = enemies[Math.floor(g.random() * enemies.length)];
+    mark(g, prey, u, 'samehadaFusion', 2);
+    repeat(g, u, 3, () => { if (prey.hp && u.hp) heal(g, u, hit(g, u, prey, 15, 'affliction')); });
+    apply(g, u, 'stunImmune', 3);
+  }, { catalogIndex: 5 });
   // Steals the newest helpful skill's effects (or all of them) from an enemy.
   const stealHelpful = (g, u, t, all) => {
     const groups = new Map();
@@ -3785,7 +3795,7 @@ globalThis.buildShinobiKits = ({
         if (!t.hp) return;
         apply(g, t, 'delayCast', fused ? 2 : 1, 1, true);
         if (fused) mark(g, t, u, 'samehadaFusion', 2);
-      })),
+      }), { replace: (_g, u) => u.predatorHuntingReady ? predatorHunting : null }),
       move('any', (g, u, t) => {
         if (t.side === u.side) {
           clearHarmful(g, t);
@@ -3797,6 +3807,20 @@ globalThis.buildShinobiKits = ({
         apply(g, u, 'whirlwindGuard', 1);
       }),
     ], {
+      // Super Explosive Water Shockwave and Predator Hunting share a slot but keep their own cooldowns.
+      afterCast(game, kisame) {
+        const { index, move } = game.context;
+        if (index !== 2) return;
+        if (move === predatorHunting) {
+          kisame.predatorHuntingReady = false;
+          kisame.predatorCooldown = kisame.cooldown[2];
+          kisame.cooldown[2] = kisame.shockwaveCooldown ?? 0;
+        } else {
+          kisame.predatorHuntingReady = true;
+          kisame.shockwaveCooldown = kisame.cooldown[2];
+          kisame.cooldown[2] = kisame.predatorCooldown ?? 0;
+        }
+      },
       // Passive: Samehada Fusion.
       chakraShelter: true,
       onTargeted(game, kisame, attacker) {
