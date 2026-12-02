@@ -170,3 +170,10 @@ html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-
 .shinobi-news-face img { width: 72px; height: 72px; object-fit: cover; border: 2px solid #1d1726; }
 .shinobi-news-face:hover img, .shinobi-news-face:focus-visible img { border-color: #b4232a; }
 .reference-inner-content .shinobi-news-character-name { margin: 0 !important; font-size: 18px !important; }
+/* Skill names inside news character changes: dark red and solid so they read clearly on every theme. */
+.reference-inner-content .shinobi-news-character .shinobi-skill h3,
+.shinobi-news-post .shinobi-news-character .shinobi-skill h3 {
+  color: #a3161d !important; opacity: 1 !important; text-shadow: none !important;
+  font: 400 19px/1.15 'Bangers', 'Trebuchet MS', sans-serif !important; letter-spacing: 0.6px !important;
+  margin: 0 0 4px !important;
+}
