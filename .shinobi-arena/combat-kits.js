@@ -3754,7 +3754,7 @@ globalThis.buildShinobiKits = ({
           heal(g, u, 5);
           when(g, u, 'predatoryDiscount', 1, 1);
         }
-        mark(g, t, u, 'samehadaFusion', 1);
+        mark(g, t, u, 'samehadaFusion', 2);
       }, { cost: (g, u, base) => window(g, u, 'predatoryDiscount') ? ['random'] : base }),
       enemy((g, u, t) => {
         const fused = marked(g, t, u, 'samehadaFusion');
@@ -3768,7 +3768,7 @@ globalThis.buildShinobiKits = ({
         hit(g, u, t, 5, 'affliction');
         if (!t.hp) return;
         apply(g, t, 'delayCast', fused ? 2 : 1, 1, true);
-        if (fused) mark(g, t, u, 'samehadaFusion', 1);
+        if (fused) mark(g, t, u, 'samehadaFusion', 2);
       })),
       move('any', (g, u, t) => {
         if (t.side === u.side) {
@@ -3787,7 +3787,7 @@ globalThis.buildShinobiKits = ({
         if (!attacker.hp) return;
         asPassive(game, kisame, 4, () => {
           if (marked(game, attacker, kisame, 'samehadaFusion')) samehadaSteal(game, kisame, attacker);
-          mark(game, attacker, kisame, 'samehadaFusion', 1);
+          mark(game, attacker, kisame, 'samehadaFusion', 2);
         });
       },
       onHarmfulCast(game, kisame, targets) {

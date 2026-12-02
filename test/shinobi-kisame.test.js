@@ -64,6 +64,8 @@ test('Kisame (S): Shark Bomb punishes harmful skills, and a second bomb steals i
   assert.equal(game.chakra[1].taijutsu + game.chakra[1].genjutsu, 5, 'lost one taijutsu or genjutsu');
   pass(game);
   fill(game, 1);
+  assert.equal(engine().cast(game, kisame, 1, naruto, { prepaid: true }), false, 'Shark Bomb has a 1-turn cooldown');
+  kisame.cooldown[1] = 0; // the already-bombed branch, checked directly
   const mine = total(game, 0);
   cast(game, kisame, 1, naruto);
   assert.equal(naruto.hp, 60, '20 piercing on an already-bombed enemy');
@@ -131,6 +133,19 @@ test('Shark Form Kisame (S): Predatory Bite marks, and on a marked enemy heals 5
   pass(game);
   pass(game);
   assert.deepEqual(engine().skillCosts(game, kisame, 0), ['random']);
+});
+
+test('Shark Form Kisame (S): marks last 2 turns, so a Bite mark is still there on Kisame\'s next turn', () => {
+  const game = sharkBattle();
+  const [kisame] = game.teams[0];
+  const [naruto] = game.teams[1];
+  kisame.hp = 80;
+  cast(game, kisame, 0, naruto);
+  pass(game);
+  pass(game);
+  assert.ok(engine().cast(game, kisame, 0, naruto, { prepaid: true }));
+  assert.equal(kisame.hp, 90, '5 stolen by the passive + 5 healed by the bite on a marked enemy');
+  assert.equal(naruto.hp, 100 - 20 - 5 - 20, 'second bite + passive steal on the still-marked enemy');
 });
 
 test('Shark Form Kisame (S): Shark Spines steals 30 health and a helpful effect and stuns drain skills', () => {
