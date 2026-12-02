@@ -246,7 +246,7 @@ test('Shark Form Kisame (S): new costs and cooldowns for Shark Spines and the Sh
   assert.deepEqual(engine().skillCosts(game, kisame, 1), ['bloodline', 'random']);
   assert.deepEqual(engine().skillCosts(game, kisame, 2), ['random', 'random']);
   const spines = globalThis.shinobiRoster.roster.find(f => f.id === '/chars/samehada-fusion-kisame-(s)').skills[1];
-  assert.equal(spines.cooldown, '1');
+  assert.equal(spines.cooldown, '2');
 });
 
 test('Shark Form Kisame (S): the Shockwave swaps to Predator Hunting until it is used, then swaps back', () => {
