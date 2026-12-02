@@ -474,7 +474,7 @@ test('Shinobi Alliance Darui: Soul Cutter deals 20 damage', () => {
         .skills[1].description, /^Deals 20 damage/);
 });
 
-test('Shinobi Alliance A: Lightning Straight deals piercing damage', () => {
+test('Shinobi Alliance A: Lightning Straight deals normal damage and Shocking Rush deals piercing damage', () => {
     const engine = globalThis.ShinobiCombat;
     const team = (...ids) => ids.map(id => '/chars/' + id);
     const game = engine.create([
@@ -482,12 +482,17 @@ test('Shinobi Alliance A: Lightning Straight deals piercing damage', () => {
         team('uchiha-sasuke', 'hyuuga-hinata', 'inuzuka-kiba'),
     ], () => 0.5);
     const [a] = game.teams[0];
-    const [enemy] = game.teams[1];
+    const [enemy, other] = game.teams[1];
     assert.equal(engine.cast(game, a, 0, a, { prepaid: true }), true);
     engine.end(game);
     engine.end(game);
     assert.equal(engine.skillName(a, 0, game), 'Lightning Straight');
     enemy.modifiers.push({ until: game.turn + 9, reduction: 15 });
+    other.modifiers.push({ until: game.turn + 9, reduction: 15 });
     assert.equal(engine.cast(game, a, 0, enemy, { prepaid: true }), true);
-    assert.equal(enemy.hp, 75, 'piercing ignores the 15 damage reduction');
+    assert.equal(enemy.hp, 90, 'Lightning Straight is reduced by the 15 damage reduction');
+    engine.end(game);
+    engine.end(game);
+    assert.equal(engine.cast(game, a, 1, other, { prepaid: true }), true);
+    assert.equal(other.hp, 75, 'Shocking Rush pierces the 15 damage reduction');
 });

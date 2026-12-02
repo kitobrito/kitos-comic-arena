@@ -3,7 +3,7 @@
 // The Shinobi Arena news post: the launch announcement plus the December 1 update.
 // Bump the key whenever the text changes so every server publishes the new version once.
 const title = 'Shinobi Arena launch and December 1 update';
-const key = 'shinobi-arena-launch-news-v8';
+const key = 'shinobi-arena-launch-news-v9';
 const releases = [
     ['comic', '6a211c110000000000000001'],
     ['pokemon', '6a211c110000000000000002'],
@@ -39,7 +39,8 @@ const update = [
     ['Shinobi Alliance Darui: Soul Cutter deals 20 damage.', null, character('shinobi-alliance-darui-(s)', 'Soul Cutter')],
     ['Edo Tensei Torune: infected fighters now spread a weaker infection when they use a Melee skill, and to anyone who uses a helpful skill on them.',
         null, character('edo-tensei-torune-aburame-(s)', 'Nano Beetles Cloud', 'Beetle Armor')],
-    ['Shinobi Alliance A: Lightning Straight deals piercing damage.', null, character('shinobi-alliance-a-(s)', 'Lightning Straight')],
+    ['Shinobi Alliance A: Shocking Rush now deals piercing damage, and Lightning Straight deals normal damage.', null,
+        character('shinobi-alliance-a-(s)', 'Shocking Rush', 'Lightning Straight')],
     ['Hoshigaki Kisame (S) rework: 1000 Hungry Sharks gives Kisame 5 permanent unpierceable damage reduction and deals 10 piercing damage to any enemy who attacks him or loses chakra, then turns into Samehada Ravage (25 piercing damage and removes a bloodline or ninjutsu chakra). Shark Bomb punishes an enemy’s harmful skills for 2 turns, Super Shark Bomb hits every enemy and drains their chakra, and Samehada Guard is now Samehada Heal: invulnerable for 1 turn, healing 15 health if Kisame drained chakra last turn. New face, Samehada Heal and Samehada Ravage pictures.',
         null, character('hoshigaki-kisame-(s)', '1000 Hungry Sharks', 'Shark Bomb', 'Super Shark Bomb', 'Samehada Heal',
             'Samehada Ravage')],
