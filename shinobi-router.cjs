@@ -1,7 +1,7 @@
 'use strict';
 
 const express = require('express');
-const { randomUUID, randomBytes } = require('node:crypto');
+const { randomUUID, randomBytes, createHash } = require('node:crypto');
 const path = require('node:path');
 const { buildShinobiBattlePage } = require('./shinobi-battle-page.cjs');
 const chatMaxLength = 240;
@@ -352,7 +352,11 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
     for (const module of ['mission-art.js', 'missions.js', 'roles.js']) require(path.join(directory, module));
     const { roster: siteRoster, art: siteArt } = globalThis.shinobiRoster;
     const siteMissions = globalThis.ShinobiMissions.missions;
-    const assetUrl = ref => (ref && siteArt[ref.asset] !== undefined ? `/shinobi/catalog/art/${ref.asset}` : null);
+    // Art numbers shift when pictures are added, so each URL carries a fingerprint of the picture itself:
+    // a phone that cached the old picture under that number fetches the new one.
+    const artVersion = asset => createHash('sha1').update(String(siteArt[asset])).digest('hex').slice(0, 10);
+    const assetUrl = ref => (ref && siteArt[ref.asset] !== undefined
+        ? `/shinobi/catalog/art/${ref.asset}?v=${artVersion(ref.asset)}` : null);
     const portraitOf = fighter => assetUrl(fighter.images.find(ref => ref.kind === 'pageborda') ?? fighter.images[0]);
     const unlockMissions = new Map();
     for (const mission of siteMissions) for (const id of mission.unlocks) {
@@ -407,7 +411,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         const value = siteArt[req.params.asset];
         if (typeof value !== 'string') return res.sendStatus(404);
         const data = /^data:([^;,]+);base64,(.*)$/s.exec(value);
-        if (!data) return res.redirect(301, `/shinobi/${value.replace(/^\/+/, '')}`);
+        if (!data) return res.redirect(302, `/shinobi/${value.replace(/^\/+/, '')}`);
         res.set('Cache-Control', 'public, max-age=86400').type(data[1]).send(Buffer.from(data[2], 'base64'));
     });
     router.get('/catalog/ladder.json', async (_req, res) => {
