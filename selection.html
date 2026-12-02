@@ -29,28 +29,6 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     <link rel="preload" href="assets/fonts/roboto-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="styles/arena-select.css?v=arena-select-v4">
     <style>
-        .selection-shinobi-link {
-            position: fixed;
-            right: max(12px, env(safe-area-inset-right));
-            bottom: max(12px, env(safe-area-inset-bottom));
-            z-index: 45;
-            display: inline-flex;
-            align-items: center;
-            min-height: 44px;
-            padding: 6px 14px;
-            border: 2px solid #361800;
-            border-radius: 6px;
-            background: #ffd43b;
-            color: #221200;
-            font: 800 14px/1.25 system-ui, sans-serif;
-            text-decoration: none;
-        }
-        .selection-shinobi-link:hover, .selection-shinobi-link:focus-visible {
-            background: #ffac33;
-            color: #221200;
-            text-decoration: underline;
-        }
-        .app-loading-selection .selection-shinobi-link { visibility: hidden; }
     </style>
 </head>
 <body class="app-loading app-loading-selection">
@@ -58,7 +36,6 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-K64P68MT"
 height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <!-- End Google Tag Manager (noscript) -->
-<a class="selection-shinobi-link" href="/shinobi-arena">Play Shinobi Arena</a>
 <div class="background">
     <button type="button" class="classic-new-ui-button" title="Switch to the new selection interface">New UI</button>
     <button type="button" id="ingame-news-toggle" class="ingame-news-toggle" aria-expanded="false" aria-controls="ingame-news-backdrop" title="Patch notes and announcements">News</button>
@@ -313,8 +290,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <script src="./scripts/arena-navigation.js?v=pokemon-sidebar-v4&pokemon-logo-v1&pokemon-home-link-v1&pokemon-page-bg-v1&pokemon-page-switch-fix-v1&comic-root-default-v1" defer></script>
   <script src="./scripts/arena-select-ui.js?v=arena-select-v3&pinch-hold-v1" defer></script>
   <link rel="stylesheet" href="styles/ui-layout-settings.css?v=ui-layout-v2">
-  <link rel="stylesheet" href="styles/selection-scroll.css?v=selection-scroll-v2">
-  <script src="./scripts/selection-scroll.js?v=selection-scroll-v1&pinch-hold-v1" defer></script>
+  <link rel="stylesheet" href="styles/selection-scroll.css?v=selection-scroll-v3">
+  <script src="./scripts/selection-scroll.js?v=selection-scroll-v2&pinch-hold-v1" defer></script>
   <script src="./scripts/ui-layout-settings.js?v=ui-layout-v2" defer></script>
   <link rel="stylesheet" href="styles/ui-poll.css?v=poll-v1">
   <script src="./scripts/ui-poll.js?v=poll-v1" defer></script>

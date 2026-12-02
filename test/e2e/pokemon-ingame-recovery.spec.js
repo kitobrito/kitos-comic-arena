@@ -796,13 +796,15 @@ test('selection URLs without a layout start in the new UI and can opt into class
     await expect(page.locator('.experimental-classic-link')).toBeVisible();
 });
 
-test('Shinobi launch button stays visible on both mobile character-select screens', async ({ page }) => {
+test('Shinobi Arena is a tab in the arena switch on both mobile character-select screens', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     for (const arena of ['comic', 'pokemon']) {
         await page.goto(`${harness.baseUrl}/selection.html?arena=${arena}&layout=naruto-arena`);
-        const link = page.getByRole('link', { name: 'Play Shinobi Arena', exact: true });
+        const link = page.locator('.ss-arena').getByRole('link', { name: 'Play Shinobi Arena', exact: true });
         await expect(link).toBeInViewport();
         await expect(link).toHaveAttribute('href', '/shinobi-arena');
+        await expect(link).toHaveText('SHINOBI');
+        await expect(page.locator('.selection-shinobi-link')).toHaveCount(0);
     }
 });
 
