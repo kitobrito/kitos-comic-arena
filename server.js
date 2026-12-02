@@ -2255,22 +2255,26 @@ const DEFAULT_CLAN_RANK_NAMES = {
 
 const LADDER_MAX_LEVEL = 50;
 const LADDER_MAX_EXPERIENCE_POINTS = 156500;
+// Each tier keeps its hat; Comic and Pokémon Arena name the tiers in their own theme.
 const LADDER_RANK_TIERS = [
-    { minLevel: 46, rank: 'Infinity Knight', hatUrl: 'assets/images/hats/kage.png' },
-    { minLevel: 41, rank: 'Dimension Crusader', hatUrl: 'assets/images/hats/akatsuki.png' },
-    { minLevel: 36, rank: 'Purity Aegis', hatUrl: 'assets/images/hats/jinch.png' },
-    { minLevel: 31, rank: 'Galaxy Reaper', hatUrl: 'assets/images/hats/sannin.png' },
-    { minLevel: 26, rank: 'Abyssal Grasp', hatUrl: 'assets/images/hats/jounin.png' },
-    { minLevel: 21, rank: 'Void Sentinel', hatUrl: 'assets/images/hats/anbu.png' },
-    { minLevel: 16, rank: 'Stormbreaker', hatUrl: 'assets/images/hats/missingnin.png' },
-    { minLevel: 12, rank: 'Blood Ripper', hatUrl: 'assets/images/hats/chunin.png' },
-    { minLevel: 6, rank: 'Temporal Warden', hatUrl: 'assets/images/hats/genin.png' },
-    { minLevel: 1, rank: 'Sparkstrike', hatUrl: 'assets/images/hats/academy.png' },
+    { minLevel: 46, hatUrl: 'assets/images/hats/kage.png', names: { comic: 'Omega', pokemon: 'Pokémon Master' } },
+    { minLevel: 41, hatUrl: 'assets/images/hats/akatsuki.png', names: { comic: 'Cosmic', pokemon: 'Champion' } },
+    { minLevel: 36, hatUrl: 'assets/images/hats/jinch.png', names: { comic: 'Avenger', pokemon: 'Elite Four' } },
+    { minLevel: 31, hatUrl: 'assets/images/hats/sannin.png', names: { comic: 'Legend', pokemon: 'Pokémon Ranger' } },
+    { minLevel: 26, hatUrl: 'assets/images/hats/jounin.png', names: { comic: 'Guardian', pokemon: 'Gym Leader' } },
+    { minLevel: 21, hatUrl: 'assets/images/hats/anbu.png', names: { comic: 'Defender', pokemon: 'Gym Challenger' } },
+    { minLevel: 16, hatUrl: 'assets/images/hats/missingnin.png', names: { comic: 'Hero', pokemon: 'Ace Trainer' } },
+    { minLevel: 12, hatUrl: 'assets/images/hats/chunin.png', names: { comic: 'Vigilante', pokemon: 'Trainer' } },
+    { minLevel: 6, hatUrl: 'assets/images/hats/genin.png', names: { comic: 'Sidekick', pokemon: 'Bug Catcher' } },
+    { minLevel: 1, hatUrl: 'assets/images/hats/academy.png', names: { comic: 'Civilian', pokemon: 'Youngster' } },
 ];
+// The #1 player on each ladder (level 46+) gets a title of their own.
 const HOKAGE_RANK_INFO = {
-    rank: 'Infinity Knight',
     hatUrl: 'assets/images/hats/kage.png',
+    names: { comic: 'Supreme', pokemon: 'World Champion' },
 };
+const rankArenaKey = (arena) => (arena === 'pokemon' ? 'pokemon' : 'comic');
+const toRankInfo = (tier, arena) => ({ rank: tier.names[rankArenaKey(arena)], hatUrl: tier.hatUrl });
 const LADDER_EXP_BRACKETS = [
     { minLevel: 1, maxLevel: 3, expRequired: 500 },
     { minLevel: 4, maxLevel: 5, expRequired: 750 },
@@ -2285,20 +2289,21 @@ const LADDER_EXP_BRACKETS = [
     { minLevel: 46, maxLevel: 49, expRequired: 5500 },
 ];
 
-const getBaseRankInfoForLevel = (level) => {
+const getBaseRankInfoForLevel = (level, arena = 'comic') => {
     const normalizedLevel = Math.max(1, Number(level) || 1);
-    return (
+    return toRankInfo(
         LADDER_RANK_TIERS.find((entry) => normalizedLevel >= entry.minLevel) ||
-        LADDER_RANK_TIERS[LADDER_RANK_TIERS.length - 1]
+        LADDER_RANK_TIERS[LADDER_RANK_TIERS.length - 1],
+        arena
     );
 };
 
-const getRankInfoForLevel = (level, isHokage = false) => {
+const getRankInfoForLevel = (level, isHokage = false, arena = 'comic') => {
     const normalizedLevel = Math.max(1, Number(level) || 1);
     if (isHokage && normalizedLevel >= 46) {
-        return HOKAGE_RANK_INFO;
+        return toRankInfo(HOKAGE_RANK_INFO, arena);
     }
-    return getBaseRankInfoForLevel(normalizedLevel);
+    return getBaseRankInfoForLevel(normalizedLevel, arena);
 };
 
 const FAKE_BATTLE_PLAYER_ACCOUNTS = [
@@ -2369,9 +2374,9 @@ const getFakeBattlePlayerAccount = (seed = '', arena = DEFAULT_ARENA_MODE) => {
     return pool[index] || pool[0];
 };
 
-const buildFakeBattlePlayerProfile = (account = {}) => {
+const buildFakeBattlePlayerProfile = (account = {}, arena = DEFAULT_ARENA_MODE) => {
     const level = Math.max(1, Number(account.level) || 1);
-    const rankInfo = getRankInfoForLevel(level);
+    const rankInfo = getRankInfoForLevel(level, false, arena);
     const wins = Math.max(0, Number(account.wins) || 0);
     const losses = Math.max(0, Number(account.losses) || 0);
     return {
@@ -6677,7 +6682,7 @@ const buildDefaultUserProfile = (user = {}) => {
         },
         ladder: {
             level: 1,
-            rank: 'Academy Student',
+            rank: 'Civilian',
             rankHatUrl: 'assets/images/hats/academy.png',
             experiencePoints: 0,
             ladderRank: null,
@@ -6720,7 +6725,7 @@ const normalizeArenaProgressState = (source = {}, user = {}) => {
     });
     const resolvedStreak = storedStreak === 0 && inferredLossStreak < 0 ? inferredLossStreak : storedStreak;
     const isHokage = Boolean(ladder.isHokage) && normalizedLadderState.level >= 46;
-    const rankInfo = getRankInfoForLevel(normalizedLadderState.level, isHokage);
+    const rankInfo = getRankInfoForLevel(normalizedLadderState.level, isHokage, 'pokemon');
     return {
         avatarUrl:
             typeof arenaSource.avatarUrl === 'string' && arenaSource.avatarUrl.trim()
@@ -8120,7 +8125,7 @@ const applyMatchCompletionRewards = async (match, winnerUsername, endedAt) => {
             previousExperiencePoints,
             previousUnlockPoints: initialArenaProfiles.get(username)?.missions?.unlockPoints || 0,
             previousLevel: initialArenaProfiles.get(username)?.ladder?.level || 1,
-            previousRank: initialArenaProfiles.get(username)?.ladder?.rank || 'Academy Student',
+            previousRank: initialArenaProfiles.get(username)?.ladder?.rank || getBaseRankInfoForLevel(1, arena).rank,
             // level/rank are never mutated by this loop (nothing here recomputes them from
             // EXP), so "current" is just the same in-memory value -- no need to wait on a
             // re-fetch to read them back. ladderRank/rankHatUrl are last-known values from
@@ -8315,7 +8320,7 @@ const buildBattleProfileSnapshot = (profile = {}, arena = DEFAULT_ARENA_MODE) =>
             : null,
         ladder: {
             level: Number(ladder.level) || 1,
-            rank: ladder.rank || 'Academy Student',
+            rank: ladder.rank || getBaseRankInfoForLevel(1, arena).rank,
             ladderRank: Number(ladder.ladderRank) || null,
             rankHatUrl: ladder.rankHatUrl || '',
             experiencePoints: Number(ladder.experiencePoints) || 0,
@@ -8352,7 +8357,7 @@ const serializeCommunityUserSummary = (user = {}, arena = DEFAULT_ARENA_MODE) =>
             : null,
         ladder: {
             level: Number(arenaState?.ladder?.level) || 1,
-            rank: arenaState?.ladder?.rank || 'Academy Student',
+            rank: arenaState?.ladder?.rank || getBaseRankInfoForLevel(1, arena).rank,
             ladderRank: Number.isFinite(Number(arenaState?.ladder?.ladderRank))
                 ? Number(arenaState.ladder.ladderRank)
                 : null,
@@ -12269,7 +12274,7 @@ const createBattleBotPlayer = ({ matchId, team, ladderLevel = 1, arena = DEFAULT
         team,
         aliveCount: Array.isArray(team) ? team.length : 3,
         ladderLevel: Math.max(1, Number(ladderLevel) || Number(account.level) || 1),
-        profile: buildFakeBattlePlayerProfile(account),
+        profile: buildFakeBattlePlayerProfile(account, arena),
     };
 };
 
@@ -19082,7 +19087,7 @@ app.post('/api/profile/reset-account', requireSession, async (req, res) => {
         profile.recentPrivateGames = [];
         profile.recentLadderGames = [];
         profile.ladder.level = 1;
-        profile.ladder.rank = 'Academy Student';
+        profile.ladder.rank = 'Civilian';
         profile.ladder.rankHatUrl = 'assets/images/hats/academy.png';
         profile.ladder.experiencePoints = 0;
         profile.ladder.experienceIntoLevel = 0;
