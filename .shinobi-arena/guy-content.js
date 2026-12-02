@@ -43,7 +43,7 @@
     id: '/mission/the-blue-beast-of-the-leaf',
     name: mission,
     category: 'Tales Missions',
-    requirements: [],
+    requirements: ['Rank: At least Sannin'],
     objectives: ['Win 10 battles with Rock Lee or Maito Gai.'],
     rewards: ['Shinobi War Might Guy (S)'],
     unlocks: [id],
