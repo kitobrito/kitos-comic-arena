@@ -15,7 +15,7 @@ const roleOf = name => globalThis.ShinobiRoles.role(roster.find(fighter => fight
 
 test('Shinobi roles describe what a character actually does', () => {
     const expected = {
-        'Kakuzu (S)': 'Assassin', Kimimaro: 'Spiker', Temari: 'AoE', 'Mitarashi Anko': 'Afflicter',
+        'Kakuzu (S)': 'Assassin', Kimimaro: 'Damage', 'Uchiha Sasuke': 'Spiker', 'Uzumaki Naruto': 'Bruiser', '5th Gate Rock Lee': 'Spiker', Temari: 'AoE', 'Mitarashi Anko': 'Afflicter',
         'Hyuuga Neji': 'Remover', Jiroubou: 'Drainer', 'Drunken Lee': 'Counter', Tsunade: 'Healer',
         'Akimichi Chouza (S)': 'Protector', 'Rock Lee': 'Scaler', Haku: 'Controller',
         'Edo Tensei Torune Aburame (S)': 'Afflicter', 'Edo Tensei Susanoo Madara (S)': 'Bruiser',

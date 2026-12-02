@@ -473,3 +473,21 @@ test('Shinobi Alliance Darui: Soul Cutter deals 20 damage', () => {
     assert.match(globalThis.shinobiRoster.roster.find(fighter => fighter.id === '/chars/shinobi-alliance-darui-(s)')
         .skills[1].description, /^Deals 20 damage/);
 });
+
+test('Shinobi Alliance A: Lightning Straight deals piercing damage', () => {
+    const engine = globalThis.ShinobiCombat;
+    const team = (...ids) => ids.map(id => '/chars/' + id);
+    const game = engine.create([
+        team('shinobi-alliance-a-(s)', 'uzumaki-naruto', 'haruno-sakura'),
+        team('uchiha-sasuke', 'hyuuga-hinata', 'inuzuka-kiba'),
+    ], () => 0.5);
+    const [a] = game.teams[0];
+    const [enemy] = game.teams[1];
+    assert.equal(engine.cast(game, a, 0, a, { prepaid: true }), true);
+    engine.end(game);
+    engine.end(game);
+    assert.equal(engine.skillName(a, 0, game), 'Lightning Straight');
+    enemy.modifiers.push({ until: game.turn + 9, reduction: 15 });
+    assert.equal(engine.cast(game, a, 0, enemy, { prepaid: true }), true);
+    assert.equal(enemy.hp, 75, 'piercing ignores the 15 damage reduction');
+});

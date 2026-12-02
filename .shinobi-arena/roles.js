@@ -3,7 +3,7 @@
 // Each Shinobi character's role, read from what their four skills do (the standard one-turn
 // invulnerability skill is ignored). Damage dealers are split into archetypes:
 //   Assassin   finishes low-health enemies (executes, or bonus damage at low health)
-//   Spiker     hits one enemy very hard (45+ damage) without an execute
+//   Spiker     one skill can deal 50+ damage to one enemy (bonuses included), without an execute
 //   AoE        damages all enemies with most of their attacks
 //   Afflicter  deals affliction damage, often over time
 //   Piercer    deals piercing damage that ignores damage reduction
@@ -58,7 +58,7 @@
       for (const [kind, pattern] of Object.entries(effects)) if (pattern.test(text)) found[kind]++;
       if (!effects.damage.test(text)) continue;
       if (areaAttack(text)) found.aoe++;
-      else if (biggestHit(text) >= 45) found.spike++;
+      else if (biggestHit(text) >= 50) found.spike++;
     }
     if (found.drain) found.remove = Math.max(0, found.remove - found.drain);
     return found;
@@ -95,6 +95,19 @@
   // Roles checked by hand against each character's skills (Dec 2026 audit). These win over the
   // automatic reading; characters not listed here use the automatic reading, which the audit confirmed.
   const reviewed = {
+    // Spikers hit for 50+ damage with one skill (bonuses included).
+    '/chars/uzumaki-naruto': 'Bruiser',
+    '/chars/momochi-zabuza': 'Piercer',
+    '/chars/kimimaro': 'Damage',
+    '/chars/cursed-seal-mizuki': 'Bruiser',
+    '/chars/cursed-seal-juugo-(s)': 'Damage',
+    '/chars/uchiha-sasuke': 'Spiker',
+    '/chars/5th-gate-rock-lee': 'Spiker',
+    '/chars/izumo-and-kotetsu-(s)': 'Spiker',
+    '/chars/edo-tensei-kakuzu-(s)': 'Spiker',
+    '/chars/kidoumaru': 'Spiker',
+    '/chars/hatake-kakashi-(s)': 'Spiker',
+    '/chars/cursed-seal-sasuke': 'Spiker',
     '/chars/aburame-shino': 'Drainer',
     '/chars/nara-shikamaru': 'Controller',
     '/chars/akimichi-chouji': 'Scaler',

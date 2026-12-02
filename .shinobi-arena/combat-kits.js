@@ -575,7 +575,7 @@ globalThis.buildShinobiKits = ({
     }
   }
   const lightningCloakActive = (_g, u) => Boolean(u.allianceLightningCloak);
-  const lightningStraight = enemy((g, u, t) => hit(g, u, t, 25), { catalogIndex: 4 });
+  const lightningStraight = enemy((g, u, t) => hit(g, u, t, 25, 'piercing'), { catalogIndex: 4 });
   const rebuildStoneGolem = defense => self((_g, u) => { u.stoneGolem = defense; });
   const rebuildSmallGolem = rebuildStoneGolem(25);
   // Ohnoki's Guardian: rebuilding the golem with it also cuts Guardian's cooldown by 2 turns.
