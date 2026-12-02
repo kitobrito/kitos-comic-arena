@@ -188,6 +188,7 @@
     '/chars/hanzo-of-the-salamander-(s)': 'Afflicter',
     '/chars/edo-tensei-susanoo-madara-(s)': 'Bruiser',
     '/chars/shinobi-war-might-guy-(s)': 'Spiker',
+    '/chars/twin-dragons-might-guy': 'Bruiser',
     '/chars/shinobi-alliance-darui-(s)': 'Afflicter',
     '/chars/shinobi-alliance-ohnoki-(s)': 'Spiker',
   };

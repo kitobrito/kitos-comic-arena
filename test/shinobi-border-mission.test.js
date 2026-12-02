@@ -13,7 +13,7 @@ test('Ohnoki Stone Border requires both independent eight-win streaks and persis
     const start = () => {
         const context = vm.createContext({ localStorage, ShinobiProfile: {} });
         for (const script of [
-            'roster-data.js', 'skill-range.js', 'mission-data.js', 'madara-content.js', 'guy-content.js',
+            'roster-data.js', 'skill-range.js', 'mission-data.js', 'madara-content.js', 'guy-content.js', 'twin-dragons-guy-content.js',
             'darui-content.js', 'kage-content.js', 'torune-content.js', 'gate-lee-content.js', 'missions.js',
         ]) {
             vm.runInContext(readFileSync(path.join(arena, script), 'utf8'), context);
