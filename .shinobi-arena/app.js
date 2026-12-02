@@ -41,7 +41,8 @@ function image(ref, className, alt = '') {
   if (!art[ref?.asset]) return null;
   const node = element('img', '', className);
   node.alt = alt;
-  node.loading = 'lazy';
+  // Not lazy: icons sit in clipped, scaled panels where lazy loading never fires, and only on-screen ones are built.
+  node.decoding = 'async';
   node.src = art[ref.asset];
   return node;
 }
