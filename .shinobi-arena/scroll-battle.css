@@ -111,7 +111,7 @@ html.battle-scroll body.bs-shinobi .shinobi-chat-panel { left: 0; bottom: 52px; 
 html.battle-scroll body.bs-shinobi .bs-chat-closed { position: absolute; inset: 0; padding-left: 22px; display: flex; align-items: center; color: #15110d70; font: 700 19px/1 'BS Condensed', 'Arial Narrow', sans-serif; }
 html.battle-scroll body.bs-shinobi .bs-slot:has(> #shinobi-match-chat:not([hidden])) .bs-chat-closed { display: none; }
 html.battle-scroll body.bs-shinobi .bs-vol input[data-shinobi-volume] { position: static; width: 92px; height: 18px; margin: 0; -webkit-appearance: none; appearance: none; cursor: pointer;
-  background: linear-gradient(to top right, #5a4a35 50%, transparent 50%); border: 0; }
+  background: linear-gradient(to top left, #5a4a35 50%, transparent 50%); border: 0; }
 html.battle-scroll body.bs-shinobi .bs-vol input[data-shinobi-volume]::-webkit-slider-thumb { -webkit-appearance: none; width: 4px; height: 20px; background: var(--bs-text); }
 html.battle-scroll body.bs-shinobi .bs-vol input[data-shinobi-volume]::-moz-range-thumb { width: 4px; height: 20px; background: var(--bs-text); border: 0; border-radius: 0; }
 html.battle-scroll body.bs-shinobi .bs-vol .bs-speaker { --speaker: var(--bs-text); margin-left: 2px; }
@@ -194,3 +194,18 @@ html.ss-shinobi #exchange-dialog select { padding: 2px 6px; border: 2px solid va
 html.ss-shinobi #exchange-dialog .exchange_chakra_choices { display: block; margin-bottom: 6px; }
 html.ss-shinobi #exchange-dialog [role="status"] { min-height: 14px; font: 700 12px/1.25 'BS Condensed', sans-serif; color: #9a6a1c; }
 html.ss-shinobi #surrender-confirm .surrender-preview { display: block; width: 150px; height: 120px; margin: 4px auto 14px; object-fit: cover; border: 3px solid var(--bs-ink); background: #2a2433; }
+
+/* ---- Pictures at their native 75 x 75 (scaling them up or down blurs them): faces and skills are 79 px
+   boxes (75 + a 2 px frame). Faces stay centred over their health bar, which shrinks to match; skills stay
+   centred in their slots. Rank hats and the defense badge scale with the face. */
+html.battle-scroll body.bs-shinobi .character-card .character-face { left: 9.5px !important; top: 9px !important; width: 79px !important; height: 79px !important; }
+html.battle-scroll body.bs-shinobi .character-card .health-bar-container { left: 9.5px !important; top: 92px !important; width: 79px !important; }
+html.battle-scroll body.bs-shinobi .character-card .rage-bar-container { left: 9.5px !important; width: 79px !important; }
+html.battle-scroll body.bs-shinobi .character-card .rank-hat,
+html.battle-scroll body.bs-shinobi .enemy-characters .character-card .rank-hat { left: -14px !important; top: -14.5px !important; width: 127px !important; height: 127px !important; }
+html.battle-scroll body.bs-shinobi .character-card .defense-badge { left: 66px; top: 66px; }
+html.battle-scroll body.bs-shinobi .player-characters .skillqueue,
+html.battle-scroll body.bs-shinobi .player-characters .skillimage,
+html.battle-scroll body.bs-shinobi .player-characters .skill-cooldown-badge { width: 79px !important; height: 79px !important; top: 2px !important; margin-left: -4px !important; }
+html.battle-scroll body.bs-shinobi .player-characters .skill-cooldown-badge { line-height: 79px !important; }
+html.battle-scroll body.bs-shinobi .bs-opp-team .opponent-preview { width: 79px; height: 79px; }

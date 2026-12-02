@@ -41,7 +41,8 @@ function image(ref, className, alt = '') {
   if (!art[ref?.asset]) return null;
   const node = element('img', '', className);
   node.alt = alt;
-  node.loading = 'lazy';
+  // Not lazy: icons sit in clipped, scaled panels where lazy loading never fires, and only on-screen ones are built.
+  node.decoding = 'async';
   node.src = art[ref.asset];
   return node;
 }
@@ -728,6 +729,8 @@ function renderMissions() {
   const borders = matches.filter(mission => mission.borderReward);
   const borderSection = document.querySelector('#border-missions');
   borderSection.hidden = borders.length === 0;
+  borderSection.querySelector('summary').textContent =
+    `Border Missions (${borders.length}) · the hardest missions, rewarding avatar borders`;
   if (query && borders.length) borderSection.open = true;
   document.querySelector('#border-mission-list').replaceChildren(...borders.map(missionEntry));
 }
