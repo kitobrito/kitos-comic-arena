@@ -17,13 +17,20 @@ const battle = (random = () => 0.5) => engine().create([
 // Alternates low and high rolls, so the two nunchaku strikes always land on different enemies.
 const alternating = () => { let low = false; return () => (low = !low) ? 0.1 : 0.9; };
 
-test('Twin Dragons Might Guy is in the catalog right after Shinobi War Might Guy, unlocked for everyone', () => {
+test('Twin Dragons Might Guy is in the catalog right after Shinobi War Might Guy, with a Sannin unlock mission', () => {
     const roster = globalThis.shinobiRoster.roster;
     const index = roster.findIndex(fighter => fighter.id === '/chars/twin-dragons-might-guy');
     const guy = roster[index];
     assert.equal(guy.name, 'Twin Dragons Might Guy');
     assert.equal(roster[index - 1].id, '/chars/shinobi-war-might-guy-(s)');
-    assert.equal(guy.unlock, 'No requirements');
+    assert.equal(guy.unlock, 'Mission: The Twin Dragons');
+    const mission = globalThis.shinobiMissions.find(entry => entry.id === '/mission/the-twin-dragons');
+    assert.deepEqual(mission.unlocks, ['/chars/twin-dragons-might-guy']);
+    assert.deepEqual(mission.requirements, ['Rank: At least Sannin']);
+    // Mission progress matches these names against the roster exactly.
+    const [, names] = /^Win \d+ battles with (.+)\.$/.exec(mission.objectives[0]);
+    assert.deepEqual(names.split(' or ').map(name => roster.find(fighter => fighter.name === name)?.id),
+        ['/chars/maito-gai', '/chars/shinobi-war-might-guy-(s)']);
     assert.deepEqual(guy.skills.map(skill => skill.name), ['Dragon’s Bite', 'Dragon’s Wings', 'Dragon’s Claws',
         'Dragon’s Tail', 'Passive: Twin Dragons Nunchaku']);
     assert.ok(engine().ready.has(guy.id));

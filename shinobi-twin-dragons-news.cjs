@@ -11,7 +11,7 @@ const paragraphs = [
     'New character, Twin Dragons Might Guy: having mastered the Twin Dragons Nunchaku, Guy pairs relentless strikes with defensive precision, and his passive makes him stronger the longer the fight goes on.',
     'Dragon’s Bite deals 20 damage and gives Guy 10 unpierceable damage reduction for 1 turn. Dragon’s Wings reflects every enemy physical and chakra skill used on him for 1 turn. Dragon’s Claws destroys an enemy’s destructible defense and damage reduction, deals 20 damage and fully stuns them for 1 turn. Dragon’s Tail makes him invulnerable for 1 turn. Bite, Wings and Claws each power up his nunchaku.',
     'Passive: Twin Dragons Nunchaku. After every skill, Guy strikes two random enemies for 5 damage. When both strikes land on the same enemy, his active cooldowns drop by 1 turn and he gains 5 permanent destructible defense.',
-    'Twin Dragons Might Guy is available to every player right away, with no mission needed.',
+    'Unlock him through the new Sannin mission, The Twin Dragons: win battles with Maito Gai or Shinobi War Might Guy. You can also buy him in the Store.',
     'Shinobi War Might Guy has a new face picture.',
 ];
 
@@ -21,6 +21,7 @@ module.exports = async function publishShinobiTwinDragonsNews(news, appState, Ob
     const publishedAt = new Date();
     const blocks = [
         ...paragraphs.slice(0, 4).map(text => ({ type: 'paragraph', text })),
+        { type: 'image', src: '/shinobi/art/twin-dragons-guy/mission.jpg', alt: 'The Twin Dragons mission: Might Guy swinging his nunchaku' },
         character('twin-dragons-might-guy', 'Dragon’s Bite', 'Dragon’s Wings', 'Dragon’s Claws', 'Dragon’s Tail',
             'Passive: Twin Dragons Nunchaku'),
         { type: 'divider' },
