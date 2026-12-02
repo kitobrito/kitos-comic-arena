@@ -73,7 +73,7 @@ test('Dragon’s Wings reflects physical and chakra skills but not mental ones, 
     assert.equal(engine().effect(game, guy, 'wingsNunchaku'), undefined);
 });
 
-test('Dragon’s Claws strips defense and damage reduction, deals 20, fully stuns, and adds +10 nunchaku damage', () => {
+test('Dragon’s Claws strips defense and damage reduction, deals 20 twice, fully stuns, and adds +10 nunchaku damage', () => {
     const game = battle();
     const [guy] = game.teams[0];
     const [sasuke, hinata] = game.teams[1];
@@ -81,7 +81,7 @@ test('Dragon’s Claws strips defense and damage reduction, deals 20, fully stun
     sasuke.modifiers.push({ until: Infinity, reduction: 10 });
     assert.equal(engine().cast(game, guy, 2, sasuke, { prepaid: true }), true);
     assert.equal(sasuke.shields, 0);
-    assert.equal(sasuke.hp, 80);
+    assert.equal(sasuke.hp, 60, '20 damage twice');
     assert.deepEqual(engine().effect(game, sasuke, 'stun'), ['all']);
     assert.equal(hinata.hp, 70, 'two nunchaku strikes of 5 + 10');
     const split = battle(alternating());
