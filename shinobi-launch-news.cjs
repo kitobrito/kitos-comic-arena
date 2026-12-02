@@ -31,7 +31,7 @@ const update = [
     ['Mission ranks: Edo Tensei Torune is a Jounin mission; Shinobi Alliance Ohnoki, Darui and A are Sannin missions; ET Mokuton Madara and Edo Tensei Susanoo Madara are Jinchuuriki missions.', null],
     ['Rock Lee rework: Drop Kick replaces Fifth Gate Opening and Final Lotus. High Speed Taijutsu costs 1 random chakra, stacks, and powers up Front Lotus and Drop Kick (not itself); Front Lotus and Drop Kick have a 1-turn cooldown.',
         null, character('rock-lee', 'High Speed Taijutsu', 'Front Lotus', 'Drop Kick')],
-    ['Shinobi Alliance Ohnoki: Stone Golem Guardian gives him 50% unpierceable damage reduction for 2 turns while redirecting and costs 2 turns less when it rebuilds the golem; a Skyscraper kill rebuilds the golem at 15 destructible defense; Massive Cube now says Skyscraper costs 1 random chakra instead of 1 genjutsu after it; an enemy who is invulnerable when the Skyscraper mark ends now avoids it.',
+    ['Shinobi Alliance Ohnoki: Stone Golem Guardian gives him 50% unpierceable damage reduction for 2 turns while redirecting and costs 2 turns less when it rebuilds the golem; a Skyscraper kill rebuilds the golem at 15 destructible defense; Massive Cube now says Skyscraper costs 1 random chakra instead of 1 genjutsu after it; Skyscraper is a Control skill, so it is cancelled if the enemy becomes invulnerable or Ohnoki is stunned before the mark ends.',
         null,
         character('shinobi-alliance-ohnoki-(s)', 'Stone Golem Guardian', 'Dust Release: Massive Cube', 'Dust Release: Skyscraper')],
     ['Shinobi War Might Guy: Twin Dragons costs 1 random chakra, and his 7th Gate lasts 2 turns and then deals 20 affliction damage.',

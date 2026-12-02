@@ -30,7 +30,35 @@ test('ET Mokuton Madara: Great Forest Fire deals 5 normal damage that cannot be 
     .skills.find(s => s.name === 'Great Forest Fire').classes, /Affliction/);
 });
 
-test('SW Ohnoki: invulnerability when the mark ends blocks Skyscraper', () => {
+test('SW Ohnoki: Skyscraper is cancelled if Ohnoki is stunned before the mark ends', () => {
+  const game = engine().create([
+    team('shinobi-alliance-ohnoki-(s)', 'uzumaki-naruto', 'haruno-sakura'),
+    team('haruno-sakura', 'hyuuga-hinata', 'inuzuka-kiba'),
+  ], () => 0.5);
+  const [ohnoki] = game.teams[0];
+  const [sakura] = game.teams[1];
+  cast(game, ohnoki, 3, sakura);
+  engine().end(game);
+  game.teams[0][0].effects.stun = { until: game.turn + 1, value: ['chakra'] };
+  engine().end(game);
+  assert.equal(sakura.hp, 100, 'cancelled');
+});
+
+test('SW Ohnoki: a stun that does not cover Skyscraper\'s classes does not cancel it', () => {
+  const game = engine().create([
+    team('shinobi-alliance-ohnoki-(s)', 'uzumaki-naruto', 'haruno-sakura'),
+    team('haruno-sakura', 'hyuuga-hinata', 'inuzuka-kiba'),
+  ], () => 0.5);
+  const [ohnoki] = game.teams[0];
+  const [sakura] = game.teams[1];
+  cast(game, ohnoki, 3, sakura);
+  engine().end(game);
+  cast(game, sakura, 0, ohnoki); // KO Punch stuns physical and mental skills only
+  engine().end(game);
+  assert.equal(sakura.hp, 35);
+});
+
+test('SW Ohnoki: invulnerability before the mark ends cancels Skyscraper', () => {
   for (const invulnerable of [false, true]) {
     const game = engine().create([
       team('shinobi-alliance-ohnoki-(s)', 'uzumaki-naruto', 'haruno-sakura'),

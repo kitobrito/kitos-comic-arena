@@ -536,6 +536,15 @@ globalThis.buildShinobiKits = ({
     target.traps = target.traps.filter(entry => entry.owner.side === target.side);
     for (const [source] of target.marks) if (source.side !== target.side) target.marks.delete(source);
   };
+  // Ohnoki: is he stunned in a way that stops Skyscraper (a Chakra, Ranged, Control harmful skill)?
+  const skyscraperStunned = (g, u) => {
+    if (!u.hp) return true;
+    if (effect(g, u, 'stunImmune')) return false;
+    if (effect(g, u, 'harmStun')) return true;
+    const classes = ['chakra', 'ranged', 'control'];
+    return (effect(g, u, 'stun') ?? []).some(type => type === 'all' ||
+      (type.startsWith('non-') ? !classes.includes(type.slice(4)) : classes.includes(type)));
+  };
   // Kisame (S): Samehada Ravage replaces 1000 Hungry Sharks once the sharks are out.
   const samehadaRavage = enemy((g, u, t) => {
     hit(g, u, t, 25, 'piercing');
@@ -2906,9 +2915,9 @@ globalThis.buildShinobiKits = ({
         later(g, u, 1, () => {
           if (!t.hp || !marked(g, t, u, 'dustSkyscraper')) return;
           delete t.marks.get(u).dustSkyscraper;
-          // Invulnerability when the mark ends blocks Skyscraper entirely.
-          if (damageFlags(g, u, t).blocked) {
-            g.log.push(`${t.fighter.name} avoided Dust Release: Skyscraper.`);
+          // A Control skill: it is cancelled if the enemy went invulnerable or Ohnoki was stunned meanwhile.
+          if (damageFlags(g, u, t).blocked || skyscraperStunned(g, u)) {
+            g.log.push('Dust Release: Skyscraper was cancelled.');
             return;
           }
           destroyDestructibleDefense(g, t);
