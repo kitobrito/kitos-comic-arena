@@ -182,7 +182,7 @@ globalThis.buildShinobiKits = ({
   const gateFinalLotus = enemy((g, u, t) => {
     hit(g, u, t, 80);
     u.cooldown[2] = g.turn + 6;
-  }, { catalogIndex: 4, overrideCooldown: true, validTarget: (g, u, t) => marked(g, t, u, 'bandageCatch') });
+  }, { catalogIndex: 4, overrideCooldown: true, validTarget: (_g, u, t) => u.bandageCatchTarget === t });
   // Passive: Muscle Destruction. 5% of current HP per skill, +5% for each consecutive turn Lee uses a skill;
   // never below 1 HP.
   const muscleDestruction = (g, u) => {
@@ -5554,6 +5554,9 @@ globalThis.buildShinobiKits = ({
       enemy((g, u, t) => {
         apply(g, u, 'nonAfflictionGuard', 1);
         if (available(g, u, t)) stun(g, t, 'non-mental', 1);
+        // Lee remembers the caught enemy himself, so immunity or effect removal can't stop Final Lotus
+        // from targeting them next turn; the mark is what players see.
+        u.bandageCatchTarget = t;
         mark(g, t, u, 'bandageCatch', 2);
         when(g, u, 'gateFinalLotus', 1, 1);
       }, { allow: (g, u) => last(g, u, 1), replace: (g, u) => window(g, u, 'gateFinalLotus') ? gateFinalLotus : null }),
