@@ -416,7 +416,9 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         if (typeof value !== 'string') return res.sendStatus(404);
         const data = /^data:([^;,]+);base64,(.*)$/s.exec(value);
         if (!data) return res.redirect(302, `/shinobi/${value.replace(/^\/+/, '')}`);
-        res.set('Cache-Control', 'public, max-age=86400').type(data[1]).send(Buffer.from(data[2], 'base64'));
+        // A URL with the picture's own fingerprint never changes content, so browsers may keep it for a year.
+        res.set('Cache-Control', req.query.v === artVersion(req.params.asset) ? 'public, max-age=31536000, immutable' : 'public, max-age=86400')
+            .type(data[1]).send(Buffer.from(data[2], 'base64'));
     });
     router.get('/catalog/ladder.json', async (_req, res) => {
         const players = (await rankedPlayers()).slice(0, 50);
@@ -718,7 +720,46 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
     router.get('/index.html', requirePageSession, async (_req, res) => {
         res.set('Cache-Control', 'private, no-store').type('html').send(await buildShinobiBattlePage(directory));
     });
-    for (const file of files) router.get('/' + file, requireSession, (_req, res) => res.sendFile(file, { root: directory }));
+    // ETags come from each file's contents, not its modified time. A deploy rewrites every file's time, which
+    // made browsers download all of them again (roster-data.js alone is ~18 MB); now an unchanged file is a 304.
+    const etags = new Map();
+    const etagOf = file => {
+        if (!etags.has(file)) {
+            try {
+                etags.set(file, `"${createHash('sha1').update(require('node:fs').readFileSync(path.join(directory, file))).digest('base64url')}"`);
+            } catch {
+                return null;
+            }
+        }
+        return etags.get(file);
+    };
+    // roster-data.js embeds every picture (~18 MB). The game gets a slim copy where each embedded picture is a
+    // link to /catalog/art instead, so a player only downloads the pictures on screen, and keeps them cached.
+    let slimRoster;
+    function slimRosterData() {
+        if (!slimRoster) {
+            const text = require('node:fs').readFileSync(path.join(directory, 'roster-data.js'), 'utf8');
+            const prefix = 'globalThis.shinobiRoster = ';
+            const data = JSON.parse(text.slice(text.indexOf(prefix) + prefix.length).trim().replace(/;$/, ''));
+            data.art = data.art.map((value, asset) => (typeof value === 'string' && value.startsWith('data:')
+                ? `/shinobi/catalog/art/${asset}?v=${artVersion(asset)}` : value));
+            const body = Buffer.from(`${prefix}${JSON.stringify(data)};\n`);
+            slimRoster = { body, etag: `"${createHash('sha1').update(body).digest('base64url')}"` };
+        }
+        return slimRoster;
+    }
+    router.get('/roster-data.js', requireSession, (req, res) => {
+        const { body, etag } = slimRosterData();
+        res.set({ 'Cache-Control': 'private, no-cache', ETag: etag });
+        if (req.fresh) return res.sendStatus(304);
+        res.type('js').send(body);
+    });
+    for (const file of files.filter(file => file !== 'roster-data.js')) router.get('/' + file, requireSession, (_req, res) => {
+        const etag = etagOf(file);
+        res.set('Cache-Control', 'private, no-cache');
+        if (etag) res.set('ETag', etag);
+        res.sendFile(file, { root: directory, lastModified: !etag, cacheControl: false });
+    });
     router.use('/art', express.static(path.join(directory, 'art'), { index: false, redirect: false }));
     return router;
 };
