@@ -2500,10 +2500,9 @@ globalThis.buildShinobiKits = ({
       enemy((g, u, t) => nanoDamage.forEach((_, tier) => addNanoInfection(g, u, t, tier))),
       enemy((g, u, t) => {
         const others = living(g, t.side).filter(target => target !== t);
-        for (const target of others) {
-          hit(g, u, target, 15);
-          if (available(g, u, target)) apply(g, target, 'skillTax', 1, 1, true);
-        }
+        for (const target of others) hit(g, u, target, 15);
+        // The chosen enemy pays 1 more random chakra for their skills for 1 turn.
+        if (available(g, u, t)) apply(g, t, 'skillTax', 1, 1, true);
         const survivors = others.filter(target => target.hp);
         if (survivors.length && infections(t, u).some(spreadable)) {
           spreadNanoInfection(g, u, t, [survivors[Math.floor(g.random() * survivors.length)]]);

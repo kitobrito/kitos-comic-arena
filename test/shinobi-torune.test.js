@@ -61,3 +61,15 @@ test('Edo Tensei Torune: Beetle Armor damage reduction stacks up to 2 times', ()
     }
     assert.equal(torune.modifiers.filter(entry => entry.edoBeetleArmor).length, 2);
 });
+
+test('Edo Tensei Torune: Kunai Swipe taxes the chosen enemy and damages their allies', () => {
+    const game = battle();
+    const [torune] = game.teams[0];
+    const [sasuke, sakura, tenten] = game.teams[1];
+    assert.equal(engine().cast(game, torune, 1, sasuke, { prepaid: true }), true);
+    assert.equal(sasuke.hp, 100);
+    assert.equal(sakura.hp, 85);
+    assert.equal(tenten.hp, 85);
+    assert.ok(engine().effect(game, sasuke, 'skillTax'), 'chosen enemy pays 1 more random chakra');
+    assert.ok(!engine().effect(game, sakura, 'skillTax') && !engine().effect(game, tenten, 'skillTax'));
+});
