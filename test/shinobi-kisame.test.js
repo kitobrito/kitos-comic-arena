@@ -260,11 +260,9 @@ test('Shark Form Kisame (S): the Shockwave swaps to Predator Hunting until it is
   assert.equal(engine().cooldownRemaining(game, kisame, 2), 0, 'Predator Hunting has its own cooldown');
   assert.deepEqual(engine().skillCosts(game, kisame, 2), ['taijutsu', 'bloodline', 'random']);
   enemies[1].effects.invulnerable = { until: game.turn + 9, value: true };
-  enemies[0].marks.set(kisame, { samehadaFusion: game.turn + 3 });
-  enemies[2].marks.set(kisame, { samehadaFusion: game.turn + 3 });
   kisame.hp = 50;
   cast(game, kisame, 2, kisame);
-  const prey = enemies[1]; // the only enemy not already marked, even though invulnerable
+  const prey = enemies[1]; // random pick: the test's fixed random number (0.5) lands on the middle enemy
   assert.equal(prey.hp, 80, '5 from the Shockwave earlier, then 15 stolen through invulnerability');
   assert.equal(kisame.hp, 65);
   assert.ok(prey.marks.get(kisame).samehadaFusion >= game.turn + 3, 'marked for 2 turns');
@@ -276,6 +274,22 @@ test('Shark Form Kisame (S): the Shockwave swaps to Predator Hunting until it is
   pass(game);
   pass(game);
   assert.equal(prey.hp, 50, '15 stolen each turn for 3 turns');
+});
+
+test('Shark Form Kisame (S): Predator Hunting picks perfectly at random, marked or not', () => {
+  const picks = new Set();
+  for (const roll of [0, 0.4, 0.9]) {
+    const game = engine().create([
+      team('samehada-fusion-kisame-(s)', 'haruno-sakura', 'hyuuga-hinata'),
+      team('uzumaki-naruto', 'haruno-sakura', 'aburame-shino'),
+    ], () => roll);
+    const [kisame] = game.teams[0];
+    for (const enemy of game.teams[1]) enemy.marks.set(kisame, { samehadaFusion: game.turn + 3 });
+    kisame.predatorHuntingReady = true;
+    cast(game, kisame, 2, kisame);
+    picks.add(game.teams[1].findIndex(enemy => enemy.hp < 100));
+  }
+  assert.deepEqual([...picks].sort(), [0, 1, 2], 'every enemy can be picked even when all are already marked');
 });
 
 test('Shark Form Kisame (S): Predator Hunting keeps its 5-turn cooldown while the Shockwave is out', () => {

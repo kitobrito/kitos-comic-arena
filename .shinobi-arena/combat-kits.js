@@ -558,14 +558,12 @@ globalThis.buildShinobiKits = ({
     g.context = { source: u, classes: '', name: u.fighter.skills[index].name, index };
     try { run(); } finally { g.context = saved; }
   };
-  // Shark Form Kisame: Predator Hunting picks a random enemy (one not already marked if possible), even an
-  // invulnerable one, marks them for 2 turns and steals 15 health each turn for 3 turns; Kisame ignores stuns.
+  // Shark Form Kisame: Predator Hunting picks a perfectly random living enemy, even an invulnerable one,
+  // marks them for 2 turns and steals 15 health each turn for 3 turns; Kisame ignores stuns.
   const predatorHunting = self((g, u) => {
     const enemies = allEnemies(g, u);
-    const fresh = enemies.filter(t => !marked(g, t, u, 'samehadaFusion'));
-    const pool = fresh.length ? fresh : enemies;
-    if (!pool.length) return;
-    const prey = pool[Math.floor(g.random() * pool.length)];
+    if (!enemies.length) return;
+    const prey = enemies[Math.floor(g.random() * enemies.length)];
     mark(g, prey, u, 'samehadaFusion', 2);
     repeat(g, u, 3, () => { if (prey.hp && u.hp) heal(g, u, hit(g, u, prey, 15, 'affliction')); });
     apply(g, u, 'stunImmune', 3);
