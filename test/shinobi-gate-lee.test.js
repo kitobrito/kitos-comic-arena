@@ -96,6 +96,27 @@ test('Bandage Wrap Catch needs Airborne Taijutsu last turn, stuns, and swaps to 
     assert.ok(hinata.hp === 100);
 });
 
+test('Final Lotus can always be used next turn on the enemy caught by Bandage Wrap Catch', () => {
+    for (const disrupt of ['marks removed', 'immunity']) {
+        const game = battle();
+        const [lee] = game.teams[0];
+        const [sasuke] = game.teams[1];
+        assert.equal(engine().cast(game, lee, 1, sasuke, { prepaid: true }), true);
+        pass(game);
+        assert.equal(engine().cast(game, lee, 2, sasuke, { prepaid: true }), true);
+        assert.ok(sasuke.marks.get(lee)?.bandageCatch, 'the caught enemy is marked');
+        engine().end(game);
+        // On the enemy turn, the mark is cleansed or the enemy ignores harmful effects.
+        if (disrupt === 'marks removed') sasuke.marks.delete(lee);
+        else sasuke.effects.immunity = { until: game.turn + 3, value: true };
+        engine().end(game);
+        assert.deepEqual(engine().options(game, lee, 2, { ignoreCost: true }), [sasuke], disrupt);
+        const before = sasuke.hp;
+        assert.equal(engine().cast(game, lee, 2, sasuke, { prepaid: true }), true);
+        assert.equal(before - sasuke.hp, 80, disrupt);
+    }
+});
+
 test('5th Gate Agility dodges only the first enemy skill', () => {
     const game = battle();
     const [lee] = game.teams[0];
