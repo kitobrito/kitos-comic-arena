@@ -129,6 +129,7 @@ globalThis.ShinobiCombat = (() => {
     const protectedFromClass = (effect(game, target, 'nonMentalGuard') && !classes.includes('mental')) ||
       (effect(game, target, 'nonMentalDamageGuard') && !classes.includes('mental')) ||
       (effect(game, target, 'nonAfflictionGuard') && !classes.includes('affliction')) ||
+      (effect(game, target, 'nonPhysicalGuard') && !classes.includes('physical')) ||
       effect(game, target, 'classGuard')?.some(type => classes.includes(type));
     return { exposed, classes, blocked: !exposed && (effect(game, target, 'invulnerable') || protectedFromClass) };
   }
@@ -219,7 +220,8 @@ globalThis.ShinobiCombat = (() => {
     const { exposed, classes, blocked } = damageFlags(game, source, target);
     if (type === 'affliction' && (effect(game, target, 'afflictionGuard') || target.whiteClones >= 9)) return 0;
     const ignoresGuard = ['affliction', 'ignoresGuard', 'piercingIgnoresGuard'].includes(type);
-    if (blocked && (!ignoresGuard || (type === 'affliction' && effect(game, target, 'classGuard')?.includes('affliction')))) {
+    if (blocked && (!ignoresGuard || (type === 'affliction' && (effect(game, target, 'classGuard')?.includes('affliction') ||
+        (effect(game, target, 'nonPhysicalGuard') && !classes.includes('physical')))))) {
       game.log.push(`${nameOf(target)} blocked the hit.`);
       return 0;
     }
@@ -289,6 +291,7 @@ globalThis.ShinobiCombat = (() => {
         if (effect(game, target, 'threeTails')) value *= .5;
         if (effect(game, target, 'kuromaru')) value *= .5;
         if (effect(game, target, 'halfGuard')) value *= .5;
+        if (effect(game, target, 'whirlwindGuard')) value *= .65;
         if (effect(game, target, 'killerImpulse')) value *= .25;
         if ((target.susanoo?.points && target.susanooMangekyo) || target.katsuyuHealth > 0) value *= .75;
         if (target.hachibi === 1) value -= 5;
@@ -404,6 +407,7 @@ globalThis.ShinobiCombat = (() => {
     if (game.context?.noEffects) return;
     if (effect(game, source, 'drainSuppressed')) return;
     if (effect(game, unit, 'chakraShelter') || effect(game, unit, 'madaraWoodClones') ||
+        (source.side !== unit.side && extra[unit.fighter.id]?.chakraShelter) ||
         (source.side !== unit.side && effect(game, unit, 'perfectSusanoo'))) return;
     if (game.context?.convert && unit.side !== source.side) return;
     if (!unit.hp) return;
@@ -418,6 +422,7 @@ globalThis.ShinobiCombat = (() => {
     });
     if (living(game, unit.side).some(ally => effect(game, ally, 'adaptivePainting'))) gainChakra(game, unit.side);
     game.log.push(`${nameOf(unit)} lost one ${type} chakra.`);
+    for (const owner of living(game, 1 - unit.side)) extra[owner.fighter.id]?.onChakraLoss?.(game, owner, unit, source);
   }
 
   function stun(game, unit, type, rounds, ignoreGuard = false) {
@@ -749,6 +754,7 @@ globalThis.ShinobiCombat = (() => {
             // Infections on the fighters a helpful skill lands on (they spread back to its user).
             helpedInfections = harmful ? [] : eligible.filter(recipient => recipient !== unit && recipient.nanoInfections?.size)
               .map(recipient => [recipient, [...recipient.nanoInfections].map(([owner, stacks]) => [owner, [...stacks]])]);
+            if (harmful) extra[unit.fighter.id]?.onHarmfulCast?.(game, unit, eligible.filter(target => target.side !== unit.side));
             for (const target of eligible) {
               if (harmful && target.side !== unit.side) extra[target.fighter.id]?.onTargeted?.(game, target, unit, classes);
             }

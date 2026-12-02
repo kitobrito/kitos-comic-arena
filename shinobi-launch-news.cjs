@@ -3,7 +3,7 @@
 // The Shinobi Arena news post: the launch announcement plus the December 1 update.
 // Bump the key whenever the text changes so every server publishes the new version once.
 const title = 'Shinobi Arena launch and December 1 update';
-const key = 'shinobi-arena-launch-news-v5';
+const key = 'shinobi-arena-launch-news-v7';
 const releases = [
     ['comic', '6a211c110000000000000001'],
     ['pokemon', '6a211c110000000000000002'],
@@ -37,6 +37,10 @@ const update = [
     ['Edo Tensei Torune: infected fighters now spread a weaker infection when they use a Melee skill, and to anyone who uses a helpful skill on them.',
         [skills('edo-torune'), 'Edo Tensei Torune’s skills']],
     ['Shinobi Alliance A: Lightning Straight deals piercing damage.', [skills('alliance-a'), 'Shinobi Alliance A’s skills']],
+    ['Hoshigaki Kisame (S) rework: 1000 Hungry Sharks gives Kisame 5 permanent unpierceable damage reduction and deals 10 piercing damage to any enemy who attacks him or loses chakra, then turns into Samehada Ravage (25 piercing damage and removes a bloodline or ninjutsu chakra). Shark Bomb punishes an enemy’s harmful skills for 2 turns, Super Shark Bomb hits every enemy and drains their chakra, and Samehada Guard is now Samehada Heal: invulnerable for 1 turn, healing 15 health if Kisame drained chakra last turn. New face, Samehada Heal and Samehada Ravage pictures.',
+        [skills('hoshigaki-kisame-s'), 'Hoshigaki Kisame (S)’s skills']],
+    ['Samehada Fusion Kisame (S) is now Shark Form Kisame (S), with a new kit: Predatory Bite, Shark Spines (steals health and helpful effects and stuns chakra drain skills), Super Explosive Water Shockwave (delays the enemy team’s harmful skills), Whirlwind Spin (throws Kisame’s harmful effects onto an enemy, or cleanses Kisame and an ally, with 35% damage reduction) and the new Passive: Samehada Fusion. New face and skill pictures.',
+        [skills('shark-form-kisame-s'), 'Shark Form Kisame (S)’s skills']],
     ['Roles: every character’s role now names their play style instead of a generic Damage label: Assassin, Spiker (one skill deals 50+ damage), AoE, Afflicter, Piercer, Scaler, Drainer, Remover, Controller, Counter, Disruptor, Healer, Protector, Support, Bruiser, Tank, Damage or Hybrid. Every character was checked by hand against their skills. The Characters & Skills page can filter by role, and the manual explains each one.', null],
     ['Art: new face pictures for Edo Tensei Susanoo Madara, ET Mokuton Madara and Shinobi Alliance Ohnoki, and mission pictures for The Forest Reborn and The Hidden Lotus. Every mission on the Missions page now shows its picture.', null],
     ['Missions and menus: missions progress from every finished match, including local, quick, ladder, private and bot games and wins by surrender. The Missions and Store panels close when you tap outside them, and long names in the character window shrink to fit.', null],

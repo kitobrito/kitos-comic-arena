@@ -153,6 +153,8 @@
     '/chars/uchiha-madara': 'Bruiser',
     '/chars/deidara-(s)': 'AoE',
     '/chars/kisame-body-double-(s)': 'Disruptor',
+    '/chars/hoshigaki-kisame-(s)': 'Remover',
+    '/chars/samehada-fusion-kisame-(s)': 'Disruptor',
     '/chars/true-form-sasori': 'Afflicter',
     '/chars/hidan-(s)': 'Counter',
     '/chars/susanoo-itachi-(s)': 'Bruiser',

@@ -536,6 +536,52 @@ globalThis.buildShinobiKits = ({
     target.traps = target.traps.filter(entry => entry.owner.side === target.side);
     for (const [source] of target.marks) if (source.side !== target.side) target.marks.delete(source);
   };
+  // Kisame (S): Samehada Ravage replaces 1000 Hungry Sharks once the sharks are out.
+  const samehadaRavage = enemy((g, u, t) => {
+    hit(g, u, t, 25, 'piercing');
+    if (available(g, u, t)) disrupt(g, t, ['bloodline', 'ninjutsu'], u);
+  }, { catalogIndex: 4 });
+  // Shark Form Kisame (S) helpers.
+  const holdsFighter = value => Boolean(value && typeof value === 'object' && 'fighter' in value);
+  const samehadaSteal = (g, u, t) => heal(g, u, hit(g, u, t, 5, 'affliction'));
+  const asPassive = (g, u, index, run) => {
+    const saved = g.context;
+    g.context = { source: u, classes: '', name: u.fighter.skills[index].name, index };
+    try { run(); } finally { g.context = saved; }
+  };
+  // Steals the newest helpful skill's effects (or all of them) from an enemy.
+  const stealHelpful = (g, u, t, all) => {
+    const groups = new Map();
+    for (const [key, entry] of Object.entries(t.effects)) {
+      if (!entry?.origin || entry.origin.harmful || entry.until < g.turn || holdsFighter(entry.value)) continue;
+      const id = `${entry.origin.side}:${entry.origin.slot}:${entry.origin.index}`;
+      groups.set(id, [...(groups.get(id) ?? []), key]);
+    }
+    const keys = all ? [...groups.values()].flat() : [...groups.values()].at(-1) ?? [];
+    for (const key of keys) {
+      u.effects[key] = { ...t.effects[key] };
+      delete t.effects[key];
+    }
+    if (all || !keys.length) {
+      u.shields += t.shields;
+      t.shields = 0;
+    }
+    if (all) {
+      u.modifiers.push(...t.modifiers.filter(entry => entry.until >= g.turn));
+      t.modifiers = [];
+    }
+  };
+  // Removes every harmful effect from a fighter; returns the ones that can be passed on.
+  const clearHarmful = (g, t) => {
+    const moved = [];
+    for (const [key, entry] of Object.entries(t.effects)) {
+      if (!entry?.origin?.harmful || entry.until < g.turn) continue;
+      if (!holdsFighter(entry.value)) moved.push([key, entry.value]);
+      delete t.effects[key];
+    }
+    cleanseHarmful(g, t);
+    return moved;
+  };
   const susanooDamage = (target, amount) => amount + (target.hp <= 40 ? 10 : 0);
   const mountainCutter = enemies((g, u, targets) => targets.forEach(target =>
     hit(g, u, target, susanooDamage(target, 25), 'piercingIgnoresGuard')),
@@ -672,7 +718,8 @@ globalThis.buildShinobiKits = ({
     { catalogIndex: 4, overrideCooldown: true, allow: (_g, u) => !u.susanooMangekyo });
   const dustImplode = enemy((g, u, t) => {
     stripGuards(t);
-    for (const key of ['invulnerable', 'absoluteGuard', 'classGuard', 'nonMentalGuard', 'nonAfflictionGuard', 'immunity', 'reflectTo']) delete t.effects[key];
+    for (const key of ['invulnerable', 'absoluteGuard', 'classGuard', 'nonMentalGuard', 'nonAfflictionGuard', 'nonPhysicalGuard',
+      'whirlwindGuard', 'immunity', 'reflectTo']) delete t.effects[key];
     t.traps = t.traps.filter(entry => entry.owner.side !== t.side);
     hit(g, u, t, 40, 'ignoresGuard');
   }, { catalogIndex: 4, overrideCooldown: true, validTarget: (g, u, t) => marked(g, t, u, 'dust') });
@@ -1683,7 +1730,8 @@ globalThis.buildShinobiKits = ({
         when(g, u, 'lifeTransfer', 4, 4);
       }, { replace: (g, u) => effect(g, u, 'lifeTransfer') ? lifeTransfer : null }),
       enemy((g, _u, t) => {
-        for (const key of ['invulnerable', 'hardGuard', 'absoluteGuard', 'classGuard', 'nonAfflictionGuard', 'immunity',
+        for (const key of ['invulnerable', 'hardGuard', 'absoluteGuard', 'classGuard', 'nonAfflictionGuard', 'nonPhysicalGuard',
+          'whirlwindGuard', 'immunity',
           'clones', 'inner', 'visionGuard', 'jacket', 'reflectTo']) delete t.effects[key];
         t.shields = 0;
         t.modifiers = [];
@@ -3657,50 +3705,95 @@ globalThis.buildShinobiKits = ({
         { validTarget: (_g, _u, t) => t.hp <= 35 }),
       block,
     ],
-    'hoshigaki-kisame-(s)': [
-      enemies((g, u, targets) => {
+    'hoshigaki-kisame-(s)': Object.assign([
+      self((g, u) => {
         u.hungrySharks = true;
-        targets.forEach(t => hit(g, u, t, 5, 'affliction'));
-        let focused;
-        let markedTurn = -1;
-        recurring(g, u, () => u.hungrySharks, () => {
-          const enemies = targets.filter(t => t.hp);
-          if (focused?.hp && markedTurn === g.turn - 1) {
-            hit(g, u, focused, enemies.length * 5 + (effect(g, focused, 'sharkBait') || 0), 'affliction');
-          } else enemies.forEach(t => hit(g, u, t, 5 + (effect(g, t, 'sharkBait') || 0), 'affliction'));
-        });
-        targets.forEach(t => trap(g, u, t, Infinity, (game, _source, target, _classes, { harmful }) => {
-          if (harmful && markedTurn !== game.turn) { focused = target; markedTurn = game.turn; }
-          return false;
-        }, { outgoing: true }));
-      }, { allow: (_g, u) => !u.hungrySharks }),
+        apply(g, u, 'hardGuard', Infinity, 5);
+      }, { replace: (_g, u) => u.hungrySharks ? samehadaRavage : null }),
       enemy((g, u, t) => {
-        hit(g, u, t, 30);
-        disrupt(g, t, ['bloodline', 'ninjutsu'], u);
-        apply(g, t, 'sharkBait', 2, 5, true);
+        if (marked(g, t, u, 'sharkBomb')) {
+          hit(g, u, t, 20, 'piercing');
+          if (available(g, u, t)) disrupt(g, t, ['taijutsu', 'genjutsu'], u, true);
+          return;
+        }
+        if (!available(g, u, t)) return;
+        mark(g, t, u, 'sharkBomb', 2);
+        trap(g, u, t, 2, (game, _source, target, _classes, { harmful }) => {
+          if (!harmful || !u.hp || !marked(game, target, u, 'sharkBomb')) return false;
+          hit(game, u, target, 20);
+          disrupt(game, target, ['taijutsu', 'genjutsu'], u);
+          return false;
+        }, { outgoing: true });
       }),
-      self((g, u) => trap(g, u, u, 1, (game, source, _target, classes) => {
-        if (classes.includes('mental')) return false;
-        hit(game, u, source, 15, 'piercing');
-        disrupt(game, source, chakraTypes, u);
-        return true;
-      }, { counter: true })),
-      block,
-    ],
-    'samehada-fusion-kisame-(s)': [
-      self((g, u) => apply(g, u, 'sharkDance', 3)),
-      enemy((g, u, t) => repeat(g, u, 2, () => {
-        hit(g, u, t, 20, 'piercing');
-        disrupt(g, t, chakraTypes, u);
-      })),
       enemies((g, u, targets) => {
-        targets.forEach(t => hit(g, u, t, 25));
-        const livingTargets = targets.filter(t => t.hp);
-        if (livingTargets.length) disrupt(g, livingTargets[Math.floor(g.random() * livingTargets.length)], chakraTypes, u);
-        u.shields += 15;
+        targets.forEach(t => {
+          hit(g, u, t, 20, 'piercing');
+          if (available(g, u, t)) disrupt(g, t, ['bloodline', 'ninjutsu', 'genjutsu'], u);
+        });
+        apply(g, u, 'nonPhysicalGuard', 1);
       }),
-      block,
-    ],
+      self((g, u) => {
+        guard(g, u);
+        if ((u.sharkDrainTurn ?? -Infinity) >= g.turn - 2) heal(g, u, 15);
+      }),
+    ], {
+      // 1000 Hungry Sharks: 10 piercing to an enemy who uses a new harmful skill on Kisame or loses a chakra.
+      onTargeted(game, kisame, attacker) {
+        if (kisame.hungrySharks && attacker.hp) hit(game, kisame, attacker, 10, 'piercing');
+      },
+      onChakraLoss(game, kisame, victim, source) {
+        if (source === kisame) kisame.sharkDrainTurn = game.turn;
+        if (kisame.hungrySharks && victim.hp) hit(game, kisame, victim, 10, 'piercing');
+      },
+    }),
+    'samehada-fusion-kisame-(s)': Object.assign([
+      enemy((g, u, t) => {
+        const fused = marked(g, t, u, 'samehadaFusion');
+        hit(g, u, t, 20, 'piercing');
+        if (fused) {
+          heal(g, u, 5);
+          when(g, u, 'predatoryDiscount', 1, 1);
+        }
+        mark(g, t, u, 'samehadaFusion', 1);
+      }, { cost: (g, u, base) => window(g, u, 'predatoryDiscount') ? ['random'] : base }),
+      enemy((g, u, t) => {
+        const fused = marked(g, t, u, 'samehadaFusion');
+        heal(g, u, hit(g, u, t, 30, 'affliction'));
+        if (!t.hp || effect(g, t, 'immunity')) return;
+        stealHelpful(g, u, t, fused);
+        apply(g, t, 'drainSkillBlock', fused ? 2 : 1, true, true);
+      }),
+      enemies((g, u, targets) => targets.forEach(t => {
+        const fused = marked(g, t, u, 'samehadaFusion');
+        hit(g, u, t, 5, 'affliction');
+        if (!t.hp) return;
+        apply(g, t, 'delayCast', fused ? 2 : 1, 1, true);
+        if (fused) mark(g, t, u, 'samehadaFusion', 1);
+      })),
+      move('any', (g, u, t) => {
+        if (t.side === u.side) {
+          clearHarmful(g, t);
+          if (t !== u) clearHarmful(g, u);
+        } else {
+          const moved = clearHarmful(g, u);
+          if (available(g, u, t)) for (const [key, value] of moved) apply(g, t, key, 1, value, true);
+        }
+        apply(g, u, 'whirlwindGuard', 1);
+      }),
+    ], {
+      // Passive: Samehada Fusion.
+      chakraShelter: true,
+      onTargeted(game, kisame, attacker) {
+        if (!attacker.hp) return;
+        asPassive(game, kisame, 4, () => {
+          if (marked(game, attacker, kisame, 'samehadaFusion')) samehadaSteal(game, kisame, attacker);
+          mark(game, attacker, kisame, 'samehadaFusion', 1);
+        });
+      },
+      onHarmfulCast(game, kisame, targets) {
+        for (const t of targets) if (t.hp && marked(game, t, kisame, 'samehadaFusion')) samehadaSteal(game, kisame, t);
+      },
+    }),
     'uchiha-itachi-(s)': [
       self((g, u) => {
         for (const ally of living(g, u.side)) trap(g, u, ally, 1, (game, source) => {
