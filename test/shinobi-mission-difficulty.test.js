@@ -41,6 +41,8 @@ test('every unlock mission is one goal with 1 to 3 characters, scaled by its ran
     assert.equal(byId('/mission/the-twin-dragons').displayObjectives[0],
         'Win 10 battles with Maito Gai or Shinobi War Might Guy (S).');
     assert.equal(byId('/mission/the-hidden-lotus').displayObjectives[0], 'Win 4 battles with Rock Lee.');
+    assert.equal(rankOf(byId('/mission/the-blue-beast-of-the-leaf')), 6, 'Shinobi War Might Guy is a Sannin mission');
+    assert.equal(byId('/mission/the-blue-beast-of-the-leaf').displayObjectives[0], 'Win 10 battles with Rock Lee or Maito Gai.');
 });
 
 test('characters cost 100 points plus 25 for every rank above Genin, and earlier purchases keep their price', async t => {
@@ -87,6 +89,7 @@ test('characters cost 100 points plus 25 for every rank above Genin, and earlier
         Sannin: 225, Jinchuuriki: 250, Akatsuki: 275, Kage: 300 };
     for (const [id, offer] of Object.entries(account.offers)) assert.equal(offer.price, prices[offer.rank], id);
     assert.equal(account.offers['/chars/twin-dragons-might-guy'].price, 225);
+    assert.equal(account.offers['/chars/shinobi-war-might-guy-(s)'].price, 225);
 
     const store = await request('api/store');
     assert.equal(store.characters['/chars/twin-dragons-might-guy'].price, 225);
