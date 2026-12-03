@@ -3076,15 +3076,16 @@ globalThis.buildShinobiKits = ({
     ],
     // Rehabilitated Obito (S) (rehabilitated-obito-content.js). Space-Time Rift is catalog skill 5.
     'rehabilitated-obito-(s)': [
-      // Left-Eye Kamui: 25 piercing ignoring invulnerability; the enemy's last used skill becomes Space-Time Rift.
-      // Mangekyo Overexertion: Obito takes 5 affliction; two turns in a row: +1 random, +10 damage, +5 self-damage.
+      // Left-Eye Kamui: 20 piercing ignoring invulnerability; the enemy's last used skill becomes Space-Time Rift.
+      // Mangekyo Overexertion: Obito takes 5 affliction; every use after the first: +1 random, +10 damage,
+      // +5 self-damage (does not stack further).
       enemy((g, u, t) => {
-        const again = u.leftKamuiTurn === g.turn - 2;
-        u.leftKamuiTurn = g.turn;
-        hit(g, u, t, again ? 35 : 25, 'piercingIgnoresGuard');
+        const again = Boolean(u.leftKamuiUsed);
+        u.leftKamuiUsed = true;
+        hit(g, u, t, again ? 30 : 20, 'piercingIgnoresGuard');
         if (t.hp) rift(g, u, t, t.lastUsedIndex, u.fighter.skills[5]);
         harm(g, u, u, again ? 10 : 5, 'affliction');
-      }, { cost: (g, u, costs) => (u.leftKamuiTurn === g.turn - 2 ? [...costs, 'random'] : costs) }),
+      }, { cost: (g, u, costs) => (u.leftKamuiUsed ? [...costs, 'random'] : costs) }),
       // Right-Eye Kamui (invisible): counters the first new harmful enemy skill on the target for 1 turn and sends
       // that skill into a Space-Time Rift.
       move('ally', (g, u, t) => {
