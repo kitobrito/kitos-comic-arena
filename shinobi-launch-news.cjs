@@ -3,7 +3,7 @@
 // The Shinobi Arena news post: the launch announcement plus the December 1 update.
 // Bump the key whenever the text changes so every server publishes the new version once.
 const title = 'Shinobi Arena launch and December 1 update';
-const key = 'shinobi-arena-launch-news-v14';
+const key = 'shinobi-arena-launch-news-v16';
 const releases = [
     ['comic', '6a211c110000000000000001'],
     ['pokemon', '6a211c110000000000000002'],
@@ -22,6 +22,13 @@ const launch = [
 const character = (slug, ...skills) => ({ type: 'character', id: '/chars/' + slug, skills });
 const update = [
     ['December 1 update', null],
+    ['New character, Rehabilitated Obito (S): Left-Eye Kamui and Right-Eye Kamui send enemy skills into a Space-Time Rift, which the enemy must spend a turn escaping or lose that skill for good (and it costs more each turn they wait). Abandoned and Forgotten then removes a character who lost a skill from the battle for 3 turns, and Kamui Save protects Obito or an ally, all at a cost to Obito’s own health. Unlock him with the Jinchuuriki-rank mission Obito’s Redemption, played with Uchiha Obito (S).',
+        ['/assets/images/ShinobiArena/news/obitos-redemption.jpg', 'Obito’s Redemption mission: Obito and Sakura'],
+        character('rehabilitated-obito-(s)', 'Left-Eye Kamui', 'Right-Eye Kamui', 'Abandoned and Forgotten', 'Kamui Save',
+            'Passive: Mangekyo Overexertion', 'Space-Time Rift')],
+    ['New character, Uchiha Obito (S): Wood Style Absorb steals health (and chakra if the enemy keeps acting), Kamui Transport hits through invulnerability and seals an enemy away from every skill until the end of Obito’s next turn, Wild Wave Blast Dance burns invulnerable enemies for 35 affliction, and Uchiha Style Barrier punishes the next 3 attacks on Obito or an ally. Unlock him with the Sannin-rank mission The Man Behind the Mask, or buy him with points.',
+        ['/assets/images/ShinobiArena/news/man-behind-the-mask.jpg', 'The Man Behind the Mask mission: Uchiha Obito unmasked'],
+        character('uchiha-obito-(s)', 'Wood Style Absorb', 'Kamui Transport', 'Wild Wave Blast Dance', 'Uchiha Style Barrier')],
     ['New character, 5th Gate Rock Lee: Skyward Kick leaves an enemy unable to reduce damage or become invulnerable for 2 turns, Airborne Taijutsu protects Lee from non-affliction skills, Bandage Wrap Catch sets up an 80-damage Final Lotus, 5th Gate Agility dodges one skill, and Muscle Destruction makes every skill cost Lee a growing share of his health. Unlock him through the new Genin mission, The Hidden Lotus, or buy him in the Store.',
         ['/assets/images/ShinobiArena/news/hidden-lotus.jpg', 'The Hidden Lotus mission: Rock Lee opening the gates'],
         character('5th-gate-rock-lee', 'Skyward Kick', 'Airborne Taijutsu', 'Bandage Wrap Catch', '5th Gate Agility',
@@ -48,7 +55,7 @@ const update = [
     ['Samehada Fusion Kisame (S) is now Shark Form Kisame (S), with a new kit: Predatory Bite, Shark Spines (steals health and helpful effects and stuns chakra drain skills), Super Explosive Water Shockwave (delays the enemy team’s harmful skills), Whirlwind Spin (throws Kisame’s harmful effects onto an enemy, or cleanses Kisame and an ally, with 35% damage reduction) and the new Passive: Samehada Fusion. After the Shockwave, Predator Hunting takes its place until used: it marks a random enemy and steals 15 health from them each turn for 3 turns, through invulnerability, while Kisame ignores stuns. New face and skill pictures.',
         null, character('samehada-fusion-kisame-(s)', 'Predatory Bite', 'Shark Spines', 'Super Explosive Water Shockwave',
             'Whirlwind Spin', 'Passive: Samehada Fusion', 'Predator Hunting')],
-    ['Uchiha Itachi rework: Mangekyou Sharingan now lets Itachi and an ally reflect 30% of enemy damage for 2 turns and improves his other skills. Amaterasu burns one enemy for 2 turns and grows permanently each turn they use a new skill. Tsukuyomi halves an enemy’s damage, raises their costs and punishes every new skill. Sharingan Insight is now Exploding Shadow Clone: a counter on Itachi, or a delayed bomb on an enemy. New Exploding Shadow Clone picture.',
+    ['Uchiha Itachi rework: Mangekyou Sharingan now lets Itachi and an ally reflect 30% of enemy damage for 2 turns and improves his other skills. Amaterasu burns one enemy for 2 turns and grows permanently each turn they use a new skill. Tsukuyomi halves an enemy’s damage, makes their skills cost 1 extra genjutsu and punishes every turn they don’t use a new skill. Sharingan Insight is now Exploding Shadow Clone: a counter on Itachi, or a delayed bomb on an enemy. New Exploding Shadow Clone picture.',
         null, character('uchiha-itachi', 'Mangekyou Sharingan', 'Amaterasu', 'Tsukuyomi', 'Exploding Shadow Clone')],
     ['ET Mokuton Madara: Great Forest Fire deals normal damage that cannot be increased, instead of affliction damage.', null,
         character('et-mokuton-madara-(s)', 'Great Forest Fire')],
