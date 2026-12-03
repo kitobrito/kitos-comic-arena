@@ -552,6 +552,8 @@ globalThis.ShinobiCombat = (() => {
     }
     const skillTax = effect(game, unit, 'skillTax');
     if (skillTax) costs.push(...Array(skillTax).fill('random'));
+    const genjutsuTax = effect(game, unit, 'genjutsuTax');
+    if (genjutsuTax) costs.push(...Array(genjutsuTax).fill('genjutsu'));
     if (unit.extraRandomCost) costs.push(...Array(unit.extraRandomCost).fill('random'));
     const tax = effect(game, unit, 'classTax');
     if (tax?.some(type => skillFor(game, unit, index).classes.toLowerCase().includes(type))) costs.push('random');
