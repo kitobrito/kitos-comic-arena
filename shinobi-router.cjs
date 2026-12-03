@@ -54,8 +54,8 @@ const rankIndexFor = level => ranks.findLastIndex(([, minimum]) => level >= mini
 
 const { durationMs } = require('./scripts/battle-clock');
 
-module.exports = function shinobiRouter(directory, requireSession, getUsers, bots = null, turnDurationMs = durationMs, getMatches = () => null, requirePageSession = requireSession) {
-    for (const module of ['roster-data.js', 'skill-range.js', 'mission-data.js', 'madara-content.js', 'guy-content.js', 'twin-dragons-guy-content.js', 'darui-content.js', 'kage-content.js', 'torune-content.js', 'gate-lee-content.js',
+module.exports = function shinobiRouter(directory, requireSession, getUsers, bots = null, turnDurationMs = durationMs, getMatches = () => null, requirePageSession = requireSession, getCollection = () => null) {
+    for (const module of ['roster-data.js', 'skill-range.js', 'mission-data.js', 'madara-content.js', 'guy-content.js', 'twin-dragons-guy-content.js', 'darui-content.js', 'kage-content.js', 'torune-content.js', 'gate-lee-content.js', 'character-edits.js',
         'combat-kits.js', 'combat.js', 'match-protocol.js', 'missions.js']) {
         require(path.join(directory, module));
     }
@@ -399,6 +399,12 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
             })) });
         return missionsJson;
     }
+    // The website character editor (admins): its saved changes reset the cached website lists.
+    const characterEditor = require('./shinobi-editor.cjs')(router, {
+        directory, engine, requireSession, getCollection,
+        onChange: () => { rosterJson = undefined; missionsJson = undefined; },
+    });
+    router.loadCharacterEdits = characterEditor.load;
     function sitePlayer(user, titles = new Map()) {
         const { ranked, level } = getEconomy(user.shinobiArena);
         let rank = ranks[rankIndexFor(level)][0];

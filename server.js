@@ -10625,6 +10625,7 @@ const SHINOBI_SITE_PAGES = {
     '/shinobi-events': 'shinobi-events.html',
     '/shinobi-profile': 'shinobi-profile.html',
     '/shinobi-resetaccount': 'shinobi-resetaccount.html',
+    '/shinobi-editor': 'shinobi-editor.html',
 };
 Object.entries(SHINOBI_SITE_PAGES).forEach(([route, file]) => {
     app.get([route, `${route}.html`], (req, res) => {
@@ -10647,6 +10648,7 @@ app.get(['/shinobi-clanpanel', '/shinobi-clanpanel.html'], async (req, res, next
 
 const shinobiDirectory = path.resolve(process.env.SHINOBI_ARENA_DIRECTORY || path.join(__dirname, '.shinobi-arena'));
 const shinobiEnabled = fs.existsSync(path.join(shinobiDirectory, 'index.html'));
+let shinobiRouterInstance = null;
 if (shinobiEnabled) {
     const createShinobiRouter = require('./shinobi-router.cjs');
     const requireShinobiPageSession = (req, res, next) => requireSession(req, res, next, () => {
@@ -10655,13 +10657,15 @@ if (shinobiEnabled) {
         return res.set('Cache-Control', 'no-store').redirect(`/selection-login.html?arena=shinobi&view=${view}`);
     });
     require('./shinobi-battle-page.cjs').mountShinobiBattlePage(app, shinobiDirectory, requireShinobiPageSession);
-    app.use('/shinobi', createShinobiRouter(shinobiDirectory, requireSession, () => usersCollection,
+    app.use('/shinobi', shinobiRouterInstance = createShinobiRouter(shinobiDirectory, requireSession, () => usersCollection,
         BATTLE_BOTS_ENABLED ? {
             queueDelay: BATTLE_BOT_QUEUE_TIMEOUT_MS,
             minTurnDelay: BATTLE_BOT_ACTION_DELAY_MIN_MS,
             maxTurnDelay: BATTLE_BOT_ACTION_DELAY_MAX_MS,
             name: id => getFakeBattlePlayerAccount(id, DEFAULT_ARENA_MODE).username,
-        } : null, undefined, () => shinobiMatchesCollection, requireShinobiPageSession));
+        } : null, undefined, () => shinobiMatchesCollection, requireShinobiPageSession,
+        // The character editor's saved changes and uploaded pictures.
+        (name) => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null)));
 }
 
 const parseCookieHeader = (cookieHeader = '') => {
@@ -20719,6 +20723,11 @@ app.use((error, req, res, next) => {
 
 const startServer = async () => {
     await initDb();
+    try {
+        await shinobiRouterInstance?.loadCharacterEdits?.();
+    } catch (error) {
+        console.error('Failed to load Shinobi character edits during startup:', error);
+    }
 
     try {
         await runAbandonedMatchCleanup(new Date());

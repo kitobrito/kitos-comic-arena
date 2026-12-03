@@ -204,6 +204,9 @@
       var close = el('button', 'shinobi-detail-close', '×'); close.type = 'button'; close.setAttribute('aria-label', 'Close character');
       close.addEventListener('click', function () { detail.hidden = true; history.replaceState(null, '', '/shinobi-charactersandskills'); });
       head.appendChild(close);
+      me().then(function (user) {
+        if (isAdmin(user)) copy.appendChild(link(editorHref(fighter.slug), 'Edit this character', 'shinobi-edit-link'));
+      });
       var skills = el('div', 'shinobi-skill-list');
       fighter.skills.forEach(function (skill) { skills.appendChild(skillRow(skill)); });
       detail.replaceChildren(head, el('h3', 'shinobi-skills-title', 'Skills'), skills);
@@ -651,6 +654,367 @@
     }).catch(function () { top.replaceChildren(el('p', 'group-note', 'The ladder could not be loaded.')); });
   }
 
+  // ---- Character editor (admins only): change names, text, pictures, cooldowns, costs and skill numbers.
+  // Saved edits go live straight away (see shinobi-editor.cjs and .shinobi-arena/character-edits.js).
+  var CHAKRA = ['taijutsu', 'bloodline', 'ninjutsu', 'genjutsu', 'random'];
+  var CHAKRA_ART = { taijutsu: 11, bloodline: 24, ninjutsu: 5, genjutsu: 40, random: 3 };
+  var NUMBER_LABELS = { damage: 'Damage', heal: 'Healing', reduction: 'Damage reduction', defense: 'Destructible defense' };
+  function isAdmin(user) { return Boolean(user && String(user.role || '').trim().toLowerCase() === 'admin'); }
+  function editorHref(slug) { return '/shinobi-editor?characterId=' + encodeURIComponent(slug); }
+  function sendJson(method, url, body) {
+    return fetch(url, { method: method, credentials: 'same-origin', cache: 'no-store',
+      headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined })
+      .then(function (response) {
+        return response.json().catch(function () { return {}; }).then(function (data) {
+          if (!response.ok) throw new Error(data.error || 'Request failed (' + response.status + ')');
+          return data;
+        });
+      });
+  }
+  function editTools() {
+    return cache.editTools || (cache.editTools = new Promise(function (resolve) {
+      if (window.ShinobiCharacterEdits) return resolve(window.ShinobiCharacterEdits);
+      var script = doc.createElement('script');
+      script.src = '/shinobi/character-edits.js';
+      script.onload = function () { resolve(window.ShinobiCharacterEdits || null); };
+      script.onerror = function () { resolve(null); };
+      doc.head.appendChild(script);
+    }));
+  }
+  function field(labelText, control, hint) {
+    var wrap = el('label', 'shinobi-edit-field');
+    wrap.appendChild(el('span', 'shinobi-edit-label', labelText));
+    wrap.appendChild(control);
+    if (hint) wrap.appendChild(el('span', 'shinobi-edit-hint', hint));
+    return wrap;
+  }
+  function input(value, type) {
+    var node = el('input', 'shinobi-edit-input');
+    node.type = type || 'text';
+    node.value = value == null ? '' : String(value);
+    return node;
+  }
+  function area(value, rows) {
+    var node = el('textarea', 'shinobi-edit-input');
+    node.rows = rows || 4;
+    node.value = value || '';
+    return node;
+  }
+  function button(text, className) {
+    var node = el('button', 'shinobi-edit-button' + (className ? ' ' + className : ''), text);
+    node.type = 'button';
+    return node;
+  }
+  // A "Change picture" button: uploads the file and hands back its stored path and address.
+  function pictureButton(text, onDone, onStatus) {
+    var wrap = el('span', 'shinobi-edit-upload');
+    var file = el('input'); file.type = 'file'; file.accept = 'image/png,image/jpeg,image/webp,image/gif'; file.hidden = true;
+    var pick = button(text, 'is-small');
+    pick.addEventListener('click', function () { file.click(); });
+    file.addEventListener('change', function () {
+      var chosen = file.files && file.files[0];
+      if (!chosen) return;
+      if (chosen.size > 4 * 1024 * 1024) { onStatus('That picture is over 4 MB. Please use a smaller one.', true); return; }
+      onStatus('Uploading picture…');
+      pick.disabled = true;
+      fetch('/shinobi/editor/art', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': chosen.type }, body: chosen })
+        .then(function (response) {
+          return response.json().catch(function () { return {}; }).then(function (data) {
+            if (!response.ok) throw new Error(data.error || 'Upload failed');
+            return data;
+          });
+        })
+        .then(function (data) { onDone(data.path, data.url); onStatus('Picture ready. Press Save changes to keep it.'); })
+        .catch(function (error) { onStatus(error.message, true); })
+        .finally(function () { pick.disabled = false; file.value = ''; });
+    });
+    wrap.append(pick, file);
+    return wrap;
+  }
+
+  function renderEditor(main) {
+    main.appendChild(el('h1', '', 'Character Editor'));
+    var body = el('div', 'shinobi-editor');
+    main.appendChild(body);
+    status(body, 'Loading…');
+    Promise.all([me(), editTools()]).then(function (results) {
+      var user = results[0];
+      var tools = results[1];
+      if (!isAdmin(user)) { status(body, user ? 'Only admins can use the character editor.' : 'Please sign in with an admin account to edit characters.'); return; }
+      if (!tools) { status(body, 'The editor could not load. Please refresh the page.'); return; }
+      return getJson('/shinobi/editor/characters').then(function (data) { start(data.characters, tools); });
+    }).catch(function (error) { status(body, 'The editor could not load: ' + error.message); });
+
+    function start(list, tools) {
+      var intro = el('p', 'shinobi-edit-intro', 'Pick a character, change anything, then press Save changes. Saved changes go live straight away: ' +
+        'new battles and the Characters & Skills page use them at once, and players see the new text and pictures the next time the game loads.');
+      var search = el('input', 'shinobi-search'); search.type = 'search'; search.placeholder = 'Find a character...'; search.setAttribute('aria-label', 'Find a character');
+      var onlyEdited = el('label', 'shinobi-buyable shinobi-edit-only');
+      var onlyBox = el('input'); onlyBox.type = 'checkbox';
+      onlyEdited.append(onlyBox, ' Only edited characters');
+      var picker = el('div', 'shinobi-edit-picker');
+      var form = el('section', 'shinobi-edit-form'); form.hidden = true;
+      body.replaceChildren(intro, search, onlyEdited, form, picker);
+
+      function drawPicker() {
+        var q = search.value.trim().toLowerCase();
+        var shown = list.filter(function (entry) {
+          return (!onlyBox.checked || entry.edited) && (!q || entry.name.toLowerCase().indexOf(q) !== -1);
+        });
+        picker.replaceChildren.apply(picker, shown.map(function (entry) {
+          var card = link(editorHref(entry.slug), '', 'shinobi-character-card shinobi-edit-card');
+          card.title = entry.name + (entry.edited ? ' (edited)' : '');
+          card.appendChild(img(entry.portrait, '', ''));
+          card.appendChild(el('span', 'shinobi-character-name', entry.name));
+          if (entry.edited) card.appendChild(el('span', 'shinobi-edit-badge', 'Edited'));
+          if (!entry.battleReady) card.classList.add('profile-only');
+          card.addEventListener('click', function (event) {
+            if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+            event.preventDefault();
+            open(entry.slug);
+          });
+          return card;
+        }));
+        if (!shown.length) picker.appendChild(el('p', 'shinobi-status', 'No characters match.'));
+      }
+      search.addEventListener('input', drawPicker);
+      onlyBox.addEventListener('change', drawPicker);
+      drawPicker();
+
+      function open(slug) {
+        history.replaceState(null, '', editorHref(slug));
+        form.hidden = false;
+        status(form, 'Loading character…');
+        form.scrollIntoView({ block: 'start' });
+        getJson('/shinobi/editor/characters/' + encodeURIComponent(slug))
+          .then(function (data) { edit(data.character); })
+          .catch(function (error) { status(form, 'Could not load this character: ' + error.message); });
+      }
+      function updateList(character) {
+        list.forEach(function (entry) {
+          if (entry.id === character.id) { entry.edited = character.edited; entry.name = character.current.name; entry.portrait = character.current.face; }
+        });
+        drawPicker();
+      }
+
+      function edit(character) {
+        var original = character.original;
+        var saved = character.edit || {};
+        var savedSkills = saved.skills || {};
+        var draft = { face: saved.face || null, skills: {} };
+        var message = el('p', 'shinobi-edit-message'); message.setAttribute('role', 'status');
+        function say(text, bad) { message.textContent = text; message.classList.toggle('is-bad', Boolean(bad)); }
+
+        // Character: face, name, bio.
+        var head = el('div', 'shinobi-edit-head');
+        var face = img(character.current.face, original.name, 'shinobi-detail-portrait');
+        var faceBox = el('div', 'shinobi-edit-face');
+        faceBox.append(face, pictureButton('Change face picture', function (path, url) { draft.face = path; face.src = url; }, say));
+        var copy = el('div', 'shinobi-edit-copy');
+        var name = input(character.current.name);
+        var bio = area(character.current.bio, 3);
+        copy.append(field('Name', name), field('Bio', bio));
+        var view = link('/shinobi-charactersandskills?characterId=' + encodeURIComponent(character.slug), 'View on Characters & Skills');
+        view.className = 'shinobi-edit-view';
+        copy.appendChild(view);
+        if (!character.battleReady) copy.appendChild(el('p', 'shinobi-edit-hint', 'This character is profile-only (not playable in battles yet).'));
+        head.append(faceBox, copy);
+
+        var skillsBox = el('div', 'shinobi-edit-skills');
+        var readers = original.skills.map(function (base, index) {
+          var change = savedSkills[index] || {};
+          var now = character.current.skills[index] || base;
+          var card = el('article', 'shinobi-edit-skill');
+          var top = el('div', 'shinobi-edit-skill-top');
+          var picture = img(now.picture, base.name, 'shinobi-skill-art');
+          var pictureBox = el('div', 'shinobi-edit-face');
+          var picturePath = change.picture || null;
+          pictureBox.append(picture, pictureButton('Change picture', function (path, url) { picturePath = path; picture.src = url; }, say));
+          var titleBox = el('div', 'shinobi-edit-copy');
+          var label = index < 4 ? 'Skill ' + (index + 1) : 'Extra skill (replaces another skill during battle)';
+          titleBox.appendChild(el('p', 'shinobi-edit-slot', label));
+          var skillName = input(now.name);
+          titleBox.appendChild(field('Skill name', skillName));
+          top.append(pictureBox, titleBox);
+
+          var description = area(now.description, 5);
+          var classes = input(now.classes);
+          var cooldown = input(now.cooldown, 'number'); cooldown.min = '0'; cooldown.max = '20';
+          var cost = (now.cost || []).slice();
+          var costBox = el('div', 'shinobi-edit-cost');
+          function drawCost() {
+            costBox.replaceChildren();
+            var chosen = el('div', 'shinobi-edit-cost-chosen');
+            if (!cost.length) chosen.appendChild(el('span', 'shinobi-edit-hint', 'Free (no chakra)'));
+            cost.forEach(function (type, i) {
+              var chip = button('', 'shinobi-edit-chip');
+              chip.title = 'Remove ' + type; chip.setAttribute('aria-label', 'Remove ' + type + ' chakra');
+              chip.appendChild(img('/shinobi/catalog/art/' + CHAKRA_ART[type], type, 'shinobi-chakra'));
+              chip.append(' ' + type + ' ×');
+              chip.addEventListener('click', function () { cost.splice(i, 1); drawCost(); });
+              chosen.appendChild(chip);
+            });
+            var add = el('div', 'shinobi-edit-cost-add');
+            add.appendChild(el('span', 'shinobi-edit-hint', 'Add:'));
+            CHAKRA.forEach(function (type) {
+              var plus = button('', 'shinobi-edit-chip is-add');
+              plus.title = 'Add ' + type; plus.setAttribute('aria-label', 'Add ' + type + ' chakra');
+              plus.appendChild(img('/shinobi/catalog/art/' + CHAKRA_ART[type], type, 'shinobi-chakra'));
+              plus.append(' ' + type + ' +');
+              plus.disabled = cost.length >= 6;
+              plus.addEventListener('click', function () { cost.push(type); drawCost(); });
+              add.appendChild(plus);
+            });
+            costBox.append(chosen, add);
+          }
+          drawCost();
+
+          // Numbers: the amounts the skill deals, heals or grants in battle. Changing one also updates the text.
+          var numbersBox = el('div', 'shinobi-edit-numbers');
+          numbersBox.appendChild(el('h4', '', 'Battle numbers'));
+          numbersBox.appendChild(el('p', 'shinobi-edit-hint', 'Changing a number here changes what the skill really does in battle, and updates the description to match.'));
+          var rows = [];
+          function addRow(kind, from, to, manual) {
+            var row = el('div', 'shinobi-edit-number');
+            var kindPick = el('select', 'shinobi-select');
+            Object.keys(NUMBER_LABELS).forEach(function (key) { kindPick.appendChild(new Option(NUMBER_LABELS[key], key)); });
+            kindPick.value = kind;
+            var fromBox = input(from, 'number'); fromBox.min = '0';
+            var toBox = input(to, 'number'); toBox.min = '0'; toBox.max = '999';
+            var entry = { kind: kind, from: from, last: to, row: row, kindPick: kindPick, fromBox: fromBox, toBox: toBox, manual: manual };
+            if (manual) {
+              row.append(kindPick, el('span', '', ' of '), fromBox, el('span', 'shinobi-edit-arrow', '→'), toBox);
+              var remove = button('Remove', 'is-small');
+              remove.addEventListener('click', function () { rows.splice(rows.indexOf(entry), 1); row.remove(); });
+              row.appendChild(remove);
+            } else {
+              row.append(el('span', 'shinobi-edit-number-label', NUMBER_LABELS[kind] + ' ' + from), el('span', 'shinobi-edit-arrow', '→'), toBox);
+            }
+            toBox.addEventListener('input', function () {
+              var next = Math.round(Number(toBox.value));
+              if (!toBox.value || !isFinite(next) || next < 0) return;
+              var kindNow = manual ? kindPick.value : kind;
+              description.value = tools.rewrite(description.value, kindNow, entry.last, next);
+              entry.last = next;
+              row.classList.toggle('is-changed', next !== Number(manual ? fromBox.value : from));
+            });
+            row.classList.toggle('is-changed', Number(to) !== Number(from));
+            rows.push(entry);
+            numbersBox.insertBefore(row, addButton);
+          }
+          var addButton = button('+ Add a number not in the text', 'is-small');
+          addButton.addEventListener('click', function () { addRow('damage', '', '', true); });
+          numbersBox.appendChild(addButton);
+          var savedNumbers = (change.numbers || []).slice();
+          (base.numbers || []).forEach(function (found) {
+            var match = savedNumbers.find(function (n) { return n.kind === found.kind && n.from === found.value; });
+            if (match) savedNumbers.splice(savedNumbers.indexOf(match), 1);
+            addRow(found.kind, found.value, match ? match.to : found.value, false);
+          });
+          savedNumbers.forEach(function (n) { addRow(n.kind, n.from, n.to, true); });
+
+          var grid = el('div', 'shinobi-edit-grid');
+          grid.append(field('Classes', classes, 'For example: Physical, Melee, Instant.'), field('Cooldown (turns)', cooldown));
+          card.append(top, field('Description', description), grid, field('Chakra cost', costBox), numbersBox);
+          if (change.description || change.name || change.cooldown !== undefined || change.cost || change.picture || change.numbers || change.classes !== undefined) {
+            card.classList.add('is-edited');
+            var was = el('details', 'shinobi-edit-original');
+            was.appendChild(el('summary', '', 'Show the original skill'));
+            was.appendChild(el('p', '', base.name + ' · Cooldown ' + base.cooldown + ' · Chakra: ' + (base.cost.join(', ') || 'none')));
+            was.appendChild(el('p', '', base.description));
+            card.appendChild(was);
+          }
+
+          var result = el('div', 'shinobi-edit-result'); result.hidden = true;
+          if (index < 4 && character.battleReady) {
+            var test = button('Test this skill', 'is-test');
+            test.addEventListener('click', function () {
+              test.disabled = true;
+              result.hidden = false;
+              status(result, 'Running a practice battle…');
+              sendJson('POST', '/shinobi/editor/test', { slug: character.slug, index: index, draft: collect() })
+                .then(function (data) {
+                  result.replaceChildren(el('h4', '', 'Practice battle (including unsaved changes)'));
+                  if (data.setup) result.appendChild(el('p', 'shinobi-edit-hint', 'Set up first with ' + data.setup + ', one turn earlier.'));
+                  if (data.target) result.appendChild(el('p', 'shinobi-edit-hint', 'Your team starts at 50 health and the enemies at 100. Used on: ' + data.target + ', then two more turns passed.'));
+                  var log = el('ul', 'shinobi-edit-log');
+                  data.log.forEach(function (line) { log.appendChild(el('li', '', line)); });
+                  result.appendChild(log);
+                  if (data.health && data.health.length) {
+                    var hp = el('ul', 'shinobi-edit-log');
+                    data.health.forEach(function (h) {
+                      hp.appendChild(el('li', '', h.name + ' (' + h.side + '): health ' + h.before + ' → ' + h.after + (h.defense ? ', ' + h.defense + ' destructible defense' : '')));
+                    });
+                    result.append(el('p', 'shinobi-edit-hint', 'Health afterwards:'), hp);
+                  }
+                })
+                .catch(function (error) { status(result, error.message); })
+                .finally(function () { test.disabled = false; });
+            });
+            card.append(test, result);
+          }
+          skillsBox.appendChild(card);
+          return function () {
+            return {
+              name: skillName.value, description: description.value, classes: classes.value, cooldown: cooldown.value,
+              cost: cost.slice(), picture: picturePath || undefined,
+              numbers: rows.map(function (entry) {
+                return { kind: entry.manual ? entry.kindPick.value : entry.kind,
+                  from: Number(entry.manual ? entry.fromBox.value : entry.from), to: Number(entry.toBox.value) };
+              }).filter(function (n) { return isFinite(n.from) && isFinite(n.to) && String(n.to) !== '' && n.from !== n.to; }),
+            };
+          };
+        });
+
+        function collect() {
+          var skills = {};
+          readers.forEach(function (read, index) { skills[index] = read(); });
+          return { name: name.value, bio: bio.value, face: draft.face || undefined, skills: skills };
+        }
+
+        var bar = el('div', 'shinobi-edit-bar');
+        var save = button('Save changes', 'is-save');
+        var undo = button('Undo unsaved changes');
+        var reset = button('Reset to original', 'is-danger');
+        reset.disabled = !character.edited;
+        save.addEventListener('click', function () {
+          save.disabled = true;
+          say('Saving…');
+          sendJson('PUT', '/shinobi/editor/characters/' + encodeURIComponent(character.slug), collect())
+            .then(function (data) {
+              cache.roster = null;
+              updateList(data.character);
+              edit(data.character);
+              form.querySelector('.shinobi-edit-message').textContent = data.character.edited
+                ? 'Saved. The changes are live now.' : 'Saved. Nothing differs from the original, so the character is back to normal.';
+            })
+            .catch(function (error) { say(error.message, true); save.disabled = false; });
+        });
+        undo.addEventListener('click', function () { edit(character); });
+        var armed = false;
+        reset.addEventListener('click', function () {
+          if (!armed) { armed = true; reset.textContent = 'Click again to reset everything'; say('This removes every saved change to this character.'); return; }
+          reset.disabled = true;
+          sendJson('DELETE', '/shinobi/editor/characters/' + encodeURIComponent(character.slug))
+            .then(function (data) {
+              cache.roster = null;
+              updateList(data.character);
+              edit(data.character);
+              form.querySelector('.shinobi-edit-message').textContent = 'Reset. The character is back to the original.';
+            })
+            .catch(function (error) { say(error.message, true); reset.disabled = false; });
+        });
+        bar.append(save, undo, reset, message);
+        var title = el('h2', 'shinobi-edit-title', 'Editing ' + character.current.name);
+        if (character.edited) title.appendChild(el('span', 'shinobi-edit-badge', 'Edited'));
+        form.replaceChildren(title, head, el('h3', 'shinobi-skills-title', 'Skills'), skillsBox, bar);
+      }
+
+      var wanted = params.get('characterId');
+      if (wanted && list.some(function (entry) { return entry.slug === wanted; })) open(wanted);
+    }
+  }
+
   function start() {
     var main = doc.querySelector('[data-shinobi-content]');
     var sidebar = doc.querySelector('[data-shinobi-account]');
@@ -658,7 +1022,7 @@
     if (page === 'home') { renderHome(); return; }
     if (!main) return;
     ({ characters: renderCharacters, missions: renderMissions, community: renderCommunity, events: renderEvents,
-      manual: renderManual, profile: renderProfile, reset: renderReset })[page]?.(main);
+      manual: renderManual, profile: renderProfile, reset: renderReset, editor: renderEditor })[page]?.(main);
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', start);
   else start();
