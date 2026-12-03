@@ -59,12 +59,14 @@ playerAvatar.addEventListener('error', () => { playerAvatar.src = defaultAvatar;
 playerAvatar.src = ShinobiProfile.account?.avatarUrl || defaultAvatar;
 
 const defaultRank = 'Academy Student';
+// Christmas versions of every hat during December (the player's own clock).
+const hatStyle = new Date().getMonth() === 11 ? '-xmas' : '-v2';
 const rankHats = new Map([
   'Academy Student', 'Genin', 'Chuunin', 'Missing-Nin', 'ANBU', 'Jounin',
   'Sannin', 'Jinchuuriki', 'Akatsuki', 'Kage',
   // Titles of the #1 to #6 Kage on the ladder.
   'Ten-Tails Jinchuuriki', 'Hokage', 'Tsuchikage', 'Raikage', 'Mizukage', 'Kazekage',
-].map(rank => [rank, 'art/rank-hats/' + rank.toLowerCase().replaceAll(' ', '-') + '-v2.png']));
+].map(rank => [rank, 'art/rank-hats/' + rank.toLowerCase().replaceAll(' ', '-') + hatStyle + '.png']));
 
 const volumeControls = [...document.querySelectorAll('[data-shinobi-volume]')];
 const volumeKey = 'shinobi-arena-volume';

@@ -29,8 +29,10 @@
     image.addEventListener('error', function () { if (!/anbu-mask/.test(image.src)) image.src = '/shinobi/art/anbu-mask.png'; }, { once: true });
     return image;
   }
+  // Christmas versions of every hat during December (the visitor's own clock).
+  var hatStyle = new Date().getMonth() === 11 ? '-xmas' : '-v2';
   function hatFor(rank) {
-    return '/shinobi/art/rank-hats/' + String(rank || 'Academy Student').toLowerCase().replace(/ /g, '-') + '-v2.png';
+    return '/shinobi/art/rank-hats/' + String(rank || 'Academy Student').toLowerCase().replace(/ /g, '-') + hatStyle + '.png';
   }
   function getJson(url) {
     return fetch(url, { credentials: 'same-origin', cache: 'no-store' }).then(function (response) {
