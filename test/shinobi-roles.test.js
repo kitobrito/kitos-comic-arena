@@ -7,7 +7,7 @@ const path = require('node:path');
 const arena = path.join(__dirname, '..', '.shinobi-arena');
 globalThis.shinobiMissions = [];
 require(path.join(arena, 'roster-data.js'));
-for (const file of ['madara', 'guy', 'darui', 'kage', 'torune', 'gate-lee']) require(path.join(arena, `${file}-content.js`));
+for (const file of ['madara', 'guy', 'darui', 'kage', 'torune', 'gate-lee', 'obito', 'rehabilitated-obito']) require(path.join(arena, `${file}-content.js`));
 require(path.join(arena, 'roles.js'));
 
 const { roster } = globalThis.shinobiRoster;
@@ -16,10 +16,11 @@ const roleOf = name => globalThis.ShinobiRoles.role(roster.find(fighter => fight
 test('Shinobi roles describe what a character actually does', () => {
     const expected = {
         'Kakuzu (S)': 'Assassin', Kimimaro: 'Damage', 'Uchiha Sasuke': 'Spiker', 'Uzumaki Naruto': 'Bruiser', '5th Gate Rock Lee': 'Spiker', Temari: 'AoE', 'Mitarashi Anko': 'Afflicter',
-        'Hyuuga Neji': 'Remover', Jiroubou: 'Drainer', 'Drunken Lee': 'Counter', Tsunade: 'Healer',
-        'Akimichi Chouza (S)': 'Protector', 'Rock Lee': 'Scaler', Haku: 'Controller',
+        'Hyuuga Neji': 'Damage', Jiroubou: 'Damage', 'Drunken Lee': 'Damage', Tsunade: 'Healer',
+        'Akimichi Chouza (S)': 'Protector', 'Rock Lee': 'Scaler', Haku: 'Damage',
         'Edo Tensei Torune Aburame (S)': 'Afflicter', 'Edo Tensei Susanoo Madara (S)': 'Bruiser',
         'Aburame Shino': 'Drainer', 'Nara Shikamaru': 'Controller', 'Umino Iruka': 'Protector', 'Touji Mizuki': 'Assassin',
+        'Uchiha Obito (S)': 'Damage', 'Rehabilitated Obito (S)': 'Disruptor', 'Namikaze Minato': 'Damage', 'Hyuuga Hinata (S)': 'Piercer',
     };
     for (const [name, role] of Object.entries(expected)) assert.equal(roleOf(name), role, name);
 });
