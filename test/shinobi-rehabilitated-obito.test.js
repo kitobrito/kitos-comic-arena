@@ -44,12 +44,12 @@ test('Rehabilitated Obito (S) is unlocked by a Jinchuuriki-rank mission played w
     assert.deepEqual(redemption.displayObjectives, ['Win 6 battles in a row with Uchiha Obito (S).']);
 });
 
-test('Left-Eye Kamui deals 25 piercing, rifts the last skill used, and costs Obito 5 health (more two turns in a row)', () => {
+test('Left-Eye Kamui deals 20 piercing, rifts the last skill used, and costs Obito 5 health (more on every later use)', () => {
     const { game, obito, temari, kiba } = temariAttacked();
     assert.deepEqual(engine.skillCosts(game, obito, 0), ['bloodline']);
     const start = obito.hp; // Cutting Whirlwind clipped him for 10
     engine.cast(game, obito, 0, temari);
-    assert.equal(temari.hp, 75);
+    assert.equal(temari.hp, 80);
     assert.equal(obito.hp, start - 5);
     assert.equal(slotName(game, temari, 0), 'Space-Time Rift');
     pass(game);
@@ -58,10 +58,16 @@ test('Left-Eye Kamui deals 25 piercing, rifts the last skill used, and costs Obi
     assert.equal(slotName(game, temari, 0), 'Cutting Whirlwind', 'removed');
     assert.ok(kiba.hp > 0);
     pass(game);
-    assert.deepEqual(engine.skillCosts(game, obito, 0), ['bloodline', 'random'], 'two turns in a row: +1 random');
+    assert.deepEqual(engine.skillCosts(game, obito, 0), ['bloodline', 'random'], 'after the first use: +1 random');
     engine.cast(game, obito, 0, temari);
-    assert.equal(temari.hp, 40, '35 damage');
+    assert.equal(temari.hp, 50, '30 damage');
     assert.equal(obito.hp, start - 15, '10 self-damage');
+    pass(game); pass(game); pass(game); pass(game); // skip a whole turn: the boost stays, and does not grow
+    assert.deepEqual(engine.skillCosts(game, obito, 0), ['bloodline', 'random'], 'not only back-to-back; does not stack');
+    const before = { temari: temari.hp, obito: obito.hp };
+    engine.cast(game, obito, 0, temari);
+    assert.equal(before.temari - temari.hp, 30);
+    assert.equal(before.obito - obito.hp, 10);
 });
 
 test('Space-Time Rift costs 1 more random each unused turn and is permanent after 3 unused turns', () => {
