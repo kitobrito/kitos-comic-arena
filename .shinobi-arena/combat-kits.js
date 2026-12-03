@@ -172,6 +172,34 @@ globalThis.buildShinobiKits = ({
     if (rounds <= 0) return;
     target.traps.push({ owner, until: g.turn + rounds * 2 - 1, run, spent: false, ...rules });
   };
+  // A status the opponent cannot see (no icon on the fighter).
+  const hidden = (g, unit, key, rounds, value = true) => {
+    apply(g, unit, key, rounds, value);
+    if (unit.effects[key]?.until === g.turn + rounds * 2 - 1) delete unit.effects[key].origin;
+  };
+  const minusType = (costs, type) => {
+    const index = costs.indexOf(type);
+    return index < 0 ? costs : costs.filter((_, position) => position !== index);
+  };
+  // Runs `run` the first time each turn that `target` uses a new skill, for `rounds` turns. Cannot be cleansed.
+  const watchCasts = (g, u, target, rounds, run, active = () => true) => {
+    let lastTurn = null;
+    (target.castWatchers ??= []).push({
+      until: g.turn + rounds * 2 - 1,
+      active: () => u.hp > 0 && target.hp > 0 && active(g, target),
+      run(game, caster) {
+        if (lastTurn === game.turn) return;
+        lastTurn = game.turn;
+        run(game, caster);
+      },
+    });
+  };
+  // Damage Uchiha Itachi deals outside his own turn (counters, reactions), credited to the right skill.
+  const itachiStrike = (g, u, name, index, classes, action) => {
+    const context = g.context;
+    g.context = { source: u, classes, name, index, delayed: true };
+    try { action(); } finally { g.context = context; }
+  };
 
   const valentine = enemy((g, u, t) => hit(g, u, t, marked(g, t, u, 'heart') ? 30 : 25),
     { catalogIndex: 4, overrideCooldown: true });
@@ -2031,23 +2059,62 @@ globalThis.buildShinobiKits = ({
       block,
     ],
     'uchiha-itachi': [
-      self((_g, u) => {
-        u.mangekyo = !u.mangekyo;
-        if (u.mangekyo) u.effects.invulnerable = { until: Infinity, value: true };
-        else delete u.effects.invulnerable;
-      }, { replace: (_g, u) => u.mangekyo ? self((_game, source) => {
-        source.mangekyo = false;
-        delete source.effects.invulnerable;
-      }, { overrideCooldown: true, cost: () => [] }) : null }),
-      enemy((g, u, t) => amaterasu(g, u, t, 15), { replace: (_g, u) => u.mangekyo
-        ? enemies((game, source, targets) => targets.forEach(t => amaterasu(game, source, t, 30)),
-          { cost: (_game, _source, costs) => costs.concat(costs), cooldownTax: () => 2 }) : null }),
+      // Mangekyou Sharingan (invisible): for 2 turns Itachi and the chosen ally reflect 30% of enemy damage,
+      // and Itachi's other skills are improved.
+      move('ally', (g, u, t) => {
+        for (const ally of new Set([u, t])) hidden(g, ally, 'mangekyoReflect', 2, { owner: u, share: .3 });
+        hidden(g, u, 'itachiMangekyo', 2);
+      }),
+      // Amaterasu (unremovable): 20 affliction for 2 turns; each turn the enemy uses a new skill during it,
+      // they permanently take 10 more affliction damage a turn.
       enemy((g, u, t) => {
-        const duration = u.mangekyo ? 3 : 1;
-        if (available(g, u, t)) stun(g, t, 'all', duration);
-        repeat(g, u, duration, () => hit(g, u, t, 20));
-      }, { cost: (_g, u, base) => u.mangekyo ? base.concat(base) : base, cooldownTax: (_g, u) => u.mangekyo ? 2 : 0 }),
-      block,
+        const targetable = available(g, u, t);
+        repeat(g, u, 2, () => hit(g, u, t, 20, 'affliction'));
+        if (!targetable || !t.hp) return;
+        apply(g, t, 'itachiAmaterasu', 2, true, true);
+        watchCasts(g, u, t, 2, (game, target) => {
+          if (target.effects.itachiAmaterasu) target.effects.itachiAmaterasu.until = Infinity;
+          game.log.push(`${target.fighter.name}'s Amaterasu flames grew.`);
+          game.recurring.push({
+            source: u, persistsAfterDefeat: true, active: () => target.hp,
+            run: () => itachiStrike(game, u, 'Amaterasu', 1, 'chakra, instant, ranged, affliction, unique.', () => hit(game, u, target, 10, 'affliction')),
+          });
+        });
+      }, { cost: (g, u, costs) => effect(g, u, 'itachiMangekyo') ? minusType(costs, 'ninjutsu') : costs }),
+      // Tsukuyomi: for 2 turns the enemy deals half damage and pays 1 extra random chakra; each turn they use a
+      // new skill during it, they take 25 mental damage.
+      enemy((g, u, t) => {
+        if (!available(g, u, t)) return;
+        apply(g, t, 'halfPower', 2, true, true);
+        apply(g, t, 'skillTax', 2, 1, true);
+        watchCasts(g, u, t, 2, (game, target) => itachiStrike(game, u, 'Tsukuyomi', 2, 'mental, instant, ranged, unique.',
+          () => hit(game, u, target, 25)), (game, target) => effect(game, target, 'halfPower'));
+      }, { cost: (g, u, costs) => effect(g, u, 'itachiMangekyo') ? minusType(costs, 'genjutsu') : costs }),
+      // Exploding Shadow Clone (invisible). On Itachi: for 1 turn he ignores the first new enemy skill used on him
+      // (every one during Mangekyou), and the first enemy to try takes 20 piercing damage and is stunned.
+      // On an enemy: after 1 turn (instantly during Mangekyou) they take 20 piercing damage and are stunned,
+      // and the cooldown is 2 turns shorter.
+      move('any', (g, u, t) => {
+        const mangekyo = effect(g, u, 'itachiMangekyo');
+        const explode = (game, target, rounds) => itachiStrike(game, u, 'Exploding Shadow Clone', 3, 'chakra, instant.', () => {
+          const targetable = available(game, u, target);
+          hit(game, u, target, 20, 'piercing');
+          if (targetable) stun(game, target, 'all', rounds);
+        });
+        if (t === u) {
+          let exploded = false;
+          trap(g, u, u, 1, (game, source) => {
+            if (!exploded) {
+              exploded = true;
+              explode(game, source, 2); // on the enemy's turn: the stun covers their next turn
+            }
+          }, { counter: true, repeatCounter: Boolean(mangekyo) });
+          return;
+        }
+        u.cooldown[3] = Math.max(g.turn, u.cooldown[3] - 4);
+        if (mangekyo) explode(g, t, 1);
+        else later(g, u, 1, () => explode(g, t, 1));
+      }, { validTarget: (_g, u, t) => t === u || t.side !== u.side }),
     ],
     'uzumaki-naruto-(s)': [
       enemy((g, u, t) => {
