@@ -2238,7 +2238,7 @@ const POKEMON_SELECTION_FEATURED_RENDER_BY_ID = Object.freeze({
             rank:
                 typeof source.rank === 'string' && source.rank.trim()
                     ? source.rank.trim()
-                    : 'Academy Student',
+                    : (currentMatchArena === 'pokemon' ? 'Youngster' : 'Civilian'),
             level: Number.isFinite(Number(source.level)) ? Math.max(1, Number(source.level)) : 1,
             experiencePoints: Number.isFinite(Number(source.experiencePoints))
                 ? Math.max(0, Number(source.experiencePoints))
@@ -2554,7 +2554,7 @@ const POKEMON_SELECTION_FEATURED_RENDER_BY_ID = Object.freeze({
         elements.forEach((element) => {
             if (!element) return;
             element.dataset.rankHatBase = hatUrl;
-            element.alt = `${ladder?.rank || 'Academy Student'} rank hat`;
+            element.alt = `${ladder?.rank || (currentMatchArena === 'pokemon' ? 'Youngster' : 'Civilian')} rank hat`;
             presentRankHat(element);
         });
     };
