@@ -112,17 +112,16 @@ test('Right-Eye Kamui counters the first harmful enemy skill on the ally and rif
     assert.equal(slotName(game, temari, 0), 'Space-Time Rift');
 });
 
-test('Kamui Save ignores the first 2 enemy skills on the target, costs Obito 5, and gets pricier in a row', () => {
+test('Kamui Save ignores the first enemy skill on the target, costs Obito 5, and gets pricier in a row', () => {
     const { game, obito, kiba, temari, haku } = battle();
     assert.deepEqual(engine.skillCosts(game, obito, 3), ['random']);
     engine.cast(game, obito, 3, kiba);
     assert.equal(obito.hp, 95);
     pass(game);
     engine.cast(game, temari, 0, kiba);
+    assert.equal(kiba.hp, 100, 'the first is ignored');
     engine.cast(game, haku, 0, kiba);
-    assert.equal(kiba.hp, 100, 'both ignored');
-    engine.cast(game, game.teams[1][2], 0, kiba);
-    assert.ok(kiba.hp < 100, 'the third gets through');
+    assert.ok(kiba.hp < 100, 'the second gets through');
     pass(game);
     assert.deepEqual(engine.skillCosts(game, obito, 3), ['random', 'random'], 'second use in a row');
     engine.cast(game, obito, 3, obito);
