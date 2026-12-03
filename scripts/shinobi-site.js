@@ -631,7 +631,7 @@
         });
       };
       if (drops) {
-        var newest = pick(['/chars/uchiha-obito-(s)', '/chars/twin-dragons-might-guy', '/chars/5th-gate-rock-lee']);
+        var newest = pick(['/chars/rehabilitated-obito-(s)', '/chars/uchiha-obito-(s)', '/chars/twin-dragons-might-guy']);
         if (newest.length < 3) newest = newest.concat(ready.slice(-3 + newest.length));
         drops.replaceChildren.apply(drops, cards(newest));
       }

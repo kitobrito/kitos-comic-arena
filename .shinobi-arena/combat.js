@@ -52,7 +52,8 @@ globalThis.ShinobiCombat = (() => {
   }
 
   const active = game => game.turn % 2;
-  const living = (game, side) => game.teams[side].filter(unit => unit.hp > 0);
+  // A fighter under 'forgotten' (Rehabilitated Obito) is treated as if dead: out of the battle but not defeated.
+  const living = (game, side) => game.teams[side].filter(unit => unit.hp > 0 && !(unit.effects.forgotten?.until >= game.turn));
   const toxic = game => game.teams.flat().find(unit => unit.hp && extra[unit.fighter.id]?.toxicField);
   const effect = (game, unit, key) => {
     const entry = unit.effects[key];
@@ -504,7 +505,7 @@ globalThis.ShinobiCombat = (() => {
 
   const extra = globalThis.buildShinobiKits({
     apply, chakraTypes, chakraIcons, damageFlags, defeat, disrupt, effect, effectAction, gainChakra, guard, harm,
-    heal, later, living, mark, marked, stun, tick,
+    heal, later, living, mark, marked, rift, stun, tick,
     copyMoves: (g, u) => u.fighter.skills.slice(0, 4).flatMap((_skill, index) => {
       const move = moveFor(g, u, index);
       return move?.target === 'enemy' && !move.allow ? [{ ...move, copiedSkill: skillFor(g, u, index) }] : [];
@@ -515,10 +516,44 @@ globalThis.ShinobiCombat = (() => {
   function moveFor(game, unit, index) {
     const forced = effect(game, unit, 'puppetMove');
     if (forced) return forced;
+    const rift = unit.rifts?.get(index);
+    if (rift) return riftMove(unit, index, rift);
     const extension = extra[unit.fighter.id]?.[index];
     if (extension) return resolution.resolveSkillReplacement(extension, move => move.replace?.(game, unit));
     const starterMove = starterKit(unit)?.moves[index];
     return starterMove ? { ...starterMove } : null;
+  }
+
+  // Space-Time Rift (Rehabilitated Obito): the skill in this slot is replaced. Using the Rift removes it; each of
+  // the fighter's turns it is left unused it costs 1 more random chakra, and after 3 unused turns it is permanent.
+  function riftMove(unit, index, rift) {
+    return {
+      target: 'self', copiedSkill: rift.skill, preserveCost: true, overrideCooldown: true,
+      allow: () => !rift.permanent,
+      cost: (_game, _unit, costs) => [...costs, ...Array(rift.extra).fill('random')],
+      action(game) {
+        unit.rifts.delete(index);
+        game.log.push(`${nameOf(unit)} escaped the Space-Time Rift.`);
+      },
+    };
+  }
+  function rift(game, owner, unit, index, skill) {
+    if (!unit.hp || index === undefined || index === null || index > 3) return;
+    unit.rifts ??= new Map();
+    if (unit.rifts.has(index)) return;
+    unit.rifts.set(index, { owner, skill, from: game.turn, unused: 0, extra: 0, permanent: false });
+    game.log.push(`${nameOf(unit)}'s ${unit.fighter.skills[index]?.name ?? 'skill'} was sent into a Space-Time Rift.`);
+  }
+  function resolveRifts(game, unit) {
+    for (const [index, entry] of unit.rifts ?? []) {
+      if (entry.permanent || entry.from >= game.turn) continue;
+      entry.unused += 1;
+      entry.extra += 1;
+      if (entry.unused >= 3) {
+        entry.permanent = true;
+        game.log.push(`${nameOf(unit)}'s ${unit.fighter.skills[index]?.name ?? 'skill'} is lost to the Space-Time Rift for good.`);
+      }
+    }
   }
 
   function skillFor(game, unit, index, move = moveFor(game, unit, index)) {
@@ -590,7 +625,8 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function options(game, unit, index, { ignoreCost = false } = {}) {
-    if (game.winner !== null || unit.side !== active(game) || !unit.hp || unit.acted === game.turn) return [];
+    if (game.winner !== null || unit.side !== active(game) || !unit.hp || unit.acted === game.turn ||
+        unit.effects.forgotten?.until >= game.turn) return [];
     if ((unit.izanamiLocks?.[index] ?? -1) >= game.turn) return [];
     const move = moveFor(game, unit, index);
     if (effect(game, unit, 'golemSmashStun') === index && !effect(game, unit, 'stunImmune') &&
@@ -637,13 +673,14 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function checkWinner(game) {
-    const alive = game.teams.map((_, side) => living(game, side).length > 0 ||
+    const alive = game.teams.map((_, side) => game.teams[side].some(unit => unit.hp > 0) ||
       game.ticks.some(entry => entry.resolveWhileDefeated && entry.source.side === side));
     if (!alive[0] || !alive[1]) game.winner = alive[0] ? 0 : alive[1] ? 1 : 'draw';
   }
 
   function cast(game, unit, index, target, { prepaid = false } = {}) {
     if (!options(game, unit, index, { ignoreCost: prepaid }).includes(target)) return false;
+    unit.lastUsedIndex = index;
     const move = moveFor(game, unit, index);
     const skill = skillFor(game, unit, index, move);
     const name = skillName(unit, index, game, skill);
@@ -713,7 +750,7 @@ globalThis.ShinobiCombat = (() => {
         return true;
       },
       accepts: recipient => !blockedOutgoing && (!harmful || recipient.side === unit.side ||
-        (!triggerTraps(game, unit, recipient, classes, counterable, false, { harmful, skill }) &&
+        (!triggerTraps(game, unit, recipient, classes, counterable, false, { harmful, skill, index }) &&
           !game.context.nullify?.has(recipient))),
       beforeRedirect(targets) {
         if (!Array.isArray(recipients) && targets.length && game.context.redirectTarget?.hp) {
@@ -904,6 +941,7 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function resolveEndingPassives(game) {
+    for (const unit of game.teams[active(game)].filter(fighter => fighter.hp > 0)) resolveRifts(game, unit);
     for (const unit of living(game, active(game))) {
       starterKit(unit)?.endTurn?.(game, unit);
       if (effect(game, unit, 'punishIdle') && unit.acted !== game.turn) {

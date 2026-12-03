@@ -22,6 +22,10 @@ const launch = [
 const character = (slug, ...skills) => ({ type: 'character', id: '/chars/' + slug, skills });
 const update = [
     ['December 1 update', null],
+    ['New character, Rehabilitated Obito (S): Left-Eye Kamui and Right-Eye Kamui send enemy skills into a Space-Time Rift, which the enemy must spend a turn escaping or lose that skill for good (and it costs more each turn they wait). Abandoned and Forgotten then removes a character who lost a skill from the battle for 3 turns, and Kamui Save protects Obito or an ally, all at a cost to Obito’s own health. Unlock him with the Kage-rank mission Obito’s Redemption, played with Uchiha Obito (S).',
+        ['/assets/images/ShinobiArena/news/obitos-redemption.jpg', 'Obito’s Redemption mission: Obito and Sakura'],
+        character('rehabilitated-obito-(s)', 'Left-Eye Kamui', 'Right-Eye Kamui', 'Abandoned and Forgotten', 'Kamui Save',
+            'Passive: Mangekyo Overexertion', 'Space-Time Rift')],
     ['New character, Uchiha Obito (S): Wood Style Absorb steals health (and chakra if the enemy keeps acting), Kamui Transport hits through invulnerability and seals an enemy away from every skill until the end of Obito’s next turn, Wild Wave Blast Dance burns invulnerable enemies for 35 affliction, and Uchiha Style Barrier punishes the next 3 attacks on Obito or an ally. Unlock him with the Akatsuki-rank mission The Man Behind the Mask, or buy him with points.',
         ['/assets/images/ShinobiArena/news/man-behind-the-mask.jpg', 'The Man Behind the Mask mission: Uchiha Obito unmasked'],
         character('uchiha-obito-(s)', 'Wood Style Absorb', 'Kamui Transport', 'Wild Wave Blast Dance', 'Uchiha Style Barrier')],

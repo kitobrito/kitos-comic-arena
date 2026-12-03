@@ -8,7 +8,7 @@
   const chakra = { taijutsu: 11, bloodline: 24, ninjutsu: 5, genjutsu: 40, random: 3 };
   const picture = (file, kind) => ({ asset: art.push('art/obito-s/' + file) - 1, kind, alt: '', title: '' });
   function skill(name, description, cooldown, file, classes, ...cost) {
-    return { name, description, cooldown: String(cooldown), classes, chakra: '',
+    return { name, description, cooldown: cooldown ? String(cooldown) : 'None', classes, chakra: '',
       images: [picture(file, 'skill'), ...cost.map(type => ({
         asset: chakra[type], kind: 'page-energy', alt: type, title: type,
       }))] };
