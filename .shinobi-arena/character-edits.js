@@ -1,0 +1,143 @@
+'use strict';
+
+// Character edits made on the website editor (/shinobi-editor). They live in the database and are laid on top of
+// the characters written in code, both on the server (real battles, website pages) and in the game client.
+//
+// One edit per character: { id, name?, bio?, face?, skills: { <skill index>: { name?, description?, classes?,
+// cooldown?, cost?, picture?, numbers?: [{ kind, from, to }] } } }. Only fields that differ from the code are kept,
+// so later code changes to anything the editor never touched still come through.
+//
+// Numbers: what a skill does in battle is code, so a number edit swaps the amount at the moment it happens.
+// "damage 20 → 25" means: when this skill makes its user deal 20 damage, they deal 25 instead (before the
+// target's reductions and other modifiers). Kinds: damage, heal, reduction (damage reduction), defense
+// (destructible defense).
+globalThis.ShinobiCharacterEdits = (() => {
+  const chakraIcons = { taijutsu: 11, bloodline: 24, ninjutsu: 5, genjutsu: 40, random: 3 };
+  const kinds = ['damage', 'heal', 'reduction', 'defense'];
+  let pristine = null;
+  let numbers = new Map();
+  let current = [];
+  const clone = value => JSON.parse(JSON.stringify(value));
+  const store = () => globalThis.shinobiRoster;
+
+  // The characters exactly as the code wrote them, saved before the first edit is laid on top.
+  function snapshot() {
+    if (pristine) return pristine;
+    pristine = new Map(store().roster.map(fighter => [fighter.id, clone({
+      name: fighter.name, bio: fighter.bio, images: fighter.images, skills: fighter.skills,
+    })]));
+    return pristine;
+  }
+  function original(id) { return snapshot().get(id) ?? null; }
+
+  function artIndex(path) {
+    const { art } = store();
+    const found = art.indexOf(path);
+    return found >= 0 ? found : art.push(path) - 1;
+  }
+
+  // Put a character back exactly as the code wrote it. Objects keep their identity (game code may hold them).
+  function restore(fighter) {
+    const base = original(fighter.id);
+    if (!base) return;
+    fighter.name = base.name;
+    fighter.bio = base.bio;
+    fighter.images = clone(base.images);
+    base.skills.forEach((skill, index) => {
+      const live = fighter.skills[index] ?? (fighter.skills[index] = {});
+      for (const key of Object.keys(live)) delete live[key];
+      Object.assign(live, clone(skill));
+    });
+    fighter.skills.length = base.skills.length;
+  }
+
+  function setPicture(images, path, kind) {
+    const position = images.findIndex(ref => ref.kind !== 'page-energy');
+    const ref = { asset: artIndex(path), kind: position >= 0 ? images[position].kind : kind, alt: '', title: '' };
+    if (position >= 0) images[position] = ref;
+    else images.unshift(ref);
+  }
+
+  function layOn(fighter, edit) {
+    if (typeof edit.name === 'string') fighter.name = edit.name;
+    if (typeof edit.bio === 'string') fighter.bio = edit.bio;
+    if (typeof edit.face === 'string') {
+      // The face picture is the 'pageborda' image (the first image when there is none).
+      const position = fighter.images.findIndex(ref => ref.kind === 'pageborda');
+      const index = position >= 0 ? position : 0;
+      const kind = fighter.images[index]?.kind ?? 'pageborda';
+      fighter.images[index] = { asset: artIndex(edit.face), kind, alt: '', title: '' };
+    }
+    for (const [key, change] of Object.entries(edit.skills ?? {})) {
+      const skill = fighter.skills[Number(key)];
+      if (!skill || !change) continue;
+      for (const field of ['name', 'description', 'classes']) if (typeof change[field] === 'string') skill[field] = change[field];
+      if (change.cooldown !== undefined) skill.cooldown = String(change.cooldown);
+      if (typeof change.picture === 'string') setPicture(skill.images, change.picture, 'pageborda');
+      if (Array.isArray(change.cost)) {
+        skill.images = skill.images.filter(ref => ref.kind !== 'page-energy').concat(change.cost
+          .filter(type => chakraIcons[type] !== undefined)
+          .map(type => ({ asset: chakraIcons[type], kind: 'page-energy', alt: type, title: type })));
+      }
+      for (const entry of change.numbers ?? []) {
+        if (!kinds.includes(entry.kind) || !Number.isFinite(entry.from) || !Number.isFinite(entry.to)) continue;
+        numbers.set(`${fighter.id}|${key}|${entry.kind}|${entry.from}`, entry.to);
+      }
+    }
+  }
+
+  // Lay a full list of edits on the roster (replacing whatever was laid on before).
+  function apply(edits = []) {
+    if (!store()?.roster) return 0; // the website pages load this file only for detect() and rewrite()
+    snapshot();
+    const byId = new Map(store().roster.map(fighter => [fighter.id, fighter]));
+    const touched = new Set([...current, ...edits].map(edit => edit?.id).filter(id => byId.has(id)));
+    for (const id of touched) restore(byId.get(id));
+    numbers = new Map();
+    current = edits.filter(edit => byId.has(edit?.id));
+    for (const edit of current) layOn(byId.get(edit.id), edit);
+    return current.length;
+  }
+
+  // Called by the battle engine whenever a skill deals damage, heals, or grants reduction or defense.
+  function number(game, source, kind, value) {
+    if (!numbers.size || !Number.isFinite(value)) return value;
+    const context = game?.context;
+    if (!context?.source || context.source !== source || context.move?.copiedSkill) return value;
+    const index = context.move?.catalogIndex ?? context.index;
+    const swapped = numbers.get(`${source.fighter.id}|${index}|${kind}|${value}`);
+    return swapped === undefined ? value : swapped;
+  }
+
+  // The numbers written in a skill's description, so the editor can offer them for editing.
+  const patterns = [
+    ['reduction', /(\d+)\s+(?:points? of\s+)?(?:unpierceable\s+|piercing\s+)?damage reduction/gi],
+    ['defense', /(\d+)\s+(?:points? of\s+)?(?:permanent\s+|additional\s+|extra\s+)?destructible defense/gi],
+    ['heal', /(?:heals?|recovers?|restores?|regains?|gains?)\s+(?:\w+\s+){0,6}?(\d+)\s+(?:points? of\s+)?(?:additional\s+|extra\s+|bonus\s+)?health/gi],
+    ['damage', /(\d+)\s+(?:points? of\s+)?(?:additional\s+|extra\s+|bonus\s+)?(?:normal\s+|piercing\s+|affliction\s+|unpierceable\s+|fixed\s+)?damage(?!\s+reduction)/gi],
+  ];
+  function detect(description = '') {
+    const found = [];
+    const seen = new Set();
+    for (const [kind, pattern] of patterns) {
+      for (const match of String(description).matchAll(pattern)) {
+        const value = Number(match[1]);
+        const key = kind + value;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        found.push({ kind, value });
+      }
+    }
+    return found;
+  }
+
+  // Swap a number in the description text for that kind of phrase ("20 damage" → "25 damage").
+  function rewrite(description, kind, from, to) {
+    const pattern = patterns.find(([name]) => name === kind)?.[1];
+    if (!pattern) return description;
+    return String(description).replace(new RegExp(pattern.source, pattern.flags), (phrase, value) =>
+      (Number(value) === from ? phrase.replace(value, String(to)) : phrase));
+  }
+
+  return { apply, number, detect, rewrite, original, kinds, chakraIcons, edits: () => current };
+})();
