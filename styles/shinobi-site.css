@@ -290,3 +290,5 @@ html#reference-home.tp-on[data-reference-layout] .reference-inner-content .shino
 html#reference-home.tp-on[data-reference-layout] .reference-inner-content a.shinobi-edit-link:is(:link, :visited, :hover) { color: #fff !important; text-decoration: none !important; }
 html#reference-home.tp-on[data-reference-layout] .reference-inner-content .shinobi-edit-label { color: #6b2d07 !important; }
 html#reference-home.tp-on[data-reference-layout] .reference-inner-content .shinobi-edit-badge { color: #fff !important; background: #c35a0c !important; }
+/* Long names in the New Drops / New Reworks cards break with a hyphen instead of mid-word. */
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-shinobi .aside .release-label { hyphens: auto !important; -webkit-hyphens: auto !important; overflow-wrap: normal !important; word-break: normal !important; }

@@ -614,20 +614,32 @@
       }
     }).catch(function () { if (feed) feed.replaceChildren(el('p', '', 'News could not be loaded.')); });
     var drops = doc.querySelector('#shinobi-new-drops');
+    var reworks = doc.querySelector('#shinobi-new-reworks');
     var spotlight = doc.querySelector('#shinobi-spotlight');
     roster().then(function (list) {
       var ready = list.filter(function (f) { return f.battleReady; });
-      if (drops) {
-        var newest = ['/chars/twin-dragons-might-guy', '/chars/5th-gate-rock-lee', '/chars/shinobi-war-might-guy-(s)']
-          .map(function (id) { return list.find(function (f) { return f.id === id; }); }).filter(Boolean);
-        if (newest.length < 3) newest = newest.concat(ready.slice(-3 + newest.length));
-        drops.replaceChildren.apply(drops, newest.slice(0, 3).map(function (fighter) {
+      var pick = function (ids) {
+        return ids.map(function (id) { return list.find(function (f) { return f.id === id; }); }).filter(Boolean);
+      };
+      var cards = function (fighters) {
+        return fighters.slice(0, 3).map(function (fighter) {
           var card = el('div', 'release-card');
           var a = link(characterHref(fighter.slug), '', 'release-face-link'); a.title = fighter.name;
           a.appendChild(img(fighter.portrait, fighter.name, 'release-face'));
           card.append(a, el('div', 'release-label', fighter.name.replace(/ \(S\)$/, '')));
           return card;
-        }));
+        });
+      };
+      if (drops) {
+        var newest = pick(['/chars/twin-dragons-might-guy', '/chars/5th-gate-rock-lee', '/chars/shinobi-war-might-guy-(s)']);
+        if (newest.length < 3) newest = newest.concat(ready.slice(-3 + newest.length));
+        drops.replaceChildren.apply(drops, cards(newest));
+      }
+      // The latest reworked characters (newest first). Update this list with each rework.
+      if (reworks) {
+        var reworked = pick(['/chars/uchiha-itachi', '/chars/samehada-fusion-kisame-(s)', '/chars/hoshigaki-kisame-(s)']);
+        reworks.replaceChildren.apply(reworks, cards(reworked));
+        reworks.closest('section').hidden = !reworked.length;
       }
       // The spotlight keeps its full-size artwork and links to that character's file.
       var naruto = list.find(function (f) { return f.id === '/chars/uzumaki-naruto'; });
