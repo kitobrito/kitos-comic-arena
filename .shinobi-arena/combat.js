@@ -387,6 +387,13 @@ globalThis.ShinobiCombat = (() => {
         effect(game, target, 'nunchukuDefense')?.reflect && !exposed) {
       harm(game, target, source, Math.round(damage / 2), 'affliction');
     }
+    // Uchiha Itachi's Mangekyou Sharingan: a share of enemy damage is reflected back at the attacker.
+    const mirror = effect(game, target, 'mangekyoReflect');
+    if (mirror?.owner?.hp && damage && source.side !== target.side && source.hp && !game.reflectingDamage) {
+      game.reflectingDamage = true;
+      harm(game, mirror.owner, source, Math.round(damage * mirror.share), 'affliction');
+      game.reflectingDamage = false;
+    }
     const sickle = effect(game, target, 'sickleLink');
     if (sickle?.hp && type !== 'affliction' && damage) harm(game, target, sickle, Math.round(damage / 2), 'affliction');
     if (damage && target.hp && source.side !== target.side && !game.resolvingNeedles) {
@@ -678,6 +685,11 @@ globalThis.ShinobiCombat = (() => {
       cannotBeReflected: move.cannotReflect || /cannot be (?:countered or )?reflected/i.test(skill.description),
     });
     const trappedOutgoing = triggerTraps(game, unit, unit, classes, counterable, true, { harmful, skill });
+    // Effects that react whenever this fighter uses a new skill (they cannot be cleansed; each keeps its own end).
+    if (unit.castWatchers?.length) {
+      unit.castWatchers = unit.castWatchers.filter(watch => watch.until >= game.turn && watch.active());
+      for (const watch of [...unit.castWatchers]) watch.run(game, unit, { harmful, skill, index });
+    }
     if (effect(game, unit, 'daruiSoulNullification')) game.context.noEffects = true;
     const blockedOutgoing = harmful && counterable && effect(game, unit, 'nextPunch');
     if (blockedOutgoing) {
