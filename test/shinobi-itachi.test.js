@@ -67,22 +67,32 @@ test('Amaterasu burns for 2 turns, grows permanently each turn the enemy uses a 
     assert.equal(naruto.hp, 30, 'still burning after a cleanse');
 });
 
-test('Tsukuyomi halves damage, taxes 1 random and deals 25 the first time each turn the enemy uses a new skill', () => {
+test('Tsukuyomi halves damage, adds 1 genjutsu to costs and deals 25 each turn the enemy does NOT use a new skill', () => {
     const { game, itachi, kiba, naruto } = battle();
-    const base = engine.skillCosts(game, naruto, 0).length;
+    const base = engine.skillCosts(game, naruto, 0);
     engine.cast(game, itachi, 2, naruto);
     pass(game);
-    assert.equal(engine.skillCosts(game, naruto, 0).length, base + 1);
-    combo(game, naruto, kiba);
+    assert.deepEqual(engine.skillCosts(game, naruto, 0), [...base, 'genjutsu'], '1 extra genjutsu, not random');
+    combo(game, naruto, kiba); // used a new skill: no Tsukuyomi damage this turn
     assert.equal(kiba.hp, 90, 'half of 20');
-    assert.equal(naruto.hp, 75, '25 damage for using a new skill');
+    pass(game);
+    assert.equal(naruto.hp, 100, 'no damage after a turn with a new skill');
+    pass(game); // Temari does nothing on her second affected turn
+    pass(game);
+    assert.equal(naruto.hp, 75, '25 damage after a turn without a new skill');
     pass(game); pass(game);
-    combo(game, naruto, kiba);
-    assert.equal(naruto.hp, 50, 'second turn');
-    pass(game); pass(game);
-    combo(game, naruto, kiba);
-    assert.equal(naruto.hp, 50, 'over after 2 turns');
-    assert.equal(kiba.hp, 60, 'full damage again');
+    assert.equal(naruto.hp, 75, 'over after 2 turns');
+    pass(game);
+    assert.deepEqual(engine.skillCosts(game, naruto, 0), base, 'cost back to normal');
+});
+
+test('Tsukuyomi stops when it is removed', () => {
+    const { game, itachi, naruto } = battle();
+    engine.cast(game, itachi, 2, naruto);
+    pass(game);
+    delete naruto.effects.halfPower; delete naruto.effects.genjutsuTax; // cleansed
+    pass(game);
+    assert.equal(naruto.hp, 100);
 });
 
 test('Exploding Shadow Clone on Itachi ignores the first enemy skill and punishes that enemy; all of them during Mangekyou', () => {
