@@ -127,7 +127,7 @@ globalThis.buildShinobiStarterKits = ({
 
 globalThis.buildShinobiKits = ({
   apply, chakraTypes, chakraIcons, copyMoves, damageFlags, defeat, disrupt, effect, effectAction, gainChakra, guard, harm,
-  heal, later, living, mark, marked, stun, tick,
+  heal, later, living, mark, marked, rift, stun, tick,
 }) => {
   const move = (target, action, rules = {}) => ({ target, action, ...rules });
   const enemy = (action, rules) => move('enemy', action, rules);
@@ -195,6 +195,7 @@ globalThis.buildShinobiKits = ({
     });
   };
   // Damage Uchiha Itachi deals outside his own turn (counters, reactions), credited to the right skill.
+  const strikeAs = (g, u, name, index, classes, action) => itachiStrike(g, u, name, index, classes, action);
   const itachiStrike = (g, u, name, index, classes, action) => {
     const context = g.context;
     g.context = { source: u, classes, name, index, delayed: true };
@@ -3033,6 +3034,88 @@ globalThis.buildShinobiKits = ({
         });
       }, { cost: (g, u, costs) => effect(g, u, 'skyscraperDiscount') ? ['bloodline', 'ninjutsu', 'random'] : costs }),
     ], { initialize: u => { u.stoneGolem = 15; } }),
+    // Uchiha Obito (S) (obito-content.js).
+    'uchiha-obito-(s)': [
+      // Wood Style Absorb: steals 20 health and marks the enemy for 1 turn; if they use a new skill during it,
+      // Obito steals 1 random chakra from them.
+      enemy((g, u, t) => {
+        if (!available(g, u, t)) return;
+        heal(g, u, hit(g, u, t, 20, 'affliction'));
+        mark(g, t, u, 'woodAbsorb', 1);
+        let stolen = false;
+        watchCasts(g, u, t, 1, (game, target) => {
+          if (stolen) return;
+          stolen = true;
+          strikeAs(game, u, 'Wood Style Absorb', 0, 'physical, melee, instant.', () => disrupt(game, target, chakraTypes, u, true));
+        }, (game, target) => marked(game, target, u, 'woodAbsorb'));
+      }),
+      // Kamui Transport: 30 damage (40 piercing if they were already invulnerable), ignoring invulnerability, then
+      // the enemy is invulnerable to every skill (theirs and their allies') until the end of Obito's next turn.
+      enemy((g, u, t) => {
+        const already = Boolean(effect(g, t, 'invulnerable'));
+        hit(g, u, t, already ? 40 : 30, already ? 'piercingIgnoresGuard' : 'ignoresGuard');
+        if (!t.hp) return;
+        apply(g, t, 'invulnerable', 1.5, true, true);
+        apply(g, t, 'friendlyGuard', 1.5, true, true);
+      }),
+      // Wild Wave Blast Dance: only on an invulnerable enemy; 35 affliction damage, ignoring invulnerability.
+      enemy((g, u, t) => hit(g, u, t, 35, 'affliction'), { validTarget: (g, _u, t) => Boolean(effect(g, t, 'invulnerable')) }),
+      // Uchiha Style Barrier: the next 3 new harmful skills used on Obito or the ally each deal 25 affliction
+      // damage to their user. Cannot be used again while active.
+      move('ally', (g, u, t) => {
+        let triggered = 0;
+        trap(g, u, t, Infinity, (game, source, _target, _classes, context) => {
+          if (source.side === t.side || context?.harmful === false) return false; // only enemies' harmful skills
+          strikeAs(game, u, 'Uchiha Style Barrier', 3, 'affliction, instant.', () => hit(game, u, source, 25, 'affliction'));
+          triggered += 1;
+          if (triggered >= 3) barrier.spent = true;
+        }, { repeatCounter: true });
+        const barrier = t.traps.at(-1);
+        u.obitoBarrier = { barrier, target: t };
+      }, { allow: (_g, u) => !(u.obitoBarrier && !u.obitoBarrier.barrier.spent && u.obitoBarrier.target.hp) }),
+    ],
+    // Rehabilitated Obito (S) (rehabilitated-obito-content.js). Space-Time Rift is catalog skill 5.
+    'rehabilitated-obito-(s)': [
+      // Left-Eye Kamui: 25 piercing ignoring invulnerability; the enemy's last used skill becomes Space-Time Rift.
+      // Mangekyo Overexertion: Obito takes 5 affliction; two turns in a row: +1 random, +10 damage, +5 self-damage.
+      enemy((g, u, t) => {
+        const again = u.leftKamuiTurn === g.turn - 2;
+        u.leftKamuiTurn = g.turn;
+        hit(g, u, t, again ? 35 : 25, 'piercingIgnoresGuard');
+        if (t.hp) rift(g, u, t, t.lastUsedIndex, u.fighter.skills[5]);
+        harm(g, u, u, again ? 10 : 5, 'affliction');
+      }, { cost: (g, u, costs) => (u.leftKamuiTurn === g.turn - 2 ? [...costs, 'random'] : costs) }),
+      // Right-Eye Kamui (invisible): counters the first new harmful enemy skill on the target for 1 turn and sends
+      // that skill into a Space-Time Rift.
+      move('ally', (g, u, t) => {
+        trap(g, u, t, 1, (game, source, _target, _classes, context) => {
+          if (source.side === t.side || context?.harmful === false) return false;
+          rift(game, u, source, context?.index, u.fighter.skills[5]);
+        }, { counter: true });
+      }),
+      // Abandoned and Forgotten: a character who lost a skill to the Rift for good is treated as dead for 3 turns.
+      move('any', (g, u, t) => {
+        apply(g, t, 'forgotten', 3, true, t.side !== u.side);
+        if (!(t.effects.forgotten?.until >= g.turn + 5)) t.effects.forgotten = { until: g.turn + 5, value: true };
+        g.log.push(`${t.fighter.name} was abandoned in another dimension.`);
+      }, { validTarget: (_g, _u, t) => [...(t.rifts?.values() ?? [])].some(entry => entry.permanent) }),
+      // Kamui Save: for 1 turn the target ignores the first 2 new enemy skills used on them; Obito takes 5
+      // affliction; each use in a row costs 1 more random (stacks).
+      move('ally', (g, u, t) => {
+        const again = u.kamuiSaveTurn === g.turn - 2;
+        u.kamuiSaveStreak = again ? (u.kamuiSaveStreak ?? 0) + 1 : 0;
+        u.kamuiSaveTurn = g.turn;
+        let ignored = 0;
+        trap(g, u, t, 1, (_game, source) => {
+          if (source.side === t.side) return false;
+          ignored += 1;
+          if (ignored >= 2) save.spent = true;
+        }, { counter: true, repeatCounter: true });
+        const save = t.traps.at(-1);
+        harm(g, u, u, 5, 'affliction');
+      }, { cost: (g, u, costs) => (u.kamuiSaveTurn === g.turn - 2
+        ? [...costs, ...Array((u.kamuiSaveStreak ?? 0) + 1).fill('random')] : costs) }),
+    ],
     'shinobi-alliance-darui-(s)': Object.assign([
       enemy((g, u, t) => {
         changedDamage(g, u, 1, 5);
