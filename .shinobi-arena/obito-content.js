@@ -1,6 +1,6 @@
 'use strict';
 
-// Uchiha Obito (S): unmasked Fourth Shinobi World War Obito, unlocked by the "The Man Behind the Mask" mission.
+// Uchiha Obito (S): unmasked Fourth Shinobi World War Obito, unlocked by the Sannin-rank mission "The Man Behind the Mask".
 (() => {
   const { roster, art } = globalThis.shinobiRoster;
   const id = '/chars/uchiha-obito-(s)';
@@ -34,8 +34,8 @@
     id: '/mission/the-man-behind-the-mask',
     name: mission,
     category: 'Tales Missions',
-    requirements: ['Rank: At least Akatsuki'],
-    objectives: ['Win 6 battles in a row with Uchiha Obito, Tobi (S) or Hatake Kakashi.'],
+    requirements: ['Rank: At least Sannin'],
+    objectives: ['Win 10 battles with Uchiha Obito, Tobi (S) or Hatake Kakashi.'],
     rewards: ['Uchiha Obito (S)'],
     unlocks: [id],
     image: picture('mission.webp', 'mission'),

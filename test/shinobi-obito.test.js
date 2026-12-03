@@ -2,7 +2,7 @@
 
 // Uchiha Obito (S): Wood Style Absorb, Kamui Transport (invulnerable to all skills through Obito's next turn),
 // Wild Wave Blast Dance (only on invulnerable enemies) and Uchiha Style Barrier (3 punishing triggers),
-// unlocked by the Akatsuki-rank mission "The Man Behind the Mask".
+// unlocked by the Sannin-rank mission "The Man Behind the Mask".
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const test = require('node:test');
@@ -25,13 +25,13 @@ function battle() {
 const pass = game => { engine.end(game); game.chakra = [full(), full()]; };
 const total = chakra => Object.values(chakra).reduce((sum, count) => sum + count, 0);
 
-test('Obito (S) is a playable new character unlocked by an Akatsuki-rank mission', () => {
+test('Obito (S) is a playable new character unlocked by a Sannin-rank mission', () => {
     assert.ok(engine.ready.has(id('uchiha-obito-(s)')));
     const missions = globalThis.ShinobiMissions;
     assert.ok(missions.newCharacters.has(id('uchiha-obito-(s)')));
     const mission = missions.missions.find(entry => entry.id === '/mission/the-man-behind-the-mask');
-    assert.equal(missions.rankOf(mission), 8, 'Akatsuki');
-    assert.deepEqual(mission.displayObjectives, ['Win 6 battles in a row with Uchiha Obito, Tobi (S) or Hatake Kakashi.']);
+    assert.equal(missions.rankOf(mission), 6, 'Sannin');
+    assert.deepEqual(mission.displayObjectives, ['Win 10 battles with Uchiha Obito, Tobi (S) or Hatake Kakashi.']);
 });
 
 test('Wood Style Absorb steals 20 health, and 1 chakra if the enemy uses a new skill during the mark', () => {

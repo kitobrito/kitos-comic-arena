@@ -33,15 +33,15 @@ function temariAttacked() {
     return setup;
 }
 
-test('Rehabilitated Obito (S) is unlocked by a Kage-rank mission played with Uchiha Obito (S), after his mission', () => {
+test('Rehabilitated Obito (S) is unlocked by a Jinchuuriki-rank mission played with Uchiha Obito (S), after his mission', () => {
     const missions = globalThis.ShinobiMissions;
     assert.ok(engine.ready.has(id('rehabilitated-obito-(s)')));
     assert.ok(missions.newCharacters.has(id('rehabilitated-obito-(s)')));
     const redemption = missions.missions.find(entry => entry.id === '/mission/obitos-redemption');
     const mask = missions.missions.find(entry => entry.id === '/mission/the-man-behind-the-mask');
-    assert.equal(missions.rankOf(redemption), 9, 'Kage');
+    assert.equal(missions.rankOf(redemption), 7, 'Jinchuuriki');
     assert.ok(missions.rankOf(redemption) > missions.rankOf(mask));
-    assert.deepEqual(redemption.displayObjectives, ['Win 8 battles in a row with Uchiha Obito (S).']);
+    assert.deepEqual(redemption.displayObjectives, ['Win 6 battles in a row with Uchiha Obito (S).']);
 });
 
 test('Left-Eye Kamui deals 25 piercing, rifts the last skill used, and costs Obito 5 health (more two turns in a row)', () => {

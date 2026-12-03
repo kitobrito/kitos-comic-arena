@@ -1,6 +1,6 @@
 'use strict';
 
-// Rehabilitated Obito (S): Obito redeemed, unlocked by the Kage-rank mission "Obito's Redemption", which comes
+// Rehabilitated Obito (S): Obito redeemed, unlocked by the Jinchuuriki-rank mission "Obito's Redemption", which comes
 // after Uchiha Obito (S)'s mission (its objective is played with Uchiha Obito (S)).
 (() => {
   const { roster, art } = globalThis.shinobiRoster;
@@ -39,8 +39,8 @@
     id: '/mission/obitos-redemption',
     name: mission,
     category: 'Tales Missions',
-    requirements: ['Rank: At least Kage', 'Missions Completed: The Man Behind the Mask.'],
-    objectives: ['Win 8 battles in a row with Uchiha Obito (S).'],
+    requirements: ['Rank: At least Jinchuuriki', 'Missions Completed: The Man Behind the Mask.'],
+    objectives: ['Win 6 battles in a row with Uchiha Obito (S).'],
     rewards: ['Rehabilitated Obito (S)'],
     unlocks: [id],
     image: picture('mission.webp', 'mission'),
