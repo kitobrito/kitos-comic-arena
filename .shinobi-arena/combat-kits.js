@@ -3100,19 +3100,15 @@ globalThis.buildShinobiKits = ({
         if (!(t.effects.forgotten?.until >= g.turn + 5)) t.effects.forgotten = { until: g.turn + 5, value: true };
         g.log.push(`${t.fighter.name} was abandoned in another dimension.`);
       }, { validTarget: (_g, _u, t) => [...(t.rifts?.values() ?? [])].some(entry => entry.permanent) }),
-      // Kamui Save: for 1 turn the target ignores the first 2 new enemy skills used on them; Obito takes 5
+      // Kamui Save: for 1 turn the target ignores the first new enemy skill used on them; Obito takes 5
       // affliction; each use in a row costs 1 more random (stacks).
       move('ally', (g, u, t) => {
         const again = u.kamuiSaveTurn === g.turn - 2;
         u.kamuiSaveStreak = again ? (u.kamuiSaveStreak ?? 0) + 1 : 0;
         u.kamuiSaveTurn = g.turn;
-        let ignored = 0;
         trap(g, u, t, 1, (_game, source) => {
           if (source.side === t.side) return false;
-          ignored += 1;
-          if (ignored >= 2) save.spent = true;
-        }, { counter: true, repeatCounter: true });
-        const save = t.traps.at(-1);
+        }, { counter: true });
         harm(g, u, u, 5, 'affliction');
       }, { cost: (g, u, costs) => (u.kamuiSaveTurn === g.turn - 2
         ? [...costs, ...Array((u.kamuiSaveStreak ?? 0) + 1).fill('random')] : costs) }),

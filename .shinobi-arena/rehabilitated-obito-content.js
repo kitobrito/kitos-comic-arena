@@ -27,7 +27,7 @@
         2, 'right-eye-kamui.png', 'Chakra, Instant, Unique.', 'genjutsu'),
       skill('Abandoned and Forgotten', 'Can only be used on a character who has lost a skill to Space-Time Rift for good. For 3 turns, that character is treated as if they were dead. Ignores invulnerability, and cannot be countered or reflected.',
         6, 'abandoned-and-forgotten.png', 'Chakra, Instant, Ranged, Unique.', 'bloodline', 'genjutsu'),
-      skill('Kamui Save', 'For 1 turn, Obito or one ally ignores the first 2 new enemy skills used on them. Obito takes 5 affliction damage. Each use in a row costs 1 more random chakra (stacks).',
+      skill('Kamui Save', 'For 1 turn, Obito or one ally ignores the first new enemy skill used on them. Obito takes 5 affliction damage. Each use in a row costs 1 more random chakra (stacks).',
         0, 'kamui-save.png', 'Chakra, Instant, Unique, Affliction.', 'random'),
       skill('Passive: Mangekyo Overexertion', 'Obito takes 5 affliction damage each time he uses Left-Eye Kamui. After Left-Eye Kamui has been used once, it costs 1 more random chakra, deals 10 more damage, and Obito takes 5 more affliction damage when he uses it (does not stack).',
         null, 'mangekyo-overexertion.png', 'Mental, Instant, Unique, Affliction.'),
