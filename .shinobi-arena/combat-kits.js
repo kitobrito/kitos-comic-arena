@@ -195,6 +195,7 @@ globalThis.buildShinobiKits = ({
     });
   };
   // Damage Uchiha Itachi deals outside his own turn (counters, reactions), credited to the right skill.
+  const strikeAs = (g, u, name, index, classes, action) => itachiStrike(g, u, name, index, classes, action);
   const itachiStrike = (g, u, name, index, classes, action) => {
     const context = g.context;
     g.context = { source: u, classes, name, index, delayed: true };
@@ -3022,6 +3023,46 @@ globalThis.buildShinobiKits = ({
         });
       }, { cost: (g, u, costs) => effect(g, u, 'skyscraperDiscount') ? ['bloodline', 'ninjutsu', 'random'] : costs }),
     ], { initialize: u => { u.stoneGolem = 15; } }),
+    // Uchiha Obito (S) (obito-content.js).
+    'uchiha-obito-(s)': [
+      // Wood Style Absorb: steals 20 health and marks the enemy for 1 turn; if they use a new skill during it,
+      // Obito steals 1 random chakra from them.
+      enemy((g, u, t) => {
+        if (!available(g, u, t)) return;
+        heal(g, u, hit(g, u, t, 20, 'affliction'));
+        mark(g, t, u, 'woodAbsorb', 1);
+        let stolen = false;
+        watchCasts(g, u, t, 1, (game, target) => {
+          if (stolen) return;
+          stolen = true;
+          strikeAs(game, u, 'Wood Style Absorb', 0, 'physical, melee, instant.', () => disrupt(game, target, chakraTypes, u, true));
+        }, (game, target) => marked(game, target, u, 'woodAbsorb'));
+      }),
+      // Kamui Transport: 30 damage (40 piercing if they were already invulnerable), ignoring invulnerability, then
+      // the enemy is invulnerable to every skill (theirs and their allies') until the end of Obito's next turn.
+      enemy((g, u, t) => {
+        const already = Boolean(effect(g, t, 'invulnerable'));
+        hit(g, u, t, already ? 40 : 30, already ? 'piercingIgnoresGuard' : 'ignoresGuard');
+        if (!t.hp) return;
+        apply(g, t, 'invulnerable', 1.5, true, true);
+        apply(g, t, 'friendlyGuard', 1.5, true, true);
+      }),
+      // Wild Wave Blast Dance: only on an invulnerable enemy; 35 affliction damage, ignoring invulnerability.
+      enemy((g, u, t) => hit(g, u, t, 35, 'affliction'), { validTarget: (g, _u, t) => Boolean(effect(g, t, 'invulnerable')) }),
+      // Uchiha Style Barrier: the next 3 new harmful skills used on Obito or the ally each deal 25 affliction
+      // damage to their user. Cannot be used again while active.
+      move('ally', (g, u, t) => {
+        let triggered = 0;
+        trap(g, u, t, Infinity, (game, source, _target, _classes, context) => {
+          if (source.side === t.side || context?.harmful === false) return false; // only enemies' harmful skills
+          strikeAs(game, u, 'Uchiha Style Barrier', 3, 'affliction, instant.', () => hit(game, u, source, 25, 'affliction'));
+          triggered += 1;
+          if (triggered >= 3) barrier.spent = true;
+        }, { repeatCounter: true });
+        const barrier = t.traps.at(-1);
+        u.obitoBarrier = { barrier, target: t };
+      }, { allow: (_g, u) => !(u.obitoBarrier && !u.obitoBarrier.barrier.spent && u.obitoBarrier.target.hp) }),
+    ],
     'shinobi-alliance-darui-(s)': Object.assign([
       enemy((g, u, t) => {
         changedDamage(g, u, 1, 5);
