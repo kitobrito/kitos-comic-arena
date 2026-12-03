@@ -142,3 +142,10 @@ test('Exploding Shadow Clone on an enemy explodes a turn later (instantly during
     pass(second.game);
     assert.equal(engine.options(second.game, second.naruto, 0).length, 0, 'stunned on his turn');
 });
+
+test('reworked Itachi has to be unlocked with his mission (or bought) again', () => {
+    for (const module of ['mission-art.js', 'missions.js']) require(path.join(arena, module));
+    const missions = globalThis.ShinobiMissions;
+    assert.ok(missions.newCharacters.has(id('uchiha-itachi')));
+    assert.ok(missions.missions.some(mission => mission.unlocks.includes(id('uchiha-itachi'))), 'he has a mission');
+});
