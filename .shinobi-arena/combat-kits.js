@@ -411,7 +411,7 @@ globalThis.buildShinobiKits = ({
     if (u.rageStack < 4) return;
     u.rageStack = 0;
     cleanseAffliction(g, u);
-    for (const key of ['stun', 'exposed', 'weakness', 'harmTax', 'skillTax']) delete u.effects[key];
+    for (const key of ['stun', 'exposed', 'weakness', 'harmTax', 'skillTax', 'genjutsuTax']) delete u.effects[key];
     apply(g, u, 'threeTails', 3);
     apply(g, u, 'stunImmune', 3);
   };
@@ -579,7 +579,7 @@ globalThis.buildShinobiKits = ({
   const cleanseHarmful = (g, target) => {
     cleanseAffliction(g, target);
     for (const key of ['stun', 'weakness', 'exposed', 'ignoreHelpful', 'friendlyGuard', 'harmStun', 'supportStun',
-      'stunSkillBlock', 'halfPower', 'harmTax', 'skillTax', 'forcedTarget', 'blind', 'delayCast', 'classWeakness',
+      'stunSkillBlock', 'halfPower', 'harmTax', 'skillTax', 'genjutsuTax', 'forcedTarget', 'blind', 'delayCast', 'classWeakness',
       'classTax', 'supportTax', 'stunShortened', 'granite', 'daruiSoulNullification',
       'rangedExposure', 'poisonFragile']) delete target.effects[key];
     target.traps = target.traps.filter(entry => entry.owner.side === target.side);
@@ -2082,14 +2082,25 @@ globalThis.buildShinobiKits = ({
           });
         });
       }, { cost: (g, u, costs) => effect(g, u, 'itachiMangekyo') ? minusType(costs, 'ninjutsu') : costs }),
-      // Tsukuyomi: for 2 turns the enemy deals half damage and pays 1 extra random chakra; each turn they use a
-      // new skill during it, they take 25 mental damage.
+      // Tsukuyomi: for 2 turns the enemy deals half damage and their skills cost 1 extra genjutsu; each of their
+      // turns during it in which they do not use a new skill, they take 25 mental damage (at the end of that turn).
       enemy((g, u, t) => {
         if (!available(g, u, t)) return;
         apply(g, t, 'halfPower', 2, true, true);
-        apply(g, t, 'skillTax', 2, 1, true);
-        watchCasts(g, u, t, 2, (game, target) => itachiStrike(game, u, 'Tsukuyomi', 2, 'mental, instant, ranged, unique.',
-          () => hit(game, u, target, 25)), (game, target) => effect(game, target, 'halfPower'));
+        apply(g, t, 'genjutsuTax', 2, 1, true);
+        const power = t.effects.halfPower;
+        const start = g.turn;
+        let lastCast = null;
+        watchCasts(g, u, t, 2, (game) => { lastCast = game.turn; }, (game, target) => target.effects.halfPower === power);
+        g.recurring.push({
+          source: u,
+          active: () => t.hp > 0 && g.turn <= start + 4,
+          run: () => {
+            // Their turn just ended: still under this Tsukuyomi (not removed or replaced) and no new skill used.
+            if (t.effects.halfPower !== power || lastCast === g.turn - 1) return;
+            itachiStrike(g, u, 'Tsukuyomi', 2, 'mental, instant, ranged, unique.', () => hit(g, u, t, 25));
+          },
+        });
       }, { cost: (g, u, costs) => effect(g, u, 'itachiMangekyo') ? minusType(costs, 'genjutsu') : costs }),
       // Exploding Shadow Clone (invisible). On Itachi: for 1 turn he ignores the first new enemy skill used on him
       // (every one during Mangekyou), and the first enemy to try takes 20 piercing damage and is stunned.
@@ -2352,7 +2363,7 @@ globalThis.buildShinobiKits = ({
       move('any', (g, u, t) => {
         if (u.side === t.side) {
           cleanseAffliction(g, t);
-          for (const key of ['stun', 'exposed', 'weakness', 'harmTax', 'skillTax', 'blind', 'delayCast']) delete t.effects[key];
+          for (const key of ['stun', 'exposed', 'weakness', 'harmTax', 'skillTax', 'genjutsuTax', 'blind', 'delayCast']) delete t.effects[key];
           t.marks.clear();
           t.traps = t.traps.filter(entry => entry.owner.side === t.side);
           guard(g, t);
