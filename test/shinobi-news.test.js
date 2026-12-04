@@ -25,9 +25,10 @@ test('Shinobi news: every character change names a real character and real skill
   assert.deepEqual(kisame.skills, ['1000 Hungry Sharks', 'Shark Bomb', 'Super Shark Bomb', 'Samehada Heal', 'Samehada Ravage']);
 });
 
-test('Goofy Tobi and Human Path Pain announcements request the appropriate skills and linked portrait', async () => {
+test('Character announcements and skill updates request the appropriate skills and linked portrait', async () => {
   for (const [publisher, id, skillSelection] of [
     ['shinobi-goofy-tobi-news.cjs', '/chars/goofy-tobi-(s)', { allSkills: true, newDrop: true }],
+    ['shinobi-lizard-color-news.cjs', '/chars/goofy-tobi-(s)', { skills: ['Frilled-Neck Lizard'] }],
     ['shinobi-brain-plunder-news.cjs', '/chars/human-path-pein-(s)', { skills: ['Brain Plunder'] }],
   ]) {
     const saved = [];

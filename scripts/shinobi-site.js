@@ -437,16 +437,18 @@
   // ---- News (events).
   // A character change in a news post: their face (linking to their character page) and the
   // skills, read live from the roster so they always match Characters & Skills.
-  function newsCharacter(block) {
+  function newsCharacter(block, hidePortrait) {
     var box = el('div', 'shinobi-news-character');
     roster().then(function (list) {
       var fighter = list.find(function (f) { return f.id === block.id; });
       if (!fighter) return;
       var head = el('div', 'shinobi-news-character-head');
-      var face = link(characterHref(fighter.slug), '', 'shinobi-news-face');
-      face.setAttribute('aria-label', fighter.name + ' character page');
-      face.appendChild(img(fighter.portrait, fighter.name, ''));
-      head.appendChild(face);
+      if (!hidePortrait) {
+        var face = link(characterHref(fighter.slug), '', 'shinobi-news-face');
+        face.setAttribute('aria-label', fighter.name + ' character page');
+        face.appendChild(img(fighter.portrait, fighter.name, ''));
+        head.appendChild(face);
+      }
       var name = el('h3', 'shinobi-news-character-name');
       name.appendChild(link(characterHref(fighter.slug), fighter.name));
       head.appendChild(name);
@@ -461,7 +463,7 @@
     }).catch(function () { /* the summary paragraph above still describes the change */ });
     return box;
   }
-  function newsPost(post) {
+  function newsPost(post, shownPortraits) {
     var article = el('section', 'news-post shinobi-news-post');
     article.appendChild(el('h2', 'shinobi-news-title', post.title));
     article.appendChild(el('p', 'byline', '» ' + formatDate(post.createdAt) + ' BY ' + String(post.author || 'Kito').toUpperCase()));
@@ -469,7 +471,10 @@
     blocks.forEach(function (block, index) {
       var afterDivider = index > 0 && blocks[index - 1].type === 'divider';
       if (block.type === 'divider') article.appendChild(el('hr', 'news-post-gap'));
-      else if (block.type === 'character' && block.id) article.appendChild(newsCharacter(block));
+      else if (block.type === 'character' && block.id) {
+        article.appendChild(newsCharacter(block, shownPortraits?.has(block.id)));
+        shownPortraits?.add(block.id);
+      }
       else if (block.type === 'image' && /^\/(?:assets|shinobi\/art)\//.test(block.src || '')) {
         var picture = img(block.src, block.alt || '', 'shinobi-news-image');
         if (/^\/(?!\/)/.test(block.href || '')) {
@@ -499,7 +504,7 @@
     status(feed, 'Loading news…');
     news().then(function (posts) {
       if (!posts.length) { status(feed, 'No Shinobi Arena news has been published yet.'); return; }
-      feed.replaceChildren.apply(feed, posts.map(newsPost));
+      feed.replaceChildren.apply(feed, posts.map(function (post) { return newsPost(post); }));
     }).catch(function () { status(feed, 'News could not be loaded. Please refresh the page.'); });
   }
 
@@ -614,7 +619,11 @@
       }
       if (feed) {
         var nodes = [];
-        posts.slice(0, 5).forEach(function (post, index) { if (index) nodes.push(el('hr', 'news-post-gap')); nodes.push(newsPost(post)); });
+        var shownPortraits = new Set();
+        posts.slice(0, 5).forEach(function (post, index) {
+          if (index) nodes.push(el('hr', 'news-post-gap'));
+          nodes.push(newsPost(post, shownPortraits));
+        });
         if (!nodes.length) nodes.push(el('p', '', 'No Shinobi Arena news has been published yet.'));
         if (posts.length > 5) { var more = el('p', 'shinobi-more'); more.appendChild(link('/shinobi-events', 'Read all Shinobi news')); nodes.push(more); }
         feed.replaceChildren.apply(feed, nodes);
