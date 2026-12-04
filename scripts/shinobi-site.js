@@ -623,7 +623,9 @@
     var drops = doc.querySelector('#shinobi-new-drops');
     var reworks = doc.querySelector('#shinobi-new-reworks');
     var spotlight = doc.querySelector('#shinobi-spotlight');
-    roster().then(function (list) {
+    Promise.all([roster(), news().catch(function () { return []; })]).then(function (data) {
+      var list = data[0];
+      var posts = data[1];
       var ready = list.filter(function (f) { return f.battleReady; });
       var pick = function (ids) {
         return ids.map(function (id) { return list.find(function (f) { return f.id === id; }); }).filter(Boolean);
@@ -638,8 +640,15 @@
         });
       };
       if (drops) {
-        var newest = pick(['/chars/rehabilitated-obito-(s)', '/chars/uchiha-obito-(s)', '/chars/twin-dragons-might-guy']);
-        if (newest.length < 3) newest = newest.concat(ready.slice(-3 + newest.length));
+        var announced = posts.flatMap(function (post) {
+          return (post.blocks || []).filter(function (block) { return block.type === 'character' && block.newDrop; })
+            .map(function (block) { return block.id; });
+        });
+        var fallback = ['/chars/rehabilitated-obito-(s)', '/chars/uchiha-obito-(s)', '/chars/twin-dragons-might-guy'];
+        var ids = Array.from(new Set(announced.concat(fallback, ready.slice(-3).reverse().map(function (fighter) {
+          return fighter.id;
+        }))));
+        var newest = pick(ids).filter(function (fighter) { return fighter.battleReady; });
         drops.replaceChildren.apply(drops, cards(newest));
       }
       // The latest reworked characters (newest first). Update this list with each rework.
