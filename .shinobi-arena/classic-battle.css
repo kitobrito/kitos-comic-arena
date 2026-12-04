@@ -419,3 +419,14 @@ html.sh-classic-battle .battle-end-panel { background: radial-gradient(ellipse a
 /* Opponents' hats: the whole enemy column is already mirrored, so their hats lean the other way (top-right)
    like the Naruto-Arena layout; a second flip here would put them back on the wrong side. */
 html.sh-classic-battle .enemy-characters .character-card .rank-hat { transform: none !important; }
+
+/* Room for the hats: a hat reaches up over the character above it, so the characters sit a little further
+   apart, the health bar draws above any hat, and the bottom row moves down to make the room. */
+html.sh-classic-battle body .player-characters,
+html.sh-classic-battle body .enemy-characters { gap: 20px !important; }
+html.sh-classic-battle .character-card .health-bar-container { z-index: 12 !important; }
+html.sh-classic-battle:not(.battle-portrait) .bs-s1,
+html.sh-classic-battle:not(.battle-portrait) .bs-s2 { top: 468px; height: 46px; }
+html.sh-classic-battle:not(.battle-portrait) .bs-s3 { top: 520px; height: 32px; }
+html.sh-classic-battle.battle-portrait body .player-characters,
+html.sh-classic-battle.battle-portrait body .enemy-characters { gap: 28px !important; }
