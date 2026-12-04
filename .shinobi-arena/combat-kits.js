@@ -2078,7 +2078,7 @@ globalThis.buildShinobiKits = ({
           game.log.push(`${target.fighter.name}'s Amaterasu flames grew.`);
           game.recurring.push({
             source: u, persistsAfterDefeat: true, active: () => target.hp,
-            run: () => itachiStrike(game, u, 'Amaterasu', 1, 'chakra, instant, ranged, affliction, unique.', () => hit(game, u, target, 10, 'affliction')),
+            run: () => itachiStrike(game, u, 'Amaterasu', 1, 'chakra, instant, ranged, affliction.', () => hit(game, u, target, 10, 'affliction')),
           });
         });
       }, { cost: (g, u, costs) => effect(g, u, 'itachiMangekyo') ? minusType(costs, 'ninjutsu') : costs }),
@@ -2098,7 +2098,7 @@ globalThis.buildShinobiKits = ({
           run: () => {
             // Their turn just ended: still under this Tsukuyomi (not removed or replaced) and no new skill used.
             if (t.effects.halfPower !== power || lastCast === g.turn - 1) return;
-            itachiStrike(g, u, 'Tsukuyomi', 2, 'mental, instant, ranged, unique.', () => hit(g, u, t, 25));
+            itachiStrike(g, u, 'Tsukuyomi', 2, 'mental, instant, ranged.', () => hit(g, u, t, 25));
           },
         });
       }, { cost: (g, u, costs) => effect(g, u, 'itachiMangekyo') ? minusType(costs, 'genjutsu') : costs }),

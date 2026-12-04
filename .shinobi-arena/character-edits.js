@@ -18,6 +18,7 @@ globalThis.ShinobiCharacterEdits = (() => {
   let numbers = new Map();
   let current = [];
   const clone = value => JSON.parse(JSON.stringify(value));
+  const withoutUnique = classes => classes.replace(/,\s*Unique(?=\s*[.,*]|\s*$)/gi, '').replace(/^\s*Unique\s*(,\s*|\.\s*$)/i, '');
   const store = () => globalThis.shinobiRoster;
 
   // The characters exactly as the code wrote them, saved before the first edit is laid on top.
@@ -72,6 +73,8 @@ globalThis.ShinobiCharacterEdits = (() => {
       const skill = fighter.skills[Number(key)];
       if (!skill || !change) continue;
       for (const field of ['name', 'description', 'classes']) if (typeof change[field] === 'string') skill[field] = change[field];
+      // The Unique class was removed from the game (Dec 2026); drop it from edits saved before that.
+      if (typeof skill.classes === 'string') skill.classes = withoutUnique(skill.classes);
       if (change.cooldown !== undefined) skill.cooldown = String(change.cooldown);
       if (typeof change.picture === 'string') setPicture(skill.images, change.picture, 'pageborda');
       if (Array.isArray(change.cost)) {
