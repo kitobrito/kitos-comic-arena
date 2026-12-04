@@ -399,3 +399,34 @@ html.sh-classic-battle .battle-end-copy { position: static !important; width: au
 html.sh-classic-battle.battle-portrait .battle-end-copy { text-align: center; }
 /* The role/health line sits clear of the bottom enemy portrait, which overlaps the panel's top-right corner. */
 html.sh-classic-battle:not(.battle-portrait) #move-panel .ingamecharacterrole { right: 140px !important; color: #ffc27a !important; }
+
+/* The win / lose / surrender pictures are wide scenes: they run across the top of the end screen. */
+html.sh-classic-battle .battle-end-panel:has(.battle-end-scene) { width: 560px !important; padding: 20px 22px 26px !important; text-align: center; }
+html.sh-classic-battle .battle-end-portrait.battle-end-scene {
+  position: static !important; display: block; width: 100% !important; height: auto !important; aspect-ratio: 2 / 1; margin: 0 0 14px; object-fit: cover; filter: none !important;
+}
+html.sh-classic-battle .battle-end-panel:has(.battle-end-scene) .battle-end-copy { text-align: center; }
+html.sh-classic-battle .battle-end-panel:has(.battle-end-scene) .battle-end-title { margin-top: 0; }
+html.sh-classic-battle .battle-end-overlay.surrendered .battle-end-title { color: #d9cbbd; }
+html.sh-classic-battle.battle-portrait .battle-end-panel:has(.battle-end-scene) { width: 440px !important; padding: 18px 18px 22px !important; }
+html.sh-classic-battle .battle-end-portrait.battle-end-scene { left: auto !important; top: auto !important; transform: none !important; }
+html.sh-classic-battle .battle-end-panel:has(.battle-end-scene) .battle-end-copy > * { position: static !important; inset: auto !important; transform: none !important; }
+html.sh-classic-battle .battle-end-panel:has(.battle-end-scene) .battle-end-continue { display: inline-block; margin-top: 4px; }
+html.sh-classic-battle .battle-end-panel:has(.battle-end-scene) .battle-end-message { margin: 0 0 14px !important; }
+html.sh-classic-battle .battle-end-overlay { z-index: 9500 !important; }
+html.sh-classic-battle .battle-end-panel { background: radial-gradient(ellipse at 50% 0%, rgba(190, 80, 10, 0.3), transparent 60%), linear-gradient(180deg, #160f0c, #0a0807) !important; }
+
+/* Opponents' hats: the whole enemy column is already mirrored, so their hats lean the other way (top-right)
+   like the Naruto-Arena layout; a second flip here would put them back on the wrong side. */
+html.sh-classic-battle .enemy-characters .character-card .rank-hat { transform: none !important; }
+
+/* Room for the hats: a hat reaches up over the character above it, so the characters sit a little further
+   apart, the health bar draws above any hat, and the bottom row moves down to make the room. */
+html.sh-classic-battle body .player-characters,
+html.sh-classic-battle body .enemy-characters { gap: 20px !important; }
+html.sh-classic-battle .character-card .health-bar-container { z-index: 12 !important; }
+html.sh-classic-battle:not(.battle-portrait) .bs-s1,
+html.sh-classic-battle:not(.battle-portrait) .bs-s2 { top: 468px; height: 46px; }
+html.sh-classic-battle:not(.battle-portrait) .bs-s3 { top: 520px; height: 32px; }
+html.sh-classic-battle.battle-portrait body .player-characters,
+html.sh-classic-battle.battle-portrait body .enemy-characters { gap: 28px !important; }

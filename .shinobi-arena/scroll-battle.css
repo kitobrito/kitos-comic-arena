@@ -209,3 +209,8 @@ html.battle-scroll body.bs-shinobi .player-characters .skillimage,
 html.battle-scroll body.bs-shinobi .player-characters .skill-cooldown-badge { width: 79px !important; height: 79px !important; top: 2px !important; margin-left: -4px !important; }
 html.battle-scroll body.bs-shinobi .player-characters .skill-cooldown-badge { line-height: 79px !important; }
 html.battle-scroll body.bs-shinobi .bs-opp-team .opponent-preview { width: 79px; height: 79px; }
+
+/* ---- The win / lose / surrender pictures are wide scenes: they run across the top of the end screen. */
+html.battle-scroll body.bs-shinobi .battle-end-panel:has(.battle-end-scene) { width: 560px; padding: 20px 22px 22px; text-align: center; }
+html.battle-scroll body.bs-shinobi .battle-end-portrait.battle-end-scene { position: static; display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; margin: 0 0 12px; object-fit: cover; filter: none; }
+html.battle-scroll body.bs-shinobi .battle-end-panel:has(.battle-end-scene) .battle-end-title { margin-top: 0; }

@@ -87,9 +87,14 @@ test('Shinobi queues, cancels, reconnects and pairs both players in quick, ranke
             await first.locator('#leave-match').click();
             await expect(first.locator('#surrender-confirm')).toBeVisible();
             await first.locator('#surrender-confirm-ok').click();
+            // The surrender screen, with its picture, until Continue.
+            await expect(first.locator('#battle-end-title')).toHaveText('SURRENDERED');
+            await expect(first.locator('.battle-end-portrait')).toHaveAttribute('src', /game-end\/surrender\.jpg$/);
+            await first.locator('#battle-end-continue').click();
             await expect(first.getByRole('button', { name: 'Quick Game' })).toBeEnabled();
             await expect(second.locator('#turn')).toHaveText('Player 2 wins');
             await expect(second.locator('#battle-end-title')).toHaveText('WINNER');
+            await expect(second.locator('.battle-end-portrait')).toHaveAttribute('src', /game-end\/victory\.jpg$/);
             await second.locator('#battle-end-continue').click();
             await expect(second.getByRole('button', { name: 'Quick Game' })).toBeEnabled();
         };

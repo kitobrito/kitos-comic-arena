@@ -304,6 +304,23 @@
   let orderPick = null;
   let endTimer;
   let shownEnd = null;
+  // The pictures on the end screen: winning, losing, and surrendering.
+  const endArt = { won: 'art/game-end/victory.jpg', lost: 'art/game-end/loss.jpg', surrendered: 'art/game-end/surrender.jpg' };
+  let surrendered = false;
+  function showEndScreen({ art, alt, title, lines, won }) {
+    const picture = endOverlay.querySelector('.battle-end-portrait');
+    picture.src = art;
+    picture.alt = alt;
+    picture.classList.add('battle-end-scene');
+    endOverlay.querySelector('.battle-end-title').textContent = title;
+    const message = endOverlay.querySelector('.battle-end-message');
+    message.replaceChildren();
+    lines.forEach((line, index) => message.append(...(index ? [element('br'), line] : [line])));
+    endOverlay.classList.toggle('won', won);
+    endOverlay.classList.toggle('surrendered', art === endArt.surrendered);
+    endOverlay.hidden = false;
+    endContinue.focus({ preventScroll: true });
+  }
 
   function viewSide() {
     return online?.side ?? engine.active(game);
@@ -860,6 +877,11 @@
 
   function renderEnd() {
     clearTimeout(endTimer);
+    // You surrendered: that screen stays until you press Continue.
+    if (surrendered) {
+      endOverlay.hidden = false;
+      return;
+    }
     if (game.winner === null) {
       endOverlay.hidden = true;
       shownEnd = null;
@@ -876,18 +898,39 @@
     endTimer = setTimeout(() => {
       const portraitUnit = (draw ? game.teams[mine] : game.teams[won ? mine : 1 - mine]).find(unit => unit.hp) ?? game.teams[mine][0];
       const face = portrait(portraitUnit.fighter, portraitKindFor(portraitUnit));
-      endOverlay.querySelector('.battle-end-portrait').src = face?.src ?? defaultAvatar;
-      endOverlay.querySelector('.battle-end-title').textContent = draw ? 'DRAW' : !online ? `PLAYER ${game.winner + 1} WINS` : won ? 'WINNER' : 'LOSER';
-      const message = endOverlay.querySelector('.battle-end-message');
-      message.replaceChildren();
-      if (!online) message.append(`${playerName(game.winner === 'draw' ? 0 : game.winner).toUpperCase()} HAS WON A ${mode}.`);
-      else if (draw) message.append(`IT'S A DRAW!`, element('br'), `NOBODY WON THIS ${mode} AGAINST ${opponent.toUpperCase()}.`);
-      else if (won) message.append('CONGRATULATIONS!', element('br'), `YOU HAVE WON A ${mode} AGAINST ${opponent.toUpperCase()}.`);
-      else message.append('TOO BAD!', element('br'), `YOU HAVE LOST A ${mode} AGAINST ${opponent.toUpperCase()}.`);
-      endOverlay.classList.toggle('won', won);
-      endOverlay.hidden = false;
-      endContinue.focus({ preventScroll: true });
+      // A local battle has a winner on both sides of the screen, so it shows the winner's picture.
+      const art = draw ? (face?.src ?? defaultAvatar) : !online || won ? endArt.won : endArt.lost;
+      const title = draw ? 'DRAW' : !online ? `PLAYER ${game.winner + 1} WINS` : won ? 'WINNER' : 'LOSER';
+      let lines;
+      if (!online) lines = [`${playerName(game.winner === 'draw' ? 0 : game.winner).toUpperCase()} HAS WON A ${mode}.`];
+      else if (draw) lines = [`IT'S A DRAW!`, `NOBODY WON THIS ${mode} AGAINST ${opponent.toUpperCase()}.`];
+      else if (won) lines = ['CONGRATULATIONS!', `YOU HAVE WON A ${mode} AGAINST ${opponent.toUpperCase()}.`];
+      else lines = ['TOO BAD!', `YOU HAVE LOST A ${mode} AGAINST ${opponent.toUpperCase()}.`];
+      showEndScreen({ art, alt: title, title, lines, won: won || (!online && !draw) });
+      if (draw) endOverlay.querySelector('.battle-end-portrait').classList.remove('battle-end-scene');
     }, 1400);
+  }
+
+  // Surrendering ends the match for you straight away (the opponent wins) and shows the surrender screen;
+  // Continue then returns you to the character select.
+  async function surrenderMatch() {
+    if (online) {
+      try { sessionStorage.removeItem(draftKey()); } catch { /* Browser storage can be disabled. */ }
+      try { await ShinobiMatchmaking.leave(); } catch (error) {
+        onlineError = error.message;
+        render();
+        return;
+      }
+    }
+    clearTimeout(endTimer);
+    surrendered = true;
+    const opponent = playerName(1 - viewSide());
+    const mode = online ? `${online.mode === 'ranked' ? 'LADDER' : online.mode.toUpperCase()} BATTLE` : 'LOCAL BATTLE';
+    showEndScreen({
+      art: endArt.surrendered, alt: 'Surrendered', title: 'SURRENDERED', won: false,
+      lines: ['YOU GAVE UP!', `YOU HAVE SURRENDERED A ${mode}${online ? ` AGAINST ${opponent.toUpperCase()}` : ''}.`],
+    });
+    leaveButton.textContent = 'RETURN';
   }
 
   function render() {
@@ -907,9 +950,9 @@
       ? game.winner === 'draw' ? 'Draw' : `Player ${game.winner + 1} wins`
       : `Player ${active + 1} · Turn ${Math.floor(game.turn / 2) + 1}`;
     readyButton.textContent = done ? 'MATCH OVER' : ownsTurn() ? 'PRESS WHEN READY' : "OPPONENT'S TURN...";
-    readyButton.disabled = done || sending || !ownsTurn();
+    readyButton.disabled = done || surrendered || sending || !ownsTurn();
     updateTurnClock();
-    leaveButton.textContent = done ? 'RETURN' : 'SURRENDER';
+    leaveButton.textContent = done || surrendered ? 'RETURN' : 'SURRENDER';
     const mine = viewSide();
     const planned = ownsTurn() && !done ? protocol.plan(game, queued, exchanges) : null;
     renderChakraSquares(planned?.pool ?? game.chakra[mine]);
@@ -954,6 +997,7 @@
     if (scroll.open) scroll.close();
     shownBattle = null;
     shownEnd = null;
+    surrendered = false;
     endOverlay.hidden = true;
     seenChakraLosses = game.teams.map(() => game.chakraLosses.length);
     lastEnergyTurn = online && game.turn > 0 ? game.turn : null;
@@ -1083,7 +1127,7 @@
   });
 
   async function leaveMatch() {
-    if (online) {
+    if (online && !surrendered) {
       try { sessionStorage.removeItem(draftKey()); } catch { /* Browser storage can be disabled. */ }
       try { await ShinobiMatchmaking.leave(); } catch (error) {
         onlineError = error.message;
@@ -1098,6 +1142,7 @@
       return;
     }
     online = null;
+    surrendered = false;
     clearInterval(clockTimer);
     clearTimeout(endTimer);
     onlineError = '';
@@ -1111,7 +1156,7 @@
   }
   leaveButton.addEventListener('click', () => {
     if (!game) return;
-    if (game.winner !== null) {
+    if (game.winner !== null || surrendered) {
       void leaveMatch();
       return;
     }
@@ -1121,7 +1166,7 @@
   });
   document.querySelector('#surrender-confirm-ok').addEventListener('click', () => {
     surrender.close();
-    void leaveMatch();
+    void surrenderMatch();
   });
   document.querySelector('#surrender-confirm-cancel').addEventListener('click', () => surrender.close());
   endContinue.addEventListener('click', () => void leaveMatch());

@@ -128,9 +128,17 @@ test('the Classic layout is the default for the Shinobi character select and bat
         // Leave no match behind for other tests.
         await mobile.locator('#leave-match').click();
         await mobile.locator('#surrender-confirm-ok').click();
+        await expect(mobile.locator('#battle-end-title')).toHaveText('SURRENDERED');
+        await expect(mobile.locator('.battle-end-portrait')).toHaveAttribute('src', /game-end\/surrender\.jpg$/);
+        const gaveUp = await mobile.locator('.battle-end-panel').boundingBox();
+        assert.ok(gaveUp.x >= 0 && gaveUp.x + gaveUp.width <= 390 && gaveUp.y >= 0 && gaveUp.y + gaveUp.height <= 844, JSON.stringify(gaveUp));
+        await mobile.screenshot({ path: 'test-results/shinobi-classic-surrender.png' });
+        await mobile.locator('#battle-end-continue').click();
         await expect(mobile).toHaveURL(/shinobi\/index\.html/);
         // The winner sees the classic end screen, inside the window.
         await expect(desktop.locator('#battle-end')).toBeVisible({ timeout: 20_000 });
+        await expect(desktop.locator('.battle-end-portrait')).toHaveAttribute('src', /game-end\/victory\.jpg$/);
+        await desktop.waitForFunction(() => document.querySelector('.battle-end-portrait').naturalWidth > 0);
         const end = await desktop.locator('.battle-end-panel').boundingBox();
         assert.ok(end.x >= 0 && end.y >= 0 && end.x + end.width <= 1280 && end.y + end.height <= 800, JSON.stringify(end));
         await desktop.screenshot({ path: process.env.SHINOBI_CLASSIC_END_SCREENSHOT || 'test-results/shinobi-classic-end.png' });
