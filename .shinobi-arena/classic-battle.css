@@ -392,6 +392,8 @@ html.sh-classic-battle body .player-characters .skillimage {
   position: relative !important; top: 0 !important; left: 0 !important; flex: none; width: 48px !important; height: 48px !important; margin: 0 !important;
   border-radius: 6px; box-sizing: border-box;
 }
+/* Keep the bottom row above the detail panel on the landscape board. */
+html.sh-classic-battle:not(.battle-portrait) .player-characters .character-card:last-child .skillholder { top: -24px; }
 html.sh-classic-battle.battle-portrait body .player-characters .skillscrollingame { min-width: 226px; height: 54px !important; gap: 4px; padding: 5px 6px 5px 50px !important; }
 html.sh-classic-battle.battle-portrait body .player-characters .skillqueue { top: 5px !important; left: 5px !important; width: 40px !important; height: 40px !important; }
 html.sh-classic-battle.battle-portrait body .player-characters .skillimage { width: 40px !important; height: 40px !important; }
