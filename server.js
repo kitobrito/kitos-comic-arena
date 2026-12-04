@@ -9364,13 +9364,13 @@ const normalizeNewsChanges = (value) =>
 const NEWS_LINK_HREF_RE = /^\/(?!\/)[A-Za-z0-9\-._~/?=&#%]*$/;
 // Pictures in news posts may only be the site's own images.
 const NEWS_CHARACTER_ID_RE = /^\/chars\/[A-Za-z0-9\-_.()&!']{1,80}$/;
-const NEWS_IMAGE_SRC_RE = /^\/assets\/[A-Za-z0-9\-._~/%]+\.(?:png|jpe?g|webp|gif)$/i;
+const NEWS_IMAGE_SRC_RE = /^\/(?:assets|shinobi\/art)\/[A-Za-z0-9\-._~/%]+\.(?:png|jpe?g|webp|gif)$/i;
 const normalizeNewsBlocks = (value) =>
     (Array.isArray(value) ? value : [])
         .map((entry) => {
             const type = typeof entry?.type === 'string' ? entry.type.trim().toLowerCase() : 'paragraph';
             const block = { type, text: typeof entry?.text === 'string' ? entry.text.trim() : '' };
-            if (type === 'link') {
+            if (type === 'link' || type === 'image') {
                 const href = typeof entry?.href === 'string' ? entry.href.trim() : '';
                 block.href = NEWS_LINK_HREF_RE.test(href) ? href : '';
             }

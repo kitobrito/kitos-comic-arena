@@ -470,8 +470,13 @@
       var afterDivider = index > 0 && blocks[index - 1].type === 'divider';
       if (block.type === 'divider') article.appendChild(el('hr', 'news-post-gap'));
       else if (block.type === 'character' && block.id) article.appendChild(newsCharacter(block));
-      else if (block.type === 'image' && /^\/assets\//.test(block.src || '')) {
-        var figure = img(block.src, block.alt || '', 'shinobi-news-image'); article.appendChild(figure);
+      else if (block.type === 'image' && /^\/(?:assets|shinobi\/art)\//.test(block.src || '')) {
+        var picture = img(block.src, block.alt || '', 'shinobi-news-image');
+        if (/^\/(?!\/)/.test(block.href || '')) {
+          var pictureLink = link(block.href, '', 'shinobi-news-image-link');
+          pictureLink.appendChild(picture);
+          article.appendChild(pictureLink);
+        } else article.appendChild(picture);
       } else if (block.type === 'paragraph' && afterDivider && block.text && block.text.length <= 40) {
         // A short line right after a divider is the section title (e.g. "December 1 update").
         article.appendChild(el('h3', 'shinobi-news-section', block.text));
