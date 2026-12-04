@@ -9,6 +9,8 @@ const path = require('node:path');
 const { createHash } = require('node:crypto');
 
 const EDITS = 'shinobi_character_edits';
+// Texts the code has had since the editor arrived (Dec 2026), per character and field (see load()).
+const retired = require('./shinobi-editor-retired.json');
 const ART = 'shinobi_character_edit_art';
 const chakraTypes = ['taijutsu', 'bloodline', 'ninjutsu', 'genjutsu', 'random'];
 const pictureTypes = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
@@ -61,7 +63,7 @@ function cleanEdit(fighter, base, body, kinds) {
     if (!Object.keys(edit.skills).length) delete edit.skills;
     return edit;
 }
-const isEmpty = edit => Object.keys(edit).every(key => key === 'id');
+const isEmpty = edit => Object.keys(edit).every(key => key === 'id' || key === 'from');
 
 module.exports = function mountShinobiEditor(router, { directory, engine, requireSession, getCollection, onChange = () => {} }) {
     const tools = globalThis.ShinobiCharacterEdits;
@@ -81,7 +83,29 @@ module.exports = function mountShinobiEditor(router, { directory, engine, requir
         const edits = collection(EDITS);
         if (!edits) return false;
         const list = await edits.find({}, { projection: { _id: 0, updatedAt: 0, updatedBy: 0 } }).toArray();
-        laidOn(list);
+        // Edits saved before edits remembered the code's text: record what the code says now, so from here on a
+        // later code change to one of those fields wins.
+        // A field that only repeats text the code itself used to have is not a real edit (it was saved from a form
+        // showing the code's text at the time), so it is dropped and the code's current text shows instead.
+        for (const [index, edit] of list.entries()) {
+            if (edit.from || !tools.original(edit.id)) continue;
+            const old = retired[edit.id] ?? {};
+            const was = (key, value) => typeof value === 'string' && (old[key] ?? []).includes(value);
+            for (const field of ['name', 'bio']) if (was(field, edit[field])) delete edit[field];
+            for (const [key, change] of Object.entries(edit.skills ?? {})) {
+                for (const field of ['name', 'description', 'classes']) if (was(`${key}.${field}`, change[field])) delete change[field];
+                if (!Object.keys(change).length) delete edit.skills[key];
+            }
+            if (edit.skills && !Object.keys(edit.skills).length) delete edit.skills;
+            list[index] = tools.stamp(edit);
+            if (isEmpty(list[index])) await edits.deleteOne({ id: edit.id }).catch(() => {});
+            else {
+                const saved = await edits.findOne({ id: edit.id }).catch(() => null);
+                await edits.replaceOne({ id: edit.id },
+                    { ...list[index], updatedBy: saved?.updatedBy, updatedAt: saved?.updatedAt }).catch(() => {});
+            }
+        }
+        laidOn(list.filter(edit => !isEmpty(edit)));
         loaded = true;
         return true;
     }
@@ -177,7 +201,8 @@ module.exports = function mountShinobiEditor(router, { directory, engine, requir
         if (!loaded) await load();
         const fighter = byId().get('/chars/' + req.params.slug);
         if (!fighter) return res.status(404).json({ error: 'Character not found.' });
-        const edit = cleanEdit(fighter, tools.original(fighter.id), req.body ?? {}, tools.kinds);
+        // Remember what the code said for each changed field, so a later code change to that field wins.
+        const edit = tools.stamp(cleanEdit(fighter, tools.original(fighter.id), req.body ?? {}, tools.kinds));
         if (isEmpty(edit)) await edits.deleteOne({ id: fighter.id });
         else {
             await edits.replaceOne({ id: fighter.id },
