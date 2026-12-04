@@ -25,20 +25,21 @@ test('Shinobi news: every character change names a real character and real skill
   assert.deepEqual(kisame.skills, ['1000 Hungry Sharks', 'Shark Bomb', 'Super Shark Bomb', 'Samehada Heal', 'Samehada Ravage']);
 });
 
-test('Goofy Tobi and Human Path Pain announcements request the complete kit and linked portrait', async () => {
-  for (const [publisher, id] of [
-    ['shinobi-goofy-tobi-news.cjs', '/chars/goofy-tobi-(s)'],
-    ['shinobi-brain-plunder-news.cjs', '/chars/human-path-pein-(s)'],
+test('Goofy Tobi and Human Path Pain announcements request the appropriate skills and linked portrait', async () => {
+  for (const [publisher, id, skillSelection] of [
+    ['shinobi-goofy-tobi-news.cjs', '/chars/goofy-tobi-(s)', { allSkills: true }],
+    ['shinobi-brain-plunder-news.cjs', '/chars/human-path-pein-(s)', { skills: ['Brain Plunder'] }],
   ]) {
     const saved = [];
     const news = { updateOne: async (_query, update) => saved.push(update.$set) };
     const appState = { findOne: async () => null, updateOne: async () => {} };
     await require('../' + publisher)(news, appState, function ObjectId(value) { this.id = value; });
     assert.deepEqual(saved[0].blocks.find(block => block.type === 'character'),
-      { type: 'character', id, allSkills: true });
+      { type: 'character', id, ...skillSelection });
     const fighter = globalThis.shinobiRoster.roster.find(entry => entry.id === id);
     assert.ok(fighter?.images.some(image => image.kind === 'pageborda'));
     assert.ok(fighter.skills.length > 4);
+    for (const name of skillSelection.skills ?? []) assert.ok(fighter.skills.some(skill => skill.name === name));
   }
 });
 
