@@ -14670,6 +14670,7 @@ async function initDb() {
         await require('./shinobi-classic-select-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-brain-plunder-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-goofy-tobi-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-lizard-color-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
     }
     await hydrateCharactersDataFromStoredOverrides();
     const startupMigrationState = await appStateCollection.findOne(

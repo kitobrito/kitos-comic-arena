@@ -337,7 +337,7 @@ html.sh-classic-battle #turn-confirmation .chakra-buttons button:not(:disabled):
 html.sh-classic-battle #turn-confirmation .skillpreview { border: 1.5px solid rgba(255, 150, 50, 0.8); border-radius: 6px; background: #1a1412; }
 html.sh-classic-battle #turn-confirmation .end-turn-status,
 html.sh-classic-battle #exchange-dialog [role="status"] { color: #ffc27a; }
-html.sh-classic-battle #exchange-dialog select { border: 1.5px solid rgba(255, 150, 50, 0.8); border-radius: 6px; background: #1a1412; color: #fff; }
+html.sh-classic-battle :is(#exchange-dialog, #turn-confirmation) select { border: 1.5px solid rgba(255, 150, 50, 0.8); border-radius: 6px; background: #1a1412; color: #fff; }
 html.sh-classic-battle :is(#turn-confirmation, #exchange-dialog, #surrender-confirm) :is(.ok-buttonendturn, .cancel-buttonendturn, .ok-buttonexchange, .cancel-buttonexchange) {
   border: 1.5px solid rgba(255, 150, 50, 0.85); border-radius: 10px; background: linear-gradient(180deg, #ff9a2e, #c4570b); color: #fff;
   font: 400 22px/1.1 'Arena Brush', 'Caveat Brush', cursive; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6);

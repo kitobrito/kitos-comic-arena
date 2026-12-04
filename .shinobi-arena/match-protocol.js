@@ -46,20 +46,29 @@ globalThis.ShinobiMatchProtocol = (() => {
         else if (!engine.chakraTypes.includes(type)) return null;
         else reservedSpecific[type] = (reservedSpecific[type] ?? 0) + 1;
       }
+      const choosePayment = requiredRandom > 0 && Boolean(engine.skillFor(game, unit, action.skill).usesRandomPayment);
+      const { chakraColor } = action;
+      if (chakraColor !== undefined) {
+        if (!choosePayment || !engine.chakraTypes.includes(chakraColor)) return null;
+        reservedSpecific[chakraColor] = (reservedSpecific[chakraColor] ?? 0) + 1;
+        requiredRandom--;
+      }
       randomCost += requiredRandom;
       try {
         battleChakra.reserveSkillChakra(pool, engine.chakraTypes, reservedSpecific, randomCost);
       } catch {
         return null;
       }
-      reservations.set(action.slot, { reservedSpecific, requiredRandom });
+      reservations.set(action.slot, { reservedSpecific, requiredRandom, choosePayment, chakraColor });
     }
     return { pool, randomCost, reservations };
   }
 
   function plan(game, actions, exchanges) {
     const reserved = reserveTurn(game, actions, exchanges);
-    return reserved && { pool: reserved.pool, randomCost: reserved.randomCost };
+    if (!reserved) return null;
+    const paymentSlots = [...reserved.reservations].filter(([, reservation]) => reservation.choosePayment).map(([slot]) => slot);
+    return { pool: reserved.pool, randomCost: reserved.randomCost, paymentSlots };
   }
 
   function apply(game, action) {
@@ -92,6 +101,7 @@ globalThis.ShinobiMatchProtocol = (() => {
             battleChakra.refundReservedChakra(assigned, { requiredRandom: reservation.requiredRandom }, unallocatedRandom);
           }
           const randomPayment = Object.entries(assigned).flatMap(([type, count]) => Array(count).fill(type));
+          if (reservation.chakraColor) randomPayment.unshift(reservation.chakraColor);
           if (!engine.cast(game, unit, move.skill, target, { prepaid: true, randomPayment })) {
             battleChakra.refundReservedChakra(game.chakra[side], reservation, needsPayment ? assigned : unallocatedRandom);
             game.log.push(`${unit.fighter.name}'s queued skill could no longer be used.`);

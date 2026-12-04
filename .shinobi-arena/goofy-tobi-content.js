@@ -26,7 +26,7 @@
         0, 'severed-arm-toss.png', 'Physical, Ranged, Instant.', 'random', 'random'),
       skill('Body Slip', 'For 1 turn, the first new harmful enemy skill that targets Tobi is reflected onto the chosen enemy. This skill is invisible.',
         1, 'body-slip.png', 'Chakra, Ranged, Instant.', 'bloodline'),
-      { ...skill('Frilled-Neck Lizard', 'One enemy loses 1 chakra of the color spent on this skill. Their harmful skills cost 1 extra chakra of that color for 1 turn. If they have a stack of Explosive Land Mines, Tobi steals that chakra instead.',
+      { ...skill('Frilled-Neck Lizard', 'Choose the chakra color for this skill when you confirm your turn. One enemy loses 1 chakra of that color. Their harmful skills cost 1 extra chakra of that color for 1 turn. If they have a stack of Explosive Land Mines, Tobi steals that chakra instead.',
         2, 'frilled-neck-lizard.png', 'Mental, Ranged, Instant.', 'random'), usesRandomPayment: true },
       skill('Underground Hiding', 'Tobi ignores enemy Physical and Chakra damage for 1 turn. Every enemy gains a stack of Explosive Land Mines. This skill becomes Wack-a-Mole on Tobi’s next turn.',
         3, 'underground-hiding.png', 'Chakra, Instant.', 'genjutsu'),
