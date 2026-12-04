@@ -9385,6 +9385,7 @@ const normalizeNewsBlocks = (value) =>
                 const id = typeof entry?.id === 'string' ? entry.id.trim() : '';
                 block.id = NEWS_CHARACTER_ID_RE.test(id) && !id.includes('..') ? id : '';
                 if (entry?.allSkills === true) block.allSkills = true;
+                if (entry?.newDrop === true) block.newDrop = true;
                 block.skills = (Array.isArray(entry?.skills) ? entry.skills : [])
                     .filter((name) => typeof name === 'string' && name.trim())
                     .map((name) => name.trim().slice(0, 80))
