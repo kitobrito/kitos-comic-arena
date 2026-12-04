@@ -130,3 +130,17 @@ test('Kamui Save ignores the first enemy skill on the target, costs Obito 5, and
     pass(game); pass(game);
     assert.deepEqual(engine.skillCosts(game, obito, 3), ['random'], 'back to normal after a turn without it');
 });
+
+test('Left-Eye Kamui moves a Space-Time Rift already on the enemy 1 turn forward', () => {
+    const { game, obito, temari } = temariAttacked();
+    engine.cast(game, obito, 0, temari);
+    pass(game); pass(game); // Temari leaves the Rift unused; Obito's turn again
+    const before = engine.skillCosts(game, temari, 0).length;
+    engine.cast(game, obito, 0, temari);
+    assert.equal(engine.skillCosts(game, temari, 0).length, before + 1, 'one more random chakra right away');
+    assert.equal(temari.rifts.get(0).permanent, false, 'still escapable');
+    pass(game); // Temari's turn: she can still escape now
+    assert.ok(engine.options(game, temari, 0).length > 0);
+    pass(game); // left unused a second time: without the boost it would still be escapable
+    assert.equal(temari.rifts.get(0).permanent, true, 'lost for good a turn early');
+});
