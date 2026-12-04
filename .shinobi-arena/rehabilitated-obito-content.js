@@ -21,7 +21,7 @@
     unlock: 'Mission: ' + mission,
     images: [picture('portrait.png', 'pageborda')],
     skills: [
-      skill('Left-Eye Kamui', 'Deals 20 piercing damage to one enemy, ignoring invulnerability. The last skill they used is replaced by Space-Time Rift.',
+      skill('Left-Eye Kamui', 'Deals 20 piercing damage to one enemy, ignoring invulnerability. If that enemy already has a skill in a Space-Time Rift, that Rift moves forward 1 turn. Then the last skill they used is replaced by Space-Time Rift.',
         0, 'left-eye-kamui.png', 'Chakra, Instant, Ranged, Unique.', 'bloodline'),
       skill('Right-Eye Kamui', 'For 1 turn, the first new harmful skill an enemy uses on Obito or one ally is countered, and that skill is replaced by Space-Time Rift. This skill is invisible.',
         2, 'right-eye-kamui.png', 'Chakra, Instant, Unique.', 'genjutsu'),

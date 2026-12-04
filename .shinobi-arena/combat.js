@@ -505,7 +505,7 @@ globalThis.ShinobiCombat = (() => {
 
   const extra = globalThis.buildShinobiKits({
     apply, chakraTypes, chakraIcons, damageFlags, defeat, disrupt, effect, effectAction, gainChakra, guard, harm,
-    heal, later, living, mark, marked, rift, stun, tick,
+    heal, later, living, mark, marked, rift, accelerateRifts, stun, tick,
     copyMoves: (g, u) => u.fighter.skills.slice(0, 4).flatMap((_skill, index) => {
       const move = moveFor(g, u, index);
       return move?.target === 'enemy' && !move.allow ? [{ ...move, copiedSkill: skillFor(g, u, index) }] : [];
@@ -544,16 +544,23 @@ globalThis.ShinobiCombat = (() => {
     unit.rifts.set(index, { owner, skill, from: game.turn, unused: 0, extra: 0, permanent: false });
     game.log.push(`${nameOf(unit)}'s ${unit.fighter.skills[index]?.name ?? 'skill'} was sent into a Space-Time Rift.`);
   }
+  function stepRift(game, unit, index, entry) {
+    entry.unused += 1;
+    entry.extra += 1;
+    if (entry.unused >= 3) {
+      entry.permanent = true;
+      game.log.push(`${nameOf(unit)}'s ${unit.fighter.skills[index]?.name ?? 'skill'} is lost to the Space-Time Rift for good.`);
+    }
+  }
   function resolveRifts(game, unit) {
     for (const [index, entry] of unit.rifts ?? []) {
       if (entry.permanent || entry.from >= game.turn) continue;
-      entry.unused += 1;
-      entry.extra += 1;
-      if (entry.unused >= 3) {
-        entry.permanent = true;
-        game.log.push(`${nameOf(unit)}'s ${unit.fighter.skills[index]?.name ?? 'skill'} is lost to the Space-Time Rift for good.`);
-      }
+      stepRift(game, unit, index, entry);
     }
+  }
+  // Moves every unfinished Space-Time Rift on a fighter forward by one unused turn (Left-Eye Kamui).
+  function accelerateRifts(game, unit) {
+    for (const [index, entry] of unit.rifts ?? []) if (!entry.permanent) stepRift(game, unit, index, entry);
   }
 
   function skillFor(game, unit, index, move = moveFor(game, unit, index)) {
