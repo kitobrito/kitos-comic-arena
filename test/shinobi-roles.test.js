@@ -35,3 +35,9 @@ test('every Shinobi character gets a listed role and no role swallows the roster
     assert.ok(Object.keys(counts).length >= 15, JSON.stringify(counts));
     assert.ok(Math.max(...Object.values(counts)) <= roster.length * 0.2, JSON.stringify(counts));
 });
+
+test('no Shinobi skill has the Unique class anymore', () => {
+    for (const fighter of roster) for (const skill of fighter.skills) {
+        assert.doesNotMatch(skill.classes || '', /unique/i, `${fighter.name}: ${skill.name}`);
+    }
+});

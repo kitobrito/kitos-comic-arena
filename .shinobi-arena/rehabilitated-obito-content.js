@@ -22,17 +22,17 @@
     images: [picture('portrait.png', 'pageborda')],
     skills: [
       skill('Left-Eye Kamui', 'Deals 20 piercing damage to one enemy, ignoring invulnerability. If that enemy already has a skill in a Space-Time Rift, that Rift moves forward 1 turn. Then the last skill they used is replaced by Space-Time Rift.',
-        0, 'left-eye-kamui.png', 'Chakra, Instant, Ranged, Unique.', 'bloodline'),
+        0, 'left-eye-kamui.png', 'Chakra, Instant, Ranged.', 'bloodline'),
       skill('Right-Eye Kamui', 'For 1 turn, the first new harmful skill an enemy uses on Obito or one ally is countered, and that skill is replaced by Space-Time Rift. This skill is invisible.',
-        2, 'right-eye-kamui.png', 'Chakra, Instant, Unique.', 'genjutsu'),
+        2, 'right-eye-kamui.png', 'Chakra, Instant.', 'genjutsu'),
       skill('Abandoned and Forgotten', 'Can only be used on a character who has lost a skill to Space-Time Rift for good. For 3 turns, that character is treated as if they were dead. Ignores invulnerability, and cannot be countered or reflected.',
-        6, 'abandoned-and-forgotten.png', 'Chakra, Instant, Ranged, Unique.', 'bloodline', 'genjutsu'),
+        6, 'abandoned-and-forgotten.png', 'Chakra, Instant, Ranged.', 'bloodline', 'genjutsu'),
       skill('Kamui Save', 'For 1 turn, Obito or one ally ignores the first new enemy skill used on them. Obito takes 5 affliction damage. Each use in a row costs 1 more random chakra (stacks).',
-        0, 'kamui-save.png', 'Chakra, Instant, Unique, Affliction.', 'random'),
+        0, 'kamui-save.png', 'Chakra, Instant, Affliction.', 'random'),
       skill('Passive: Mangekyo Overexertion', 'Obito takes 5 affliction damage each time he uses Left-Eye Kamui. After Left-Eye Kamui has been used once, it costs 1 more random chakra, deals 10 more damage, and Obito takes 5 more affliction damage when he uses it (does not stack).',
-        null, 'mangekyo-overexertion.png', 'Mental, Instant, Unique, Affliction.'),
+        null, 'mangekyo-overexertion.png', 'Mental, Instant, Affliction.'),
       skill('Space-Time Rift', 'Replaces one of an enemy’s skills. Using it removes the Rift and gives the skill back. Each turn it is left unused, it costs 1 more random chakra; after 3 unused turns, the skill is lost for good and the Rift can no longer be used.',
-        null, 'space-time-rift.png', 'Chakra, Instant, Unique.'),
+        null, 'space-time-rift.png', 'Chakra, Instant.'),
     ],
   });
   globalThis.shinobiMissions.push({
