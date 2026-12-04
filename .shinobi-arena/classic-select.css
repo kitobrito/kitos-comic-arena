@@ -267,3 +267,9 @@ html.sh-classic-select.cs-portrait #selection #match-options .ladder-button { to
 html.sh-classic-select.cs-portrait #selection #match-options .quick-button { top: 76px; }
 html.sh-classic-select.cs-portrait #selection #match-options .private-button { top: 112px; }
 html.sh-classic-select.cs-portrait #selection .cs-tools { left: 244px; top: 954px; width: 226px; height: 146px; padding: 12px; gap: 8px; }
+
+/* ---- the skills scroll (tap a character): over the SELECT YOUR CHARACTER panel, not up on the header */
+html.sh-classic-select #selection #skill-scroll.selection-skill-scroll[open] {
+  position: absolute; inset: auto; left: 16px; top: 80px; width: 500px; max-width: none; max-height: 380px; margin: 0; z-index: 30; box-sizing: border-box;
+}
+html.sh-classic-select.cs-portrait #selection #skill-scroll.selection-skill-scroll[open] { left: 10px; top: 116px; width: 460px; max-height: 250px; }
