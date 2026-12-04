@@ -515,3 +515,26 @@ test('Shinobi Alliance A: Lightning Straight deals normal damage and Shocking Ru
     assert.equal(engine.cast(game, a, 1, other, { prepaid: true }), true);
     assert.equal(other.hp, 75, 'Shocking Rush pierces the 15 damage reduction');
 });
+
+test('Brain Plunder becomes Soul Steal against its target for one Human Path turn', () => {
+    const engine = globalThis.ShinobiCombat;
+    const game = engine.create([
+        ['/chars/human-path-pein-(s)', '/chars/haruno-sakura', '/chars/aburame-shino'],
+        ['/chars/uzumaki-naruto', '/chars/uchiha-sasuke', '/chars/inuzuka-kiba'],
+    ], () => 0);
+    for (const type of engine.chakraTypes) game.chakra[0][type] = 10;
+    const [human] = game.teams[0];
+    const [target] = game.teams[1];
+    assert.equal(engine.skillName(human, 1, game), 'Brain Plunder');
+    assert.ok(engine.cast(game, human, 1, target));
+    assert.equal(engine.skillName(human, 1, game), 'Brain Plunder');
+    engine.end(game);
+    engine.end(game);
+    assert.equal(engine.skillName(human, 1, game), 'Soul Steal');
+    assert.equal(engine.skillName(human, 0, game), 'Mind Invasion');
+    assert.deepEqual(engine.options(game, human, 1), [target]);
+    assert.ok(engine.cast(game, human, 1, target));
+    engine.end(game);
+    engine.end(game);
+    assert.equal(engine.skillName(human, 1, game), 'Brain Plunder');
+});
