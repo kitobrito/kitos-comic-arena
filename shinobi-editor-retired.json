@@ -1,0 +1,125 @@
+{
+ "/chars/haku": {
+  "2.classes": [
+   "Chakra, Ranged, Action, Instant*, Unique."
+  ],
+  "3.classes": [
+   "Chakra, Instant, Unique."
+  ]
+ },
+ "/chars/uchiha-itachi": {
+  "0.classes": [
+   "Mental, Instant, Unique.",
+   "Mental, Instant, Affliction*."
+  ],
+  "1.classes": [
+   "Chakra, Instant, Ranged, Affliction, Unique.",
+   "Affliction, Instant, Ranged."
+  ],
+  "2.classes": [
+   "Mental, Instant, Ranged, Unique."
+  ],
+  "2.description": [
+   "For 2 turns, one enemy deals half damage and their skills cost 1 extra random chakra. Each turn they use a new skill during this, they take 25 mental damage. During 'Mangekyou Sharingan', this skill costs 1 less genjutsu.",
+   "Itachi mentally tortures one enemy for 3 days and nights in a matter of seconds, dealing 20 damage to them and stunning them for 1 turn. If used during 'Mangekyou Sharingan', this skill will last 3 turns."
+  ],
+  "bio": [
+   "The only other surviving Uchiha, Itachi is a master of doujutsu, an S-Rank missing nin, and a member of Akatsuki, having been partnered with Hoshigaki Kisame. Despite being powerful, Itachi is slowly going blind, making his abilities weaker, but when Itachi activates his Sharingan he becomes an unstoppable force of pure power."
+  ],
+  "0.name": [
+   "Mangekyo Sharingan"
+  ],
+  "0.description": [
+   "Itachi becomes invulnerable, enhancing 'Amaterasu' and 'Tsukuyomi', increasing their cooldowns by 2, and doubling their costs. During this time, Itachi will receive 15 affliction damage a turn, which cannot be ignored, and will ignore healing effects. This skill can be used again for free to cancel it."
+  ],
+  "1.description": [
+   "Itachi burns one enemy with his flames, dealing 15 affliction damage to them and, each following turn, they will receive 10 affliction damage a turn. This skill does not stack. During 'Mangekyou Sharingan', this skill will deal 30 initial affliction damage and target all enemies. Ends if Itachi dies."
+  ],
+  "3.name": [
+   "Sharingan Insight"
+  ],
+  "3.description": [
+   "This skill makes Uchiha Itachi invulnerable for 1 turn."
+  ],
+  "3.classes": [
+   "Mental, Instant."
+  ]
+ },
+ "/chars/hoshigaki-kisame-(s)": {
+  "2.classes": [
+   "Chakra, Ranged, Instant, Unique."
+  ]
+ },
+ "/chars/samehada-fusion-kisame-(s)": {
+  "0.classes": [
+   "Physical, Instant, Melee, Unique."
+  ],
+  "1.classes": [
+   "Physical, Instant, Melee, Affliction, Unique."
+  ]
+ },
+ "/chars/edo-tensei-torune-aburame-(s)": {
+  "0.classes": [
+   "Physical, Instant, Ranged, Unique, Affliction."
+  ],
+  "2.classes": [
+   "Physical, Instant, Unique, Affliction."
+  ],
+  "3.classes": [
+   "Physical, Instant, Melee, Unique, Affliction."
+  ],
+  "4.classes": [
+   "Physical, Instant, Affliction, Unique."
+  ]
+ },
+ "/chars/et-mokuton-madara-(s)": {
+  "0.classes": [
+   "Physical, Action, Ranged, Unique."
+  ],
+  "2.classes": [
+   "Physical, Instant, Ranged, Unique."
+  ],
+  "3.classes": [
+   "Chakra, Instant, Unique."
+  ],
+  "4.classes": [
+   "Physical, Instant, Ranged, Affliction, Unique."
+  ],
+  "5.classes": [
+   "Physical, Instant, Ranged, Unique."
+  ],
+  "6.classes": [
+   "Chakra, Instant, Unique, Passive."
+  ]
+ },
+ "/chars/rehabilitated-obito-(s)": {
+  "0.classes": [
+   "Chakra, Instant, Ranged, Unique."
+  ],
+  "1.classes": [
+   "Chakra, Instant, Unique."
+  ],
+  "2.classes": [
+   "Chakra, Instant, Ranged, Unique."
+  ],
+  "3.classes": [
+   "Chakra, Instant, Unique, Affliction."
+  ],
+  "4.classes": [
+   "Mental, Instant, Unique, Affliction."
+  ],
+  "5.classes": [
+   "Chakra, Instant, Unique."
+  ],
+  "0.description": [
+   "Deals 20 piercing damage to one enemy, ignoring invulnerability. The last skill they used is replaced by Space-Time Rift.",
+   "Deals 25 piercing damage to one enemy, ignoring invulnerability. The last skill they used is replaced by Space-Time Rift."
+  ],
+  "3.description": [
+   "For 1 turn, Obito or one ally ignores the first 2 new enemy skills used on them. Obito takes 5 affliction damage. Each use in a row costs 1 more random chakra (stacks)."
+  ],
+  "4.description": [
+   "Obito takes 5 affliction damage each time he uses Left-Eye Kamui. Using it two turns in a row makes it cost 1 more random chakra and deal 10 more damage, and Obito takes 5 more affliction damage (this does not stack further)."
+  ]
+ }
+}

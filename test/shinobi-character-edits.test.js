@@ -93,3 +93,24 @@ test('the editor finds the numbers in descriptions and rewrites them', () => {
     assert.equal(edits.rewrite('Deals 20 damage and 20 more piercing damage, gains 20 health.', 'damage', 20, 25),
         'Deals 25 damage and 20 more piercing damage, gains 20 health.');
 });
+
+test('an edited field gives way when the code later changes that same field; other edited fields stay', (t) => {
+    t.after(() => edits.apply([]));
+    const codeText = naruto().skills[1].description;
+    const codeName = naruto().skills[1].name;
+    // Saved while the code said codeText and codeName.
+    const saved = edits.stamp({ id: id('uzumaki-naruto'), skills: { 1: { name: 'Big Rasengan', description: 'My wording.', cooldown: '3' } } });
+    assert.equal(saved.from.skills[1].description, codeText);
+    edits.apply([saved]);
+    assert.equal(naruto().skills[1].description, 'My wording.', 'code unchanged since: the edit shows');
+    // The code's description changes afterwards (simulated by recording an older code text in the edit).
+    const older = { ...saved, from: { skills: { 1: { ...saved.from.skills[1], description: 'An older code description.' } } } };
+    edits.apply([older]);
+    assert.equal(naruto().skills[1].description, codeText, 'newer code text wins');
+    assert.equal(naruto().skills[1].name, 'Big Rasengan', 'the name was not changed in code, so the edit stays');
+    assert.equal(naruto().skills[1].cooldown, '3');
+    assert.notEqual(codeName, 'Big Rasengan');
+    // Edits saved before this rule (no record of the code's text) are kept as they are.
+    edits.apply([{ id: id('uzumaki-naruto'), skills: { 1: { description: 'Legacy wording.' } } }]);
+    assert.equal(naruto().skills[1].description, 'Legacy wording.');
+});

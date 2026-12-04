@@ -7,6 +7,10 @@
 // cooldown?, cost?, picture?, numbers?: [{ kind, from, to }] } } }. Only fields that differ from the code are kept,
 // so later code changes to anything the editor never touched still come through.
 //
+// Each edit also remembers what the code said for every field it changes (edit.from). If the code's text for that
+// field changes later, the code's newer version wins and that one edited field is skipped; fields the code hasn't
+// changed since stay as edited. (Names, bios, skill names, descriptions, classes, cooldowns and costs.)
+//
 // Numbers: what a skill does in battle is code, so a number edit swaps the amount at the moment it happens.
 // "damage 20 → 25" means: when this skill makes its user deal 20 damage, they deal 25 instead (before the
 // target's reductions and other modifiers). Kinds: damage, heal, reduction (damage reduction), defense
@@ -59,9 +63,46 @@ globalThis.ShinobiCharacterEdits = (() => {
     else images.unshift(ref);
   }
 
+  // What the code says for each field an edit can track (compared with edit.from).
+  const costOf = skill => (skill?.images ?? []).filter(ref => ref.kind === 'page-energy')
+    .map(ref => Object.keys(chakraIcons).find(type => chakraIcons[type] === ref.asset)).filter(Boolean);
+  const codeValue = (base, skill, field) => {
+    if (!skill) return field === 'name' ? base?.name : base?.bio;
+    if (field === 'cooldown') return String(Number(skill.cooldown) || 0);
+    if (field === 'cost') return costOf(skill).join(',');
+    return skill[field] ?? '';
+  };
+  const asKept = (field, value) => (field === 'cooldown' ? String(Number(value) || 0)
+    : field === 'cost' ? (Array.isArray(value) ? value.join(',') : String(value ?? '')) : value);
+  // Record what the code says right now for every field this edit changes.
+  function stamp(edit) {
+    const base = original(edit?.id);
+    if (!base) return edit;
+    const from = { skills: {} };
+    for (const field of ['name', 'bio']) if (edit[field] !== undefined) from[field] = codeValue(base, null, field);
+    for (const [key, change] of Object.entries(edit.skills ?? {})) {
+      const skill = base.skills[Number(key)];
+      if (!skill || !change) continue;
+      const out = {};
+      for (const field of ['name', 'description', 'classes', 'cooldown', 'cost']) {
+        if (change[field] !== undefined) out[field] = codeValue(base, skill, field);
+      }
+      if (Object.keys(out).length) from.skills[key] = out;
+    }
+    return { ...edit, from };
+  }
+  // False when the code changed this field after the edit was made (the code's newer version wins).
+  function stillCurrent(edit, key, field) {
+    const recorded = key === null ? edit.from?.[field] : edit.from?.skills?.[key]?.[field];
+    if (recorded === undefined) return true; // edits saved before this rule: kept
+    const base = original(edit.id);
+    const skill = key === null ? null : base?.skills[Number(key)];
+    return asKept(field, recorded) === codeValue(base, skill, field);
+  }
+
   function layOn(fighter, edit) {
-    if (typeof edit.name === 'string') fighter.name = edit.name;
-    if (typeof edit.bio === 'string') fighter.bio = edit.bio;
+    if (typeof edit.name === 'string' && stillCurrent(edit, null, 'name')) fighter.name = edit.name;
+    if (typeof edit.bio === 'string' && stillCurrent(edit, null, 'bio')) fighter.bio = edit.bio;
     if (typeof edit.face === 'string') {
       // The face picture is the 'pageborda' image (the first image when there is none).
       const position = fighter.images.findIndex(ref => ref.kind === 'pageborda');
@@ -72,12 +113,14 @@ globalThis.ShinobiCharacterEdits = (() => {
     for (const [key, change] of Object.entries(edit.skills ?? {})) {
       const skill = fighter.skills[Number(key)];
       if (!skill || !change) continue;
-      for (const field of ['name', 'description', 'classes']) if (typeof change[field] === 'string') skill[field] = change[field];
+      for (const field of ['name', 'description', 'classes']) {
+        if (typeof change[field] === 'string' && stillCurrent(edit, key, field)) skill[field] = change[field];
+      }
       // The Unique class was removed from the game (Dec 2026); drop it from edits saved before that.
       if (typeof skill.classes === 'string') skill.classes = withoutUnique(skill.classes);
-      if (change.cooldown !== undefined) skill.cooldown = String(change.cooldown);
+      if (change.cooldown !== undefined && stillCurrent(edit, key, 'cooldown')) skill.cooldown = String(change.cooldown);
       if (typeof change.picture === 'string') setPicture(skill.images, change.picture, 'pageborda');
-      if (Array.isArray(change.cost)) {
+      if (Array.isArray(change.cost) && stillCurrent(edit, key, 'cost')) {
         skill.images = skill.images.filter(ref => ref.kind !== 'page-energy').concat(change.cost
           .filter(type => chakraIcons[type] !== undefined)
           .map(type => ({ asset: chakraIcons[type], kind: 'page-energy', alt: type, title: type })));
@@ -142,5 +185,5 @@ globalThis.ShinobiCharacterEdits = (() => {
       (Number(value) === from ? phrase.replace(value, String(to)) : phrase));
   }
 
-  return { apply, number, detect, rewrite, original, kinds, chakraIcons, edits: () => current };
+  return { apply, number, detect, rewrite, original, stamp, kinds, chakraIcons, edits: () => current };
 })();
