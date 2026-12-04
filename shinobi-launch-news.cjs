@@ -3,7 +3,7 @@
 // The Shinobi Arena news post: the launch announcement plus the December 1 update.
 // Bump the key whenever the text changes so every server publishes the new version once.
 const title = 'Shinobi Arena launch and December 1 update';
-const key = 'shinobi-arena-launch-news-v16';
+const key = 'shinobi-arena-launch-news-v18';
 const releases = [
     ['comic', '6a211c110000000000000001'],
     ['pokemon', '6a211c110000000000000002'],
@@ -22,13 +22,7 @@ const launch = [
 const character = (slug, ...skills) => ({ type: 'character', id: '/chars/' + slug, skills });
 const update = [
     ['December 1 update', null],
-    ['New character, Rehabilitated Obito (S): Left-Eye Kamui and Right-Eye Kamui send enemy skills into a Space-Time Rift, which the enemy must spend a turn escaping or lose that skill for good (and it costs more each turn they wait). Abandoned and Forgotten then removes a character who lost a skill from the battle for 3 turns, and Kamui Save protects Obito or an ally, all at a cost to Obito’s own health. Unlock him with the Jinchuuriki-rank mission Obito’s Redemption, played with Uchiha Obito (S).',
-        ['/assets/images/ShinobiArena/news/obitos-redemption.jpg', 'Obito’s Redemption mission: Obito and Sakura'],
-        character('rehabilitated-obito-(s)', 'Left-Eye Kamui', 'Right-Eye Kamui', 'Abandoned and Forgotten', 'Kamui Save',
-            'Passive: Mangekyo Overexertion', 'Space-Time Rift')],
-    ['New character, Uchiha Obito (S): Wood Style Absorb steals health (and chakra if the enemy keeps acting), Kamui Transport hits through invulnerability and seals an enemy away from every skill until the end of Obito’s next turn, Wild Wave Blast Dance burns invulnerable enemies for 35 affliction, and Uchiha Style Barrier punishes the next 3 attacks on Obito or an ally. Unlock him with the Sannin-rank mission The Man Behind the Mask, or buy him with points.',
-        ['/assets/images/ShinobiArena/news/man-behind-the-mask.jpg', 'The Man Behind the Mask mission: Uchiha Obito unmasked'],
-        character('uchiha-obito-(s)', 'Wood Style Absorb', 'Kamui Transport', 'Wild Wave Blast Dance', 'Uchiha Style Barrier')],
+    // The two Obitos moved to their own post (shinobi-obito-news.cjs) so they sit at the top of the news page.
     ['New character, 5th Gate Rock Lee: Skyward Kick leaves an enemy unable to reduce damage or become invulnerable for 2 turns, Airborne Taijutsu protects Lee from non-affliction skills, Bandage Wrap Catch sets up an 80-damage Final Lotus, 5th Gate Agility dodges one skill, and Muscle Destruction makes every skill cost Lee a growing share of his health. Unlock him through the new Genin mission, The Hidden Lotus, or buy him in the Store.',
         ['/assets/images/ShinobiArena/news/hidden-lotus.jpg', 'The Hidden Lotus mission: Rock Lee opening the gates'],
         character('5th-gate-rock-lee', 'Skyward Kick', 'Airborne Taijutsu', 'Bandage Wrap Catch', '5th Gate Agility',
