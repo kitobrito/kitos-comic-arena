@@ -9381,9 +9381,10 @@ const normalizeNewsBlocks = (value) =>
             }
             if (type === 'character') {
                 // A Shinobi character change: the site shows their face (linked to their character page)
-                // and the named skills exactly as they appear on Characters & Skills.
+                // and the requested skills exactly as they appear on Characters & Skills.
                 const id = typeof entry?.id === 'string' ? entry.id.trim() : '';
                 block.id = NEWS_CHARACTER_ID_RE.test(id) && !id.includes('..') ? id : '';
+                if (entry?.allSkills === true) block.allSkills = true;
                 block.skills = (Array.isArray(entry?.skills) ? entry.skills : [])
                     .filter((name) => typeof name === 'string' && name.trim())
                     .map((name) => name.trim().slice(0, 80))

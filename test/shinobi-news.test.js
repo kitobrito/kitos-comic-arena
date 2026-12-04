@@ -24,3 +24,20 @@ test('Shinobi news: every character change names a real character and real skill
   const kisame = changes.find(change => change.id === '/chars/hoshigaki-kisame-(s)');
   assert.deepEqual(kisame.skills, ['1000 Hungry Sharks', 'Shark Bomb', 'Super Shark Bomb', 'Samehada Heal', 'Samehada Ravage']);
 });
+
+test('Goofy Tobi and Human Path Pain announcements request the complete kit and linked portrait', async () => {
+  for (const [publisher, id] of [
+    ['shinobi-goofy-tobi-news.cjs', '/chars/goofy-tobi-(s)'],
+    ['shinobi-brain-plunder-news.cjs', '/chars/human-path-pein-(s)'],
+  ]) {
+    const saved = [];
+    const news = { updateOne: async (_query, update) => saved.push(update.$set) };
+    const appState = { findOne: async () => null, updateOne: async () => {} };
+    await require('../' + publisher)(news, appState, function ObjectId(value) { this.id = value; });
+    assert.deepEqual(saved[0].blocks.find(block => block.type === 'character'),
+      { type: 'character', id, allSkills: true });
+    const fighter = globalThis.shinobiRoster.roster.find(entry => entry.id === id);
+    assert.ok(fighter?.images.some(image => image.kind === 'pageborda'));
+    assert.ok(fighter.skills.length > 4);
+  }
+});

@@ -436,7 +436,7 @@
 
   // ---- News (events).
   // A character change in a news post: their face (linking to their character page) and the
-  // changed skills, read live from the roster so they always match Characters & Skills.
+  // skills, read live from the roster so they always match Characters & Skills.
   function newsCharacter(block) {
     var box = el('div', 'shinobi-news-character');
     roster().then(function (list) {
@@ -452,7 +452,7 @@
       head.appendChild(name);
       box.appendChild(head);
       var wanted = block.skills || [];
-      var shown = fighter.skills.filter(function (skill) { return wanted.indexOf(skill.name) !== -1; });
+      var shown = block.allSkills ? fighter.skills : fighter.skills.filter(function (skill) { return wanted.indexOf(skill.name) !== -1; });
       if (shown.length) {
         var list2 = el('div', 'shinobi-skill-list');
         shown.forEach(function (skill) { list2.appendChild(skillRow(skill)); });
