@@ -27,6 +27,13 @@ test('a delayed Shinobi cast survives both players reconnecting through ingame.h
         const a = await browser.newContext({ extraHTTPHeaders: playerHeaders('alice') });
         const b = await browser.newContext({ viewport: { width: 390, height: 850 }, extraHTTPHeaders: playerHeaders('bob') });
         contexts.push(a, b);
+        // This test covers the Naruto-Arena layout (Opponent tab, opponent scroll); the Classic layout has its own test.
+        for (const context of [a, b]) {
+            await context.addInitScript(() => {
+                localStorage.setItem('shinobiUiLayout.selection', 'scroll');
+                localStorage.setItem('shinobiUiLayout.ingame', 'scroll');
+            });
+        }
         const desktop = await a.newPage();
         const mobile = await b.newPage();
         const errors = [];
