@@ -656,6 +656,22 @@
         spotlight.replaceChildren(a);
       }
     });
+    // Active Users is admin-only: the panel stays hidden (and the count is never requested) for everyone else.
+    var active = doc.querySelector('#shinobi-active-users');
+    if (active) me().then(function (user) {
+      if (!user || String(user.role || '').trim().toLowerCase() !== 'admin') return;
+      var panel = active.closest('.shinobi-active-users');
+      if (panel) panel.hidden = false;
+      var refreshActive = function () {
+        getJson('/api/active-users').then(function (data) {
+          active.textContent = Number(data.count || 0).toLocaleString();
+          var note = doc.querySelector('#shinobi-active-users-note');
+          if (note && data.windowMinutes) note.textContent = 'Players online in the last ' + data.windowMinutes + ' minutes';
+        }).catch(function () {});
+      };
+      refreshActive();
+      setInterval(function () { if (doc.visibilityState === 'visible') refreshActive(); }, 60000);
+    });
     var top = doc.querySelector('#shinobi-top-ninja');
     if (top) ladder().then(function (players) {
       if (!players.length) { top.replaceChildren(el('p', 'group-note', 'No ranked games yet. Win one to top the ladder!')); return; }

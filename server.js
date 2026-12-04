@@ -10658,7 +10658,22 @@ if (shinobiEnabled) {
         return res.set('Cache-Control', 'no-store').redirect(`/selection-login.html?arena=shinobi&view=${view}`);
     });
     require('./shinobi-battle-page.cjs').mountShinobiBattlePage(app, shinobiDirectory, requireShinobiPageSession);
-    app.use('/shinobi', shinobiRouterInstance = createShinobiRouter(shinobiDirectory, requireSession, () => usersCollection,
+    // Shinobi queue and battle requests keep a player counted by /api/active-users (at most one write a
+    // minute each), since the shared pages only refresh lastOnlineAt on load and focus.
+    const shinobiActivityTouchedAt = new Map();
+    // `unauthorized` keeps a default so Express sees three parameters (four would make this an error handler).
+    const requireShinobiSession = (req, res, next, unauthorized = undefined) => requireSession(req, res, () => {
+        const username = req.authUser?.username;
+        const now = Date.now();
+        if (username && now - (shinobiActivityTouchedAt.get(username) || 0) >= 60 * 1000) {
+            if (shinobiActivityTouchedAt.size > 5000) shinobiActivityTouchedAt.clear();
+            shinobiActivityTouchedAt.set(username, now);
+            Promise.resolve(usersCollection.updateOne({ username }, { $set: { 'profile.activity.lastOnlineAt': new Date(now) } }))
+                .catch(() => {});
+        }
+        next();
+    }, unauthorized);
+    app.use('/shinobi', shinobiRouterInstance = createShinobiRouter(shinobiDirectory, requireShinobiSession, () => usersCollection,
         BATTLE_BOTS_ENABLED ? {
             queueDelay: BATTLE_BOT_QUEUE_TIMEOUT_MS,
             minTurnDelay: BATTLE_BOT_ACTION_DELAY_MIN_MS,
@@ -14641,6 +14656,7 @@ async function initDb() {
     await Promise.all([
         usersCollection.createIndex({ username: 1 }, { unique: true }),
         usersCollection.createIndex({ usernameLower: 1 }),
+        usersCollection.createIndex({ 'profile.activity.lastOnlineAt': -1 }),
         usersCollection.createIndex(
             { email: 1 },
             { unique: true, partialFilterExpression: { email: { $type: 'string' } } }
@@ -16855,6 +16871,33 @@ app.post('/api/activity', requireSession, async (req, res) => {
         ok: true,
         activity,
     });
+});
+
+// Admin-only count of signed-in players seen across every arena recently (sidebar "Active Users" panels).
+// Cached briefly so a busy homepage costs one count query per window, not one per visitor.
+const ACTIVE_USERS_WINDOW_MS = 15 * 60 * 1000;
+const ACTIVE_USERS_CACHE_MS = 30 * 1000;
+let activeUsersCache = null;
+app.get('/api/active-users', requireSession, async (req, res) => {
+    if (String(req.authUser?.role || '').trim().toLowerCase() !== 'admin') {
+        return res.status(403).json({ error: 'Admin access required.' });
+    }
+    try {
+        if (!activeUsersCache || Date.now() - activeUsersCache.at > ACTIVE_USERS_CACHE_MS) {
+            const count = await usersCollection.countDocuments({
+                'profile.activity.lastOnlineAt': { $gte: new Date(Date.now() - ACTIVE_USERS_WINDOW_MS) },
+            });
+            activeUsersCache = { at: Date.now(), count };
+        }
+        res.set('Cache-Control', 'no-store').json({
+            ok: true,
+            count: activeUsersCache.count,
+            windowMinutes: ACTIVE_USERS_WINDOW_MS / 60000,
+        });
+    } catch (error) {
+        console.error('Active users count error:', error);
+        res.status(500).json({ error: 'Internal server error.' });
+    }
 });
 
 app.get('/api/admin/winrates', requireSession, async (req, res) => {
