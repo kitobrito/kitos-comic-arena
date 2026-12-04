@@ -1,0 +1,377 @@
+/*
+ * Shinobi Arena classic battle (Settings > User interface > In-game > Classic; see ui-layout.js).
+ * The board itself comes from Comic and Pokémon Arena's battle styles (../styles/style.css,
+ * ingame-experimental.css, ingame-arena-skin.css), which draw the same shared battle markup on a 996 x 560 canvas
+ * (480 x phone height when upright). This file fits Shinobi's page around that board, places Shinobi's own
+ * Surrender / Chat / Volume controls on the classic bottom row, and swaps the red Comic look for Shinobi orange.
+ */
+
+/* ------------------------------------------------------------ page and canvas */
+html.sh-classic-battle, html.sh-classic-battle body {
+  background: #07060a;
+}
+html.sh-classic-battle body {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+html.sh-classic-battle #battle.backgroundingame {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 996px;
+  height: var(--battle-canvas-h, 560px);
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  transform: translate(-50%, -50%) scale(var(--experimental-battle-scale, 1));
+  transform-origin: center center;
+  background: url('art/shinobi-selection-bg.png') center / cover no-repeat, #120c0a !important;
+}
+html.sh-classic-battle.battle-portrait #battle.backgroundingame { width: 480px; }
+html.sh-classic-battle #battle .board {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+/* The two teams are positioned by the classic styles against the board; their wrapper takes no room. */
+html.sh-classic-battle #sides {
+  display: block;
+  position: static;
+  width: 0;
+  height: 0;
+  margin: 0;
+  padding: 0;
+}
+/* The Naruto-Arena opponent scroll is not part of this layout: the skill panel shows the opponent's details. */
+html.sh-classic-battle #battle-opponent { display: none !important; }
+html.sh-classic-battle #battle-connection-status { position: fixed; z-index: 9000; left: 50%; top: 8px; transform: translateX(-50%); color: #ffd9b0; }
+
+/* ------------------------------------------------------------ bottom row: SURRENDER · CHAT · VOLUME */
+html.sh-classic-battle .bs-scrolls { position: static; width: 0; height: 0; margin: 0; padding: 0; }
+html.sh-classic-battle .bs-scroll {
+  position: absolute;
+  z-index: 7200;
+  top: 458px;
+  height: 50px;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  transform: none;
+}
+html.sh-classic-battle .bs-s1 { left: 18px; width: 120px; }
+html.sh-classic-battle .bs-s2 { left: 148px; width: 124px; }
+html.sh-classic-battle .bs-s3 { left: 18px; top: 516px; width: 254px; height: 34px; }
+html.sh-classic-battle .bs-srod { display: none; }
+html.sh-classic-battle .bs-slot {
+  position: static;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  transform: none;
+}
+html.sh-classic-battle .bs-scroll-button,
+html.sh-classic-battle #shinobi-match-chat > summary,
+html.sh-classic-battle .bs-chat-closed,
+html.sh-classic-battle .bs-vol {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0 8px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(255, 150, 50, 0.8);
+  background: radial-gradient(ellipse at 50% 0%, rgba(190, 80, 10, 0.3), transparent 60%),
+    linear-gradient(180deg, rgba(16, 11, 9, 0.95), rgba(9, 7, 6, 0.95));
+  box-shadow: 0 0 14px rgba(240, 120, 20, 0.5), inset 0 0 18px rgba(190, 80, 10, 0.28), 0 10px 24px rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font: 400 20px/1 'Arena Brush', 'Caveat Brush', cursive;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.8);
+  cursor: pointer;
+}
+html.sh-classic-battle .bs-scroll-button:hover,
+html.sh-classic-battle #shinobi-match-chat > summary:hover { border-color: #ffc27a; box-shadow: 0 0 18px rgba(255, 140, 30, 0.9); }
+html.sh-classic-battle .bs-chat-closed { opacity: 0.5; cursor: default; }
+html.sh-classic-battle #shinobi-match-chat:not([hidden]) ~ .bs-chat-closed { display: none; }
+html.sh-classic-battle #shinobi-match-chat { position: relative; width: 100%; height: 100%; }
+html.sh-classic-battle #shinobi-match-chat > summary { list-style: none; position: relative; }
+html.sh-classic-battle #shinobi-match-chat > summary::-webkit-details-marker { display: none; }
+html.sh-classic-battle #chat-unread { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; border-radius: 9px;
+  background: #ff7a00; color: #fff; font: 700 11px/18px sans-serif; text-align: center; }
+html.sh-classic-battle .shinobi-chat-panel {
+  position: absolute;
+  left: -130px;
+  bottom: 60px;
+  width: 300px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(255, 150, 50, 0.8);
+  background: rgba(10, 8, 7, 0.96);
+  box-shadow: 0 0 18px rgba(240, 120, 20, 0.5);
+  color: #fff;
+}
+html.sh-classic-battle .bs-vol { gap: 8px; cursor: default; font: 700 16px/1 sans-serif; }
+html.sh-classic-battle .bs-vol input[type=range] { flex: 1; min-width: 0; accent-color: #ff8a1e; }
+html.sh-classic-battle .bs-vol .bs-speaker {
+  flex: none;
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(255, 140, 30, 0.25);
+  color: transparent;
+  cursor: pointer;
+  position: relative;
+}
+html.sh-classic-battle .bs-vol .bs-speaker::before { content: '♪'; position: absolute; inset: 0; color: #fff; font-size: 16px; line-height: 24px; text-align: center; }
+html.sh-classic-battle .bs-vol .bs-speaker[aria-pressed=true]::after {
+  content: ''; position: absolute; left: 4px; right: 4px; top: 11px; height: 2px; background: #ff5a3a; transform: rotate(-35deg);
+}
+
+/* Battle options (log) stay in the top-left corner. */
+html.sh-classic-battle .bs-gear { position: absolute; z-index: 7300; left: 10px; top: 10px; }
+
+/* Phone held upright: the bottom row sits under the skill card, as in Comic and Pokémon Arena. */
+html.sh-classic-battle.battle-portrait .bs-scroll { top: calc(var(--battle-canvas-h, 800px) - 92px); height: 56px; }
+html.sh-classic-battle.battle-portrait .bs-s1 { left: 6px; width: 150px; }
+html.sh-classic-battle.battle-portrait .bs-s2 { left: 165px; width: 150px; }
+html.sh-classic-battle.battle-portrait .bs-s3 { left: 324px; width: 150px; }
+html.sh-classic-battle.battle-portrait .bs-scroll-button,
+html.sh-classic-battle.battle-portrait #shinobi-match-chat > summary,
+html.sh-classic-battle.battle-portrait .bs-chat-closed { font-size: 24px; }
+html.sh-classic-battle.battle-portrait .shinobi-chat-panel { left: -150px; width: 440px; }
+
+/* ------------------------------------------------------------ Shinobi orange (replaces the red Comic look) */
+html.sh-classic-battle body.arena-mode-shinobi .backgroundingame { --battle-accent: #f07a12; --battle-accent-bright: #ff9a2e; }
+html.sh-classic-battle body.arena-mode-shinobi .game-hud,
+html.sh-classic-battle body.arena-mode-shinobi .skillinformation,
+html.sh-classic-battle body.arena-mode-shinobi .skillscrollingame {
+  border-color: rgba(255, 150, 50, 0.8) !important;
+  background: radial-gradient(ellipse at 50% 0%, rgba(190, 80, 10, 0.26), transparent 60%),
+    linear-gradient(180deg, rgba(16, 11, 9, 0.93), rgba(9, 7, 6, 0.93)) !important;
+  box-shadow: 0 0 14px rgba(240, 120, 20, 0.5), inset 0 0 18px rgba(190, 80, 10, 0.26), 0 10px 24px rgba(0, 0, 0, 0.5) !important;
+}
+html.sh-classic-battle body.arena-mode-shinobi .game-hud::before { filter: hue-rotate(28deg) saturate(1.2); }
+html.sh-classic-battle body.arena-mode-shinobi .character-face,
+html.sh-classic-battle body.arena-mode-shinobi .player-avatar-left,
+html.sh-classic-battle body.arena-mode-shinobi .player-avatar-right,
+html.sh-classic-battle body.arena-mode-shinobi .skillviewimage {
+  border-color: rgba(255, 210, 160, 0.9) !important;
+  box-shadow: 0 0 0 2px rgba(240, 120, 20, 0.85), 0 0 14px rgba(240, 120, 20, 0.6) !important;
+}
+html.sh-classic-battle body.arena-mode-shinobi .skillimage { border-color: rgba(255, 150, 50, 0.7) !important; }
+html.sh-classic-battle body.arena-mode-shinobi .ready-section,
+html.sh-classic-battle body.arena-mode-shinobi .ready-text { filter: hue-rotate(28deg) saturate(1.15); }
+html.sh-classic-battle body.arena-mode-shinobi .exchange-chakra-button,
+html.sh-classic-battle body.arena-mode-shinobi .exchange-label { filter: hue-rotate(28deg); }
+
+/* ------------------------------------------------------------ the skill panel (no Opponent/Skill tabs here) */
+html.sh-classic-battle .bs-panel { display: contents; }
+html.sh-classic-battle .bs-panel > .bs-rod,
+html.sh-classic-battle .bs-panel > .bs-paper,
+html.sh-classic-battle .bs-panel > .bs-tabs { display: none !important; }
+html.sh-classic-battle #move-panel { display: flex !important; }
+
+/* ------------------------------------------------------------ Shinobi's own battle pieces on the classic board */
+html.sh-classic-battle #battle .bs-scroll-button { background: none; }
+html.sh-classic-battle #battle .bs-slot > .bs-scroll-button,
+html.sh-classic-battle #battle .bs-slot > #shinobi-match-chat > summary {
+  background: radial-gradient(ellipse at 50% 0%, rgba(190, 80, 10, 0.3), transparent 60%),
+    linear-gradient(180deg, rgba(16, 11, 9, 0.95), rgba(9, 7, 6, 0.95)) !important;
+  border: 1.5px solid rgba(255, 150, 50, 0.8) !important;
+  color: #fff !important;
+  font: 400 20px/1 'Arena Brush', 'Caveat Brush', cursive !important;
+}
+/* Faces are buttons in Shinobi Arena (Comic and Pokémon use images). */
+html.sh-classic-battle .character-card .character-face { padding: 0 !important; overflow: hidden; background: #1a1412; cursor: pointer; }
+html.sh-classic-battle .character-card .character-face .portrait { display: block; width: 100%; height: 100%; object-fit: cover; border: 0; border-radius: inherit; }
+html.sh-classic-battle .character-card .rank-hat { pointer-events: none; }
+html.sh-classic-battle .character-card .health-bar { transition: width 0.4s; }
+html.sh-classic-battle .character-card.knocked-out .character-face { filter: grayscale(1) brightness(0.45); }
+html.sh-classic-battle .enemy-characters :is(.status-icons, .defense-badge, .status-icon .portrait) { transform: scaleX(-1); }
+html.sh-classic-battle .character-card .defense-badge {
+  position: absolute; left: 4px; bottom: 26px; z-index: 6; min-width: 24px; height: 24px; padding: 0 3px; box-sizing: border-box;
+  display: grid; place-items: center; border: 2px solid #ffd2a0; border-radius: 50% 50% 45% 45%; background: #2a1d14; color: #fff;
+  font: 700 12px/1 'Arena Condensed', sans-serif; pointer-events: none;
+}
+/* Status icons: the skills affecting a character (and your queued skill), in a small row over the top of the face. */
+html.sh-classic-battle .character-card .status-icons {
+  position: absolute; left: calc(100% + 4px); top: -4px; z-index: 6; display: flex; flex-wrap: wrap; gap: 2px; width: 104px; pointer-events: auto;
+}
+html.sh-classic-battle .player-characters .character-card .status-icons { left: 4px; top: auto; bottom: 28px; width: 104px; }
+html.sh-classic-battle .status-icon {
+  width: 22px; height: 22px; padding: 0; margin: 0; box-sizing: border-box; overflow: hidden; border: 1.5px solid #ffd2a0; border-radius: 4px;
+  background: #1a1412; cursor: help; box-shadow: 0 1px 3px #000a;
+}
+html.sh-classic-battle .status-icon.harmful { border-color: #ff5a3a; }
+html.sh-classic-battle .status-icon .portrait { display: block; width: 100%; height: 100%; object-fit: cover; }
+html.sh-classic-battle .status-icon.queued-marker { border-color: #ff9a2e; box-shadow: 0 0 6px #ff9a2e; cursor: default; }
+/* Aiming a skill: the characters it can reach light up, the rest go dark. */
+html.sh-classic-battle #sides.targeting .character-card.target-invalid .character-face { cursor: not-allowed; }
+html.sh-classic-battle #sides.targeting .character-card.targetable .character-face {
+  box-shadow: 0 0 0 3px #ff9a2e, 0 0 16px #ff9a2e !important; animation: sh-classic-target 0.9s ease-in-out infinite alternate;
+}
+html.sh-classic-battle #sides[data-area-hover="enemies"] .character-card.area-target[data-team="enemies"] .character-face,
+html.sh-classic-battle #sides[data-area-hover="allies"] .character-card.area-target[data-team="allies"] .character-face { box-shadow: 0 0 0 4px #fff, 0 0 18px #ff9a2e !important; }
+@keyframes sh-classic-target { from { filter: brightness(1); } to { filter: brightness(1.2); } }
+/* Your skills: the queued-skill box and four skills are buttons. */
+html.sh-classic-battle .player-characters :is(.skillqueue, .skillimage) { padding: 0 !important; overflow: hidden; cursor: pointer; position: relative; }
+html.sh-classic-battle .player-characters :is(.skillqueue, .skillimage) .portrait { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+html.sh-classic-battle .player-characters .skillimage { transition: transform 0.12s, filter 0.12s; }
+html.sh-classic-battle .player-characters .skillimage:not(.skill-unusable):not(.queued-skill-locked):hover { transform: translateY(-2px); box-shadow: 0 0 0 2px #ff9a2e; }
+html.sh-classic-battle .player-characters .skillimage.skill-unusable .portrait,
+html.sh-classic-battle .player-characters .skillimage.queued-skill-locked .portrait { filter: grayscale(0.85) brightness(1.1); opacity: 0.4; }
+html.sh-classic-battle .player-characters .skillimage.selected-target,
+html.sh-classic-battle .player-characters .skillimage[aria-pressed="true"] { border-color: #ffc27a !important; box-shadow: 0 0 0 2px #2a1d14, 0 0 14px #ff9a2e; transform: translateY(-2px); }
+html.sh-classic-battle .player-characters .skill-cooldown {
+  position: absolute; inset: 0; display: grid; place-items: center; background: #000000a0; color: #fff;
+  font: 700 30px/1 'Arena Condensed', sans-serif; text-shadow: 0 2px 3px #000; pointer-events: none;
+}
+html.sh-classic-battle .player-characters .queue-order {
+  position: absolute; right: 3px; top: 3px; width: 18px; height: 18px; display: grid; place-items: center; border: 2px solid #2a1d14; border-radius: 50%;
+  background: #ff9a2e; color: #2a1d14; font: 700 12px/1 'Arena Condensed', sans-serif;
+}
+/* The battle options (log) menu. */
+html.sh-classic-battle .bs-gear-btn {
+  width: 30px; height: 30px; padding: 7px 6px; margin: 0; display: flex; flex-direction: column; justify-content: space-between;
+  border: 1.5px solid rgba(255, 150, 50, 0.8); border-radius: 8px; background: rgba(12, 9, 8, 0.92); cursor: pointer;
+}
+html.sh-classic-battle .bs-gear-btn i { display: block; height: 2px; border-radius: 1px; background: #fff; }
+html.sh-classic-battle .bs-gear-menu {
+  position: absolute; left: 0; top: 36px; width: 280px; padding: 8px; border-radius: 10px; background: rgba(12, 9, 8, 0.96);
+  border: 1.5px solid rgba(255, 150, 50, 0.8); color: #fff;
+}
+html.sh-classic-battle .bs-gear-menu[hidden] { display: none; }
+html.sh-classic-battle .bs-gear-menu .log-panel summary { color: #fff; font: 700 13px/1.4 'Arena Condensed', sans-serif; text-transform: uppercase; cursor: pointer; }
+html.sh-classic-battle #battle-log { max-height: 240px; overflow: auto; color: #f4ece0; font: 12px/1.35 Tahoma, Arial, sans-serif; }
+
+/* ------------------------------------------------------------ skill panel text */
+html.sh-classic-battle #move-panel .ingameskillname { color: #ffb15c !important; }
+html.sh-classic-battle #move-panel .ingameskilldescription { color: #f3e9de !important; }
+html.sh-classic-battle #move-panel :is(.energytext, .ingameclasses, .ingamecooldown) { color: #e9e3dc !important; }
+html.sh-classic-battle #move-panel .match-error { color: #ff7a5a !important; }
+html.sh-classic-battle #move-panel .ingame-target-hint {
+  position: absolute; left: 42%; top: -30px; right: auto; bottom: auto; width: max-content; max-width: 660px; transform: translateX(-50%);
+  margin: 0; padding: 5px 12px; border-radius: 999px; border: 1px solid rgba(255, 150, 50, 0.8); background: rgba(12, 9, 8, 0.92);
+  color: #ffd9b0 !important; font: 700 12px/1.2 'Arena Condensed', sans-serif; text-align: center; white-space: nowrap; z-index: 5;
+}
+html.sh-classic-battle #move-panel .ingame-target-hint:empty { display: none; }
+html.sh-classic-battle #move-panel .skill-browser-icons { display: flex; flex-wrap: nowrap; gap: 3px; max-width: 150px !important; }
+html.sh-classic-battle #move-panel .skill-browser-icon {
+  flex: none; width: 24px !important; height: 24px !important; min-width: 0 !important; padding: 0; margin: 0; overflow: hidden; border: 1.5px solid rgba(255, 150, 50, 0.75); border-radius: 4px; background: #1a1412; cursor: pointer;
+}
+html.sh-classic-battle #move-panel .skill-browser-icon .portrait { display: block; width: 100%; height: 100%; object-fit: cover; }
+html.sh-classic-battle #move-panel .skill-browser-icon[aria-pressed=true] { border-color: #fff; box-shadow: 0 0 6px #ff9a2e; }
+html.sh-classic-battle.battle-portrait #move-panel .ingame-target-hint { max-width: 460px; white-space: normal; }
+
+/* The empty queued-skill box shows the "?" like the other layouts. */
+html.sh-classic-battle .player-characters .skillqueue { background: #2b2420 url('art/skillqqueue.png') center / cover no-repeat !important; }
+html.sh-classic-battle .player-characters .skillqueue.filled { background: #1a1412 !important; }
+
+/* ------------------------------------------------------------ pop-ups: end of turn, exchange, surrender */
+html.sh-classic-battle dialog:is(#turn-confirmation, #exchange-dialog, #surrender-confirm) {
+  visibility: visible !important;
+  position: fixed !important;
+  inset: auto !important;
+  left: 50% !important;
+  top: 50% !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  width: 460px !important;
+  max-width: calc(100vw - 24px);
+  padding: 20px 24px 18px;
+  margin: 0 !important;
+  transform: translate(-50%, -50%) !important;
+  border: 1.5px solid rgba(255, 150, 50, 0.85) !important;
+  border-radius: 14px !important;
+  background: radial-gradient(ellipse at 50% 0%, rgba(190, 80, 10, 0.3), transparent 60%), linear-gradient(180deg, #160f0c, #0a0807) !important;
+  box-shadow: 0 0 22px rgba(240, 120, 20, 0.55), 0 18px 40px rgba(0, 0, 0, 0.7);
+  color: #f3e9de;
+  font-family: 'Arena Condensed', 'Roboto Condensed', sans-serif;
+  z-index: 9000;
+}
+html.sh-classic-battle dialog:is(#turn-confirmation, #exchange-dialog, #surrender-confirm)::before { display: none; }
+/* The Comic styles place these pieces absolutely inside their own box; here they simply flow top to bottom. */
+html.sh-classic-battle dialog:is(#turn-confirmation, #exchange-dialog, #surrender-confirm) > *,
+html.sh-classic-battle dialog:is(#turn-confirmation, #exchange-dialog) :is(.chakra-container, .exchange_chakra_container) > * {
+  position: static !important; inset: auto !important; transform: none !important; width: auto !important; height: auto !important; margin-left: 0; margin-right: 0;
+}
+html.sh-classic-battle dialog:is(#turn-confirmation, #exchange-dialog, #surrender-confirm) :is(.ok-buttonendturn, .cancel-buttonendturn, .ok-buttonexchange, .cancel-buttonexchange) {
+  display: inline-block; position: static !important; width: auto !important; min-width: 120px; height: auto !important; margin: 6px 6px 0 !important;
+}
+html.sh-classic-battle #surrender-confirm .surrender-preview { width: 150px !important; height: 120px !important; margin: 4px auto 14px !important; }
+html.sh-classic-battle dialog:is(#turn-confirmation, #exchange-dialog, #surrender-confirm)::backdrop { background: rgba(5, 3, 2, 0.55); }
+html.sh-classic-battle :is(#turn-confirmation .chakrachoose, #surrender-confirm .chakrachoose, #exchange-dialog .exchange_chakra_title) {
+  color: #fff; font: 400 24px/1.1 'Arena Brush', 'Caveat Brush', cursive; letter-spacing: 0.02em;
+}
+html.sh-classic-battle #turn-confirmation .chakrachoosered { color: #ffb15c; }
+html.sh-classic-battle :is(#turn-confirmation, #exchange-dialog) :is(.chakra-title, .chakra-row, .exchange_chakra_row, label) { color: #f3e9de; }
+html.sh-classic-battle #turn-confirmation .chakra-buttons button { color: #ffb15c; }
+html.sh-classic-battle #turn-confirmation .chakra-buttons button:not(:disabled):hover { color: #fff; }
+html.sh-classic-battle #turn-confirmation .skillpreview { border: 1.5px solid rgba(255, 150, 50, 0.8); border-radius: 6px; background: #1a1412; }
+html.sh-classic-battle #turn-confirmation .end-turn-status,
+html.sh-classic-battle #exchange-dialog [role="status"] { color: #ffc27a; }
+html.sh-classic-battle #exchange-dialog select { border: 1.5px solid rgba(255, 150, 50, 0.8); border-radius: 6px; background: #1a1412; color: #fff; }
+html.sh-classic-battle :is(#turn-confirmation, #exchange-dialog, #surrender-confirm) :is(.ok-buttonendturn, .cancel-buttonendturn, .ok-buttonexchange, .cancel-buttonexchange) {
+  border: 1.5px solid rgba(255, 150, 50, 0.85); border-radius: 10px; background: linear-gradient(180deg, #ff9a2e, #c4570b); color: #fff;
+  font: 400 22px/1.1 'Arena Brush', 'Caveat Brush', cursive; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6);
+}
+html.sh-classic-battle :is(#turn-confirmation, #exchange-dialog, #surrender-confirm) :is(.cancel-buttonendturn, .cancel-buttonexchange) {
+  background: linear-gradient(180deg, rgba(30, 22, 18, 0.95), rgba(12, 9, 8, 0.95));
+}
+html.sh-classic-battle :is(#turn-confirmation, #exchange-dialog, #surrender-confirm) :is(.ok-buttonendturn, .cancel-buttonendturn, .ok-buttonexchange, .cancel-buttonexchange):not(:disabled):hover {
+  border-color: #ffd9b0; box-shadow: 0 0 14px rgba(255, 140, 30, 0.8); background: linear-gradient(180deg, #ffad4d, #d8650f); color: #fff;
+}
+html.sh-classic-battle #surrender-confirm .surrender-preview { border: 1.5px solid rgba(255, 150, 50, 0.85); border-radius: 8px; }
+
+/* ------------------------------------------------------------ the end-of-battle screen */
+html.sh-classic-battle .battle-end-overlay {
+  position: absolute; inset: 0; z-index: 8000; display: grid; place-items: center; background: rgba(6, 4, 3, 0.72);
+}
+html.sh-classic-battle .battle-end-overlay[hidden] { display: none; }
+html.sh-classic-battle .battle-end-panel {
+  position: relative; width: 560px; min-height: 240px; box-sizing: border-box; padding: 22px 26px 22px 262px; border-radius: 16px;
+  border: 1.5px solid rgba(255, 150, 50, 0.85); background: radial-gradient(ellipse at 50% 0%, rgba(190, 80, 10, 0.3), transparent 60%), linear-gradient(180deg, #160f0c, #0a0807);
+  box-shadow: 0 0 26px rgba(240, 120, 20, 0.6), 0 18px 40px rgba(0, 0, 0, 0.7); text-align: left;
+}
+html.sh-classic-battle .battle-end-portrait {
+  position: absolute; left: 22px; top: 22px; width: 216px; height: 196px; object-fit: cover; border-radius: 10px;
+  border: 2px solid rgba(255, 210, 160, 0.9); box-shadow: 0 0 0 2px rgba(240, 120, 20, 0.85); background: #1a1412;
+}
+html.sh-classic-battle .battle-end-overlay:not(.won) .battle-end-portrait { filter: grayscale(0.7); }
+html.sh-classic-battle .battle-end-title { margin: 6px 0 10px; color: #ffb15c; font: 400 46px/1 'Arena Brush', 'Caveat Brush', cursive; text-transform: uppercase; }
+html.sh-classic-battle .battle-end-message { margin: 0 0 20px; color: #f3e9de; font: 700 16px/1.3 'Arena Condensed', sans-serif; text-transform: uppercase; }
+html.sh-classic-battle .battle-end-continue {
+  padding: 6px 24px; border: 1.5px solid rgba(255, 150, 50, 0.85); border-radius: 10px; background: linear-gradient(180deg, #ff9a2e, #c4570b);
+  color: #fff; font: 400 24px/1.1 'Arena Brush', 'Caveat Brush', cursive; cursor: pointer;
+}
+html.sh-classic-battle .battle-end-continue:hover { box-shadow: 0 0 14px rgba(255, 140, 30, 0.8); }
+html.sh-classic-battle.battle-portrait .battle-end-panel { width: 440px; padding: 230px 22px 22px; text-align: center; }
+html.sh-classic-battle.battle-portrait .battle-end-portrait { left: 50%; transform: translateX(-50%); }
+html.sh-classic-battle.battle-portrait .bs-gear { left: 6px; top: 150px; }
