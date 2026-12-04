@@ -18,7 +18,7 @@ globalThis.shinobiMissions.push({
 // Each fighter has its own consecutive-win objective.
 const shinobiBorderMissions = [
   ['kisames-sharks', 'Kisame’s Sharks', 8, 'hoshigaki-kisame-(s)', 'samehada-fusion-kisame-(s)'],
-  ['1-tailed', 'One-Tail Shukaku', 8, 'shukaku-gaara', 'kazekage-gaara-(s)'],
+  ['1-tailed', 'One-Tail Kyuubi Cloak', 8, 'uzumaki-naruto', 'kyuubi-naruto'],
   ['madaras-susanoo', 'Madara’s Susanoo', 10, 'uchiha-madara', 'edo-tensei-susanoo-madara-(s)'],
   ['orochimarus-snakes', 'Orochimaru’s Snakes', 8, 'orochimaru', 'orochimaru-(s)'],
   ['4-tailed', 'Four-Tail Cloak', 8, 'kyuubi-naruto', 'four-tail-kyuubi-naruto-(s)'],
@@ -27,7 +27,7 @@ const shinobiBorderMissions = [
   ['7th-gate', 'Seventh Gate', 10, 'maito-gai-(s)', 'shinobi-war-might-guy-(s)'],
   ['gaara', 'Gaara’s Sand', 8, 'gaara-of-the-desert', 'shinobi-alliance-gaara-(s)'],
   ['shinos-bugs', 'Shino’s Bugs', 8, 'aburame-shino', 'shinobi-alliance-shino-(s)'],
-  ['six-tailed-3', 'Six-Tail Saiken', 10, 'utakata-(s)', 'shinobi-war-tobi-(s)'],
+  ['six-tailed-3', 'Six-Tail Kyuubi', 10, 'four-tail-kyuubi-naruto-(s)', 'sennin-naruto-(s)'],
   ['toads', 'Mount Myoboku Toads', 8, 'sennin-jiraiya-(s)', 'sennin-naruto-(s)'],
   ['8th-gate', 'Eighth Gate', 12, 'shinobi-war-might-guy-(s)', 'shinobi-alliance-lee-(s)'],
   ['wood-style', 'Wood Style', 8, 'shodai-hokage', 'yamato-(s)'],
