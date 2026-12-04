@@ -14665,6 +14665,7 @@ async function initDb() {
     if (shinobiEnabled) {
         await require('./shinobi-launch-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-twin-dragons-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-obito-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
     }
     await hydrateCharactersDataFromStoredOverrides();
     const startupMigrationState = await appStateCollection.findOne(
