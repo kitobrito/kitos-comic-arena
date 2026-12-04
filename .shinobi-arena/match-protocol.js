@@ -76,13 +76,24 @@ globalThis.ShinobiMatchProtocol = (() => {
         return { side, reservations: planned.reservations };
       },
       resolveSkills({ side, reservations }) {
-        const refundableRandom = { ...action.random };
         const queued = action.moves.map(move => ({ ...move, actorSlot: move.slot }));
+        const needsPayment = queued.some(move => engine.skillFor(game, game.teams[side][move.slot], move.skill).usesRandomPayment);
+        // Keep the aggregate refund order for existing match logs. Payment-dependent skills reserve
+        // each cast’s share in queue order and refund only that share when the cast becomes invalid.
+        const unallocatedRandom = needsPayment
+          ? Object.fromEntries(engine.chakraTypes.map(type => [type, action.random?.[type] ?? 0]))
+          : { ...action.random };
         for (const { action: move, actorSlot } of resolution.queuedSkills(queued, () => game.winner === null)) {
           const unit = game.teams[side][actorSlot];
           const target = targetFor(game, move.target);
-          if (!engine.cast(game, unit, move.skill, target, { prepaid: true })) {
-            battleChakra.refundReservedChakra(game.chakra[side], reservations.get(actorSlot), refundableRandom);
+          const reservation = reservations.get(actorSlot);
+          const assigned = {};
+          if (needsPayment) {
+            battleChakra.refundReservedChakra(assigned, { requiredRandom: reservation.requiredRandom }, unallocatedRandom);
+          }
+          const randomPayment = Object.entries(assigned).flatMap(([type, count]) => Array(count).fill(type));
+          if (!engine.cast(game, unit, move.skill, target, { prepaid: true, randomPayment })) {
+            battleChakra.refundReservedChakra(game.chakra[side], reservation, needsPayment ? assigned : unallocatedRandom);
             game.log.push(`${unit.fighter.name}'s queued skill could no longer be used.`);
           }
         }
