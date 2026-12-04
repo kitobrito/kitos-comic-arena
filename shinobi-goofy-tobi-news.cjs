@@ -1,7 +1,7 @@
 'use strict';
 
 const title = 'Shinobi Arena: Goofy Tobi (S) joins the roster';
-const key = 'shinobi-goofy-tobi-news-v1';
+const key = 'shinobi-goofy-tobi-news-v2';
 const id = '6a211c110000000000000014';
 const paragraphs = [
     'Goofy Tobi (S) joins the roster just before Tobi (S). Body Slip reflects an incoming skill, Frilled-Neck Lizard disrupts chakra, and Underground Hiding plants Explosive Land Mines and opens up Wack-a-Mole.',
@@ -13,6 +13,7 @@ module.exports = async function publishShinobiGoofyTobiNews(news, appState, Obje
     const publishedAt = new Date();
     const blocks = [
         ...paragraphs.map((text) => ({ type: 'paragraph', text })),
+        { type: 'character', id: '/chars/goofy-tobi-(s)', allSkills: true },
         { type: 'link', text: 'Open Shinobi Arena', href: '/shinobi-arena' },
     ];
     await news.updateOne({ _id: new ObjectId(id) }, {

@@ -1,7 +1,7 @@
 'use strict';
 
 const title = 'Shinobi Arena: Human Path Pain balance update';
-const key = 'shinobi-brain-plunder-news-v1';
+const key = 'shinobi-brain-plunder-news-v2';
 const id = '6a211c110000000000000013';
 const paragraphs = [
     'Brain Plunder now becomes Soul Steal on Human Path Pain’s next turn. The replacement lasts one turn and targets the enemy hit by Brain Plunder.',
@@ -12,6 +12,7 @@ module.exports = async function publishShinobiBrainPlunderNews(news, appState, O
     const publishedAt = new Date();
     const blocks = [
         ...paragraphs.map((text) => ({ type: 'paragraph', text })),
+        { type: 'character', id: '/chars/human-path-pein-(s)', allSkills: true },
         { type: 'link', text: 'Open Shinobi Arena', href: '/shinobi-arena' },
     ];
     await news.updateOne({ _id: new ObjectId(id) }, {
