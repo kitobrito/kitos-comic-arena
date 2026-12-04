@@ -38,6 +38,13 @@ test('Shinobi queues, cancels, reconnects and pairs both players in quick, ranke
                 },
             }));
         }
+        // This test covers the Naruto-Arena layout; the Classic layout has its own test.
+        for (const context of contexts) {
+            await context.addInitScript(() => {
+                localStorage.setItem('shinobiUiLayout.selection', 'scroll');
+                localStorage.setItem('shinobiUiLayout.ingame', 'scroll');
+            });
+        }
         const pages = await Promise.all(contexts.map(context => context.newPage()));
         const guest = await browser.newContext();
         contexts.push(guest);

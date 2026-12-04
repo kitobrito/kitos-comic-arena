@@ -28,23 +28,23 @@ function layoutFor(stored = {}, search = '', pathname = '/shinobi/index.html') {
     return { layout: context.window.ShinobiUiLayout, classes, storage };
 }
 
-test('Naruto-Arena is the default; Classic is a saved choice per screen, and ?layout= wins', () => {
+test('Classic is the default; Naruto-Arena is a saved choice per screen, and ?layout= wins', () => {
     const plain = layoutFor();
-    assert.equal(plain.layout.select, 'scroll');
-    assert.equal(plain.layout.ingame, 'scroll');
-    assert.equal(plain.classes.has('sh-classic-select'), false);
+    assert.equal(plain.layout.select, 'arena');
+    assert.equal(plain.layout.ingame, 'arena');
+    assert.ok(plain.classes.has('sh-classic-select'));
 
-    const saved = layoutFor({ 'shinobiUiLayout.selection': 'arena', 'shinobiUiLayout.ingame': 'arena' });
-    assert.equal(saved.layout.select, 'arena');
-    assert.equal(saved.layout.ingame, 'arena');
-    assert.ok(saved.classes.has('sh-classic-select'));
+    const saved = layoutFor({ 'shinobiUiLayout.selection': 'scroll', 'shinobiUiLayout.ingame': 'scroll' });
+    assert.equal(saved.layout.select, 'scroll');
+    assert.equal(saved.layout.ingame, 'scroll');
+    assert.equal(saved.classes.has('sh-classic-select'), false);
 
-    assert.equal(layoutFor({}, '?layout=classic').layout.ingame, 'arena');
+    assert.equal(layoutFor({ 'shinobiUiLayout.ingame': 'scroll' }, '?layout=classic').layout.ingame, 'arena');
     assert.equal(layoutFor({ 'shinobiUiLayout.ingame': 'arena' }, '?layout=naruto-arena').layout.ingame, 'scroll');
     const { layout, storage } = layoutFor();
-    layout.set('ingame', 'arena');
+    layout.set('ingame', 'scroll');
     layout.set('ingame', 'nonsense');
-    assert.equal(storage['shinobiUiLayout.ingame'], 'arena');
+    assert.equal(storage['shinobiUiLayout.ingame'], 'scroll');
 });
 
 test('the page loads the layout choice before the stage script, and the router serves the new files', () => {

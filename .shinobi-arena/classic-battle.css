@@ -353,15 +353,17 @@ html.sh-classic-battle #surrender-confirm .surrender-preview { border: 1.5px sol
 /* ------------------------------------------------------------ the end-of-battle screen */
 html.sh-classic-battle .battle-end-overlay {
   position: absolute; inset: 0; z-index: 8000; display: grid; place-items: center; background: rgba(6, 4, 3, 0.72);
+  /* Comic Arena's styles keep this hidden until their own "visible" class; Shinobi shows it with [hidden]. */
+  visibility: visible !important; opacity: 1 !important; pointer-events: auto !important;
 }
 html.sh-classic-battle .battle-end-overlay[hidden] { display: none; }
 html.sh-classic-battle .battle-end-panel {
-  position: relative; width: 560px; min-height: 240px; box-sizing: border-box; padding: 22px 26px 22px 262px; border-radius: 16px;
+  position: relative !important; top: auto !important; left: auto !important; transform: none !important; width: 560px !important; height: auto !important; min-height: 240px; box-sizing: border-box; padding: 22px 26px 30px 262px; border-radius: 16px;
   border: 1.5px solid rgba(255, 150, 50, 0.85); background: radial-gradient(ellipse at 50% 0%, rgba(190, 80, 10, 0.3), transparent 60%), linear-gradient(180deg, #160f0c, #0a0807);
   box-shadow: 0 0 26px rgba(240, 120, 20, 0.6), 0 18px 40px rgba(0, 0, 0, 0.7); text-align: left;
 }
 html.sh-classic-battle .battle-end-portrait {
-  position: absolute; left: 22px; top: 22px; width: 216px; height: 196px; object-fit: cover; border-radius: 10px;
+  position: absolute !important; left: 22px !important; top: 22px !important; right: auto !important; width: 216px !important; height: 196px !important; object-fit: cover; border-radius: 10px;
   border: 2px solid rgba(255, 210, 160, 0.9); box-shadow: 0 0 0 2px rgba(240, 120, 20, 0.85); background: #1a1412;
 }
 html.sh-classic-battle .battle-end-overlay:not(.won) .battle-end-portrait { filter: grayscale(0.7); }
@@ -393,3 +395,7 @@ html.sh-classic-battle body .player-characters .skillimage {
 html.sh-classic-battle.battle-portrait body .player-characters .skillscrollingame { min-width: 226px; height: 54px !important; gap: 4px; padding: 5px 6px 5px 50px !important; }
 html.sh-classic-battle.battle-portrait body .player-characters .skillqueue { top: 5px !important; left: 5px !important; width: 40px !important; height: 40px !important; }
 html.sh-classic-battle.battle-portrait body .player-characters .skillimage { width: 40px !important; height: 40px !important; }
+html.sh-classic-battle .battle-end-copy { position: static !important; width: auto !important; height: auto !important; transform: none !important; text-align: left; }
+html.sh-classic-battle.battle-portrait .battle-end-copy { text-align: center; }
+/* The role/health line sits clear of the bottom enemy portrait, which overlaps the panel's top-right corner. */
+html.sh-classic-battle:not(.battle-portrait) #move-panel .ingamecharacterrole { right: 140px !important; color: #ffc27a !important; }

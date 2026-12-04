@@ -1,10 +1,10 @@
 /*
  * Shinobi Arena user interface layouts (the same choice Comic and Pokémon Arena offer in Settings > User interface).
  *
- *   Character select   scroll  Naruto-Arena layout (default)    html.ss-shinobi (scroll-select.css)
- *                      arena   Classic layout                   html.sh-classic-select (classic-select.css)
- *   In-game            scroll  Naruto-Arena layout (default)    html.battle-scroll (scroll-battle.css)
- *                      arena   Classic battle interface         html.battle-experimental.sh-classic-battle
+ *   Character select   arena   Classic layout (default)         html.sh-classic-select (classic-select.css)
+ *                      scroll  Naruto-Arena layout              html.ss-shinobi (scroll-select.css)
+ *   In-game            arena   Classic battle interface (default) html.battle-experimental.sh-classic-battle
+ *                      scroll  Naruto-Arena layout              html.battle-scroll (scroll-battle.css)
  *                              (the Comic/Pokémon battle styles plus classic-battle.css)
  *
  * Loaded synchronously in the <head>, before the layout stylesheets. The choice is saved on this device;
@@ -16,18 +16,20 @@
   var KEYS = { selection: 'shinobiUiLayout.selection', ingame: 'shinobiUiLayout.ingame' };
   var OPTIONS = {
     selection: [
-      { id: 'scroll', name: 'Naruto-Arena', blurb: 'A roster scroll with your team, Ladder, Quick and Private game buttons above it.' },
       { id: 'arena', name: 'Classic', blurb: 'A big character stage, the roster beside it, your team and the Ladder, Quick and Private game buttons.' },
+      { id: 'scroll', name: 'Naruto-Arena', blurb: 'A roster scroll with your team, Ladder, Quick and Private game buttons above it.' },
     ],
     ingame: [
-      { id: 'scroll', name: 'Naruto-Arena', blurb: 'Skill scrolls beside each character, the opponent’s team on the right, and scroll buttons at the bottom.' },
       { id: 'arena', name: 'Classic', blurb: 'The battle interface: a framed board with the skill panel along the bottom.' },
+      { id: 'scroll', name: 'Naruto-Arena', blurb: 'Skill scrolls beside each character, the opponent’s team on the right, and scroll buttons at the bottom.' },
     ],
   };
   var read = function (key) { try { return localStorage.getItem(key); } catch (e) { return null; } };
   var write = function (key, value) { try { localStorage.setItem(key, value); } catch (e) { /* storage blocked */ } };
   var valid = function (page, id) { return OPTIONS[page].some(function (o) { return o.id === id; }); };
-  var get = function (page) { var stored = read(KEYS[page]); return valid(page, stored) ? stored : 'scroll'; };
+  // Classic is the default; a player who picked Naruto-Arena keeps it.
+  var DEFAULT = 'arena';
+  var get = function (page) { var stored = read(KEYS[page]); return valid(page, stored) ? stored : DEFAULT; };
   var set = function (page, id) { if (valid(page, id)) write(KEYS[page], id); };
   var forced = (function () {
     try { return (new URLSearchParams(window.location.search).get('layout') || '').toLowerCase(); } catch (e) { return ''; }
@@ -47,7 +49,7 @@
   // The classic battle borrows Comic and Pokémon Arena's battle styles. They are only switched on while a battle
   // is showing (scroll-stage.js), so they never touch the character select.
   var BATTLE_STYLES = ['/styles/style.css?v=shinobi-classic-1', '/styles/ingame-experimental.css?v=shinobi-classic-1',
-    '/styles/ingame-arena-skin.css?v=shinobi-classic-1', 'classic-battle.css?v=shinobi-classic-2'];
+    '/styles/ingame-arena-skin.css?v=shinobi-classic-1', 'classic-battle.css?v=shinobi-classic-4'];
   var links = [];
   function battleStyles(on) {
     if (on && !links.length) {
@@ -66,6 +68,6 @@
   if (ingame === 'arena' && /ingame/i.test(window.location.pathname)) battleStyles(true);
 
   window.ShinobiUiLayout = {
-    OPTIONS: OPTIONS, get: get, set: set, select: select, ingame: ingame, battleStyles: battleStyles,
+    OPTIONS: OPTIONS, DEFAULT: DEFAULT, get: get, set: set, select: select, ingame: ingame, battleStyles: battleStyles,
   };
 })();

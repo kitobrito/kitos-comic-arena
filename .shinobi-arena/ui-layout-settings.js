@@ -44,7 +44,7 @@
     backdrop.querySelector('.shu-list').innerHTML = L.OPTIONS[tab].map(function (o) {
       var on = o.id === saved;
       return '<button type="button" class="shu-opt' + (on ? ' on' : '') + '" data-shu-choose="' + o.id + '" aria-pressed="' + on + '">'
-        + '<span><b>' + esc(o.name) + (o.id === 'scroll' ? '<small>Default</small>' : '') + '</b>' + esc(o.blurb) + '</span><i class="shu-radio" aria-hidden="true"></i></button>';
+        + '<span><b>' + esc(o.name) + (o.id === L.DEFAULT ? '<small>Default</small>' : '') + '</b>' + esc(o.blurb) + '</span><i class="shu-radio" aria-hidden="true"></i></button>';
     }).join('');
     // Switching now reloads the page; in a battle that only makes sense for the battle layout, and the battle
     // reconnects on its own after the reload.
