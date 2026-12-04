@@ -41,3 +41,21 @@ test('Goofy Tobi and Human Path Pain announcements request the complete kit and 
     assert.ok(fighter.skills.length > 4);
   }
 });
+
+test('Shinobi mission artwork links to the exact mission featured in each news post', async () => {
+  const missions = globalThis.ShinobiMissions.missions;
+  for (const [publisher, slugs] of [
+    ['shinobi-launch-news.cjs', ['the-hidden-lotus']],
+    ['shinobi-obito-news.cjs', ['obitos-redemption', 'the-man-behind-the-mask']],
+    ['shinobi-twin-dragons-news.cjs', ['the-twin-dragons']],
+    ['shinobi-goofy-tobi-news.cjs', ['tobi-is-a-good-boy']],
+  ]) {
+    const saved = [];
+    const news = { updateOne: async (_query, update) => saved.push(update.$set) };
+    const appState = { findOne: async () => null, updateOne: async () => {} };
+    await require('../' + publisher)(news, appState, function ObjectId(value) { this.id = value; });
+    const links = saved[0].blocks.filter(block => block.type === 'image' && block.href);
+    assert.deepEqual(links.map(block => block.href), slugs.map(slug => '/shinobi-missions?mission=' + slug));
+    assert.ok(slugs.every(slug => missions.some(mission => mission.id === '/mission/' + slug)));
+  }
+});

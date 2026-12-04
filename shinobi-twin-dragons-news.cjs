@@ -3,7 +3,7 @@
 // The Shinobi Arena news post announcing Twin Dragons Might Guy.
 // Bump the key whenever the text changes so every server publishes the new version once.
 const title = 'Shinobi Arena: Twin Dragons Might Guy joins the roster';
-const key = 'shinobi-twin-dragons-guy-news-v1';
+const key = 'shinobi-twin-dragons-guy-news-v2';
 const id = '6a211c110000000000000010';
 
 const character = (slug, ...skills) => ({ type: 'character', id: '/chars/' + slug, skills });
@@ -21,7 +21,7 @@ module.exports = async function publishShinobiTwinDragonsNews(news, appState, Ob
     const publishedAt = new Date();
     const blocks = [
         ...paragraphs.slice(0, 4).map(text => ({ type: 'paragraph', text })),
-        { type: 'image', src: '/shinobi/art/twin-dragons-guy/mission.jpg', alt: 'The Twin Dragons mission: Might Guy swinging his nunchaku' },
+        { type: 'image', src: '/shinobi/art/twin-dragons-guy/mission.jpg', alt: 'The Twin Dragons mission: Might Guy swinging his nunchaku', href: '/shinobi-missions?mission=the-twin-dragons' },
         character('twin-dragons-might-guy', 'Dragon’s Bite', 'Dragon’s Wings', 'Dragon’s Claws', 'Dragon’s Tail',
             'Passive: Twin Dragons Nunchaku'),
         { type: 'divider' },

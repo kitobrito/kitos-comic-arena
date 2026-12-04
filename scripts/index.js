@@ -917,7 +917,12 @@
         image.src = String(block.src);
         image.alt = String(block.alt || "");
         image.loading = "lazy";
-        figure.appendChild(image);
+        if (/^\/(?!\/)/.test(String(block.href || ""))) {
+          var imageLink = document.createElement("a");
+          imageLink.href = block.href;
+          imageLink.appendChild(image);
+          figure.appendChild(imageLink);
+        } else figure.appendChild(image);
         body.appendChild(figure);
         return;
       }
