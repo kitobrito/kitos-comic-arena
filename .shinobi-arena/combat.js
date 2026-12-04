@@ -241,6 +241,8 @@ globalThis.ShinobiCombat = (() => {
     if (target.izanagi) return 0;
     if (effect(game, target, 'absoluteGuard') || effect(game, target, 'damageGuard')) return 0;
     const { exposed, classes, blocked } = damageFlags(game, source, target);
+    if (source.side !== target.side && effect(game, target, 'goofyUnderground') &&
+        /\b(physical|chakra)\b/.test(classes)) return 0;
     if (type === 'affliction' && (effect(game, target, 'afflictionGuard') || target.whiteClones >= 9)) return 0;
     const ignoresGuard = ['affliction', 'ignoresGuard', 'piercingIgnoresGuard'].includes(type);
     if (blocked && (!ignoresGuard || (type === 'affliction' && (effect(game, target, 'classGuard')?.includes('affliction') ||
@@ -285,6 +287,7 @@ globalThis.ShinobiCombat = (() => {
     if (type === 'affliction' && living(game, 1 - target.side).some(unit => unit.gamabunta)) value += 5;
     if (classes.includes('mental') && effect(game, target, 'mentalFragile')) value *= 2;
     if (fixed) value = Math.min(value, baseValue);
+    if (value > 0 && effect(game, target, 'goofyWackExposure')) value += 5;
     if (type !== 'affliction' && !irreducible) {
       const weakened = [...source.marks.keys()].some(unit => marked(game, source, unit, 'female'));
       if (weakened) value -= 5;
@@ -601,6 +604,8 @@ globalThis.ShinobiCombat = (() => {
     if (tax?.some(type => skillFor(game, unit, index).classes.toLowerCase().includes(type))) costs.push('random');
     if (effect(game, unit, 'nonMentalTax') && isHarmful(move) &&
         !skillFor(game, unit, index).classes.toLowerCase().includes('mental')) costs.push('random');
+    const lizardTax = effect(game, unit, 'goofyLizardTax');
+    if (lizardTax && isHarmful(move)) costs.push(lizardTax);
     if (effect(game, unit, 'bloodlineTax') && isHarmful(move)) costs.push('bloodline');
     if (effect(game, unit, 'mindShatter')) {
       const types = { physical: 'taijutsu', chakra: 'ninjutsu', mental: 'genjutsu', affliction: 'bloodline' };
@@ -610,7 +615,7 @@ globalThis.ShinobiCombat = (() => {
     return starterKit(unit)?.adjustCost?.(game, unit, index, costs) ?? costs;
   }
 
-  function price(game, unit, index) {
+  function price(game, unit, index, randomPayment) {
     const costs = skillCosts(game, unit, index);
     const remaining = { ...game.chakra[unit.side] };
     for (const type of costs.filter(type => type !== 'random')) {
@@ -621,6 +626,7 @@ globalThis.ShinobiCombat = (() => {
       const type = chakraTypes.reduce((best, candidate) => remaining[candidate] > remaining[best] ? candidate : best);
       if (!remaining[type]) return null;
       remaining[type]--;
+      randomPayment?.push(type);
     }
     return remaining;
   }
@@ -687,13 +693,13 @@ globalThis.ShinobiCombat = (() => {
     if (!alive[0] || !alive[1]) game.winner = alive[0] ? 0 : alive[1] ? 1 : 'draw';
   }
 
-  function cast(game, unit, index, target, { prepaid = false } = {}) {
+  function cast(game, unit, index, target, { prepaid = false, randomPayment = [] } = {}) {
     if (!options(game, unit, index, { ignoreCost: prepaid }).includes(target)) return false;
     unit.lastUsedIndex = index;
     const move = moveFor(game, unit, index);
     const skill = skillFor(game, unit, index, move);
     const name = skillName(unit, index, game, skill);
-    if (!prepaid) game.chakra[unit.side] = price(game, unit, index);
+    if (!prepaid) game.chakra[unit.side] = price(game, unit, index, randomPayment);
     unit.acted = game.turn;
     if (!move.overrideCooldown) {
       const spiderTax = living(game, 1 - unit.side).some(enemy => effect(game, enemy, 'spiderTax')) ? 1 : 0;
@@ -711,7 +717,7 @@ globalThis.ShinobiCombat = (() => {
     game.missionActions.push({ side: unit.side, id: unit.fighter.id, name,
       sharingan: starterKit(unit)?.sharinganTarget?.(game, unit, target) ?? false });
     const classes = skill.classes.toLowerCase();
-    game.context = { source: unit, classes, name, index, move };
+    game.context = { source: unit, classes, name, index, move, randomPayment };
     if (effect(game, unit, 'granite') || effect(game, unit, 'daruiSoulNullification')) game.context.noEffects = true;
     const harmful = move.target === 'either team' ? target === 'all enemies'
       : move.target === 'any' ? target.side !== unit.side : isHarmful(move);
@@ -807,6 +813,11 @@ globalThis.ShinobiCombat = (() => {
           delete recipient.effects.waterPillar;
           heal(game, recipient, 20);
           recipient.shields += 15;
+        }
+        const bodySlip = effect(game, recipient, 'goofyBodySlip');
+        if (bodySlip?.hp && recipient.side !== unit.side && !effect(game, recipient, 'ignoreHelpful')) {
+          delete recipient.effects.goofyBodySlip;
+          return bodySlip;
         }
         return redirected;
       } : undefined,

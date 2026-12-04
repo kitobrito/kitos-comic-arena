@@ -254,11 +254,13 @@ globalThis.buildShinobiKits = ({
   const changedDamage = (g, unit, rounds, reduction) =>
     unit.modifiers.push({ until: g.turn + rounds * 2 - 1,
       reduction: Math.max(0, reduction - (effect(g, unit, 'surveillance') ? 15 : 0)) });
-  const afflictionOverTime = (g, u, t, rounds, damage, steal = false) =>
+  const afflictionOverTime = (g, u, t, rounds, damage, steal = false) => {
+    const recurring = { target: t, type: 'affliction', transferable: true };
     repeat(g, u, rounds, () => {
-      const dealt = hit(g, u, t, damage, 'affliction');
+      const dealt = hit(g, u, recurring.target, damage, 'affliction');
       if (steal) heal(g, u, dealt);
-    }, undefined, { target: t, type: 'affliction' });
+    }, undefined, recurring);
+  };
   const delayedGuard = (g, u, key, delay, duration, defense) => {
     when(g, u, key, delay, duration);
     tick(g, u, delay + 1, () => { u.shields += defense; });
@@ -650,6 +652,65 @@ globalThis.buildShinobiKits = ({
     cleanseHarmful(g, t);
     return moved;
   };
+  const goofyMine = 'goofyLandMines';
+  const takeGoofyHarmfulEffect = (g, u) => {
+    const status = Object.entries(u.effects).find(([key, entry]) => entry?.origin?.harmful && effect(g, u, key));
+    if (status) {
+      const [key, entry] = status;
+      delete u.effects[key];
+      return t => apply(g, t, key, (entry.until - g.turn + 1) / 2, entry.value, true);
+    }
+    const recurring = g.ticks.find(entry => entry.removable?.target === u && entry.removable.transferable)?.removable;
+    if (recurring) {
+      const ticks = g.ticks.filter(entry => entry.removable === recurring);
+      g.ticks = g.ticks.filter(entry => entry.removable !== recurring);
+      return t => {
+        recurring.target = t;
+        g.ticks.push(...ticks);
+      };
+    }
+    for (const [source, marks] of u.marks) {
+      if (source.side === u.side) continue;
+      const name = Object.keys(marks).find(key => key !== goofyMine && marked(g, u, source, key));
+      if (!name) continue;
+      const duration = (marks[name] - g.turn + 1) / 2;
+      delete marks[name];
+      return t => mark(g, t, source, name, duration);
+    }
+  };
+  const hasGoofyMine = (g, u, t) => marked(g, t, u, goofyMine);
+  const goofyHiding = (g, u) => {
+    apply(g, u, 'goofyUnderground', 1);
+    if (!effect(g, u, 'goofyUnderground')) return;
+    when(g, u, 'goofyWack', 1, 1);
+    strikeAs(g, u, 'Explosive Land Mines', 4, 'chakra ranged instant', () => {
+      for (const t of allEnemies(g, u)) {
+        const stacks = hasGoofyMine(g, u, t) ? count(t, u, goofyMine) : 0;
+        mark(g, t, u, goofyMine, Infinity);
+        if (!hasGoofyMine(g, u, t)) continue;
+        setCount(t, u, goofyMine, stacks + 1);
+        if (count(t, u, 'goofyMineWatcher')) continue;
+        setCount(t, u, 'goofyMineWatcher', 1);
+        watchCasts(g, u, t, Infinity, (game, caster) => {
+          if (!hasGoofyMine(game, u, caster)) return;
+          const remaining = count(caster, u, goofyMine) - 1;
+          setCount(caster, u, goofyMine, remaining);
+          if (!remaining) delete caster.marks.get(u)[goofyMine];
+          strikeAs(game, u, 'Explosive Land Mines', 4, 'chakra ranged instant',
+            () => hit(game, u, caster, 5, 'piercingIgnoresGuard'));
+        });
+      }
+    });
+  };
+  const goofyWack = enemy((g, u, t) => {
+    u.goofyLastWack = { target: t, turn: g.turn };
+    if (available(g, u, t)) {
+      stun(g, t, 'all', 1);
+      apply(g, t, 'goofyWackExposure', 1, true, true);
+    }
+    goofyHiding(g, u);
+  }, { catalogIndex: 5, overrideCooldown: true,
+    validTarget: (g, u, t) => !(u.goofyLastWack?.target === t && u.goofyLastWack.turn === g.turn - 2) });
   const susanooDamage = (target, amount) => amount + (target.hp <= 40 ? 10 : 0);
   const mountainCutter = enemies((g, u, targets) => targets.forEach(target =>
     hit(g, u, target, susanooDamage(target, 25), 'piercingIgnoresGuard')),
@@ -4339,6 +4400,23 @@ globalThis.buildShinobiKits = ({
         (u.barriers ??= []).push(u.maskedKyuubi);
       }, { allow: (_g, u) => u.hp <= 50, replace: (_g, u) => u.maskedKyuubi?.points ? bijuudama : null }),
       block,
+    ],
+    'goofy-tobi-(s)': [
+      enemy((g, u, t) => {
+        const transfer = takeGoofyHarmfulEffect(g, u);
+        hit(g, u, t, 25);
+        if (transfer && hasGoofyMine(g, u, t) && available(g, u, t) && !g.context?.noEffects && !g.context?.convert) {
+          transfer(t);
+        }
+      }),
+      enemy((g, u, t) => hidden(g, u, 'goofyBodySlip', 1, t), { harmful: false }),
+      enemy((g, u, t) => {
+        const type = g.context?.randomPayment?.[0];
+        if (!type || !available(g, u, t)) return;
+        disrupt(g, t, [type], u, hasGoofyMine(g, u, t));
+        apply(g, t, 'goofyLizardTax', 1, type, true);
+      }),
+      self(goofyHiding, { replace: (g, u) => window(g, u, 'goofyWack') ? goofyWack : null }),
     ],
     'tobi-(s)': [
       move('any', (g, u, t) => {
