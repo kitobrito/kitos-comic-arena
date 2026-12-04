@@ -121,3 +121,25 @@ test('Severed Arm Toss transfers a single harmful status to a mined enemy', () =
     assert.equal(engine.effect(game, naruto, 'weakness'), 5);
     assert.equal(naruto.effects.weakness.until, game.turn + 3);
 });
+
+test('an explicit Lizard payment is reserved separately and preserved when the turn is replayed', () => {
+    const { game, naruto } = match();
+    const target = { side: 1, slot: 0 };
+    const lizard = { slot: 0, skill: 2, target, chakraColor: 'genjutsu' };
+    const punch = { slot: 1, skill: 0, target };
+    const moves = [punch, lizard];
+    const plan = protocol.plan(game, moves, []);
+    assert.deepEqual(plan.paymentSlots, [0]);
+    assert.equal(plan.pool.genjutsu, 8);
+    assert.equal(protocol.plan(game, [punch, { ...lizard, chakraColor: 'random' }], []), null);
+    assert.equal(protocol.plan(game, [lizard, { ...punch, chakraColor: 'bloodline' }], []), null);
+    const random = { taijutsu: plan.randomCost };
+    const turn = { type: 'turn', moves, exchanges: [], random };
+    assert.ok(protocol.apply(game, JSON.parse(JSON.stringify(turn))));
+    assert.equal(game.chakraLosses.at(-1).type, 'genjutsu');
+    assert.equal(engine.skillCosts(game, naruto, 0).at(-1), 'genjutsu');
+
+    const { game: second } = match();
+    assert.ok(protocol.apply(second, { ...turn, moves: [...moves].reverse() }));
+    assert.equal(second.chakraLosses.at(-1).type, 'genjutsu');
+});

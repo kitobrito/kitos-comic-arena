@@ -702,12 +702,16 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         const action = {
             type: 'turn',
             moves: submitted.moves.map(move => ({
-                slot: move?.slot, skill: move?.skill,
+                slot: move?.slot, skill: move?.skill, chakraColor: move?.chakraColor,
                 target: typeof move?.target === 'string' ? move.target : { side: move?.target?.side, slot: move?.target?.slot },
             })),
             exchanges: submitted.exchanges.map(exchange => ({ from: exchange?.from, to: exchange?.to })),
             random: submitted.random,
         };
+        const planned = protocol.plan(match.game, action.moves, action.exchanges);
+        if (planned?.paymentSlots.some(slot => !action.moves.find(move => move.slot === slot).chakraColor)) {
+            return res.status(400).json({ error: 'Choose the chakra color for your skill in turn confirmation.' });
+        }
         if (!applyTurn(match, action)) return res.status(400).json({ error: 'The queued skills or chakra assignment are invalid.' });
         match.seen = Date.now();
         await persistMatch(entry.match, match, true);

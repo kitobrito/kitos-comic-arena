@@ -218,6 +218,8 @@
   const randomPrompt = confirmation.querySelector('.chakrachoose');
   const randomCount = randomPrompt.querySelector('.chakrachoosered');
   const skillOrder = confirmation.querySelector('.skillorder');
+  const skillPayments = element('div', '', 'skill-payments');
+  randomStatus.before(skillPayments);
   const availableRows = [...confirmation.querySelectorAll('.chakra-column .chakra-row')];
   const assignedRows = [...confirmation.querySelectorAll('.chakra-columnright .chakra-row')];
   const amounts = { available: {}, assigned: {} };
@@ -352,7 +354,7 @@
       if (clock.remaining > 0 && BattleClock.shouldSubmitTurn(clock.remaining) && ownsTurn() && !sending &&
           autoSubmittedRevision !== online.revision && (queued.length || exchanges.length)) {
         const planned = protocol.plan(game, queued, exchanges);
-        if (planned && randomChakraState(planned)?.remaining === 0) {
+        if (readyToSubmit(planned)) {
           autoSubmittedRevision = online.revision;
           submitDraft();
         }
@@ -440,6 +442,14 @@
     return planned && BattleChakra.projectRandomChakra(planned.pool, engine.chakraTypes, planned.randomCost, assignments);
   }
 
+  function missingSkillPayment(planned) {
+    return planned.paymentSlots.some(slot => !queued.find(move => move.slot === slot).chakraColor);
+  }
+
+  function readyToSubmit(planned) {
+    return randomChakraState(planned)?.remaining === 0 && !missingSkillPayment(planned);
+  }
+
   function withMove(unit, index, target) {
     const move = { slot: unit.slot, skill: index,
       target: typeof target === 'string' ? target : { side: target.side, slot: target.slot } };
@@ -506,12 +516,45 @@
     }));
   }
 
+  function renderSkillPayments(planned) {
+    skillPayments.replaceChildren(...(planned?.paymentSlots ?? []).map(slot => {
+      const move = queued.find(entry => entry.slot === slot);
+      const unit = game.teams[engine.active(game)][slot];
+      const name = engine.skillName(unit, move.skill, game);
+      const label = element('label', name + ' chakra: ');
+      const select = element('select');
+      select.dataset.skillPayment = String(slot);
+      select.append(new Option('Choose color', ''));
+      const withColor = color => queued.map(entry => entry === move ? { ...entry, chakraColor: color || undefined } : entry);
+      for (const type of engine.chakraTypes) {
+        const option = new Option(type[0].toUpperCase() + type.slice(1), type);
+        option.disabled = !protocol.plan(game, withColor(type), exchanges);
+        select.append(option);
+      }
+      select.value = move.chakraColor ?? '';
+      select.addEventListener('change', () => {
+        const next = withColor(select.value);
+        const updated = protocol.plan(game, next, exchanges);
+        if (!updated) return;
+        queued = next;
+        if (!randomChakraState(updated)) random = {};
+        saveDraft();
+        renderConfirmation();
+        skillPayments.querySelector(`[data-skill-payment="${slot}"]`)?.focus();
+      });
+      label.append(select);
+      return label;
+    }));
+  }
+
   function renderConfirmation() {
     const planned = protocol.plan(game, queued, exchanges);
     const projection = randomChakraState(planned);
-    chakraColumns.hidden = !projection || !planned.randomCost;
+    const missing = planned && missingSkillPayment(planned);
+    chakraColumns.hidden = !projection || !planned.randomCost || missing;
     randomPrompt.hidden = chakraColumns.hidden;
     renderSkillOrder();
+    renderSkillPayments(planned);
     if (!projection) {
       randomStatus.textContent = 'Review your queued skills and chakra assignments.';
       submitTurn.disabled = true;
@@ -519,10 +562,10 @@
     }
     const { remaining, pool } = projection;
     randomCount.textContent = String(remaining);
-    randomStatus.textContent = planned.randomCost
+    randomStatus.textContent = missing ? 'Choose the chakra color for your skill above.' : planned.randomCost
       ? remaining ? `Choose ${remaining} random chakra with the + and - buttons before ending your turn.` : 'Random chakra assigned.'
       : queued.length ? 'Ready to resolve your queued skills.' : 'End your turn without using a skill?';
-    submitTurn.disabled = remaining !== 0;
+    submitTurn.disabled = missing || remaining !== 0;
     BattleChakra.renderRandomAssignments(amounts, pool, random);
     for (const type of engine.chakraTypes) {
       const { minus, plus } = assignmentControls[type];
@@ -1071,6 +1114,7 @@
     confirmation.showModal();
   });
   function submitDraft() {
+    if (!readyToSubmit(protocol.plan(game, queued, exchanges))) return;
     const action = { type: 'turn', moves: [...queued], exchanges: [...exchanges], random: { ...random } };
     confirmation.close();
     if (online) void send(action);
