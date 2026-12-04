@@ -898,6 +898,10 @@ globalThis.buildShinobiKits = ({
     hit(g, u, t, 15, 'affliction');
     if (t.hp <= 5 && t.hp && !effect(g, t, 'survival')) defeat(g, t);
   }, { catalogIndex: 4, overrideCooldown: true, validTarget: (g, u, t) => marked(g, t, u, 'mindInvasion') });
+  const brainPlunderSoulSteal = {
+    ...soulSteal,
+    validTarget: (g, u, t) => marked(g, t, u, 'brainPlunder'),
+  };
   const shinraTensei = enemies((g, u, targets) => {
     targets.forEach(t => hit(g, u, t, 30));
     guard(g, u);
@@ -4201,6 +4205,8 @@ globalThis.buildShinobiKits = ({
       }, { replace: (g, u) => effect(g, u, 'soulSteal') ? soulSteal : null }),
       enemy((g, u, t) => {
         heal(g, u, hit(g, u, t, 10, 'affliction'));
+        mark(g, t, u, 'brainPlunder', 2);
+        when(g, u, 'brainPlunderSoulSteal', 1, 1);
         apply(g, t, 'exposed', 1, true, true);
         trap(g, u, t, 3, (game, _source, target, _classes, { skill }) => {
           if (/invisible/i.test(skill.description)) game.log.push(`${target.fighter.name}'s ${skill.name} was revealed.`);
@@ -4210,7 +4216,7 @@ globalThis.buildShinobiKits = ({
           if (harmful) apply(game, t, 'supportStun', 1, true, true);
           return harmful;
         }, { outgoing: true }));
-      }),
+      }, { replace: (g, u) => effect(g, u, 'brainPlunderSoulSteal') ? brainPlunderSoulSteal : null }),
       enemy((g, u, t) => hit(g, u, t, 25, 'piercingIgnoresGuard')),
       block,
     ],
