@@ -1191,12 +1191,12 @@ globalThis.buildShinobiKits = ({
     shieldAlly(g, allies[Math.floor(g.random() * allies.length)]);
   }, { catalogIndex: 4, overrideCooldown: true });
 
-  const chirikuStance = (g, u, rage, rounds = Infinity) => {
+  const chirikuStance = (g, u, rage) => {
     if (g.context?.noEffects) return;
     const key = rage ? 'chirikuRage' : 'chirikuTranquility';
     delete u.effects[rage ? 'chirikuTranquility' : 'chirikuRage'];
     strikeAs(g, u, rage ? 'Face of Rage' : 'Face of Tranquility', rage ? 4 : 5, 'passive instant',
-      () => apply(g, u, key, rounds));
+      () => apply(g, u, key, Infinity));
   };
   const ragingFist = (g, u, targets) => {
     targets.forEach(target => hit(g, u, target, 30));
@@ -1204,7 +1204,7 @@ globalThis.buildShinobiKits = ({
       const markedEnemies = targets.filter(target => target.side !== u.side && available(g, u, target));
       if (markedEnemies.length) hidden(g, u, 'chirikuReflection', 1, markedEnemies);
     }
-    if (!effect(g, u, 'chirikuMurder')) chirikuStance(g, u, true);
+    chirikuStance(g, u, true);
   };
   const peacefulProtection = (g, u, target) => {
     if (g.context?.noEffects || !target.hp || (target !== u && effect(g, target, 'friendlyGuard'))) return;
@@ -4454,7 +4454,7 @@ globalThis.buildShinobiKits = ({
       }),
       self((g, u) => {
         apply(g, u, 'chirikuMurder', 4);
-        chirikuStance(g, u, false, 4);
+        chirikuStance(g, u, false);
       }),
       block,
     ], {

@@ -63,19 +63,32 @@ test('Peaceful Palm protects an ally, retaliates, and enables the enemy cast and
 test('Thousand-Armed Murder widens both skills for three following turns', () => {
     const { game, chiriku, sasuke, kiba, enemySakura } = battle();
     assert.ok(engine.cast(game, chiriku, 2, chiriku));
+    assert.ok(engine.effect(game, chiriku, 'chirikuTranquility'));
     const next = () => { engine.end(game); engine.end(game); };
     next();
     assert.ok(engine.cast(game, chiriku, 0, 'all enemies'));
     assert.deepEqual([sasuke.hp, kiba.hp, enemySakura.hp], [70, 70, 70]);
-    assert.ok(engine.effect(game, chiriku, 'chirikuTranquility'));
+    assert.ok(engine.effect(game, chiriku, 'chirikuRage'));
+    assert.equal(engine.effect(game, chiriku, 'chirikuTranquility'), undefined);
+    assert.ok(engine.effect(game, chiriku, 'chirikuReflection'));
     next();
     assert.ok(engine.cast(game, chiriku, 1, 'all enemies'));
+    assert.ok(engine.effect(game, chiriku, 'chirikuTranquility'));
+    assert.equal(engine.effect(game, chiriku, 'chirikuRage'), undefined);
     assert.deepEqual([sasuke.hp, kiba.hp, enemySakura.hp], [55, 55, 55]);
     assert.deepEqual(game.teams[0].map(ally => ally.barriers.reduce((total, layer) => total + layer.points, 0)), [15, 15, 15]);
     next();
     assert.ok(engine.options(game, chiriku, 0).includes('all enemies'));
     next();
     assert.ok(!engine.options(game, chiriku, 0).includes('all enemies'));
+});
+
+test('Thousand-Armed Murder activates Tranquility independently of the area effect duration', () => {
+    const { game, chiriku } = battle();
+    assert.ok(engine.cast(game, chiriku, 2, chiriku));
+    for (let i = 0; i < 8; i++) engine.end(game);
+    assert.equal(engine.effect(game, chiriku, 'chirikuMurder'), undefined);
+    assert.ok(engine.effect(game, chiriku, 'chirikuTranquility'));
 });
 
 test('Chiriku has six catalog skills, an ANBU unlock mission, and a New Drop announcement', async () => {
