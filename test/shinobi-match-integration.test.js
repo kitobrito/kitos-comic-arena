@@ -560,3 +560,42 @@ test('Soul Steal executes at 5 HP through survival from either skill slot', () =
         }
     }
 });
+
+test('Shinobi displays the opponent name without a bot suffix after reconnect', async (t) => {
+    const username = 'opponent-name-test';
+    const now = Date.now();
+    const saved = {
+        _id: 'restored-opponent-name-test',
+        mode: 'quick',
+        bot: true,
+        players: [username, 'ArcRunner (Bot)'],
+        playerRanks: ['Academy Student', 'Academy Student'],
+        teams: [
+            ['/chars/uzumaki-naruto', '/chars/haruno-sakura', '/chars/uchiha-sasuke'],
+            ['/chars/inuzuka-kiba', '/chars/aburame-shino', '/chars/nara-shikamaru'],
+        ],
+        seed: 3, actions: [], forfeit: null, seen: now, turnExpiresAt: now + 60_000,
+    };
+    setPersistenceCollectionsForTests({
+        users: { findOne: async ({ username: name }) => name === username ? { username } : null },
+        shinobiMatches: { findOne: async ({ players }) => players === username ? saved : null },
+    });
+    t.after(() => setPersistenceCollectionsForTests());
+    const server = app.listen(0, '127.0.0.1');
+    t.after(() => new Promise(resolve => server.close(resolve)));
+    await once(server, 'listening');
+    const origin = `http://127.0.0.1:${server.address().port}/shinobi/api`;
+    const headers = {
+        cookie: `${process.env.SESSION_COOKIE_NAME || 'comic_session'}=${jwt.sign({ username }, process.env.JWT_SECRET)}`,
+    };
+    const resumed = await fetch(`${origin}/resume`, { headers });
+    assert.equal(resumed.status, 200);
+    const snapshot = await resumed.json();
+    assert.deepEqual(snapshot.players, [username, 'ArcRunner']);
+    assert.equal(snapshot.chatEnabled, false);
+    const details = await fetch(`${origin}/match-players`, { headers });
+    assert.equal(details.status, 200);
+    const { players } = await details.json();
+    assert.equal(players[1].username, 'ArcRunner');
+    assert.equal(saved.players[1], 'ArcRunner (Bot)');
+});
