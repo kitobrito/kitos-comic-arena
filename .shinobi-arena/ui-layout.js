@@ -49,7 +49,7 @@
   // The classic battle borrows Comic and Pokémon Arena's battle styles. They are only switched on while a battle
   // is showing (scroll-stage.js), so they never touch the character select.
   var BATTLE_STYLES = ['/styles/style.css?v=shinobi-classic-1', '/styles/ingame-experimental.css?v=shinobi-classic-1',
-    '/styles/ingame-arena-skin.css?v=shinobi-classic-1', 'classic-battle.css?v=compact-hud-3'];
+    '/styles/ingame-arena-skin.css?v=shinobi-classic-1', 'classic-battle.css?v=icon-details-1'];
   var links = [];
   function battleStyles(on) {
     if (on && !links.length) {

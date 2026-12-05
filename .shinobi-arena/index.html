@@ -10,9 +10,9 @@
   <link rel="stylesheet" href="../styles/ingame-scroll.css?v=shinobi-naruto-arena-v1">
   <link rel="stylesheet" href="dashboard.css?v=border-bar-v1">
   <link rel="stylesheet" href="scroll-select.css?v=art-75-v1">
-  <link rel="stylesheet" href="scroll-battle.css?v=lizard-color-1">
+  <link rel="stylesheet" href="scroll-battle.css?v=icon-details-1">
   <link rel="stylesheet" href="classic-select.css?v=shinobi-classic-1">
-  <script src="ui-layout.js?v=compact-hud-3"></script>
+  <script src="ui-layout.js?v=icon-details-1"></script>
   <script src="scroll-stage.js?v=shinobi-classic-1"></script>
   <script src="classic-select.js?v=shinobi-classic-1"></script>
   <script src="ui-layout-settings.js?v=shinobi-classic-default-1"></script>
@@ -37,7 +37,7 @@
   <script defer src="account.js"></script>
   <script defer src="profile.js"></script>
   <script defer src="missions.js?v=ten-tails-mission-1"></script>
-  <script defer src="combat-kits.js?v=ten-tailed-obito-1"></script>
+  <script defer src="combat-kits.js?v=soul-steal-execution-1"></script>
   <script defer src="../scripts/battle-resolution.js"></script>
   <script defer src="combat.js?v=ten-tailed-obito-1"></script>
   <script defer src="app.js?v=xmas-hats-v1"></script>
@@ -50,7 +50,7 @@
   <script defer src="../scripts/battle-fx.js" data-asset-root="../"></script>
   <script defer src="../scripts/battle-scroll-panel.js"></script>
   <script defer src="../scripts/energy-fx.js?v=shinobi-v1"></script>
-  <script defer src="match.js?v=lizard-color-1"></script>
+  <script defer src="match.js?v=icon-details-1"></script>
 </head>
 <body>
   <main id="selection">
@@ -217,6 +217,12 @@
     <img class="surrender-preview" alt="">
     <button type="button" class="ok-buttonendturn" id="surrender-confirm-ok">OK</button>
     <button type="button" class="cancel-buttonendturn" id="surrender-confirm-cancel">CANCEL</button>
+  </dialog>
+  <dialog id="battle-icon-details" aria-labelledby="battle-icon-title" aria-describedby="battle-icon-description">
+    <h2 id="battle-icon-title"></h2>
+    <p id="battle-icon-context"></p>
+    <p id="battle-icon-description"></p>
+    <form method="dialog"><button autofocus>Close</button></form>
   </dialog>
   <!-- battle-confirm -->
   <!-- battle-exchange -->
