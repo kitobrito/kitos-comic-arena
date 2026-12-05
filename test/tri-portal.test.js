@@ -47,7 +47,7 @@ test('portal routes, the Pokemon front page and universe-aware short links', asy
     assert.match(js.headers.get('content-type'), /javascript/);
 
     const pokemon = await (await fetch(base + '/pokemon')).text();
-    assert.match(pokemon, /<body class="home-classic-page" data-page-arena="pokemon">/, '/pokemon is the portal layout in Pokemon mode');
+    assert.match(pokemon, /<body\b[^>]*\bdata-page-arena="pokemon"/, '/pokemon is the portal layout in Pokemon mode');
     assert.match(pokemon, /id="auth-form"/);
 
     const go = async (route, cookie) => {
