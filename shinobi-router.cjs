@@ -233,11 +233,17 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         return entry;
     }
 
+    function displayedPlayerName(match, side) {
+        const username = match.players[side];
+        return match.bot && side === 1 ? username.replace(/ \(Bot\)$/i, '') : username;
+    }
+
     function response(entry) {
         if (!entry.match) return { waiting: true, mode: entry.mode, code: entry.code, targetUsername: entry.targetUsername };
         const match = games.get(entry.match);
         return {
-            id: entry.match, side: entry.side, players: match.players, playerRanks: match.playerRanks, teams: match.teams, seed: match.seed,
+            id: entry.match, side: entry.side, players: match.players.map((_, side) => displayedPlayerName(match, side)),
+            playerRanks: match.playerRanks, teams: match.teams, seed: match.seed,
             actions: match.actions, forfeit: match.forfeit, winner: match.game.winner, mode: match.mode,
             chat: match.chat ?? [], chatEnabled: !match.bot && match.game.winner === null,
             turnDurationMs, turnExpiresAt: match.game.winner === null ? match.turnExpiresAt : null, serverNow: Date.now(),
@@ -643,7 +649,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         const match = entry?.match && games.get(entry.match);
         if (!match) return res.sendStatus(204);
         const players = await Promise.all(match.players.map(async (username, side) => {
-            if (match.bot && side === 1) return { username, rank: match.playerRanks?.[side], bot: true };
+            if (match.bot && side === 1) return { username: displayedPlayerName(match, side), rank: match.playerRanks?.[side], bot: true };
             const user = await getUsers().findOne({ username }, { projection: { username: 1, shinobiArena: 1, 'profile.avatarUrl': 1, 'profile.clan': 1 } });
             if (!user) return { username, rank: match.playerRanks?.[side] };
             const economy = await playerEconomy(user);
