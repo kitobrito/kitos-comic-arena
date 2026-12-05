@@ -40,6 +40,7 @@ test('Rod bypasses guards, permanently caps health and grows; Sword pays for thr
 
 test('Formation grants incoming defense and separate outgoing Barrier; Bombs affect both teams', () => {
     const { game, obito, sasuke } = match();
+    assert.deepEqual(engine.skillCosts(game, obito, 1), ['bloodline', 'genjutsu', 'random']);
     assert.ok(engine.cast(game, obito, 1, obito));
     assert.equal(sasuke.effects.outgoingBarrier.value.points, 25);
     assert.equal(obito.barriers[0].points, 25);
@@ -49,6 +50,7 @@ test('Formation grants incoming defense and separate outgoing Barrier; Bombs aff
     assert.equal(obito.barriers[0].points, 20);
     assert.equal(engine.effect(game, sasuke, 'outgoingBarrier'), undefined);
     engine.end(game);
+    assert.deepEqual(engine.skillCosts(game, obito, 1), ['bloodline', 'bloodline', 'ninjutsu']);
     assert.ok(engine.cast(game, obito, 1, 'all enemies'));
     assert.equal(obito.hp, 70);
     assert.deepEqual(game.teams[1].map(target => target.hp), [50, 50, 50]);
