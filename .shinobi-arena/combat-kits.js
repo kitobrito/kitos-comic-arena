@@ -1232,6 +1232,42 @@ globalThis.buildShinobiKits = ({
     chirikuStance(g, u, false);
   });
 
+  const tenTailsRod = enemy((g, u, target) => {
+    const damage = hit(g, u, target, 15 + 10 * (u.tenTailsRodUses ?? 0), 'unignorableAffliction');
+    if (damage && target.hp && !g.context?.noEffects) target.hpCap = Math.min(target.hpCap ?? 100, target.hp);
+  }, {
+    tenTailsRod: true,
+    free: (_g, u) => Boolean(u.tenTailsFreeRods),
+    cost: (_g, u, costs) => costs.concat(Array(u.tenTailsRodUses ?? 0).fill('random')),
+  });
+  const tenTailsBombs = enemies((g, u, targets) => {
+    const allies = living(g, u.side);
+    for (const target of [...targets, ...allies]) hit(g, u, target, 50);
+  }, { catalogIndex: 4, cooldownSlot: 4, cannotReflect: true });
+  const tenTailsFormation = self((g, u) => {
+    if (g.context?.noEffects) return;
+    u.tenTailsFormation = [];
+    for (const ally of living(g, u.side)) {
+      const layer = { points: 25, until: g.turn + 5 };
+      (ally.barriers ??= []).push(layer);
+      u.tenTailsFormation.push({ target: ally, layer, friendly: true });
+    }
+    for (const target of allEnemies(g, u)) {
+      if (!available(g, u, target)) continue;
+      const layer = { points: 25, until: g.turn + 5 };
+      apply(g, target, 'outgoingBarrier', 3, layer, true);
+      if (effect(g, target, 'outgoingBarrier') === layer) u.tenTailsFormation.push({ target, layer });
+    }
+  }, {
+    replace: (g, u) => u.tenTailsFormation?.some(({ target, layer, friendly }) =>
+      target.hp && layer.points > 0 && layer.until >= g.turn &&
+      (friendly ? target.barriers?.includes(layer) : effect(g, target, 'outgoingBarrier') === layer)) ? tenTailsBombs : null,
+  });
+  const tenTailsShield = self((g, u) => apply(g, u, 'tenTailsShield', 1), {
+    tenTailsShield: true,
+    cost: (g, u, costs) => last(g, u, 3) ? costs.concat(Array(u.tenTailsShieldUses ?? 0).fill('random')) : costs,
+  });
+
   const kits = {
     'akimichi-chouji': [
       enemy((g, u, t) => hit(g, u, t, 20 + 20 * (u.pills ?? 0))),
@@ -4460,6 +4496,29 @@ globalThis.buildShinobiKits = ({
     ], {
       beforeTurn(g, u) {
         if (effect(g, u, 'chirikuTranquility')) heal(g, u, 5);
+      },
+    }),
+    'ten-tailed-obito-(s)': Object.assign([
+      tenTailsRod,
+      tenTailsFormation,
+      self((g, u) => {
+        if (!g.context?.noEffects) u.tenTailsFreeRods = 3;
+      }, { allow: (_g, u) => !u.tenTailsFreeRods }),
+      tenTailsShield,
+    ], {
+      afterCast(g, u) {
+        if (g.context.move?.tenTailsRod) {
+          u.tenTailsRodUses = (u.tenTailsRodUses ?? 0) + 1;
+          if (u.tenTailsFreeRods) u.tenTailsFreeRods--;
+        }
+        if (g.context.move?.tenTailsShield) {
+          u.tenTailsShieldUses = last(g, u, 3) ? (u.tenTailsShieldUses ?? 0) + 1 : 1;
+        }
+      },
+      startTurn(g, u) {
+        if (g.turn !== 14 + u.side) return;
+        strikeAs(g, u, 'Divine Flower', 5, 'passive instant', () => heal(g, u, u.hpCap ?? 100));
+        for (let i = 0; i < 5; i++) gainChakra(g, u.side);
       },
     }),
     'goofy-tobi-(s)': [

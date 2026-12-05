@@ -1,0 +1,38 @@
+'use strict';
+
+(() => {
+  const { roster, art } = globalThis.shinobiRoster;
+  const chakra = { bloodline: 24, ninjutsu: 5, genjutsu: 40, random: 3 };
+  const picture = (file, kind) => ({
+    asset: art.push('art/ten-tailed-obito/' + file + '.jpg') - 1, kind, alt: '', title: '',
+  });
+  function skill(name, description, cooldown, file, classes, ...costs) {
+    return { name, description, cooldown: cooldown ? String(cooldown) : 'None', classes, chakra: '',
+      images: [picture(file, 'skill'), ...costs.map(type => ({
+        asset: chakra[type], kind: 'page-energy', alt: type, title: type,
+      }))] };
+  }
+
+  const obito = roster.findIndex(fighter => fighter.id === '/chars/uchiha-obito-(s)');
+  roster.splice(obito < 0 ? roster.length : obito + 1, 0, {
+    id: '/chars/ten-tailed-obito-(s)',
+    name: 'Ten-Tailed Obito (S)',
+    bio: 'As the Ten-Tails’ jinchuuriki, Obito wields Truth-Seeking Orbs and the Divine Tree against the Shinobi Alliance.',
+    unlock: 'No requirements',
+    images: [picture('portrait', 'pageborda')],
+    skills: [
+      skill('Truth-Seeking Rod', 'Deals 15 affliction damage that cannot be ignored to one enemy, then permanently caps their maximum health at their remaining health. Each use permanently adds 10 damage and 1 random chakra to future casts.',
+        0, 'truth-seeking-rod', 'Chakra, Ranged, Instant.', 'random'),
+      skill('Six Red Yang Formation', 'For 3 turns, each ally including Obito gains 25 destructible defense and each enemy gains 25 Barrier. Barrier absorbs that enemy’s outgoing non-affliction damage. Replaced by Flower Tailed Beast Bombs while any defense or Barrier from this cast remains.',
+        6, 'six-red-yang-formation', 'Chakra, Ranged, Instant.', 'bloodline', 'genjutsu'),
+      skill('Sword of Nunoboku', 'The next 3 uses of Truth-Seeking Rod cost no chakra and still increase its damage and future cost. Cannot be used while any free uses remain.',
+        4, 'sword-of-nunoboku', 'Chakra, Instant.', 'random', 'random', 'random'),
+      skill('Truth-Seeking Shield', 'Obito ignores all enemy skills for 1 turn. Each consecutive use costs 1 additional random chakra.',
+        0, 'truth-seeking-shield', 'Chakra, Instant.', 'random'),
+      skill('Flower Tailed Beast Bombs', 'Deals 50 damage to every living character, including Obito and his allies. This skill cannot be reflected.',
+        4, 'flower-tailed-beast-bombs', 'Chakra, Ranged, Instant.', 'bloodline', 'bloodline', 'ninjutsu'),
+      skill('Divine Flower', 'At the start of Obito’s 8th turn, if he is alive, he heals to his current maximum health and gains 5 random chakra. This can happen once per match.',
+        0, 'divine-flower', 'Passive, Instant.'),
+    ],
+  });
+})();

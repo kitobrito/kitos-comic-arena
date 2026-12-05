@@ -19,6 +19,12 @@ globalThis.ShinobiCombat = (() => {
       reserveHealth: 0, whiteClones: null, jionguHearts: 0,
     };
     // Destructible defense goes through a setter so the character editor can change how much a skill grants.
+    let hp = unit.hp;
+    Object.defineProperty(unit, 'hp', {
+      enumerable: true, configurable: true,
+      get: () => hp,
+      set: next => { hp = unit.hpCap == null ? next : Math.min(next, unit.hpCap); },
+    });
     let shields = 0;
     Object.defineProperty(unit, 'game', { value: null, writable: true, enumerable: false, configurable: true });
     Object.defineProperty(unit, 'shields', {
@@ -70,6 +76,7 @@ globalThis.ShinobiCombat = (() => {
 
   function apply(game, unit, key, rounds, value = true, harmful = false) {
     if (game.context?.noEffects) return;
+    if (game.context?.source && game.context.source.side !== unit.side && effect(game, unit, 'tenTailsShield')) return;
     if (game.context?.convert && unit.side !== game.context.source.side) return;
     const enemyEffect = game.context?.source && game.context.source.side !== unit.side;
     if (!unit.hp || (harmful && effect(game, unit, 'immunity')) ||
@@ -98,6 +105,7 @@ globalThis.ShinobiCombat = (() => {
 
   function mark(game, unit, source, name, rounds) {
     if (game.context?.noEffects) return;
+    if (game.context?.source && game.context.source.side !== unit.side && effect(game, unit, 'tenTailsShield')) return;
     if (game.context?.convert && unit.side !== source.side) return;
     if (!unit.hp || effect(game, unit, 'immunity') ||
         (source.side !== unit.side && effect(game, unit, 'perfectSusanoo'))) return;
@@ -135,7 +143,7 @@ globalThis.ShinobiCombat = (() => {
     value = edited(game, game.context?.source, 'heal', value);
     if (!unit.hp || unit.mangekyo || effect(game, unit, 'friendlyGuard') || effect(game, unit, 'healBlock') ||
         effect(game, unit, 'guySixthGate')) return;
-    const healing = resolution.applyResolvedHealing(unit, value);
+    const healing = resolution.applyResolvedHealing(unit, value, unit.hpCap ?? 100);
     if (healing) game.log.push(`${nameOf(unit)} recovered ${healing} health.`);
   }
 
@@ -220,6 +228,9 @@ globalThis.ShinobiCombat = (() => {
 
   function harm(game, source, target, value, type = 'normal') {
     if (!target.hp) return 0;
+    const unignorable = type === 'unignorableAffliction';
+    if (unignorable) type = 'affliction';
+    if (!unignorable && source.side !== target.side && effect(game, target, 'tenTailsShield')) return 0;
     value = edited(game, source, 'damage', value);
     const irreducible = type.startsWith('irreducible');
     // 'fixed' damage is normal damage that nothing can increase (reductions still apply).
@@ -228,8 +239,8 @@ globalThis.ShinobiCombat = (() => {
     const baseValue = value;
     if (irreducible) type = type === 'irreduciblePiercing' ? 'piercing' : 'piercingIgnoresGuard';
     const isolated = effect(game, target, 'isolatedWith');
-    if (isolated?.hp && source !== isolated && source !== target) return 0;
-    if (effect(game, target, 'kamuiEnemy') === source) return 0;
+    if (!unignorable && isolated?.hp && source !== isolated && source !== target) return 0;
+    if (!unignorable && effect(game, target, 'kamuiEnemy') === source) return 0;
     if (game.context?.convert && game.context.source === source && source.side !== target.side) {
       heal(game, target, value);
       return 0;
@@ -238,20 +249,20 @@ globalThis.ShinobiCombat = (() => {
       target.shields += value;
       return 0;
     }
-    if (target.izanagi) return 0;
-    if (effect(game, target, 'absoluteGuard') || effect(game, target, 'damageGuard')) return 0;
+    if (!unignorable && target.izanagi) return 0;
+    if (!unignorable && (effect(game, target, 'absoluteGuard') || effect(game, target, 'damageGuard'))) return 0;
     const { exposed, classes, blocked } = damageFlags(game, source, target);
-    if (source.side !== target.side && effect(game, target, 'goofyUnderground') &&
+    if (!unignorable && source.side !== target.side && effect(game, target, 'goofyUnderground') &&
         /\b(physical|chakra)\b/.test(classes)) return 0;
-    if (type === 'affliction' && (effect(game, target, 'afflictionGuard') || target.whiteClones >= 9)) return 0;
+    if (!unignorable && type === 'affliction' && (effect(game, target, 'afflictionGuard') || target.whiteClones >= 9)) return 0;
     const ignoresGuard = ['affliction', 'ignoresGuard', 'piercingIgnoresGuard'].includes(type);
-    if (blocked && (!ignoresGuard || (type === 'affliction' && (effect(game, target, 'classGuard')?.includes('affliction') ||
+    if (!unignorable && blocked && (!ignoresGuard || (type === 'affliction' && (effect(game, target, 'classGuard')?.includes('affliction') ||
         (effect(game, target, 'nonPhysicalGuard') && !classes.includes('physical')))))) {
       game.log.push(`${nameOf(target)} blocked the hit.`);
       return 0;
     }
     const golem = effect(game, target, 'stoneGolemGuardian');
-    if (source.side !== target.side && golem?.hp && golem.stoneGolem > 0 && value > 0) {
+    if (!unignorable && source.side !== target.side && golem?.hp && golem.stoneGolem > 0 && value > 0) {
       golem.stoneGolem = Math.max(0, golem.stoneGolem - value);
       game.log.push(`${nameOf(golem)}'s Stone Golem intercepted the hit.`);
       return 0;
@@ -309,6 +320,13 @@ globalThis.ShinobiCombat = (() => {
       }
       if (!fixed && classes.includes('melee')) value += effect(game, target, 'meleeFragile') || 0;
       if (!fixed && classes.includes('chakra') && effect(game, target, 'chakraOpening')) value += 5;
+      const outgoingBarrier = effect(game, source, 'outgoingBarrier');
+      if (outgoingBarrier?.points) {
+        const outgoing = resolution.absorbDamage(value, outgoingBarrier.points);
+        value = outgoing.remainingDamage;
+        outgoingBarrier.points = outgoing.remainingPoints;
+        if (!outgoingBarrier.points) delete source.effects.outgoingBarrier;
+      }
       if (!exposed && !effect(game, target, 'ignoreHelpful')) {
         const reduction = (effect(game, target, 'hardGuard') || 0) +
           (starterKit(target)?.damageReduction?.(game, target) ?? 0);
@@ -368,7 +386,7 @@ globalThis.ShinobiCombat = (() => {
       if (owner) { value = 25; gainChakra(game, owner.side); }
     }
     if (effect(game, source, 'zeroPower')) value = 0;
-    if (irreducible) value = baseValue;
+    if (irreducible || unignorable) value = baseValue;
     if (type !== 'affliction' && !irreducible && value > 0 && target.ibuse?.health > 0) {
       const shared = Math.min(target.ibuse.health, Math.round(value / 2));
       target.ibuse.health -= shared;
@@ -575,6 +593,7 @@ globalThis.ShinobiCombat = (() => {
     let costs = skillFor(game, unit, index).images.filter(ref => ref.kind === 'page-energy')
       .map(ref => chakraIcons[ref.asset]);
     const move = moveFor(game, unit, index);
+    if (move?.free?.(game, unit)) return [];
     if (effect(game, unit, 'randomChakra')) costs = costs.map(() => 'random');
     if (effect(game, unit, 'yugitoCheap')) costs = ['random'];
     if (move?.copiedSkill && !move.preserveCost) costs = costs.map(() => 'random');
@@ -713,7 +732,7 @@ globalThis.ShinobiCombat = (() => {
         + (effect(game, unit, 'bloodshedTax') ? 1 : 0)
         + (effect(game, unit, 'lightningTax') || 0) + (unit.fusionTax ?? 0);
       const cooldown = (Number(skill.cooldown) || 0) + spiderTax + moveTax - (effect(game, unit, 'teamTactics') ? 1 : 0);
-      resolution.commitCastCooldown(unit.cooldown, index, cooldown, { currentTurn: game.turn, turnStep: 2 });
+      resolution.commitCastCooldown(unit.cooldown, move.cooldownSlot ?? index, cooldown, { currentTurn: game.turn, turnStep: 2 });
     }
     game.log.push(`${nameOf(unit)} used ${name}.`);
     let recipients = typeof target === 'string'
@@ -756,6 +775,7 @@ globalThis.ShinobiCombat = (() => {
     let activeIzanagi = [];
     const allowed = resolution.resolveCastRecipients(actual, {
       eligible: recipient => {
+        if (recipient.side !== unit.side && effect(game, recipient, 'tenTailsShield') && !move.tenTailsRod) return false;
         const isolated = effect(game, recipient, 'isolatedWith');
         const partner = effect(game, unit, 'isolatedWith');
         if ((isolated?.hp && recipient !== unit && isolated !== unit) ||
@@ -1064,7 +1084,7 @@ globalThis.ShinobiCombat = (() => {
 
   function cooldownRemaining(game, unit, index, move = moveFor(game, unit, index)) {
     if (move?.overrideCooldown) return 0;
-    return resolution.tickCooldown(Math.ceil((unit.cooldown[index] - game.turn) / 2), 0);
+    return resolution.tickCooldown(Math.ceil(((unit.cooldown[move?.cooldownSlot ?? index] ?? 0) - game.turn) / 2), 0);
   }
 
   // The skills currently affecting a character, newest last: one entry per skill, with the turn its
