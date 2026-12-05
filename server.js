@@ -14674,8 +14674,12 @@ async function initDb() {
         await require('./shinobi-lizard-color-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-skill-panel-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-chiriku-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
-        await require('./shinobi-peaceful-palm-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
-        await require('./shinobi-chiriku-stance-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        // Retire Chiriku's two balance posts while keeping the launch announcement public.
+        await newsPostsCollection.updateMany(
+            { _id: { $in: ['6a211c110000000000000018', '6a211c110000000000000019'].map(id => new ObjectId(id)) },
+                archived: { $ne: true } },
+            { $set: { archived: true } },
+        );
     }
     await hydrateCharactersDataFromStoredOverrides();
     const startupMigrationState = await appStateCollection.findOne(
@@ -17062,7 +17066,7 @@ app.get('/api/news', async (req, res) => {
         const askedArena = typeof req.query?.arena === 'string' ? req.query.arena.trim().toLowerCase() : '';
         const requestedArena = askedArena === 'shinobi' ? 'shinobi' : askedArena ? normalizeArenaMode(askedArena) : '';
         const storedPosts = await newsPostsCollection
-            .find({}, { sort: { createdAt: -1 } })
+            .find({ archived: { $ne: true } }, { sort: { createdAt: -1 } })
             .toArray();
         // Shinobi Arena's board: its own posts, plus Comic and Pokemon posts announcing Shinobi Arena changes
         // (each of those is published once per arena, so keep one copy of each title).
