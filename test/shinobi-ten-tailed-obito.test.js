@@ -84,3 +84,29 @@ test('Shield blocks enemy effects, scales only on consecutive turns, and Flower 
     assert.equal(engine.skillCosts(game, obito, 3).length, 1);
     assert.ok(sasuke.hp);
 });
+
+test('Obito’s unlock requires Jinchuuriki and a six-win streak with his earlier forms', () => {
+    const missions = globalThis.ShinobiMissions;
+    const mission = missions.missions.find(entry => entry.id === '/mission/birth-of-the-ten-tails-jinchuuriki');
+    const obito = '/chars/ten-tailed-obito-(s)';
+    const fighters = ['/chars/tobi-(s)', '/chars/shinobi-war-tobi-(s)', '/chars/uchiha-obito-(s)'];
+    assert.equal(missions.rankOf(mission), 7);
+    assert.deepEqual(mission.rules, [{ type: 'streak', goal: 6, fighters }]);
+    assert.ok(fighters.every(id => engine.ready.has(id)));
+    const profile = globalThis.ShinobiProfile;
+    globalThis.ShinobiProfile = { account: { level: 35 }, save() {} };
+    const result = (winner, id) => missions.record({ winner, startingTeams: [[id], []], missionActions: [] });
+    try {
+        result(0, fighters[0]);
+        assert.equal(missions.count(mission, 0), 0);
+        assert.equal(missions.owned(obito), false);
+        globalThis.ShinobiProfile.account.level = 36;
+        result(0, fighters[0]);
+        result(1, fighters[0]);
+        assert.equal(missions.count(mission, 0), 0);
+        for (let i = 0; i < 6; i++) result(0, fighters[i % fighters.length]);
+        assert.ok(missions.owned(obito));
+    } finally {
+        globalThis.ShinobiProfile = profile;
+    }
+});
