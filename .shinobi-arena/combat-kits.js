@@ -1216,20 +1216,19 @@ globalThis.buildShinobiKits = ({
       return false;
     });
   };
-  const peacefulStrike = (g, u, targets) => {
-    targets.forEach(target => hit(g, u, target, 15));
-    if (!g.context?.noEffects) barrier(g, u, 15, 1);
-  };
   const peacefulPalm = (g, u, target) => {
     if (target.side === u.side) peacefulProtection(g, u, target);
-    else peacefulStrike(g, u, [target]);
+    else {
+      hit(g, u, target, 15);
+      if (!g.context?.noEffects) barrier(g, u, 15, 1);
+    }
     chirikuStance(g, u, false);
   };
   const offensivePeacefulPalm = move('any', peacefulPalm);
   const wideRagingFist = enemies(ragingFist);
   const widePeacefulPalm = enemies((g, u, targets) => {
     living(g, u.side).forEach(ally => peacefulProtection(g, u, ally));
-    peacefulStrike(g, u, targets);
+    targets.forEach(target => hit(g, u, target, 15));
     chirikuStance(g, u, false);
   });
 
