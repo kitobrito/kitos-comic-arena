@@ -1191,6 +1191,48 @@ globalThis.buildShinobiKits = ({
     shieldAlly(g, allies[Math.floor(g.random() * allies.length)]);
   }, { catalogIndex: 4, overrideCooldown: true });
 
+  const chirikuStance = (g, u, rage, rounds = Infinity) => {
+    if (g.context?.noEffects) return;
+    const key = rage ? 'chirikuRage' : 'chirikuTranquility';
+    delete u.effects[rage ? 'chirikuTranquility' : 'chirikuRage'];
+    strikeAs(g, u, rage ? 'Face of Rage' : 'Face of Tranquility', rage ? 4 : 5, 'passive instant',
+      () => apply(g, u, key, rounds));
+  };
+  const ragingFist = (g, u, targets) => {
+    targets.forEach(target => hit(g, u, target, 30));
+    if (!effect(g, u, 'chirikuRage')) {
+      const markedEnemies = targets.filter(target => target.side !== u.side && available(g, u, target));
+      if (markedEnemies.length) hidden(g, u, 'chirikuReflection', 1, markedEnemies);
+    }
+    if (!effect(g, u, 'chirikuMurder')) chirikuStance(g, u, true);
+  };
+  const peacefulProtection = (g, u, target) => {
+    if (g.context?.noEffects || !target.hp || (target !== u && effect(g, target, 'friendlyGuard'))) return;
+    barrier(g, target, 15, 1);
+    trap(g, u, target, 1, (game, source) => {
+      if (source.side !== u.side) {
+        strikeAs(game, u, 'Peaceful Palm', 1, 'mental ranged instant', () => hit(game, u, source, 15));
+      }
+      return false;
+    });
+  };
+  const peacefulStrike = (g, u, targets) => {
+    targets.forEach(target => hit(g, u, target, 15));
+    if (!g.context?.noEffects) barrier(g, u, 15, 1);
+  };
+  const peacefulPalm = (g, u, target) => {
+    if (target.side === u.side) peacefulProtection(g, u, target);
+    else peacefulStrike(g, u, [target]);
+    chirikuStance(g, u, false);
+  };
+  const offensivePeacefulPalm = move('any', peacefulPalm);
+  const wideRagingFist = enemies(ragingFist);
+  const widePeacefulPalm = enemies((g, u, targets) => {
+    living(g, u.side).forEach(ally => peacefulProtection(g, u, ally));
+    peacefulStrike(g, u, targets);
+    chirikuStance(g, u, false);
+  });
+
   const kits = {
     'akimichi-chouji': [
       enemy((g, u, t) => hit(g, u, t, 20 + 20 * (u.pills ?? 0))),
@@ -4401,6 +4443,26 @@ globalThis.buildShinobiKits = ({
       }, { allow: (_g, u) => u.hp <= 50, replace: (_g, u) => u.maskedKyuubi?.points ? bijuudama : null }),
       block,
     ],
+    'chiriku-(s)': Object.assign([
+      enemy((g, u, target) => ragingFist(g, u, [target]), {
+        replace: (g, u) => effect(g, u, 'chirikuMurder') ? wideRagingFist : null,
+      }),
+      move('ally', peacefulPalm, {
+        replace: (g, u) => {
+          if (effect(g, u, 'chirikuMurder')) return widePeacefulPalm;
+          return effect(g, u, 'chirikuTranquility') ? offensivePeacefulPalm : null;
+        },
+      }),
+      self((g, u) => {
+        apply(g, u, 'chirikuMurder', 4);
+        chirikuStance(g, u, false, 4);
+      }),
+      block,
+    ], {
+      beforeTurn(g, u) {
+        if (effect(g, u, 'chirikuTranquility')) heal(g, u, 5);
+      },
+    }),
     'goofy-tobi-(s)': [
       enemy((g, u, t) => {
         const transfer = takeGoofyHarmfulEffect(g, u);
