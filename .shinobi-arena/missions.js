@@ -104,7 +104,7 @@ globalThis.ShinobiMissions = (() => {
   const newCharacters = new Set(['5th-gate-rock-lee', 'edo-tensei-torune-aburame-(s)', 'edo-tensei-susanoo-madara-(s)',
     'et-mokuton-madara-(s)', 'shinobi-war-might-guy-(s)', 'shinobi-alliance-ohnoki-(s)', 'shinobi-alliance-darui-(s)',
     'shinobi-alliance-a-(s)', 'hoshigaki-kisame-(s)', 'samehada-fusion-kisame-(s)', 'twin-dragons-might-guy', 'uchiha-obito-(s)', 'rehabilitated-obito-(s)',
-    'uchiha-itachi', 'goofy-tobi-(s)'].map(slug => '/chars/' + slug));
+    'uchiha-itachi', 'goofy-tobi-(s)', 'chiriku-(s)'].map(slug => '/chars/' + slug));
   // The lowest mission rank that unlocks each character (characters with no mission are always owned).
   const unlockRank = new Map();
   for (const mission of globalThis.shinobiMissions) {
@@ -209,7 +209,10 @@ globalThis.ShinobiMissions = (() => {
   const unlocked = id => globalThis.ShinobiProfile?.account?.unlockAll === true || owned(id);
   const count = (mission, index) => state.progress[mission.id]?.[index] ?? 0;
 
-  const newlyCompleted = missions.filter(mission => mission.available &&
+  const canProgress = mission => !mission.rankGated ||
+    (globalThis.ShinobiProfile?.account?.level ?? 1) >= rankOf(mission) * 5 + 1;
+
+  const newlyCompleted = missions.filter(mission => mission.available && canProgress(mission) &&
     !state.completed.includes(mission.id) && mission.rules.some(rule => rule.type !== 'skill') &&
     mission.rules.every((rule, index) => count(mission, index) >= rule.goal));
   if (newlyCompleted.length) {
@@ -238,7 +241,7 @@ globalThis.ShinobiMissions = (() => {
     const side = game.missionSide ?? 0;
     const completed = [];
     for (const mission of missions) {
-      if (!mission.available || state.completed.includes(mission.id) ||
+      if (!mission.available || !canProgress(mission) || state.completed.includes(mission.id) ||
           (mission.custom && !game.trackedMissions?.includes(mission.id))) continue;
       const values = mission.rules.map((rule, index) => {
         const before = count(mission, index);

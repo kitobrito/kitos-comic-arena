@@ -511,6 +511,20 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
                     (value.progress[id]?.[index] ?? 0) < mission.streakGoal);
             });
             if (incompleteBorder) return res.status(400).json({ error: 'Complete every required streak to unlock this border.' });
+            const rankedMissions = value.completed.filter(id => missionById.get(id).rankGated);
+            if (rankedMissions.length) {
+                const user = await getUsers().findOne({ username: req.authUser.username });
+                const previous = user?.shinobiArena?.missions?.completed ?? [];
+                const level = getEconomy(user?.shinobiArena).level;
+                for (const id of rankedMissions) {
+                    if (previous.includes(id)) continue;
+                    const mission = globalThis.ShinobiMissions.missions.find(entry => entry.id === id);
+                    const requiredLevel = ranks[globalThis.ShinobiMissions.rankOf(mission)][1];
+                    if (level < requiredLevel || mission.rules.some((rule, index) => (value.progress[id]?.[index] ?? 0) < rule.goal)) {
+                        return res.status(400).json({ error: 'Reach the required rank and complete the mission objectives.' });
+                    }
+                }
+            }
         } else return res.status(400).json({ error: 'Invalid profile field.' });
         await getUsers().updateOne({ username: req.authUser.username }, { $set: { [`shinobiArena.${field}`]: value } });
         return res.sendStatus(204);

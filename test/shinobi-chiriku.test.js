@@ -78,14 +78,43 @@ test('Thousand-Armed Murder widens both skills for three following turns', () =>
     assert.ok(!engine.options(game, chiriku, 0).includes('all enemies'));
 });
 
-test('Chiriku has six catalog skills, is unlocked for everyone, and is marked as a New Drop', async () => {
+test('Chiriku has six catalog skills, an ANBU unlock mission, and a New Drop announcement', async () => {
     const fighter = engine.ready.get(id('chiriku-(s)'));
     assert.equal(fighter.skills.length, 6);
-    assert.ok(globalThis.ShinobiMissions.owned(fighter.id));
+    const missions = globalThis.ShinobiMissions;
+    const mission = missions.missions.find(entry => entry.id === '/mission/guardian-of-the-fire-temple');
+    assert.equal(missions.rankOf(mission), 4);
+    assert.ok(!missions.owned(fighter.id));
+    assert.deepEqual(mission.unlocks, [fighter.id]);
+    assert.deepEqual(mission.displayObjectives, ['Win 8 battles with Sarutobi Asuma or Sarutobi Asuma (S).']);
     const saved = [];
     await require('../shinobi-chiriku-news.cjs')({
         updateOne: async (_query, update) => saved.push(update.$set),
     }, { findOne: async () => null, updateOne: async () => {} }, function ObjectId(value) { this.id = value; });
     assert.deepEqual(saved[0].blocks.find(block => block.type === 'character'),
         { type: 'character', id: fighter.id, allSkills: true, newDrop: true });
+    assert.equal(saved[0].blocks.find(block => block.type === 'image').href,
+        '/shinobi-missions?mission=guardian-of-the-fire-temple');
+});
+
+test('Chiriku mission progress starts at ANBU and unlocks after eight Asuma wins', () => {
+    const missions = globalThis.ShinobiMissions;
+    const mission = missions.missions.find(entry => entry.id === '/mission/guardian-of-the-fire-temple');
+    const profile = globalThis.ShinobiProfile;
+    globalThis.ShinobiProfile = { account: { level: 20 }, save() {} };
+    const win = () => missions.record({ winner: 0, startingTeams: [[id('sarutobi-asuma')], []], missionActions: [] });
+    try {
+        win();
+        assert.equal(missions.count(mission, 0), 0);
+        globalThis.ShinobiProfile.account.level = 21;
+        for (let i = 0; i < 7; i++) win();
+        assert.equal(missions.count(mission, 0), 7);
+        assert.ok(!missions.owned(id('chiriku-(s)')));
+        assert.ok(win().includes(mission));
+        assert.ok(missions.owned(id('chiriku-(s)')));
+        globalThis.ShinobiProfile.account.level = 1;
+        assert.ok(missions.owned(id('chiriku-(s)')));
+    } finally {
+        globalThis.ShinobiProfile = profile;
+    }
 });

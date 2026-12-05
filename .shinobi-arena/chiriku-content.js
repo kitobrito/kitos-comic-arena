@@ -2,6 +2,8 @@
 
 (() => {
   const { roster, art } = globalThis.shinobiRoster;
+  const id = '/chars/chiriku-(s)';
+  const mission = 'Guardian of the Fire Temple';
   const chakra = { taijutsu: 11, genjutsu: 40, random: 3 };
   const picture = (file, kind) => ({
     asset: art.push('art/chiriku/' + file + '.jpg') - 1, kind, alt: '', title: '',
@@ -15,10 +17,10 @@
 
   const asuma = roster.findIndex(fighter => fighter.id === '/chars/sarutobi-asuma-(s)');
   roster.splice(asuma < 0 ? roster.length : asuma + 1, 0, {
-    id: '/chars/chiriku-(s)',
+    id,
     name: 'Chiriku (S)',
     bio: 'A monk of the Fire Temple and a former member of the Twelve Guardian Ninja, Chiriku shifts between a guardian’s calm and the fury of his Thousand-Armed Murder technique.',
-    unlock: 'No requirements',
+    unlock: 'Mission: ' + mission,
     images: [picture('portrait', 'pageborda')],
     skills: [
       skill('Raging Fist', 'Deals 30 damage to an enemy. If Chiriku was outside Face of Rage, he secretly marks that enemy for 1 turn. The first new harmful enemy skill used on Chiriku in that time is reflected onto the marked enemy. Enters Face of Rage unless Thousand-Armed Murder is active.',
@@ -34,5 +36,16 @@
       skill('Face of Tranquility', 'Passive stance. Chiriku heals 5 health at the start of his own turns. Peaceful Palm can target an enemy. Face of Tranquility ends when he enters Face of Rage.',
         0, 'face-of-tranquility', 'Passive, Instant.'),
     ],
+  });
+  globalThis.shinobiMissions.push({
+    id: '/mission/guardian-of-the-fire-temple',
+    name: mission,
+    category: 'Tales Missions',
+    requirements: ['Rank: At least ANBU'],
+    rankGated: true,
+    objectives: ['Win 8 battles with Sarutobi Asuma or Sarutobi Asuma (S).'],
+    rewards: ['Chiriku (S)'],
+    unlocks: [id],
+    image: picture('mission', 'mission'),
   });
 })();
