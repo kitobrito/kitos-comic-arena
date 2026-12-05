@@ -222,3 +222,38 @@ html#reference-home.tp-on[data-home-design="classic-reference"] .aside .pokemon-
 
 /* Shinobi Arena has its own homepage (/shinobi); its switch button is a link. */
 html#reference-home.tp-on[data-home-design="classic-reference"] a.home-arena-switch-button { display:grid !important;place-items:center;text-decoration:none !important; }
+
+/* The other arenas lead the Comic homepage navigation. */
+html#reference-home.tp-on[data-home-design="classic-reference"] .reference-masthead .reference-arena-button {
+  min-height: 36px !important;
+  height: 36px;
+  font-size: 17px !important;
+}
+html#reference-home.tp-on[data-home-design="classic-reference"] .reference-masthead .reference-pokemon-button {
+  background: linear-gradient(#6adcf6, #299bda) !important;
+  color: #071d36 !important;
+  text-shadow: none !important;
+}
+html#reference-home.tp-on[data-home-design="classic-reference"] .reference-masthead .reference-shinobi-button {
+  background: linear-gradient(#ffda48, #ff9a22) !important;
+  color: #361600 !important;
+  text-shadow: none !important;
+}
+html#reference-home.tp-on[data-home-design="classic-reference"] .reference-masthead .reference-arena-button::before {
+  top: calc(50% - 3px);
+  background: currentColor;
+}
+@media (min-width: 541px) {
+  html#reference-home.tp-on[data-home-design="classic-reference"] body.comic-arena-home:not(.home-arena-pokemon) .app {
+    grid-template-rows: 296px minmax(0, 1fr) !important;
+  }
+  html#reference-home.tp-on[data-home-design="classic-reference"] body.comic-arena-home:not(.home-arena-pokemon)
+    :is(.reference-masthead, .reference-banner) { height: 296px; }
+}
+@media (max-width: 540px) {
+  html#reference-home.tp-on[data-home-design="classic-reference"] .reference-masthead .reference-arena-button {
+    min-height: 48px !important;
+    height: 48px;
+    font-size: clamp(16px, 4.7vw, 22px) !important;
+  }
+}
