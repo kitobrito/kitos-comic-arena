@@ -14672,6 +14672,7 @@ async function initDb() {
         await require('./shinobi-brain-plunder-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-goofy-tobi-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-serious-tobi-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-role-audit-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-lizard-color-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-skill-panel-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-chiriku-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
