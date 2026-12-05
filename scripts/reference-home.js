@@ -46,7 +46,8 @@
   plays.forEach(function (item) { item.querySelector('span').textContent = 'Start Playing'; });
   if (ladder) ladder.querySelector('span').textContent = 'Ladders';
   missions.forEach(function (item) { item.querySelector('span').textContent = item.dataset.homeArena === 'pokemon' ? 'Trainer Missions' : 'Hero Missions'; });
-  var selected = [home].concat(plays, [manual, ladder], missions).filter(Boolean);
+  var arenaButtons = menuItems.filter(function (item) { return item.classList.contains('reference-arena-button'); });
+  var selected = arenaButtons.concat([home], plays, [manual, ladder], missions).filter(Boolean);
   var resources = node('section', 'group reference-resources', '<h2 class="group-title">Arena Links</h2>');
   menuItems.filter(function (item) { return !selected.includes(item); }).forEach(function (item) { resources.appendChild(item); });
   selected.forEach(function (item) { navigation.appendChild(item); });
