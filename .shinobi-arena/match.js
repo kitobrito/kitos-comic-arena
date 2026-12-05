@@ -26,6 +26,16 @@
 
   // ---- The info scroll along the bottom: the opponent card and the skill viewer.
   const panel = document.querySelector('#move-panel');
+  const iconDetails = document.querySelector('#battle-icon-details');
+  const touchIcons = window.matchMedia('(pointer: coarse)');
+
+  function showIconDetails(title, context, description) {
+    iconDetails.querySelector('#battle-icon-title').textContent = title;
+    iconDetails.querySelector('#battle-icon-context').textContent = context;
+    iconDetails.querySelector('#battle-icon-description').textContent = description;
+    iconDetails.showModal();
+  }
+
   const opponentPanel = document.querySelector('#battle-opponent');
   opponentPanel.classList.add('bs-opp');
   const scrollPanel = BattleScrollPanel.create({ opponent: opponentPanel, skills: panel });
@@ -656,12 +666,17 @@
     icons.setAttribute('aria-label', `${unit.fighter.name} skills`);
     skills.forEach(({ skill, title }, position) => {
       const icon = button('', () => {
+        if (touchIcons.matches) {
+          showIconDetails(title, unit.fighter.name, skill.description);
+          return;
+        }
         inspected = { side: unit.side, slot: unit.slot, index: position };
         renderSkillPanel();
         panel.querySelectorAll('.skill-browser-icon')[position]?.focus({ preventScroll: true });
       }, 'skill-browser-icon');
       icon.title = title;
       icon.setAttribute('aria-label', title);
+      if (touchIcons.matches) icon.setAttribute('aria-haspopup', 'dialog');
       icon.setAttribute('aria-pressed', String(entry?.skill === skill));
       const art = image(skillArt(skill), 'portrait');
       if (art) icon.append(art);
@@ -706,20 +721,25 @@
   }
 
   function statusIcons(unit, card) {
+    if (!unit.hp) return;
     const box = element('div', '', 'status-icons');
     for (const status of engine.statuses(game, unit)) {
       const source = game.teams[status.side]?.[status.slot];
       if (!source) continue;
-      const skill = engine.skillFor(game, source, status.index);
-      const name = status.name ?? skill.name;
+      const current = engine.skillFor(game, source, status.index);
+      const name = status.name ?? current?.name ?? 'Battle effect';
+      const skill = source.fighter.skills.find(entry => entry.name === name) ?? current;
       const turns = status.until === Infinity ? null : Math.max(1, Math.ceil((status.until - game.turn + 1) / 2));
-      const icon = button('', () => inspect(source, Math.min(status.index, 3)), 'status-icon');
+      const context = `${source.fighter.name} · ${turns === null ? 'Permanent' : `${turns} turn${turns === 1 ? '' : 's'} left`}`;
+      const icon = button('', () => showIconDetails(name, context, skill?.description ?? ''), 'status-icon');
       icon.classList.toggle('harmful', status.harmful);
-      const text = `${name} (${source.fighter.name})${turns ? ` · ${turns} turn${turns === 1 ? '' : 's'} left` : ''}`;
+      const text = `${name} · ${context}`;
       icon.title = text;
       icon.setAttribute('aria-label', text);
-      const art = image(skillArt(skill), 'portrait');
+      icon.setAttribute('aria-haspopup', 'dialog');
+      const art = skill && image(skillArt(skill), 'portrait');
       if (art) icon.append(art);
+      else icon.textContent = '!';
       box.append(icon);
     }
     // Your queued skill, shown small on the character it targets (as on Comic and Pokémon Arena).
@@ -731,10 +751,14 @@
           (target === 'all allies' && unit.side === actor.side && unit.hp);
         if (!hits) continue;
         const skill = engine.skillFor(game, actor, move.skill);
-        const marker = element('span', '', 'status-icon queued-marker');
-        marker.title = `Queued: ${engine.skillName(actor, move.skill, game, skill)}`;
+        const title = `Queued: ${engine.skillName(actor, move.skill, game, skill)}`;
+        const marker = button('', () => showIconDetails(title, actor.fighter.name, skill.description), 'status-icon queued-marker');
+        marker.title = title;
+        marker.setAttribute('aria-label', title);
+        marker.setAttribute('aria-haspopup', 'dialog');
         const art = image(skillArt(skill), 'portrait');
         if (art) marker.append(art);
+        else marker.textContent = '!';
         box.append(marker);
       }
     }

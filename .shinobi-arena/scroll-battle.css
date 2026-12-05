@@ -57,12 +57,34 @@ html.battle-scroll body.bs-shinobi .character-card.knocked-out .character-face {
 html.battle-scroll body.bs-shinobi .character-card .defense-badge { position: absolute; left: 70px; top: 70px; z-index: 6; min-width: 24px; height: 24px; padding: 0 3px; box-sizing: border-box; display: grid; place-items: center;
   border: 2px solid var(--bs-ink); border-radius: 50% 50% 45% 45%; background: #d9e2ee; color: var(--bs-ink); font: 700 12px/1 'BS Condensed', sans-serif; pointer-events: none; }
 /* Status icons beside each portrait: the skills affecting that character, and your queued skill. */
-html.battle-scroll body.bs-shinobi .character-card .status-icons { position: absolute; left: 101px; top: 0; z-index: 6; display: flex; flex-wrap: wrap; gap: 2px; width: 120px; pointer-events: auto; }
+html.battle-scroll body.bs-shinobi .character-card .status-icons { position: absolute; left: 101px; top: 0; z-index: 6; display: flex; flex-wrap: wrap; gap: 2px; width: 120px; pointer-events: none; }
 html.battle-scroll body.bs-shinobi .enemy-characters .character-card .status-icons { flex-direction: row-reverse; }
 html.battle-scroll body.bs-shinobi .status-icon { width: 24px; height: 24px; padding: 0; margin: 0; box-sizing: border-box; overflow: hidden; border: 2px solid var(--bs-ink); border-radius: 0; background: #e2d6b4; cursor: help; }
 html.battle-scroll body.bs-shinobi .status-icon.harmful { border-color: #9b1218; }
 html.battle-scroll body.bs-shinobi .status-icon .portrait { display: block; width: 100%; height: 100%; object-fit: cover; }
-html.battle-scroll body.bs-shinobi .status-icon.queued-marker { border-color: var(--bs-accent); box-shadow: 0 0 6px var(--bs-accent); cursor: default; }
+html.battle-scroll body.bs-shinobi .status-icon.queued-marker { border-color: var(--bs-accent); box-shadow: 0 0 6px var(--bs-accent); }
+#battle :is(.status-icon, .skill-browser-icon) { pointer-events: auto; touch-action: manipulation; cursor: pointer; }
+#battle :is(.status-icon, .skill-browser-icon) .portrait { pointer-events: none; }
+#battle :is(.status-icon, .skill-browser-icon):focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+@media (pointer: coarse) {
+  html.battle-scroll body.bs-shinobi .status-icon,
+  html.battle-scroll body.bs-shinobi #move-panel .skill-browser-icon { width: 30px; height: 30px; }
+}
+
+#battle-icon-details {
+  position: fixed; inset: 0; margin: auto; box-sizing: border-box;
+  width: min(420px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto;
+  padding: 18px; border: 2px solid #e89546; border-radius: 8px;
+  color: #fff3e8; background: #251a16; font: 16px/1.45 system-ui, sans-serif;
+}
+#battle-icon-details::backdrop { background: #120b08b8; }
+#battle-icon-details h2 { margin: 0; color: #ffc17f; font-size: 20px; }
+#battle-icon-details p { margin: 8px 0 14px; }
+#battle-icon-details p:empty { display: none; }
+#battle-icon-details button {
+  min-height: 44px; min-width: 88px; padding: 6px 14px; border: 1px solid #ffc17f;
+  border-radius: 5px; background: #52301b; color: #fff; font: inherit; cursor: pointer;
+}
 /* Aiming a skill: the characters it can reach light up, the rest go dark. */
 html.battle-scroll body.bs-shinobi #sides.targeting .character-card.target-invalid .character-face { filter: brightness(0.35) grayscale(0.4); cursor: not-allowed; }
 html.battle-scroll body.bs-shinobi #sides.targeting .character-card.targetable .character-face { box-shadow: 0 0 0 3px var(--bs-accent), 0 0 14px var(--bs-accent); animation: bs-target 0.9s ease-in-out infinite alternate; }

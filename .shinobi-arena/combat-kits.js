@@ -957,7 +957,7 @@ globalThis.buildShinobiKits = ({
   const soulSteal = enemy((g, u, t) => {
     heal(g, u, hit(g, u, t, 20, 'affliction'));
     hit(g, u, t, 15, 'affliction');
-    if (t.hp <= 5 && t.hp && !effect(g, t, 'survival')) defeat(g, t);
+    if (t.hp > 0 && t.hp <= 5) defeat(g, t);
   }, { catalogIndex: 4, overrideCooldown: true, validTarget: (g, u, t) => marked(g, t, u, 'mindInvasion') });
   const brainPlunderSoulSteal = {
     ...soulSteal,

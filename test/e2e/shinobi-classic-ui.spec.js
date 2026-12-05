@@ -25,7 +25,7 @@ test('the Classic layout is the default for the Shinobi character select and bat
     try {
         const url = 'http://127.0.0.1:' + server.address().port;
         const a = await browser.newContext({ viewport: { width: 1280, height: 800 }, extraHTTPHeaders: playerHeaders('carol') });
-        const b = await browser.newContext({ viewport: { width: 390, height: 844 }, extraHTTPHeaders: playerHeaders('dave') });
+        const b = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, extraHTTPHeaders: playerHeaders('dave') });
         contexts.push(a, b);
         const desktop = await a.newPage();
         const mobile = await b.newPage();
@@ -90,6 +90,15 @@ test('the Classic layout is the default for the Shinobi character select and bat
         await expect(icons).toBeVisible();
         await icons.getByRole('button').first().click();
         await expect(desktop.locator('#move-panel .ingameskilldescription')).toBeVisible();
+        await mobile.locator('#sides .enemy-characters .character-face').first().tap();
+        const mobileSkill = mobile.locator('#move-panel .skill-browser-icon').first();
+        const skillName = await mobileSkill.getAttribute('aria-label');
+        await mobileSkill.tap();
+        const mobileDetails = mobile.getByRole('dialog', { name: skillName });
+        await expect(mobileDetails).toBeVisible();
+        await expect(mobileDetails.locator('#battle-icon-description')).not.toBeEmpty();
+        await mobileDetails.getByRole('button', { name: 'Close' }).tap();
+        await expect(mobileDetails).toBeHidden();
 
         // A whole turn: queue a skill on an enemy, confirm the turn, and the opponent's turn begins.
         const ready = page => page.waitForFunction(() => !document.querySelector('#battle').hidden && !document.querySelector('#end-turn').disabled);
@@ -100,6 +109,12 @@ test('the Classic layout is the default for the Shinobi character select and bat
         await page.locator('#sides .player-characters .skillimage:not(.skill-unusable)').first().click();
         const target = page.locator('#sides .character-card.targetable .character-face').first();
         if (await target.count()) await target.click();
+        const marker = page.locator('#sides .queued-marker').first();
+        if (page === mobile) await marker.tap();
+        else await marker.click();
+        const queuedDetails = page.getByRole('dialog', { name: /^Queued:/ });
+        await expect(queuedDetails.locator('#battle-icon-description')).not.toBeEmpty();
+        await queuedDetails.getByRole('button', { name: 'Close' }).click();
         await page.locator('#end-turn').click();
         await expect(page.locator('#turn-confirmation')).toBeVisible();
         const dialog = await page.locator('#turn-confirmation').boundingBox();

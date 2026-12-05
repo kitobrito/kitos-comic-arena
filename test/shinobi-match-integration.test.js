@@ -538,3 +538,25 @@ test('Brain Plunder becomes Soul Steal against its target for one Human Path tur
     engine.end(game);
     assert.equal(engine.skillName(human, 1, game), 'Brain Plunder');
 });
+
+test('Soul Steal executes at 5 HP through survival from either skill slot', () => {
+    const engine = globalThis.ShinobiCombat;
+    for (const slot of [0, 1]) {
+        for (const [hp, expected] of [[5, 0], [40, 0], [41, 6]]) {
+            const game = engine.create([
+                ['/chars/human-path-pein-(s)', '/chars/haruno-sakura', '/chars/aburame-shino'],
+                ['/chars/uzumaki-naruto', '/chars/uchiha-sasuke', '/chars/inuzuka-kiba'],
+            ], () => 0);
+            const [human] = game.teams[0];
+            const [target] = game.teams[1];
+            assert.ok(engine.cast(game, human, slot, target, { prepaid: true }));
+            engine.end(game);
+            engine.end(game);
+            target.hp = hp;
+            target.effects.survival = { value: true, until: game.turn };
+            assert.equal(engine.skillName(human, slot, game), 'Soul Steal');
+            assert.ok(engine.cast(game, human, slot, target, { prepaid: true }));
+            assert.equal(target.hp, expected, `slot ${slot}, starting HP ${hp}`);
+        }
+    }
+});

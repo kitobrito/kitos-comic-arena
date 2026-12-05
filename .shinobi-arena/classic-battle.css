@@ -241,7 +241,7 @@ html.sh-classic-battle .character-card .defense-badge {
 }
 /* Status icons: the skills affecting a character (and your queued skill), in a small row over the top of the face. */
 html.sh-classic-battle .character-card .status-icons {
-  position: absolute; left: calc(100% + 4px); top: -4px; z-index: 6; display: flex; flex-wrap: wrap; gap: 2px; width: 104px; pointer-events: auto;
+  position: absolute; left: calc(100% + 4px); top: -4px; z-index: 6; display: flex; flex-wrap: wrap; gap: 2px; width: 104px; pointer-events: none;
 }
 html.sh-classic-battle .enemy-characters .character-card .status-icons { flex-direction: row-reverse; }
 html.sh-classic-battle:not(.battle-portrait) .enemy-characters .character-card .status-icons { top: 1px; }
@@ -252,7 +252,11 @@ html.sh-classic-battle .status-icon {
 }
 html.sh-classic-battle .status-icon.harmful { border-color: #ff5a3a; }
 html.sh-classic-battle .status-icon .portrait { display: block; width: 100%; height: 100%; object-fit: cover; }
-html.sh-classic-battle .status-icon.queued-marker { border-color: #ff9a2e; box-shadow: 0 0 6px #ff9a2e; cursor: default; }
+html.sh-classic-battle .status-icon.queued-marker { border-color: #ff9a2e; box-shadow: 0 0 6px #ff9a2e; }
+@media (pointer: coarse) {
+  html.sh-classic-battle .status-icon { width: 30px; height: 30px; }
+  html.sh-classic-battle #move-panel .skill-browser-icon { width: 29px !important; height: 29px !important; }
+}
 /* Aiming a skill: the characters it can reach light up, the rest go dark. */
 html.sh-classic-battle #sides.targeting .character-card.target-invalid .character-face { cursor: not-allowed; }
 html.sh-classic-battle #sides.targeting .character-card.targetable .character-face {
