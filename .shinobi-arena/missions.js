@@ -104,7 +104,7 @@ globalThis.ShinobiMissions = (() => {
   const newCharacters = new Set(['5th-gate-rock-lee', 'edo-tensei-torune-aburame-(s)', 'edo-tensei-susanoo-madara-(s)',
     'et-mokuton-madara-(s)', 'shinobi-war-might-guy-(s)', 'shinobi-alliance-ohnoki-(s)', 'shinobi-alliance-darui-(s)',
     'shinobi-alliance-a-(s)', 'hoshigaki-kisame-(s)', 'samehada-fusion-kisame-(s)', 'twin-dragons-might-guy', 'uchiha-obito-(s)', 'rehabilitated-obito-(s)',
-    'uchiha-itachi', 'goofy-tobi-(s)', 'chiriku-(s)'].map(slug => '/chars/' + slug));
+    'uchiha-itachi', 'goofy-tobi-(s)', 'chiriku-(s)', 'ten-tailed-obito-(s)'].map(slug => '/chars/' + slug));
   // The lowest mission rank that unlocks each character (characters with no mission are always owned).
   const unlockRank = new Map();
   for (const mission of globalThis.shinobiMissions) {
