@@ -37,14 +37,20 @@ test('Goofy Tobi is battle-ready before Tobi, with an ANBU mission and working a
     assert.equal(script.status, 200);
     const index = roster.characters.findIndex(fighter => fighter.id === id('goofy-tobi-(s)'));
     const fighter = roster.characters[index];
-    assert.equal(roster.characters[index + 1].name, 'Tobi (S)');
+    const seriousTobi = roster.characters[index + 1];
+    assert.equal(seriousTobi.name, 'Serious Tobi (S)');
+    assert.equal(seriousTobi.id, id('tobi-(s)'));
+    const seriousPortrait = await fetch(origin + seriousTobi.portrait);
+    assert.equal(seriousPortrait.status, 200);
+    assert.deepEqual(Buffer.from(await seriousPortrait.arrayBuffer()),
+        require('node:fs').readFileSync(path.join(directory, 'art/serious-tobi/portrait.jpg')));
     assert.equal(fighter.rank, 'ANBU');
     assert.equal(fighter.battleReady, true);
     assert.equal(fighter.skills.length, 6);
     assert.ok(fighter.skills.every(skill => !/unique/i.test(skill.classes)));
     const mission = missions.missions.find(entry => entry.slug === 'tobi-is-a-good-boy');
     assert.equal(mission.rank, 'ANBU');
-    assert.deepEqual(mission.objectives, ['Win 8 battles with Tobi (S) or Deidara (S).']);
+    assert.deepEqual(mission.objectives, ['Win 8 battles with Serious Tobi (S) or Deidara (S).']);
     const artwork = await Promise.all([mission.image, fighter.portrait, ...fighter.skills.map(skill => skill.image)]
         .map(url => fetch(origin + url)));
     assert.equal(artwork[0].headers.get('content-type'), 'image/jpeg');

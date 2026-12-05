@@ -15,7 +15,13 @@
       }))] };
   }
 
-  roster.splice(roster.findIndex(fighter => fighter.id === '/chars/tobi-(s)'), 0, {
+  const tobiIndex = roster.findIndex(fighter => fighter.id === '/chars/tobi-(s)');
+  const seriousTobi = roster[tobiIndex];
+  seriousTobi.name = 'Serious Tobi (S)';
+  const portrait = seriousTobi.images.find(ref => ref.kind === 'pageborda');
+  portrait.asset = art.push('art/serious-tobi/portrait.jpg') - 1;
+
+  roster.splice(tobiIndex, 0, {
     id,
     name,
     bio: 'A self-proclaimed evil mastermind with the attention span of a goldfish. Tobi bumbles across the battlefield digging holes, setting traps, and somehow turning his own blunders into devastating counterattacks. Beneath the childish laughter and pranks lies a shinobi so unpredictable that even his enemies can’t tell if they’re being toyed with or tactically dismantled.',
@@ -42,7 +48,7 @@
     name: mission,
     category: 'Tales Missions',
     requirements: ['Rank: At least ANBU'],
-    objectives: ['Win 8 battles with Tobi (S) or Deidara (S).'],
+    objectives: ['Win 8 battles with Serious Tobi (S) or Deidara (S).'],
     rewards: [name],
     unlocks: [id],
     image: picture('mission.jpg', 'mission'),
