@@ -71,7 +71,7 @@ test('Thousand-Armed Murder widens both skills for three following turns', () =>
     next();
     assert.ok(engine.cast(game, chiriku, 1, 'all enemies'));
     assert.deepEqual([sasuke.hp, kiba.hp, enemySakura.hp], [55, 55, 55]);
-    assert.deepEqual(game.teams[0].map(ally => ally.barriers[0].points), [15, 15, 15]);
+    assert.deepEqual(game.teams[0].map(ally => ally.barriers.reduce((total, layer) => total + layer.points, 0)), [15, 15, 15]);
     next();
     assert.ok(engine.options(game, chiriku, 0).includes('all enemies'));
     next();
