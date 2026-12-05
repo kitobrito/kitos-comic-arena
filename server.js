@@ -20514,20 +20514,11 @@ app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));
 });
 
-// A dedicated, memorable URL for the Pokemon side of the home page.
-// Ground-up rebuild (see pokemon-home.html): its own standalone page and
-// design system, independent of index.html's comic/pokemon toggle layout,
-// per an explicit request to redesign the Pokemon-facing pages with no
-// trace of the previous shared layout. Keeps data-page-arena="pokemon" on
-// <body> for scripts/index.js's activeHomeArena resolution (auth/account/
-// leaderboards/news/gen2-starter logic is reused as-is, just re-skinned).
+// Serve the shared homepage in Pokemon mode. The body marker initializes the theme and links.
 app.get(['/pokemon', '/pokemon.html'], async (req, res, next) => {
-    // Pokemon Arena's front page is the same portal layout as Comic Arena's (index.html, which
-    // already carries every Pokemon panel), opened in Pokemon mode. The older standalone
-    // pokemon-home.html is kept on disk but no longer routed.
     try {
         const html = await fs.promises.readFile(path.join(__dirname, 'index.html'), 'utf8');
-        res.type('html').send(html.replace('<body class="home-classic-page">', '<body class="home-classic-page" data-page-arena="pokemon">'));
+        res.type('html').send(html.replace(/<body\b/i, '<body data-page-arena="pokemon"'));
     } catch (error) {
         next(error);
     }

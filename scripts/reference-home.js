@@ -42,6 +42,15 @@
   var manual = menuItems.find(function (item) { return isPath(item, 'manual'); });
   var ladder = menuItems.find(function (item) { return isPath(item, 'community'); });
   var missions = menuItems.filter(function (item) { return isPath(item, 'missions'); });
+  if (document.body.dataset.pageArena === 'pokemon') {
+    if (manual) manual.href = '/pokemon-manual';
+    if (ladder) ladder.href = '/pokemon-community';
+    var events = menuItems.find(function (item) { return isPath(item, 'events'); });
+    if (events) events.href = '/pokemon-events';
+    missions.forEach(function (item) {
+      if (item.dataset.homeArena === 'pokemon') item.href = '/pokemon-missions';
+    });
+  }
   if (home) home.querySelector('span').textContent = 'Startpage';
   plays.forEach(function (item) { item.querySelector('span').textContent = 'Start Playing'; });
   if (ladder) ladder.querySelector('span').textContent = 'Ladders';
