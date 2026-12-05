@@ -57,6 +57,21 @@ html.sh-classic-battle #sides {
 html.sh-classic-battle #battle-opponent { display: none !important; }
 html.sh-classic-battle #battle-connection-status { position: fixed; z-index: 9000; left: 50%; top: 8px; transform: translateX(-50%); color: #ffd9b0; }
 
+/* A shorter landscape header leaves room to lift both complete teams above the skill details. */
+html.sh-classic-battle:not(.battle-portrait) body .game-hud { top: 6px; height: 60px; }
+html.sh-classic-battle:not(.battle-portrait) body :is(.player-left, .player-right) { top: 8px; gap: 10px; }
+html.sh-classic-battle:not(.battle-portrait) body :is(.player-avatar-left, .player-avatar-right) {
+  width: 40px; height: 40px; flex-basis: 40px;
+}
+html.sh-classic-battle:not(.battle-portrait) body .player-name { font-size: 22px; }
+html.sh-classic-battle:not(.battle-portrait) body .player-status { margin-top: 2px; font-size: 11px; }
+html.sh-classic-battle:not(.battle-portrait) body #end-turn { padding: 2px 8px; font-size: 17px; }
+html.sh-classic-battle:not(.battle-portrait) body .timer-track { margin-top: 25px; height: 6px; }
+html.sh-classic-battle:not(.battle-portrait) body .timer-countdown { top: -7px; font-size: 19px; }
+html.sh-classic-battle:not(.battle-portrait) body .chakra-display { margin-top: 6px; }
+html.sh-classic-battle:not(.battle-portrait) body .exchange-label { padding: 3px 7px; }
+html.sh-classic-battle:not(.battle-portrait) body :is(.player-characters, .enemy-characters) { top: 67px; }
+
 /* ------------------------------------------------------------ bottom row: SURRENDER · CHAT · VOLUME */
 html.sh-classic-battle .bs-scrolls { position: static; width: 0; height: 0; margin: 0; padding: 0; }
 html.sh-classic-battle .bs-scroll {
@@ -223,6 +238,7 @@ html.sh-classic-battle .character-card .defense-badge {
 html.sh-classic-battle .character-card .status-icons {
   position: absolute; left: calc(100% + 4px); top: -4px; z-index: 6; display: flex; flex-wrap: wrap; gap: 2px; width: 104px; pointer-events: auto;
 }
+html.sh-classic-battle .enemy-characters .character-card .status-icons { flex-direction: row-reverse; }
 html.sh-classic-battle .player-characters .character-card .status-icons { left: 4px; top: auto; bottom: 28px; width: 104px; }
 html.sh-classic-battle .status-icon {
   width: 22px; height: 22px; padding: 0; margin: 0; box-sizing: border-box; overflow: hidden; border: 1.5px solid #ffd2a0; border-radius: 4px;
@@ -392,8 +408,6 @@ html.sh-classic-battle body .player-characters .skillimage {
   position: relative !important; top: 0 !important; left: 0 !important; flex: none; width: 48px !important; height: 48px !important; margin: 0 !important;
   border-radius: 6px; box-sizing: border-box;
 }
-/* Keep the bottom row above the detail panel on the landscape board. */
-html.sh-classic-battle:not(.battle-portrait) .player-characters .character-card:last-child .skillholder { top: -24px; }
 html.sh-classic-battle.battle-portrait body .player-characters .skillscrollingame { min-width: 226px; height: 54px !important; gap: 4px; padding: 5px 6px 5px 50px !important; }
 html.sh-classic-battle.battle-portrait body .player-characters .skillqueue { top: 5px !important; left: 5px !important; width: 40px !important; height: 40px !important; }
 html.sh-classic-battle.battle-portrait body .player-characters .skillimage { width: 40px !important; height: 40px !important; }
