@@ -468,7 +468,8 @@ globalThis.ShinobiCombat = (() => {
       rounds++;
       delete unit.marks.get(caster).lilyStun;
     }
-    if (effect(game, unit, 'stunImmune') || (effect(game, unit, 'guySeventhGate') && caster?.side !== unit.side)) return;
+    if (effect(game, unit, 'stunImmune') || effect(game, unit, 'chirikuRage') ||
+        (effect(game, unit, 'guySeventhGate') && caster?.side !== unit.side)) return;
     if (!ignoreGuard && effect(game, unit, 'invulnerable') && !effect(game, unit, 'exposed')) return;
     apply(game, unit, 'stun', rounds, (effect(game, unit, 'stun') ?? []).concat(type), true);
     if (living(game, unit.side).some(ally => effect(game, ally, 'adaptivePainting'))) guard(game, unit);
@@ -644,20 +645,23 @@ globalThis.ShinobiCombat = (() => {
         unit.effects.forgotten?.until >= game.turn) return [];
     if ((unit.izanamiLocks?.[index] ?? -1) >= game.turn) return [];
     const move = moveFor(game, unit, index);
-    if (effect(game, unit, 'golemSmashStun') === index && !effect(game, unit, 'stunImmune') &&
+    const rage = effect(game, unit, 'chirikuRage');
+    const harmStun = !rage && effect(game, unit, 'harmStun');
+    const supportStun = !rage && effect(game, unit, 'supportStun');
+    if (!rage && effect(game, unit, 'golemSmashStun') === index && !effect(game, unit, 'stunImmune') &&
         !effect(game, unit, 'guySeventhGate')) return [];
     if (unit.fuuLocked?.index === index && unit.fuuLocked.until >= game.turn) return [];
     if (!move || cooldownRemaining(game, unit, index, move) ||
         move.allow?.(game, unit) === false || (!ignoreCost && !price(game, unit, index))) return [];
-    if (effect(game, unit, 'harmStun') && isHarmful(move)) return [];
-    if (effect(game, unit, 'supportStun') && !isHarmful(move) && !['any', 'either team'].includes(move.target)) return [];
-    const stunTypes = effect(game, unit, 'stunImmune') || effect(game, unit, 'guySeventhGate') ? [] : effect(game, unit, 'stun') ?? [];
+    if (harmStun && isHarmful(move)) return [];
+    if (supportStun && !isHarmful(move) && !['any', 'either team'].includes(move.target)) return [];
+    const stunTypes = effect(game, unit, 'stunImmune') || rage || effect(game, unit, 'guySeventhGate') ? [] : effect(game, unit, 'stun') ?? [];
     if (effect(game, unit, 'stunSkillBlock') && /stun/i.test(skillFor(game, unit, index).description)) return [];
     if (effect(game, unit, 'drainSkillBlock') && /(remov\w*|steal\w*)[^.]{0,45}chakra/i.test(skillFor(game, unit, index).description)) return [];
     if (effect(game, unit, 'healSkillBlock') && /heal/i.test(skillFor(game, unit, index).description)) return [];
     const starter = starterKit(unit);
     const classes = starter?.selectionClasses?.(unit, index) ?? skillFor(game, unit, index).classes.toLowerCase();
-    if (effect(game, unit, 'nonMentalHarmStun') && isHarmful(move) && !classes.includes('mental')) return [];
+    if (!rage && effect(game, unit, 'nonMentalHarmStun') && isHarmful(move) && !classes.includes('mental')) return [];
     if (resolution.skillClassIsBlocked(classes.split(/[^a-z-]+/), stunTypes, { allowNegation: true })) return [];
     if (starter?.allowsSkill?.(game, unit, index) === false) return [];
     const type = move.target;
@@ -672,7 +676,7 @@ globalThis.ShinobiCombat = (() => {
       if (type === 'enemy' || type === 'any') return [forced];
       return [];
     }
-    if (type === 'either team') return effect(game, unit, 'harmStun') ? ['all allies'] : ['all enemies', 'all allies'];
+    if (type === 'either team') return harmStun ? ['all allies'] : ['all enemies', 'all allies'];
     const repeatMark = starter?.singleUseMarks?.[index];
     const validTarget = target => (!repeatMark || !marked(game, target, unit, repeatMark)) &&
       move.validTarget?.(game, unit, target) !== false;
@@ -680,9 +684,9 @@ globalThis.ShinobiCombat = (() => {
     return resolution.selectSkillTargets({
       type: type === 'any' ? 'single-character' : type === 'ally' ? 'self-or-single-ally' : 'single-enemy',
       actorSlot: unit.slot,
-      allies: () => type === 'any' && effect(game, unit, 'supportStun') ? []
+      allies: () => type === 'any' && supportStun ? []
         : (type === 'any' ? living(game, unit.side) : candidates(unit.side)).filter(validTarget),
-      enemies: () => type === 'any' && effect(game, unit, 'harmStun') ? []
+      enemies: () => type === 'any' && harmStun ? []
         : (type === 'any' ? living(game, 1 - unit.side) : candidates(1 - unit.side)).filter(validTarget),
     }).targets;
   }
@@ -818,6 +822,11 @@ globalThis.ShinobiCombat = (() => {
         if (bodySlip?.hp && recipient.side !== unit.side && !effect(game, recipient, 'ignoreHelpful')) {
           delete recipient.effects.goofyBodySlip;
           return bodySlip;
+        }
+        const reflected = effect(game, recipient, 'chirikuReflection')?.filter(target => target.hp);
+        if (reflected?.length && recipient.side !== unit.side && !effect(game, recipient, 'ignoreHelpful')) {
+          delete recipient.effects.chirikuReflection;
+          return reflected.includes(unit) ? unit : reflected[0];
         }
         return redirected;
       } : undefined,
@@ -987,7 +996,7 @@ globalThis.ShinobiCombat = (() => {
         return entry;
       },
       canApply: entry => (entry.resolveWhileDefeated || entry.source.hp) &&
-        (entry.ignoresStun || effect(game, entry.source, 'stunImmune') ||
+        (entry.ignoresStun || effect(game, entry.source, 'stunImmune') || effect(game, entry.source, 'chirikuRage') ||
           !effect(game, entry.source, 'stun')?.includes('all')) && entry.shouldContinue(),
       apply: entry => entry.action(),
     });
