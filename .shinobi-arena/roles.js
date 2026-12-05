@@ -10,11 +10,11 @@
 //   Scaler     gets stronger with stacks or repeated uses
 //   Damage     a straightforward damage dealer
 // Utility roles:
-//   Drainer    steals enemy chakra
-//   Remover    removes enemy chakra
+//   Drainer    multiple chakra denial skills with stealing, or a kit built around improving a steal
+//   Remover    a kit centered on removing enemy chakra
 //   Controller stuns enemy skills
 //   Counter    counters or reflects enemy skills
-//   Disruptor  raises costs and cooldowns or stops enemies reducing damage / becoming invulnerable
+//   Disruptor  uses multiple skills to interfere with enemies through effects besides damage
 //   Healer     heals allies
 //   Protector  shields allies with damage reduction, destructible defense or invulnerability
 //   Support    other help for allies
@@ -33,7 +33,7 @@
     remove: /(?:remov|drain|deplet|destroy)\w*\s+(?:\d+|one|a|all)?\s*(?:random\s+|\w+\s+(?:or \w+ )?)?chakra|loses? (?:\d+|one|a|all) (?:random |\w+ )?chakra/,
     control: /\bstun|unable to use|cannot use (?:skills|any)/,
     counter: /(?:will be|are|is) (?:countered|reflected)|reflected (?:back|to)|\bcounters? (?:the|any|all|it|that|their|harmful|new|first|one)|\breflects? (?:the|any|all|it|that|their|harmful|new|first|one|\d+%)/,
-    disrupt: /increas\w* (?:the )?(?:cost|cooldown)|(?:\d+|1) additional (?:random )?(?:chakra|cooldown)|cannot (?:reduce damage or )?become invulnerable|unable to (?:reduce damage or )?become invulnerable|cannot reduce damage/,
+    disrupt: /increas\w* (?:the )?(?:cost|cooldown)|(?:\d+|1) additional (?:random )?(?:chakra|cooldown)|cannot (?:reduce damage or )?become invulnerable|unable to (?:reduce damage or )?become invulnerable|cannot reduce damage|\bdelay\w*\b[^.]*\bskills?\b|\breveal\w*\b[^.]*\binvisible\b|\b(?:redirect|reflect|nullif|replac)\w*\b[^.]*\bskills?\b/,
     heal: /\bheal(?:s|ing)?\b[^.]*(?:ally|allies|himself or|herself or|teammate|his team|her team|their team)|(?:allies|an ally|his team|her team|their team)[^.]*\bheal/,
     protect: /(?:allies|an ally|one ally|his team|her team|their team|teammate)[^.]*(?:destructible defense|damage reduction|invulnerab)|(?:grant|granting|give|gives)[^.]*(?:allies|an ally)[^.]*(?:defense|reduction|invulnerab)/,
     support: /(?:allies|an ally|his team|her team|their team|teammate)[^.]*(?:gain|immune|ignore|chakra|improved|additional damage)|(?:grant|granting|give|gives)[^.]*(?:allies|an ally)/,
@@ -52,10 +52,15 @@
     const found = Object.fromEntries(Object.keys(effects).map(kind => [kind, 0]));
     found.spike = 0;
     found.aoe = 0;
+    found.chakraDenial = 0;
     for (const skill of fighter.skills.slice(0, 4)) {
       const text = String(skill.description || '').toLowerCase().replace(/\s+/g, ' ').trim();
       if (/^this skill makes .* invulnerable for 1 turn\.?$/.test(text)) continue;
-      for (const [kind, pattern] of Object.entries(effects)) if (pattern.test(text)) found[kind]++;
+      for (const [kind, pattern] of Object.entries(effects)) {
+        if (kind === 'disrupt' && !/enem(?:y|ies)|opponents?/.test(text)) continue;
+        if (pattern.test(text)) found[kind]++;
+      }
+      if (effects.drain.test(text) || effects.remove.test(text)) found.chakraDenial++;
       if (!effects.damage.test(text)) continue;
       if (areaAttack(text)) found.aoe++;
       else if (biggestHit(text) >= 50) found.spike++;
@@ -71,8 +76,8 @@
     const scores = [
       ['Healer', c.heal >= 2 || (c.heal && !dealer) ? 3 + c.heal : 0],
       ['Protector', c.protect >= 2 ? 3 + c.protect : c.protect && c.heal ? 2.5 : 0],
-      ['Drainer', c.drain ? 2.6 + c.drain : 0],
-      ['Remover', c.remove ? 2.5 + c.remove : 0],
+      ['Drainer', c.drain && c.chakraDenial >= 2 ? 2.6 + c.drain : 0],
+      ['Remover', c.remove && c.chakraDenial >= 2 ? 2.5 + c.remove : 0],
       ['Assassin', dealer && c.execute ? 2.4 + c.execute : 0],
       ['Controller', c.control >= 2 ? 1.5 + c.control : 0],
       ['Counter', c.counter ? 2 + c.counter : 0],
@@ -99,7 +104,7 @@
     '/chars/haruno-sakura': 'Healer',
     '/chars/uchiha-sasuke': 'Spiker',
     '/chars/inuzuka-kiba': 'Damage',
-    '/chars/aburame-shino': 'Drainer',
+    '/chars/aburame-shino': 'Protector',
     '/chars/hyuuga-hinata': 'Damage',
     '/chars/nara-shikamaru': 'Controller',
     '/chars/akimichi-chouji': 'Scaler',
@@ -176,6 +181,7 @@
     '/chars/yamato-(s)': 'Controller',
     '/chars/maito-gai-(s)': 'Scaler',
     '/chars/sarutobi-asuma-(s)': 'Assassin',
+    '/chars/chiriku-(s)': 'Protector',
     '/chars/yamashiro-aoba-(s)': 'AoE',
     '/chars/izumo-and-kotetsu-(s)': 'Spiker',
     '/chars/inuzuka-tsume-(s)': 'Bruiser',
@@ -254,13 +260,14 @@
     '/chars/animal-path-pein-(s)': 'AoE',
     '/chars/female-animal-path-pein-(s)': 'Protector',
     '/chars/asura-path-pein-(s)': 'Piercer',
-    '/chars/human-path-pein-(s)': 'Piercer',
+    '/chars/human-path-pein-(s)': 'Disruptor',
     '/chars/preta-path-pein-(s)': 'Remover',
-    '/chars/naraka-path-pein-(s)': 'Drainer',
+    '/chars/naraka-path-pein-(s)': 'Healer',
     '/chars/deva-path-pein-(s)': 'Disruptor',
     '/chars/zetsu-(s)': 'Support',
     '/chars/white-zetsu-(s)': 'Scaler',
     '/chars/masked-man': 'Bruiser',
+    '/chars/goofy-tobi-(s)': 'Disruptor',
     '/chars/tobi-(s)': 'Piercer',
     '/chars/konan-of-the-rain-(s)': 'Controller',
     '/chars/shinobi-alliance-naruto-(s)': 'AoE',
@@ -283,10 +290,10 @@
     '/chars/shinobi-alliance-tsunade-(s)': 'Healer',
     '/chars/shinobi-alliance-mei-(s)': 'Controller',
     '/chars/edo-tensei-pakura-(s)': 'Afflicter',
-    '/chars/edo-tensei-chukichi-(s)': 'Disruptor',
+    '/chars/edo-tensei-chukichi-(s)': 'Hybrid',
     '/chars/edo-tensei-haku-(s)': 'Damage',
     '/chars/edo-tensei-zabuza-(s)': 'Disruptor',
-    '/chars/edo-tensei-mangetsu-(s)': 'Drainer',
+    '/chars/edo-tensei-mangetsu-(s)': 'Tank',
     '/chars/edo-tensei-jinpachi-(s)': 'Bruiser',
     '/chars/edo-tensei-jinin-(s)': 'Damage',
     '/chars/edo-tensei-ameyuri-(s)': 'Damage',

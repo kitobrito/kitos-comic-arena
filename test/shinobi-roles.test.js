@@ -7,7 +7,7 @@ const path = require('node:path');
 const arena = path.join(__dirname, '..', '.shinobi-arena');
 globalThis.shinobiMissions = [];
 require(path.join(arena, 'roster-data.js'));
-for (const file of ['madara', 'guy', 'darui', 'kage', 'torune', 'gate-lee', 'obito', 'rehabilitated-obito']) require(path.join(arena, `${file}-content.js`));
+for (const file of ['madara', 'guy', 'darui', 'kage', 'torune', 'gate-lee', 'obito', 'rehabilitated-obito', 'goofy-tobi', 'chiriku']) require(path.join(arena, `${file}-content.js`));
 require(path.join(arena, 'roles.js'));
 
 const { roster } = globalThis.shinobiRoster;
@@ -19,7 +19,10 @@ test('Shinobi roles describe what a character actually does', () => {
         'Hyuuga Neji': 'Damage', Jiroubou: 'Damage', 'Drunken Lee': 'Damage', Tsunade: 'Healer',
         'Akimichi Chouza (S)': 'Protector', 'Rock Lee': 'Scaler', Haku: 'Damage',
         'Edo Tensei Torune Aburame (S)': 'Afflicter', 'Edo Tensei Susanoo Madara (S)': 'Bruiser',
-        'Aburame Shino': 'Drainer', 'Nara Shikamaru': 'Controller', 'Umino Iruka': 'Protector', 'Touji Mizuki': 'Assassin',
+        'Aburame Shino': 'Protector', 'Nara Shikamaru': 'Controller', 'Umino Iruka': 'Protector', 'Touji Mizuki': 'Assassin',
+        'Goofy Tobi (S)': 'Disruptor', 'Chiriku (S)': 'Protector', 'Naraka Path Pein (S)': 'Healer',
+        'Edo Tensei Mangetsu (S)': 'Tank', 'Edo Tensei Chukichi (S)': 'Hybrid', 'Human Path Pein (S)': 'Disruptor',
+        'Akadou Yoroi': 'Drainer', 'Shinobi Alliance Bee (S)': 'Drainer', 'Edo Tensei Nagato (S)': 'Drainer',
         'Uchiha Obito (S)': 'Damage', 'Rehabilitated Obito (S)': 'Disruptor', 'Namikaze Minato': 'Damage', 'Hyuuga Hinata (S)': 'Piercer',
     };
     for (const [name, role] of Object.entries(expected)) assert.equal(roleOf(name), role, name);
@@ -40,4 +43,11 @@ test('no Shinobi skill has the Unique class anymore', () => {
     for (const fighter of roster) for (const skill of fighter.skills) {
         assert.doesNotMatch(skill.classes || '', /unique/i, `${fighter.name}: ${skill.name}`);
     }
+});
+
+test('an incidental steal does not make a new fighter a Drainer', () => {
+    const skill = description => ({ description });
+    const fighter = { skills: [skill('Steals 1 random chakra from an enemy.'),
+        skill('Deals 25 damage to one enemy.'), skill('Deals 30 damage to one enemy.')] };
+    assert.equal(globalThis.ShinobiRoles.role(fighter), 'Damage');
 });
