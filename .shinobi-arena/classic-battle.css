@@ -58,19 +58,24 @@ html.sh-classic-battle #battle-opponent { display: none !important; }
 html.sh-classic-battle #battle-connection-status { position: fixed; z-index: 9000; left: 50%; top: 8px; transform: translateX(-50%); color: #ffd9b0; }
 
 /* A shorter landscape header leaves room to lift both complete teams above the skill details. */
-html.sh-classic-battle:not(.battle-portrait) body .game-hud { top: 6px; height: 60px; }
-html.sh-classic-battle:not(.battle-portrait) body :is(.player-left, .player-right) { top: 8px; gap: 10px; }
+html.sh-classic-battle:not(.battle-portrait) body .game-hud { top: 6px; height: 52px; }
+html.sh-classic-battle:not(.battle-portrait) body :is(.player-left, .player-right) { top: 6px; gap: 10px; }
 html.sh-classic-battle:not(.battle-portrait) body :is(.player-avatar-left, .player-avatar-right) {
-  width: 40px; height: 40px; flex-basis: 40px;
+  width: 38px; height: 38px; flex-basis: 38px;
 }
 html.sh-classic-battle:not(.battle-portrait) body .player-name { font-size: 22px; }
 html.sh-classic-battle:not(.battle-portrait) body .player-status { margin-top: 2px; font-size: 11px; }
-html.sh-classic-battle:not(.battle-portrait) body #end-turn { padding: 2px 8px; font-size: 17px; }
-html.sh-classic-battle:not(.battle-portrait) body .timer-track { margin-top: 25px; height: 6px; }
-html.sh-classic-battle:not(.battle-portrait) body .timer-countdown { top: -7px; font-size: 19px; }
-html.sh-classic-battle:not(.battle-portrait) body .chakra-display { margin-top: 6px; }
-html.sh-classic-battle:not(.battle-portrait) body .exchange-label { padding: 3px 7px; }
-html.sh-classic-battle:not(.battle-portrait) body :is(.player-characters, .enemy-characters) { top: 67px; }
+html.sh-classic-battle:not(.battle-portrait) body .ready-section { left: 230px; width: 280px; }
+html.sh-classic-battle:not(.battle-portrait) body #end-turn { padding: 2px 8px; font-size: 15px; }
+html.sh-classic-battle:not(.battle-portrait) body .timer-track { width: 100%; margin-top: 21px; height: 5px; }
+html.sh-classic-battle:not(.battle-portrait) body .timer-bar { width: 100%; }
+html.sh-classic-battle:not(.battle-portrait) body .timer-countdown { top: -6px; font-size: 17px; }
+html.sh-classic-battle:not(.battle-portrait) body .chakra-display { margin-top: 4px; gap: 3px; max-width: 180px; }
+html.sh-classic-battle:not(.battle-portrait) body .chakra-item { padding-inline: 2px; }
+html.sh-classic-battle:not(.battle-portrait) body .chakra-count { font-size: 11px; }
+html.sh-classic-battle:not(.battle-portrait) body .exchange-label { bottom: 2px; padding: 2px 6px; }
+html.sh-classic-battle:not(.battle-portrait) body :is(.player-characters, .enemy-characters) { top: 61px; }
+html.sh-classic-battle:not(.battle-portrait) body .character-card { zoom: 1.09; }
 
 /* ------------------------------------------------------------ bottom row: SURRENDER · CHAT · VOLUME */
 html.sh-classic-battle .bs-scrolls { position: static; width: 0; height: 0; margin: 0; padding: 0; }
