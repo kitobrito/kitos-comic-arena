@@ -340,6 +340,7 @@
     '/chars/shinobi-alliance-a-(s)': 'Piercer',
     '/chars/shinobi-alliance-ohnoki-(s)': 'Spiker',
     '/chars/uchiha-obito-(s)': 'Damage',
+    '/chars/ten-tailed-obito-(s)': 'Scaler',
     '/chars/rehabilitated-obito-(s)': 'Disruptor',
   };
 

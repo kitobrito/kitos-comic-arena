@@ -55,7 +55,7 @@ const rankIndexFor = level => ranks.findLastIndex(([, minimum]) => level >= mini
 const { durationMs } = require('./scripts/battle-clock');
 
 module.exports = function shinobiRouter(directory, requireSession, getUsers, bots = null, turnDurationMs = durationMs, getMatches = () => null, requirePageSession = requireSession, getCollection = () => null) {
-    for (const module of ['roster-data.js', 'skill-range.js', 'mission-data.js', 'madara-content.js', 'guy-content.js', 'twin-dragons-guy-content.js', 'darui-content.js', 'kage-content.js', 'torune-content.js', 'gate-lee-content.js', 'obito-content.js', 'rehabilitated-obito-content.js', 'goofy-tobi-content.js', 'chiriku-content.js', 'character-edits.js',
+    for (const module of ['roster-data.js', 'skill-range.js', 'mission-data.js', 'madara-content.js', 'guy-content.js', 'twin-dragons-guy-content.js', 'darui-content.js', 'kage-content.js', 'torune-content.js', 'gate-lee-content.js', 'obito-content.js', 'rehabilitated-obito-content.js', 'goofy-tobi-content.js', 'chiriku-content.js', 'ten-tailed-obito-content.js', 'character-edits.js',
         'combat-kits.js', 'combat.js', 'match-protocol.js', 'missions.js']) {
         require(path.join(directory, module));
     }
@@ -736,7 +736,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
     const files = ['roles.js', 'style.css', 'dashboard.css', 'selection-stage.css', 'scroll-select.css', 'scroll-battle.css', 'scroll-stage.js',
         'ui-layout.js', 'classic-battle.css', 'classic-select.css', 'classic-select.js', 'ui-layout-settings.js', 'app.js', 'match.js',
         'roster-data.js', 'skill-range.js', 'mission-data.js', 'mission-art.js', 'missions.js', 'combat-kits.js', 'combat.js', 'match-protocol.js',
-        'matchmaking.js', 'profile.js', 'madara-content.js', 'guy-content.js', 'twin-dragons-guy-content.js', 'darui-content.js', 'kage-content.js', 'torune-content.js', 'gate-lee-content.js', 'obito-content.js', 'rehabilitated-obito-content.js', 'goofy-tobi-content.js', 'chiriku-content.js'];
+        'matchmaking.js', 'profile.js', 'madara-content.js', 'guy-content.js', 'twin-dragons-guy-content.js', 'darui-content.js', 'kage-content.js', 'torune-content.js', 'gate-lee-content.js', 'obito-content.js', 'rehabilitated-obito-content.js', 'goofy-tobi-content.js', 'chiriku-content.js', 'ten-tailed-obito-content.js'];
     router.get(['/', '/home.html'], (_req, res) => res.redirect(301, '/shinobi'));
     router.get('/news.html', (_req, res) => res.redirect(301, '/shinobi-events'));
     for (const file of ['home.css']) {
