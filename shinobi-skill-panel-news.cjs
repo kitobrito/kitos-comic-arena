@@ -1,10 +1,10 @@
 'use strict';
 
 const title = 'Shinobi Arena: Classic battle skill titles are easier to read';
-const key = 'shinobi-skill-panel-news-v3';
+const key = 'shinobi-skill-panel-news-v4';
 const id = '6a211c110000000000000016';
 const paragraphs = [
-    'The landscape Classic battle layout has a shorter player bar and a smaller, narrower timer strip. Both teams sit higher, leaving room for the bottom fighter’s skills, the enemy health bar, and the full skill title. Enemy effect icons now start next to the portrait they belong to.'
+    'The landscape Classic battle layout has a shorter player bar and a smaller, narrower timer strip. Both teams sit higher, leaving room for the bottom fighter’s skills, the enemy health bar, and the full skill title. Enemy effect icons now sit beside their portraits and below the top bar.'
 ];
 
 module.exports = async function publishShinobiSkillPanelNews(news, appState, ObjectId) {

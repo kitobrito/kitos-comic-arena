@@ -58,19 +58,19 @@ html.sh-classic-battle #battle-opponent { display: none !important; }
 html.sh-classic-battle #battle-connection-status { position: fixed; z-index: 9000; left: 50%; top: 8px; transform: translateX(-50%); color: #ffd9b0; }
 
 /* A shorter landscape header leaves room to lift both complete teams above the skill details. */
-html.sh-classic-battle:not(.battle-portrait) body .game-hud { top: 6px; height: 52px; }
+html.sh-classic-battle:not(.battle-portrait) body .game-hud { top: 6px; height: 48px; }
 html.sh-classic-battle:not(.battle-portrait) body :is(.player-left, .player-right) { top: 6px; gap: 10px; }
 html.sh-classic-battle:not(.battle-portrait) body :is(.player-avatar-left, .player-avatar-right) {
   width: 38px; height: 38px; flex-basis: 38px;
 }
 html.sh-classic-battle:not(.battle-portrait) body .player-name { font-size: 22px; }
 html.sh-classic-battle:not(.battle-portrait) body .player-status { margin-top: 2px; font-size: 11px; }
-html.sh-classic-battle:not(.battle-portrait) body .ready-section { left: 230px; width: 280px; }
+html.sh-classic-battle:not(.battle-portrait) body .ready-section { top: 3px; left: 230px; width: 280px; }
 html.sh-classic-battle:not(.battle-portrait) body #end-turn { padding: 2px 8px; font-size: 15px; }
-html.sh-classic-battle:not(.battle-portrait) body .timer-track { width: 100%; margin-top: 21px; height: 5px; }
+html.sh-classic-battle:not(.battle-portrait) body .timer-track { width: 100%; margin-top: 19px; height: 5px; }
 html.sh-classic-battle:not(.battle-portrait) body .timer-bar { width: 100%; }
 html.sh-classic-battle:not(.battle-portrait) body .timer-countdown { top: -6px; font-size: 17px; }
-html.sh-classic-battle:not(.battle-portrait) body .chakra-display { margin-top: 4px; gap: 3px; max-width: 180px; }
+html.sh-classic-battle:not(.battle-portrait) body .chakra-display { margin-top: 3px; gap: 3px; max-width: 180px; }
 html.sh-classic-battle:not(.battle-portrait) body .chakra-item { padding-inline: 2px; }
 html.sh-classic-battle:not(.battle-portrait) body .chakra-count { font-size: 11px; }
 html.sh-classic-battle:not(.battle-portrait) body .exchange-label { bottom: 2px; padding: 2px 6px; }
@@ -244,6 +244,7 @@ html.sh-classic-battle .character-card .status-icons {
   position: absolute; left: calc(100% + 4px); top: -4px; z-index: 6; display: flex; flex-wrap: wrap; gap: 2px; width: 104px; pointer-events: auto;
 }
 html.sh-classic-battle .enemy-characters .character-card .status-icons { flex-direction: row-reverse; }
+html.sh-classic-battle:not(.battle-portrait) .enemy-characters .character-card .status-icons { top: 1px; }
 html.sh-classic-battle .player-characters .character-card .status-icons { left: 4px; top: auto; bottom: 28px; width: 104px; }
 html.sh-classic-battle .status-icon {
   width: 22px; height: 22px; padding: 0; margin: 0; box-sizing: border-box; overflow: hidden; border: 1.5px solid #ffd2a0; border-radius: 4px;
