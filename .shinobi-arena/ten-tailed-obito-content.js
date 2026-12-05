@@ -15,8 +15,7 @@
       }))] };
   }
 
-  const obito = roster.findIndex(fighter => fighter.id === '/chars/uchiha-obito-(s)');
-  roster.splice(obito < 0 ? roster.length : obito + 1, 0, {
+  roster.push({
     id,
     name: 'Ten-Tailed Obito (S)',
     bio: 'As the Ten-Tails’ jinchuuriki, Obito wields Truth-Seeking Orbs and the Divine Tree against the Shinobi Alliance.',
@@ -37,6 +36,14 @@
         0, 'divine-flower', 'Passive, Instant.'),
     ],
   });
+  const laterForms = ['/chars/shinobi-war-tobi-(s)', '/chars/uchiha-obito-(s)', id, '/chars/rehabilitated-obito-(s)'];
+  const group = laterForms.flatMap(form => {
+    const index = roster.findIndex(fighter => fighter.id === form);
+    return index < 0 ? [] : roster.splice(index, 1);
+  });
+  const seriousTobi = roster.findIndex(fighter => fighter.id === '/chars/tobi-(s)');
+  roster.splice(seriousTobi < 0 ? roster.length : seriousTobi + 1, 0, ...group);
+
   globalThis.shinobiMissions.push({
     id: '/mission/birth-of-the-ten-tails-jinchuuriki',
     name: mission,

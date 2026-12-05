@@ -110,3 +110,13 @@ test('Obito’s unlock requires Jinchuuriki and a six-win streak with his earlie
         globalThis.ShinobiProfile = profile;
     }
 });
+
+test('the later Obito forms are grouped after Serious Tobi in the roster', () => {
+    const ids = globalThis.shinobiRoster.roster.map(fighter => fighter.id);
+    const seriousTobi = ids.indexOf('/chars/tobi-(s)');
+    assert.ok(ids.indexOf('/chars/uchiha-obito') < seriousTobi);
+    assert.deepEqual(ids.slice(seriousTobi - 1, seriousTobi + 5), [
+        '/chars/goofy-tobi-(s)', '/chars/tobi-(s)', '/chars/shinobi-war-tobi-(s)',
+        '/chars/uchiha-obito-(s)', '/chars/ten-tailed-obito-(s)', '/chars/rehabilitated-obito-(s)',
+    ]);
+});
