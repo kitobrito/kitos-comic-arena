@@ -35,7 +35,7 @@
     name: mission,
     category: 'Tales Missions',
     requirements: ['Rank: At least Sannin'],
-    objectives: ['Win 10 battles with Uchiha Obito, Tobi (S) or Hatake Kakashi.'],
+    objectives: ['Win 10 battles with Uchiha Obito, Serious Tobi (S) or Hatake Kakashi.'],
     rewards: ['Uchiha Obito (S)'],
     unlocks: [id],
     image: picture('mission.webp', 'mission'),

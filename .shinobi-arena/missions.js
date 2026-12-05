@@ -59,7 +59,7 @@ globalThis.ShinobiMissions = (() => {
       'Hiruko Sasori (S)', 'Sasori of the Red Sand (S)', 'True Form Sasori', 'Edo Tensei Sasori (S)', 'Hidan (S)',
       'Kakuzu (S)', 'Edo Tensei Kakuzu (S)', 'Konan (S)', 'Konan of the Rain (S)', 'Nagato (S)', 'Edo Tensei Nagato (S)',
       'Deva Path Pein (S)', 'Asura Path Pein (S)', 'Animal Path Pein (S)', 'Female Animal Path Pein (S)',
-      'Human Path Pein (S)', 'Naraka Path Pein (S)', 'Preta Path Pein (S)', 'Tobi (S)', 'Zetsu (S)', 'Masked Man',
+      'Human Path Pein (S)', 'Naraka Path Pein (S)', 'Preta Path Pein (S)', 'Serious Tobi (S)', 'Zetsu (S)', 'Masked Man',
       'Yahiko (S)'],
     Jinchuuriki: ['Kyuubi Naruto', 'Four Tail Kyuubi Naruto (S)', 'Shukaku Gaara', 'Hachibi Bee (S)', 'Killer Bee (S)',
       'Shinobi Alliance Bee (S)', 'Shinobi Alliance Naruto (S)', 'Nii Yugito (S)', 'Edo Tensei Yugito (S)', 'Utakata (S)',

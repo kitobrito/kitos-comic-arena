@@ -9,7 +9,7 @@ const test = require('node:test');
 
 const arena = path.resolve(__dirname, '../.shinobi-arena');
 for (const module of ['roster-data.js', 'skill-range.js', 'mission-data.js', 'madara-content.js', 'guy-content.js', 'twin-dragons-guy-content.js',
-    'darui-content.js', 'kage-content.js', 'torune-content.js', 'gate-lee-content.js', 'obito-content.js', 'character-edits.js',
+    'darui-content.js', 'kage-content.js', 'torune-content.js', 'gate-lee-content.js', 'obito-content.js', 'goofy-tobi-content.js', 'character-edits.js',
     'combat-kits.js', 'combat.js', 'mission-art.js', 'missions.js']) {
     require(path.join(arena, module));
 }
@@ -31,7 +31,7 @@ test('Obito (S) is a playable new character unlocked by a Sannin-rank mission', 
     assert.ok(missions.newCharacters.has(id('uchiha-obito-(s)')));
     const mission = missions.missions.find(entry => entry.id === '/mission/the-man-behind-the-mask');
     assert.equal(missions.rankOf(mission), 6, 'Sannin');
-    assert.deepEqual(mission.displayObjectives, ['Win 10 battles with Uchiha Obito, Tobi (S) or Hatake Kakashi.']);
+    assert.deepEqual(mission.displayObjectives, ['Win 10 battles with Uchiha Obito, Serious Tobi (S) or Hatake Kakashi.']);
 });
 
 test('Wood Style Absorb steals 20 health, and 1 chakra if the enemy uses a new skill during the mark', () => {
