@@ -21,7 +21,7 @@
     name: 'Chiriku (S)',
     bio: 'A monk of the Fire Temple and a former member of the Twelve Guardian Ninja, Chiriku shifts between a guardian’s calm and the fury of his Thousand-Armed Murder technique.',
     unlock: 'Mission: ' + mission,
-    images: [picture('portrait', 'pageborda')],
+    images: [picture('portrait-v2', 'pageborda')],
     skills: [
       skill('Raging Fist', 'Deals 30 damage to an enemy. If Chiriku was outside Face of Rage, he secretly marks that enemy for 1 turn. The first new harmful enemy skill used on Chiriku in that time is reflected onto the marked enemy. Enters Face of Rage unless Thousand-Armed Murder is active.',
         0, 'raging-fist', 'Mental, Ranged, Instant.', 'taijutsu', 'random'),
