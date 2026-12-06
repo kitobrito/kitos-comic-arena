@@ -55,9 +55,38 @@ test('Different captains’ seals advance all allied marks and Dropping Lid clea
     assert.ok(engine.effect(game, sakura, 'stun').includes('all'));
     assert.ok(game.ticks.every(entry => !entry.delayedCast));
     assert.ok(engine.options(game, boar, 1).includes(sasuke));
-    zo.hp = 0;
-    nextRound(game);
+    zo.hp = 1;
+    engine.end(game);
+    assert.ok(engine.cast(game, sasuke, 0, zo));
+    assert.equal(zo.hp, 0);
+    engine.end(game);
     assert.equal(naruto.hp, 65);
+});
+
+test('A defeated captain’s unactivated mark disappears, while the other captains can still activate theirs', () => {
+    for (const defeatedIndex of [0, 1, 2]) {
+        const { game, bird, boar, zo, sasuke, sakura, naruto } = battle();
+        const captains = [bird, boar, zo];
+        const enemies = [sasuke, sakura, naruto];
+        const defeated = captains[defeatedIndex];
+        const marked = enemies[defeatedIndex];
+        assert.ok(engine.cast(game, bird, 1, sasuke));
+        assert.ok(engine.cast(game, boar, 1, sakura));
+        assert.ok(engine.cast(game, zo, 2, naruto));
+        assert.equal(engine.statuses(game, marked).length, 1);
+        defeated.hp = 1;
+        engine.end(game);
+        assert.ok(engine.cast(game, sasuke, 0, defeated));
+        assert.equal(defeated.hp, 0);
+        assert.equal(defeated.anbuTechnique, undefined);
+        assert.deepEqual(engine.statuses(game, marked), []);
+        engine.end(game);
+        for (const [index, captain] of captains.entries()) {
+            if (captain !== defeated) assert.ok(engine.cast(game, captain, index === 2 ? 3 : 2, captain));
+        }
+        assert.equal(marked.hp, 100);
+        assert.ok(enemies.filter(enemy => enemy !== marked).every(enemy => enemy.hp < 100));
+    }
 });
 
 test('Wind Shear reduces direct damage and suppresses the harmful skill’s stun', () => {
