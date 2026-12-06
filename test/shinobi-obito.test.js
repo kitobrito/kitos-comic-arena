@@ -1,8 +1,5 @@
 'use strict';
 
-// Uchiha Obito (S): Wood Style Absorb, Kamui Transport (invulnerable to all skills through Obito's next turn),
-// Wild Wave Blast Dance (only on invulnerable enemies) and Uchiha Style Barrier (3 punishing triggers),
-// unlocked by the Sannin-rank mission "The Man Behind the Mask".
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const test = require('node:test');
@@ -34,72 +31,88 @@ test('Obito (S) is a playable new character unlocked by a Sannin-rank mission', 
     assert.deepEqual(mission.displayObjectives, ['Win 10 battles with Uchiha Obito, Serious Tobi (S) or Hatake Kakashi.']);
 });
 
-test('Wood Style Absorb steals 20 health, and 1 chakra if the enemy uses a new skill during the mark', () => {
+test('Obito’s new chakra costs, cooldowns and existing skill art are used in battle', () => {
+    const { game, obito } = battle();
+    const art = globalThis.shinobiRoster.art;
+    const expected = [
+        ['Wood Style Absorb', ['taijutsu'], '1', 'wood-style-absorb.png'],
+        ['Kamui Transport', ['genjutsu', 'random'], '3', 'kamui-transport.png'],
+        ['Blast Wave Wild Dance', ['ninjutsu'], '1', 'wild-wave-blast-dance.png'],
+        ['Uchiha Style Barrier', ['bloodline', 'random'], '3', 'uchiha-style-barrier.png'],
+    ];
+    for (const [index, [name, costs, cooldown, file]] of expected.entries()) {
+        const skill = engine.skillFor(game, obito, index);
+        assert.equal(skill.name, name);
+        assert.deepEqual(engine.skillCosts(game, obito, index), costs);
+        assert.equal(skill.cooldown, cooldown);
+        assert.equal(art[skill.images[0].asset], 'art/obito-s/' + file);
+    }
+});
+
+test('Wood Style Absorb steals 20 HP and takes chakra immediately only from invulnerable enemies', () => {
+    for (const invulnerable of [false, true]) {
+        const { game, obito, temari } = battle();
+        obito.hp = 70;
+        if (invulnerable) temari.effects.invulnerable = { until: game.turn + 1, value: true };
+        const before = game.chakra.map(total);
+        assert.ok(engine.cast(game, obito, 0, temari));
+        assert.equal(temari.hp, 80);
+        assert.equal(obito.hp, 90);
+        assert.deepEqual(game.chakra.map(total), [before[0] - 1 + Number(invulnerable), before[1] - Number(invulnerable)]);
+    }
+});
+
+test('Kamui Transport pierces invulnerability and protects the target from every fighter except Obito for two turns', () => {
     const { game, obito, kiba, temari } = battle();
-    obito.hp = 70;
-    engine.cast(game, obito, 0, temari);
-    assert.equal(temari.hp, 80);
-    assert.equal(obito.hp, 90, 'heals what it steals');
-    pass(game);
-    const before = [total(game.chakra[0]), total(game.chakra[1])];
-    assert.ok(engine.cast(game, temari, 0, kiba));
-    assert.deepEqual([total(game.chakra[0]), total(game.chakra[1])], [before[0] + 1, before[1] - 2], 'Obito steals 1 (Temari also paid 1 for her skill)');
-
-    const quiet = battle();
-    engine.cast(quiet.game, quiet.obito, 0, quiet.temari);
-    pass(quiet.game); // Temari does nothing during the mark
-    pass(quiet.game);
-    pass(quiet.game);
-    const enemy = total(quiet.game.chakra[1]);
-    const mine = total(quiet.game.chakra[0]);
-    assert.ok(engine.cast(quiet.game, quiet.temari, 0, quiet.kiba));
-    assert.deepEqual([total(quiet.game.chakra[0]), total(quiet.game.chakra[1])], [mine, enemy - 1], 'no steal after the mark ends');
-});
-
-test('Kamui Transport hits through invulnerability and seals the enemy off until the end of Obito’s next turn', () => {
-    const { game, obito, kiba, temari } = battle();
-    engine.cast(game, obito, 1, temari);
-    assert.equal(temari.hp, 70);
-    assert.ok(engine.effect(game, temari, 'invulnerable'));
-    assert.ok(engine.effect(game, temari, 'friendlyGuard'), 'their allies cannot help them either');
-    pass(game); pass(game); // Obito's next turn
-    assert.ok(engine.effect(game, temari, 'invulnerable'), 'still invulnerable on Obito’s next turn');
-    engine.cast(game, kiba, 0, temari);
-    assert.equal(temari.hp, 70, 'Obito’s teammates cannot hit them either');
-    assert.ok(engine.options(game, obito, 2).includes(temari), 'Wild Wave can target them');
-    engine.cast(game, obito, 2, temari);
-    assert.equal(temari.hp, 35, 'Wild Wave: 35 affliction through invulnerability');
-    pass(game);
-    assert.equal(engine.effect(game, temari, 'invulnerable'), undefined, 'gone on their next turn');
-});
-
-test('Kamui deals 40 piercing to an already-invulnerable enemy; Wild Wave needs an invulnerable target', () => {
-    const { game, obito, temari } = battle();
-    assert.equal(engine.options(game, obito, 2).includes(temari), false, 'Wild Wave: not on a normal enemy');
-    pass(game);
-    engine.cast(game, temari, 3, temari); // Fan Defence: invulnerable
-    pass(game);
-    assert.ok(engine.options(game, obito, 2).includes(temari));
-    engine.cast(game, obito, 1, temari);
-    assert.equal(temari.hp, 60, '40 piercing through her own invulnerability');
-});
-
-test('Uchiha Style Barrier punishes the next 3 harmful skills on the ally, and cannot be reused while active', () => {
-    const { game, obito, kiba, temari, haku } = battle();
-    engine.cast(game, obito, 3, kiba);
-    assert.equal(engine.statuses(game, temari).length, 0);
-    pass(game);
-    engine.cast(game, temari, 0, kiba);
-    engine.cast(game, haku, 0, kiba);
+    temari.effects.invulnerable = { until: game.turn, value: true };
+    assert.ok(engine.cast(game, obito, 1, temari));
     assert.equal(temari.hp, 75);
-    assert.equal(haku.hp, 75);
+    assert.equal(engine.effect(game, temari, 'obitoKamuiTransport'), obito);
+    assert.ok(engine.cast(game, kiba, 0, temari));
+    assert.equal(temari.hp, 75, 'an attack from another fighter has no effect');
     pass(game);
-    obito.acted = -1;
-    assert.equal(engine.options(game, obito, 3).length, 0, 'not while active (and on cooldown)');
+    assert.ok(engine.cast(game, temari, 3, temari));
+    assert.equal(engine.effect(game, temari, 'invulnerable'), undefined, 'a self skill cannot affect the transported target');
     pass(game);
-    engine.cast(game, temari, 0, kiba);
-    assert.equal(temari.hp, 50, 'third trigger');
+    assert.ok(engine.cast(game, obito, 2, temari));
+    assert.equal(temari.hp, 35, 'Obito can hit the target and deals the invulnerability bonus');
+    pass(game);
+    assert.equal(engine.effect(game, temari, 'obitoKamuiTransport'), obito);
+    pass(game);
+    assert.equal(engine.effect(game, temari, 'obitoKamuiTransport'), undefined);
+});
+
+test('Blast Wave Wild Dance deals 20 normally and 40 through invulnerability', () => {
+    for (const invulnerable of [false, true]) {
+        const { game, obito, temari } = battle();
+        if (invulnerable) temari.effects.classGuard = { until: game.turn, value: ['affliction'] };
+        if (invulnerable) temari.effects.invulnerable = { until: game.turn, value: true };
+        assert.ok(engine.cast(game, obito, 2, temari));
+        assert.equal(temari.hp, invulnerable ? 60 : 80);
+    }
+});
+
+test('Uchiha Style Barrier lets the triggering attack land, retaliates once, then makes the ally invulnerable', () => {
+    const { game, obito, kiba, temari, haku } = battle();
+    assert.ok(engine.cast(game, obito, 3, kiba));
+    assert.ok(engine.effect(game, kiba, 'obitoStyleBarrier'));
+    pass(game);
+    assert.ok(engine.cast(game, temari, 0, kiba));
+    assert.ok(kiba.hp < 100, 'the triggering skill lands before the guard');
+    assert.equal(temari.hp, 80);
+    assert.ok(engine.effect(game, kiba, 'invulnerable'));
+    assert.equal(engine.effect(game, kiba, 'obitoStyleBarrier'), undefined);
+    assert.ok(engine.cast(game, haku, 0, kiba));
+    assert.equal(haku.hp, 100, 'the spent barrier does not retaliate again');
     pass(game); pass(game);
-    engine.cast(game, temari, 0, kiba);
-    assert.equal(temari.hp, 50, 'spent after 3');
+    assert.equal(engine.effect(game, kiba, 'invulnerable'), undefined);
+});
+
+test('An unused Uchiha Style Barrier expires after two turns', () => {
+    const { game, obito, kiba, temari } = battle();
+    assert.ok(engine.cast(game, obito, 3, kiba));
+    for (let turn = 0; turn < 5; turn++) pass(game);
+    assert.ok(engine.cast(game, temari, 0, kiba));
+    assert.equal(temari.hp, 100);
+    assert.equal(engine.effect(game, kiba, 'invulnerable'), undefined);
 });

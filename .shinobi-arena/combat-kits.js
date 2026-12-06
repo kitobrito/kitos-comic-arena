@@ -127,7 +127,7 @@ globalThis.buildShinobiStarterKits = ({
 
 globalThis.buildShinobiKits = ({
   apply, chakraTypes, chakraIcons, copyMoves, damageFlags, defeat, disrupt, effect, effectAction, gainChakra, guard, harm,
-  heal, later, living, mark, marked, rift, accelerateRifts, stun, tick,
+  heal, later, living, mark, marked, rift, accelerateRift, stun, tick,
 }) => {
   const move = (target, action, rules = {}) => ({ target, action, ...rules });
   const enemy = (action, rules) => move('enemy', action, rules);
@@ -1237,8 +1237,15 @@ globalThis.buildShinobiKits = ({
     if (damage && target.hp && !g.context?.noEffects) target.hpCap = Math.min(target.hpCap ?? 100, target.hp);
   }, {
     tenTailsRod: true,
-    free: (_g, u) => Boolean(u.tenTailsFreeRods),
-    cost: (_g, u, costs) => costs.concat(Array(u.tenTailsRodUses ?? 0).fill('random')),
+    cost: (_g, u, costs) => {
+      let discount = u.tenTailsRodDiscount ?? 0;
+      const scaledCosts = costs.concat(Array(u.tenTailsRodUses ?? 0).fill('random'));
+      return scaledCosts.filter(type => {
+        if (type !== 'random' || discount === 0) return true;
+        discount--;
+        return false;
+      });
+    },
   });
   const tenTailsBombs = enemies((g, u, targets) => {
     const allies = living(g, u.side);
@@ -3178,56 +3185,39 @@ globalThis.buildShinobiKits = ({
     ], { initialize: u => { u.stoneGolem = 15; } }),
     // Uchiha Obito (S) (obito-content.js).
     'uchiha-obito-(s)': [
-      // Wood Style Absorb: steals 20 health and marks the enemy for 1 turn; if they use a new skill during it,
-      // Obito steals 1 random chakra from them.
       enemy((g, u, t) => {
-        if (!available(g, u, t)) return;
-        heal(g, u, hit(g, u, t, 20, 'affliction'));
-        mark(g, t, u, 'woodAbsorb', 1);
-        let stolen = false;
-        watchCasts(g, u, t, 1, (game, target) => {
-          if (stolen) return;
-          stolen = true;
-          strikeAs(game, u, 'Wood Style Absorb', 0, 'physical, melee, instant.', () => disrupt(game, target, chakraTypes, u, true));
-        }, (game, target) => marked(game, target, u, 'woodAbsorb'));
+        const protectedTarget = effect(g, t, 'invulnerable') || effect(g, t, 'obitoKamuiTransport');
+        if (protectedTarget) disrupt(g, t, chakraTypes, u, true);
+        heal(g, u, hit(g, u, t, 20, 'afflictionIgnoresGuard'));
       }),
-      // Kamui Transport: 30 damage (40 piercing if they were already invulnerable), ignoring invulnerability, then
-      // the enemy is invulnerable to every skill (theirs and their allies') until the end of Obito's next turn.
       enemy((g, u, t) => {
-        const already = Boolean(effect(g, t, 'invulnerable'));
-        hit(g, u, t, already ? 40 : 30, already ? 'piercingIgnoresGuard' : 'ignoresGuard');
-        if (!t.hp) return;
-        apply(g, t, 'invulnerable', 1.5, true, true);
-        apply(g, t, 'friendlyGuard', 1.5, true, true);
+        hit(g, u, t, 25, 'piercingIgnoresGuard');
+        apply(g, t, 'obitoKamuiTransport', 2, u, true);
       }),
-      // Wild Wave Blast Dance: only on an invulnerable enemy; 35 affliction damage, ignoring invulnerability.
-      enemy((g, u, t) => hit(g, u, t, 35, 'affliction'), { validTarget: (g, _u, t) => Boolean(effect(g, t, 'invulnerable')) }),
-      // Uchiha Style Barrier: the next 3 new harmful skills used on Obito or the ally each deal 25 affliction
-      // damage to their user. Cannot be used again while active.
+      enemy((g, u, t) => {
+        const protectedTarget = effect(g, t, 'invulnerable') || effect(g, t, 'obitoKamuiTransport');
+        hit(g, u, t, protectedTarget ? 40 : 20, 'afflictionIgnoresGuard');
+      }),
       move('ally', (g, u, t) => {
-        let triggered = 0;
-        trap(g, u, t, Infinity, (game, source, _target, _classes, context) => {
-          if (source.side === t.side || context?.harmful === false) return false; // only enemies' harmful skills
-          strikeAs(game, u, 'Uchiha Style Barrier', 3, 'affliction, instant.', () => hit(game, u, source, 25, 'affliction'));
-          triggered += 1;
-          if (triggered >= 3) barrier.spent = true;
-        }, { repeatCounter: true });
-        const barrier = t.traps.at(-1);
-        u.obitoBarrier = { barrier, target: t };
-      }, { allow: (_g, u) => !(u.obitoBarrier && !u.obitoBarrier.barrier.spent && u.obitoBarrier.target.hp) }),
+        apply(g, t, 'obitoStyleBarrier', 2, (game, attacker) => {
+          delete t.effects.obitoStyleBarrier;
+          strikeAs(game, u, 'Uchiha Style Barrier', 3, 'affliction, instant.', () => {
+            guard(game, t);
+            hit(game, u, attacker, 20, 'affliction');
+          });
+        });
+      }),
     ],
     // Rehabilitated Obito (S) (rehabilitated-obito-content.js). Space-Time Rift is catalog skill 5.
     'rehabilitated-obito-(s)': [
-      // Left-Eye Kamui: 20 piercing ignoring invulnerability; Rifts already on the enemy advance 1 turn, then the
-      // enemy's last used skill becomes Space-Time Rift.
+      // Left-Eye Kamui advances the existing Rift or opens one on the enemy's last used skill.
       // Mangekyo Overexertion: Obito takes 5 affliction; every use after the first: +1 random, +10 damage,
       // +5 self-damage (does not stack further).
       enemy((g, u, t) => {
         const again = Boolean(u.leftKamuiUsed);
         u.leftKamuiUsed = true;
         hit(g, u, t, again ? 30 : 20, 'piercingIgnoresGuard');
-        if (t.hp) accelerateRifts(g, t); // a Rift already on them moves 1 turn closer to being permanent
-        if (t.hp) rift(g, u, t, t.lastUsedIndex, u.fighter.skills[5]);
+        if (t.hp && !accelerateRift(g, t)) rift(g, u, t, t.lastUsedIndex, u.fighter.skills[5]);
         harm(g, u, u, again ? 10 : 5, 'affliction');
       }, { cost: (g, u, costs) => (u.leftKamuiUsed ? [...costs, 'random'] : costs) }),
       // Right-Eye Kamui (invisible): counters the first new harmful enemy skill on the target for 1 turn and sends
@@ -4502,14 +4492,15 @@ globalThis.buildShinobiKits = ({
       tenTailsRod,
       tenTailsFormation,
       self((g, u) => {
-        if (!g.context?.noEffects) u.tenTailsFreeRods = 3;
-      }, { allow: (_g, u) => !u.tenTailsFreeRods }),
+        if (g.context?.noEffects) return;
+        u.tenTailsRodDiscount = (u.tenTailsRodDiscount ?? 0) + 3;
+        barrier(g, u, 15, Infinity);
+      }),
       tenTailsShield,
     ], {
       afterCast(g, u) {
         if (g.context.move?.tenTailsRod) {
           u.tenTailsRodUses = (u.tenTailsRodUses ?? 0) + 1;
-          if (u.tenTailsFreeRods) u.tenTailsFreeRods--;
         }
         if (g.context.move?.tenTailsShield) {
           u.tenTailsShieldUses = last(g, u, 3) ? (u.tenTailsShieldUses ?? 0) + 1 : 1;

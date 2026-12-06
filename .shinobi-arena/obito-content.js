@@ -20,14 +20,14 @@
     unlock: 'Mission: ' + mission,
     images: [picture('portrait.png', 'pageborda')],
     skills: [
-      skill('Wood Style Absorb', 'Steals 20 health from one enemy and marks them for 1 turn. If they use a new skill during that turn, Obito steals 1 random chakra from them.',
+      skill('Wood Style Absorb', 'Steals 20 health from one enemy. If that enemy is invulnerable, Obito also steals 1 random chakra. Ignores invulnerability.',
         1, 'wood-style-absorb.png', 'Physical, Melee, Instant.', 'taijutsu'),
-      skill('Kamui Transport', 'Deals 30 damage to one enemy and makes them invulnerable to all skills until the end of Obito’s next turn. If the target is already invulnerable, this deals 10 more damage and is piercing. Ignores invulnerability.',
-        1, 'kamui-transport.png', 'Chakra, Melee, Instant.', 'genjutsu', 'random'),
-      skill('Wild Wave Blast Dance', 'Can only be used on an invulnerable enemy. Deals 35 affliction damage to them. Ignores invulnerability.',
-        0, 'wild-wave-blast-dance.png', 'Affliction, Ranged, Instant.', 'ninjutsu'),
-      skill('Uchiha Style Barrier', 'Obito or one ally is protected for the next 3 new harmful skills used on them: each time, the attacker takes 25 affliction damage. Cannot be used while active.',
-        5, 'uchiha-style-barrier.png', 'Affliction, Instant.', 'bloodline', 'random'),
+      skill('Kamui Transport', 'Deals 25 piercing damage to one enemy and transports them into the Kamui dimension for 2 turns. While transported, they are invulnerable to all skills except Obito’s. Ignores invulnerability.',
+        3, 'kamui-transport.png', 'Chakra, Ranged, Instant.', 'genjutsu', 'random'),
+      skill('Blast Wave Wild Dance', 'Deals 20 affliction damage to one enemy. If that enemy is invulnerable, this skill deals 20 additional damage. Ignores invulnerability.',
+        1, 'wild-wave-blast-dance.png', 'Affliction, Ranged, Instant.', 'ninjutsu'),
+      skill('Uchiha Style Barrier', 'For 2 turns, Obito or one ally becomes invulnerable for 1 turn after receiving a new harmful skill. The attacker takes 20 affliction damage. Triggers once.',
+        3, 'uchiha-style-barrier.png', 'Affliction, Instant.', 'bloodline', 'random'),
     ],
   });
   globalThis.shinobiMissions.push({
