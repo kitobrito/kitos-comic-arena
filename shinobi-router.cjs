@@ -55,7 +55,7 @@ const rankIndexFor = level => ranks.findLastIndex(([, minimum]) => level >= mini
 const { durationMs } = require('./scripts/battle-clock');
 
 module.exports = function shinobiRouter(directory, requireSession, getUsers, bots = null, turnDurationMs = durationMs, getMatches = () => null, requirePageSession = requireSession, getCollection = () => null) {
-    for (const module of ['roster-data.js', 'skill-range.js', 'mission-data.js', 'madara-content.js', 'guy-content.js', 'twin-dragons-guy-content.js', 'darui-content.js', 'kage-content.js', 'torune-content.js', 'gate-lee-content.js', 'obito-content.js', 'rehabilitated-obito-content.js', 'goofy-tobi-content.js', 'chiriku-content.js', 'ten-tailed-obito-content.js', 'character-edits.js',
+    for (const module of ['roster-data.js', 'skill-range.js', 'mission-data.js', 'madara-content.js', 'guy-content.js', 'twin-dragons-guy-content.js', 'darui-content.js', 'kage-content.js', 'torune-content.js', 'gate-lee-content.js', 'obito-content.js', 'rehabilitated-obito-content.js', 'goofy-tobi-content.js', 'chiriku-content.js', 'anbu-captains-content.js', 'ten-tailed-obito-content.js', 'character-edits.js',
         'combat-kits.js', 'combat.js', 'match-protocol.js', 'missions.js']) {
         require(path.join(directory, module));
     }

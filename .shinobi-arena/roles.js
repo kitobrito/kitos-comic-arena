@@ -342,6 +342,9 @@
     '/chars/uchiha-obito-(s)': 'Damage',
     '/chars/ten-tailed-obito-(s)': 'Scaler',
     '/chars/rehabilitated-obito-(s)': 'Disruptor',
+    '/chars/bird-mask-anbu-captain': 'Disruptor',
+    '/chars/boar-masked-anbu-captain': 'Controller',
+    '/chars/zo': 'Afflicter',
   };
 
   const cache = new WeakMap();
