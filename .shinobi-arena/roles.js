@@ -250,6 +250,7 @@
     '/chars/true-form-sasori': 'Afflicter',
     '/chars/hidan-(s)': 'Damage',
     '/chars/kakuzu-(s)': 'Assassin',
+    '/chars/monster-form-kakuzu-(s)': 'Bruiser',
     '/chars/hoshigaki-kisame-(s)': 'Remover',
     '/chars/samehada-fusion-kisame-(s)': 'Disruptor',
     '/chars/uchiha-itachi-(s)': 'Counter',
