@@ -191,6 +191,13 @@ globalThis.ShinobiCombat = (() => {
       return;
     }
     unit.hp = 0;
+    if (unit.anbuTechnique) {
+      const { target, name } = unit.anbuTechnique;
+      const marks = target.marks.get(unit);
+      if (marks) delete marks[name];
+      target.statusMarks?.delete(`${unit.side}:${unit.slot}:${name}`);
+      delete unit.anbuTechnique;
+    }
     const edo = game.teams[unit.side].find(ally => ally.hp && ally.edoReserve);
     if (edo && edo !== unit) {
       const replacement = createFighter(edo.edoReserve.id, unit.side, unit.slot);
