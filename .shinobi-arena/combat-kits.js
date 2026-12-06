@@ -152,7 +152,11 @@ globalThis.buildShinobiKits = ({
   const last = (g, u, index) => u.history.some(entry => entry.turn === g.turn - 2 && entry.index === index);
   const hit = (g, u, t, damage, type) => harm(g, u, t, damage, type);
   const available = (g, u, t) => t.hp && !damageFlags(g, u, t).blocked && !effect(g, t, 'immunity');
-  const allEnemies = (g, u) => living(g, 1 - u.side);
+  const allEnemies = (g, u) => {
+    const enemies = living(g, 1 - u.side);
+    const targets = g.context?.source === u ? g.context.tauntTargets : null;
+    return targets ? enemies.filter(enemy => targets.has(enemy)) : enemies;
+  };
   const repeat = (g, u, rounds, action, canContinue, removable) => {
     action();
     tick(g, u, rounds, action, canContinue, removable);
@@ -1231,6 +1235,16 @@ globalThis.buildShinobiKits = ({
     targets.forEach(target => hit(g, u, target, 15));
     chirikuStance(g, u, false);
   });
+
+  const monsterThreadsDamage = u => 15 + 5 * (u.monsterThreadsUses ?? 0);
+  const monsterMaskStrike = (g, u, target, sequence) => {
+    const masks = effect(g, u, 'monsterMasks');
+    if (!u.hp || !target?.hp || !masks) return;
+    const fire = masks[sequence]++ % 2 === 0;
+    const classes = fire ? 'affliction ranged instant' : 'physical ranged instant';
+    strikeAs(g, u, 'Fire and Air Masks', 2, classes, () =>
+      hit(g, u, target, fire ? 15 : 20, fire ? 'affliction' : 'piercing'));
+  };
 
   const pendingAnbuTechnique = (g, captain) => {
     const pending = captain.anbuTechnique;
@@ -4105,6 +4119,38 @@ globalThis.buildShinobiKits = ({
       }, { validTarget: (g, u, t) => effect(g, u, 'reflectTo') === t }),
       block,
     ],
+    'monster-form-kakuzu-(s)': Object.assign([
+      enemies((g, u, targets) => {
+        if (g.context?.noEffects) return;
+        barrier(g, u, 20, 1);
+        for (const target of targets) {
+          if (available(g, u, target)) apply(g, target, 'monsterTaunt', 1, u, true);
+        }
+      }),
+      enemy((g, u, target) => {
+        const damage = g.context.monsterThreadsDamage ?? monsterThreadsDamage(u);
+        const dealt = hit(g, u, target, damage);
+        if (dealt && !target.hp && target.side !== u.side && !g.context.noEffects) heal(g, u, damage);
+      }, { monsterThreads: true }),
+      enemy((g, u, target) => {
+        hit(g, u, target, 20, 'piercing');
+        apply(g, u, 'monsterMasks', 3, { retaliation: 0, ownCast: 0 });
+      }, { monsterMasks: true }),
+      block,
+    ], {
+      afterReceivingHarmfulSkill(g, u, attacker) {
+        monsterMaskStrike(g, u, attacker, 'retaliation');
+      },
+      afterCast(g, u) {
+        if (g.context.move?.monsterThreads) {
+          g.context.monsterThreadsDamage = monsterThreadsDamage(u);
+          u.monsterThreadsUses = (u.monsterThreadsUses ?? 0) + 1;
+        }
+        if (!u.hp || !effect(g, u, 'monsterMasks') || g.context.move?.monsterMasks) return;
+        const targets = living(g, 1 - u.side);
+        if (targets.length) monsterMaskStrike(g, u, targets[Math.floor(g.random() * targets.length)], 'ownCast');
+      },
+    }),
     'kakuzu-(s)': [
       enemy((g, u, t) => {
         if (available(g, u, t)) stun(g, t, ['physical', 'chakra', 'mental'], 1);

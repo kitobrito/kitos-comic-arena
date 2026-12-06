@@ -79,8 +79,19 @@ globalThis.ShinobiCombat = (() => {
     return Boolean(source && obito && source !== obito);
   }
 
+  function monsterTauntTarget(game, unit) {
+    const target = effect(game, unit, 'monsterTaunt');
+    return target?.hp && !effect(game, target, 'forgotten') ? target : null;
+  }
+
+  function monsterTauntBlocks(game, source, target) {
+    const context = game.context;
+    return context?.tauntTargets && source === context.source && target.side !== source.side && !context.tauntTargets.has(target);
+  }
+
   function apply(game, unit, key, rounds, value = true, harmful = false) {
-    if (game.context?.noEffects || kamuiTransportBlocks(game, game.context?.source, unit)) return;
+    const source = game.context?.source;
+    if (game.context?.noEffects || kamuiTransportBlocks(game, source, unit) || monsterTauntBlocks(game, source, unit)) return;
     if (game.context?.source && game.context.source.side !== unit.side && effect(game, unit, 'tenTailsShield')) return;
     if (game.context?.convert && unit.side !== game.context.source.side) return;
     const enemyEffect = game.context?.source && game.context.source.side !== unit.side;
@@ -109,7 +120,7 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function mark(game, unit, source, name, rounds) {
-    if (game.context?.noEffects || kamuiTransportBlocks(game, source, unit)) return;
+    if (game.context?.noEffects || kamuiTransportBlocks(game, source, unit) || monsterTauntBlocks(game, source, unit)) return;
     if (game.context?.source && game.context.source.side !== unit.side && effect(game, unit, 'tenTailsShield')) return;
     if (game.context?.convert && unit.side !== source.side) return;
     if (!unit.hp || effect(game, unit, 'immunity') ||
@@ -240,7 +251,7 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function harm(game, source, target, value, type = 'normal') {
-    if (!target.hp || kamuiTransportBlocks(game, source, target)) return 0;
+    if (!target.hp || kamuiTransportBlocks(game, source, target) || monsterTauntBlocks(game, source, target)) return 0;
     const unignorable = type === 'unignorableAffliction';
     const afflictionIgnoresGuard = type === 'afflictionIgnoresGuard';
     if (unignorable || afflictionIgnoresGuard) type = 'affliction';
@@ -478,7 +489,7 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function disrupt(game, unit, allowed, source, transfer = false) {
-    if (game.context?.noEffects || kamuiTransportBlocks(game, source, unit)) return;
+    if (game.context?.noEffects || kamuiTransportBlocks(game, source, unit) || monsterTauntBlocks(game, source, unit)) return;
     if (effect(game, source, 'drainSuppressed')) return;
     if (effect(game, unit, 'chakraShelter') || effect(game, unit, 'madaraWoodClones') ||
         (source.side !== unit.side && extra[unit.fighter.id]?.chakraShelter) ||
@@ -715,10 +726,12 @@ globalThis.ShinobiCombat = (() => {
       type, actorSlot: unit.slot, allies: () => [unit],
     }).targets;
     if (type === 'all allies' || type === 'all enemies') return [type];
+    const taunter = (type === 'any' || isHarmful(move)) && monsterTauntTarget(game, unit);
     const forced = effect(game, unit, 'forcedTarget');
     const partner = effect(game, unit, 'isolatedWith');
-    if (partner?.hp && type === 'enemy') return move.validTarget?.(game, unit, partner) === false ? [] : [partner];
-    if (forced?.hp && ['any', 'enemy', 'ally', 'self'].includes(type)) {
+    if (partner?.hp && type === 'enemy') return (taunter && taunter !== partner) ||
+      move.validTarget?.(game, unit, partner) === false ? [] : [partner];
+    if (!taunter && forced?.hp && ['any', 'enemy', 'ally', 'self'].includes(type)) {
       if (type === 'enemy' || type === 'any') return [forced];
       return [];
     }
@@ -733,7 +746,8 @@ globalThis.ShinobiCombat = (() => {
       allies: () => type === 'any' && supportStun ? []
         : (type === 'any' ? living(game, unit.side) : candidates(unit.side)).filter(validTarget),
       enemies: () => type === 'any' && harmStun ? []
-        : (type === 'any' ? living(game, 1 - unit.side) : candidates(1 - unit.side)).filter(validTarget),
+        : (type === 'any' ? living(game, 1 - unit.side) : candidates(1 - unit.side))
+          .filter(target => (!taunter || target === taunter) && validTarget(target)),
     }).targets;
   }
 
@@ -771,11 +785,16 @@ globalThis.ShinobiCombat = (() => {
     if (effect(game, unit, 'granite') || effect(game, unit, 'daruiSoulNullification')) game.context.noEffects = true;
     const harmful = move.target === 'either team' ? target === 'all enemies'
       : move.target === 'any' ? target.side !== unit.side : isHarmful(move);
+    const taunter = harmful && monsterTauntTarget(game, unit);
+    if (taunter) {
+      game.context.tauntTargets = new Set([taunter]);
+      recipients = Array.isArray(recipients) ? [taunter] : taunter;
+    }
     if (harmful && effect(game, unit, 'invasion')) {
       game.context.convert = true;
       delete unit.effects.invasion;
     }
-    if (harmful && !Array.isArray(recipients) && effect(game, unit, 'blind')) {
+    if (harmful && !taunter && !Array.isArray(recipients) && effect(game, unit, 'blind')) {
       const enemies = living(game, 1 - unit.side);
       recipients = enemies[Math.floor(game.random() * enemies.length)];
     }
@@ -894,6 +913,9 @@ globalThis.ShinobiCombat = (() => {
             later(game, unit, typeof delay === 'number' ? delay : 2, run).delayedCast = true;
           } : undefined,
           beforeEffects() {
+            if (game.context.tauntTargets) {
+              for (const target of eligible) game.context.tauntTargets.add(target);
+            }
             if (harmful && effect(game, unit, 'longRange') && !effect(game, unit, 'tacticsInterrupted')) {
               guard(game, unit);
               unit.effects.tacticsReady = { value: true, until: game.turn + 2 };
@@ -915,7 +937,9 @@ globalThis.ShinobiCombat = (() => {
           apply: effect => effect.action(game, unit, Array.isArray(recipients) ? eligible : eligible[0]),
           afterEffects() {
             if (harmful) for (const recipient of eligible) {
-              if (recipient.side !== unit.side) effect(game, recipient, 'obitoStyleBarrier')?.(game, unit);
+              if (recipient.side === unit.side) continue;
+              effect(game, recipient, 'obitoStyleBarrier')?.(game, unit);
+              extra[recipient.fighter.id]?.afterReceivingHarmfulSkill?.(game, recipient, unit);
             }
             // Nano infections spread from an infected fighter who uses a Melee skill (to its targets),
             // and from an infected fighter who receives a helpful skill (to the skill's user).
