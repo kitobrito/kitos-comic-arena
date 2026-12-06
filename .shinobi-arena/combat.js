@@ -310,6 +310,7 @@ globalThis.ShinobiCombat = (() => {
       const weakened = [...source.marks.keys()].some(unit => marked(game, source, unit, 'female'));
       if (weakened) value -= 5;
       value -= effect(game, source, 'weakness') || 0;
+      value -= (effect(game, source, 'windShear') ? 5 : 0) + (effect(game, source, 'windGuillotineWeakness') ?? 0);
       value -= (source.tailFatigue ?? 0) * 5;
       if (!fixed) value += effect(game, source, 'manAnimalPower') || 0;
       value -= (source.sealedStats ? 5 : 0) + (target.sealedStats ? 5 : 0);
@@ -333,6 +334,13 @@ globalThis.ShinobiCombat = (() => {
         value = outgoing.remainingDamage;
         outgoingBarrier.points = outgoing.remainingPoints;
         if (!outgoingBarrier.points) delete source.effects.outgoingBarrier;
+      }
+      const brickOven = effect(game, source, 'brickOven');
+      if (brickOven) {
+        const outgoing = resolution.absorbDamage(value, brickOven);
+        value = outgoing.remainingDamage;
+        if (outgoing.remainingPoints) source.effects.brickOven.value = outgoing.remainingPoints;
+        else delete source.effects.brickOven;
       }
       if (!exposed && !effect(game, target, 'ignoreHelpful')) {
         const reduction = (effect(game, target, 'hardGuard') || 0) +
@@ -777,7 +785,7 @@ globalThis.ShinobiCombat = (() => {
       unit.castWatchers = unit.castWatchers.filter(watch => watch.until >= game.turn && watch.active());
       for (const watch of [...unit.castWatchers]) watch.run(game, unit, { harmful, skill, index });
     }
-    if (effect(game, unit, 'daruiSoulNullification')) game.context.noEffects = true;
+    if (effect(game, unit, 'daruiSoulNullification') || (harmful && effect(game, unit, 'windShear'))) game.context.noEffects = true;
     const blockedOutgoing = harmful && counterable && effect(game, unit, 'nextPunch');
     if (blockedOutgoing) {
       delete unit.effects.nextPunch;
@@ -871,7 +879,7 @@ globalThis.ShinobiCombat = (() => {
       if (eligible.length || Array.isArray(recipients)) {
         let infections;
         let helpedInfections = [];
-        const delay = harmful && effect(game, unit, 'delayCast');
+        const delay = harmful && (effect(game, unit, 'stickyEarthDrop') ? 2 : effect(game, unit, 'delayCast'));
         resolution.resolveCastEffects({
           effects: [move],
           schedule: delay ? run => {

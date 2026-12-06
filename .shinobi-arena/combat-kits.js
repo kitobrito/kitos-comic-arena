@@ -1232,6 +1232,83 @@ globalThis.buildShinobiKits = ({
     chirikuStance(g, u, false);
   });
 
+  const pendingAnbuTechnique = (g, captain) => {
+    const pending = captain.anbuTechnique;
+    return pending?.target.hp && marked(g, pending.target, captain, pending.name) ? pending : null;
+  };
+  const activateAnbuTechnique = (g, captain, pending) => {
+    const { target, name, index, classes, action, requiredSeals } = pending;
+    if (pending.seals < requiredSeals(g, target)) return;
+    delete target.marks.get(captain)[name];
+    delete captain.anbuTechnique;
+    strikeAs(g, captain, name, index, classes, () => {
+      if (available(g, captain, target)) action(g, captain, target);
+    });
+  };
+  const anbuSeal = (g, caster) => {
+    if (g.context?.noEffects) return;
+    for (const captain of living(g, caster.side)) {
+      const pending = pendingAnbuTechnique(g, captain);
+      if (!pending) continue;
+      pending.seals++;
+      activateAnbuTechnique(g, captain, pending);
+    }
+  };
+  const anbuMark = (name, index, classes, action, requiredSeals = () => 2, validTarget) => enemy((g, u, target) => {
+    if (!available(g, u, target)) return;
+    mark(g, target, u, name, Infinity);
+    if (marked(g, target, u, name)) u.anbuTechnique = { target, name, index, classes, action, requiredSeals, seals: 0 };
+  }, { allow: (g, u) => !pendingAnbuTechnique(g, u), validTarget });
+  const windGuillotine = anbuMark('Wind Guillotine', 1, 'chakra instant ranged', (g, u, target) => {
+    hit(g, u, target, 50, 'piercing');
+    apply(g, target, 'windGuillotineWeakness', Infinity,
+      (effect(g, target, 'windGuillotineWeakness') ?? 0) + 10, true);
+  });
+  const droppingLid = anbuMark('Dropping Lid', 1, 'physical ranged instant', (g, u, target) => {
+    stun(g, target, 'all', 2);
+    hit(g, u, target, 40);
+    g.ticks = g.ticks.filter(entry => entry.source !== target || !entry.delayedCast);
+  });
+  const friedPottery = anbuMark('Fried Pottery', 2, 'affliction instant ranged', (g, u, target) => {
+    if (effect(g, target, 'friedPotteryBurn')) return;
+    hit(g, u, target, 20, 'affliction');
+    apply(g, target, 'friedPotteryBurn', Infinity, true, true);
+    if (!effect(g, target, 'friedPotteryBurn')) return;
+    g.recurring.push({
+      source: u, persistsAfterDefeat: true,
+      active: () => target.hp && effect(g, target, 'friedPotteryBurn'),
+      run: () => strikeAs(g, u, 'Fried Pottery', 2, 'affliction instant ranged', () => hit(g, u, target, 15, 'affliction')),
+    });
+  }, (g, target) => effect(g, target, 'brickOven') > 0 ? 1 : 2,
+  (g, _u, target) => !effect(g, target, 'friedPotteryBurn'));
+  const stickyEarthDrop = enemy((g, u, target) => {
+    const boosted = Boolean(window(g, u, 'boarPortal'));
+    const damageType = boosted ? 'ignoresGuard' : 'normal';
+    hit(g, u, target, 15, damageType);
+    if (!boosted && !available(g, u, target)) return;
+    apply(g, target, 'stickyEarthDrop', 2, true, true);
+    if (effect(g, target, 'stickyEarthDrop')) {
+      tick(g, u, 2, () => hit(g, u, target, 15, damageType), () => effect(g, target, 'stickyEarthDrop'));
+    }
+  }, {
+    validTarget: (g, _u, target) => !effect(g, target, 'stickyEarthDrop'),
+    cost: (g, u, costs) => window(g, u, 'boarPortal') ? minusRandom(costs) : costs,
+  });
+  const sixteenPillarBind = enemy((g, u, target) => {
+    const damagePerLayer = () => effect(g, target, 'stun')?.length ? 10 : 5;
+    hit(g, u, target, damagePerLayer(), 'piercing');
+    if (g.context?.noEffects || !available(g, u, target)) return;
+    if (!marked(g, target, u, 'sixteenPillarBind')) {
+      mark(g, target, u, 'sixteenPillarBind', Infinity);
+      if (!marked(g, target, u, 'sixteenPillarBind')) return;
+      setCount(target, u, 'sixteenPillarBind', 0);
+      recurring(g, u, () => target.hp && marked(g, target, u, 'sixteenPillarBind'),
+        () => strikeAs(g, u, 'Sixteen Pillar Bind', 0, 'chakra instant ranged', () =>
+          hit(g, u, target, damagePerLayer() * count(target, u, 'sixteenPillarBind'), 'piercing')));
+    }
+    setCount(target, u, 'sixteenPillarBind', count(target, u, 'sixteenPillarBind') + 1);
+  });
+
   const tenTailsRod = enemy((g, u, target) => {
     const damage = hit(g, u, target, 15 + 10 * (u.tenTailsRodUses ?? 0), 'unignorableAffliction');
     if (damage && target.hp && !g.context?.noEffects) target.hpCap = Math.min(target.hpCap ?? 100, target.hp);
@@ -4488,6 +4565,36 @@ globalThis.buildShinobiKits = ({
         if (effect(g, u, 'chirikuTranquility')) heal(g, u, 5);
       },
     }),
+    'bird-mask-anbu-captain': [
+      enemy((g, u, target) => {
+        hit(g, u, target, 20, 'piercing');
+        if (available(g, u, target)) apply(g, target, 'windShear', 1, true, true);
+      }),
+      windGuillotine,
+      self(anbuSeal),
+      block,
+    ],
+    'boar-masked-anbu-captain': [
+      stickyEarthDrop,
+      droppingLid,
+      self(anbuSeal),
+      self((g, u) => {
+        if (g.context?.noEffects) return;
+        guard(g, u);
+        when(g, u, 'boarPortal', 1, 1);
+      }),
+    ],
+    'zo': [
+      sixteenPillarBind,
+      enemy((g, u, target) => {
+        if (g.context?.noEffects || !available(g, u, target)) return;
+        apply(g, target, 'brickOven', Infinity, (effect(g, target, 'brickOven') ?? 0) + 35, true);
+        const pending = pendingAnbuTechnique(g, u);
+        if (pending?.target === target) activateAnbuTechnique(g, u, pending);
+      }),
+      friedPottery,
+      self(anbuSeal),
+    ],
     'ten-tailed-obito-(s)': Object.assign([
       tenTailsRod,
       tenTailsFormation,
