@@ -1,10 +1,14 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const { once } = require('node:events');
+const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
+const express = require('express');
 
-require('../shinobi-router.cjs')(path.resolve(__dirname, '../.shinobi-arena'), (_req, _res, next) => next(), () => null);
+const directory = path.resolve(__dirname, '../.shinobi-arena');
+const router = require('../shinobi-router.cjs')(directory, (_req, _res, next) => next(), () => null);
 const engine = globalThis.ShinobiCombat;
 const id = '/chars/monster-form-kakuzu-(s)';
 
@@ -19,6 +23,30 @@ function battle() {
 }
 
 const nextRound = game => { engine.end(game); engine.end(game); };
+
+test('The game serves every fighter content script it loads and the current Mokuton Madara portrait', async t => {
+    const app = express();
+    app.use('/shinobi', router);
+    const server = app.listen(0, '127.0.0.1');
+    t.after(() => new Promise(resolve => server.close(resolve)));
+    await once(server, 'listening');
+    const origin = 'http://127.0.0.1:' + server.address().port;
+    const page = await fetch(origin + '/shinobi/index.html').then(response => response.text());
+    const scripts = [...page.matchAll(/src="([^"]+-content\.js(?:\?[^"]*)?)"/g)].map(match => match[1]);
+    assert.ok(scripts.some(script => script.startsWith('monster-kakuzu-content.js')));
+    assert.ok(scripts.some(script => script.startsWith('anbu-captains-content.js')));
+    await Promise.all(scripts.map(async script => {
+        const response = await fetch(origin + '/shinobi/' + script);
+        assert.equal(response.status, 200, script);
+        assert.match(response.headers.get('content-type'), /javascript/);
+        await response.text();
+    }));
+    const roster = await fetch(origin + '/shinobi/catalog/roster.json').then(response => response.json());
+    const madara = roster.characters.find(fighter => fighter.id === '/chars/et-mokuton-madara-(s)');
+    const portrait = await fetch(origin + madara.portrait);
+    assert.equal(portrait.status, 200);
+    assert.deepEqual(Buffer.from(await portrait.arrayBuffer()), fs.readFileSync(path.join(directory, 'art/madara/fighter-portrait.jpg')));
+});
 
 test('Monster Form follows Kakuzu and has a Jounin mission and the specified chakra costs', () => {
     const { roster } = globalThis.shinobiRoster;
