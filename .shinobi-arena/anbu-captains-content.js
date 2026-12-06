@@ -51,7 +51,7 @@
     'Recruit the Boar Masked Captain', 'Yamato (S) or Sai (S)', skill => [
       skill('Sticky Earth Drop', 'For 2 turns, deals 15 damage each turn to one enemy and delays their harmful skills by 2 turns. Cannot target an enemy already affected by Sticky Earth Drop.',
         1, 'sticky-earth-drop', 'Physical, Control, Ranged.', 'bloodline', 'random'),
-      skill('Dropping Lid', 'Marks one enemy. After your team uses 2 ANBU hand seals, the mark activates, stunning the enemy for 2 turns, dealing 40 damage, and canceling their delayed skills. Cannot be used again while the mark is active.' + markDuration,
+      skill('Dropping Lid', 'Marks one enemy. After your team uses 2 ANBU hand seals, the mark activates, stunning the enemy for 1 turn, dealing 40 damage, and canceling their delayed skills. Cannot be used again while the mark is active.' + markDuration,
         0, 'dropping-lid', 'Physical, Ranged, Instant.', 'taijutsu', 'taijutsu'),
       skill('ANBU Summoning Seal', sealDescription, 0, 'anbu-summoning-seal', 'Chakra, Instant.'),
       skill('Space Time Portal', 'Boar Masked ANBU Captain becomes invulnerable for 1 turn. On his next turn, Sticky Earth Drop costs 1 less random chakra and ignores invulnerability.',

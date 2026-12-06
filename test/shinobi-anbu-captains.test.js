@@ -57,10 +57,12 @@ test('Different captains’ seals advance all allied marks and Dropping Lid clea
     assert.ok(engine.options(game, boar, 1).includes(sasuke));
     zo.hp = 1;
     engine.end(game);
+    assert.ok(engine.effect(game, sakura, 'stun').includes('all'));
     assert.ok(engine.cast(game, sasuke, 0, zo));
     assert.equal(zo.hp, 0);
     engine.end(game);
     assert.equal(naruto.hp, 65);
+    assert.equal(engine.effect(game, sakura, 'stun'), undefined);
 });
 
 test('A defeated captain’s unactivated mark disappears, while the other captains can still activate theirs', () => {

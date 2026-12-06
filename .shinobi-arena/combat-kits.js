@@ -1279,7 +1279,7 @@ globalThis.buildShinobiKits = ({
       (effect(g, target, 'windGuillotineWeakness') ?? 0) + 10, true);
   });
   const droppingLid = anbuMark('Dropping Lid', 1, 'physical ranged instant', (g, u, target) => {
-    stun(g, target, 'all', 2);
+    stun(g, target, 'all', 1);
     hit(g, u, target, 40);
     g.ticks = g.ticks.filter(entry => entry.source !== target || !entry.delayedCast);
   });
