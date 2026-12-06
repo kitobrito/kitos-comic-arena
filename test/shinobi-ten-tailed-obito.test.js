@@ -33,7 +33,7 @@ test('Rod bypasses guards, permanently caps health and grows with each use', () 
     assert.deepEqual(engine.skillCosts(game, obito, 0), ['random', 'random', 'random']);
 });
 
-test('Sword costs two Bloodline chakra, stacks permanent Rod discounts and grants destructible defense', () => {
+test('Sword costs two Bloodline chakra, stacks discounts up to the current Rod cost and grants defense', () => {
     const { game, obito, sasuke } = match();
     const enemies = game.teams[1];
     assert.deepEqual(engine.skillCosts(game, obito, 2), ['bloodline', 'bloodline']);
@@ -44,21 +44,21 @@ test('Sword costs two Bloodline chakra, stacks permanent Rod discounts and grant
     assert.equal(game.chakra[0].bloodline, 18);
     assert.equal(engine.cooldownRemaining(game, obito, 2), 5);
     assert.equal(obito.barriers[0].points, 15);
-    for (const [use, cost] of [0, 0, 0, 1].entries()) {
+    for (const [use, cost] of [0, 1, 2, 3].entries()) {
         engine.end(game);
         engine.end(game);
         assert.equal(engine.skillCosts(game, obito, 0).length, cost);
         assert.ok(engine.cast(game, obito, 0, enemies[use % enemies.length]));
     }
     assert.equal(obito.tenTailsRodUses, 4);
-    assert.deepEqual(engine.skillCosts(game, obito, 0), ['random', 'random']);
+    assert.deepEqual(engine.skillCosts(game, obito, 0), Array(4).fill('random'));
     assert.equal(engine.cooldownRemaining(game, obito, 2), 1);
     engine.end(game);
     engine.end(game);
     assert.equal(engine.cooldownRemaining(game, obito, 2), 0);
     assert.equal(obito.barriers[0].points, 15);
     assert.ok(engine.cast(game, obito, 2, obito));
-    assert.deepEqual(engine.skillCosts(game, obito, 0), []);
+    assert.deepEqual(engine.skillCosts(game, obito, 0), ['random']);
     assert.deepEqual(obito.barriers.map(layer => layer.points), [15, 15]);
     engine.end(game);
     assert.ok(engine.cast(game, sasuke, 0, obito));
@@ -66,11 +66,11 @@ test('Sword costs two Bloodline chakra, stacks permanent Rod discounts and grant
     assert.ok(obito.barriers.every(layer => layer.points === 0));
     engine.end(game);
     assert.ok(engine.cast(game, obito, 0, enemies[1]));
-    assert.deepEqual(engine.skillCosts(game, obito, 0), []);
+    assert.deepEqual(engine.skillCosts(game, obito, 0), ['random', 'random']);
     engine.end(game);
     engine.end(game);
     assert.ok(engine.cast(game, obito, 0, enemies[2]));
-    assert.deepEqual(engine.skillCosts(game, obito, 0), ['random']);
+    assert.deepEqual(engine.skillCosts(game, obito, 0), ['random', 'random', 'random']);
 });
 
 test('Formation grants incoming defense and separate outgoing Barrier; Bombs affect both teams', () => {

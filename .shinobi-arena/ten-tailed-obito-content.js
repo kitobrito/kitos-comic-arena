@@ -26,7 +26,7 @@
         0, 'truth-seeking-rod', 'Chakra, Ranged, Instant.', 'random'),
       skill('Six Red Yang Formation', 'For 3 turns, each ally including Obito gains 25 destructible defense and each enemy gains 25 Barrier. Barrier absorbs that enemy’s outgoing non-affliction damage. Replaced by Flower Tailed Beast Bombs while any defense or Barrier from this cast remains.',
         6, 'six-red-yang-formation', 'Chakra, Ranged, Instant.', 'bloodline', 'genjutsu', 'random'),
-      skill('Sword of Nunoboku', 'Obito gains 15 destructible defense that lasts until destroyed. Permanently reduces the chakra cost of Truth-Seeking Rod by 3 random chakra. The cost reduction stacks.',
+      skill('Sword of Nunoboku', 'Obito gains 15 destructible defense that lasts until destroyed. Permanently reduces the current cost of Truth-Seeking Rod by up to 3 random chakra, to a minimum of zero. The cost reduction stacks.',
         4, 'sword-of-nunoboku', 'Chakra, Instant.', 'bloodline', 'bloodline'),
       skill('Truth-Seeking Shield', 'Obito ignores all enemy skills for 1 turn. Each consecutive use costs 1 additional random chakra.',
         0, 'truth-seeking-shield', 'Chakra, Instant.', 'random'),

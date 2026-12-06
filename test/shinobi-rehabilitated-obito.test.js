@@ -2,7 +2,7 @@
 
 // Rehabilitated Obito (S): Space-Time Rift (an enemy skill replaced until they spend a turn removing it; it gets
 // pricier each unused turn and is lost for good after 3), Left-Eye Kamui with Mangekyo Overexertion, Right-Eye
-// Kamui, Abandoned and Forgotten (treated as dead for 3 turns) and Kamui Save.
+// Kamui, Abandoned and Forgotten (treated as dead for 2 turns) and Kamui Save.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const test = require('node:test');
@@ -85,7 +85,7 @@ test('Space-Time Rift costs 1 more random each unused turn and is permanent afte
     assert.ok(engine.options(game, temari, 1).length, 'her other skills still work');
 });
 
-test('Abandoned and Forgotten treats a character with a lost skill as dead for 3 turns', () => {
+test('Abandoned and Forgotten treats a character with a lost skill as dead for 2 turns', () => {
     const { game, obito, kiba, temari } = temariAttacked();
     assert.equal(engine.options(game, obito, 2).includes(temari), false, 'not before a skill is lost for good');
     engine.cast(game, obito, 0, temari);
@@ -98,9 +98,12 @@ test('Abandoned and Forgotten treats a character with a lost skill as dead for 3
     pass(game);
     assert.equal(engine.options(game, kiba, 0).includes(temari), false, 'cannot be targeted');
     assert.equal(game.winner, null);
-    pass(game); pass(game); pass(game); pass(game);
     pass(game);
-    assert.ok(engine.options(game, temari, 1).length, 'back after 3 turns');
+    assert.equal(engine.options(game, temari, 1).length, 0, 'cannot act on the second turn');
+    pass(game);
+    assert.ok(engine.options(game, kiba, 0).includes(temari), 'can be targeted once the banish expires');
+    pass(game);
+    assert.ok(engine.options(game, temari, 1).length, 'back after 2 turns');
 });
 
 test('Right-Eye Kamui counters the first harmful enemy skill on the ally and rifts it', () => {

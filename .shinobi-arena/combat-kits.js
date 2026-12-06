@@ -3319,10 +3319,12 @@ globalThis.buildShinobiKits = ({
           rift(game, u, source, context?.index, u.fighter.skills[5]);
         }, { counter: true });
       }),
-      // Abandoned and Forgotten: a character who lost a skill to the Rift for good is treated as dead for 3 turns.
+      // Abandoned and Forgotten treats a character who lost a skill to the Rift as dead for 2 turns.
       move('any', (g, u, t) => {
-        apply(g, t, 'forgotten', 3, true, t.side !== u.side);
-        if (!(t.effects.forgotten?.until >= g.turn + 5)) t.effects.forgotten = { until: g.turn + 5, value: true };
+        const rounds = 2;
+        const until = g.turn + rounds * 2 - 1;
+        apply(g, t, 'forgotten', rounds, true, t.side !== u.side);
+        if (!(t.effects.forgotten?.until >= until)) t.effects.forgotten = { until, value: true };
         g.log.push(`${t.fighter.name} was abandoned in another dimension.`);
       }, { validTarget: (_g, _u, t) => [...(t.rifts?.values() ?? [])].some(entry => entry.permanent) }),
       // Kamui Save: for 1 turn the target ignores the first new enemy skill used on them; Obito takes 5
@@ -4646,7 +4648,10 @@ globalThis.buildShinobiKits = ({
       tenTailsFormation,
       self((g, u) => {
         if (g.context?.noEffects) return;
-        u.tenTailsRodDiscount = (u.tenTailsRodDiscount ?? 0) + 3;
+        const baseRandom = u.fighter.skills[0].images.filter(ref =>
+          ref.kind === 'page-energy' && chakraIcons[ref.asset] === 'random').length;
+        const rodCost = baseRandom + (u.tenTailsRodUses ?? 0);
+        u.tenTailsRodDiscount = Math.min(rodCost, (u.tenTailsRodDiscount ?? 0) + 3);
         barrier(g, u, 15, Infinity);
       }),
       tenTailsShield,
