@@ -15,7 +15,7 @@ function match() {
     return { game, obito: game.teams[0][0], sasuke: game.teams[1][0], enemySakura: game.teams[1][2] };
 }
 
-test('Rod bypasses guards, permanently caps health and grows; Sword pays for three casts', () => {
+test('Rod bypasses guards, permanently caps health and grows with each use', () => {
     const { game, obito, sasuke, enemySakura } = match();
     sasuke.effects.absoluteGuard = { value: true, until: 0 };
     assert.ok(engine.cast(game, obito, 0, sasuke));
@@ -27,15 +27,50 @@ test('Rod bypasses guards, permanently caps health and grows; Sword pays for thr
     assert.equal(sasuke.hp, 85);
     engine.end(game);
     assert.deepEqual(engine.skillCosts(game, obito, 0), ['random', 'random']);
+    assert.ok(engine.cast(game, obito, 0, sasuke));
+    assert.equal(sasuke.hp, 60);
+    assert.equal(sasuke.hpCap, 60);
+    assert.deepEqual(engine.skillCosts(game, obito, 0), ['random', 'random', 'random']);
+});
+
+test('Sword costs two Bloodline chakra, stacks permanent Rod discounts and grants destructible defense', () => {
+    const { game, obito, sasuke } = match();
+    const enemies = game.teams[1];
+    assert.deepEqual(engine.skillCosts(game, obito, 2), ['bloodline', 'bloodline']);
+    game.chakra[0].bloodline = 1;
+    assert.equal(Boolean(engine.cast(game, obito, 2, obito)), false);
+    game.chakra[0].bloodline = 20;
     assert.ok(engine.cast(game, obito, 2, obito));
-    for (const remaining of [2, 1, 0]) {
+    assert.equal(game.chakra[0].bloodline, 18);
+    assert.equal(engine.cooldownRemaining(game, obito, 2), 5);
+    assert.equal(obito.barriers[0].points, 15);
+    for (const [use, cost] of [0, 0, 0, 1].entries()) {
         engine.end(game);
         engine.end(game);
-        assert.deepEqual(engine.skillCosts(game, obito, 0), []);
-        assert.ok(engine.cast(game, obito, 0, game.teams[1][1]));
-        assert.equal(obito.tenTailsFreeRods, remaining);
+        assert.equal(engine.skillCosts(game, obito, 0).length, cost);
+        assert.ok(engine.cast(game, obito, 0, enemies[use % enemies.length]));
     }
     assert.equal(obito.tenTailsRodUses, 4);
+    assert.deepEqual(engine.skillCosts(game, obito, 0), ['random', 'random']);
+    assert.equal(engine.cooldownRemaining(game, obito, 2), 1);
+    engine.end(game);
+    engine.end(game);
+    assert.equal(engine.cooldownRemaining(game, obito, 2), 0);
+    assert.equal(obito.barriers[0].points, 15);
+    assert.ok(engine.cast(game, obito, 2, obito));
+    assert.deepEqual(engine.skillCosts(game, obito, 0), []);
+    assert.deepEqual(obito.barriers.map(layer => layer.points), [15, 15]);
+    engine.end(game);
+    assert.ok(engine.cast(game, sasuke, 0, obito));
+    assert.equal(obito.hp, 100);
+    assert.ok(obito.barriers.every(layer => layer.points === 0));
+    engine.end(game);
+    assert.ok(engine.cast(game, obito, 0, enemies[1]));
+    assert.deepEqual(engine.skillCosts(game, obito, 0), []);
+    engine.end(game);
+    engine.end(game);
+    assert.ok(engine.cast(game, obito, 0, enemies[2]));
+    assert.deepEqual(engine.skillCosts(game, obito, 0), ['random']);
 });
 
 test('Formation grants incoming defense and separate outgoing Barrier; Bombs affect both teams', () => {

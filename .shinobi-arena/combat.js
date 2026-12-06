@@ -74,8 +74,13 @@ globalThis.ShinobiCombat = (() => {
     return { side: context.source.side, slot: context.source.slot, index: context.index, name: context.name, harmful: Boolean(harmful) };
   }
 
+  function kamuiTransportBlocks(game, source, target) {
+    const obito = effect(game, target, 'obitoKamuiTransport');
+    return Boolean(source && obito && source !== obito);
+  }
+
   function apply(game, unit, key, rounds, value = true, harmful = false) {
-    if (game.context?.noEffects) return;
+    if (game.context?.noEffects || kamuiTransportBlocks(game, game.context?.source, unit)) return;
     if (game.context?.source && game.context.source.side !== unit.side && effect(game, unit, 'tenTailsShield')) return;
     if (game.context?.convert && unit.side !== game.context.source.side) return;
     const enemyEffect = game.context?.source && game.context.source.side !== unit.side;
@@ -104,7 +109,7 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function mark(game, unit, source, name, rounds) {
-    if (game.context?.noEffects) return;
+    if (game.context?.noEffects || kamuiTransportBlocks(game, source, unit)) return;
     if (game.context?.source && game.context.source.side !== unit.side && effect(game, unit, 'tenTailsShield')) return;
     if (game.context?.convert && unit.side !== source.side) return;
     if (!unit.hp || effect(game, unit, 'immunity') ||
@@ -139,7 +144,7 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function heal(game, unit, value) {
-    if (toxic(game)) return;
+    if (toxic(game) || kamuiTransportBlocks(game, game.context?.source, unit)) return;
     value = edited(game, game.context?.source, 'heal', value);
     if (!unit.hp || unit.mangekyo || effect(game, unit, 'friendlyGuard') || effect(game, unit, 'healBlock') ||
         effect(game, unit, 'guySixthGate')) return;
@@ -158,7 +163,8 @@ globalThis.ShinobiCombat = (() => {
       (effect(game, target, 'nonAfflictionGuard') && !classes.includes('affliction')) ||
       (effect(game, target, 'nonPhysicalGuard') && !classes.includes('physical')) ||
       effect(game, target, 'classGuard')?.some(type => classes.includes(type));
-    return { exposed, classes, blocked: !exposed && (effect(game, target, 'invulnerable') || protectedFromClass) };
+    return { exposed, classes, blocked: kamuiTransportBlocks(game, source, target) ||
+      (!exposed && (effect(game, target, 'invulnerable') || protectedFromClass)) };
   }
 
   function defeat(game, unit) {
@@ -227,9 +233,10 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function harm(game, source, target, value, type = 'normal') {
-    if (!target.hp) return 0;
+    if (!target.hp || kamuiTransportBlocks(game, source, target)) return 0;
     const unignorable = type === 'unignorableAffliction';
-    if (unignorable) type = 'affliction';
+    const afflictionIgnoresGuard = type === 'afflictionIgnoresGuard';
+    if (unignorable || afflictionIgnoresGuard) type = 'affliction';
     if (!unignorable && source.side !== target.side && effect(game, target, 'tenTailsShield')) return 0;
     value = edited(game, source, 'damage', value);
     const irreducible = type.startsWith('irreducible');
@@ -256,7 +263,7 @@ globalThis.ShinobiCombat = (() => {
         /\b(physical|chakra)\b/.test(classes)) return 0;
     if (!unignorable && type === 'affliction' && (effect(game, target, 'afflictionGuard') || target.whiteClones >= 9)) return 0;
     const ignoresGuard = ['affliction', 'ignoresGuard', 'piercingIgnoresGuard'].includes(type);
-    if (!unignorable && blocked && (!ignoresGuard || (type === 'affliction' && (effect(game, target, 'classGuard')?.includes('affliction') ||
+    if (!unignorable && !afflictionIgnoresGuard && blocked && (!ignoresGuard || (type === 'affliction' && (effect(game, target, 'classGuard')?.includes('affliction') ||
         (effect(game, target, 'nonPhysicalGuard') && !classes.includes('physical')))))) {
       game.log.push(`${nameOf(target)} blocked the hit.`);
       return 0;
@@ -456,7 +463,7 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function disrupt(game, unit, allowed, source, transfer = false) {
-    if (game.context?.noEffects) return;
+    if (game.context?.noEffects || kamuiTransportBlocks(game, source, unit)) return;
     if (effect(game, source, 'drainSuppressed')) return;
     if (effect(game, unit, 'chakraShelter') || effect(game, unit, 'madaraWoodClones') ||
         (source.side !== unit.side && extra[unit.fighter.id]?.chakraShelter) ||
@@ -527,7 +534,7 @@ globalThis.ShinobiCombat = (() => {
 
   const extra = globalThis.buildShinobiKits({
     apply, chakraTypes, chakraIcons, damageFlags, defeat, disrupt, effect, effectAction, gainChakra, guard, harm,
-    heal, later, living, mark, marked, rift, accelerateRifts, stun, tick,
+    heal, later, living, mark, marked, rift, accelerateRift, stun, tick,
     copyMoves: (g, u) => u.fighter.skills.slice(0, 4).flatMap((_skill, index) => {
       const move = moveFor(g, u, index);
       return move?.target === 'enemy' && !move.allow ? [{ ...move, copiedSkill: skillFor(g, u, index) }] : [];
@@ -560,9 +567,10 @@ globalThis.ShinobiCombat = (() => {
     };
   }
   function rift(game, owner, unit, index, skill) {
-    if (!unit.hp || index === undefined || index === null || index > 3) return;
+    const slots = Math.min(4, unit.fighter.skills.length);
+    if (!unit.hp || !Number.isInteger(index) || index < 0 || index >= slots) return;
     unit.rifts ??= new Map();
-    if (unit.rifts.has(index)) return;
+    if (unit.rifts.has(index) || unit.rifts.size >= slots - 1 || [...unit.rifts.values()].some(entry => !entry.permanent)) return;
     unit.rifts.set(index, { owner, skill, from: game.turn, unused: 0, extra: 0, permanent: false });
     game.log.push(`${nameOf(unit)}'s ${unit.fighter.skills[index]?.name ?? 'skill'} was sent into a Space-Time Rift.`);
   }
@@ -580,9 +588,13 @@ globalThis.ShinobiCombat = (() => {
       stepRift(game, unit, index, entry);
     }
   }
-  // Moves every unfinished Space-Time Rift on a fighter forward by one unused turn (Left-Eye Kamui).
-  function accelerateRifts(game, unit) {
-    for (const [index, entry] of unit.rifts ?? []) if (!entry.permanent) stepRift(game, unit, index, entry);
+  function accelerateRift(game, unit) {
+    for (const [index, entry] of unit.rifts ?? []) {
+      if (entry.permanent) continue;
+      stepRift(game, unit, index, entry);
+      return true;
+    }
+    return false;
   }
 
   function skillFor(game, unit, index, move = moveFor(game, unit, index)) {
@@ -775,6 +787,7 @@ globalThis.ShinobiCombat = (() => {
     let activeIzanagi = [];
     const allowed = resolution.resolveCastRecipients(actual, {
       eligible: recipient => {
+        if (kamuiTransportBlocks(game, unit, recipient)) return false;
         if (recipient.side !== unit.side && effect(game, recipient, 'tenTailsShield') && !move.tenTailsRod) return false;
         const isolated = effect(game, recipient, 'isolatedWith');
         const partner = effect(game, unit, 'isolatedWith');
@@ -850,7 +863,7 @@ globalThis.ShinobiCombat = (() => {
         }
         return redirected;
       } : undefined,
-    });
+    }).filter(recipient => !kamuiTransportBlocks(game, unit, recipient));
     if (effect(game, unit, 'leeStrain')) unit.hp = Math.max(1, unit.hp - 10);
     if (unit.hp && !trappedOutgoing && !blockedOutgoing && (allowed.length || move.target === 'all enemies')) {
       const eligible = harmful || move.target === 'self' ? allowed
@@ -886,6 +899,9 @@ globalThis.ShinobiCombat = (() => {
           },
           apply: effect => effect.action(game, unit, Array.isArray(recipients) ? eligible : eligible[0]),
           afterEffects() {
+            if (harmful) for (const recipient of eligible) {
+              if (recipient.side !== unit.side) effect(game, recipient, 'obitoStyleBarrier')?.(game, unit);
+            }
             // Nano infections spread from an infected fighter who uses a Melee skill (to its targets),
             // and from an infected fighter who receives a helpful skill (to the skill's user).
             if (classes.includes('melee')) {

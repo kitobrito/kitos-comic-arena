@@ -144,3 +144,43 @@ test('Left-Eye Kamui moves a Space-Time Rift already on the enemy 1 turn forward
     pass(game); // left unused a second time: without the boost it would still be escapable
     assert.equal(temari.rifts.get(0).permanent, true, 'lost for good a turn early');
 });
+
+test('Left-Eye Kamui accelerates the sole active Rift even if another skill was last used', () => {
+    const { game, obito, temari } = temariAttacked();
+    assert.ok(engine.cast(game, obito, 0, temari));
+    pass(game);
+    assert.ok(engine.cast(game, temari, 3, temari));
+    pass(game);
+    assert.ok(engine.cast(game, obito, 0, temari));
+    assert.deepEqual([...temari.rifts.keys()], [0]);
+    assert.equal(temari.rifts.get(0).unused, 2);
+});
+
+test('Right-Eye Kamui counters through an existing Rift without starting a second one', () => {
+    const { game, obito, kiba, temari } = temariAttacked();
+    assert.ok(engine.cast(game, obito, 0, temari));
+    pass(game);
+    assert.ok(engine.cast(game, temari, 3, temari));
+    pass(game);
+    assert.ok(engine.cast(game, obito, 1, kiba));
+    pass(game);
+    const hp = kiba.hp;
+    assert.ok(engine.cast(game, temari, 1, 'all enemies'));
+    assert.equal(kiba.hp, hp);
+    assert.deepEqual([...temari.rifts.keys()], [0]);
+});
+
+test('Permanent Rifts free space for a new Rift but preserve one original skill slot', () => {
+    const { game, obito, temari } = battle();
+    obito.hp = 1000;
+    temari.hp = 1000;
+    for (let index = 0; index < 4; index++) {
+        temari.lastUsedIndex = index;
+        assert.ok(engine.cast(game, obito, 0, temari));
+        for (let turn = 0; turn < 6; turn++) pass(game);
+        assert.equal(temari.rifts.size, Math.min(index + 1, 3));
+    }
+    assert.equal(slotName(game, temari, 3), 'Fan Defence Technique');
+    pass(game);
+    assert.ok(engine.options(game, temari, 3).includes(temari));
+});
