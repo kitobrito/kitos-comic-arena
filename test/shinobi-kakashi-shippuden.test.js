@@ -132,3 +132,46 @@ test('Space-Time Defense suppresses only the chosen enemy’s damage for a turn 
     engine.end(game);
     assert.equal(engine.effect(game, kakashi, 'invulnerable'), undefined);
 });
+
+test('Shadow Clone protects a teammate and can target any living fighter', () => {
+    const { game, kakashi, ally, enemy, enemySakura } = match();
+    assert.deepEqual(new Set(engine.options(game, kakashi, 1)), new Set(game.teams.flat()));
+    assert.ok(engine.cast(game, kakashi, 1, ally));
+    assert.deepEqual(engine.statuses(game, ally), []);
+    engine.end(game);
+    assert.ok(engine.cast(game, enemy, 0, kakashi));
+    assert.ok(kakashi.hp < 100);
+    assert.equal(enemy.hp, 100);
+    assert.ok(engine.cast(game, enemySakura, 0, ally));
+    assert.equal(ally.hp, 100);
+    assert.equal(enemySakura.hp, 75);
+    assert.equal(enemySakura.marks.get(kakashi).lightningShadowClone, Infinity);
+});
+
+test('Shadow Clone on an enemy counters their outgoing harmful skill against any ally', () => {
+    const { game, kakashi, ally, enemy, enemySakura } = match();
+    assert.ok(engine.cast(game, kakashi, 1, enemy));
+    assert.deepEqual(engine.statuses(game, enemy), []);
+    engine.end(game);
+    assert.ok(engine.cast(game, enemySakura, 0, kakashi));
+    assert.ok(kakashi.hp < 100);
+    assert.ok(engine.cast(game, enemy, 0, ally));
+    assert.equal(ally.hp, 100);
+    assert.equal(enemy.hp, 75);
+    assert.equal(enemy.marks.get(kakashi).lightningShadowClone, Infinity);
+    assert.equal(enemySakura.marks.has(kakashi), false);
+});
+
+test('An enemy can use a helpful skill through Shadow Clone and the unused trap expires', () => {
+    const { game, kakashi, enemySakura } = match();
+    assert.ok(engine.cast(game, kakashi, 1, enemySakura));
+    engine.end(game);
+    enemySakura.hp = 60;
+    assert.ok(engine.cast(game, enemySakura, 1, enemySakura));
+    assert.ok(enemySakura.hp > 60);
+    assert.equal(enemySakura.marks.has(kakashi), false);
+    nextRound(game);
+    assert.ok(engine.cast(game, enemySakura, 0, kakashi));
+    assert.ok(kakashi.hp < 100);
+    assert.equal(enemySakura.marks.has(kakashi), false);
+});

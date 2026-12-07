@@ -21,7 +21,7 @@
   kakashi.skills = [
     skill('Lightning Beast Fang', 'Deals 30 piercing damage and stuns one enemy’s harmful skills for 1 turn. Every other use costs 1 less random chakra, deals 10 less damage, and stuns helpful skills instead. Consumes a Shadow Clone mark for 10 extra damage and a full 1-turn stun.',
       0, 'lightning-beast-fang', 'Chakra, Ranged, Instant.', 'ninjutsu', 'random'),
-    skill('Lightning Release: Shadow Clone', 'For 1 turn, counters the first harmful enemy skill used on Kakashi. Deals 25 piercing damage to the attacker and marks them permanently for Lightning Beast Fang. Invisible.',
+    skill('Lightning Release: Shadow Clone', 'For 1 turn, counters the first harmful skill used on the chosen ally (including Kakashi) or by the chosen enemy. Deals 25 piercing damage to the attacker and marks them for Lightning Beast Fang permanently. Invisible.',
       2, 'lightning-shadow-clone', 'Chakra, Instant.', 'ninjutsu'),
     skill('Kakashi Mangekyou Sharingan', 'Toggles Mangekyou Sharingan. While active, Kakashi takes 3 affliction damage each turn, gains 10% unpierceable damage reduction, and swaps his first two skills for his Space-Time skills. Turning it off preserves Amputation’s extra self-damage.',
       0, 'mangekyou-sharingan', 'Affliction, Instant.'),
