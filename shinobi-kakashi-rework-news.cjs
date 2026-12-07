@@ -1,9 +1,9 @@
 'use strict';
 
 const title = 'Hatake Kakashi (S) rework';
-const key = 'shinobi-kakashi-rework-v1';
+const key = 'shinobi-kakashi-rework-v2';
 const id = '6a211c11000000000000002b';
-const summary = 'Lightning Beast Fang alternates its stun and can follow up on a successful Shadow Clone counter. Kakashi can toggle his Mangekyou Sharingan to use Space-Time Amputation and Space-Time Defense.';
+const summary = 'Lightning Beast Fang alternates its stun and can follow up on a successful Shadow Clone counter. Kakashi can toggle his Mangekyou Sharingan to use Space-Time Amputation and Space-Time Defense. All players must complete From Teacher to Partner from the start to unlock him.';
 const skills = ['Lightning Beast Fang', 'Lightning Release: Shadow Clone', 'Kakashi Mangekyou Sharingan',
     'Earth Release Mud Wall', 'Space-Time Amputation', 'Space-Time Defense'];
 

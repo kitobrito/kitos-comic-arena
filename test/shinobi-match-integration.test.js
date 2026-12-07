@@ -599,3 +599,57 @@ test('Shinobi displays the opponent name without a bot suffix after reconnect', 
     assert.equal(players[1].username, 'ArcRunner');
     assert.equal(saved.players[1], 'ArcRunner (Bot)');
 });
+
+test('Kakashi requires a fresh mission completion even with legacy progress or admin unlocks', async (t) => {
+    const username = 'kito';
+    const fighter = '/chars/hatake-kakashi-(s)';
+    const original = '/mission/from-teacher-to-partner';
+    const mission = globalThis.ShinobiMissions.missions.find(entry => entry.id === original);
+    const key = globalThis.ShinobiMissions.progressKey(mission);
+    assert.notEqual(key, original);
+    assert.ok(mission.rules[0].fighters.length);
+    const user = {
+        username, role: 'admin',
+        shinobiArena: { purchasedCharacters: [fighter], missions: {
+            completed: [original], progress: { [original]: [mission.rules[0].goal] },
+        } },
+    };
+    setPersistenceCollectionsForTests({
+        users: {
+            async findOne() { return user; },
+            async updateOne(_filter, update) {
+                user.shinobiArena.missions = update.$set['shinobiArena.missions'];
+            },
+        },
+    });
+    t.after(() => setPersistenceCollectionsForTests());
+    const server = app.listen(0, '127.0.0.1');
+    t.after(() => new Promise(resolve => server.close(resolve)));
+    await once(server, 'listening');
+    const base = `http://127.0.0.1:${server.address().port}/shinobi/api/`;
+    const headers = {
+        cookie: `${process.env.SESSION_COOKIE_NAME || 'comic_session'}=${jwt.sign({ username }, process.env.JWT_SECRET)}`,
+        'content-type': 'application/json',
+    };
+    const request = (endpoint, method, body) => fetch(base + endpoint, {
+        method, headers, body: body ? JSON.stringify(body) : undefined,
+    });
+    const team = [fighter, '/chars/uzumaki-naruto', '/chars/haruno-sakura'];
+    const join = () => request('queue', 'POST', { team, mode: 'private' });
+    assert.equal((await join()).status, 403);
+    const store = await (await request('store', 'GET')).json();
+    assert.ok(!Object.hasOwn(store.characters, fighter));
+    assert.equal((await request('characters/purchase', 'POST', { characterId: fighter })).status, 400);
+
+    const progress = {
+        completed: [original, key],
+        progress: { ...user.shinobiArena.missions.progress, [key]: [mission.rules[0].goal - 1] },
+    };
+    const saveProgress = () => request('profile', 'PUT', { field: 'missions', value: progress });
+    assert.equal((await saveProgress()).status, 400);
+    progress.progress[key][0]++;
+    assert.equal((await saveProgress()).status, 204);
+    const room = await join();
+    assert.equal(room.status, 200);
+    assert.equal((await room.json()).waiting, true);
+});

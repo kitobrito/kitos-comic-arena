@@ -71,23 +71,27 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
     const accounts = new Map();
     const games = new Map();
     const missionById = new Map(globalThis.shinobiMissions.map(mission => [mission.id, mission]));
-    const offers = new Map();
+    const { missionOnlyCharacters, progressKey } = globalThis.ShinobiMissions;
+    const missionProgressById = new Map(missionById);
+    const characterUnlocks = new Map();
     const missionRanks = {};
     for (const mission of missionById.values()) {
         const rank = globalThis.ShinobiMissions.rankOf(mission);
+        if (mission.progressKey) missionProgressById.set(mission.progressKey, mission);
         if (mission.unlocks.length) missionRanks[mission.id] = ranks[rank][0];
         for (const id of mission.unlocks) {
             // Only the newest characters still need unlocking; everyone owns the rest.
             if (!globalThis.ShinobiMissions.newCharacters.has(id)) continue;
-            const offer = offers.get(id);
-            if (offer) {
-                offer.missions.push(mission.id);
-                offer.rank = Math.min(offer.rank, rank);
+            const unlock = characterUnlocks.get(id);
+            if (unlock) {
+                unlock.missions.push(progressKey(mission));
+                unlock.rank = Math.min(unlock.rank, rank);
             } else {
-                offers.set(id, { rank, missions: [mission.id] });
+                characterUnlocks.set(id, { rank, missions: [progressKey(mission)] });
             }
         }
     }
+    const offers = new Map([...characterUnlocks].filter(([id]) => !missionOnlyCharacters.has(id)));
     for (const offer of offers.values()) offer.price = priceForRank(offer.rank);
 
     function getEconomy(arena = {}) {
@@ -151,10 +155,10 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
     const hasAdminUnlock = user => user?.username?.toLowerCase() === 'kito' &&
         String(user.role ?? '').trim().toLowerCase() === 'admin';
     function ownsCharacter(user, id) {
-        const offer = offers.get(id);
+        const unlock = characterUnlocks.get(id);
         const arena = user?.shinobiArena;
-        return !offer || arena?.purchasedCharacters?.includes(id) ||
-            offer.missions.some(mission => arena?.missions?.completed?.includes(mission));
+        return !unlock || (offers.has(id) && arena?.purchasedCharacters?.includes(id)) ||
+            unlock.missions.some(mission => arena?.missions?.completed?.includes(mission));
     }
 
     const waitingLimit = 60_000;
@@ -385,7 +389,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
             id: fighter.id, slug: fighter.id.replace(/^\/chars\//, ''), name: fighter.name, bio: fighter.bio,
             unlock: fighter.unlock || '', battleReady: engine.ready.has(fighter.id), role: globalThis.ShinobiRoles.role(fighter), portrait: portraitOf(fighter),
             missions: unlockMissions.get(fighter.id) ?? [], price: offers.get(fighter.id)?.price ?? null,
-            rank: offers.has(fighter.id) ? ranks[offers.get(fighter.id).rank][0] : null,
+            rank: characterUnlocks.has(fighter.id) ? ranks[characterUnlocks.get(fighter.id).rank][0] : null,
             skills: fighter.skills.map(skill => ({
                 name: skill.name, description: skill.description, classes: skill.classes || '', cooldown: skill.cooldown || '0',
                 chakra: skill.chakra || '', image: assetUrl(skill.images.find(ref => ref.kind !== 'page-energy')),
@@ -457,7 +461,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         player.ladderRank = await ladderRank(player.ranked, user.username) ?? null;
         const completed = new Set(user.shinobiArena?.missions?.completed ?? []);
         const byId = new Map(siteRoster.map(fighter => [fighter.id, fighter]));
-        player.missionsCompleted = siteMissions.filter(mission => completed.has(mission.id)).map(mission => mission.name);
+        player.missionsCompleted = siteMissions.filter(mission => completed.has(progressKey(mission))).map(mission => mission.name);
         player.squad = (user.shinobiArena?.team ?? []).map(id => byId.get(id)).filter(Boolean)
             .map(fighter => ({ name: fighter.name, slug: fighter.id.replace(/^\/chars\//, ''), portrait: portraitOf(fighter) }));
         player.unlocked = siteRoster.filter(fighter => ownsCharacter(user, fighter.id)).length;
@@ -510,28 +514,33 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
                 (value.equippedBorder !== undefined &&
                     (!missionById.get(value.equippedBorder)?.borderReward || !value.completed.includes(value.equippedBorder))) ||
                 !value.progress || typeof value.progress !== 'object' || Array.isArray(value.progress) ||
-                ![...value.completed, ...(value.trackedMissions ?? [])].every(id => missionById.has(id)) ||
-                !Object.entries(value.progress).every(([id, counts]) => missionById.has(id) && Array.isArray(counts) &&
-                    counts.length <= (missionById.get(id).streakFighters?.length ?? (missionById.get(id).objectives.length || 1)) &&
+                !value.completed.every(id => missionProgressById.has(id)) ||
+                !(value.trackedMissions ?? []).every(id => missionById.has(id)) ||
+                !Object.entries(value.progress).every(([id, counts]) => missionProgressById.has(id) && Array.isArray(counts) &&
+                    counts.length <= (missionProgressById.get(id).streakFighters?.length ?? (missionProgressById.get(id).objectives.length || 1)) &&
                     counts.every(count => Number.isInteger(count) && count >= 0 && count <= 100))) {
                 return res.status(400).json({ error: 'Invalid mission progress.' });
             }
             const incompleteBorder = value.completed.some(id => {
-                const mission = missionById.get(id);
+                const mission = missionProgressById.get(id);
                 if (!mission.borderReward) return false;
                 return mission.streakFighters.some((_, index) =>
                     (value.progress[id]?.[index] ?? 0) < mission.streakGoal);
             });
             if (incompleteBorder) return res.status(400).json({ error: 'Complete every required streak to unlock this border.' });
-            const rankedMissions = value.completed.filter(id => missionById.get(id).rankGated);
-            if (rankedMissions.length) {
+            const checkedMissions = value.completed.filter(id => {
+                const mission = missionProgressById.get(id);
+                return mission.rankGated || mission.progressKey === id;
+            });
+            if (checkedMissions.length) {
                 const user = await getUsers().findOne({ username: req.authUser.username });
                 const previous = user?.shinobiArena?.missions?.completed ?? [];
                 const level = getEconomy(user?.shinobiArena).level;
-                for (const id of rankedMissions) {
+                for (const id of checkedMissions) {
                     if (previous.includes(id)) continue;
-                    const mission = globalThis.ShinobiMissions.missions.find(entry => entry.id === id);
-                    const requiredLevel = ranks[globalThis.ShinobiMissions.rankOf(mission)][1];
+                    const definition = missionProgressById.get(id);
+                    const mission = siteMissions.find(entry => entry.id === definition.id);
+                    const requiredLevel = mission.rankGated ? ranks[globalThis.ShinobiMissions.rankOf(mission)][1] : 1;
                     if (level < requiredLevel || mission.rules.some((rule, index) => (value.progress[id]?.[index] ?? 0) < rule.goal)) {
                         return res.status(400).json({ error: 'Reach the required rank and complete the mission objectives.' });
                     }
@@ -545,6 +554,9 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
     router.post('/api/characters/purchase', async (req, res) => {
         const id = req.body?.characterId;
         const offer = offers.get(id);
+        if (missionOnlyCharacters.has(id)) {
+            return res.status(400).json({ error: 'Complete the character’s mission to unlock them.' });
+        }
         if (!offer && siteRoster.some(fighter => fighter.id === id)) {
             return res.status(409).json({ error: 'Character is already unlocked.' });
         }
@@ -600,7 +612,8 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
             return res.status(400).json({ error: 'Invalid game mode or room code.' });
         }
         const user = await getUsers().findOne({ username });
-        if (!hasAdminUnlock(user) && !team.every(id => ownsCharacter(user, id))) {
+        const unlockAll = hasAdminUnlock(user);
+        if (!team.every(id => (unlockAll && !missionOnlyCharacters.has(id)) || ownsCharacter(user, id))) {
             return res.status(403).json({ error: 'Unlock every character in your squad before joining.' });
         }
         const other = [...accounts.entries()].find(([name, entry]) =>
