@@ -24,7 +24,7 @@
         1, 'wood-style-absorb.png', 'Physical, Melee, Instant.', 'taijutsu'),
       skill('Kamui Transport', 'Deals 25 piercing damage to one enemy and transports them into the Kamui dimension for 2 turns. While transported, they are invulnerable to all skills except Obito’s. Ignores invulnerability.',
         3, 'kamui-transport.png', 'Chakra, Ranged, Instant.', 'genjutsu', 'random'),
-      skill('Blast Wave Wild Dance', 'Deals 20 affliction damage to one enemy. If that enemy is invulnerable, this skill deals 20 additional damage. Ignores invulnerability.',
+      skill('Blast Wave Wild Dance', 'Deals 20 affliction damage to one enemy. If that enemy is invulnerable, this skill deals 15 additional damage. Ignores invulnerability.',
         1, 'wild-wave-blast-dance.png', 'Affliction, Ranged, Instant.', 'ninjutsu'),
       skill('Uchiha Style Barrier', 'For 2 turns, Obito or one ally becomes invulnerable for 1 turn after receiving a new harmful skill. The attacker takes 20 affliction damage. Triggers once.',
         3, 'uchiha-style-barrier.png', 'Affliction, Instant.', 'bloodline', 'random'),

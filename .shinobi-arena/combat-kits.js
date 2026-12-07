@@ -3315,7 +3315,7 @@ globalThis.buildShinobiKits = ({
       }),
       enemy((g, u, t) => {
         const protectedTarget = effect(g, t, 'invulnerable') || effect(g, t, 'obitoKamuiTransport');
-        hit(g, u, t, protectedTarget ? 40 : 20, 'afflictionIgnoresGuard');
+        hit(g, u, t, 20 + (protectedTarget ? 15 : 0), 'afflictionIgnoresGuard');
       }),
       move('ally', (g, u, t) => {
         apply(g, t, 'obitoStyleBarrier', 2, (game, attacker) => {

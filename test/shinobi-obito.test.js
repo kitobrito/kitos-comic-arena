@@ -75,20 +75,20 @@ test('Kamui Transport pierces invulnerability and protects the target from every
     assert.equal(engine.effect(game, temari, 'invulnerable'), undefined, 'a self skill cannot affect the transported target');
     pass(game);
     assert.ok(engine.cast(game, obito, 2, temari));
-    assert.equal(temari.hp, 35, 'Obito can hit the target and deals the invulnerability bonus');
+    assert.equal(temari.hp, 40, 'Obito can hit the target and deals the invulnerability bonus');
     pass(game);
     assert.equal(engine.effect(game, temari, 'obitoKamuiTransport'), obito);
     pass(game);
     assert.equal(engine.effect(game, temari, 'obitoKamuiTransport'), undefined);
 });
 
-test('Blast Wave Wild Dance deals 20 normally and 40 through invulnerability', () => {
+test('Blast Wave Wild Dance deals 20 normally and 35 through invulnerability', () => {
     for (const invulnerable of [false, true]) {
         const { game, obito, temari } = battle();
         if (invulnerable) temari.effects.classGuard = { until: game.turn, value: ['affliction'] };
         if (invulnerable) temari.effects.invulnerable = { until: game.turn, value: true };
         assert.ok(engine.cast(game, obito, 2, temari));
-        assert.equal(temari.hp, invulnerable ? 60 : 80);
+        assert.equal(temari.hp, invulnerable ? 65 : 80);
     }
 });
 
