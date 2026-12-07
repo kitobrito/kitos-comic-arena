@@ -6,11 +6,11 @@
   function picture(folder, file, kind) {
     return { asset: art.push(`art/${folder}/${file}`) - 1, kind, alt: '', title: '' };
   }
-  function add(folder, title, bio, mission, objective, missionFile, entries) {
+  function add(folder, title, bio, mission, objective, missionFile, entries, portrait = 'portrait.png') {
     const id = '/chars/' + title.toLowerCase().replaceAll(' ', '-');
     roster.push({
       id, name: title, bio, unlock: 'Mission: ' + mission,
-      images: [picture(folder, 'portrait.png', 'pageborda')],
+      images: [picture(folder, portrait, 'pageborda')],
       skills: entries.map(([name, description, cooldown, file, classes, ...cost]) => ({
         name, description, cooldown: String(cooldown), classes, chakra: '',
         images: [picture(folder, file, 'skill'), ...cost.map(type => ({
@@ -43,5 +43,5 @@
       ['Dust Release: Massive Cube', 'Destroys all enemy destructible defense and deals 30 piercing damage to each enemy that cannot be reduced, or 35 while the golem lives. On Ohnoki’s next turn, Skyscraper costs 1 random chakra instead of 1 genjutsu.', 3, 'massive-cube.png', 'Chakra, Instant, Ranged.', 'genjutsu', 'random', 'random'],
       ['Dust Release: Skyscraper', 'Marks one enemy for 1 turn. When the mark ends, destroys their destructible defense and deals 65 piercing damage that cannot be reduced. This skill is cancelled if the enemy becomes invulnerable or Ohnoki is stunned before the mark ends. If it defeats the target, rebuilds the golem with 15 destructible defense.', 5, 'skyscraper.png', 'Chakra, Ranged, Control.', 'bloodline', 'ninjutsu', 'genjutsu'],
       ['Passive: Stone Golem', 'Ohnoki starts with a Stone Golem with 15 destructible defense. If it is destroyed, his first two skills rebuild it.', 0, 'golem.png', 'Physical, Instant.'],
-    ]);
+    ], 'fighter-portrait.jpg');
 })();
