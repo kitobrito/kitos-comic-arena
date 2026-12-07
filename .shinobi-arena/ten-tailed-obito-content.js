@@ -29,7 +29,7 @@
       skill('Sword of Nunoboku', 'Obito gains 15 destructible defense that lasts until destroyed. Permanently reduces the current cost of Truth-Seeking Rod by up to 3 random chakra, to a minimum of zero. The cost reduction stacks.',
         4, 'sword-of-nunoboku', 'Chakra, Instant.', 'bloodline', 'bloodline'),
       skill('Truth-Seeking Shield', 'Obito ignores all enemy skills for 1 turn. Each consecutive use costs 1 additional random chakra.',
-        0, 'truth-seeking-shield', 'Chakra, Instant.', 'random'),
+        0, 'truth-seeking-shield', 'Chakra, Instant.', 'bloodline'),
       skill('Flower Tailed Beast Bombs', 'Deals 50 damage to every living character, including Obito and his allies. This skill cannot be reflected.',
         4, 'flower-tailed-beast-bombs', 'Chakra, Ranged, Instant.', 'bloodline', 'bloodline', 'ninjutsu'),
       skill('Divine Flower', 'At the start of Obito’s 8th turn, if he is alive, he heals to his current maximum health and gains 5 random chakra. This can happen once per match.',

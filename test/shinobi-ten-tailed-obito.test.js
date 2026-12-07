@@ -98,17 +98,19 @@ test('Formation grants incoming defense and separate outgoing Barrier; Bombs aff
 
 test('Shield blocks enemy effects, scales only on consecutive turns, and Flower triggers on turn eight', () => {
     const { game, obito, sasuke, enemySakura } = match();
+    assert.deepEqual(engine.skillCosts(game, obito, 3), ['bloodline']);
     assert.ok(engine.cast(game, obito, 3, obito));
+    assert.equal(game.chakra[0].bloodline, 19);
     engine.end(game);
     assert.ok(engine.cast(game, enemySakura, 0, obito));
     assert.equal(obito.hp, 100);
     assert.equal(engine.effect(game, obito, 'stun'), undefined);
     engine.end(game);
-    assert.equal(engine.skillCosts(game, obito, 3).length, 2);
+    assert.deepEqual(engine.skillCosts(game, obito, 3), ['bloodline', 'random']);
     assert.ok(engine.cast(game, obito, 3, obito));
     engine.end(game);
     engine.end(game);
-    assert.equal(engine.skillCosts(game, obito, 3).length, 3);
+    assert.deepEqual(engine.skillCosts(game, obito, 3), ['bloodline', 'random', 'random']);
     while (game.turn < 13) engine.end(game);
     obito.hp = 30;
     obito.hpCap = 60;
@@ -116,7 +118,7 @@ test('Shield blocks enemy effects, scales only on consecutive turns, and Flower 
     engine.end(game);
     assert.equal(obito.hp, 60);
     assert.equal(game.chakra[0].taijutsu - before, 8);
-    assert.equal(engine.skillCosts(game, obito, 3).length, 1);
+    assert.deepEqual(engine.skillCosts(game, obito, 3), ['bloodline']);
     assert.ok(sasuke.hp);
 });
 
