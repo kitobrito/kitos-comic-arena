@@ -2617,15 +2617,19 @@ globalThis.buildShinobiKits = ({
     ],
     'hatake-kakashi-(s)': Object.assign([
       lightningBeastFang,
-      self((g, u) => trap(g, u, u, 1, (game, attacker, _target, _classes, context) => {
-        if (!context?.harmful) return false;
-        strikeAs(game, u, 'Lightning Release: Shadow Clone', undefined, 'chakra, instant', () => {
-          const canMark = available(game, u, attacker);
-          hit(game, u, attacker, 25, 'piercing');
-          if (canMark) mark(game, attacker, u, 'lightningShadowClone', Infinity);
-        });
-        return true;
-      }, { counter: true }), { replace: (g, u) => effect(g, u, 'kakashiMangekyou') ? spaceTimeDefense : null }),
+      move('any', (g, u, target) => {
+        const outgoing = target.side !== u.side;
+        if (g.context?.noEffects || (outgoing && (!available(g, u, target) || g.context?.convert))) return;
+        trap(g, u, target, 1, (game, attacker, _target, _classes, context) => {
+          if (!context?.harmful) return false;
+          strikeAs(game, u, 'Lightning Release: Shadow Clone', undefined, 'chakra, instant', () => {
+            const canMark = available(game, u, attacker);
+            hit(game, u, attacker, 25, 'piercing');
+            if (canMark) mark(game, attacker, u, 'lightningShadowClone', Infinity);
+          });
+          return true;
+        }, { counter: true, outgoing });
+      }, { replace: (g, u) => effect(g, u, 'kakashiMangekyou') ? spaceTimeDefense : null }),
       self((g, u) => {
         if (g.context?.noEffects) return;
         if (effect(g, u, 'kakashiMangekyou')) delete u.effects.kakashiMangekyou;
