@@ -14683,6 +14683,7 @@ async function initDb() {
         await require('./shinobi-anbu-marks-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-monster-kakuzu-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-obito-balance-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-kakashi-rework-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         // Retire Chiriku's two balance posts while keeping the launch announcement public.
         await newsPostsCollection.updateMany(
             { _id: { $in: ['6a211c110000000000000018', '6a211c110000000000000019'].map(id => new ObjectId(id)) },

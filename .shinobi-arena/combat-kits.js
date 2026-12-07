@@ -177,8 +177,8 @@ globalThis.buildShinobiKits = ({
     target.traps.push({ owner, until: g.turn + rounds * 2 - 1, run, spent: false, ...rules });
   };
   // A status the opponent cannot see (no icon on the fighter).
-  const hidden = (g, unit, key, rounds, value = true) => {
-    apply(g, unit, key, rounds, value);
+  const hidden = (g, unit, key, rounds, value = true, harmful = false) => {
+    apply(g, unit, key, rounds, value, harmful);
     if (unit.effects[key]?.until === g.turn + rounds * 2 - 1) delete unit.effects[key].origin;
   };
   const minusType = (costs, type) => {
@@ -501,9 +501,33 @@ globalThis.buildShinobiKits = ({
     g.chakra[u.side].taijutsu++;
     heal(g, u, 10 + 10 * Math.floor((100 - u.hp) / 25));
   }, { catalogIndex: 5 });
-  const finishingRaikiri = enemy((g, u, t) => {
-    hit(g, u, t, effect(g, t, 'stun') || marked(g, t, u, 'lightningBeast') ? 50 : 40, 'piercing');
-  }, { catalogIndex: 4, overrideCooldown: true });
+  const lightningFang = (damage, stunKey) => (g, u, t) => {
+    const hasMark = marked(g, t, u, 'lightningShadowClone');
+    const canApply = available(g, u, t) && !g.context?.noEffects && !g.context?.convert &&
+      !effect(g, t, 'perfectSusanoo') && !effect(g, t, 'tenTailsShield');
+    hit(g, u, t, damage + (hasMark ? 10 : 0), 'piercing');
+    if (!canApply) return;
+    if (hasMark) {
+      delete t.marks.get(u).lightningShadowClone;
+      stun(g, t, 'all', 1);
+    } else if (!effect(g, t, 'stunImmune') && !effect(g, t, 'chirikuRage') && !effect(g, t, 'guySeventhGate')) {
+      apply(g, t, stunKey, 1, true, true);
+    }
+  };
+  const lightningFangHelpful = enemy(lightningFang(20, 'supportStun'), {
+    cost: (_g, _u, costs) => minusRandom(costs),
+  });
+  const spaceTimeAmputation = enemy((g, u, t) => {
+    const canApply = available(g, u, t);
+    hit(g, u, t, 35, 'piercing');
+    if (canApply) apply(g, t, 'delayCast', 1, 1, true);
+  }, { catalogIndex: 4, cannotReflect: true });
+  const spaceTimeDefense = enemy((g, u, t) => {
+    if (available(g, u, t)) hidden(g, t, 'spaceTimeDefense', 1, true, true);
+  }, { catalogIndex: 5 });
+  const lightningBeastFang = enemy(lightningFang(30, 'harmStun'), {
+    replace: (g, u) => effect(g, u, 'kakashiMangekyou') ? spaceTimeAmputation : u.kakashiFangHelpful ? lightningFangHelpful : null,
+  });
   const asakuujaku = enemy((g, u, t) => {
     if (available(g, u, t)) stun(g, t, 'all', 1);
     hit(g, u, t, 15, 'piercing');
@@ -2591,33 +2615,33 @@ globalThis.buildShinobiKits = ({
       }),
       block,
     ],
-    'hatake-kakashi-(s)': [
-      enemy((g, u, t) => {
-        if (available(g, u, t)) {
-          stun(g, t, 'all', 1);
-          mark(g, t, u, 'lightningBeast', 2);
-        }
-        hit(g, u, t, 25, 'piercing');
-        when(g, u, 'finishingRaikiri', 1, 1);
-      }, { replace: (g, u) => effect(g, u, 'finishingRaikiri') ? finishingRaikiri : null }),
-      move('any', (g, u, t) => {
-        if (u.side === t.side) {
-          cleanseAffliction(g, t);
-          for (const key of ['stun', 'exposed', 'weakness', 'harmTax', 'skillTax', 'genjutsuTax', 'blind', 'delayCast']) delete t.effects[key];
-          t.marks.clear();
-          t.traps = t.traps.filter(entry => entry.owner.side === t.side);
-          guard(g, t);
-        } else {
-          hit(g, u, t, 45, 'piercingIgnoresGuard');
-          apply(g, t, 'skillTax', 1, 2, true);
-        }
-      }, { cost: (g, u, base) => effect(g, u, 'kamuiBoost') ? ['bloodline', 'random'] : base }),
+    'hatake-kakashi-(s)': Object.assign([
+      lightningBeastFang,
+      self((g, u) => trap(g, u, u, 1, (game, attacker, _target, _classes, context) => {
+        if (!context?.harmful) return false;
+        strikeAs(game, u, 'Lightning Release: Shadow Clone', undefined, 'chakra, instant', () => {
+          const canMark = available(game, u, attacker);
+          hit(game, u, attacker, 25, 'piercing');
+          if (canMark) mark(game, attacker, u, 'lightningShadowClone', Infinity);
+        });
+        return true;
+      }, { counter: true }), { replace: (g, u) => effect(g, u, 'kakashiMangekyou') ? spaceTimeDefense : null }),
       self((g, u) => {
-        living(g, u.side).forEach(t => apply(g, t, 'teamTactics', 3));
-        when(g, u, 'kamuiBoost', 3, 3);
+        if (g.context?.noEffects) return;
+        if (effect(g, u, 'kakashiMangekyou')) delete u.effects.kakashiMangekyou;
+        else apply(g, u, 'kakashiMangekyou', Infinity);
       }),
       block,
-    ],
+    ], {
+      afterCast(g, u) {
+        const move = g.context?.move;
+        if (move === lightningBeastFang || move === lightningFangHelpful) u.kakashiFangHelpful = !u.kakashiFangHelpful;
+        if (move === spaceTimeAmputation) u.kakashiMangekyouStrain = (u.kakashiMangekyouStrain ?? 0) + 2;
+      },
+      beforeTurn(g, u) {
+        if (effect(g, u, 'kakashiMangekyou')) hit(g, u, u, 3 + (u.kakashiMangekyouStrain ?? 0), 'affliction');
+      },
+    }),
     'yamato-(s)': [
       enemy((g, u, t) => {
         const targetable = available(g, u, t);

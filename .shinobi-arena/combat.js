@@ -256,6 +256,8 @@ globalThis.ShinobiCombat = (() => {
     const afflictionIgnoresGuard = type === 'afflictionIgnoresGuard';
     if (unignorable || afflictionIgnoresGuard) type = 'affliction';
     if (!unignorable && source.side !== target.side && effect(game, target, 'tenTailsShield')) return 0;
+    if (!unignorable && !type.startsWith('irreducible') && source.side !== target.side &&
+        effect(game, source, 'spaceTimeDefense') && game.context?.source === source && game.context.harmful !== false) return 0;
     value = edited(game, source, 'damage', value);
     const irreducible = type.startsWith('irreducible');
     // 'fixed' damage is normal damage that nothing can increase (reductions still apply).
@@ -369,6 +371,7 @@ globalThis.ShinobiCombat = (() => {
         if (effect(game, target, 'threeTails')) value *= .5;
         if (effect(game, target, 'kuromaru')) value *= .5;
         if (effect(game, target, 'halfGuard')) value *= .5;
+        if (effect(game, target, 'kakashiMangekyou')) value *= .9;
         if (effect(game, target, 'whirlwindGuard')) value *= .65;
         if (effect(game, target, 'killerImpulse')) value *= .25;
         if ((target.susanoo?.points && target.susanooMangekyo) || target.katsuyuHealth > 0) value *= .75;
@@ -785,6 +788,7 @@ globalThis.ShinobiCombat = (() => {
     if (effect(game, unit, 'granite') || effect(game, unit, 'daruiSoulNullification')) game.context.noEffects = true;
     const harmful = move.target === 'either team' ? target === 'all enemies'
       : move.target === 'any' ? target.side !== unit.side : isHarmful(move);
+    game.context.harmful = harmful;
     const taunter = harmful && monsterTauntTarget(game, unit);
     if (taunter) {
       game.context.tauntTargets = new Set([taunter]);
