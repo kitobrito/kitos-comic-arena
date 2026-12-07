@@ -396,7 +396,10 @@ function readyLine() {
   const fighter = focusedFighter;
   let text;
   if (team.length === teamLimit) text = 'YOU ARE READY TO START A GAME';
-  else if (fighter && !ShinobiMissions.unlocked(fighter.id)) text = `COMPLETE A MISSION OR VISIT THE STORE TO UNLOCK ${fighter.name}.`;
+  else if (fighter && !ShinobiMissions.unlocked(fighter.id)) {
+    const action = ShinobiMissions.missionOnlyCharacters.has(fighter.id) ? 'COMPLETE THE MISSION' : 'COMPLETE A MISSION OR VISIT THE STORE';
+    text = `${action} TO UNLOCK ${fighter.name}.`;
+  }
   else if (fighter && canAddToTeam(fighter)) text = `DOUBLE-CLICK ${fighter.name} TO ADD THEM TO YOUR TEAM.`;
   else text = `CHOOSE 3 SHINOBI ARENA CHARACTERS TO ENABLE MATCH START. (${team.length}/${teamLimit})`;
   line.textContent = text.toUpperCase();

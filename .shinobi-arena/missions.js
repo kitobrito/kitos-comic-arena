@@ -101,11 +101,12 @@ globalThis.ShinobiMissions = (() => {
 
   // The newest and the reworked characters: the only ones that still have to be unlocked (by mission or with
   // points). Add every reworked character that has a mission here.
+  const missionOnlyCharacters = new Set(['/chars/hatake-kakashi-(s)']);
   const newCharacters = new Set(['5th-gate-rock-lee', 'edo-tensei-torune-aburame-(s)', 'edo-tensei-susanoo-madara-(s)',
     'et-mokuton-madara-(s)', 'shinobi-war-might-guy-(s)', 'shinobi-alliance-ohnoki-(s)', 'shinobi-alliance-darui-(s)',
     'shinobi-alliance-a-(s)', 'hoshigaki-kisame-(s)', 'samehada-fusion-kisame-(s)', 'twin-dragons-might-guy', 'uchiha-obito-(s)', 'rehabilitated-obito-(s)',
     'uchiha-itachi', 'goofy-tobi-(s)', 'chiriku-(s)', 'ten-tailed-obito-(s)',
-    'bird-mask-anbu-captain', 'boar-masked-anbu-captain', 'zo', 'monster-form-kakuzu-(s)'].map(slug => '/chars/' + slug));
+    'bird-mask-anbu-captain', 'boar-masked-anbu-captain', 'zo', 'monster-form-kakuzu-(s)'].map(slug => '/chars/' + slug).concat([...missionOnlyCharacters]));
   // The lowest mission rank that unlocks each character (characters with no mission are always owned).
   const unlockRank = new Map();
   for (const mission of globalThis.shinobiMissions) {
@@ -192,7 +193,7 @@ globalThis.ShinobiMissions = (() => {
     } catch { /* Progress stays in this session. */ }
   }
   function track(mission) {
-    if (!mission.custom || state.completed.includes(mission.id)) return;
+    if (!mission.custom || complete(mission)) return;
     state.trackedMissions = [...new Set([...trackedMissions(), mission.id])];
     delete state.activeCustom;
     save();
@@ -205,20 +206,23 @@ globalThis.ShinobiMissions = (() => {
   }
   const required = id => unlocks.get(id) ?? [];
   // Every character is unlocked for everyone except the newest ones, which still need their mission or the store.
-  const owned = id => !newCharacters.has(id) || globalThis.ShinobiProfile?.account?.purchased?.includes(id) ||
-    !unlocks.has(id) || required(id).some(mission => state.completed.includes(mission.id));
-  const unlocked = id => globalThis.ShinobiProfile?.account?.unlockAll === true || owned(id);
-  const count = (mission, index) => state.progress[mission.id]?.[index] ?? 0;
+  const progressKey = mission => mission.progressKey ?? mission.id;
+  const complete = mission => state.completed.includes(progressKey(mission));
+  const owned = id => !newCharacters.has(id) || !unlocks.has(id) ||
+    (!missionOnlyCharacters.has(id) && globalThis.ShinobiProfile?.account?.purchased?.includes(id)) ||
+    required(id).some(complete);
+  const unlocked = id => owned(id) || (globalThis.ShinobiProfile?.account?.unlockAll === true && !missionOnlyCharacters.has(id));
+  const count = (mission, index) => state.progress[progressKey(mission)]?.[index] ?? 0;
 
   const canProgress = mission => !mission.rankGated ||
     (globalThis.ShinobiProfile?.account?.level ?? 1) >= rankOf(mission) * 5 + 1;
 
   const newlyCompleted = missions.filter(mission => mission.available && canProgress(mission) &&
-    !state.completed.includes(mission.id) && mission.rules.some(rule => rule.type !== 'skill') &&
+    !complete(mission) && mission.rules.some(rule => rule.type !== 'skill') &&
     mission.rules.every((rule, index) => count(mission, index) >= rule.goal));
   if (newlyCompleted.length) {
     const completed = new Set(newlyCompleted.map(mission => mission.id));
-    state.completed.push(...completed);
+    state.completed.push(...newlyCompleted.map(progressKey));
     state.trackedMissions = trackedMissions().filter(id => !completed.has(id));
     delete state.activeCustom;
     save();
@@ -242,7 +246,7 @@ globalThis.ShinobiMissions = (() => {
     const side = game.missionSide ?? 0;
     const completed = [];
     for (const mission of missions) {
-      if (!mission.available || !canProgress(mission) || state.completed.includes(mission.id) ||
+      if (!mission.available || !canProgress(mission) || complete(mission) ||
           (mission.custom && !game.trackedMissions?.includes(mission.id))) continue;
       const values = mission.rules.map((rule, index) => {
         const before = count(mission, index);
@@ -256,9 +260,9 @@ globalThis.ShinobiMissions = (() => {
         if (game.winner === side) return Math.min(rule.goal, before + 1);
         return rule.type === 'streak' ? 0 : before;
       });
-      state.progress[mission.id] = values;
+      state.progress[progressKey(mission)] = values;
       if (values.every((value, index) => value >= mission.rules[index].goal)) {
-        state.completed.push(mission.id);
+        state.completed.push(progressKey(mission));
         if (mission.custom) {
           state.trackedMissions = trackedMissions().filter(id => id !== mission.id);
           delete state.activeCustom;
@@ -270,6 +274,6 @@ globalThis.ShinobiMissions = (() => {
     return completed;
   }
 
-  return { newCharacters, missions, rankOf, required, owned, unlocked, count, record, track, untrack, trackedMissions, equippedBorder, toggleBorder,
-    complete: mission => state.completed.includes(mission.id) };
+  return { newCharacters, missionOnlyCharacters, missions, progressKey, rankOf, required, owned, unlocked, count, record, track, untrack, trackedMissions, equippedBorder, toggleBorder,
+    complete };
 })();

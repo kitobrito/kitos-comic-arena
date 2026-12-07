@@ -14,19 +14,22 @@
     }))],
   });
 
+  const mission = globalThis.shinobiMissions.find(entry => entry.id === '/mission/from-teacher-to-partner');
+  mission.progressKey = '/mission/from-teacher-to-partner-rework';
+
   kakashi.images = kakashi.images.map(ref => ref.kind === 'pageborda' ? picture('portrait', 'pageborda') : ref);
   kakashi.skills = [
-    skill('Lightning Beast Fang', 'Deals 30 piercing damage to one enemy and stuns their harmful skills for 1 turn. On its next use, it costs 1 less random chakra, deals 10 less damage, and stuns helpful skills instead, then returns to its original effect. Against an enemy marked by Lightning Release: Shadow Clone, either version deals 10 more damage, fully stuns them for 1 turn, and consumes the mark.',
+    skill('Lightning Beast Fang', 'Deals 30 piercing damage and stuns one enemy’s harmful skills for 1 turn. Every other use costs 1 less random chakra, deals 10 less damage, and stuns helpful skills instead. Consumes a Shadow Clone mark for 10 extra damage and a full 1-turn stun.',
       0, 'lightning-beast-fang', 'Chakra, Ranged, Instant.', 'ninjutsu', 'random'),
-    skill('Lightning Release: Shadow Clone', 'For 1 turn, counters the next harmful enemy skill used on Kakashi. A successful counter deals 25 piercing damage to the attacker and marks them permanently. Lightning Beast Fang consumes the mark to deal 10 more damage and fully stun them for 1 turn. This skill is invisible.',
+    skill('Lightning Release: Shadow Clone', 'For 1 turn, counters the first harmful enemy skill used on Kakashi. Deals 25 piercing damage to the attacker and marks them permanently for Lightning Beast Fang. Invisible.',
       2, 'lightning-shadow-clone', 'Chakra, Instant.', 'ninjutsu'),
-    skill('Kakashi Mangekyou Sharingan', 'Activates Kakashi’s Mangekyou Sharingan until he uses this skill again. While active, he takes 3 affliction damage each turn, gains 10% unpierceable damage reduction, and replaces Lightning Beast Fang and Lightning Release: Shadow Clone with Space-Time Amputation and Space-Time Defense. Canceling does not reset the extra self-damage from Space-Time Amputation.',
+    skill('Kakashi Mangekyou Sharingan', 'Toggles Mangekyou Sharingan. While active, Kakashi takes 3 affliction damage each turn, gains 10% unpierceable damage reduction, and swaps his first two skills for his Space-Time skills. Turning it off preserves Amputation’s extra self-damage.',
       0, 'mangekyou-sharingan', 'Affliction, Instant.'),
     skill('Earth Release Mud Wall', 'Kakashi becomes invulnerable for 1 turn.',
       4, 'earth-mud-wall', 'Physical, Instant.', 'random'),
-    skill('Space-Time Amputation', 'Deals 35 piercing damage to one enemy. On their next turn, their new harmful skills are delayed by 1 turn. This skill cannot be reflected. Each use increases the damage Kakashi takes from Kakashi Mangekyou Sharingan by 2.',
+    skill('Space-Time Amputation', 'Deals 35 piercing damage to one enemy and delays new harmful skills they use next turn by 1 turn. Cannot be reflected. Each use adds 2 to Sharingan’s self-damage.',
       0, 'space-time-amputation', 'Chakra, Ranged, Instant.', 'bloodline', 'random'),
-    skill('Space-Time Defense', 'Targets one enemy for 1 turn. Their harmful skills deal 100% less damage during this time. This skill is invisible.',
+    skill('Space-Time Defense', 'For 1 turn, one enemy’s harmful skills deal 100% less damage. Invisible.',
       2, 'space-time-defense', 'Chakra, Ranged, Instant.', 'bloodline'),
   ];
 })();
