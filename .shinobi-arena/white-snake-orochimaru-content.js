@@ -18,7 +18,9 @@
     }))],
   });
 
-  roster.push({
+  // Listed right after Orochimaru (S).
+  const after = roster.findIndex(fighter => fighter.id === '/chars/orochimaru-(s)');
+  roster.splice(after >= 0 ? after + 1 : roster.length, 0, {
     id,
     name: 'White Snake Orochimaru (S)',
     bio: 'Orochimaru’s true form: a giant white serpent made of countless smaller snakes. He poisons his enemies with Neurotoxin and can take over the body of anyone he drains to death.',
