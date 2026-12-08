@@ -30,7 +30,7 @@ function loadTeam() {
   try {
     const saved = ShinobiProfile.account ? ShinobiProfile.account.team : JSON.parse(localStorage.getItem(storageKey));
     return Array.isArray(saved)
-      ? [...new Set(saved.filter(id => byId.has(id) && ShinobiMissions.unlocked(id)))].slice(0, teamLimit)
+      ? pairedTeam([...new Set(saved.filter(id => byId.has(id) && ShinobiMissions.unlocked(id)))].slice(0, teamLimit))
       : [];
   } catch {
     return [];
@@ -183,12 +183,41 @@ let dragFrame;
 let pendingRosterClick;
 let suppressRosterClick;
 
+// Paired fighters (Fukasaku (S) and Shima (S)) always join and leave the squad together, taking two slots.
+// (Function declarations, so the saved squad can be loaded with them at the top of the file.)
+function partnerOf(id) { return byId.get(id)?.pair ?? null; }
+function withPartner(id) { return [id, partnerOf(id)].filter(Boolean); }
+function pairedName(fighter) { return withPartner(fighter.id).map(id => byId.get(id).name).join(' and '); }
+// Drops paired fighters whose partner is missing (for example a squad saved before the pair existed).
+function pairedTeam(members) { return members.filter(id => !partnerOf(id) || members.includes(partnerOf(id))); }
+// The squad after putting `fighter` in slot `index` (replacing whoever is there, with their partner), or null when
+// there is no room. Dropping the Sages on a full squad also replaces the fighter after (or before) that slot.
+function placeInTeam(members, fighter, index = members.length) {
+  let next = [...members];
+  const replacing = index < next.length;
+  if (replacing) {
+    const out = next[index];
+    next = next.filter(id => !withPartner(out).includes(id));
+    index = Math.min(index, next.length);
+  }
+  const joining = withPartner(fighter.id).filter(id => !next.includes(id));
+  while (replacing && next.length + joining.length > teamLimit) {
+    const spare = [...next.slice(index), ...next.slice(0, index).reverse()].find(id => !partnerOf(id));
+    if (!spare) break;
+    if (next.indexOf(spare) < index) index--;
+    next.splice(next.indexOf(spare), 1);
+  }
+  if (next.length + joining.length > teamLimit) return null;
+  next.splice(index, 0, ...joining);
+  return next;
+}
+
 function canDragToTeam(fighter) {
-  return ShinobiMissions.unlocked(fighter.id) && !team.includes(fighter.id);
+  return withPartner(fighter.id).every(id => ShinobiMissions.unlocked(id)) && !team.includes(fighter.id);
 }
 
 function canAddToTeam(fighter) {
-  return canDragToTeam(fighter) && team.length < teamLimit;
+  return canDragToTeam(fighter) && team.length + withPartner(fighter.id).length <= teamLimit;
 }
 
 function finishRosterDrag() {
@@ -251,9 +280,8 @@ function dropRosterFighter(target) {
   if (index >= team.length) {
     addToTeam(draggedFighter);
   } else {
-    const next = [...team];
-    next[index] = draggedFighter.id;
-    updateTeam(next);
+    const next = placeInTeam(team, draggedFighter, index);
+    if (next) updateTeam(next);
   }
 }
 
@@ -374,12 +402,12 @@ function renderRoster() {
 
 function addToTeam(fighter) {
   if (!canAddToTeam(fighter)) return false;
-  updateTeam([...team, fighter.id]);
+  updateTeam(placeInTeam(team, fighter));
   return true;
 }
 
 function updateTeam(next) {
-  team = next;
+  team = pairedTeam(next);
   try {
     if (ShinobiProfile.account) ShinobiProfile.save('team', team);
     else localStorage.setItem(storageKey, JSON.stringify(team));
@@ -400,7 +428,11 @@ function readyLine() {
     const action = ShinobiMissions.missionOnlyCharacters.has(fighter.id) ? 'COMPLETE THE MISSION' : 'COMPLETE A MISSION OR VISIT THE STORE';
     text = `${action} TO UNLOCK ${fighter.name}.`;
   }
-  else if (fighter && canAddToTeam(fighter)) text = `DOUBLE-CLICK ${fighter.name} TO ADD THEM TO YOUR TEAM.`;
+  else if (fighter && partnerOf(fighter.id) && !team.includes(fighter.id) && !canAddToTeam(fighter)) {
+    text = `${pairedName(fighter)} fight together and need two free team slots.`;
+  }
+  else if (fighter && canAddToTeam(fighter)) text = partnerOf(fighter.id)
+    ? `DOUBLE-CLICK TO ADD ${pairedName(fighter)} TO YOUR TEAM.` : `DOUBLE-CLICK ${fighter.name} TO ADD THEM TO YOUR TEAM.`;
   else text = `CHOOSE 3 SHINOBI ARENA CHARACTERS TO ENABLE MATCH START. (${team.length}/${teamLimit})`;
   line.textContent = text.toUpperCase();
   line.classList.toggle('long', text.length > 32);
@@ -423,7 +455,7 @@ function renderTeam() {
     if (photo) remove.append(photo);
     else remove.textContent = fighter.name[0];
     const removeFighter = () => {
-      updateTeam(team.filter(member => member !== id));
+      updateTeam(team.filter(member => !withPartner(id).includes(member)));
       (fighters.querySelector('.fighter:not(.roster-squad-placeholder)') ?? document.querySelector('#tray-filter')).focus();
     };
     let lastTap = 0;
@@ -503,7 +535,7 @@ function purchaseButton(fighter, action = 'Buy') {
   const cost = priceOf(fighter.id);
   const buy = element('button', `${action} for ${cost} points`);
   buy.type = 'button';
-  buy.setAttribute('aria-label', `${action} ${fighter.name} for ${cost} points`);
+  buy.setAttribute('aria-label', `${action} ${offer.pairName ? `${fighter.name} and ${offer.pairName}` : fighter.name} for ${cost} points`);
   buy.disabled = purchasePending || account.points < cost || (account.level ?? 1) < offer.level;
   buy.addEventListener('click', () => purchaseCharacter(fighter));
   return buy;
@@ -523,6 +555,7 @@ function renderCharacterShop() {
     if (face) item.append(face);
     const info = element('div');
     info.append(element('strong', fighter.name), element('p', `Required rank: ${offer.rank}`));
+    if (offer.pairName) info.append(element('p', `Also unlocks ${offer.pairName}: they fight as a pair.`));
     item.append(info, purchaseButton(fighter));
     return item;
   }) : [element('li', query ? 'No matching locked characters.' : 'All characters available for purchase are unlocked.')]));
@@ -548,7 +581,7 @@ async function purchaseCharacter(fighter) {
     if (!response.ok) throw new Error(result.error);
     Object.assign(ShinobiProfile.account, result);
     updateSelection();
-    status.textContent = `${fighter.name} unlocked.`;
+    status.textContent = `${pairedName(fighter)} unlocked.`;
   } catch (error) {
     status.textContent = error.message || 'Character purchase failed.';
   } finally {
@@ -774,8 +807,9 @@ function refreshScrollTeamAction() {
   const fighter = selected;
   const locked = !ShinobiMissions.unlocked(fighter.id);
   const alreadyAdded = team.includes(fighter.id);
-  addFighterButton.textContent = locked ? 'View unlock mission' : alreadyAdded ? 'In your squad' : 'Add to squad';
-  addFighterButton.disabled = !locked && (alreadyAdded || team.length === teamLimit);
+  addFighterButton.textContent = locked ? 'View unlock mission' : alreadyAdded ? 'In your squad'
+    : partnerOf(fighter.id) ? 'Add both to squad' : 'Add to squad';
+  addFighterButton.disabled = !locked && (alreadyAdded || !canAddToTeam(fighter));
   const account = ShinobiProfile.account;
   const offer = account?.offers?.[fighter.id];
   buyFighterButton.hidden = !(locked && offer);

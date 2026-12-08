@@ -96,7 +96,8 @@ test('characters cost 100 points plus 25 for every rank above Genin, and earlier
     assert.equal(account.points, 900, 'the old purchase still cost 100');
     const prices = { 'Academy Student': 100, Genin: 100, Chuunin: 125, 'Missing-Nin': 150, ANBU: 175, Jounin: 200,
         Sannin: 225, Jinchuuriki: 250, Akatsuki: 275, Kage: 300 };
-    for (const [id, offer] of Object.entries(account.offers)) assert.equal(offer.price, prices[offer.rank], id);
+    // Paired fighters (Fukasaku (S) and Shima (S)) are sold together for twice the price.
+    for (const [id, offer] of Object.entries(account.offers)) assert.equal(offer.price, prices[offer.rank] * (offer.pair ? 2 : 1), id);
     assert.equal(account.offers['/chars/twin-dragons-might-guy'].price, 225);
     assert.equal(account.offers['/chars/shinobi-war-might-guy-(s)'].price, 225);
 

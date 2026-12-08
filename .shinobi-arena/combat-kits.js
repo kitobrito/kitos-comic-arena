@@ -206,6 +206,105 @@ globalThis.buildShinobiKits = ({
     try { action(); } finally { g.context = context; }
   };
 
+  // ---- Fukasaku (S) and Shima (S) ----
+  const sagePartner = (g, u) => living(g, u.side).find(ally => ally !== u && ally.fighter.id === u.fighter.pair);
+  // Removes every helpful skill on a fighter: helpful statuses, destructible defense and damage reduction.
+  const removeHelpful = (g, t) => {
+    for (const [key, entry] of Object.entries(t.effects)) {
+      if (entry?.origin && !entry.origin.harmful && entry.until >= g.turn) delete t.effects[key];
+    }
+    t.shields = 0;
+    t.modifiers = t.modifiers.filter(entry => !(entry.reduction > 0));
+    g.log.push(`${t.fighter.name}'s helpful skills were removed.`);
+  };
+  // Song of the Frogs: 25 affliction and 1 random chakra removed each turn for 2 turns. `already` is the damage the
+  // merged Frog Song / Frog Chant dealt this turn, so the first turn still totals 25.
+  const songOfTheFrogs = (g, u, t, already = 0) => {
+    const context = g.context;
+    g.context = { ...context, name: 'Song of the Frogs', index: 4, classes: 'affliction, ranged, instant.' };
+    try {
+      apply(g, t, 'songOfTheFrogs', 2, true, true);
+      const recurring = { target: t, type: 'affliction', transferable: true };
+      let first = true;
+      repeat(g, u, 2, () => {
+        const target = recurring.target;
+        hit(g, u, target, first ? Math.max(0, 25 - already) : 25, 'affliction');
+        first = false;
+        if (target.hp) disrupt(g, target, chakraTypes, u);
+      }, undefined, recurring);
+    } finally { g.context = context; }
+  };
+  // Frog Song (Fukasaku) and Frog Chant (Shima): 10 affliction for 2 turns. When the partner sang on the same enemy
+  // this same turn, the two songs merge into one Song of the Frogs.
+  const frogDuet = (g, u, t) => {
+    const partner = sagePartner(g, u);
+    const note = partner?.frogNote;
+    if (note && note.turn === g.turn && note.target === t && !note.merged) {
+      note.merged = true;
+      g.ticks = g.ticks.filter(entry => entry.removable !== note.recurring);
+      delete t.effects.frogSong;
+      g.log.push('Frog Song and Frog Chant became Song of the Frogs!');
+      songOfTheFrogs(g, u, t, note.dealt);
+      return;
+    }
+    const recurring = { target: t, type: 'affliction', transferable: true };
+    const entry = { turn: g.turn, target: t, recurring, dealt: 0, merged: false };
+    u.frogNote = entry;
+    apply(g, t, 'frogSong', 2, true, true);
+    let first = true;
+    repeat(g, u, 2, () => {
+      const dealt = hit(g, u, recurring.target, 10, 'affliction');
+      if (first) entry.dealt = dealt || 0;
+      first = false;
+    }, undefined, recurring);
+  };
+  // Toad Confrontation Chant: targets the enemy team for 2 turns. If the Sage is stunned or defeated at any point
+  // during those 2 turns the chant is cancelled; otherwise, once the 2 turns are over, every targetable enemy gets
+  // `statuses` for 2 turns.
+  const toadConfrontation = statuses => (g, u, targets) => {
+    apply(g, u, 'toadConfrontationChant', 2);
+    for (const t of targets) if (available(g, u, t)) apply(g, t, 'toadConfrontationTarget', 2, true, true);
+    const chant = { cancelled: false };
+    const interrupted = () => !u.hp || Boolean(effect(g, u, 'stun')?.length);
+    const cancel = () => {
+      if (chant.cancelled) return;
+      chant.cancelled = true;
+      delete u.effects.toadConfrontationChant;
+      for (const t of allEnemies(g, u)) delete t.effects.toadConfrontationTarget;
+      g.log.push(`${u.fighter.name}'s Toad Confrontation Chant was cancelled.`);
+    };
+    // Watch every turn of the chant (including the enemy's) for a stun or defeat.
+    for (let step = 1; step <= 4; step++) {
+      g.ticks.push({ turn: g.turn + step, source: u, context: g.context, ignoresStun: true, resolveWhileDefeated: true,
+        shouldContinue: () => !chant.cancelled, action: () => { if (interrupted()) cancel(); } });
+    }
+    const takeHold = later(g, u, 2, () => {
+      for (const t of allEnemies(g, u)) {
+        delete t.effects.toadConfrontationTarget;
+        if (!available(g, u, t)) continue;
+        for (const status of statuses) apply(g, t, status, 2, true, true);
+      }
+      g.log.push(`${u.fighter.name}'s Toad Confrontation Chant took hold.`);
+    });
+    takeHold.shouldContinue = () => !chant.cancelled && !interrupted();
+  };
+  // Sage Chakra Replenishment / Toad Chakra Replenishment: heal 10; with the partner's on the same turn, both heal
+  // 10 more and the team gains 1 random chakra (once).
+  const chakraReplenishment = (g, u) => {
+    const partner = sagePartner(g, u);
+    const note = partner?.replenishNote;
+    if (note && note.turn === g.turn && !note.merged) {
+      note.merged = true;
+      heal(g, u, 20);
+      heal(g, partner, 10);
+      gainChakra(g, u.side);
+      g.log.push('Fukasaku and Shima replenished their chakra together.');
+      return;
+    }
+    heal(g, u, 10);
+    u.replenishNote = { turn: g.turn, merged: false };
+  };
+
   const valentine = enemy((g, u, t) => hit(g, u, t, marked(g, t, u, 'heart') ? 30 : 25),
     { catalogIndex: 4, overrideCooldown: true });
   // Rock Lee: each active High Speed Taijutsu adds 10 damage to Front Lotus and Drop Kick.
@@ -3570,20 +3669,31 @@ globalThis.buildShinobiKits = ({
         : last(g, u, 1) ? ['taijutsu', 'random'] : costs }),
       block,
     ],
-    'fukasaku-and-shima-(s)': [
-      enemy((g, u, t) => afflictionOverTime(g, u, t, 2, 15),
-        { cost: (g, u, costs) => effect(g, u, 'toadSinging') ? ['random'] : costs }),
-      move('all allies', (g, _u, targets) => targets.forEach(t => apply(g, t, 'nonMentalGuard', 1))),
-      enemies((g, u, targets) => {
-        repeat(g, u, 2, () => targets.forEach(t => hit(g, u, t, 15)));
-        apply(g, u, 'toadSinging', 2);
-        for (const t of targets) trap(g, u, t, 1, (game, _source, target, classes, { harmful }) => {
-          if (!harmful || classes.includes('mental')) return false;
-          target.effects.nonMentalHarmStun = { from: game.turn + 2, until: game.turn + 2, value: true };
-          return true;
-        }, { outgoing: true });
+    // Fukasaku (S) and Shima (S) always fight together (see fukasaku-shima-content.js).
+    'fukasaku-(s)': [
+      enemy((g, u, t) => {
+        const bound = Boolean(sagePartner(g, u) && marked(g, t, sagePartner(g, u), 'fightingTongueBind'));
+        const targetable = available(g, u, t);
+        hit(g, u, t, bound ? 25 : 20, bound ? 'piercing' : undefined);
+        if (bound && targetable) removeHelpful(g, t);
       }),
-      block,
+      enemy(frogDuet),
+      enemies(toadConfrontation(['supportStun', 'exposed'])),
+      self(chakraReplenishment),
+    ],
+    'shima-(s)': [
+      enemy((g, u, t) => {
+        hit(g, u, t, 20, 'piercingIgnoresGuard');
+        if (t.hp) {
+          mark(g, t, u, 'fightingTongueBind', 1);
+          // For 1 turn their active cooldowns are paralyzed and new cooldowns are increased by 2.
+          apply(g, t, 'cooldownFreeze', 1, true, true);
+          apply(g, t, 'lightningTax', 1, Math.max(2, effect(g, t, 'lightningTax') || 0), true);
+        }
+      }),
+      enemy(frogDuet),
+      enemies(toadConfrontation(['harmStun'])),
+      self(chakraReplenishment),
     ],
     'sennin-naruto-(s)': [
       enemy((g, u, t) => {

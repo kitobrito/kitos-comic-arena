@@ -57,7 +57,7 @@ const fighterContentFiles = [
     'madara-content.js', 'guy-content.js', 'twin-dragons-guy-content.js', 'darui-content.js', 'kage-content.js',
     'torune-content.js', 'gate-lee-content.js', 'obito-content.js', 'rehabilitated-obito-content.js',
     'goofy-tobi-content.js', 'chiriku-content.js', 'anbu-captains-content.js', 'ten-tailed-obito-content.js',
-    'monster-kakuzu-content.js', 'kakashi-shippuden-content.js',
+    'monster-kakuzu-content.js', 'kakashi-shippuden-content.js', 'fukasaku-shima-content.js',
 ];
 
 module.exports = function shinobiRouter(directory, requireSession, getUsers, bots = null, turnDurationMs = durationMs, getMatches = () => null, requirePageSession = requireSession, getCollection = () => null) {
@@ -92,7 +92,12 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         }
     }
     const offers = new Map([...characterUnlocks].filter(([id]) => !missionOnlyCharacters.has(id)));
-    for (const offer of offers.values()) offer.price = priceForRank(offer.rank);
+    // Paired fighters (Fukasaku (S) and Shima (S)) are bought together, for twice a normal character's price.
+    for (const [id, offer] of offers) {
+        offer.pair = engine.pairOf(id);
+        offer.price = priceForRank(offer.rank) * (offer.pair ? 2 : 1);
+        if (offer.pair) offer.pairName = globalThis.shinobiRoster.roster.find(fighter => fighter.id === offer.pair)?.name ?? null;
+    }
 
     function getEconomy(arena = {}) {
         const purchased = arena.purchasedCharacters ?? [];
@@ -262,7 +267,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
     }
 
     function checkTeam(team) {
-        return Array.isArray(team) && team.length === 3 && new Set(team).size === 3 && team.every(id => engine.ready.has(id));
+        return engine.validTeam(team);
     }
 
     async function createMatch(players, playerRanks, teams, mode, bot = false, id = randomUUID()) {
@@ -278,9 +283,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
     async function addQueueBot(username, entry) {
         if (!bots || entry.mode === 'private' || Date.now() - entry.queuedAt < bots.queueDelay) return;
         const id = randomUUID();
-        const available = [...engine.ready.keys()];
-        const team = Array.from({ length: 3 }, () =>
-            available.splice(Math.floor(Math.random() * available.length), 1)[0]);
+        const team = engine.randomTeam();
         Object.assign(entry, { match: await createMatch([username, `${bots.name(id)} (Bot)`],
             [entry.rank, ranks[0][0]], [entry.team, team], entry.mode, true, id), side: 0 });
     }
@@ -483,8 +486,8 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
             username, avatarUrl: publicAvatar(user), clan: clanLabel(user), ladderRank: await ladderRank(economy.ranked, username),
             team: user?.shinobiArena?.team, missions: user?.shinobiArena?.missions, unlockAll,
             ...economy, characterCost, missionRanks,
-            offers: Object.fromEntries([...offers].map(([id, { rank, missions }]) =>
-                [id, { rank: ranks[rank][0], level: ranks[rank][1], mission: missions[0], price: priceForRank(rank) }])),
+            offers: Object.fromEntries([...offers].map(([id, { rank, missions, price, pair, pairName }]) =>
+                [id, { rank: ranks[rank][0], level: ranks[rank][1], mission: missions[0], price, pair, pairName }])),
         }).replace(/</g, '\\u003c');
         res.set('Cache-Control', 'no-store').type('js').send(`globalThis.shinobiAccount = ${payload};`);
     });
@@ -498,8 +501,8 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         const unlockAll = hasAdminUnlock(user);
         res.json({
             username: user.username, points: economy.points, rank: economy.rank, level: economy.level, characterCost,
-            characters: Object.fromEntries([...offers].map(([id, { rank, price }]) => [id, {
-                rank: ranks[rank][0], level: ranks[rank][1], price, owned: unlockAll || ownsCharacter(user, id),
+            characters: Object.fromEntries([...offers].map(([id, { rank, price, pair, pairName }]) => [id, {
+                rank: ranks[rank][0], level: ranks[rank][1], price, pair, pairName, owned: unlockAll || ownsCharacter(user, id),
             }])),
         });
     });
@@ -575,7 +578,11 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
             username,
             'shinobiArena.purchasedCharacters': arena?.purchasedCharacters ?? { $exists: false },
             'shinobiArena.missions.completed': { $nin: offer.missions },
-        }, { $addToSet: { 'shinobiArena.purchasedCharacters': id }, $push: { 'shinobiArena.purchaseLog': { id, price: offer.price } } });
+        }, offer.pair ? {
+            // One purchase unlocks both of a pair; the partner's log entry is free so the price is only paid once.
+            $addToSet: { 'shinobiArena.purchasedCharacters': { $each: [id, offer.pair] } },
+            $push: { 'shinobiArena.purchaseLog': { $each: [{ id, price: offer.price }, { id: offer.pair, price: 0 }] } },
+        } : { $addToSet: { 'shinobiArena.purchasedCharacters': id }, $push: { 'shinobiArena.purchaseLog': { id, price: offer.price } } });
         if (!result.modifiedCount) return res.status(409).json({ error: 'Your unlocks changed. Refresh and try again.' });
         const updated = await collection.findOne({ username });
         return res.json(await playerEconomy(updated));
@@ -606,7 +613,8 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
             targetUsername.toLowerCase() === username.toLowerCase())) {
             return res.status(400).json({ error: 'Choose another player’s username for a private game.' });
         }
-        if (!checkTeam(team)) return res.status(400).json({ error: 'Choose three different fighters.' });
+        if (!checkTeam(team)) return res.status(400).json({ error: Array.isArray(team) && !engine.pairsTogether(team)
+            ? 'Fukasaku (S) and Shima (S) must be in the squad together.' : 'Choose three different fighters.' });
         if (!['ranked', 'quick', 'private'].includes(mode) ||
             (code !== undefined && (mode !== 'private' || typeof code !== 'string' || !/^[0-9A-F]{8}$/.test(code)))) {
             return res.status(400).json({ error: 'Invalid game mode or room code.' });
