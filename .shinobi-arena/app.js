@@ -184,21 +184,29 @@ let pendingRosterClick;
 let suppressRosterClick;
 
 // Paired fighters (Fukasaku (S) and Shima (S)) always join and leave the squad together, taking two slots.
-const partnerOf = id => byId.get(id)?.pair ?? null;
-const withPartner = id => [id, partnerOf(id)].filter(Boolean);
-const pairedName = fighter => withPartner(fighter.id).map(id => byId.get(id).name).join(' and ');
+// (Function declarations, so the saved squad can be loaded with them at the top of the file.)
+function partnerOf(id) { return byId.get(id)?.pair ?? null; }
+function withPartner(id) { return [id, partnerOf(id)].filter(Boolean); }
+function pairedName(fighter) { return withPartner(fighter.id).map(id => byId.get(id).name).join(' and '); }
 // Drops paired fighters whose partner is missing (for example a squad saved before the pair existed).
-const pairedTeam = members => members.filter(id => !partnerOf(id) || members.includes(partnerOf(id)));
+function pairedTeam(members) { return members.filter(id => !partnerOf(id) || members.includes(partnerOf(id))); }
 // The squad after putting `fighter` in slot `index` (replacing whoever is there, with their partner), or null when
-// there is no room.
+// there is no room. Dropping the Sages on a full squad also replaces the fighter after (or before) that slot.
 function placeInTeam(members, fighter, index = members.length) {
   let next = [...members];
-  if (index < next.length) {
+  const replacing = index < next.length;
+  if (replacing) {
     const out = next[index];
     next = next.filter(id => !withPartner(out).includes(id));
     index = Math.min(index, next.length);
   }
   const joining = withPartner(fighter.id).filter(id => !next.includes(id));
+  while (replacing && next.length + joining.length > teamLimit) {
+    const spare = [...next.slice(index), ...next.slice(0, index).reverse()].find(id => !partnerOf(id));
+    if (!spare) break;
+    if (next.indexOf(spare) < index) index--;
+    next.splice(next.indexOf(spare), 1);
+  }
   if (next.length + joining.length > teamLimit) return null;
   next.splice(index, 0, ...joining);
   return next;
