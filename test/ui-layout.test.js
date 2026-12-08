@@ -155,7 +155,10 @@ test('Pokemon Arena uses its own ten rank hats, one per ladder tier', () => {
 
 test('the server keeps site-image blocks in news posts (and drops other images)', () => {
     const src = read('server.js');
-    const fn = new Function(`${src.slice(src.indexOf('// Pictures in news posts'), src.indexOf('const normalizeNewsArena'))}; return normalizeNewsBlocks;`)();
+    // The news helpers start at the link rule that picture and link blocks share.
+    const start = src.indexOf('const NEWS_LINK_HREF_RE');
+    assert.ok(start >= 0 && start < src.indexOf('// Pictures in news posts'));
+    const fn = new Function(`${src.slice(start, src.indexOf('const normalizeNewsArena'))}; return normalizeNewsBlocks;`)();
     const { pokemonPost } = require('../sync_pokemon_rank_hats_news');
     const kept = fn(pokemonPost.blocks).filter((b) => b.type === 'image');
     assert.equal(kept.length, 1);
