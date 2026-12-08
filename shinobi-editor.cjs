@@ -28,6 +28,8 @@ function cleanEdit(fighter, base, body, kinds) {
     const bio = text(body.bio, 2000);
     if (bio !== undefined && bio !== base.bio) edit.bio = bio;
     if (typeof body.face === 'string' && ART_PATH.test(body.face)) edit.face = body.face;
+    const roles = globalThis.ShinobiRoles;
+    if (roles?.names.includes(body.role) && body.role !== roles.codeRole(fighter.id)) edit.role = body.role;
     for (const [key, change] of Object.entries(body.skills ?? {})) {
         const index = Number(key);
         const original = base.skills[index];
@@ -123,8 +125,10 @@ module.exports = function mountShinobiEditor(router, { directory, engine, requir
 
     // The game client loads this after the character files: the editor's changes, laid on the same way.
     const moduleText = fs.readFileSync(path.join(directory, 'character-edits.js'), 'utf8');
+    // Part of the ETag, so a new version of the module itself also reaches players.
+    const moduleVersion = createHash('sha1').update(moduleText).digest('base64url').slice(0, 8);
     router.get('/character-edits.js', (req, res) => {
-        const etag = `"${version}"`;
+        const etag = `"${moduleVersion}-${version}"`;
         res.set({ 'Cache-Control': 'private, no-cache', ETag: etag });
         if (req.fresh) return res.sendStatus(304);
         res.type('js').send(`${moduleText}\nglobalThis.ShinobiCharacterEdits.apply(${JSON.stringify(tools.edits())});\n`);
@@ -154,8 +158,9 @@ module.exports = function mountShinobiEditor(router, { directory, engine, requir
         return {
             id: fighter.id, slug: fighter.id.replace(/^\/chars\//, ''), battleReady: engine.ready.has(fighter.id),
             edited: Boolean(edit), edit: edit ?? null,
+            roles: globalThis.ShinobiRoles?.names ?? [],
             original: {
-                name: base.name, bio: base.bio,
+                name: base.name, bio: base.bio, role: globalThis.ShinobiRoles?.codeRole(fighter.id) ?? null,
                 face: url(base.images.find(ref => ref.kind === 'pageborda') ?? base.images[0]),
                 skills: base.skills.map((skill, index) => ({
                     index, name: skill.name, description: skill.description, classes: skill.classes ?? '',
@@ -164,7 +169,7 @@ module.exports = function mountShinobiEditor(router, { directory, engine, requir
                 })),
             },
             current: {
-                name: fighter.name, bio: fighter.bio,
+                name: fighter.name, bio: fighter.bio, role: globalThis.ShinobiRoles?.role(fighter) ?? null,
                 face: url(fighter.images.find(ref => ref.kind === 'pageborda') ?? fighter.images[0]),
                 skills: fighter.skills.map((skill, index) => ({
                     index, name: skill.name, description: skill.description, classes: skill.classes ?? '',

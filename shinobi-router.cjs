@@ -415,6 +415,8 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
                 unlocks: mission.unlocks.map(id => byId.get(id)).filter(Boolean)
                     .map(fighter => ({ id: fighter.id, slug: fighter.id.replace(/^\/chars\//, ''), name: fighter.name, portrait: portraitOf(fighter) })),
                 price: mission.unlocks.map(id => offers.get(id)?.price).find(Number.isFinite) ?? null,
+                // The unlocks are one pair bought together (the price covers both).
+                pair: mission.unlocks.length === 2 && offers.get(mission.unlocks[0])?.pair === mission.unlocks[1],
             })) });
         return missionsJson;
     }
