@@ -101,13 +101,14 @@ globalThis.ShinobiMissions = (() => {
 
   // The newest and the reworked characters: the only ones that still have to be unlocked (by mission or with
   // points). Add every reworked character that has a mission here.
-  // Fukasaku (S) and Shima (S) are a pair: only their mission unlocks them, so both always unlock together.
-  const missionOnlyCharacters = new Set(['/chars/hatake-kakashi-(s)', '/chars/fukasaku-(s)', '/chars/shima-(s)']);
+  const missionOnlyCharacters = new Set(['/chars/hatake-kakashi-(s)']);
   const newCharacters = new Set(['5th-gate-rock-lee', 'edo-tensei-torune-aburame-(s)', 'edo-tensei-susanoo-madara-(s)',
     'et-mokuton-madara-(s)', 'shinobi-war-might-guy-(s)', 'shinobi-alliance-ohnoki-(s)', 'shinobi-alliance-darui-(s)',
     'shinobi-alliance-a-(s)', 'hoshigaki-kisame-(s)', 'samehada-fusion-kisame-(s)', 'twin-dragons-might-guy', 'uchiha-obito-(s)', 'rehabilitated-obito-(s)',
     'uchiha-itachi', 'goofy-tobi-(s)', 'chiriku-(s)', 'ten-tailed-obito-(s)',
-    'bird-mask-anbu-captain', 'boar-masked-anbu-captain', 'zo', 'monster-form-kakuzu-(s)'].map(slug => '/chars/' + slug).concat([...missionOnlyCharacters]));
+    'bird-mask-anbu-captain', 'boar-masked-anbu-captain', 'zo', 'monster-form-kakuzu-(s)',
+    // Fukasaku (S) and Shima (S) unlock together, from their mission or one purchase.
+    'fukasaku-(s)', 'shima-(s)'].map(slug => '/chars/' + slug).concat([...missionOnlyCharacters]));
   // The lowest mission rank that unlocks each character (characters with no mission are always owned).
   const unlockRank = new Map();
   for (const mission of globalThis.shinobiMissions) {

@@ -535,7 +535,7 @@ function purchaseButton(fighter, action = 'Buy') {
   const cost = priceOf(fighter.id);
   const buy = element('button', `${action} for ${cost} points`);
   buy.type = 'button';
-  buy.setAttribute('aria-label', `${action} ${fighter.name} for ${cost} points`);
+  buy.setAttribute('aria-label', `${action} ${offer.pairName ? `${fighter.name} and ${offer.pairName}` : fighter.name} for ${cost} points`);
   buy.disabled = purchasePending || account.points < cost || (account.level ?? 1) < offer.level;
   buy.addEventListener('click', () => purchaseCharacter(fighter));
   return buy;
@@ -555,6 +555,7 @@ function renderCharacterShop() {
     if (face) item.append(face);
     const info = element('div');
     info.append(element('strong', fighter.name), element('p', `Required rank: ${offer.rank}`));
+    if (offer.pairName) info.append(element('p', `Also unlocks ${offer.pairName}: they fight as a pair.`));
     item.append(info, purchaseButton(fighter));
     return item;
   }) : [element('li', query ? 'No matching locked characters.' : 'All characters available for purchase are unlocked.')]));
@@ -580,7 +581,7 @@ async function purchaseCharacter(fighter) {
     if (!response.ok) throw new Error(result.error);
     Object.assign(ShinobiProfile.account, result);
     updateSelection();
-    status.textContent = `${fighter.name} unlocked.`;
+    status.textContent = `${pairedName(fighter)} unlocked.`;
   } catch (error) {
     status.textContent = error.message || 'Character purchase failed.';
   } finally {

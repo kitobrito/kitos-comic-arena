@@ -3684,7 +3684,12 @@ globalThis.buildShinobiKits = ({
     'shima-(s)': [
       enemy((g, u, t) => {
         hit(g, u, t, 20, 'piercingIgnoresGuard');
-        if (t.hp) mark(g, t, u, 'fightingTongueBind', 1);
+        if (t.hp) {
+          mark(g, t, u, 'fightingTongueBind', 1);
+          // For 1 turn their active cooldowns are paralyzed and new cooldowns are increased by 2.
+          apply(g, t, 'cooldownFreeze', 1, true, true);
+          apply(g, t, 'lightningTax', 1, Math.max(2, effect(g, t, 'lightningTax') || 0), true);
+        }
       }),
       enemy(frogDuet),
       enemies(toadConfrontation(['harmStun'])),

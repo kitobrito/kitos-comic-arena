@@ -34,7 +34,8 @@ test('The old combined character is replaced by Fukasaku (S) and Shima (S), unlo
     const missions = globalThis.ShinobiMissions;
     const mission = missions.missions.find(entry => entry.id === '/mission/the-sages-of-mount-myoboku');
     assert.deepEqual(mission.unlocks, [fukasakuId, shimaId]);
-    assert.ok(missions.missionOnlyCharacters.has(fukasakuId) && missions.missionOnlyCharacters.has(shimaId));
+    assert.ok(!missions.missionOnlyCharacters.has(fukasakuId) && !missions.missionOnlyCharacters.has(shimaId));
+    assert.ok(missions.newCharacters.has(fukasakuId) && missions.newCharacters.has(shimaId));
     assert.equal(missions.owned(fukasakuId), false);
     assert.equal(missions.owned(shimaId), false);
     for (const fighter of [roster[index], roster[index + 1]]) {
@@ -90,6 +91,34 @@ test('Fighting Tongue Bind pierces invulnerability and lets Fighting Tongue Slas
     assert.equal(sasuke.hp, 65, 'bound: 25 damage (10 into the remaining defense)');
     assert.ok(!sasuke.effects.counterGuard, 'helpful statuses removed');
     assert.equal(sasuke.shields, 0, 'helpful skills removed');
+});
+
+test('Fighting Tongue Bind paralyzes the target’s cooldowns and increases them by 2 for 1 turn', () => {
+    const { game, shima, sasuke } = battle();
+    engine.end(game);
+    // Sasuke uses a skill with a cooldown, so it has an active cooldown.
+    const skill = [0, 1, 2, 3].find(index => engine.cooldownRemaining(game, sasuke, index) === 0 &&
+        Number(engine.skillFor(game, sasuke, index)?.cooldown) > 0 && engine.cast(game, sasuke, index, shima));
+    assert.notEqual(skill, undefined);
+    const active = engine.cooldownRemaining(game, sasuke, skill);
+    engine.end(game);
+    assert.equal(engine.cooldownRemaining(game, sasuke, skill), active);
+    assert.ok(engine.cast(game, shima, 0, sasuke));
+    assert.ok(engine.effect(game, sasuke, 'cooldownFreeze'));
+    assert.equal(engine.effect(game, sasuke, 'lightningTax'), 2);
+    engine.end(game);
+    // Sasuke's turn while bound: a skill he uses now gets 2 extra turns of cooldown.
+    const before = engine.cooldownRemaining(game, sasuke, skill);
+    const fresh = [0, 1, 2, 3].find(index => index !== skill && engine.cooldownRemaining(game, sasuke, index) === 0 &&
+        Number(engine.skillFor(game, sasuke, index)?.cooldown) > 0 &&
+        [shima, sasuke, 'all enemies', 'all allies'].some(target => engine.cast(game, sasuke, index, target)));
+    assert.notEqual(fresh, undefined);
+    // (Right after a cast the counter shows the skill's cooldown + 1, since it includes the current turn.)
+    assert.equal(engine.cooldownRemaining(game, sasuke, fresh), Number(engine.skillFor(game, sasuke, fresh).cooldown) + 1 + 2);
+    nextRound(game);
+    // ...and the cooldown he already had was paralyzed for that turn instead of going down.
+    assert.equal(engine.cooldownRemaining(game, sasuke, skill), before);
+    assert.ok(!engine.effect(game, sasuke, 'lightningTax'), 'lasts 1 turn');
 });
 
 test('Frog Song alone deals 10 affliction for 2 turns', () => {
@@ -160,7 +189,7 @@ test('Stunning a Sage during the chant cancels it', () => {
     void fukasaku;
 });
 
-test('Chakra Replenishment heals 10, or 20 / 10 more and 1 shared chakra when both use it the same turn', () => {
+test('Chakra Replenishment heals 10, or 20 for each Sage and 1 shared chakra when both use it the same turn', () => {
     const solo = battle();
     solo.fukasaku.hp = 50;
     assert.ok(engine.cast(solo.game, solo.fukasaku, 3, solo.fukasaku));
@@ -182,4 +211,55 @@ test('The server rejects a squad with only one Sage and bots pick valid squads',
     assert.match(source, /engine\.randomTeam\(\)/);
     assert.match(source, /must be in the squad together/);
     assert.match(source, /'fukasaku-shima-content\.js'/);
+});
+
+test('The store sells the Sages together for twice a normal character’s price', async () => {
+    const express = require('express');
+    const { once } = require('node:events');
+    const user = { username: 'buyer', shinobiArena: { earnedPoints: 5000, ranked: { wins: 500, losses: 0 } } };
+    const updates = [];
+    const users = {
+        findOne: async ({ username }) => username === user.username ? structuredClone(user) : null,
+        updateOne: async (_filter, update) => {
+            updates.push(update);
+            const arena = user.shinobiArena;
+            if (update.$addToSet?.['shinobiArena.purchasedCharacters']) {
+                const added = update.$addToSet['shinobiArena.purchasedCharacters'];
+                arena.purchasedCharacters = [...new Set([...(arena.purchasedCharacters ?? []), ...(added.$each ?? [added])])];
+                const logged = update.$push['shinobiArena.purchaseLog'];
+                arena.purchaseLog = [...(arena.purchaseLog ?? []), ...(logged.$each ?? [logged])];
+            }
+            return { modifiedCount: 1, matchedCount: 1 };
+        },
+    };
+    const app = express();
+    app.use(express.json());
+    app.use(require('../shinobi-router.cjs')(directory, (req, _res, next) => { req.authUser = { username: 'buyer' }; next(); }, () => users));
+    const server = app.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    try {
+        const url = endpoint => `http://127.0.0.1:${server.address().port}/${endpoint}`;
+        const store = await (await fetch(url('api/store'))).json();
+        const sage = store.characters[fukasakuId];
+        const normal = Object.entries(store.characters).find(([id, offer]) => !offer.pair && offer.rank === sage.rank)[1];
+        assert.equal(sage.price, normal.price * 2);
+        assert.equal(store.characters[shimaId].price, sage.price);
+        assert.equal(sage.pair, shimaId);
+        assert.equal(sage.pairName, 'Shima (S)');
+        assert.equal(sage.owned, false);
+        const before = (await (await fetch(url('api/store'))).json()).points;
+        const response = await fetch(url('api/characters/purchase'), { method: 'POST',
+            headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ characterId: shimaId }) });
+        assert.equal(response.status, 200, await response.clone().text());
+        const after = await (await fetch(url('api/store'))).json();
+        assert.equal(after.points, before - sage.price, 'charged once for both');
+        assert.equal(after.characters[fukasakuId].owned, true);
+        assert.equal(after.characters[shimaId].owned, true);
+        const again = await fetch(url('api/characters/purchase'), { method: 'POST',
+            headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ characterId: fukasakuId }) });
+        assert.equal(again.status, 409);
+        assert.equal(updates.length, 1);
+    } finally {
+        await new Promise(resolve => server.close(resolve));
+    }
 });

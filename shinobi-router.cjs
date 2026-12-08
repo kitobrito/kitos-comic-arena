@@ -92,7 +92,12 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         }
     }
     const offers = new Map([...characterUnlocks].filter(([id]) => !missionOnlyCharacters.has(id)));
-    for (const offer of offers.values()) offer.price = priceForRank(offer.rank);
+    // Paired fighters (Fukasaku (S) and Shima (S)) are bought together, for twice a normal character's price.
+    for (const [id, offer] of offers) {
+        offer.pair = engine.pairOf(id);
+        offer.price = priceForRank(offer.rank) * (offer.pair ? 2 : 1);
+        if (offer.pair) offer.pairName = globalThis.shinobiRoster.roster.find(fighter => fighter.id === offer.pair)?.name ?? null;
+    }
 
     function getEconomy(arena = {}) {
         const purchased = arena.purchasedCharacters ?? [];
@@ -481,8 +486,8 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
             username, avatarUrl: publicAvatar(user), clan: clanLabel(user), ladderRank: await ladderRank(economy.ranked, username),
             team: user?.shinobiArena?.team, missions: user?.shinobiArena?.missions, unlockAll,
             ...economy, characterCost, missionRanks,
-            offers: Object.fromEntries([...offers].map(([id, { rank, missions }]) =>
-                [id, { rank: ranks[rank][0], level: ranks[rank][1], mission: missions[0], price: priceForRank(rank) }])),
+            offers: Object.fromEntries([...offers].map(([id, { rank, missions, price, pair, pairName }]) =>
+                [id, { rank: ranks[rank][0], level: ranks[rank][1], mission: missions[0], price, pair, pairName }])),
         }).replace(/</g, '\\u003c');
         res.set('Cache-Control', 'no-store').type('js').send(`globalThis.shinobiAccount = ${payload};`);
     });
@@ -496,8 +501,8 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         const unlockAll = hasAdminUnlock(user);
         res.json({
             username: user.username, points: economy.points, rank: economy.rank, level: economy.level, characterCost,
-            characters: Object.fromEntries([...offers].map(([id, { rank, price }]) => [id, {
-                rank: ranks[rank][0], level: ranks[rank][1], price, owned: unlockAll || ownsCharacter(user, id),
+            characters: Object.fromEntries([...offers].map(([id, { rank, price, pair, pairName }]) => [id, {
+                rank: ranks[rank][0], level: ranks[rank][1], price, pair, pairName, owned: unlockAll || ownsCharacter(user, id),
             }])),
         });
     });
@@ -573,7 +578,11 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
             username,
             'shinobiArena.purchasedCharacters': arena?.purchasedCharacters ?? { $exists: false },
             'shinobiArena.missions.completed': { $nin: offer.missions },
-        }, { $addToSet: { 'shinobiArena.purchasedCharacters': id }, $push: { 'shinobiArena.purchaseLog': { id, price: offer.price } } });
+        }, offer.pair ? {
+            // One purchase unlocks both of a pair; the partner's log entry is free so the price is only paid once.
+            $addToSet: { 'shinobiArena.purchasedCharacters': { $each: [id, offer.pair] } },
+            $push: { 'shinobiArena.purchaseLog': { $each: [{ id, price: offer.price }, { id: offer.pair, price: 0 }] } },
+        } : { $addToSet: { 'shinobiArena.purchasedCharacters': id }, $push: { 'shinobiArena.purchaseLog': { id, price: offer.price } } });
         if (!result.modifiedCount) return res.status(409).json({ error: 'Your unlocks changed. Refresh and try again.' });
         const updated = await collection.findOne({ username });
         return res.json(await playerEconomy(updated));

@@ -296,7 +296,8 @@
       var button = el('button', 'shinobi-buy', 'Buy · ' + cost + ' pts');
       button.type = 'button';
       button.addEventListener('click', function () {
-        if (!window.confirm('Buy ' + fighter.name + ' for ' + cost + ' points?')) return;
+        var names = offer.pairName ? fighter.name + ' and ' + offer.pairName + ' (they fight as a pair)' : fighter.name;
+        if (!window.confirm('Buy ' + names + ' for ' + cost + ' points?')) return;
         button.disabled = true; button.textContent = 'Buying…';
         fetch('/shinobi/api/characters/purchase', { method: 'POST', credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ characterId: fighter.id }) })
@@ -305,6 +306,7 @@
             if (!res.ok) { window.alert(res.d.error || 'That purchase did not go through. Please try again.'); return loadStore(); }
             store.points = res.d.points;
             store.characters[fighter.id].owned = true;
+            if (offer.pair && store.characters[offer.pair]) store.characters[offer.pair].owned = true;
             drawWallet(); draw();
           })
           .catch(function () { window.alert('That purchase did not go through. Please try again.'); loadStore(); });
