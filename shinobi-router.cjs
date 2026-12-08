@@ -57,7 +57,7 @@ const fighterContentFiles = [
     'madara-content.js', 'guy-content.js', 'twin-dragons-guy-content.js', 'darui-content.js', 'kage-content.js',
     'torune-content.js', 'gate-lee-content.js', 'obito-content.js', 'rehabilitated-obito-content.js',
     'goofy-tobi-content.js', 'chiriku-content.js', 'anbu-captains-content.js', 'ten-tailed-obito-content.js',
-    'monster-kakuzu-content.js', 'kakashi-shippuden-content.js', 'fukasaku-shima-content.js',
+    'monster-kakuzu-content.js', 'kakashi-shippuden-content.js', 'fukasaku-shima-content.js', 'white-snake-orochimaru-content.js',
 ];
 
 module.exports = function shinobiRouter(directory, requireSession, getUsers, bots = null, turnDurationMs = durationMs, getMatches = () => null, requirePageSession = requireSession, getCollection = () => null) {

@@ -462,6 +462,10 @@ globalThis.ShinobiCombat = (() => {
       if (target.powerOfYouth) target.youthBonus = (target.youthBonus ?? 0) + 5;
     }
     game.log.push(`${nameOf(target)} took ${damage} damage.`);
+    // Health lost to a skill the enemy has just used (not to an effect still running from an earlier turn).
+    if (damage && source.side !== target.side && game.context?.source === source && !game.context.delayed) {
+      extra[target.fighter.id]?.onHealthLost?.(game, target, source);
+    }
     if (damage && source.side !== target.side && type !== 'affliction' && classes.includes('physical') &&
         effect(game, target, 'nunchukuDefense')?.reflect && !exposed) {
       harm(game, target, source, Math.round(damage / 2), 'affliction');
@@ -588,6 +592,13 @@ globalThis.ShinobiCombat = (() => {
     copyMoves: (g, u) => u.fighter.skills.slice(0, 4).flatMap((_skill, index) => {
       const move = moveFor(g, u, index);
       return move?.target === 'enemy' && !move.allow ? [{ ...move, copiedSkill: skillFor(g, u, index) }] : [];
+    }),
+    // Every one of a fighter's four skills that can be used on its own (White Snake Orochimaru (S) takes them over),
+    // keeping each skill's own chakra cost.
+    bodyMoves: (g, u) => u.fighter.skills.slice(0, 4).flatMap((_skill, index) => {
+      const move = moveFor(g, u, index);
+      return move && !move.allow && !move.copiedSkill
+        ? [{ ...move, copiedSkill: skillFor(g, u, index), preserveCost: true, stolenFrom: index }] : [];
     }),
   });
   const ready = new Map([...fighterIds, ...Object.keys(extra)].map(id => [id, catalog.get(id)]));
