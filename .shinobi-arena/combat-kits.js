@@ -126,7 +126,7 @@ globalThis.buildShinobiStarterKits = ({
 };
 
 globalThis.buildShinobiKits = ({
-  apply, chakraTypes, chakraIcons, copyMoves, damageFlags, defeat, disrupt, effect, effectAction, gainChakra, guard, harm,
+  apply, bodyMoves, chakraTypes, chakraIcons, copyMoves, damageFlags, defeat, disrupt, effect, effectAction, gainChakra, guard, harm,
   heal, later, living, mark, marked, rift, accelerateRift, stun, tick,
 }) => {
   const move = (target, action, rules = {}) => ({ target, action, ...rules });
@@ -305,6 +305,74 @@ globalThis.buildShinobiKits = ({
     u.replenishNote = { turn: g.turn, merged: false };
   };
 
+  // White Snake Orochimaru. Neurotoxin: stacks on an enemy (from any White Snake Orochimaru). Every third stack
+  // stuns that enemy's non-mental skills for 1 turn (their next turn).
+  const toxicBlood = 4;
+  const asOrochimaru = (g, u, run) => {
+    const previous = g.context;
+    g.context = { ...previous, source: u, index: toxicBlood, name: 'Toxic Blood', delayed: true };
+    try { run(); } finally { g.context = previous; }
+  };
+  const addNeurotoxin = (g, u, t, stacks) => {
+    if (!t.hp) return;
+    asOrochimaru(g, u, () => {
+      for (let added = 0; added < stacks && t.hp; added++) {
+        t.neurotoxin = (t.neurotoxin ?? 0) + 1;
+        apply(g, t, 'neurotoxin', Infinity, t.neurotoxin, true);
+        g.log.push(`${t.fighter.name} has ${t.neurotoxin} Neurotoxin stack${t.neurotoxin === 1 ? '' : 's'}.`);
+        // On their own turn the stun has to last into their next one.
+        if (t.neurotoxin % 3 === 0) stun(g, t, 'non-mental', g.turn % 2 === t.side ? 2 : 1, true);
+      }
+    });
+  };
+  const neurotoxin = t => t.neurotoxin ?? 0;
+  // Living Corpse Reanimation: drains one enemy for 3 turns; if it kills them, Orochimaru takes over their body
+  // and this skill slot becomes one of their skills, picked at random each of his turns.
+  const livingCorpseSlot = 2;
+  const rollStolenSkill = (g, u) => {
+    const choices = u.stolenBody ? bodyMoves(g, u.stolenBody) : [];
+    u.stolenMove = choices.length ? choices[Math.floor(g.random() * choices.length)] : null;
+  };
+  const takeBody = (g, u, t) => {
+    if (u.stolenBody || t.hp) return;
+    u.stolenBody = t;
+    u.cooldown[livingCorpseSlot] = 0;
+    g.log.push(`${u.fighter.name} took over ${t.fighter.name}'s body.`);
+    rollStolenSkill(g, u);
+  };
+  const livingCorpse = (g, u, t) => {
+    const ritual = { target: t, over: false };
+    u.livingCorpse = ritual;
+    apply(g, u, 'livingCorpseReanimation', 3);
+    if (available(g, u, t)) apply(g, t, 'supportStun', 3, true, true);
+    const end = () => {
+      if (ritual.over) return;
+      ritual.over = true;
+      if (u.livingCorpse === ritual) {
+        delete u.effects.livingCorpseReanimation;
+        if (t.effects.supportStun?.origin?.name === 'Living Corpse Reanimation') delete t.effects.supportStun;
+      }
+    };
+    const drain = () => {
+      if (!available(g, u, t)) return;
+      const stolen = hit(g, u, t, 15, 'affliction');
+      if (stolen) heal(g, u, stolen);
+      if (!t.hp) { takeBody(g, u, t); end(); return; }
+      addNeurotoxin(g, u, t, 1);
+    };
+    // Control: it ends if Orochimaru is stunned or defeated, or the target is defeated.
+    const going = () => {
+      const on = !ritual.over && u.livingCorpse === ritual && u.hp > 0 && t.hp > 0 && !effect(g, u, 'stun')?.length;
+      if (!on) end();
+      return on;
+    };
+    repeat(g, u, 3, drain, going);
+    // Watch every turn (the enemy's too) so a stun at any point ends it, and tidy up when the 3 turns are over.
+    for (let step = 1; step <= 6; step++) {
+      g.ticks.push({ turn: g.turn + step, source: u, context: g.context, ignoresStun: true, resolveWhileDefeated: true,
+        shouldContinue: () => !ritual.over, action: () => { if (step === 6) end(); else going(); } });
+    }
+  };
   const valentine = enemy((g, u, t) => hit(g, u, t, marked(g, t, u, 'heart') ? 30 : 25),
     { catalogIndex: 4, overrideCooldown: true });
   // Rock Lee: each active High Speed Taijutsu adds 10 damage to Front Lotus and Drop Kick.
@@ -6283,6 +6351,41 @@ globalThis.buildShinobiKits = ({
       // Dragon's Tail
       block,
     ], { afterCast: twinDragonsNunchaku }),
+    'white-snake-orochimaru': Object.assign([
+      // White Snake Bite
+      enemy((g, u, t) => {
+        const targetable = available(g, u, t);
+        hit(g, u, t, 25);
+        heal(g, u, 25);
+        if (targetable) addNeurotoxin(g, u, t, 2);
+      }),
+      // White Serpent Assault (Action: 2 turns)
+      enemies((g, u, targets) => {
+        repeat(g, u, 2, () => {
+          for (const t of allEnemies(g, u).filter(enemy => targets.includes(enemy))) {
+            hit(g, u, t, 5);
+            if (t.hp && neurotoxin(t)) hit(g, u, t, 5 * neurotoxin(t), 'affliction');
+          }
+        }, () => u.hp > 0);
+      }),
+      // Living Corpse Reanimation (or, after a body was taken, one of that body's skills)
+      enemy(livingCorpse, { replace: (_g, u) => u.stolenMove ?? null }),
+      // Snake Shield (invisible)
+      self((g, u) => {
+        hidden(g, u, 'snakeShield', 1);
+        (u.barriers ??= []).push({ points: 20, until: g.turn + 1,
+          onBreak: () => allEnemies(g, u).forEach(t => addNeurotoxin(g, u, t, 1)) });
+      }),
+    ], {
+      // Toxic Blood: once per enemy skill that takes his health, its user gains 1 Neurotoxin stack.
+      onHealthLost(g, u, attacker) {
+        const key = `${g.turn}:${attacker.side}:${attacker.slot}:${g.context.index}`;
+        if (u.toxicBloodSeen === key) return;
+        u.toxicBloodSeen = key;
+        addNeurotoxin(g, u, attacker, 1);
+      },
+      beforeTurn(g, u) { if (u.stolenBody) rollStolenSkill(g, u); },
+    }),
   };
   return Object.fromEntries(Object.entries(kits).map(([slug, moves]) => ['/chars/' + slug, moves]));
 };

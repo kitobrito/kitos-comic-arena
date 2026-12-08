@@ -637,7 +637,8 @@
 
   function portraitKindFor(unit) {
     return engine.effect(game, unit, 'guySeventhGate') ? 'seventh-gate'
-      : engine.effect(game, unit, 'guySixthGate') ? 'sixth-gate' : undefined;
+      : engine.effect(game, unit, 'guySixthGate') ? 'sixth-gate'
+      : engine.effect(game, unit, 'livingCorpseReanimation') ? 'reanimation' : undefined;
   }
 
   // Looking at a character (their story and skills) or one of their skills, in the bottom scroll.
@@ -713,6 +714,7 @@
       const notes = [`ROLE: ${ShinobiRoles.role(unit.fighter)}`, `${BattleBoard.formatHealth(hp, hpCap, displayMaxHp)} HP`];
       if (defense) notes.push(`${defense} DESTRUCTIBLE DEFENSE`);
       if (unit.stoneGolem !== undefined) notes.push(`GOLEM: ${unit.stoneGolem} DEFENSE`);
+      if (unit.neurotoxin) notes.push(`NEUROTOXIN: ${unit.neurotoxin} STACK${unit.neurotoxin === 1 ? '' : 'S'}`);
       nodes.push(element('p', unit.fighter.name, 'ingameskillname'), element('p', notes.join(' · '), 'ingamecharacterrole'),
         element('p', unit.fighter.bio, 'ingameskilldescription'));
     }

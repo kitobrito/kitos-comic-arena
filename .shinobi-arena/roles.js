@@ -347,6 +347,7 @@
     '/chars/bird-mask-anbu-captain': 'Disruptor',
     '/chars/boar-masked-anbu-captain': 'Controller',
     '/chars/zo': 'Afflicter',
+    '/chars/white-snake-orochimaru': 'Afflicter',
   };
 
   const cache = new WeakMap();
