@@ -593,7 +593,7 @@ globalThis.ShinobiCombat = (() => {
       const move = moveFor(g, u, index);
       return move?.target === 'enemy' && !move.allow ? [{ ...move, copiedSkill: skillFor(g, u, index) }] : [];
     }),
-    // Every one of a fighter's four skills that can be used on its own (White Snake Orochimaru takes them over),
+    // Every one of a fighter's four skills that can be used on its own (White Snake Orochimaru (S) takes them over),
     // keeping each skill's own chakra cost.
     bodyMoves: (g, u) => u.fighter.skills.slice(0, 4).flatMap((_skill, index) => {
       const move = moveFor(g, u, index);

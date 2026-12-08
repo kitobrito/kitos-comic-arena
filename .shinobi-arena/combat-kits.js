@@ -305,7 +305,7 @@ globalThis.buildShinobiKits = ({
     u.replenishNote = { turn: g.turn, merged: false };
   };
 
-  // White Snake Orochimaru. Neurotoxin: stacks on an enemy (from any White Snake Orochimaru). Every third stack
+  // White Snake Orochimaru (S). Neurotoxin: stacks on an enemy (from any White Snake Orochimaru (S)). Every third stack
   // stuns that enemy's non-mental skills for 1 turn (their next turn).
   const toxicBlood = 4;
   const asOrochimaru = (g, u, run) => {
@@ -6351,7 +6351,7 @@ globalThis.buildShinobiKits = ({
       // Dragon's Tail
       block,
     ], { afterCast: twinDragonsNunchaku }),
-    'white-snake-orochimaru': Object.assign([
+    'white-snake-orochimaru-(s)': Object.assign([
       // White Snake Bite
       enemy((g, u, t) => {
         const targetable = available(g, u, t);

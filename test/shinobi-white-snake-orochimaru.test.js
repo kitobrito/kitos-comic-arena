@@ -8,7 +8,7 @@ const test = require('node:test');
 const directory = path.resolve(__dirname, '../.shinobi-arena');
 require('../shinobi-router.cjs')(directory, (_req, _res, next) => next(), () => null);
 const engine = globalThis.ShinobiCombat;
-const id = '/chars/white-snake-orochimaru';
+const id = '/chars/white-snake-orochimaru-(s)';
 
 function battle(random = () => 0) {
     const enemies = ['/chars/uchiha-sasuke', '/chars/inuzuka-kiba', '/chars/haruno-sakura'];
@@ -20,9 +20,9 @@ function battle(random = () => 0) {
 const nextRound = game => { engine.end(game); engine.end(game); };
 const stunned = (game, unit) => engine.effect(game, unit, 'stun') ?? [];
 
-test('White Snake Orochimaru is in the roster, battle-ready, and unlocked by his new mission', () => {
+test('White Snake Orochimaru (S) is in the roster, battle-ready, and unlocked by his new mission', () => {
     const fighter = globalThis.shinobiRoster.roster.find(entry => entry.id === id);
-    assert.equal(fighter.name, 'White Snake Orochimaru');
+    assert.equal(fighter.name, 'White Snake Orochimaru (S)');
     assert.deepEqual(fighter.skills.map(skill => skill.name),
         ['White Snake Bite', 'White Serpent Assault', 'Living Corpse Reanimation', 'Snake Shield', 'Toxic Blood']);
     assert.ok(engine.ready.has(id));

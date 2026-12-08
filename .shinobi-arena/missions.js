@@ -108,7 +108,7 @@ globalThis.ShinobiMissions = (() => {
     'uchiha-itachi', 'goofy-tobi-(s)', 'chiriku-(s)', 'ten-tailed-obito-(s)',
     'bird-mask-anbu-captain', 'boar-masked-anbu-captain', 'zo', 'monster-form-kakuzu-(s)',
     // Fukasaku (S) and Shima (S) unlock together, from their mission or one purchase.
-    'fukasaku-(s)', 'shima-(s)', 'white-snake-orochimaru'].map(slug => '/chars/' + slug).concat([...missionOnlyCharacters]));
+    'fukasaku-(s)', 'shima-(s)', 'white-snake-orochimaru-(s)'].map(slug => '/chars/' + slug).concat([...missionOnlyCharacters]));
   // The lowest mission rank that unlocks each character (characters with no mission are always owned).
   const unlockRank = new Map();
   for (const mission of globalThis.shinobiMissions) {

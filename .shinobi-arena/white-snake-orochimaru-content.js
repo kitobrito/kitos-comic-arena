@@ -5,7 +5,7 @@
 // enemy it kills. Unlocked by the mission "The True Form of the White Snake". Battle rules are in combat-kits.js.
 (() => {
   const { roster, art } = globalThis.shinobiRoster;
-  const id = '/chars/white-snake-orochimaru';
+  const id = '/chars/white-snake-orochimaru-(s)';
   const missionName = 'The True Form of the White Snake';
   const chakra = { taijutsu: 11, bloodline: 24, ninjutsu: 5, genjutsu: 40, random: 3 };
   const picture = (file, kind) => ({
@@ -20,7 +20,7 @@
 
   roster.push({
     id,
-    name: 'White Snake Orochimaru',
+    name: 'White Snake Orochimaru (S)',
     bio: 'Orochimaru’s true form: a giant white serpent made of countless smaller snakes. He poisons his enemies with Neurotoxin and can take over the body of anyone he drains to death.',
     unlock: 'Mission: ' + missionName,
     images: [picture('portrait.png', 'pageborda'), picture('reanimation-portrait.png', 'reanimation')],
@@ -49,7 +49,7 @@
     category: 'Shippuuden Missions',
     requirements: ['Rank: At least Sannin'],
     objectives: ['Win 10 battles with Orochimaru or Orochimaru (S).'],
-    rewards: ['White Snake Orochimaru'],
+    rewards: ['White Snake Orochimaru (S)'],
     unlocks: [id],
     image: picture('mission.jpg', 'mission'),
   });
