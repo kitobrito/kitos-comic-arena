@@ -680,7 +680,9 @@ function renderMissions() {
     entry.dataset.missionId = mission.id;
     entry.open = expanded.has(mission.id);
     const rewards = mission.unlocks.map(id => byId.get(id)).filter(Boolean);
-    const offers = rewards.filter(fighter => account?.offers?.[fighter.id]);
+    // A pair (Fukasaku (S) and Shima (S)) is one purchase, so it gets one row.
+    const offers = rewards.filter((fighter, index) => account?.offers?.[fighter.id] &&
+      !rewards.slice(0, index).some(earlier => earlier.id === partnerOf(fighter.id)));
     const summary = element('summary');
     const overview = element('span', '', 'mission-overview');
     const artwork = mission.image && image(mission.image, 'mission-art');
@@ -697,7 +699,7 @@ function renderMissions() {
     if (rewards.length) title.append(element('span', `Unlocks ${rewards.map(fighter => fighter.name).join(', ')}`, 'mission-reward-label'));
     const rank = ShinobiProfile.account?.missionRanks?.[mission.id];
     if (rank) title.append(element('span', `Required rank: ${rank}`, 'mission-reward-label'));
-    if (offers.length) title.append(element('span', `${priceOf(offers[0].id)} points${offers.length > 1 ? ' each' : ''}`, 'mission-price'));
+    if (offers.length) title.append(element('span', `${priceOf(offers[0].id)} points${offers.length > 1 ? ' each' : partnerOf(offers[0].id) ? ' for both' : ''}`, 'mission-price'));
     overview.append(banner, title);
     for (const fighter of rewards) {
       const face = portrait(fighter);
@@ -710,7 +712,7 @@ function renderMissions() {
     entry.append(summary);
     for (const fighter of offers) {
       const purchase = element('div', '', 'mission-purchase');
-      purchase.append(element('span', fighter.name));
+      purchase.append(element('span', pairedName(fighter)));
       entry.append(purchase);
       if (ShinobiMissions.owned(fighter.id)) {
         purchase.append(element('small', 'Already unlocked'));

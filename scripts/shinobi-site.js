@@ -366,7 +366,7 @@
           });
           card.appendChild(rewards);
           var allOwned = store && mission.unlocks.every(function (f) { return store.characters[f.id] && store.characters[f.id].owned; });
-          if (mission.price != null && !allOwned) card.appendChild(el('p', 'shinobi-mission-price', 'Or skip the mission and buy ' + (mission.unlocks.length > 1 ? 'them' : 'this shinobi') + ' for ' + mission.price + ' points' + (mission.unlocks.length > 1 ? ' each.' : '.')));
+          if (mission.price != null && !allOwned) card.appendChild(el('p', 'shinobi-mission-price', 'Or skip the mission and buy ' + (mission.pair ? 'both' : mission.unlocks.length > 1 ? 'them' : 'this shinobi') + ' for ' + mission.price + ' points' + (!mission.pair && mission.unlocks.length > 1 ? ' each.' : '.')));
         } else if (mission.border) card.appendChild(el('p', 'shinobi-mission-price', 'Reward: an avatar border (equip it from STYLES on the character select).'));
         return card;
       }));
