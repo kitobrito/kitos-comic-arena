@@ -66,7 +66,7 @@ globalThis.ShinobiMissions = (() => {
       'Edo Tensei Fuu (S)', 'Edo Tensei Roshi (S)', 'Edo Tensei Kinkaku (S)', 'Edo Tensei Ginkaku (S)'],
     Sannin: ['Jiraiya', 'Orochimaru', 'Tsunade', 'Jiraiya (S)', 'Sennin Jiraiya (S)', 'Orochimaru (S)', 'Shiore Orochimaru',
       'Sennin Naruto (S)', 'Sennin Kabuto (S)', 'White Snake Kabuto (S)', 'Hanzo of the Salamander (S)',
-      'Edo Tensei Hanzo (S)', 'Fukasaku and Shima (S)', 'Shimura Danzo (S)', 'Mangekyou Sasuke (S)', 'Susanoo Sasuke (S)',
+      'Edo Tensei Hanzo (S)', 'Fukasaku (S)', 'Shima (S)', 'Shimura Danzo (S)', 'Mangekyou Sasuke (S)', 'Susanoo Sasuke (S)',
       'Uchiha Shisui (S)', 'Uzumaki Kushina', 'Mifune (S)', 'Shark Form Kisame (S)'],
     Jounin: ['Hatake Kakashi', 'Hatake Kakashi (S)', 'Shinobi Alliance Kakashi (S)', 'Maito Gai', 'Maito Gai (S)',
       'Sarutobi Asuma', 'Sarutobi Asuma (S)', 'Yuhi Kurenai', 'Yamato (S)', 'Nara Shikaku (S)', 'Hyuuga Hiashi (S)',
@@ -101,7 +101,8 @@ globalThis.ShinobiMissions = (() => {
 
   // The newest and the reworked characters: the only ones that still have to be unlocked (by mission or with
   // points). Add every reworked character that has a mission here.
-  const missionOnlyCharacters = new Set(['/chars/hatake-kakashi-(s)']);
+  // Fukasaku (S) and Shima (S) are a pair: only their mission unlocks them, so both always unlock together.
+  const missionOnlyCharacters = new Set(['/chars/hatake-kakashi-(s)', '/chars/fukasaku-(s)', '/chars/shima-(s)']);
   const newCharacters = new Set(['5th-gate-rock-lee', 'edo-tensei-torune-aburame-(s)', 'edo-tensei-susanoo-madara-(s)',
     'et-mokuton-madara-(s)', 'shinobi-war-might-guy-(s)', 'shinobi-alliance-ohnoki-(s)', 'shinobi-alliance-darui-(s)',
     'shinobi-alliance-a-(s)', 'hoshigaki-kisame-(s)', 'samehada-fusion-kisame-(s)', 'twin-dragons-might-guy', 'uchiha-obito-(s)', 'rehabilitated-obito-(s)',

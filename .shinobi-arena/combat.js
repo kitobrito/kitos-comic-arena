@@ -41,10 +41,31 @@ globalThis.ShinobiCombat = (() => {
     return unit;
   }
 
+  // Paired fighters (Fukasaku (S) and Shima (S)) always share a squad: a team with one needs the other too.
+  const pairOf = id => catalog.get(id)?.pair ?? null;
+  const pairsTogether = team => team.every(id => !pairOf(id) || team.includes(pairOf(id)));
+  const validTeam = team => Array.isArray(team) && team.length === 3 && new Set(team).size === 3 &&
+    team.every(id => ready.has(id)) && pairsTogether(team);
+  // A random battle-ready squad that keeps pairs together.
+  function randomTeam(random = Math.random, pool = [...ready.keys()]) {
+    const team = [];
+    const left = [...pool];
+    while (team.length < 3 && left.length) {
+      const id = left.splice(Math.floor(random() * left.length), 1)[0];
+      const partner = pairOf(id);
+      if (team.includes(id)) continue;
+      if (partner) {
+        if (team.length > 1 || !ready.has(partner)) continue;
+        team.push(id, partner);
+        if (left.includes(partner)) left.splice(left.indexOf(partner), 1);
+      } else team.push(id);
+    }
+    return team;
+  }
+
   function create(teams, random = Math.random) {
-    if (teams.length !== 2 || teams.some(team => team.length !== 3 ||
-      new Set(team).size !== 3 || team.some(id => !ready.has(id)))) {
-      throw new Error('Each team needs three different battle-ready fighters.');
+    if (teams.length !== 2 || teams.some(team => !validTeam(team))) {
+      throw new Error('Each team needs three different battle-ready fighters (paired fighters together).');
     }
     const game = {
       turn: 0, winner: null, random, log: [], ticks: [], recurring: [],
@@ -1166,5 +1187,6 @@ globalThis.ShinobiCombat = (() => {
     return [...found.values()];
   }
 
-  return { create, active, cast, end, turnEnd, options, skillName, skillFor, skillCosts, cooldownRemaining, ready, chakraTypes, effect, statuses };
+  return { create, active, cast, end, turnEnd, options, skillName, skillFor, skillCosts, cooldownRemaining, ready, chakraTypes, effect, statuses,
+    pairOf, pairsTogether, validTeam, randomTeam };
 })();

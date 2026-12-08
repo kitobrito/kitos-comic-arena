@@ -1082,7 +1082,7 @@
   document.querySelector('#start-match').addEventListener('click', async () => {
     await recoveringMatch;
     if (online || selection.hidden) return;
-    const opposing = [...engine.ready.keys()].filter(id => !team.includes(id)).slice(0, 3);
+    const opposing = engine.randomTeam(() => 0, [...engine.ready.keys()].filter(id => !team.includes(id)));
     game = engine.create([team, opposing]);
     game.trackedMissions = ShinobiMissions.trackedMissions();
     resetDraft();

@@ -57,7 +57,7 @@ const fighterContentFiles = [
     'madara-content.js', 'guy-content.js', 'twin-dragons-guy-content.js', 'darui-content.js', 'kage-content.js',
     'torune-content.js', 'gate-lee-content.js', 'obito-content.js', 'rehabilitated-obito-content.js',
     'goofy-tobi-content.js', 'chiriku-content.js', 'anbu-captains-content.js', 'ten-tailed-obito-content.js',
-    'monster-kakuzu-content.js', 'kakashi-shippuden-content.js',
+    'monster-kakuzu-content.js', 'kakashi-shippuden-content.js', 'fukasaku-shima-content.js',
 ];
 
 module.exports = function shinobiRouter(directory, requireSession, getUsers, bots = null, turnDurationMs = durationMs, getMatches = () => null, requirePageSession = requireSession, getCollection = () => null) {
@@ -262,7 +262,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
     }
 
     function checkTeam(team) {
-        return Array.isArray(team) && team.length === 3 && new Set(team).size === 3 && team.every(id => engine.ready.has(id));
+        return engine.validTeam(team);
     }
 
     async function createMatch(players, playerRanks, teams, mode, bot = false, id = randomUUID()) {
@@ -278,9 +278,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
     async function addQueueBot(username, entry) {
         if (!bots || entry.mode === 'private' || Date.now() - entry.queuedAt < bots.queueDelay) return;
         const id = randomUUID();
-        const available = [...engine.ready.keys()];
-        const team = Array.from({ length: 3 }, () =>
-            available.splice(Math.floor(Math.random() * available.length), 1)[0]);
+        const team = engine.randomTeam();
         Object.assign(entry, { match: await createMatch([username, `${bots.name(id)} (Bot)`],
             [entry.rank, ranks[0][0]], [entry.team, team], entry.mode, true, id), side: 0 });
     }
@@ -606,7 +604,8 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
             targetUsername.toLowerCase() === username.toLowerCase())) {
             return res.status(400).json({ error: 'Choose another player’s username for a private game.' });
         }
-        if (!checkTeam(team)) return res.status(400).json({ error: 'Choose three different fighters.' });
+        if (!checkTeam(team)) return res.status(400).json({ error: Array.isArray(team) && !engine.pairsTogether(team)
+            ? 'Fukasaku (S) and Shima (S) must be in the squad together.' : 'Choose three different fighters.' });
         if (!['ranked', 'quick', 'private'].includes(mode) ||
             (code !== undefined && (mode !== 'private' || typeof code !== 'string' || !/^[0-9A-F]{8}$/.test(code)))) {
             return res.status(400).json({ error: 'Invalid game mode or room code.' });
