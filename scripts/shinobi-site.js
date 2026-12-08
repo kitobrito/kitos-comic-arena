@@ -853,7 +853,13 @@
         var copy = el('div', 'shinobi-edit-copy');
         var name = input(character.current.name);
         var bio = area(character.current.bio, 3);
-        copy.append(field('Name', name), field('Bio', bio));
+        // Role: shown on the character select and the Characters & Skills page.
+        var role = el('select', 'shinobi-select');
+        (character.roles || []).forEach(function (option) {
+          role.appendChild(new Option(option + (option === original.role ? ' (original)' : ''), option));
+        });
+        role.value = character.current.role || original.role || '';
+        copy.append(field('Name', name), field('Role', role, original.role && saved.role ? 'Original role: ' + original.role + '.' : ''), field('Bio', bio));
         var view = link('/shinobi-charactersandskills?characterId=' + encodeURIComponent(character.slug), 'View on Characters & Skills');
         view.className = 'shinobi-edit-view';
         copy.appendChild(view);
@@ -1009,7 +1015,7 @@
         function collect() {
           var skills = {};
           readers.forEach(function (read, index) { skills[index] = read(); });
-          return { name: name.value, bio: bio.value, face: draft.face || undefined, skills: skills };
+          return { name: name.value, bio: bio.value, role: role.value || undefined, face: draft.face || undefined, skills: skills };
         }
 
         var bar = el('div', 'shinobi-edit-bar');

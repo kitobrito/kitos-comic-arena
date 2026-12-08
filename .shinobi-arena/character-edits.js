@@ -3,13 +3,16 @@
 // Character edits made on the website editor (/shinobi-editor). They live in the database and are laid on top of
 // the characters written in code, both on the server (real battles, website pages) and in the game client.
 //
-// One edit per character: { id, name?, bio?, face?, skills: { <skill index>: { name?, description?, classes?,
+// One edit per character: { id, name?, bio?, face?, role?, skills: { <skill index>: { name?, description?, classes?,
 // cooldown?, cost?, picture?, numbers?: [{ kind, from, to }] } } }. Only fields that differ from the code are kept,
 // so later code changes to anything the editor never touched still come through.
 //
 // Each edit also remembers what the code said for every field it changes (edit.from). If the code's text for that
 // field changes later, the code's newer version wins and that one edited field is skipped; fields the code hasn't
-// changed since stay as edited. (Names, bios, skill names, descriptions, classes, cooldowns and costs.)
+// changed since stay as edited. (Names, bios, roles, skill names, descriptions, classes, cooldowns and costs.)
+//
+// Roles: the role an edit picks replaces the role set in roles.js, until roles.js gives that character a new role
+// (then the code's newer role wins, the same as the text fields). roles.js asks roleFor() when it names a role.
 //
 // Numbers: what a skill does in battle is code, so a number edit swaps the amount at the moment it happens.
 // "damage 20 → 25" means: when this skill makes its user deal 20 damage, they deal 25 instead (before the
@@ -80,6 +83,8 @@ globalThis.ShinobiCharacterEdits = (() => {
     if (!base) return edit;
     const from = { skills: {} };
     for (const field of ['name', 'bio']) if (edit[field] !== undefined) from[field] = codeValue(base, null, field);
+    const codeRole = globalThis.ShinobiRoles?.codeRole;
+    if (edit.role !== undefined && codeRole) from.role = codeRole(edit.id);
     for (const [key, change] of Object.entries(edit.skills ?? {})) {
       const skill = base.skills[Number(key)];
       if (!skill || !change) continue;
@@ -130,6 +135,14 @@ globalThis.ShinobiCharacterEdits = (() => {
         numbers.set(`${fighter.id}|${key}|${entry.kind}|${entry.from}`, entry.to);
       }
     }
+  }
+
+  // The role an edit gives this character, or null to keep `code` (the role roles.js gives them).
+  function roleFor(id, code) {
+    const edit = current.find(entry => entry.id === id);
+    if (typeof edit?.role !== 'string') return null;
+    if (edit.from?.role !== undefined && edit.from.role !== code) return null; // roles.js changed it since: code wins
+    return edit.role;
   }
 
   // Lay a full list of edits on the roster (replacing whatever was laid on before).
@@ -185,5 +198,5 @@ globalThis.ShinobiCharacterEdits = (() => {
       (Number(value) === from ? phrase.replace(value, String(to)) : phrase));
   }
 
-  return { apply, number, detect, rewrite, original, stamp, kinds, chakraIcons, edits: () => current };
+  return { apply, number, detect, rewrite, original, stamp, roleFor, kinds, chakraIcons, edits: () => current };
 })();

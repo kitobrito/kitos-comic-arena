@@ -19,7 +19,7 @@ test('Shinobi roles describe what a character actually does', () => {
         'Hyuuga Neji': 'Damage', Jiroubou: 'Damage', 'Drunken Lee': 'Damage', Tsunade: 'Healer',
         'Akimichi Chouza (S)': 'Protector', 'Rock Lee': 'Scaler', Haku: 'Damage',
         'Edo Tensei Torune Aburame (S)': 'Afflicter', 'Edo Tensei Susanoo Madara (S)': 'Bruiser',
-        'Aburame Shino': 'Protector', 'Nara Shikamaru': 'Controller', 'Umino Iruka': 'Protector', 'Touji Mizuki': 'Assassin',
+        'Aburame Shino': 'Drainer', 'Nara Shikamaru': 'Controller', 'Umino Iruka': 'Protector', 'Touji Mizuki': 'Assassin',
         'Goofy Tobi (S)': 'Disruptor', 'Chiriku (S)': 'Protector', 'Naraka Path Pein (S)': 'Healer',
         'Edo Tensei Mangetsu (S)': 'Tank', 'Edo Tensei Chukichi (S)': 'Hybrid', 'Human Path Pein (S)': 'Disruptor',
         'Akadou Yoroi': 'Drainer', 'Shinobi Alliance Bee (S)': 'Drainer', 'Edo Tensei Nagato (S)': 'Drainer',

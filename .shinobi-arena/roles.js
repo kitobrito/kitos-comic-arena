@@ -104,7 +104,7 @@
     '/chars/haruno-sakura': 'Healer',
     '/chars/uchiha-sasuke': 'Spiker',
     '/chars/inuzuka-kiba': 'Damage',
-    '/chars/aburame-shino': 'Protector',
+    '/chars/aburame-shino': 'Drainer',
     '/chars/hyuuga-hinata': 'Damage',
     '/chars/nara-shikamaru': 'Controller',
     '/chars/akimichi-chouji': 'Scaler',
@@ -354,10 +354,20 @@
     counts,
     names: ['Assassin', 'Spiker', 'AoE', 'Afflicter', 'Piercer', 'Scaler', 'Damage', 'Drainer', 'Remover', 'Controller',
       'Counter', 'Disruptor', 'Healer', 'Protector', 'Support', 'Bruiser', 'Tank', 'Hybrid'],
-    role(fighter) {
-      if (!fighter?.skills) return 'Hybrid';
+    // The role in code (the hand-set list, else read from the skills), ignoring the website editor.
+    codeRole(fighterOrId) {
+      const fighter = typeof fighterOrId === 'string'
+        ? globalThis.shinobiRoster?.roster?.find(entry => entry.id === fighterOrId) : fighterOrId;
+      if (!fighter?.skills) return reviewed[fighterOrId] ?? 'Hybrid';
       if (!cache.has(fighter)) cache.set(fighter, reviewed[fighter.id] ?? roleOf(fighter));
       return cache.get(fighter);
+    },
+    // The role shown everywhere: one picked in the website character editor, else the role in code.
+    role(fighter) {
+      if (!fighter?.skills) return 'Hybrid';
+      const code = this.codeRole(fighter);
+      const edited = globalThis.ShinobiCharacterEdits?.roleFor?.(fighter.id, code);
+      return edited && this.names.includes(edited) ? edited : code;
     },
   };
 })();
