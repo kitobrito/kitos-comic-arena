@@ -19,7 +19,7 @@
   }
   roster.push({
     id,
-    name: 'ET Mokuton Madara (S)',
+    name: 'Edo Tensei Wood Style Madara (S)',
     bio: 'Reanimated by Kabuto, Madara harnesses Hashirama’s stolen power, twisting nature itself to shield allies, crush enemies, and sustain himself through overwhelming battles.',
     images: [picture('mokuton-portrait.jpg', 'pageborda')],
     unlock: 'Mission: ' + mission,
@@ -32,8 +32,8 @@
         1, 'Physical, Instant, Ranged.', 'wood-entanglement.jpg', 'bloodline'),
       skill('Madara Wood Clones', 'For 4 turns, Madara’s team gains 15% unpierceable damage reduction and ignores chakra drain and removal.',
         4, 'Chakra, Instant.', 'wood-clones.jpg', 'bloodline', 'genjutsu'),
-      skill('Sleeping Forest Pollen', 'Deals 10 affliction damage to one enemy each turn for 3 turns. Whenever they use a new physical, chakra, or mental skill, that class is stunned on their next turn. Cannot target an enemy already affected.',
-        0, 'Physical, Instant, Ranged, Affliction.', 'forest-pollen.jpg', 'genjutsu'),
+      skill('Sleeping Forest Pollen', 'Deals 5 affliction damage to all enemies each turn for 3 turns. Whenever one of them uses a new physical, chakra, mental or affliction skill, that class is stunned on their next turn. Enemies already affected are not affected again.',
+        0, 'Physical, Instant, Ranged, Affliction.', 'forest-pollen.jpg', 'genjutsu', 'random'),
       skill('Madara’s Wood Dragon', 'Deals 35 damage to one enemy, steals 1 non-bloodline chakra, and grants Madara 15 permanent destructible defense. During Deep Forest Emergence, costs 1 Bloodline and 1 random chakra.',
         0, 'Physical, Instant, Ranged.', 'wood-dragon.jpg', 'bloodline', 'bloodline'),
       skill('Passive: Senju Implantation', 'Each time Madara uses a skill, he heals 5 health, or 10 health if he is below 50 health.',
@@ -46,7 +46,7 @@
     category: 'Tales Missions',
     requirements: ['Rank: At least Jinchuuriki'],
     objectives: ['Win 1 battle with Uchiha Madara or Senju Hashirama.'],
-    rewards: ['ET Mokuton Madara (S)'],
+    rewards: ['Edo Tensei Wood Style Madara (S)'],
     unlocks: [id],
   });
 

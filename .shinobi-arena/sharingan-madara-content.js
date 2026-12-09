@@ -42,7 +42,7 @@
         1, 'battlefield-assassinate.jpg', 'Physical, Melee, Instant.', 'random', 'random'),
     ],
   };
-  // The first of the Edo Tensei Madaras: listed right before ET Mokuton Madara (S).
+  // The first of the Edo Tensei Madaras: listed right before Edo Tensei Wood Style Madara (S).
   const before = roster.findIndex(fighter => fighter.id === '/chars/et-mokuton-madara-(s)');
   roster.splice(before >= 0 ? before : roster.length, 0, madara);
 

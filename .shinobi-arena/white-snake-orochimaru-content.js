@@ -25,11 +25,11 @@
     name: 'White Snake Orochimaru (S)',
     bio: 'Orochimaru’s true form: a giant white serpent made of countless smaller snakes. He poisons his enemies with Neurotoxin and can take over the body of anyone he drains to death.',
     unlock: 'Mission: ' + missionName,
-    images: [picture('portrait.png', 'pageborda'), picture('reanimation-portrait.png', 'reanimation')],
+    images: [picture('face.jpg', 'pageborda'), picture('reanimation-portrait.png', 'reanimation')],
     skills: [
       skill('White Snake Bite',
         'Deals 25 damage to one enemy and heals Orochimaru for 25 health. The target gains 2 Neurotoxin stacks.',
-        0, 'white-snake-bite.png', 'Physical, Melee, Instant.', 'taijutsu', 'random'),
+        0, 'white-snake-bite-2.jpg', 'Physical, Melee, Instant.', 'taijutsu', 'random'),
       skill('White Serpent Assault',
         'Deals 5 damage to all enemies for 2 turns. This skill deals an additional 5 affliction damage each turn for every Neurotoxin stack each enemy has.',
         2, 'white-serpent-assault.png', 'Physical, Action, Ranged.', 'genjutsu'),

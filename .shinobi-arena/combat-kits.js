@@ -1364,12 +1364,13 @@ globalThis.buildShinobiKits = ({
     hit(g, u, t, marked(g, t, u, 'stingPierce') ? 40 : 25, 'piercing');
   }, { catalogIndex: 4, overrideCooldown: true });
   const mainClasses = ['physical', 'chakra', 'mental', 'affliction'];
-  const sleepingForestPollen = enemy((g, u, t) => {
+  // Sleeping Forest Pollen: hits every enemy not already affected.
+  const pollenOne = (g, u, t) => {
     mark(g, t, u, 'sleepingForestPollen', 3);
-    afflictionOverTime(g, u, t, 3, 10);
+    afflictionOverTime(g, u, t, 3, 5);
     trap(g, u, t, 3, (game, _source, target, classes) => {
-      const type = mainClasses.slice(0, 3).find(candidate => classes.startsWith(candidate))
-        ?? mainClasses.slice(0, 3).find(candidate => classes.includes(candidate));
+      const type = mainClasses.find(candidate => classes.startsWith(candidate))
+        ?? mainClasses.find(candidate => classes.includes(candidate));
       if (type && !effect(game, target, 'stunImmune') && !effect(game, target, 'immunity')) {
         const previous = effect(game, target, 'stun') ?? [];
         stun(game, target, type, 1);
@@ -1377,10 +1378,13 @@ globalThis.buildShinobiKits = ({
       }
       return false;
     }, { outgoing: true });
+  };
+  const sleepingForestPollen = enemies((g, u, targets) => {
+    targets.filter(t => !marked(g, t, u, 'sleepingForestPollen')).forEach(t => pollenOne(g, u, t));
   }, {
     catalogIndex: 4,
     overrideCooldown: true,
-    validTarget: (g, u, t) => !marked(g, t, u, 'sleepingForestPollen'),
+    allow: (g, u) => living(g, 1 - u.side).some(t => !marked(g, t, u, 'sleepingForestPollen')),
   });
   const madaraWoodDragon = enemy((g, u, t) => {
     if (available(g, u, t)) disrupt(g, t, ['taijutsu', 'ninjutsu', 'genjutsu'], u, true);

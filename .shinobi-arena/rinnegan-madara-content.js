@@ -51,7 +51,7 @@
     name: missionName,
     category: 'Shippuuden Missions',
     requirements: ['Rank: At least Jinchuuriki'],
-    objectives: ['Win 6 battles in a row with ET Mokuton Madara (S) or Edo Tensei Susanoo Madara (S).'],
+    objectives: ['Win 6 battles in a row with Edo Tensei Wood Style Madara (S) or Edo Tensei Susanoo Madara (S).'],
     rewards: ['Edo Tensei Rinnegan Madara (S)'],
     unlocks: [id],
     image: picture('mission.jpg', 'mission'),
