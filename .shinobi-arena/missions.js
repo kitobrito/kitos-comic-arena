@@ -51,8 +51,8 @@ globalThis.ShinobiMissions = (() => {
   const rankByReward = {
     Kage: ['Senju Hashirama', 'Shodai Hokage', 'Nidaime Hokage', 'Sandaime Hokage', 'Yondaime Hokage', 'Namikaze Minato',
       'Uchiha Madara', 'ET Mokuton Madara (S)', 'Edo Tensei Susanoo Madara (S)', 'Raikage (S)', 'Mizukage (S)',
-      'Tsuchikage (S)', 'Kazekage Gaara (S)', 'Tsunade (S)', 'Shinobi Alliance Tsunade (S)', 'Shinobi Alliance Gaara (S)',
-      'Shinobi Alliance Mei (S)', 'ET Nidaime Mizukage (S)', 'ET Sandaime Raikage (S)', 'Edo Tensei Muu (S)',
+      'Tsuchikage (S)', 'Kazekage Gaara (S)', 'Tsunade (S)', 'Shinobi War Tsunade (S)', 'Shinobi War Gaara (S)',
+      'Shinobi War Mei (S)', 'ET Nidaime Mizukage (S)', 'ET Sandaime Raikage (S)', 'Edo Tensei Muu (S)',
       'Edo Tensei Rasa (S)', 'Karatachi Yagura', 'Edo Tensei Yagura (S)', 'Shinobi War Tobi (S)'],
     Akatsuki: ['Uchiha Itachi', 'Uchiha Itachi (S)', 'Susanoo Itachi (S)', 'Edo Tensei Itachi (S)', 'ET Susanoo Itachi (S)',
       'Hoshigaki Kisame', 'Hoshigaki Kisame (S)', 'Deidara (S)', 'True Art Deidara (S)', 'Edo Tensei Deidara (S)',
@@ -62,13 +62,13 @@ globalThis.ShinobiMissions = (() => {
       'Human Path Pein (S)', 'Naraka Path Pein (S)', 'Preta Path Pein (S)', 'Serious Tobi (S)', 'Zetsu (S)', 'Masked Man',
       'Yahiko (S)'],
     Jinchuuriki: ['Kyuubi Naruto', 'Four Tail Kyuubi Naruto (S)', 'Shukaku Gaara', 'Hachibi Bee (S)', 'Killer Bee (S)',
-      'Shinobi Alliance Bee (S)', 'Shinobi Alliance Naruto (S)', 'Nii Yugito (S)', 'Edo Tensei Yugito (S)', 'Utakata (S)',
+      'Shinobi War Bee (S)', 'Shinobi War Naruto (S)', 'Nii Yugito (S)', 'Edo Tensei Yugito (S)', 'Utakata (S)',
       'Edo Tensei Fuu (S)', 'Edo Tensei Roshi (S)', 'Edo Tensei Kinkaku (S)', 'Edo Tensei Ginkaku (S)'],
     Sannin: ['Jiraiya', 'Orochimaru', 'Tsunade', 'Jiraiya (S)', 'Sennin Jiraiya (S)', 'Orochimaru (S)', 'Shiore Orochimaru',
       'Sennin Naruto (S)', 'Sennin Kabuto (S)', 'White Snake Kabuto (S)', 'Hanzo of the Salamander (S)',
       'Edo Tensei Hanzo (S)', 'Fukasaku (S)', 'Shima (S)', 'Shimura Danzo (S)', 'Mangekyou Sasuke (S)', 'Susanoo Sasuke (S)',
       'Uchiha Shisui (S)', 'Uzumaki Kushina', 'Mifune (S)', 'Shark Form Kisame (S)'],
-    Jounin: ['Hatake Kakashi', 'Hatake Kakashi (S)', 'Shinobi Alliance Kakashi (S)', 'Maito Gai', 'Maito Gai (S)',
+    Jounin: ['Hatake Kakashi', 'Hatake Kakashi (S)', 'Shinobi War Kakashi (S)', 'Maito Gai', 'Maito Gai (S)',
       'Sarutobi Asuma', 'Sarutobi Asuma (S)', 'Yuhi Kurenai', 'Yamato (S)', 'Nara Shikaku (S)', 'Hyuuga Hiashi (S)',
       'Yamanaka Inoichi (S)', 'Akimichi Chouza (S)', 'Morino Ibiki (S)', 'Chiyo (S)', 'Edo Tensei Chiyo (S)',
       'Uchiha Sasuke (S)', 'Gaara Rehabilitated', 'Temari (S)', 'Kankuro (S)', 'Itachi Body Double (S)',
@@ -108,7 +108,7 @@ globalThis.ShinobiMissions = (() => {
     'uchiha-itachi', 'goofy-tobi-(s)', 'chiriku-(s)', 'ten-tailed-obito-(s)',
     'bird-mask-anbu-captain', 'boar-masked-anbu-captain', 'zo', 'monster-form-kakuzu-(s)',
     // Fukasaku (S) and Shima (S) unlock together, from their mission or one purchase.
-    'fukasaku-(s)', 'shima-(s)', 'white-snake-orochimaru-(s)', 'eight-headed-serpent-(s)'].map(slug => '/chars/' + slug).concat([...missionOnlyCharacters]));
+    'fukasaku-(s)', 'shima-(s)', 'white-snake-orochimaru-(s)', 'eight-headed-serpent-(s)', 'edo-tensei-rinnegan-madara-(s)'].map(slug => '/chars/' + slug).concat([...missionOnlyCharacters]));
   // The lowest mission rank that unlocks each character (characters with no mission are always owned).
   const unlockRank = new Map();
   for (const mission of globalThis.shinobiMissions) {

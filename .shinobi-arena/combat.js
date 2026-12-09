@@ -412,6 +412,8 @@ globalThis.ShinobiCombat = (() => {
         if (effect(game, target, 'halfGuard')) value *= .5;
         if (effect(game, target, 'kakashiMangekyou')) value *= .9;
         if (effect(game, target, 'whirlwindGuard')) value *= .65;
+        // Edo Tensei Rinnegan: 35% damage reduction that piercing damage doesn't get past.
+        if (effect(game, target, 'rinneganGuard')) value *= .65;
         if (effect(game, target, 'killerImpulse')) value *= .25;
         if ((target.susanoo?.points && target.susanooMangekyo) || target.katsuyuHealth > 0) value *= .75;
         if (target.hachibi === 1) value -= 5;
@@ -480,6 +482,11 @@ globalThis.ShinobiCombat = (() => {
       if (target.powerOfYouth) target.youthBonus = (target.youthBonus ?? 0) + 5;
     }
     game.log.push(`${nameOf(target)} took ${damage} damage.`);
+    // Madara Human Path: the damage this enemy deals with a new harmful skill heals Madara.
+    const siphon = effect(game, source, 'humanPathSiphon');
+    if (damage && siphon?.hp && source.side !== target.side && game.context?.source === source && !game.context.delayed) {
+      heal(game, siphon, damage);
+    }
     // Health lost to a skill the enemy has just used (not to an effect still running from an earlier turn).
     if (damage && source.side !== target.side && game.context?.source === source && !game.context.delayed) {
       extra[target.fighter.id]?.onHealthLost?.(game, target, source);
@@ -837,7 +844,7 @@ globalThis.ShinobiCombat = (() => {
     game.missionActions.push({ side: unit.side, id: unit.fighter.id, name,
       sharingan: starterKit(unit)?.sharinganTarget?.(game, unit, target) ?? false });
     const classes = skill.classes.toLowerCase();
-    game.context = { source: unit, classes, name, index, move, randomPayment };
+    game.context = { source: unit, classes, name, index, move, randomPayment, costs: skillCosts(game, unit, index) };
     if (effect(game, unit, 'granite') || effect(game, unit, 'daruiSoulNullification')) game.context.noEffects = true;
     const harmful = move.target === 'either team' ? target === 'all enemies'
       : move.target === 'any' ? target.side !== unit.side : isHarmful(move);

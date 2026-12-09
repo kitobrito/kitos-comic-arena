@@ -14,7 +14,7 @@
   }
   roster.push({
     id,
-    name: 'Shinobi Alliance Darui (S)',
+    name: 'Shinobi War Darui (S)',
     bio: 'Darui uses the Cloud’s sacred treasures to expose and sever an opponent’s soul, then punishes openings with Black Lightning.',
     unlock: 'Mission: ' + mission,
     images: [picture('portrait.png', 'pageborda')],
@@ -39,7 +39,7 @@
     category: 'Tales Missions',
     requirements: ['Rank: At least Sannin'],
     objectives: ['Win 10 battles with Young Kakashi or Darui (S).'],
-    rewards: ['Shinobi Alliance Darui (S)'],
+    rewards: ['Shinobi War Darui (S)'],
     unlocks: [id],
     image: picture('mission.webp', 'mission'),
   });
