@@ -348,6 +348,7 @@
     '/chars/boar-masked-anbu-captain': 'Controller',
     '/chars/zo': 'Afflicter',
     '/chars/white-snake-orochimaru-(s)': 'Afflicter',
+    '/chars/eight-headed-serpent-(s)': 'Support',
   };
 
   const cache = new WeakMap();

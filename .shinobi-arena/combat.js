@@ -222,6 +222,14 @@ globalThis.ShinobiCombat = (() => {
       game.log.push(`${nameOf(unit)}'s partner took over.`);
       return;
     }
+    // Eight-Headed Serpent Unleashed: the ally the Serpent hid in turns into it instead of dying.
+    if (unit.revivesAs) {
+      const { id, hp, state, message } = unit.revivesAs;
+      const fallen = nameOf(unit);
+      transform(game, unit, id, hp, state);
+      game.log.push(message ?? `${fallen} became ${nameOf(unit)}.`);
+      return;
+    }
     unit.hp = 0;
     if (unit.anbuTechnique) {
       const { target, name } = unit.anbuTechnique;
@@ -263,6 +271,16 @@ globalThis.ShinobiCombat = (() => {
       game.log.push(`${nameOf(linked)} fell to Life Link.`);
       defeat(game, linked);
     }
+  }
+
+  // Turns `unit` into a fresh copy of another fighter in the same slot (skills, portrait and all), with `hp` health.
+  // Effects the old fighter had started stop; it can act again next turn.
+  function transform(game, unit, id, hp, state = {}) {
+    const replacement = createFighter(id, unit.side, unit.slot);
+    for (const key of Object.keys(unit)) delete unit[key];
+    Object.assign(unit, replacement, { hp, acted: game.turn }, state);
+    game.ticks = game.ticks.filter(entry => entry.source !== unit);
+    game.recurring = game.recurring.filter(entry => entry.source !== unit);
   }
 
   function restoreEdoKoto(game, unit) {
@@ -587,6 +605,7 @@ globalThis.ShinobiCombat = (() => {
   const starterKit = unit => starters[unit.kind];
 
   const extra = globalThis.buildShinobiKits({
+    transform,
     apply, chakraTypes, chakraIcons, damageFlags, defeat, disrupt, effect, effectAction, gainChakra, guard, harm,
     heal, later, living, mark, marked, rift, accelerateRift, stun, tick,
     copyMoves: (g, u) => u.fighter.skills.slice(0, 4).flatMap((_skill, index) => {
@@ -774,7 +793,9 @@ globalThis.ShinobiCombat = (() => {
     const repeatMark = starter?.singleUseMarks?.[index];
     const validTarget = target => (!repeatMark || !marked(game, target, unit, repeatMark)) &&
       move.validTarget?.(game, unit, target) !== false;
-    const candidates = side => move.allowDefeated ? game.teams[side] : living(game, side);
+    // A defeated fighter marked noRevive (the Eight-Headed Serpent after it sacrifices itself) can't be revived.
+    const candidates = side => move.allowDefeated
+      ? game.teams[side].filter(target => target.hp || !target.noRevive) : living(game, side);
     return resolution.selectSkillTargets({
       type: type === 'any' ? 'single-character' : type === 'ally' ? 'self-or-single-ally' : 'single-enemy',
       actorSlot: unit.slot,
