@@ -7,7 +7,9 @@
     return { asset: art.push(`art/${folder}/${file}`) - 1, kind, alt: '', title: '' };
   }
   function add(folder, title, bio, mission, objective, missionFile, entries, portrait = 'portrait.png') {
-    const id = '/chars/' + title.toLowerCase().replaceAll(' ', '-');
+    // Their ids keep the names they launched with ("Shinobi Alliance ..."), so owned characters and saved squads
+    // still match after the rename to "Shinobi War ...".
+    const id = '/chars/' + title.replace(/^Shinobi War /, 'Shinobi Alliance ').toLowerCase().replaceAll(' ', '-');
     roster.push({
       id, name: title, bio, unlock: 'Mission: ' + mission,
       images: [picture(folder, portrait, 'pageborda')],
@@ -26,7 +28,7 @@
   }
   const chakraMelee = 'Chakra, Melee, Instant.';
   const physicalMelee = 'Physical, Melee, Instant.';
-  add('alliance-a', 'Shinobi Alliance A (S)',
+  add('alliance-a', 'Shinobi War A (S)',
     'The Fourth Raikage uses his lightning cloak to gain speed and builds momentum for a decisive uppercut.',
     'The Speed of Lightning', 'Win 10 battles with Uzumaki Naruto or Raikage (S).', 'mission.jpg', [
       ['Version 2 Lightning Cloak', 'Unlocks A’s other skills and becomes Lightning Straight. Consecutive harmful skills add 15% dodge chance, up to 90%, and refresh the chance to dodge one enemy skill for 1 turn.', 0, 'cloak.png', 'Chakra, Instant.'],
@@ -35,7 +37,7 @@
       ['Rising Thundercut', 'Destroys one enemy’s destructible defense and deals 10 damage plus any accumulated bonus. Resets the bonus and the cloak’s dodge stacks. Requires Version 2 Lightning Cloak.', 0, 'thundercut.png', chakraMelee, 'random'],
       ['Lightning Straight', 'Deals 25 damage to one enemy and adds 10 damage to the next Rising Thundercut.', 2, 'lightning-straight.png', chakraMelee, 'random'],
     ]);
-  add('alliance-ohnoki', 'Shinobi Alliance Ohnoki (S)',
+  add('alliance-ohnoki', 'Shinobi War Ohnoki (S)',
     'The Third Tsuchikage shields his allies with a stone golem and tears through enemy defenses with Dust Release.',
     'The Will of Stone', 'Win 10 battles with Temari or Akatsuchi (S).', 'mission.webp', [
       ['Stone Golem Smash', 'Deals 25 damage to one enemy and disables the skill they used last turn for 1 turn. If the golem is destroyed, rebuilds it with 25 destructible defense instead.', 1, 'golem-smash.png', physicalMelee, 'bloodline'],

@@ -22,7 +22,7 @@ test('Shinobi roles describe what a character actually does', () => {
         'Aburame Shino': 'Drainer', 'Nara Shikamaru': 'Controller', 'Umino Iruka': 'Protector', 'Touji Mizuki': 'Assassin',
         'Goofy Tobi (S)': 'Disruptor', 'Chiriku (S)': 'Protector', 'Naraka Path Pein (S)': 'Healer',
         'Edo Tensei Mangetsu (S)': 'Tank', 'Edo Tensei Chukichi (S)': 'Hybrid', 'Human Path Pein (S)': 'Disruptor',
-        'Akadou Yoroi': 'Drainer', 'Shinobi Alliance Bee (S)': 'Drainer', 'Edo Tensei Nagato (S)': 'Drainer',
+        'Akadou Yoroi': 'Drainer', 'Shinobi War Bee (S)': 'Drainer', 'Edo Tensei Nagato (S)': 'Drainer',
         'Uchiha Obito (S)': 'Damage', 'Rehabilitated Obito (S)': 'Disruptor', 'Namikaze Minato': 'Damage', 'Hyuuga Hinata (S)': 'Piercer',
     };
     for (const [name, role] of Object.entries(expected)) assert.equal(roleOf(name), role, name);
