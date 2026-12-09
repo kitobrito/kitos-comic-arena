@@ -88,11 +88,13 @@ test('Madara Human Path nullifies the enemy’s non-damage effects and heals Mad
     assert.equal(Object.values(naruto.effects).filter(entry => entry.origin?.harmful).length, 0, 'no effects landed');
 });
 
-test('Edo Tensei Rinnegan steals a bloodline, genjutsu or ninjutsu chakra and gives 35% reduction that piercing can’t pass', () => {
+test('Edo Tensei Rinnegan removes (doesn’t steal) a bloodline, genjutsu or ninjutsu chakra and gives 35% reduction that piercing can’t pass', () => {
     const { game, madara, kiba } = battle();
     game.chakra[1] = { taijutsu: 3, bloodline: 0, ninjutsu: 1, genjutsu: 0 };
+    const ours = chakraTotal(game, 0);
     assert.ok(engine.cast(game, madara, 3, kiba));
-    assert.equal(game.chakra[1].ninjutsu, 0, 'stole the ninjutsu chakra, not taijutsu');
+    assert.equal(game.chakra[1].ninjutsu, 0, 'removed the ninjutsu chakra, not taijutsu');
+    assert.equal(chakraTotal(game, 0), ours - 1, 'Madara only paid for the skill; he gained nothing');
     assert.equal(game.chakra[1].taijutsu, 3);
     assert.ok(engine.effect(game, madara, 'rinneganGuard'));
 });
