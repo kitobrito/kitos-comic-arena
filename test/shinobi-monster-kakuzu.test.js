@@ -45,7 +45,7 @@ test('The game serves every fighter content script it loads and the current Moku
     const madara = roster.characters.find(fighter => fighter.id === '/chars/et-mokuton-madara-(s)');
     const portrait = await fetch(origin + madara.portrait);
     assert.equal(portrait.status, 200);
-    assert.deepEqual(Buffer.from(await portrait.arrayBuffer()), fs.readFileSync(path.join(directory, 'art/madara/fighter-portrait.jpg')));
+    assert.deepEqual(Buffer.from(await portrait.arrayBuffer()), fs.readFileSync(path.join(directory, 'art/madara/mokuton-portrait.jpg')));
 });
 
 test('Monster Form follows Kakuzu and has a Jounin mission and the specified chakra costs', () => {
