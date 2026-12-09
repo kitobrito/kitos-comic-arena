@@ -47,8 +47,10 @@ globalThis.ShinobiMatchProtocol = (() => {
         else reservedSpecific[type] = (reservedSpecific[type] ?? 0) + 1;
       }
       const choosePayment = requiredRandom > 0 && Boolean(engine.skillFor(game, unit, action.skill).usesRandomPayment);
+      // A saved match stores a missing color as null (the database can't keep undefined), so treat both the same;
+      // otherwise a match reloaded after a server restart could not be replayed.
       const { chakraColor } = action;
-      if (chakraColor !== undefined) {
+      if (chakraColor !== undefined && chakraColor !== null) {
         if (!choosePayment || !engine.chakraTypes.includes(chakraColor)) return null;
         reservedSpecific[chakraColor] = (reservedSpecific[chakraColor] ?? 0) + 1;
         requiredRandom--;

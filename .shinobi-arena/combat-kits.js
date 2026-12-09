@@ -126,7 +126,7 @@ globalThis.buildShinobiStarterKits = ({
 };
 
 globalThis.buildShinobiKits = ({
-  apply, bodyMoves, chakraTypes, chakraIcons, copyMoves, damageFlags, defeat, disrupt, effect, effectAction, gainChakra, guard, harm,
+  transform, apply, bodyMoves, chakraTypes, chakraIcons, copyMoves, damageFlags, defeat, disrupt, effect, effectAction, gainChakra, guard, harm,
   heal, later, living, mark, marked, rift, accelerateRift, stun, tick,
 }) => {
   const move = (target, action, rules = {}) => ({ target, action, ...rules });
@@ -373,6 +373,39 @@ globalThis.buildShinobiKits = ({
         shouldContinue: () => !ritual.over, action: () => { if (step === 6) end(); else going(); } });
     }
   };
+  // Eight-Headed Serpent (S).
+  const serpentId = '/chars/eight-headed-serpent-(s)';
+  const orochimaruSId = '/chars/orochimaru-(s)';
+  const serpentBack = (_g, u) => Boolean(u.serpentReturned);
+  const orochimaruSAlive = (g, u) => living(g, u.side).some(ally => ally.fighter.id === orochimaruSId);
+  const stealRandomChakra = (g, u, t) => disrupt(g, t, chakraTypes, u, true);
+  // Runs at the end of the Serpent's `turns`-th turn of a skill (before the enemy's next turn), not at the start of
+  // its following turn.
+  const atEndOfTurn = (g, u, turns, action) => {
+    const entry = { turn: g.turn + turns * 2 - 1, source: u, action, shouldContinue: () => true, context: g.context };
+    g.ticks.push(entry);
+    return entry;
+  };
+  const giantSerpentRegeneration = self((g, u) => {
+    const regenerate = () => {
+      if (!u.hp) return;
+      const before = u.hp;
+      const blocked = effect(g, u, 'healBlock') || effect(g, u, 'friendlyGuard') || u.mangekyo;
+      heal(g, u, 15);
+      // Healing past 100 health becomes permanent destructible defense.
+      const over = before + 15 - (u.hpCap ?? 100);
+      if (!blocked && over > 0) u.shields += Math.min(15, over);
+    };
+    repeat(g, u, 3, regenerate, () => u.hp > 0);
+    const chakra = atEndOfTurn(g, u, 3, () => gainChakra(g, u.side));
+    chakra.shouldContinue = () => u.hp > 0;
+  }, { catalogIndex: 4 });
+  const resurrectedKusanagi = enemy((g, u, t) => {
+    const targetable = available(g, u, t);
+    if (targetable) destroyDestructibleDefense(g, t);
+    if (targetable) disrupt(g, t, chakraTypes, u);
+    hit(g, u, t, 40);
+  }, { catalogIndex: 5, allow: serpentBack });
   const valentine = enemy((g, u, t) => hit(g, u, t, marked(g, t, u, 'heart') ? 30 : 25),
     { catalogIndex: 4, overrideCooldown: true });
   // Rock Lee: each active High Speed Taijutsu adds 10 damage to Front Lotus and Drop Kick.
@@ -6351,6 +6384,55 @@ globalThis.buildShinobiKits = ({
       // Dragon's Tail
       block,
     ], { afterCast: twinDragonsNunchaku }),
+    'eight-headed-serpent-(s)': [
+      // Eight-Headed Serpent Unleashed (after the Serpent is back: Giant Serpent Regeneration)
+      move('ally', (g, u, t) => {
+        // Invisible and unremovable: it is a note on the ally, not a status.
+        t.revivesAs = { id: serpentId, hp: u.hp, state: { serpentReturned: true, noRevive: true } };
+        u.noRevive = true;
+        g.log.push(`${u.fighter.name} vanished.`);
+        defeat(g, u);
+      }, { validTarget: (_g, u, t) => t !== u && t.hp > 0, replace: (_g, u) => (u.serpentReturned ? giantSerpentRegeneration : null) }),
+      // Serpent Strangle (Control)
+      enemy((g, u, t) => {
+        // Control: a stun or defeat at any point (on either side's turn) ends it.
+        const strangle = { over: false };
+        const going = () => {
+          if (!u.hp || effect(g, u, 'stun')?.length || !t.hp) strangle.over = true;
+          return !strangle.over;
+        };
+        for (let step = 1; step <= 3; step++) {
+          g.ticks.push({ turn: g.turn + step, source: u, context: g.context, ignoresStun: true, resolveWhileDefeated: true,
+            shouldContinue: () => !strangle.over, action: going });
+        }
+        if (available(g, u, t)) stun(g, t, 'non-mental', 1);
+        tick(g, u, 2, () => { if (available(g, u, t)) stun(g, t, 'non-mental', 1); }, going);
+        const steal = atEndOfTurn(g, u, 2, () => stealRandomChakra(g, u, t));
+        steal.shouldContinue = going;
+      }, { allow: serpentBack }),
+      // Giant Serpent Strike (Instant)
+      enemy((g, u, t) => {
+        const targetable = available(g, u, t);
+        if (targetable) destroyDestructibleDefense(g, t);
+        hit(g, u, t, 20);
+        if (!targetable || !t.hp) return;
+        afflictionOverTime(g, u, t, 3, 5);
+        const drain = atEndOfTurn(g, u, 3, () => { if (t.hp) disrupt(g, t, chakraTypes, u); });
+        drain.ignoresStun = true;
+        drain.resolveWhileDefeated = true;
+      }, { allow: serpentBack }),
+      // Orochimaru's Resurrection (while Orochimaru (S) is alive: Resurrected Kusanagi)
+      move('ally', (g, u, t) => {
+        if (t.hp || t.noRevive) return;
+        transform(g, t, orochimaruSId, 30, { portraitKind: 'serpent-resurrection' });
+        g.log.push(`${u.fighter.name} brought back Orochimaru (S).`);
+      }, {
+        allowDefeated: true,
+        allow: (g, u) => serpentBack(g, u) && !orochimaruSAlive(g, u),
+        validTarget: (_g, _u, t) => !t.hp && !t.noRevive,
+        replace: (g, u) => (orochimaruSAlive(g, u) ? resurrectedKusanagi : null),
+      }),
+    ],
     'white-snake-orochimaru-(s)': Object.assign([
       // White Snake Bite
       enemy((g, u, t) => {

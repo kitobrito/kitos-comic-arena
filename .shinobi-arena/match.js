@@ -636,6 +636,7 @@
   }
 
   function portraitKindFor(unit) {
+    if (unit.portraitKind) return unit.portraitKind;
     return engine.effect(game, unit, 'guySeventhGate') ? 'seventh-gate'
       : engine.effect(game, unit, 'guySixthGate') ? 'sixth-gate'
       : engine.effect(game, unit, 'livingCorpseReanimation') ? 'reanimation' : undefined;
