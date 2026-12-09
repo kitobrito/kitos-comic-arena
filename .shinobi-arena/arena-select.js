@@ -458,23 +458,42 @@
       return tile.offsetHeight + (parseFloat(getComputedStyle(fighters).rowGap) || 0);
     };
     var totalPages = function () { return Math.max(1, Math.ceil(liveTiles().length / PER_PAGE)); };
+    // Where a page starts, measured from the tiles themselves: multiplying one row's height by the page number
+    // drifts by a fraction of a pixel per row, which by the last pages left the row cut in half.
+    var pageTop = function (page) {
+      var tiles = liveTiles();
+      var first = tiles[0];
+      var start = tiles[Math.min(page * PER_PAGE, tiles.length - 1)];
+      return first && start ? start.offsetTop - first.offsetTop : 0;
+    };
+    var pageAt = function (top) {
+      var best = 0;
+      for (var page = 1, total = totalPages(); page < total; page++) {
+        if (Math.abs(pageTop(page) - top) < Math.abs(pageTop(best) - top)) best = page;
+      }
+      return best;
+    };
+    var shownPage = 0;
     var pagerTarget = null;
     var pagerTargetAt = 0;
     var currentPage = function () {
       if (pagerTarget != null && Date.now() - pagerTargetAt < 450) return pagerTarget;
-      var size = rowStep();
-      return size ? Math.round(rosterBox.scrollTop / size) : 0;
+      return pageAt(rosterBox.scrollTop);
     };
     var syncPager = function () {
       if (!isPaging()) return;
-      pageCount.textContent = (currentPage() + 1) + ' / ' + totalPages();
+      shownPage = currentPage();
+      pageCount.textContent = (shownPage + 1) + ' / ' + totalPages();
     };
     var goPage = function (page, smooth) {
       var total = totalPages();
       page = ((page % total) + total) % total;
       pagerTarget = page;
       pagerTargetAt = Date.now();
-      rosterBox.scrollTo({ top: page * rowStep(), behavior: smooth === false ? 'auto' : 'smooth' });
+      // Wrapping round from the first page to the last (or back) jumps; one page over slides.
+      var far = Math.abs(page - shownPage) > 1;
+      shownPage = page;
+      rosterBox.scrollTo({ top: pageTop(page), behavior: smooth === false || far ? 'auto' : 'smooth' });
       window.setTimeout(syncPager, 320);
       pageCount.textContent = (page + 1) + ' / ' + total;
     };
@@ -506,7 +525,8 @@
       syncRosterToggle();
       if (!rosterExpanded) {
         var pos = liveTiles().indexOf(cardFor(featuredId));
-        rosterBox.scrollTop = Math.max(0, Math.floor(pos / PER_PAGE)) * rowStep();
+        shownPage = Math.max(0, Math.floor(pos / PER_PAGE));
+        rosterBox.scrollTop = pageTop(shownPage);
         rosterPanel.scrollIntoView({ block: 'nearest' });
       }
       lastRowStep = 0;
@@ -594,8 +614,7 @@
       shell.classList.toggle('as-roster-paged', totalPages() > 1);
       if (isPaging()) {
         if (Math.abs(size - lastRowStep) > 0.5) {
-          var page = lastRowStep ? Math.round(rosterBox.scrollTop / lastRowStep) : 0;
-          rosterBox.scrollTop = Math.min(page, totalPages() - 1) * size;
+          rosterBox.scrollTop = pageTop(Math.min(shownPage, totalPages() - 1));
         }
         syncPager();
       }
