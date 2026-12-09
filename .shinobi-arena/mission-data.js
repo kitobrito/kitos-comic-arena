@@ -8,7 +8,7 @@ globalThis.shinobiMissions.push({
   unlocks: [],
   objectives: [
     'Win 8 battles in a row with Ohnoki (Tsuchikage).',
-    'Win 8 battles in a row with Shinobi Alliance Ohnoki.',
+    'Win 8 battles in a row with Shinobi War Ohnoki.',
   ],
   borderReward: 'art/borders/ohnoki.webp',
   streakGoal: 8,

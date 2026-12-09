@@ -383,7 +383,7 @@ test('Shinobi distinguishes gained, stolen, and destroyed chakra for the battle 
     assert.deepEqual(game.chakraLosses[1], { side: 1, type: 'taijutsu', kind: 'destroyed', sourceSlot: 1 });
 });
 
-test('Shinobi Alliance Ohnoki: Guardian halves his damage taken, its rebuild is cheaper, and Skyscraper kills rebuild the golem', () => {
+test('Shinobi War Ohnoki: Guardian halves his damage taken, its rebuild is cheaper, and Skyscraper kills rebuild the golem', () => {
     const engine = globalThis.ShinobiCombat;
     const team = (...ids) => ids.map(id => '/chars/' + id);
     const battle = () => engine.create([
@@ -478,7 +478,7 @@ test('Shinobi War Might Guy: Elbow Combo costs 1 random; the 7th Gate lasts his 
     assert.equal(guy.hp, 80);
 });
 
-test('Shinobi Alliance Darui: Soul Cutter deals 20 damage', () => {
+test('Shinobi War Darui: Soul Cutter deals 20 damage', () => {
     const engine = globalThis.ShinobiCombat;
     const team = (...ids) => ids.map(id => '/chars/' + id);
     const game = engine.create([
@@ -493,7 +493,7 @@ test('Shinobi Alliance Darui: Soul Cutter deals 20 damage', () => {
         .skills[1].description, /^Deals 20 damage/);
 });
 
-test('Shinobi Alliance A: Lightning Straight deals normal damage and Shocking Rush deals piercing damage', () => {
+test('Shinobi War A: Lightning Straight deals normal damage and Shocking Rush deals piercing damage', () => {
     const engine = globalThis.ShinobiCombat;
     const team = (...ids) => ids.map(id => '/chars/' + id);
     const game = engine.create([

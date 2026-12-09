@@ -58,7 +58,7 @@
         4, 'space-time-portal', 'Chakra, Instant.', 'random'),
     ]);
   captain('zo', 'Zo', 'An ANBU captain who uses Earth Style to bind enemies and set up his team’s attacks.',
-    'Recruit Zo', 'Shimura Danzo (S) or Shinobi Alliance Sai (S)', skill => [
+    'Recruit Zo', 'Shimura Danzo (S) or Shinobi War Sai (S)', skill => [
     skill('Sixteen Pillar Bind', 'Deals 5 piercing damage to one enemy each turn, plus 5 more if they are stunned. This effect stacks and ends when Zo dies.',
       1, 'sixteen-pillar-bind', 'Chakra, Instant, Ranged.', 'ninjutsu'),
     skill('Brick Oven', 'Gives one enemy 35 permanent Barrier, which absorbs their outgoing non-affliction damage. This Barrier stacks. Fried Pottery needs one less ANBU hand seal while the target has this Barrier.',
