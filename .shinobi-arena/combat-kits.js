@@ -6432,9 +6432,10 @@ globalThis.buildShinobiKits = ({
         }, { repeatCounter: true });
         apply(g, u, 'pretaPath', 1);
       }),
-      // Madara Human Path
+      // Madara Human Path: 10 affliction damage, then the enemy's non-damage effects are nullified for 1 turn.
       enemy((g, u, t) => {
         if (!available(g, u, t)) return;
+        harm(g, u, t, 10, 'affliction');
         apply(g, t, 'daruiSoulNullification', 1, true, true);
         apply(g, t, 'humanPathSiphon', 1, u, true);
       }),

@@ -29,7 +29,7 @@
         'Deals 30 damage to one enemy and makes Madara ignore all enemy skills that use a bloodline or ninjutsu chakra for 1 turn.',
         1, 'madara-preta-path.png', 'Chakra, Instant, Melee.', 'ninjutsu', 'random'),
       skill('Madara Human Path',
-        'Nullifies one enemy’s non-damage effects and makes Madara heal for any damage they deal with their new harmful skills for 1 turn.',
+        'Deals 10 affliction damage to one enemy. For 1 turn, their non-damage effects are nullified and Madara heals for any damage they deal with their new harmful skills.',
         2, 'madara-human-path.png', 'Mental, Melee, Instant.', 'genjutsu'),
       skill('Heaven Concealed',
         'Marks an enemy for 10 turns. At the end of the 10th turn, the target is dealt 65 piercing damage and is fully stunned for 1 turn. This skill cannot be countered or reflected, and ignores invulnerability.',

@@ -77,6 +77,7 @@ test('Madara Human Path nullifies the enemy’s non-damage effects and heals Mad
     const { game, madara, naruto, kiba } = battle();
     madara.hp = 50;
     assert.ok(engine.cast(game, madara, 1, kiba));
+    assert.equal(kiba.hp, 90, '10 affliction damage');
     engine.end(game);
     const before = naruto.hp;
     const used = useOn(game, kiba, naruto);
@@ -139,4 +140,12 @@ test('Madara Human Path: a non-damage skill the enemy uses does nothing (Dynamic
     engine.end(control.game);
     assert.ok(engine.cast(control.game, control.kiba, 2, control.naruto));
     assert.notEqual(control.naruto.marks.get(control.kiba)?.air, undefined);
+});
+
+test('Madara Human Path’s 10 damage is affliction: it goes through damage reduction', () => {
+    const { game, madara, kiba } = battle();
+    kiba.effects.reduceDamage = { until: game.turn + 5, value: 15 };
+    kiba.effects.hardGuard = { until: game.turn + 5, value: 15 };
+    assert.ok(engine.cast(game, madara, 1, kiba));
+    assert.equal(kiba.hp, 90);
 });
