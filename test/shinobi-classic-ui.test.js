@@ -9,7 +9,7 @@ const test = require('node:test');
 const vm = require('node:vm');
 
 const arena = path.resolve(__dirname, '../.shinobi-arena');
-const files = ['ui-layout.js', 'ui-layout-settings.js', 'classic-select.js', 'classic-select.css', 'classic-battle.css'];
+const files = ['ui-layout.js', 'ui-layout-settings.js', 'classic-select.js', 'classic-select.css', 'classic-battle.css', 'arena-select.js'];
 
 function layoutFor(stored = {}, search = '', pathname = '/shinobi/index.html') {
     const classes = new Set();
@@ -19,7 +19,7 @@ function layoutFor(stored = {}, search = '', pathname = '/shinobi/index.html') {
         URLSearchParams,
         window: { location: { search, pathname } },
         document: {
-            documentElement: { classList: { toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)), add: name => classes.add(name) } },
+            documentElement: { classList: { toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)), add: (...names) => names.forEach(name => classes.add(name)) } },
             head: { appendChild() {} },
             createElement: () => ({ setAttribute() {} }),
         },
@@ -28,11 +28,18 @@ function layoutFor(stored = {}, search = '', pathname = '/shinobi/index.html') {
     return { layout: context.window.ShinobiUiLayout, classes, storage };
 }
 
-test('Classic is the default; Naruto-Arena is a saved choice per screen, and ?layout= wins', () => {
+test('Arena (character select) and Classic (battle) are the defaults; other layouts are saved choices, and ?layout= wins', () => {
     const plain = layoutFor();
-    assert.equal(plain.layout.select, 'arena');
+    assert.equal(plain.layout.select, 'match');
     assert.equal(plain.layout.ingame, 'arena');
-    assert.ok(plain.classes.has('sh-classic-select'));
+    assert.ok(plain.classes.has('sh-arena-select'));
+    assert.ok(plain.classes.has('selection-mockup'));
+
+    const classic = layoutFor({ 'shinobiUiLayout.selection': 'arena' });
+    assert.equal(classic.layout.select, 'arena');
+    assert.ok(classic.classes.has('sh-classic-select'));
+    assert.equal(classic.classes.has('sh-arena-select'), false);
+    assert.equal(layoutFor({ 'shinobiUiLayout.selection': 'scroll' }, '?layout=match').layout.select, 'match');
 
     const saved = layoutFor({ 'shinobiUiLayout.selection': 'scroll', 'shinobiUiLayout.ingame': 'scroll' });
     assert.equal(saved.layout.select, 'scroll');
@@ -56,4 +63,18 @@ test('the page loads the layout choice before the stage script, and the router s
     }
     const router = fs.readFileSync(path.resolve(__dirname, '../shinobi-router.cjs'), 'utf8');
     for (const file of files) assert.match(router, new RegExp(`'${file.replace('.', '\\.')}'`));
+});
+
+test('the Arena select uses the shared Comic / Pokémon screen with the three game tabs', () => {
+    const script = fs.readFileSync(path.join(arena, 'arena-select.js'), 'utf8');
+    for (const game of ['comic', 'pokemon', 'shinobi']) assert.match(script, new RegExp(`data-as-game="${game}"`));
+    const comic = fs.readFileSync(path.resolve(__dirname, '../scripts/arena-select-ui.js'), 'utf8');
+    for (const game of ['comic', 'pokemon', 'shinobi']) assert.match(comic, new RegExp(`data-as-game="${game}"`));
+    const css = fs.readFileSync(path.resolve(__dirname, '../styles/arena-select.css'), 'utf8');
+    assert.match(css, /'tabs\s+tabs'/);
+    // Both screens are drawn at the same design size.
+    assert.match(script, /LAND = \{ w: 1002, h: 970 \}/);
+    assert.match(comic, /LAND = \{ w: 1002, h: 970 \}/);
+    const router = fs.readFileSync(path.resolve(__dirname, '../shinobi-router.cjs'), 'utf8');
+    assert.match(router, /'arena-select-shinobi\.css'/);
 });

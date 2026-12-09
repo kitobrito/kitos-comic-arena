@@ -47,6 +47,7 @@ test('Shinobi queues, cancels, reconnects and pairs both players in quick, ranke
         }
         const pages = await Promise.all(contexts.map(context => context.newPage()));
         const guest = await browser.newContext();
+        await guest.addInitScript(() => localStorage.setItem('shinobiUiLayout.selection', 'scroll'));
         contexts.push(guest);
         const login = await guest.newPage();
         await login.goto(origin + '/shinobi/index.html?view=play');

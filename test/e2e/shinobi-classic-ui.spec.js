@@ -9,9 +9,10 @@ const playerHeaders = username => ({
     cookie: `${process.env.SESSION_COOKIE_NAME || 'comic_session'}=${jwt.sign({ username }, process.env.JWT_SECRET)}`,
 });
 
-// Classic is Shinobi Arena's default layout: the character select and a whole turn in battle work in it, on a
-// computer and on a phone held upright, and the User Interface chooser switches to Naruto-Arena and back.
-test('the Classic layout is the default for the Shinobi character select and battles', async ({ browser }) => {
+// Classic is Shinobi Arena's default battle layout (and a character select choice): the character select and a
+// whole turn in battle work in it, on a computer and on a phone held upright, and the User Interface chooser
+// switches to Naruto-Arena and back.
+test('the Classic layout works for the Shinobi character select and is the default for battles', async ({ browser }) => {
     test.setTimeout(90_000);
     setPersistenceCollectionsForTests({
         users: {
@@ -27,12 +28,14 @@ test('the Classic layout is the default for the Shinobi character select and bat
         const a = await browser.newContext({ viewport: { width: 1280, height: 800 }, extraHTTPHeaders: playerHeaders('carol') });
         const b = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, extraHTTPHeaders: playerHeaders('dave') });
         contexts.push(a, b);
+        // The character select's default is now the Arena screen (its own test); this one covers Classic.
+        await a.addInitScript(() => localStorage.setItem('shinobiUiLayout.selection', 'arena'));
         const desktop = await a.newPage();
         const mobile = await b.newPage();
         const errors = [];
         for (const page of [desktop, mobile]) page.on('pageerror', error => errors.push(error.message));
 
-        // The character select opens in Classic.
+        // The character select opens in Classic (the saved choice).
         await desktop.goto(url + '/shinobi/index.html?view=play', { waitUntil: 'domcontentloaded' });
         await expect(desktop.locator('html')).toHaveClass(/sh-classic-select/);
         await expect(desktop.locator('html')).not.toHaveClass(/selection-scroll-shinobi/);
@@ -47,10 +50,10 @@ test('the Classic layout is the default for the Shinobi character select and bat
         await expect(desktop.locator('#mission-dialog')).toBeVisible();
         await desktop.locator('#mission-dialog form[method=dialog] button').click();
 
-        // The chooser offers both layouts, with Classic marked as the default.
+        // The chooser offers the layouts, with Classic chosen and the Arena screen marked as the default.
         await desktop.locator('.cs-ui-btn').click();
         await expect(desktop.locator('[data-shu-choose="arena"]')).toHaveAttribute('aria-pressed', 'true');
-        await expect(desktop.locator('[data-shu-choose="arena"]')).toContainText('Default');
+        await expect(desktop.locator('[data-shu-choose="match"]')).toContainText('Default');
         await desktop.locator('.shu-close').click();
 
         // A private game between the two players opens on the classic battle board.

@@ -15,7 +15,10 @@ let skillIndex = 0;
 let matching = [];
 let focusedFighter = null;
 let rosterPage = 0;
-const rosterPageSize = 21;
+// The Arena select (the Comic/Pokémon Arena screen, arena-select.js) shows the whole roster in one scrolling grid,
+// and a click puts the character on its stage instead of opening their skills.
+const stageSelect = window.ShinobiUiLayout?.select === 'match';
+const rosterPageSize = stageSelect ? Infinity : 21;
 const previousRosterPage = document.querySelector('#previous-roster-page');
 const nextRosterPage = document.querySelector('#next-roster-page');
 
@@ -346,7 +349,7 @@ const cards = roster.map(fighter => {
     skillIndex = -1;
     updateSelection();
     renderProfile();
-    openSkillScroll(fighter, { selection: true });
+    if (!stageSelect) openSkillScroll(fighter, { selection: true });
   }
   // As on Comic and Pokémon Arena: one click shows the character's scroll, a double click
   // (or a quick second tap) adds them to your team.
@@ -470,7 +473,8 @@ function renderTeam() {
         skillIndex = -1;
         updateSelection();
         renderProfile();
-        openSkillScroll(fighter, { selection: true });
+        // The Arena select shows them on its stage instead (the info button opens the scroll).
+        if (!stageSelect) openSkillScroll(fighter, { selection: true });
       }
       lastTap = event.detail === 1 ? now : 0;
     });
@@ -628,6 +632,30 @@ function renderProfile() {
   refreshScrollTeamAction();
   readyLine();
 }
+
+// For the Arena select (arena-select.js): which character is featured, and showing or opening them.
+window.ShinobiSelect = {
+  focused: () => focusedFighter,
+  feature(id) {
+    const fighter = byId.get(id);
+    if (!fighter) return;
+    selected = fighter;
+    focusedFighter = fighter;
+    skillIndex = -1;
+    updateSelection();
+    renderProfile();
+  },
+  openSkills(id) {
+    const fighter = byId.get(id) ?? focusedFighter;
+    if (fighter) openSkillScroll(fighter, { selection: true });
+  },
+  add(id) {
+    const fighter = byId.get(id);
+    return fighter ? addToTeam(fighter) : false;
+  },
+  shown: () => matching.map(entry => entry.fighter.id),
+  account: () => ShinobiProfile.account,
+};
 
 function resetRosterPage() {
   rosterPage = 0;
@@ -854,7 +882,8 @@ function fitScrollTitle() {
 function openSkillScroll(fighter, { selection = false, activeSkills = fighter.skills, portraitKind } = {}) {
   const scroll = document.querySelector('#skill-scroll');
   if (scroll.open && scroll.classList.contains('selection-skill-scroll') !== selection) scroll.close();
-  const parent = selection ? document.querySelector('#selection') : document.body;
+  // The Arena select shows the scroll as a pop-up over the whole page (like Comic and Pokémon Arena's skill viewer).
+  const parent = selection && !stageSelect ? document.querySelector('#selection') : document.body;
   if (scroll.parentElement !== parent) parent.append(scroll);
   scroll.classList.toggle('selection-skill-scroll', selection);
   document.querySelector('#skill-scroll-title').textContent = fighter.name;
@@ -909,7 +938,7 @@ function openSkillScroll(fighter, { selection = false, activeSkills = fighter.sk
   scrollActions.hidden = !selection;
   if (selection) refreshScrollTeamAction();
   if (!scroll.open) {
-    if (selection) {
+    if (selection && !stageSelect) {
       const previouslyFocused = document.activeElement;
       const { scrollX, scrollY } = window;
       scroll.show();
