@@ -12,6 +12,8 @@ const characterCost = 100;
 // Characters cost 25 more points for every rank above Genin that their unlock requires.
 const characterPriceStep = 25;
 const priceForRank = rank => characterCost + characterPriceStep * Math.max(0, rank - 1);
+// Characters from a rank above the player's own can still be bought, for 75 more points per rank above.
+const rankGapSurcharge = 75;
 const startingPoints = 1000;
 const rankedWinPoints = 10;
 const rankedLossPoints = 1;
@@ -108,7 +110,19 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         const paid = new Map((arena.purchaseLog ?? []).map(entry => [entry.id, entry.price]));
         const spent = purchased.reduce((sum, id) => sum + (Number.isFinite(paid.get(id)) ? paid.get(id) : characterCost), 0);
         return { points: startingPoints + (arena.earnedPoints ?? 0) - spent,
-            purchased, rank: ranks[rankIndexFor(level)][0], level, ranked };
+            purchased, rank: ranks[rankIndexFor(level)][0], rankIndex: rankIndexFor(level), level, ranked };
+    }
+    // What a character costs this player: the price at its rank, plus 75 for every rank it is above the player's
+    // (paired fighters, bought together, cost twice that).
+    function priceFor(offer, rankIndex) {
+        return (priceForRank(offer.rank) + rankGapSurcharge * Math.max(0, offer.rank - rankIndex)) * (offer.pair ? 2 : 1);
+    }
+    // Every character this player can buy, with their own price, for the in-game store.
+    function offersFor(rankIndex) {
+        return Object.fromEntries([...offers].map(([id, offer]) => [id, {
+            rank: ranks[offer.rank][0], level: ranks[offer.rank][1], mission: offer.missions[0],
+            price: priceFor(offer, rankIndex), basePrice: offer.price, pair: offer.pair, pairName: offer.pairName,
+        }]));
     }
 
     // Everyone with a ranked record, best first: most experience, then most wins, fewest losses, name.
@@ -487,9 +501,8 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         const payload = JSON.stringify({
             username, avatarUrl: publicAvatar(user), clan: clanLabel(user), ladderRank: await ladderRank(economy.ranked, username),
             team: user?.shinobiArena?.team, missions: user?.shinobiArena?.missions, unlockAll,
-            ...economy, characterCost, missionRanks,
-            offers: Object.fromEntries([...offers].map(([id, { rank, missions, price, pair, pairName }]) =>
-                [id, { rank: ranks[rank][0], level: ranks[rank][1], mission: missions[0], price, pair, pairName }])),
+            ...economy, characterCost, rankGapSurcharge, missionRanks,
+            offers: offersFor(economy.rankIndex),
         }).replace(/</g, '\\u003c');
         res.set('Cache-Control', 'no-store').type('js').send(`globalThis.shinobiAccount = ${payload};`);
     });
@@ -503,8 +516,10 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         const unlockAll = hasAdminUnlock(user);
         res.json({
             username: user.username, points: economy.points, rank: economy.rank, level: economy.level, characterCost,
-            characters: Object.fromEntries([...offers].map(([id, { rank, price, pair, pairName }]) => [id, {
-                rank: ranks[rank][0], level: ranks[rank][1], price, pair, pairName, owned: unlockAll || ownsCharacter(user, id),
+            rankGapSurcharge,
+            characters: Object.fromEntries([...offers].map(([id, offer]) => [id, {
+                rank: ranks[offer.rank][0], level: ranks[offer.rank][1], price: priceFor(offer, economy.rankIndex),
+                basePrice: offer.price, pair: offer.pair, pairName: offer.pairName, owned: unlockAll || ownsCharacter(user, id),
             }])),
         });
     });
@@ -573,9 +588,9 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         const arena = user.shinobiArena;
         const economy = getEconomy(arena);
         if (ownsCharacter(user, id)) return res.status(409).json({ error: 'Character is already unlocked.' });
-        const [rank, level] = ranks[offer.rank];
-        if (economy.level < level) return res.status(403).json({ error: `Reach ${rank} (level ${level}) to buy this character.` });
-        if (economy.points < offer.price) return res.status(409).json({ error: `You need ${offer.price} points to buy this character.` });
+        // Any rank can buy; characters from higher ranks cost more (priceFor).
+        const price = priceFor(offer, economy.rankIndex);
+        if (economy.points < price) return res.status(409).json({ error: `You need ${price} points to buy this character.` });
         const result = await collection.updateOne({
             username,
             'shinobiArena.purchasedCharacters': arena?.purchasedCharacters ?? { $exists: false },
@@ -583,11 +598,12 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         }, offer.pair ? {
             // One purchase unlocks both of a pair; the partner's log entry is free so the price is only paid once.
             $addToSet: { 'shinobiArena.purchasedCharacters': { $each: [id, offer.pair] } },
-            $push: { 'shinobiArena.purchaseLog': { $each: [{ id, price: offer.price }, { id: offer.pair, price: 0 }] } },
-        } : { $addToSet: { 'shinobiArena.purchasedCharacters': id }, $push: { 'shinobiArena.purchaseLog': { id, price: offer.price } } });
+            $push: { 'shinobiArena.purchaseLog': { $each: [{ id, price }, { id: offer.pair, price: 0 }] } },
+        } : { $addToSet: { 'shinobiArena.purchasedCharacters': id }, $push: { 'shinobiArena.purchaseLog': { id, price } } });
         if (!result.modifiedCount) return res.status(409).json({ error: 'Your unlocks changed. Refresh and try again.' });
         const updated = await collection.findOne({ username });
-        return res.json(await playerEconomy(updated));
+        const economy2 = await playerEconomy(updated);
+        return res.json({ ...economy2, offers: offersFor(economy2.rankIndex) });
     });
 
     router.post('/api/rank/reset', serialize(async (req, res) => {
@@ -600,7 +616,9 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         const waiting = accounts.get(username);
         if (waiting && !waiting.match) waiting.rank = ranks[0][0];
         const user = await collection.findOne({ username });
-        return res.json(getEconomy(user.shinobiArena));
+        const economy = getEconomy(user.shinobiArena);
+        // Back to Academy Student: prices for higher-rank characters go up again.
+        return res.json({ ...economy, offers: offersFor(economy.rankIndex) });
     }));
 
     router.post('/api/queue', serialize(async (req, res) => {

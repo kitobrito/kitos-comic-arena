@@ -199,7 +199,7 @@
             unlock.appendChild(link('/shinobi-missions?search=' + encodeURIComponent(name), name));
           });
         } else unlock.append(fighter.unlock || 'Mission reward');
-        if (fighter.price != null) unlock.append(' · or buy for ' + fighter.price + ' points (required rank: ' + fighter.rank + ')');
+        if (fighter.price != null) unlock.append(' · or buy for ' + fighter.price + ' points (' + fighter.rank + ' rank; 75 more for each rank you are below it)');
       }
       copy.appendChild(unlock);
       head.appendChild(copy);
@@ -277,20 +277,19 @@
       amount.append(el('span', 'shinobi-wallet-label', 'Your points'), el('strong', '', store.points.toLocaleString()));
       var info = el('div', 'shinobi-wallet-info');
       info.append(el('p', 'shinobi-wallet-rank', store.rank + ' · Level ' + store.level),
-        el('p', 'shinobi-wallet-note', 'Shinobi cost ' + store.characterCost + ' points, plus 25 for every rank above Genin they require, once you reach that rank. Points cost no real money: a ranked win earns 10 and a loss earns 1.'));
+        el('p', 'shinobi-wallet-note', 'Shinobi cost ' + store.characterCost + ' points, plus 25 for every rank above Genin they are from. You can buy them before you reach their rank, for ' + (store.rankGapSurcharge || 75) + ' more points per rank you are below it. Points cost no real money: a ranked win earns 10 and a loss earns 1.'));
       wallet.append(amount, info, buyable);
     }
     function priceOf(offer) { return offer && offer.price != null ? offer.price : store.characterCost; }
     function canBuy(fighter) {
       var offer = store && store.characters[fighter.id];
-      return Boolean(offer && !offer.owned && store.level >= offer.level && store.points >= priceOf(offer));
+      return Boolean(offer && !offer.owned && store.points >= priceOf(offer));
     }
     function buyButton(fighter) {
       var offer = store && store.characters[fighter.id];
       if (store === false || !offer) return null;
       if (store === null) return null;
       if (offer.owned) return el('span', 'shinobi-buy is-owned', 'Owned');
-      if (store.level < offer.level) return el('span', 'shinobi-buy is-locked', 'Reach ' + offer.rank);
       var cost = priceOf(offer);
       if (store.points < cost) return el('span', 'shinobi-buy is-locked', 'Need ' + cost + ' pts');
       var button = el('button', 'shinobi-buy', 'Buy · ' + cost + ' pts');
@@ -366,7 +365,12 @@
           });
           card.appendChild(rewards);
           var allOwned = store && mission.unlocks.every(function (f) { return store.characters[f.id] && store.characters[f.id].owned; });
-          if (mission.price != null && !allOwned) card.appendChild(el('p', 'shinobi-mission-price', 'Or skip the mission and buy ' + (mission.pair ? 'both' : mission.unlocks.length > 1 ? 'them' : 'this shinobi') + ' for ' + mission.price + ' points' + (!mission.pair && mission.unlocks.length > 1 ? ' each.' : '.')));
+          // Signed in: the player's own price (higher while the mission's rank is above theirs).
+          var own = store && mission.unlocks[0] && store.characters[mission.unlocks[0].id];
+          var cost = own && own.price != null ? own.price : mission.price;
+          var surcharge = own && own.basePrice != null && own.price > own.basePrice
+            ? ' (' + (own.price - own.basePrice) + ' extra until you reach ' + own.rank + ')' : '';
+          if (mission.price != null && !allOwned) card.appendChild(el('p', 'shinobi-mission-price', 'Or skip the mission and buy ' + (mission.pair ? 'both' : mission.unlocks.length > 1 ? 'them' : 'this shinobi') + ' for ' + cost + ' points' + (!mission.pair && mission.unlocks.length > 1 ? ' each' : '') + surcharge + '.'));
         } else if (mission.border) card.appendChild(el('p', 'shinobi-mission-price', 'Reward: an avatar border (equip it from STYLES on the character select).'));
         return card;
       }));

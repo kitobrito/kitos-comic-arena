@@ -56,6 +56,8 @@ test('Shinobi purchases and ranked results persist across a server restart', asy
                 if (filter['shinobiArena.missions.completed'].$nin.some(id =>
                     arena.missions?.completed?.includes(id))) return { modifiedCount: 0 };
                 (arena.purchasedCharacters ??= []).push(update.$addToSet['shinobiArena.purchasedCharacters']);
+                const logged = update.$push?.['shinobiArena.purchaseLog'];
+                if (logged) (arena.purchaseLog ??= []).push(logged);
             }
             return { modifiedCount: 1 };
         },
@@ -114,7 +116,10 @@ test('Shinobi purchases and ranked results persist across a server restart', asy
     // Only the newest characters still need unlocking; everyone already has the rest.
     assert.equal(initial.offers['/chars/5th-gate-rock-lee'].rank, 'Genin');
     assert.equal(initial.offers['/chars/jiroubou'], undefined);
-    await buy('Alice', '/chars/5th-gate-rock-lee', 403);
+    // Characters from a higher rank can be bought, for 75 more points per rank above the player's: a Genin
+    // character costs an Academy Student 100 + 75.
+    assert.equal(initial.offers['/chars/5th-gate-rock-lee'].price, 175);
+    assert.equal(initial.offers['/chars/5th-gate-rock-lee'].basePrice, 100);
     await buy('Alice', '/chars/hyuuga-hanabi', 409);
     if (process.env.SHINOBI_TEST_MONGODB_URI) {
         await users.updateOne({ username: 'Bob' }, { $set: { 'shinobiArena.ranked.wins': 4, 'shinobiArena.ranked.experience': 2900 } });
@@ -177,7 +182,10 @@ test('Shinobi purchases and ranked results persist across a server restart', asy
     assert.equal(reset.level, 1);
     assert.equal(reset.points, 910);
     assert.deepEqual(reset.purchased, ['/chars/5th-gate-rock-lee']);
-    await buy('Bob', '/chars/shinobi-alliance-darui-(s)', 403);
+    // Back at Academy Student, a Sannin character (225 at Sannin) costs 225 + 6 × 75 = 675.
+    assert.equal(reset.offers['/chars/shinobi-alliance-darui-(s)'].price, 675);
+    assert.equal((await buy('Bob', '/chars/shinobi-alliance-darui-(s)')).points, 235);
+    await buy('Bob', '/chars/uchiha-itachi', 409);
     assert.deepEqual((await users.findOne({ username: 'Bob' })).shinobiArena.ranked.matches, [ranked.id]);
     // Level 46 (Kage) needs 129,500 experience; the best Kage is the Ten-Tails Jinchuuriki, the next the Hokage.
     for (const [username, experience] of [['Alice', 129500], ['Bob', 140000]]) {
