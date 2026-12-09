@@ -27,7 +27,7 @@
     images: [picture('portrait.png', 'pageborda')],
     skills: [
       skill('Eight-Headed Serpent Unleashed',
-        'The Serpent sacrifices itself into one ally. When that ally would next die, they become the Serpent instead, with the health it had when it used this. Until then this is its only usable skill, and it can’t be revived another way. Invisible until it activates; can’t be removed. Then becomes Giant Serpent Regeneration.',
+        'The Serpent sacrifices itself into one ally; your team gains 1 extra random chakra each turn. When that ally would die, the bonus ends and they become the Serpent, with the health it had then. Until then this is its only skill; it can’t be revived otherwise. Invisible; can’t be removed. Then becomes Giant Serpent Regeneration.',
         0, 'eight-headed-serpent-unleashed.png', 'Chakra, Instant.'),
       skill('Serpent Strangle',
         'Stuns one enemy’s non-mental skills for 2 turns. At the end of the 2nd turn, the Serpent steals 1 random chakra from them. This ends early if the Serpent is stunned or defeated.',

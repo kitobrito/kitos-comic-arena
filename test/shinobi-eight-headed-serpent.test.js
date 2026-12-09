@@ -190,3 +190,22 @@ test('Giant Serpent Regeneration heals 15 a turn for 3 turns; healing past 100 b
     engine.end(game);
     assert.equal(host.shields, 35, 'permanent, and no more healing');
 });
+
+test('While the Serpent hides in an ally, the team gains 1 extra random chakra each turn; it stops once the Serpent is back', () => {
+    // Two identical games; in the second the hidden Serpent gives no bonus, so the difference is the bonus.
+    const games = [battle(), battle()];
+    for (const { game, serpent, first } of games) assert.ok(engine.cast(game, serpent, 0, first));
+    delete games[1].first.revivesAs.bonusChakra;
+    const ownTurnGain = ({ game }) => { engine.end(game); const before = chakraTotal(game, 0); engine.end(game); return chakraTotal(game, 0) - before; };
+    for (let turn = 0; turn < 2; turn++) {
+        assert.equal(ownTurnGain(games[0]) - ownTurnGain(games[1]), 1, `turn ${turn + 1}`);
+    }
+    for (const { game, first, sasuke } of games) {
+        engine.end(game);
+        finishOff(game, sasuke, first);
+        assert.equal(first.fighter.id, id);
+    }
+    for (const { game } of games) engine.end(game);
+    const after = games.map(({ game }) => { engine.end(game); const before = chakraTotal(game, 0); engine.end(game); return chakraTotal(game, 0) - before; });
+    assert.equal(after[0], after[1], 'no bonus after the Serpent comes back');
+});

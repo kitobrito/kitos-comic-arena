@@ -1157,6 +1157,8 @@ globalThis.ShinobiCombat = (() => {
       if (effect(game, unit, 'spiderTax')) unit.shields += 10;
       if (unit.lightningStarted) unit.lightningStacks++;
       extra[unit.fighter.id]?.beforeTurn?.(game, unit);
+      // Eight-Headed Serpent Unleashed: 1 extra random chakra each turn while the Serpent hides in this ally.
+      if (unit.revivesAs?.bonusChakra) gainChakra(game, unit.side);
       if (unit.butterflyControl) unit.extraRandomCost = Math.max(0, (unit.extraRandomCost ?? 0) - 1);
       if (unit.pinned?.hp) harm(game, unit, unit.pinned, 5, 'affliction');
       if (effect(game, unit, 'copying')) {
