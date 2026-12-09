@@ -373,6 +373,42 @@ globalThis.buildShinobiKits = ({
         shouldContinue: () => !ritual.over, action: () => { if (step === 6) end(); else going(); } });
     }
   };
+  // Edo Tensei Rinnegan Madara (S). Heaven Concealed lands at the end of the 10th turn of its mark; The Second
+  // Meteor makes the mark (and the skill's cooldown) end 1 turn sooner each time he uses a new skill meanwhile.
+  const heavenConcealedSlot = 2;
+  const scheduleMeteor = (g, u, meteor) => {
+    const token = {};
+    meteor.token = token;
+    const mark = meteor.target.effects.heavenConcealed;
+    if (mark) mark.until = meteor.due;
+    g.ticks.push({ turn: meteor.due, source: u, context: meteor.context, ignoresStun: true, resolveWhileDefeated: true,
+      shouldContinue: () => meteor.token === token && u.meteor === meteor,
+      action: () => {
+        u.meteor = null;
+        const t = meteor.target;
+        delete t.effects.heavenConcealed;
+        if (!t.hp) return;
+        hit(g, u, t, 65, 'piercingIgnoresGuard');
+        if (t.hp) stun(g, t, 'all', 1, true);
+      } });
+  };
+  const heavenConcealed = enemy((g, u, t) => {
+    apply(g, t, 'heavenConcealed', 10, true, true);
+    if (!t.effects.heavenConcealed) return; // fully immune (e.g. a shield against every effect)
+    // End of the 10th turn, counting this one: just before the enemy's following turn.
+    u.meteor = { target: t, due: g.turn + 10 * 2 - 1, context: g.context };
+    u.meteorStarted = g.turn;
+    scheduleMeteor(g, u, u.meteor);
+  });
+  const secondMeteor = (g, u) => {
+    const meteor = u.meteor;
+    if (!meteor || u.meteorStarted === g.turn) return;
+    // The mark ends 1 turn sooner (at the latest, at the end of this turn), and so does the cooldown.
+    meteor.due = Math.max(g.turn + 1, meteor.due - 2);
+    scheduleMeteor(g, u, meteor);
+    if (u.cooldown[heavenConcealedSlot] > g.turn) u.cooldown[heavenConcealedSlot] -= 2;
+    g.log.push(`${u.fighter.name}'s meteor draws closer.`);
+  };
   // Eight-Headed Serpent (S).
   const serpentId = '/chars/eight-headed-serpent-(s)';
   const orochimaruSId = '/chars/orochimaru-(s)';
@@ -6384,6 +6420,31 @@ globalThis.buildShinobiKits = ({
       // Dragon's Tail
       block,
     ], { afterCast: twinDragonsNunchaku }),
+    'edo-tensei-rinnegan-madara-(s)': Object.assign([
+      // Madara Preta Path: for 1 turn he ignores enemy skills that cost bloodline or ninjutsu chakra.
+      enemy((g, u, t) => {
+        hit(g, u, t, 30);
+        trap(g, u, u, 1, game => {
+          if (game.context?.costs?.some(type => type === 'bloodline' || type === 'ninjutsu')) {
+            (game.context.nullify ??= new Set()).add(u);
+            game.log.push(`${u.fighter.name} ignored ${game.context.name}.`);
+          }
+        }, { repeatCounter: true });
+        apply(g, u, 'pretaPath', 1);
+      }),
+      // Madara Human Path
+      enemy((g, u, t) => {
+        if (!available(g, u, t)) return;
+        apply(g, t, 'daruiSoulNullification', 1, true, true);
+        apply(g, t, 'humanPathSiphon', 1, u, true);
+      }),
+      heavenConcealed,
+      // Edo Tensei Rinnegan
+      enemy((g, u, t) => {
+        if (available(g, u, t)) disrupt(g, t, ['bloodline', 'genjutsu', 'ninjutsu'], u, true);
+        apply(g, u, 'rinneganGuard', 2);
+      }),
+    ], { afterCast: secondMeteor }),
     'eight-headed-serpent-(s)': [
       // Eight-Headed Serpent Unleashed (after the Serpent is back: Giant Serpent Regeneration)
       move('ally', (g, u, t) => {

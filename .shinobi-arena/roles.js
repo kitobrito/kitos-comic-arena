@@ -350,6 +350,7 @@
     '/chars/zo': 'Afflicter',
     '/chars/white-snake-orochimaru-(s)': 'Afflicter',
     '/chars/eight-headed-serpent-(s)': 'Specialist',
+    '/chars/edo-tensei-rinnegan-madara-(s)': 'Disruptor',
   };
 
   const cache = new WeakMap();
