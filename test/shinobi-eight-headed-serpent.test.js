@@ -102,7 +102,7 @@ test('The sacrificed Serpent can’t be revived by any other skill', () => {
     assert.equal(engine.options(second2.game, host, 3).length, 0, 'nobody else is dead');
 });
 
-test('Serpent Strangle stuns non-mental skills for 2 turns, then steals 1 random chakra', () => {
+test('Serpent Strangle stuns non-mental skills for 2 turns, stealing 1 random chakra at the end of the 2nd turn', () => {
     const { game, serpent, first, sasuke, kiba } = battle();
     const host = bringBack(game, serpent, first, sasuke);
     assert.ok(engine.cast(game, host, 1, kiba));
@@ -110,13 +110,14 @@ test('Serpent Strangle stuns non-mental skills for 2 turns, then steals 1 random
     engine.end(game);
     assert.deepEqual(stunned(game, kiba), ['non-mental'], 'turn 1');
     engine.end(game);
+    // The Serpent's 2nd turn: when it ends, the chakra is stolen before the enemy's turn begins.
+    // (The Serpent's team only gains chakra at the start of its own turns, so this +1 is the steal.)
+    const serpentChakra = chakraTotal(game, 0);
     engine.end(game);
-    assert.deepEqual(stunned(game, kiba), ['non-mental'], 'turn 2');
-    // (The enemy only gains chakra at the start of their own turn, so any change now is the steal.)
-    const enemyChakra = chakraTotal(game, 1);
+    assert.equal(chakraTotal(game, 0), serpentChakra + 1, 'stole 1 chakra at the end of the 2nd turn');
+    assert.deepEqual(stunned(game, kiba), ['non-mental'], 'still stunned on this enemy turn');
     engine.end(game);
     assert.equal(stunned(game, kiba).length, 0);
-    assert.equal(chakraTotal(game, 1), enemyChakra - 1, 'stole 1 chakra');
 });
 
 test('Serpent Strangle ends early if the Serpent is stunned', () => {
@@ -126,29 +127,30 @@ test('Serpent Strangle ends early if the Serpent is stunned', () => {
     engine.end(game);
     host.effects.stun = { until: game.turn + 1, value: ['all'] };
     engine.end(game);
+    const serpentChakra = chakraTotal(game, 0);
     engine.end(game);
     assert.equal(stunned(game, kiba).length, 0, 'no second turn of stun');
-    const enemyChakra = chakraTotal(game, 1);
-    engine.end(game);
-    assert.equal(chakraTotal(game, 1), enemyChakra, 'no chakra stolen');
+    assert.equal(chakraTotal(game, 0), serpentChakra, 'no chakra stolen');
 });
 
-test('Giant Serpent Strike destroys defense, deals 20 + 5 affliction for 3 turns, then removes 1 chakra', () => {
+test('Giant Serpent Strike destroys defense, deals 20 + 5 affliction for 3 turns, removing 1 chakra at the end of the 3rd turn', () => {
     const { game, serpent, first, sasuke, kiba } = battle();
     const host = bringBack(game, serpent, first, sasuke);
     kiba.shields = 30;
     assert.ok(engine.cast(game, host, 2, kiba));
     assert.equal(kiba.shields, 0);
     assert.equal(kiba.hp, 75);
-    nextRound(game);
-    assert.equal(kiba.hp, 70);
-    nextRound(game);
-    assert.equal(kiba.hp, 65);
+    // Chakra the enemy gets at the start of their turn (the turn after the 3rd one also loses 1).
+    const enemyTurnStart = () => { const before = chakraTotal(game, 1); engine.end(game); return chakraTotal(game, 1) - before; };
+    const normal = enemyTurnStart();
     engine.end(game);
-    const enemyChakra = chakraTotal(game, 1);
+    assert.equal(kiba.hp, 70);
+    assert.equal(enemyTurnStart(), normal, 'nothing removed yet');
+    engine.end(game);
+    assert.equal(kiba.hp, 65);
+    assert.equal(enemyTurnStart(), normal - 1, 'lost 1 chakra at the end of the 3rd turn');
     engine.end(game);
     assert.equal(kiba.hp, 65, 'only 3 turns of affliction');
-    assert.equal(chakraTotal(game, 1), enemyChakra - 1, 'lost 1 chakra once the 3 turns were over');
 });
 
 test('Orochimaru’s Resurrection brings a dead ally back as Orochimaru (S) with 30 health; then it becomes Resurrected Kusanagi', () => {
@@ -171,7 +173,7 @@ test('Orochimaru’s Resurrection brings a dead ally back as Orochimaru (S) with
     assert.deepEqual([kiba.shields, kiba.hp, chakraTotal(game, 1)], [0, 60, enemyChakra - 1]);
 });
 
-test('Giant Serpent Regeneration heals 15 a turn for 3 turns; healing past 100 becomes permanent defense; then 1 chakra', () => {
+test('Giant Serpent Regeneration heals 15 a turn for 3 turns; healing past 100 becomes permanent defense; 1 chakra at the end of the 3rd turn', () => {
     const { game, serpent, first, sasuke } = battle();
     const host = bringBack(game, serpent, first, sasuke, 90);
     assert.equal(host.hp, 90);
@@ -181,9 +183,10 @@ test('Giant Serpent Regeneration heals 15 a turn for 3 turns; healing past 100 b
     assert.deepEqual([host.hp, host.shields], [100, 20]);
     nextRound(game);
     assert.deepEqual([host.hp, host.shields], [100, 35]);
-    // Chakra gained at the start of his turns: the one after the 3 turns has 1 extra.
-    const gainedAtTurnStart = () => { engine.end(game); const before = chakraTotal(game, 0); engine.end(game); return chakraTotal(game, 0) - before; };
-    const extra = gainedAtTurnStart();
+    // End of the 3rd turn: the Serpent's team gains 1 chakra as the enemy's turn begins.
+    const chakra = chakraTotal(game, 0);
+    engine.end(game);
+    assert.equal(chakraTotal(game, 0), chakra + 1);
+    engine.end(game);
     assert.equal(host.shields, 35, 'permanent, and no more healing');
-    assert.equal(extra - gainedAtTurnStart(), 1, 'gained 1 random chakra');
 });

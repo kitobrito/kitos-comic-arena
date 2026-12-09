@@ -379,6 +379,13 @@ globalThis.buildShinobiKits = ({
   const serpentBack = (_g, u) => Boolean(u.serpentReturned);
   const orochimaruSAlive = (g, u) => living(g, u.side).some(ally => ally.fighter.id === orochimaruSId);
   const stealRandomChakra = (g, u, t) => disrupt(g, t, chakraTypes, u, true);
+  // Runs at the end of the Serpent's `turns`-th turn of a skill (before the enemy's next turn), not at the start of
+  // its following turn.
+  const atEndOfTurn = (g, u, turns, action) => {
+    const entry = { turn: g.turn + turns * 2 - 1, source: u, action, shouldContinue: () => true, context: g.context };
+    g.ticks.push(entry);
+    return entry;
+  };
   const giantSerpentRegeneration = self((g, u) => {
     const regenerate = () => {
       if (!u.hp) return;
@@ -390,7 +397,7 @@ globalThis.buildShinobiKits = ({
       if (!blocked && over > 0) u.shields += Math.min(15, over);
     };
     repeat(g, u, 3, regenerate, () => u.hp > 0);
-    const chakra = later(g, u, 3, () => gainChakra(g, u.side));
+    const chakra = atEndOfTurn(g, u, 3, () => gainChakra(g, u.side));
     chakra.shouldContinue = () => u.hp > 0;
   }, { catalogIndex: 4 });
   const resurrectedKusanagi = enemy((g, u, t) => {
@@ -6394,13 +6401,13 @@ globalThis.buildShinobiKits = ({
           if (!u.hp || effect(g, u, 'stun')?.length || !t.hp) strangle.over = true;
           return !strangle.over;
         };
-        for (let step = 1; step <= 4; step++) {
+        for (let step = 1; step <= 3; step++) {
           g.ticks.push({ turn: g.turn + step, source: u, context: g.context, ignoresStun: true, resolveWhileDefeated: true,
             shouldContinue: () => !strangle.over, action: going });
         }
         if (available(g, u, t)) stun(g, t, 'non-mental', 1);
         tick(g, u, 2, () => { if (available(g, u, t)) stun(g, t, 'non-mental', 1); }, going);
-        const steal = later(g, u, 2, () => stealRandomChakra(g, u, t));
+        const steal = atEndOfTurn(g, u, 2, () => stealRandomChakra(g, u, t));
         steal.shouldContinue = going;
       }, { allow: serpentBack }),
       // Giant Serpent Strike (Instant)
@@ -6410,7 +6417,7 @@ globalThis.buildShinobiKits = ({
         hit(g, u, t, 20);
         if (!targetable || !t.hp) return;
         afflictionOverTime(g, u, t, 3, 5);
-        const drain = later(g, u, 3, () => { if (t.hp) disrupt(g, t, chakraTypes, u); });
+        const drain = atEndOfTurn(g, u, 3, () => { if (t.hp) disrupt(g, t, chakraTypes, u); });
         drain.ignoresStun = true;
         drain.resolveWhileDefeated = true;
       }, { allow: serpentBack }),

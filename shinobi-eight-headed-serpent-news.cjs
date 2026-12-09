@@ -6,7 +6,7 @@ const id = '6a211c110000000000000031';
 const paragraphs = [
     'Orochimaru’s eight-headed serpent joins the fight. It starts by sacrificing itself into one of your allies: the next time that ally would die, they turn into the Serpent instead, with the health it had when it went in.',
     'Once back, the Serpent strangles and poisons enemies, regenerates past full health into permanent destructible defense, and can bring a fallen ally back as Orochimaru (S). While Orochimaru (S) is alive, it fights beside him with Resurrected Kusanagi.',
-    'Complete The Eight-Headed Serpent (Jinchuuriki rank) to unlock it.',
+    'It is the first character with the new Specialist role, for kits built around one unusual mechanic that changes how the team plays. Complete The Eight-Headed Serpent (Jinchuuriki rank) to unlock it.',
 ];
 
 module.exports = async function publishShinobiEightHeadedSerpent(news, appState, ObjectId) {

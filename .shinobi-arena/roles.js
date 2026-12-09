@@ -21,6 +21,7 @@
 //   Bruiser    hits hard and toughens himself up
 //   Tank       mostly toughens himself up
 //   Hybrid     an even mix with no clear focus
+//   Specialist built around one unusual mechanic that changes how the team plays (only set by hand)
 (() => {
   const num = String.raw`(?:\d+|an additional \d+)`;
   const effects = {
@@ -348,14 +349,14 @@
     '/chars/boar-masked-anbu-captain': 'Controller',
     '/chars/zo': 'Afflicter',
     '/chars/white-snake-orochimaru-(s)': 'Afflicter',
-    '/chars/eight-headed-serpent-(s)': 'Support',
+    '/chars/eight-headed-serpent-(s)': 'Specialist',
   };
 
   const cache = new WeakMap();
   globalThis.ShinobiRoles = {
     counts,
     names: ['Assassin', 'Spiker', 'AoE', 'Afflicter', 'Piercer', 'Scaler', 'Damage', 'Drainer', 'Remover', 'Controller',
-      'Counter', 'Disruptor', 'Healer', 'Protector', 'Support', 'Bruiser', 'Tank', 'Hybrid'],
+      'Counter', 'Disruptor', 'Healer', 'Protector', 'Support', 'Bruiser', 'Tank', 'Hybrid', 'Specialist'],
     // The role in code (the hand-set list, else read from the skills), ignoring the website editor.
     codeRole(fighterOrId) {
       const fighter = typeof fighterOrId === 'string'
