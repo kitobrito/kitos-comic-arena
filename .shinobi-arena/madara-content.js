@@ -21,7 +21,7 @@
     id,
     name: 'ET Mokuton Madara (S)',
     bio: 'Reanimated by Kabuto, Madara harnesses Hashirama’s stolen power, twisting nature itself to shield allies, crush enemies, and sustain himself through overwhelming battles.',
-    images: [picture('fighter-portrait.jpg', 'pageborda')],
+    images: [picture('mokuton-portrait.jpg', 'pageborda')],
     unlock: 'Mission: ' + mission,
     skills: [
       skill('Deep Forest Emergence', 'For 3 turns, Madara’s team gains 5 permanent destructible defense and all enemies take 5 damage each turn. Replaced by Sleeping Forest Pollen while active.',
