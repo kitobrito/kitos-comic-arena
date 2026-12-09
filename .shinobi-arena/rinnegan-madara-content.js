@@ -35,7 +35,7 @@
         'Marks an enemy for 10 turns. At the end of the 10th turn, the target is dealt 65 piercing damage and is fully stunned for 1 turn. This skill cannot be countered or reflected, and ignores invulnerability.',
         10, 'heaven-concealed.png', 'Physical, Ranged, Instant.', 'taijutsu', 'random'),
       skill('Edo Tensei Rinnegan',
-        'Madara steals 1 bloodline, genjutsu or ninjutsu chakra from one enemy. For 2 turns, he gains 35% unpierceable damage reduction.',
+        'Madara removes 1 bloodline, genjutsu or ninjutsu chakra from one enemy. For 2 turns, he gains 35% unpierceable damage reduction.',
         4, 'edo-tensei-rinnegan.png', 'Mental, Ranged, Instant.', 'random'),
       skill('The Second Meteor',
         'Every time Madara uses a new skill while Heaven Concealed is active, its mark and its cooldown both end 1 turn sooner.',

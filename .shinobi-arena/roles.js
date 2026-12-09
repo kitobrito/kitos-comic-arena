@@ -351,6 +351,7 @@
     '/chars/white-snake-orochimaru-(s)': 'Afflicter',
     '/chars/eight-headed-serpent-(s)': 'Specialist',
     '/chars/edo-tensei-rinnegan-madara-(s)': 'Disruptor',
+    '/chars/edo-tensei-sharingan-madara-(s)': 'Bruiser',
   };
 
   const cache = new WeakMap();

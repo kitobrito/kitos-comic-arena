@@ -110,6 +110,11 @@ globalThis.ShinobiCombat = (() => {
     return context?.tauntTargets && source === context.source && target.side !== source.side && !context.tauntTargets.has(target);
   }
 
+  // Characters `unit` can't target or affect for now (Battlefield Genjutsu): entries { target, active(game) }.
+  function cannotTarget(game, unit, target) {
+    return Boolean(unit.cannotTarget?.some(entry => entry.target === target && entry.active(game)));
+  }
+
   function apply(game, unit, key, rounds, value = true, harmful = false) {
     const source = game.context?.source;
     if (game.context?.noEffects || kamuiTransportBlocks(game, source, unit) || monsterTauntBlocks(game, source, unit)) return;
@@ -403,7 +408,8 @@ globalThis.ShinobiCombat = (() => {
       }
       if (!exposed && !effect(game, target, 'ignoreHelpful')) {
         const reduction = (effect(game, target, 'hardGuard') || 0) +
-          (starterKit(target)?.damageReduction?.(game, target) ?? 0);
+          (starterKit(target)?.damageReduction?.(game, target) ?? 0) +
+          (extra[target.fighter.id]?.damageReduction?.(game, target) ?? 0);
         value -= reduction;
         value -= target.puppetMastery ?? 0;
         if (target.pills === 3) value *= .25;
@@ -810,7 +816,7 @@ globalThis.ShinobiCombat = (() => {
         : (type === 'any' ? living(game, unit.side) : candidates(unit.side)).filter(validTarget),
       enemies: () => type === 'any' && harmStun ? []
         : (type === 'any' ? living(game, 1 - unit.side) : candidates(1 - unit.side))
-          .filter(target => (!taunter || target === taunter) && validTarget(target)),
+          .filter(target => (!taunter || target === taunter) && validTarget(target) && !cannotTarget(game, unit, target)),
     }).targets;
   }
 
@@ -873,7 +879,7 @@ globalThis.ShinobiCombat = (() => {
     // Effects that react whenever this fighter uses a new skill (they cannot be cleansed; each keeps its own end).
     if (unit.castWatchers?.length) {
       unit.castWatchers = unit.castWatchers.filter(watch => watch.until >= game.turn && watch.active());
-      for (const watch of [...unit.castWatchers]) watch.run(game, unit, { harmful, skill, index });
+      for (const watch of [...unit.castWatchers]) watch.run(game, unit, { harmful, skill, index, target });
     }
     if (effect(game, unit, 'daruiSoulNullification') || (harmful && effect(game, unit, 'windShear'))) game.context.noEffects = true;
     const blockedOutgoing = harmful && counterable && effect(game, unit, 'nextPunch');
@@ -891,9 +897,16 @@ globalThis.ShinobiCombat = (() => {
         const partner = effect(game, unit, 'isolatedWith');
         if ((isolated?.hp && recipient !== unit && isolated !== unit) ||
             (partner?.hp && recipient !== unit && recipient !== partner)) return false;
+        if (cannotTarget(game, unit, recipient)) return false;
         const dodge = effect(game, recipient, 'allianceLightningDodge');
         if (harmful && recipient.side !== unit.side && dodge && game.random() < dodge) {
           delete recipient.effects.allianceLightningDodge;
+          game.log.push(`${nameOf(recipient)} dodged ${name}.`);
+          return false;
+        }
+        // A lasting chance to dodge new enemy skills (it isn't used up).
+        const evasion = extra[recipient.fighter.id]?.dodgeChance?.(game, recipient) ?? 0;
+        if (harmful && recipient.side !== unit.side && evasion > 0 && game.random() < evasion) {
           game.log.push(`${nameOf(recipient)} dodged ${name}.`);
           return false;
         }

@@ -375,6 +375,56 @@ globalThis.buildShinobiKits = ({
   };
   // Edo Tensei Rinnegan Madara (S). Heaven Concealed lands at the end of the 10th turn of its mark; The Second
   // Meteor makes the mark (and the skill's cooldown) end 1 turn sooner each time he uses a new skill meanwhile.
+  // Edo Tensei Sharingan Madara (S).
+  const deadAllies = (g, u) => g.teams[u.side].filter(ally => ally !== u && !ally.hp).length;
+  // One Shinobi Army grows by 5 each time one of his allies dies (twice at most), and stays grown.
+  const armyGrowth = (g, u) => {
+    u.armyFallen = Math.min(2, Math.max(u.armyFallen ?? 0, deadAllies(g, u)));
+    return u.armyFallen;
+  };
+  // One Shinobi Army's hit on the enemy team: piercing while Spinning Staff Smash is active.
+  const armyStrike = (g, u) => {
+    const damage = 10 + 5 * armyGrowth(g, u);
+    const type = effect(g, u, 'staffSmash') ? 'piercing' : 'normal';
+    living(g, 1 - u.side).forEach(t => hit(g, u, t, damage, type));
+  };
+  const battlefieldAssassinate = enemy((g, u, t) => {
+    const dead = deadAllies(g, u);
+    const landed = available(g, u, t);
+    hit(g, u, t, 25 + 5 * dead);
+    if (landed && t.hp && t.hp <= 10 + 10 * dead && !effect(g, t, 'survival')) {
+      g.log.push(`${t.fighter.name} was executed.`);
+      defeat(g, t);
+    }
+  }, { catalogIndex: 4 });
+  // Battlefield Genjutsu: the enemy can't target Madara until they use 2 new skills on his allies, or both die.
+  const battlefieldGenjutsu = enemy((g, u, t) => {
+    if (!available(g, u, t)) return;
+    mark(g, t, u, 'battlefieldGenjutsu', Infinity);
+    if (!marked(g, t, u, 'battlefieldGenjutsu')) return;
+    const entry = { target: u, uses: 0 };
+    entry.active = game => {
+      const on = u.hp > 0 && t.hp > 0 && entry.uses < 2 && marked(game, t, u, 'battlefieldGenjutsu') &&
+        living(game, u.side).some(ally => ally !== u);
+      if (!on) {
+        const marks = t.marks.get(u);
+        if (marks) delete marks.battlefieldGenjutsu;
+        t.statusMarks?.delete(`${u.side}:${u.slot}:battlefieldGenjutsu`);
+      }
+      return on;
+    };
+    (t.cannotTarget ??= []).push(entry);
+    (t.castWatchers ??= []).push({
+      until: Infinity,
+      active: () => entry.active(g),
+      run(game, _caster, { target }) {
+        const allies = living(game, u.side).filter(ally => ally !== u);
+        if (target === 'all enemies' ? allies.length : allies.includes(target)) entry.uses++;
+        entry.active(game);
+      },
+    });
+  }, { validTarget: (g, u, t) => !t.cannotTarget?.some(entry => entry.target === u && entry.active(g)) });
+
   const heavenConcealedSlot = 2;
   const scheduleMeteor = (g, u, meteor) => {
     const token = {};
@@ -1316,7 +1366,7 @@ globalThis.buildShinobiKits = ({
   const mainClasses = ['physical', 'chakra', 'mental', 'affliction'];
   const sleepingForestPollen = enemy((g, u, t) => {
     mark(g, t, u, 'sleepingForestPollen', 3);
-    afflictionOverTime(g, u, t, 3, 15);
+    afflictionOverTime(g, u, t, 3, 10);
     trap(g, u, t, 3, (game, _source, target, classes) => {
       const type = mainClasses.slice(0, 3).find(candidate => classes.startsWith(candidate))
         ?? mainClasses.slice(0, 3).find(candidate => classes.includes(candidate));
@@ -6420,6 +6470,31 @@ globalThis.buildShinobiKits = ({
       // Dragon's Tail
       block,
     ], { afterCast: twinDragonsNunchaku }),
+    'edo-tensei-sharingan-madara-(s)': Object.assign([
+      // One Shinobi Army (then Battlefield Assassinate for the rest of the game)
+      enemies((g, u) => {
+        u.oneShinobiArmy = true;
+        armyStrike(g, u);
+        g.recurring.push({ source: u, active: () => true, run: () => armyStrike(g, u) });
+      }, { replace: (g, u) => u.oneShinobiArmy ? battlefieldAssassinate : null }),
+      // Spinning Staff Smash
+      self((g, u) => {
+        apply(g, u, 'staffSmash', 2);
+        apply(g, u, 'stunImmune', 2);
+        atEndOfTurn(g, u, 2, () => living(g, 1 - u.side).forEach(t => hit(g, u, t, 15, 'piercing')));
+      }),
+      // Majestic Destroyer Flame: 10 more damage and 1 more random chakra for each dead ally.
+      enemies((g, u, targets) => {
+        const dead = deadAllies(g, u);
+        targets.forEach(t => hit(g, u, t, 15 + 10 * dead, 'affliction'));
+      }, { cost: (g, u, costs) => [...costs, ...Array(deadAllies(g, u)).fill('random')] }),
+      battlefieldGenjutsu,
+    ], {
+      // One Shinobi Army: 5 unpierceable damage reduction (+5 per fallen ally, twice at most) and 10% dodge;
+      // Spinning Staff Smash: 30% dodge.
+      damageReduction: (g, u) => u.oneShinobiArmy ? 5 + 5 * armyGrowth(g, u) : 0,
+      dodgeChance: (g, u) => (u.oneShinobiArmy ? .1 : 0) + (effect(g, u, 'staffSmash') ? .3 : 0),
+    }),
     'edo-tensei-rinnegan-madara-(s)': Object.assign([
       // Madara Preta Path: for 1 turn he ignores enemy skills that cost bloodline or ninjutsu chakra.
       enemy((g, u, t) => {
@@ -6440,9 +6515,9 @@ globalThis.buildShinobiKits = ({
         apply(g, t, 'humanPathSiphon', 1, u, true);
       }),
       heavenConcealed,
-      // Edo Tensei Rinnegan
+      // Edo Tensei Rinnegan: removes (doesn't steal) 1 bloodline, genjutsu or ninjutsu chakra.
       enemy((g, u, t) => {
-        if (available(g, u, t)) disrupt(g, t, ['bloodline', 'genjutsu', 'ninjutsu'], u, true);
+        if (available(g, u, t)) disrupt(g, t, ['bloodline', 'genjutsu', 'ninjutsu'], u);
         apply(g, u, 'rinneganGuard', 2);
       }),
     ], { afterCast: secondMeteor }),
