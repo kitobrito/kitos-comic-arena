@@ -50,7 +50,7 @@ globalThis.ShinobiMissions = (() => {
   // takes the highest of these and its category's rank, so this only ever raises a mission.
   const rankByReward = {
     Kage: ['Senju Hashirama', 'Shodai Hokage', 'Nidaime Hokage', 'Sandaime Hokage', 'Yondaime Hokage', 'Namikaze Minato',
-      'Uchiha Madara', 'ET Mokuton Madara (S)', 'Edo Tensei Susanoo Madara (S)', 'Raikage (S)', 'Mizukage (S)',
+      'Uchiha Madara', 'Edo Tensei Wood Style Madara (S)', 'Edo Tensei Susanoo Madara (S)', 'Raikage (S)', 'Mizukage (S)',
       'Tsuchikage (S)', 'Kazekage Gaara (S)', 'Tsunade (S)', 'Shinobi War Tsunade (S)', 'Shinobi War Gaara (S)',
       'Shinobi War Mei (S)', 'ET Nidaime Mizukage (S)', 'ET Sandaime Raikage (S)', 'Edo Tensei Muu (S)',
       'Edo Tensei Rasa (S)', 'Karatachi Yagura', 'Edo Tensei Yagura (S)', 'Shinobi War Tobi (S)'],
