@@ -63,6 +63,11 @@
         '    </nav>',
         '    <button type="button" class="as-burger" aria-label="Menu" aria-expanded="false">' + ICONS.burger + '</button>',
         '  </header>',
+        '  <nav class="as-tabs" aria-label="Games">',
+        '    <a class="as-tab" data-as-game="comic" href="/selection.html?arena=comic">COMIC</a>',
+        '    <a class="as-tab" data-as-game="pokemon" href="/selection.html?arena=pokemon">POK&Eacute;MON</a>',
+        '    <a class="as-tab" data-as-game="shinobi" href="/shinobi-arena">SHINOBI</a>',
+        '  </nav>',
         '  <section class="as-panel as-select">',
         '    <h2 class="as-heading"><span>SELECT YOUR CHARACTER</span></h2>',
         '    <div class="as-feature">',
@@ -202,6 +207,33 @@
         });
         gamesPop.appendChild(arenaSwitch);
     }
+
+    /* ------------------------------------------------------- game tabs */
+    // Always on screen: Comic and Pokémon switch in place (the same page), Shinobi opens Shinobi Arena.
+    var gameTabs = $$('.as-tab', shell);
+    gameTabs.forEach(function (tab) {
+        var game = tab.dataset.asGame;
+        if (game === 'shinobi') return;
+        tab.addEventListener('click', function (event) {
+            var source = $('.arena-mode-button[data-arena-mode="' + game + '"]');
+            if (!source || event.metaKey || event.ctrlKey || event.shiftKey) return;
+            event.preventDefault();
+            if (!tab.classList.contains('active')) source.click();
+            try {
+                var url = new URL(window.location.href);
+                url.searchParams.set('arena', game);
+                window.history.replaceState(window.history.state, '', url.toString());
+            } catch (e) { /* history blocked */ }
+        });
+    });
+    var syncTabs = function () {
+        var current = isPokemon() ? 'pokemon' : 'comic';
+        gameTabs.forEach(function (tab) {
+            var on = tab.dataset.asGame === current;
+            tab.classList.toggle('active', on);
+            if (on) tab.setAttribute('aria-current', 'page'); else tab.removeAttribute('aria-current');
+        });
+    };
 
     /* ----------------------------------------------------------- popovers */
     var pops = { settings: $('.as-settings', shell), games: gamesPop, menu: $('.as-menu', shell) };
@@ -603,6 +635,7 @@
         syncHome();
         titleA.textContent = isPokemon() ? 'POK\u00c9MON-' : 'COMIC-';
         shell.classList.toggle('is-pokemon', isPokemon());
+        syncTabs();
         var arena = isPokemon() ? 'pokemon' : 'comic';
         if (lastArena && lastArena !== arena) {
             // New roster: put its first character in the spotlight.
@@ -617,7 +650,7 @@
     /* ---------------------------------------------------------- fit + scale */
     // The layout is drawn at a fixed design size (like the mockup) and scaled
     // to the screen, so it looks identical on every device.
-    var LAND = { w: 1002, h: 930 };
+    var LAND = { w: 1002, h: 970 };
     var PORT = { w: 412 };
     var lastRowStep = 0;
     var sizeRoster = function () {

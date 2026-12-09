@@ -9,7 +9,9 @@
   'use strict';
 
   var root = document.documentElement;
-  if (!(window.ShinobiUiLayout && window.ShinobiUiLayout.select === 'arena')) root.classList.add('ss-shinobi');
+  // The Naruto-Arena select screen needs html.ss-shinobi; Classic and Arena have their own styles.
+  var ownSelect = window.ShinobiUiLayout && ['arena', 'match'].includes(window.ShinobiUiLayout.select);
+  if (!ownSelect) root.classList.add('ss-shinobi');
 
   function fit() {
     // Pinch zoom: while the page is zoomed in, keep the stage where it is (iPhone shrinks innerWidth/Height while zoomed).
@@ -40,7 +42,8 @@
 
   var layouts = window.ShinobiUiLayout;
   var classicBattle = Boolean(layouts && layouts.ingame === 'arena');
-  var classicSelect = Boolean(layouts && layouts.select === 'arena');
+  var classicSelect = Boolean(layouts && ['arena', 'match'].includes(layouts.select));
+  var arenaSelect = Boolean(layouts && layouts.select === 'match');
 
   // Classic battle: the Comic/Pokémon board is drawn on a 996 x 560 canvas (480 wide, as tall as the phone, when
   // the phone is upright) and scaled to the window, the same way scripts/script.js does it.
@@ -75,6 +78,8 @@
     }
     root.classList.toggle('selection-scroll-shinobi', !showingBattle && !classicSelect);
     root.classList.toggle('ss-shinobi', !classicSelect || showingBattle);
+    // Comic/Pokémon select styles only while the character select shows.
+    if (arenaSelect) root.classList.toggle('selection-mockup', !showingBattle);
     if (document.body) {
       document.body.classList.add('bs-shinobi');
       document.body.classList.toggle('arena-mode-shinobi', classicBattle);
