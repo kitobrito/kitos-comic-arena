@@ -6388,7 +6388,7 @@ globalThis.buildShinobiKits = ({
       // Eight-Headed Serpent Unleashed (after the Serpent is back: Giant Serpent Regeneration)
       move('ally', (g, u, t) => {
         // Invisible and unremovable: it is a note on the ally, not a status.
-        t.revivesAs = { id: serpentId, hp: u.hp, state: { serpentReturned: true, noRevive: true } };
+        t.revivesAs = { id: serpentId, hp: u.hp, bonusChakra: true, state: { serpentReturned: true, noRevive: true } };
         u.noRevive = true;
         g.log.push(`${u.fighter.name} vanished.`);
         defeat(g, u);
