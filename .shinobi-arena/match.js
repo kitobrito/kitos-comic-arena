@@ -36,6 +36,85 @@
     iconDetails.showModal();
   }
 
+  // ---- Small info tabs (as on Naruto-Arena): hovering an effect, queued skill or skill icon opens a little box
+  // beside it; a tap (or click) pins it open until you tap anywhere else. The game behind stays usable.
+  const tip = element('div', '', 'battle-tip');
+  tip.setAttribute('role', 'tooltip');
+  tip.id = 'battle-tip';
+  tip.hidden = true;
+  document.body.append(tip);
+  let tipState = null; // { key, title, context, description, pinned }
+  function placeTip(anchor) {
+    const box = anchor.getBoundingClientRect();
+    tip.style.left = '0px';
+    tip.style.top = '0px';
+    const width = tip.offsetWidth;
+    const height = tip.offsetHeight;
+    const gap = 8;
+    const vw = document.documentElement.clientWidth;
+    const vh = window.innerHeight;
+    // Beside the icon, on whichever side has room (toward the middle of the board first), else below it.
+    let left = box.left + box.width / 2 < vw / 2 ? box.right + gap : box.left - width - gap;
+    if (left < 4 || left + width > vw - 4) left = Math.min(Math.max(4, box.left + box.width / 2 - width / 2), vw - width - 4);
+    let top = box.top;
+    if (top + height > vh - 4) top = Math.max(4, vh - height - 4);
+    tip.style.left = `${Math.round(left)}px`;
+    tip.style.top = `${Math.round(top)}px`;
+  }
+  function tipAnchor() {
+    return tipState && [...document.querySelectorAll('[data-tip-key]')]
+      .find(node => node.dataset.tipKey === tipState.key && node.isConnected && node.getClientRects().length);
+  }
+  function hideTip() {
+    tipState = null;
+    tip.hidden = true;
+  }
+  function showTip(anchor, details, pinned) {
+    tipState = { ...details, key: anchor.dataset.tipKey, pinned };
+    tip.replaceChildren(element('strong', details.title, 'battle-tip-title'));
+    if (details.lines?.length) {
+      for (const line of details.lines) tip.append(element('p', `- ${line}`, 'battle-tip-line'));
+    } else if (details.description) tip.append(element('p', details.description, 'battle-tip-text'));
+    if (details.context) tip.append(element('p', details.context, 'battle-tip-context'));
+    tip.hidden = false;
+    placeTip(anchor);
+  }
+  // The board redraws as the game changes: keep an open tab beside its icon, or close it if the icon is gone.
+  function syncTip() {
+    if (!tipState) return;
+    const anchor = tipAnchor();
+    if (anchor) placeTip(anchor);
+    else hideTip();
+  }
+  function withTip(node, key, details) {
+    node.dataset.tipKey = key;
+    node.setAttribute('aria-describedby', 'battle-tip');
+    node.addEventListener('pointerenter', event => {
+      if (event.pointerType === 'mouse' && !tipState?.pinned) showTip(node, details(), false);
+    });
+    node.addEventListener('pointerleave', event => {
+      if (event.pointerType === 'mouse' && tipState && !tipState.pinned && tipState.key === key) hideTip();
+    });
+    node.addEventListener('focus', () => { if (!tipState?.pinned) showTip(node, details(), false); });
+    node.addEventListener('blur', () => { if (tipState && !tipState.pinned && tipState.key === key) hideTip(); });
+    return () => {
+      if (tipState?.pinned && tipState.key === key) hideTip();
+      else showTip(node, details(), true);
+    };
+  }
+  document.addEventListener('pointerdown', event => {
+    if (tipState?.pinned && !event.target.closest('#battle-tip, [data-tip-key]')) hideTip();
+  }, true);
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && tipState) hideTip(); });
+  // Parts of the board (the skill viewer, effect icons) redraw on their own: follow them too.
+  let tipFrame = 0;
+  new MutationObserver(() => {
+    if (!tipState || tipFrame) return;
+    tipFrame = requestAnimationFrame(() => { tipFrame = 0; syncTip(); });
+  }).observe(document.querySelector('#battle') ?? document.body, { childList: true, subtree: true });
+  window.addEventListener('resize', syncTip);
+  window.addEventListener('scroll', syncTip, true);
+
   const opponentPanel = document.querySelector('#battle-opponent');
   opponentPanel.classList.add('bs-opp');
   const scrollPanel = BattleScrollPanel.create({ opponent: opponentPanel, skills: panel });
@@ -667,18 +746,22 @@
     icons.setAttribute('role', 'group');
     icons.setAttribute('aria-label', `${unit.fighter.name} skills`);
     skills.forEach(({ skill, title }, position) => {
-      const icon = button('', () => {
+      const icon = element('button', '', 'skill-browser-icon');
+      icon.type = 'button';
+      // Phones: a tap opens the small info tab beside the icon. Mouse: a click shows the skill in the viewer.
+      const toggle = withTip(icon, `skill:${unit.side}:${unit.slot}:${position}`,
+        () => ({ title, description: skill.description, context: unit.fighter.name }));
+      icon.addEventListener('click', event => {
         if (touchIcons.matches) {
-          showIconDetails(title, unit.fighter.name, skill.description);
+          toggle(event);
           return;
         }
+        hideTip();
         inspected = { side: unit.side, slot: unit.slot, index: position };
         renderSkillPanel();
         panel.querySelectorAll('.skill-browser-icon')[position]?.focus({ preventScroll: true });
-      }, 'skill-browser-icon');
-      icon.title = title;
+      });
       icon.setAttribute('aria-label', title);
-      if (touchIcons.matches) icon.setAttribute('aria-haspopup', 'dialog');
       icon.setAttribute('aria-pressed', String(entry?.skill === skill));
       const art = image(skillArt(skill), 'portrait');
       if (art) icon.append(art);
@@ -723,6 +806,11 @@
     panel.replaceChildren(...nodes);
   }
 
+  // Short Naruto-Arena style lines for what an effect does to the character it sits on (effect-tips.js).
+  function effectLines(source, unit, name, harmful) {
+    return globalThis.shinobiEffectLines?.(source.fighter.id, name, { harmful, self: unit === source, enemy: unit.side !== source.side }) ?? null;
+  }
+
   function statusIcons(unit, card) {
     if (!unit.hp) return;
     const box = element('div', '', 'status-icons');
@@ -734,12 +822,16 @@
       const skill = source.fighter.skills.find(entry => entry.name === name) ?? current;
       const turns = status.until === Infinity ? null : Math.max(1, Math.ceil((status.until - game.turn + 1) / 2));
       const context = `${source.fighter.name} · ${turns === null ? 'Permanent' : `${turns} turn${turns === 1 ? '' : 's'} left`}`;
-      const icon = button('', () => showIconDetails(name, context, skill?.description ?? ''), 'status-icon');
+      const icon = element('button', '', 'status-icon');
+      icon.type = 'button';
+      const turnsText = turns === null ? 'PERMANENT' : `${turns} TURN${turns === 1 ? '' : 'S'} LEFT`;
+      const toggle = withTip(icon, `status:${unit.side}:${unit.slot}:${status.side}:${status.slot}:${name}`,
+        () => ({ title: name, lines: effectLines(source, unit, name, status.harmful), description: skill?.description ?? '',
+          context: turnsText }));
+      icon.addEventListener('click', toggle);
       icon.classList.toggle('harmful', status.harmful);
       const text = `${name} · ${context}`;
-      icon.title = text;
       icon.setAttribute('aria-label', text);
-      icon.setAttribute('aria-haspopup', 'dialog');
       const art = skill && image(skillArt(skill), 'portrait');
       if (art) icon.append(art);
       else icon.textContent = '!';
@@ -755,10 +847,11 @@
         if (!hits) continue;
         const skill = engine.skillFor(game, actor, move.skill);
         const title = `Queued: ${engine.skillName(actor, move.skill, game, skill)}`;
-        const marker = button('', () => showIconDetails(title, actor.fighter.name, skill.description), 'status-icon queued-marker');
-        marker.title = title;
+        const marker = element('button', '', 'status-icon queued-marker');
+        marker.type = 'button';
+        marker.addEventListener('click', withTip(marker, `queued:${unit.side}:${unit.slot}:${move.slot}`,
+          () => ({ title, description: skill.description, context: `${actor.fighter.name} · this turn` })));
         marker.setAttribute('aria-label', title);
-        marker.setAttribute('aria-haspopup', 'dialog');
         const art = image(skillArt(skill), 'portrait');
         if (art) marker.append(art);
         else marker.textContent = '!';
@@ -1044,6 +1137,7 @@
     showBattleFeedback();
     renderEnd();
     saveDraft();
+    syncTip();
   }
 
   async function loadPlayers() {

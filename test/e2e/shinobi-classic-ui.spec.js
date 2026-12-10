@@ -96,12 +96,15 @@ test('the Classic layout works for the Shinobi character select and is the defau
         await mobile.locator('#sides .enemy-characters .character-face').first().tap();
         const mobileSkill = mobile.locator('#move-panel .skill-browser-icon').first();
         const skillName = await mobileSkill.getAttribute('aria-label');
+        // A tap opens a small info tab beside the icon (no pop-up window); tapping elsewhere closes it.
         await mobileSkill.tap();
-        const mobileDetails = mobile.getByRole('dialog', { name: skillName });
-        await expect(mobileDetails).toBeVisible();
-        await expect(mobileDetails.locator('#battle-icon-description')).not.toBeEmpty();
-        await mobileDetails.getByRole('button', { name: 'Close' }).tap();
-        await expect(mobileDetails).toBeHidden();
+        const mobileTip = mobile.locator('#battle-tip');
+        await expect(mobileTip).toBeVisible();
+        await expect(mobileTip.locator('.battle-tip-title')).toHaveText(skillName);
+        await expect(mobileTip.locator('.battle-tip-text')).not.toBeEmpty();
+        expect(await mobile.locator('dialog[open]').count()).toBe(0);
+        await mobile.locator('#move-panel .skillviewimage').first().tap();
+        await expect(mobileTip).toBeHidden();
 
         // A whole turn: queue a skill on an enemy, confirm the turn, and the opponent's turn begins.
         const ready = page => page.waitForFunction(() => !document.querySelector('#battle').hidden && !document.querySelector('#end-turn').disabled);
@@ -115,9 +118,12 @@ test('the Classic layout works for the Shinobi character select and is the defau
         const marker = page.locator('#sides .queued-marker').first();
         if (page === mobile) await marker.tap();
         else await marker.click();
-        const queuedDetails = page.getByRole('dialog', { name: /^Queued:/ });
-        await expect(queuedDetails.locator('#battle-icon-description')).not.toBeEmpty();
-        await queuedDetails.getByRole('button', { name: 'Close' }).click();
+        const queuedTip = page.locator('#battle-tip');
+        await expect(queuedTip.locator('.battle-tip-title')).toHaveText(/^Queued:/);
+        await expect(queuedTip.locator('.battle-tip-text')).not.toBeEmpty();
+        if (page === mobile) await marker.tap(); // a second tap closes it
+        else await page.keyboard.press('Escape');
+        await expect(queuedTip).toBeHidden();
         await page.locator('#end-turn').click();
         await expect(page.locator('#turn-confirmation')).toBeVisible();
         const dialog = await page.locator('#turn-confirmation').boundingBox();

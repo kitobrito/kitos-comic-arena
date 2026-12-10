@@ -171,10 +171,14 @@ globalThis.buildShinobiKits = ({
   };
   const count = (t, u, key) => t.counters.get(u)?.[key] ?? 0;
   const setCount = (t, u, key, value) => t.counters.set(u, { ...t.counters.get(u), [key]: value });
+  // The skill `owner` is casting right now, for status icons of effects that fire later (traps, cast watchers).
+  const skillOrigin = (g, owner) => g.context?.source === owner && Number.isInteger(g.context.index) ?
+    { source: owner, index: g.context.index, name: g.context.name } : null;
   const trap = (g, owner, target, rounds, run, rules = {}) => {
     if (rules.counter && effect(g, owner, 'shortCounters')) rounds--;
     if (rounds <= 0) return;
-    target.traps.push({ owner, until: g.turn + rounds * 2 - 1, run, spent: false, ...rules });
+    // Remember which skill set the trap, so effects it puts on whoever springs it show under that skill's icon.
+    target.traps.push({ owner, until: g.turn + rounds * 2 - 1, run, spent: false, origin: skillOrigin(g, owner), ...rules });
   };
   // A status the opponent cannot see (no icon on the fighter).
   const hidden = (g, unit, key, rounds, value = true, harmful = false) => {
@@ -189,6 +193,7 @@ globalThis.buildShinobiKits = ({
   const watchCasts = (g, u, target, rounds, run, active = () => true) => {
     let lastTurn = null;
     (target.castWatchers ??= []).push({
+      origin: skillOrigin(g, u),
       until: g.turn + rounds * 2 - 1,
       active: () => u.hp > 0 && target.hp > 0 && active(g, target),
       run(game, caster) {
@@ -415,6 +420,7 @@ globalThis.buildShinobiKits = ({
     };
     (t.cannotTarget ??= []).push(entry);
     (t.castWatchers ??= []).push({
+      origin: skillOrigin(g, u),
       until: Infinity,
       active: () => entry.active(g),
       run(game, _caster, { target }) {
@@ -6148,7 +6154,10 @@ globalThis.buildShinobiKits = ({
           const [move] = u.mirrorStore.splice(Math.floor(g.random() * u.mirrorStore.length), 1);
           const previous = g.context;
           g.context = { ...previous, classes: move.copiedSkill.classes.toLowerCase() };
-          move.action(g, u, t);
+          // Effects of the stored skill show under that skill's name (status icons only).
+          const before = g.statusContext;
+          g.statusContext = { source: u, index: previous.index, name: move.copiedSkill.name };
+          try { move.action(g, u, t); } finally { if (before) g.statusContext = before; else delete g.statusContext; }
           g.context = previous;
         }
         mirrorGuard(g, u);
@@ -6200,7 +6209,10 @@ globalThis.buildShinobiKits = ({
       enemy((g, u, t) => {
         const { index, move } = u.lastCast;
         g.context.bonusDamage = 5;
-        move.action(g, u, t);
+        // Effects of the recast skill show under that skill's icon (status icons only).
+        const before = g.statusContext;
+        g.statusContext = { source: u, index, name: u.lastCast.skill?.name };
+        try { move.action(g, u, t); } finally { if (before) g.statusContext = before; else delete g.statusContext; }
         u.fuuLocked = { index, until: g.turn + 2 };
       }, { allow: (_g, u) => Boolean(u.lastCast && u.lastCast.index !== 3),
         cost: (_g, u) => u.lastCast.skill.images.filter(ref => ref.kind === 'page-energy').map(() => 'random') }),

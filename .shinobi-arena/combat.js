@@ -90,9 +90,17 @@ globalThis.ShinobiCombat = (() => {
   // Which skill put an effect or mark on a character, for the status icons beside each portrait.
   // Display only: nothing in the rules reads it.
   function statusOrigin(game, harmful) {
-    const context = game.context;
+    const context = game.statusContext ?? game.context;
     if (!context?.source || !Number.isInteger(context.index)) return undefined;
     return { side: context.source.side, slot: context.source.slot, index: context.index, name: context.name, harmful: Boolean(harmful) };
+  }
+
+  // Runs `run` with status icons credited to `origin` ({ source, index, name }) instead of the skill being cast.
+  function withStatusContext(game, origin, run) {
+    if (!origin) return run();
+    const before = game.statusContext;
+    game.statusContext = origin;
+    try { return run(); } finally { if (before) game.statusContext = before; else delete game.statusContext; }
   }
 
   function kamuiTransportBlocks(game, source, target) {
@@ -879,7 +887,9 @@ globalThis.ShinobiCombat = (() => {
     // Effects that react whenever this fighter uses a new skill (they cannot be cleansed; each keeps its own end).
     if (unit.castWatchers?.length) {
       unit.castWatchers = unit.castWatchers.filter(watch => watch.until >= game.turn && watch.active());
-      for (const watch of [...unit.castWatchers]) watch.run(game, unit, { harmful, skill, index, target });
+      for (const watch of [...unit.castWatchers]) {
+        withStatusContext(game, watch.origin, () => watch.run(game, unit, { harmful, skill, index, target }));
+      }
     }
     if (effect(game, unit, 'daruiSoulNullification') || (harmful && effect(game, unit, 'windShear'))) game.context.noEffects = true;
     const blockedOutgoing = harmful && counterable && effect(game, unit, 'nextPunch');
@@ -1110,7 +1120,10 @@ globalThis.ShinobiCombat = (() => {
       const cancels = counter || trap.cancelAction;
       if (trap.spent || Boolean(trap.outgoing) !== outgoing || (cancels && !counterable)) continue;
       if (resolution.resolveReactiveDefense({
-        trigger: () => trap.run(game, source, target, classes, context),
+        trigger: () => {
+          // A sprung trap's effects belong to the trap's skill, not to the skill that sprang it (status icons only).
+          return withStatusContext(game, trap.origin, () => trap.run(game, source, target, classes, context));
+        },
         consume: () => { if (!trap.repeatCounter) trap.spent = true; },
         cancels,
       })) {
