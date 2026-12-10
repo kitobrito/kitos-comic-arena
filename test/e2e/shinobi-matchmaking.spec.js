@@ -207,7 +207,7 @@ test('Shinobi queues, cancels, reconnects and pairs both players in quick, ranke
         await first.locator('#unlock-characters').click();
         const shop = first.getByRole('dialog', { name: 'Unlock Characters' });
         await shop.getByRole('searchbox', { name: 'Find a character' }).fill('5th Gate Rock Lee');
-        await expect(shop.getByText('Required rank: Genin')).toBeVisible();
+        await expect(shop.getByText('Genin rank', { exact: true })).toBeVisible();
         await expect(shop.getByRole('button', { name: 'Buy 5th Gate Rock Lee for 100 points' })).toBeEnabled();
         await shop.getByRole('button', { name: 'Close', exact: true }).click();
         firstRole = 'admin';

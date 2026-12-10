@@ -72,7 +72,9 @@
   function showTip(anchor, details, pinned) {
     tipState = { ...details, key: anchor.dataset.tipKey, pinned };
     tip.replaceChildren(element('strong', details.title, 'battle-tip-title'));
-    if (details.description) tip.append(element('p', details.description, 'battle-tip-text'));
+    if (details.lines?.length) {
+      for (const line of details.lines) tip.append(element('p', `- ${line}`, 'battle-tip-line'));
+    } else if (details.description) tip.append(element('p', details.description, 'battle-tip-text'));
     if (details.context) tip.append(element('p', details.context, 'battle-tip-context'));
     tip.hidden = false;
     placeTip(anchor);
@@ -804,6 +806,11 @@
     panel.replaceChildren(...nodes);
   }
 
+  // Short Naruto-Arena style lines for what an effect does to the character it sits on (effect-tips.js).
+  function effectLines(source, unit, name, harmful) {
+    return globalThis.shinobiEffectLines?.(source.fighter.id, name, { harmful, self: unit === source, enemy: unit.side !== source.side }) ?? null;
+  }
+
   function statusIcons(unit, card) {
     if (!unit.hp) return;
     const box = element('div', '', 'status-icons');
@@ -819,7 +826,8 @@
       icon.type = 'button';
       const turnsText = turns === null ? 'PERMANENT' : `${turns} TURN${turns === 1 ? '' : 'S'} LEFT`;
       const toggle = withTip(icon, `status:${unit.side}:${unit.slot}:${status.side}:${status.slot}:${name}`,
-        () => ({ title: name, description: skill?.description ?? '', context: `${source.fighter.name} · ${turnsText}` }));
+        () => ({ title: name, lines: effectLines(source, unit, name, status.harmful), description: skill?.description ?? '',
+          context: turnsText }));
       icon.addEventListener('click', toggle);
       icon.classList.toggle('harmful', status.harmful);
       const text = `${name} · ${context}`;

@@ -512,7 +512,8 @@ button:focus-visible, input:focus-visible, summary:focus-visible {
   color: #1d1512;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
   font: 600 11px/1.3 Arial, Helvetica, sans-serif;
-  pointer-events: auto;
+  /* Never in the way: clicks and taps go through to the game behind it. */
+  pointer-events: none;
 }
 .battle-tip[hidden] { display: none; }
 .battle-tip-title {
@@ -531,3 +532,5 @@ button:focus-visible, input:focus-visible, summary:focus-visible {
   font-size: 11px;
   text-transform: uppercase;
 }
+.battle-tip-line { margin: 0; padding-left: 0.9em; text-indent: -0.9em; }
+.battle-tip-title + .battle-tip-line { margin-top: 2px; }

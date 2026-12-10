@@ -787,7 +787,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
     }));
 
     const files = ['roles.js', 'style.css', 'dashboard.css', 'selection-stage.css', 'scroll-select.css', 'scroll-battle.css', 'scroll-stage.js',
-        'ui-layout.js', 'classic-battle.css', 'classic-select.css', 'classic-select.js', 'arena-select.js', 'arena-select-shinobi.css', 'ui-layout-settings.js', 'app.js', 'match.js',
+        'ui-layout.js', 'classic-battle.css', 'classic-select.css', 'classic-select.js', 'arena-select.js', 'arena-select-shinobi.css', 'ui-layout-settings.js', 'app.js', 'effect-tips.js', 'match.js',
         'roster-data.js', 'skill-range.js', 'mission-data.js', 'mission-art.js', 'missions.js', 'combat-kits.js', 'combat.js', 'match-protocol.js',
         'matchmaking.js', 'profile.js', ...fighterContentFiles];
     router.get(['/', '/home.html'], (_req, res) => res.redirect(301, '/shinobi'));
