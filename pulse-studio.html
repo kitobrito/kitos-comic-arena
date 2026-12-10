@@ -149,6 +149,13 @@ select{min-height:40px;border:1px solid var(--line);border-radius:8px;background
 <div class="row"><label for="petals">Amount</label><input type="range" id="petals" min="4" max="60" value="18"><output id="petalsO"></output></div></div>
 <div class="sub" data-for="trace"><b>Trace sweep</b>
 <div class="row"><label for="dir">Direction</label><select id="dir"><option value="lr">Left → right</option><option value="rl">Right → left</option><option value="tb">Top → bottom</option><option value="bt">Bottom → top</option></select><span></span></div></div>
+<div class="sub" data-for="storm"><b>Storm clouds</b>
+<div class="row"><label for="cover">Clouds</label><select id="cover"><option value="around">Around selection</option><option value="all">Whole background</option></select><span></span></div>
+<div class="row"><label for="stormCol">Cloud color</label><input type="color" id="stormCol" value="#3d9bff" style="width:56px;height:36px;border:0;background:none;padding:0"><span></span></div>
+<div class="row"><label for="cSpread">Spread</label><input type="range" id="cSpread" min="30" max="300" value="120"><output id="cSpreadO"></output></div>
+<div class="row"><label for="cThick">Thickness</label><input type="range" id="cThick" min="10" max="100" value="60"><output id="cThickO"></output></div>
+<div class="row"><label for="cOpac">Opacity</label><input type="range" id="cOpac" min="20" max="100" value="85"><output id="cOpacO"></output></div>
+<div class="row"><label for="flashes">Flashes / cycle</label><input type="range" id="flashes" min="0" max="3" value="1"><output id="flashesO"></output></div></div>
 <div class="sub" data-for="echo"><b>Echo outline</b>
 <div class="row"><label for="echoN">Echoes</label><input type="range" id="echoN" min="1" max="4" value="2"><output id="echoNO"></output></div></div>
 </div>
@@ -167,14 +174,14 @@ select{min-height:40px;border:1px solid var(--line);border-radius:8px;background
 <script>
 {
 const $=id=>document.getElementById(id);
-const FX=[["heart","Heartbeat"],["splat","Paint splatter"],["shine","Shine & sparkle"],["neon","Neon flicker"],["glitch","Glitch"],["ember","Embers"],["rainbow","Rainbow"],["bolt","Lightning"],["aura","Chakra aura"],["float","Floating icons"],["sakura","Sakura petals"],["trace","Trace sweep"],["breathe","Breathe"],["echo","Echo outline"]];
+const FX=[["heart","Heartbeat"],["splat","Paint splatter"],["shine","Shine & sparkle"],["neon","Neon flicker"],["glitch","Glitch"],["ember","Embers"],["rainbow","Rainbow"],["bolt","Lightning"],["aura","Chakra aura"],["float","Floating icons"],["sakura","Sakura petals"],["trace","Trace sweep"],["breathe","Breathe"],["echo","Echo outline"],["storm","Storm clouds"]];
 const COLORS=["#ff1f4b","#ff7a1a","#ffd21f","#28e07a","#20d8ff","#4d6bff","#b04dff","#ffffff"];
 const S={fx:{heart:true},color:"#ff1f4b",name:"sample"};
-const ranges=["bpm","beats","str","spread","grow","swell","dub","drops","reach","count","scale","fps","bolts","auraH","floatN","petals","echoN"];
-const fmt={bpm:v=>v,beats:v=>v,str:v=>v+"%",spread:v=>v+"%",grow:v=>v+"px",swell:v=>v+"%",dub:v=>v+"%",drops:v=>v,reach:v=>v+"%",count:v=>v,scale:v=>v+"%",fps:v=>v+" fps",bolts:v=>v,auraH:v=>v+"%",floatN:v=>v,petals:v=>v,echoN:v=>v};
-try{const sv=JSON.parse(localStorage.getItem("pulseStudio")||"null");if(sv){for(const k of ranges)if(sv[k]!=null)$(k).value=sv[k];if(sv.fx)S.fx=sv.fx;if(sv.color)S.color=sv.color;if(sv.ring!=null)$("ring").checked=sv.ring;if(sv.flash!=null)$("flash").checked=sv.flash;if(sv.shape)$("shape").value=sv.shape;if(sv.dir)$("dir").value=sv.dir}}catch(e){}
+const ranges=["bpm","beats","str","spread","grow","swell","dub","drops","reach","count","scale","fps","bolts","auraH","floatN","petals","echoN","cSpread","cThick","flashes","cOpac"];
+const fmt={bpm:v=>v,beats:v=>v,str:v=>v+"%",spread:v=>v+"%",grow:v=>v+"px",swell:v=>v+"%",dub:v=>v+"%",drops:v=>v,reach:v=>v+"%",count:v=>v,scale:v=>v+"%",fps:v=>v+" fps",bolts:v=>v,auraH:v=>v+"%",floatN:v=>v,petals:v=>v,echoN:v=>v,cSpread:v=>v+"%",cThick:v=>v+"%",flashes:v=>v,cOpac:v=>v+"%"};
+try{const sv=JSON.parse(localStorage.getItem("pulseStudio")||"null");if(sv){for(const k of ranges)if(sv[k]!=null)$(k).value=sv[k];if(sv.fx)S.fx=sv.fx;if(sv.color)S.color=sv.color;if(sv.ring!=null)$("ring").checked=sv.ring;if(sv.flash!=null)$("flash").checked=sv.flash;if(sv.shape)$("shape").value=sv.shape;if(sv.dir)$("dir").value=sv.dir;if(sv.cover)$("cover").value=sv.cover;if(sv.stormCol)$("stormCol").value=sv.stormCol}}catch(e){}
 const V=k=>+$(k).value;
-function saveSettings(){try{const o={fx:S.fx,color:S.color,ring:$("ring").checked,flash:$("flash").checked,shape:$("shape").value,dir:$("dir").value};for(const k of ranges)o[k]=$(k).value;localStorage.setItem("pulseStudio",JSON.stringify(o))}catch(e){}}
+function saveSettings(){try{const o={fx:S.fx,color:S.color,ring:$("ring").checked,flash:$("flash").checked,shape:$("shape").value,dir:$("dir").value,cover:$("cover").value,stormCol:$("stormCol").value};for(const k of ranges)o[k]=$(k).value;localStorage.setItem("pulseStudio",JSON.stringify(o))}catch(e){}}
 
 // ---------- UI ----------
 $("fx").innerHTML=FX.map(([k,n])=>`<button class="chip" data-fx="${k}" aria-pressed="${!!S.fx[k]}">${n}</button>`).join("");
@@ -184,8 +191,8 @@ $("fx").onclick=e=>{const b=e.target.closest("[data-fx]");if(!b)return;const k=b
 function setColor(c){S.color=c;$("cpick").value=c;document.querySelectorAll("#sw [data-c]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.c===c));recolor();saveSettings()}
 $("sw").onclick=e=>{const b=e.target.closest("[data-c]");if(b)setColor(b.dataset.c)};
 $("sw").addEventListener("input",e=>{if(e.target.id==="cpick")setColor(e.target.value)});
-for(const k of ranges){const f=()=>{$(k+"O").textContent=fmt[k]($(k).value)};f();$(k).addEventListener("input",()=>{f();saveSettings();if(k==="grow")schedulePrep();if(k==="bpm"||k==="beats")retime()})}
-$("ring").onchange=$("flash").onchange=$("shape").onchange=$("dir").onchange=saveSettings;syncSubs();
+for(const k of ranges){const f=()=>{$(k+"O").textContent=fmt[k]($(k).value)};f();$(k).addEventListener("input",()=>{f();saveSettings();if(k==="grow")schedulePrep();if(k==="cSpread")prepStorm();if(k==="bpm"||k==="beats")retime()})}
+$("ring").onchange=$("flash").onchange=$("shape").onchange=$("dir").onchange=saveSettings;$("cover").onchange=()=>{saveSettings();prepStorm()};$("stormCol").oninput=saveSettings;syncSubs();
 
 // ---------- image state ----------
 let W=770,H=560,frames=[],D=1,animated=false,P=1,cycles=1;
@@ -297,7 +304,7 @@ function prep(){const g=V("grow"),gc=mk(W,H),gx=gc.getContext("2d",{willReadFreq
   outC=mk(W,H);const ox2=outC.getContext("2d"),rr=Math.max(2,Math.round(2*Math.max(W,H)/770));
   for(let a=0;a<16;a++)ox2.drawImage(gc,Math.round(rr*Math.cos(a*Math.PI/8)),Math.round(rr*Math.sin(a*Math.PI/8)));
   ox2.globalCompositeOperation="destination-out";ox2.drawImage(gc,0,0);ox2.globalCompositeOperation="source-over";
-  tmpA=mk(W,H);tmpB=mk(W,H)}
+  tmpA=mk(W,H);tmpB=mk(W,H);prepStorm()}
 function recolor(){if(!glowC)return;const x=glowC.getContext("2d");x.globalCompositeOperation="source-in";x.fillStyle=S.color;x.fillRect(0,0,W,H);x.globalCompositeOperation="source-over"}
 function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const hex2rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
@@ -320,6 +327,7 @@ function render(ctx,t,k){const fr=frameAt(t);ctx.setTransform(k,0,0,k,0,0);ctx.g
   let col=hex2rgb(S.color);if(fx.rainbow){col=hsl((t/D)*360*Math.max(1,Math.round(cycles/2)))}
   const neon=fx.neon?neonOn(t):1,gl=fx.glitch?glitchAmt(t):0;
   // glow amount from the active effects
+  if(fx.storm)drawStorm(ctx,t,k);
   let ga=0;if(fx.heart)ga+=0.25+0.95*e;if(fx.neon)ga+=0.9*neon;if(fx.shine)ga+=0.15;if(fx.rainbow&&!fx.heart&&!fx.neon)ga+=0.35;if(fx.ember)ga+=0.2;if(fx.splat&&!fx.heart)ga+=0.1;
   const br=fx.breathe?0.5-0.5*Math.cos(2*Math.PI*(((t%P)+P)%P)/P):0;if(fx.breathe)ga+=0.12+0.95*br;if(fx.aura)ga+=0.3;if(fx.trace)ga+=0.1;
   const zap=fx.bolt?boltFlash(t):0;if(fx.bolt)ga+=0.12+0.5*zap;
@@ -331,7 +339,7 @@ function render(ctx,t,k){const fr=frameAt(t);ctx.setTransform(k,0,0,k,0,0);ctx.g
   if(fx.aura)drawAura(ctx,t,col,f,str,k,sp);
   if(fx.trace)drawTraceGlow(ctx,t,col,f,str,k);
   // glyph pass (the selected pixels, recoloured / swelled)
-  const needG=fx.heart||fx.rainbow||fx.neon||fx.shine||gl||fx.breathe||fx.trace||zap>0.3;
+  const needG=fx.heart||fx.rainbow||fx.neon||fx.shine||gl||fx.breathe||fx.trace||zap>0.3||fx.storm;
   if(needG)for(const g of G){const x=g.g.getContext("2d");x.globalCompositeOperation="source-over";x.globalAlpha=1;x.clearRect(0,0,g.w,g.h);x.drawImage(fr,-g.x,-g.y);
     x.globalCompositeOperation="destination-in";x.drawImage(g.m,0,0);x.globalCompositeOperation="source-atop";
     if(fx.rainbow){x.globalCompositeOperation="color";x.fillStyle=rgba(col,1);x.fillRect(0,0,g.w,g.h);x.globalCompositeOperation="destination-in";x.drawImage(g.m,0,0);x.globalCompositeOperation="source-atop"}
@@ -438,6 +446,41 @@ function drawSakura(ctx,t,f,str){const n=V("petals"),r=rng(61),nl=loopN(3.2),pin
     ctx.fillStyle=rgba(c,1);ctx.beginPath();ctx.moveTo(0,-sz);ctx.bezierCurveTo(sz*0.9,-sz*0.6,sz*0.7,sz*0.7,0,sz);ctx.bezierCurveTo(-sz*0.7,sz*0.7,-sz*0.9,-sz*0.6,0,-sz);ctx.fill();
     ctx.fillStyle="rgba(255,255,255,.45)";ctx.beginPath();ctx.ellipse(0,-sz*0.2,sz*0.18,sz*0.45,0,0,7);ctx.fill();ctx.restore()}
   ctx.restore()}
+
+// ---------- storm clouds ----------
+const TS=256;let tileA=null,tileB=null,LW=0,LH=0,fall=null,stormC=null,stormD=null;
+function tile(seed){const r=rng(seed),out=new Float32Array(TS*TS);let amp=1,tot=0;
+  for(const per of[4,8,16,32,64]){const g=new Float32Array(per*per);for(let i=0;i<g.length;i++)g[i]=r();const cs=TS/per;
+    for(let y=0;y<TS;y++){const gy=y/cs,y0=Math.floor(gy),fy=gy-y0,sy=fy*fy*(3-2*fy),ya=y0%per,yb=(y0+1)%per;
+      for(let x=0;x<TS;x++){const gx=x/cs,x0=Math.floor(gx),fx=gx-x0,sx=fx*fx*(3-2*fx),xa=x0%per,xb=(x0+1)%per;
+        const a=g[ya*per+xa]+(g[ya*per+xb]-g[ya*per+xa])*sx,b=g[yb*per+xa]+(g[yb*per+xb]-g[yb*per+xa])*sx;out[y*TS+x]+=amp*(a+(b-a)*sy)}}
+    tot+=amp;amp*=0.55}
+  for(let i=0;i<out.length;i++)out[i]/=tot;return out}
+function samp(T,x,y){x=((x%TS)+TS)%TS;y=((y%TS)+TS)%TS;const x0=x|0,y0=y|0,fx=x-x0,fy=y-y0,x1=(x0+1)%TS,y1=(y0+1)%TS;
+  const a=T[y0*TS+x0]+(T[y0*TS+x1]-T[y0*TS+x0])*fx,b=T[y1*TS+x0]+(T[y1*TS+x1]-T[y1*TS+x0])*fx;return a+(b-a)*fy}
+function prepStorm(){if(!tileA){tileA=tile(11);tileB=tile(23)}LW=Math.ceil(W/2);LH=Math.ceil(H/2);stormC=mk(LW,LH);stormD=stormC.getContext("2d").createImageData(LW,LH);
+  fall=new Float32Array(LW*LH);if($("cover").value==="all"||!glowC){fall.fill(1);return}
+  const c=mk(LW,LH),x=c.getContext("2d",{willReadFrequently:true}),R=Math.max(4,30*V("cSpread")/100*Math.max(W,H)/770);
+  const OFF=LW*4,R2=R*2;for(let i=0;i<3;i++){x.shadowColor="#fff";x.shadowBlur=R2*(1+i*0.6);x.shadowOffsetX=OFF;x.globalCompositeOperation="lighter";x.drawImage(glowC,-OFF,0,LW,LH)}
+  const d=x.getImageData(0,0,LW,LH).data;let mx=0;for(let i=0;i<fall.length;i++){fall[i]=d[i*4+3]/255;if(fall[i]>mx)mx=fall[i]}
+  for(let i=0;i<fall.length;i++){const q=Math.min(1,fall[i]/((mx||1)*0.55));fall[i]=q*q*(3-2*q)}}
+function stormFlash(t){const n=V("flashes");if(!n)return 0;const c=Math.floor(t/P)%cycles,tb=((t%P)+P)%P,r=rng(4000+c*17);let v=0;
+  for(let i=0;i<n;i++){const s0=r()*P*0.85,sub=[0,0.07+r()*0.05,0.2+r()*0.1].slice(0,2+(r()<0.4?1:0));
+    for(const o of sub){const x=tb-(s0+o);if(x>=0)v+=Math.exp(-x/0.06)*(o?0.75:1)}}return Math.min(1,v)}
+function drawStorm(ctx,t,k){if(!stormD||!fall)return;const Tl=D/loopN(2.4),ph=((t%Tl)+Tl)%Tl/Tl,ph2=(ph+0.5)%1,w1=1-Math.abs(2*ph-1),w2=1-w1;
+  const fl=stormFlash(t),col=hex2rgb($("stormCol").value),dark=col.map(v=>v*0.18),light=mix(col,[255,255,255],0.75),thr=0.52-0.42*V("cThick")/100,op=V("cOpac")/100,sc=TS/(LW*0.75),dist=34;
+  const d=stormD.data;for(let y=0;y<LH;y++)for(let x=0;x<LW;x++){const i=y*LW+x,fa=fall[i]*fall[i];if(fa<0.003){d[i*4+3]=0;continue}
+    const u=x*sc,v=y*sc;
+    const a=samp(tileA,u+ph*dist,v-ph*dist*0.4)*w1+samp(tileA,u+ph2*dist,v-ph2*dist*0.4)*w2;
+    const b=samp(tileB,u*1.7-ph*dist*1.3,v*1.7+ph*dist*0.5)*w1+samp(tileB,u*1.7-ph2*dist*1.3,v*1.7+ph2*dist*0.5)*w2;
+    const bl=Math.abs(2*b-1);let dn=a*0.85+bl*0.32-0.1;const al=Math.max(0,Math.min(1,(dn-thr)/0.26))*fa;
+    let r,g,bb;const s1=Math.max(0,Math.min(1,(dn-thr)/0.3)),s2=Math.max(0,Math.min(1,(dn-thr-0.22)/0.25));
+    r=dark[0]+(col[0]-dark[0])*s1;g=dark[1]+(col[1]-dark[1])*s1;bb=dark[2]+(col[2]-dark[2])*s1;
+    r+=(light[0]-r)*s2;g+=(light[1]-g)*s2;bb+=(light[2]-bb)*s2;
+    const lit=fl*(0.35+0.65*s1);r+=(255-r)*lit*0.8;g+=(255-g)*lit*0.8;bb+=(255-bb)*lit*0.8;
+    d[i*4]=r;d[i*4+1]=g;d[i*4+2]=bb;d[i*4+3]=255*Math.min(1,al*op*(1+0.5*fl))}
+  stormC.getContext("2d").putImageData(stormD,0,0);ctx.save();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";ctx.drawImage(stormC,0,0,W,H);
+  if(fl>0.05){ctx.globalCompositeOperation="screen";ctx.globalAlpha=0.35*fl;ctx.drawImage(stormC,0,0,W,H)}ctx.restore()}
 
 // ---------- preview loop ----------
 let tnow=0,t0=performance.now();
