@@ -20675,6 +20675,10 @@ app.get(['/resetaccount', '/resetaccount.html'], (req, res) => {
     res.sendFile(path.join(__dirname, 'resetaccount.html'));
 });
 
+app.get(['/pulse-studio', '/pulse-studio.html'], (req, res) => {
+    res.sendFile(path.join(__dirname, 'pulse-studio.html'));
+});
+
 app.get(['/changebackgrounds', '/changebackgrounds.html'], (req, res) => {
     res.sendFile(path.join(__dirname, 'changebackgrounds.html'));
 });
