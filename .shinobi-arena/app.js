@@ -695,6 +695,8 @@ const missionDialog = document.querySelector('#mission-dialog');
 const missionSearch = document.querySelector('#mission-search');
 const missionPurchaseStatus = document.querySelector('#mission-purchase-status');
 
+const missionsOnOpen = new Set();
+
 function renderMissions() {
   const account = ShinobiProfile.account;
   const balance = document.querySelector('#mission-points');
@@ -703,12 +705,21 @@ function renderMissions() {
   const expanded = new Set([...missionDialog.querySelectorAll('details[open][data-mission-id]')]
     .map(entry => entry.dataset.missionId));
   const query = missionSearch.value.trim().toLowerCase();
+  // In game, only missions still left to do: a mission is done once it is completed or the player already
+  // has every character it unlocks (most characters are unlocked from the start). The site's Missions page
+  // still lists them all.
+  const done = mission => ShinobiMissions.complete(mission) || (!mission.borderReward &&
+    mission.unlocks.filter(id => byId.has(id)).every(id => ShinobiMissions.owned(id)));
+  // A mission finished while the window is open (say, by buying its character) stays until it is reopened.
   const visibleMissions = ShinobiMissions.missions.filter(mission =>
-    mission.borderReward || mission.unlocks.some(id => byId.has(id)));
+    (mission.borderReward || mission.unlocks.some(id => byId.has(id))) && (!done(mission) || missionsOnOpen.has(mission.id)));
+  if (!missionDialog.open) visibleMissions.forEach(mission => missionsOnOpen.add(mission.id));
   const matches = visibleMissions.filter(mission =>
     [mission.name, mission.category, ...mission.unlocks.map(id => byId.get(id)?.name), ...mission.objectives]
       .join(' ').toLowerCase().includes(query));
-  document.querySelector('#mission-count').textContent = `${matches.length} of ${visibleMissions.length} missions`;
+  document.querySelector('#mission-count').textContent = visibleMissions.length
+    ? `${matches.length} of ${visibleMissions.length} missions left`
+    : 'All missions completed. Every mission is still listed on the Missions page.';
   function missionEntry(mission) {
     const entry = element('details');
     entry.dataset.missionId = mission.id;
@@ -810,7 +821,10 @@ function renderMissions() {
 }
 
 function openMissions(query = '') {
-  if (!missionDialog.open) missionPurchaseStatus.textContent = '';
+  if (!missionDialog.open) {
+    missionPurchaseStatus.textContent = '';
+    missionsOnOpen.clear();
+  }
   missionSearch.value = query;
   renderMissions();
   if (!missionDialog.open) missionDialog.showModal();
