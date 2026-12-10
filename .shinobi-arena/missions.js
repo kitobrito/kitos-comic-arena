@@ -54,7 +54,7 @@ globalThis.ShinobiMissions = (() => {
       'Tsuchikage (S)', 'Kazekage Gaara (S)', 'Tsunade (S)', 'Shinobi War Tsunade (S)', 'Shinobi War Gaara (S)',
       'Shinobi War Mei (S)', 'ET Nidaime Mizukage (S)', 'ET Sandaime Raikage (S)', 'Edo Tensei Muu (S)',
       'Edo Tensei Rasa (S)', 'Karatachi Yagura', 'Edo Tensei Yagura (S)', 'Shinobi War Tobi (S)'],
-    Akatsuki: ['Uchiha Itachi', 'Uchiha Itachi (S)', 'Susanoo Itachi (S)', 'Edo Tensei Itachi (S)', 'ET Susanoo Itachi (S)',
+    Akatsuki: ['Uchiha Itachi (S)', 'Susanoo Itachi (S)', 'Edo Tensei Itachi (S)', 'ET Susanoo Itachi (S)',
       'Hoshigaki Kisame', 'Hoshigaki Kisame (S)', 'Deidara (S)', 'True Art Deidara (S)', 'Edo Tensei Deidara (S)',
       'Hiruko Sasori (S)', 'Sasori of the Red Sand (S)', 'True Form Sasori', 'Edo Tensei Sasori (S)', 'Hidan (S)',
       'Kakuzu (S)', 'Edo Tensei Kakuzu (S)', 'Konan (S)', 'Konan of the Rain (S)', 'Nagato (S)', 'Edo Tensei Nagato (S)',
@@ -75,7 +75,7 @@ globalThis.ShinobiMissions = (() => {
       'Kisame Body Double (S)', 'Edo Tensei Zabuza (S)', 'Edo Tensei Kimimaro (S)', 'Edo Tensei Mangetsu (S)',
       'Edo Tensei Jinpachi (S)', 'Edo Tensei Ameyuri (S)', 'Edo Tensei Kuriarare (S)', 'Edo Tensei Fuguki (S)',
       'Edo Tensei Jinin (S)', 'Edo Tensei Pakura (S)', 'Edo Tensei Haku (S)', 'Young Kushina'],
-    'Missing-Nin': ['Momochi Zabuza', 'Kimimaro', 'Yakushi Kabuto', 'Yakushi Kabuto (S)', 'Cursed Seal Sasuke',
+    'Missing-Nin': ['Uchiha Itachi', 'Momochi Zabuza', 'Kimimaro', 'Yakushi Kabuto', 'Yakushi Kabuto (S)', 'Cursed Seal Sasuke',
       'Hebi Sasuke (S)', 'Hozuki Suigetsu (S)', 'Karin (S)', 'Juugo (S)', 'Guren (S)', 'Mitarashi Anko', 'Baki',
       'Gekko Hayate'],
     Chuunin: ['5th Gate Rock Lee', 'Uzumaki Naruto (S)', 'Haruno Sakura (S)', 'Young Nagato (S)', 'Young Konan (S)',
@@ -91,7 +91,9 @@ globalThis.ShinobiMissions = (() => {
   function rankOf(mission) {
     const explicit = rankNames.findIndex(name => mission.requirements?.includes(`Rank: At least ${name}`));
     if (explicit >= 0) return explicit;
-    return Math.max(categoryRanks[mission.category] ?? 0, ...mission.unlocks.map(id => rewardRanks.get(id) ?? 0));
+    // Without a rank set on the mission itself, no mission goes above Sannin (no Akatsuki or Kage missions).
+    return Math.min(rankNames.indexOf('Sannin'),
+      Math.max(categoryRanks[mission.category] ?? 0, ...mission.unlocks.map(id => rewardRanks.get(id) ?? 0)));
   }
   // Every unlock mission is one goal, harder the higher its rank: 4, 6, 8 or 10 wins, then 6 wins in a row
   // for Jinchuuriki and Akatsuki missions and 8 in a row for Kage missions.

@@ -48,6 +48,13 @@ test('the Classic layout works for the Shinobi character select and is the defau
         await desktop.keyboard.press('Escape');
         await desktop.locator('#tray-missions').click();
         await expect(desktop.locator('#mission-dialog')).toBeVisible();
+        // In game, only missions still left: none whose characters the player already has.
+        await expect(desktop.locator('#mission-count')).toContainText('missions left');
+        expect(await desktop.evaluate(() => [...document.querySelectorAll('#mission-list details')]
+            .map(entry => ShinobiMissions.missions.find(mission => mission.id === entry.dataset.missionId))
+            .filter(mission => ShinobiMissions.complete(mission) || mission.unlocks.every(id => ShinobiMissions.owned(id)))
+            .map(mission => mission.name))).toEqual([]);
+        expect(await desktop.locator('#mission-list details').count()).toBeGreaterThan(0);
         await desktop.locator('#mission-dialog form[method=dialog] button').click();
 
         // The chooser offers the layouts, with Classic chosen and the Arena screen marked as the default.

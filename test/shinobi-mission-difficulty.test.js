@@ -46,9 +46,13 @@ test('every unlock mission is one goal with 1 to 3 characters, scaled by its ran
     const rankOfReward = name => rankOf(missions.find(mission => mission.unlocks.includes(
         globalThis.shinobiRoster.roster.find(fighter => fighter.name === name).id)));
     assert.equal(rankOfReward('Shark Form Kisame (S)'), 6);
-    assert.equal(rankOfReward('Hoshigaki Kisame (S)'), 8);
-    assert.equal(rankOfReward('Senju Hashirama'), 9);
-    assert.equal(rankOfReward('Killer Bee (S)'), 7);
+    // No mission goes above Sannin unless the mission itself sets a higher rank (only Jinchuuriki ones do).
+    assert.equal(rankOfReward('Hoshigaki Kisame (S)'), 6);
+    assert.equal(rankOfReward('Senju Hashirama'), 6);
+    assert.equal(rankOfReward('Killer Bee (S)'), 6);
+    assert.equal(rankOfReward('Uchiha Itachi'), 3, 'Itachi is a Missing-Nin mission');
+    assert.equal(rankOf(byId('/mission/the-forest-reborn')), 7);
+    assert.ok(unlockMissions.every(mission => rankOf(mission) <= 7), 'no Akatsuki or Kage missions');
     assert.equal(rankOfReward('Hatake Kakashi (S)'), 5);
     assert.equal(rankOfReward('Inuzuka Kiba (S)'), 2);
     assert.equal(byId('/mission/the-blue-beast-of-the-leaf').displayObjectives[0], 'Win 10 battles with Rock Lee or Maito Gai.');
