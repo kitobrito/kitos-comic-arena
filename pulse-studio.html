@@ -90,6 +90,7 @@ header p{margin:0;color:var(--mute);font-size:14px}
 .row{display:grid;grid-template-columns:7.6em minmax(0,1fr) 3.4em;gap:8px;align-items:center;min-height:40px}
 .row label{font-size:14px}.row output{text-align:right;font-variant-numeric:tabular-nums;color:var(--mute);font-size:14px}
 input[type=range]{width:100%;accent-color:var(--acc);height:32px}
+select{min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:0 8px;font-size:15px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{background:var(--acc2);color:var(--ink);border-color:var(--line);font-size:14px;min-height:40px}
 .chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
@@ -137,6 +138,19 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 <div class="row"><label for="reach">Reach</label><input type="range" id="reach" min="20" max="200" value="90"><output id="reachO"></output></div></div>
 <div class="sub" data-for="ember"><b>Embers</b>
 <div class="row"><label for="count">Amount</label><input type="range" id="count" min="5" max="120" value="40"><output id="countO"></output></div></div>
+<div class="sub" data-for="bolt"><b>Lightning</b>
+<div class="row"><label for="bolts">Bolts</label><input type="range" id="bolts" min="1" max="8" value="3"><output id="boltsO"></output></div></div>
+<div class="sub" data-for="aura"><b>Chakra aura</b>
+<div class="row"><label for="auraH">Height</label><input type="range" id="auraH" min="20" max="250" value="100"><output id="auraHO"></output></div></div>
+<div class="sub" data-for="float"><b>Floating icons</b>
+<div class="row"><label for="shape">Shape</label><select id="shape"><option value="heart">Hearts</option><option value="star">Stars</option><option value="bubble">Bubbles</option></select><span></span></div>
+<div class="row"><label for="floatN">Amount</label><input type="range" id="floatN" min="3" max="40" value="12"><output id="floatNO"></output></div></div>
+<div class="sub" data-for="sakura"><b>Sakura petals</b>
+<div class="row"><label for="petals">Amount</label><input type="range" id="petals" min="4" max="60" value="18"><output id="petalsO"></output></div></div>
+<div class="sub" data-for="trace"><b>Trace sweep</b>
+<div class="row"><label for="dir">Direction</label><select id="dir"><option value="lr">Left → right</option><option value="rl">Right → left</option><option value="tb">Top → bottom</option><option value="bt">Bottom → top</option></select><span></span></div></div>
+<div class="sub" data-for="echo"><b>Echo outline</b>
+<div class="row"><label for="echoN">Echoes</label><input type="range" id="echoN" min="1" max="4" value="2"><output id="echoNO"></output></div></div>
 </div>
 
 <div class="card"><h2>Export GIF</h2>
@@ -153,14 +167,14 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 <script>
 {
 const $=id=>document.getElementById(id);
-const FX=[["heart","Heartbeat"],["splat","Paint splatter"],["shine","Shine & sparkle"],["neon","Neon flicker"],["glitch","Glitch"],["ember","Embers"],["rainbow","Rainbow"]];
+const FX=[["heart","Heartbeat"],["splat","Paint splatter"],["shine","Shine & sparkle"],["neon","Neon flicker"],["glitch","Glitch"],["ember","Embers"],["rainbow","Rainbow"],["bolt","Lightning"],["aura","Chakra aura"],["float","Floating icons"],["sakura","Sakura petals"],["trace","Trace sweep"],["breathe","Breathe"],["echo","Echo outline"]];
 const COLORS=["#ff1f4b","#ff7a1a","#ffd21f","#28e07a","#20d8ff","#4d6bff","#b04dff","#ffffff"];
 const S={fx:{heart:true},color:"#ff1f4b",name:"sample"};
-const ranges=["bpm","beats","str","spread","grow","swell","dub","drops","reach","count","scale","fps"];
-const fmt={bpm:v=>v,beats:v=>v,str:v=>v+"%",spread:v=>v+"%",grow:v=>v+"px",swell:v=>v+"%",dub:v=>v+"%",drops:v=>v,reach:v=>v+"%",count:v=>v,scale:v=>v+"%",fps:v=>v+" fps"};
-try{const sv=JSON.parse(localStorage.getItem("pulseStudio")||"null");if(sv){for(const k of ranges)if(sv[k]!=null)$(k).value=sv[k];if(sv.fx)S.fx=sv.fx;if(sv.color)S.color=sv.color;if(sv.ring!=null)$("ring").checked=sv.ring;if(sv.flash!=null)$("flash").checked=sv.flash}}catch(e){}
+const ranges=["bpm","beats","str","spread","grow","swell","dub","drops","reach","count","scale","fps","bolts","auraH","floatN","petals","echoN"];
+const fmt={bpm:v=>v,beats:v=>v,str:v=>v+"%",spread:v=>v+"%",grow:v=>v+"px",swell:v=>v+"%",dub:v=>v+"%",drops:v=>v,reach:v=>v+"%",count:v=>v,scale:v=>v+"%",fps:v=>v+" fps",bolts:v=>v,auraH:v=>v+"%",floatN:v=>v,petals:v=>v,echoN:v=>v};
+try{const sv=JSON.parse(localStorage.getItem("pulseStudio")||"null");if(sv){for(const k of ranges)if(sv[k]!=null)$(k).value=sv[k];if(sv.fx)S.fx=sv.fx;if(sv.color)S.color=sv.color;if(sv.ring!=null)$("ring").checked=sv.ring;if(sv.flash!=null)$("flash").checked=sv.flash;if(sv.shape)$("shape").value=sv.shape;if(sv.dir)$("dir").value=sv.dir}}catch(e){}
 const V=k=>+$(k).value;
-function saveSettings(){try{const o={fx:S.fx,color:S.color,ring:$("ring").checked,flash:$("flash").checked};for(const k of ranges)o[k]=$(k).value;localStorage.setItem("pulseStudio",JSON.stringify(o))}catch(e){}}
+function saveSettings(){try{const o={fx:S.fx,color:S.color,ring:$("ring").checked,flash:$("flash").checked,shape:$("shape").value,dir:$("dir").value};for(const k of ranges)o[k]=$(k).value;localStorage.setItem("pulseStudio",JSON.stringify(o))}catch(e){}}
 
 // ---------- UI ----------
 $("fx").innerHTML=FX.map(([k,n])=>`<button class="chip" data-fx="${k}" aria-pressed="${!!S.fx[k]}">${n}</button>`).join("");
@@ -171,7 +185,7 @@ function setColor(c){S.color=c;$("cpick").value=c;document.querySelectorAll("#sw
 $("sw").onclick=e=>{const b=e.target.closest("[data-c]");if(b)setColor(b.dataset.c)};
 $("sw").addEventListener("input",e=>{if(e.target.id==="cpick")setColor(e.target.value)});
 for(const k of ranges){const f=()=>{$(k+"O").textContent=fmt[k]($(k).value)};f();$(k).addEventListener("input",()=>{f();saveSettings();if(k==="grow")schedulePrep();if(k==="bpm"||k==="beats")retime()})}
-$("ring").onchange=$("flash").onchange=saveSettings;syncSubs();
+$("ring").onchange=$("flash").onchange=$("shape").onchange=$("dir").onchange=saveSettings;syncSubs();
 
 // ---------- image state ----------
 let W=770,H=560,frames=[],D=1,animated=false,P=1,cycles=1;
@@ -250,7 +264,7 @@ function wand(x,y,tol,global,quiet){x|=0;y|=0;if(x<0||y<0||x>=W||y>=H)return;
   mctx.putImageData(m,0,0);schedulePrep()}
 
 // ---------- prepare selection: grow, groups, sample points ----------
-let G=[],glowC=null,overlay=null,pts=[],edges=[],prepT=0,hasSel=false;
+let U=null,outC=null,tmpA=null,tmpB=null,G=[],glowC=null,overlay=null,pts=[],edges=[],prepT=0,hasSel=false;
 function schedulePrep(){clearTimeout(prepT);prepT=setTimeout(prep,60)}
 function prep(){const g=V("grow"),gc=mk(W,H),gx=gc.getContext("2d",{willReadFrequently:true});gx.drawImage(mask,0,0);
   for(let r=1;r<=g;r++)for(let a=0;a<12;a++)gx.drawImage(mask,Math.round(r*Math.cos(a*Math.PI/6)),Math.round(r*Math.sin(a*Math.PI/6)));
@@ -278,7 +292,12 @@ function prep(){const g=V("grow"),gc=mk(W,H),gx=gc.getContext("2d",{willReadFreq
   const rnd=rng(7);for(let k=0;k<6000&&pts.length<500;k++){const p=(rnd()*N)|0;if(on[p])pts.push([p%W,(p/W)|0])}
   for(let k=0;k<200000&&edges.length<500;k++){const p=(rnd()*N)|0;if(on[p]){const x=p%W;if(x>0&&x<W-1&&p>W&&p<N-W&&(!on[p-1]||!on[p+1]||!on[p-W]||!on[p+W]))edges.push([x,(p/W)|0])}}
   if(!edges.length)edges=pts.slice();
-  glowC=mk(W,H);const gx2=glowC.getContext("2d");gx2.drawImage(gc,0,0);recolor()}
+  glowC=mk(W,H);const gx2=glowC.getContext("2d");gx2.drawImage(gc,0,0);recolor();
+  U={x0:Math.min(...G.map(g=>g.x)),y0:Math.min(...G.map(g=>g.y)),x1:Math.max(...G.map(g=>g.x+g.w)),y1:Math.max(...G.map(g=>g.y+g.h))};U.cx=(U.x0+U.x1)/2;U.cy=(U.y0+U.y1)/2;
+  outC=mk(W,H);const ox2=outC.getContext("2d"),rr=Math.max(2,Math.round(2*Math.max(W,H)/770));
+  for(let a=0;a<16;a++)ox2.drawImage(gc,Math.round(rr*Math.cos(a*Math.PI/8)),Math.round(rr*Math.sin(a*Math.PI/8)));
+  ox2.globalCompositeOperation="destination-out";ox2.drawImage(gc,0,0);ox2.globalCompositeOperation="source-over";
+  tmpA=mk(W,H);tmpB=mk(W,H)}
 function recolor(){if(!glowC)return;const x=glowC.getContext("2d");x.globalCompositeOperation="source-in";x.fillStyle=S.color;x.fillRect(0,0,W,H);x.globalCompositeOperation="source-over"}
 function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const hex2rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
@@ -302,13 +321,17 @@ function render(ctx,t,k){const fr=frameAt(t);ctx.setTransform(k,0,0,k,0,0);ctx.g
   const neon=fx.neon?neonOn(t):1,gl=fx.glitch?glitchAmt(t):0;
   // glow amount from the active effects
   let ga=0;if(fx.heart)ga+=0.25+0.95*e;if(fx.neon)ga+=0.9*neon;if(fx.shine)ga+=0.15;if(fx.rainbow&&!fx.heart&&!fx.neon)ga+=0.35;if(fx.ember)ga+=0.2;if(fx.splat&&!fx.heart)ga+=0.1;
+  const br=fx.breathe?0.5-0.5*Math.cos(2*Math.PI*(((t%P)+P)%P)/P):0;if(fx.breathe)ga+=0.12+0.95*br;if(fx.aura)ga+=0.3;if(fx.trace)ga+=0.1;
+  const zap=fx.bolt?boltFlash(t):0;if(fx.bolt)ga+=0.12+0.5*zap;
   ga*=str;
   if(ga>0.01){if(fx.rainbow){const x=glowC.getContext("2d");x.globalCompositeOperation="source-in";x.fillStyle=rgba(col,1);x.fillRect(0,0,W,H);x.globalCompositeOperation="source-over"}
     const OFF=4*W*k;ctx.save();ctx.globalCompositeOperation="screen";
     for(const[r,a]of[[5,0.6],[18,0.75],[48,0.55]]){let rem=ga*a;while(rem>0.02){ctx.shadowColor=rgba(col,Math.min(1,rem));ctx.shadowBlur=r*sp*f*k;ctx.shadowOffsetX=OFF;ctx.drawImage(glowC,-OFF/k,0);rem-=1}}
     ctx.restore()}
+  if(fx.aura)drawAura(ctx,t,col,f,str,k,sp);
+  if(fx.trace)drawTraceGlow(ctx,t,col,f,str,k);
   // glyph pass (the selected pixels, recoloured / swelled)
-  const needG=fx.heart||fx.rainbow||fx.neon||fx.shine||gl;
+  const needG=fx.heart||fx.rainbow||fx.neon||fx.shine||gl||fx.breathe||fx.trace||zap>0.3;
   if(needG)for(const g of G){const x=g.g.getContext("2d");x.globalCompositeOperation="source-over";x.globalAlpha=1;x.clearRect(0,0,g.w,g.h);x.drawImage(fr,-g.x,-g.y);
     x.globalCompositeOperation="destination-in";x.drawImage(g.m,0,0);x.globalCompositeOperation="source-atop";
     if(fx.rainbow){x.globalCompositeOperation="color";x.fillStyle=rgba(col,1);x.fillRect(0,0,g.w,g.h);x.globalCompositeOperation="destination-in";x.drawImage(g.m,0,0);x.globalCompositeOperation="source-atop"}
@@ -317,6 +340,9 @@ function render(ctx,t,k){const fr=frameAt(t);ctx.setTransform(k,0,0,k,0,0);ctx.g
     if(fx.shine){const ph=((t%P)+P)%P/P;if(ph<0.6){const q=ph/0.6,bw=Math.max(g.w,g.h)*0.35,cxp=-bw+q*(g.w+g.h+2*bw);
       const lg=x.createLinearGradient(cxp-bw,0,cxp+bw,0);lg.addColorStop(0,"rgba(255,255,255,0)");lg.addColorStop(.5,`rgba(255,255,255,${0.85*Math.min(1,str)})`);lg.addColorStop(1,"rgba(255,255,255,0)");
       x.save();x.transform(1,0,-0.6,1,g.h*0.3,0);x.fillStyle=lg;x.fillRect(-g.w,0,g.w*3+g.h,g.h);x.restore()}}
+    if(fx.breathe){x.globalAlpha=0.35*br*Math.min(1,str);x.fillStyle=rgba(mix(col,[255,255,255],0.4),1);x.fillRect(0,0,g.w,g.h);x.globalAlpha=1}
+    if(zap>0.3){x.globalAlpha=0.45*zap;x.fillStyle="#fff";x.fillRect(0,0,g.w,g.h);x.globalAlpha=1}
+    if(fx.trace){const tg=traceGrad(x,t,col,-g.x,-g.y);if(tg){x.fillStyle=tg;x.fillRect(0,0,g.w,g.h)}}
     const s=1+(V("swell")/100)*e*(fx.heart?1:0);
     if(gl){ctx.save();ctx.globalCompositeOperation="screen";const r=rng((t*20|0)+5),dx=(4+r()*6)*f;
       for(const[c,o]of[["rgba(255,0,60,.9)",-dx],["rgba(0,220,255,.9)",dx]]){const tc=mk(g.w,g.h),tx=tc.getContext("2d");tx.drawImage(g.g,0,0);tx.globalCompositeOperation="source-in";tx.fillStyle=c;tx.fillRect(0,0,g.w,g.h);ctx.drawImage(tc,g.x+o,g.y)}
@@ -330,7 +356,11 @@ function render(ctx,t,k){const fr=frameAt(t);ctx.setTransform(k,0,0,k,0,0);ctx.g
   if(fx.heart&&$("flash").checked){ctx.save();ctx.globalCompositeOperation="screen";const rg=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*0.3,W/2,H/2,Math.max(W,H)*0.75);rg.addColorStop(0,"rgba(0,0,0,0)");rg.addColorStop(1,rgba(col,0.35*e*str));ctx.fillStyle=rg;ctx.fillRect(0,0,W,H);ctx.restore()}
   if(fx.splat&&pts.length)drawSplat(ctx,t,col,f,str);
   if(fx.ember&&pts.length)drawEmbers(ctx,t,col,f,str,k);
-  if(fx.shine&&pts.length)drawSparkles(ctx,t,f,str,k)}
+  if(fx.shine&&pts.length)drawSparkles(ctx,t,f,str,k);
+  if(fx.echo&&outC)drawEcho(ctx,t,col,f,str,k);
+  if(fx.bolt&&edges.length)drawBolts(ctx,t,col,f,str,k);
+  if(fx.float&&pts.length)drawFloat(ctx,t,col,f,str);
+  if(fx.sakura&&pts.length)drawSakura(ctx,t,f,str)}
 
 function blob(ctx,x,y,r,rnd){ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();for(let i=0;i<5;i++){const a=rnd()*6.3,d=r*(0.6+rnd()*0.5);ctx.beginPath();ctx.arc(x+Math.cos(a)*d,y+Math.sin(a)*d,r*(0.3+rnd()*0.35),0,7);ctx.fill()}}
 function drawSplat(ctx,t,col,f,str){const c=Math.floor(t/P)%cycles,ph=((t%P)+P)%P/P,r=rng(900+c*31),n=V("drops"),reach=V("reach")/100*Math.max(W,H)*0.25;
@@ -356,6 +386,57 @@ function drawSparkles(ctx,t,f,str,k){const r=rng(77),n=Math.min(14,Math.max(5,pt
     if(a<0.02)continue;ctx.fillStyle=`rgba(255,255,255,${a})`;ctx.shadowColor=`rgba(255,255,255,${a})`;ctx.shadowBlur=8*f*k;
     ctx.beginPath();ctx.moveTo(s[0],s[1]-L);ctx.quadraticCurveTo(s[0],s[1],s[0]+L*0.28,s[1]);ctx.quadraticCurveTo(s[0],s[1],s[0],s[1]+L);ctx.quadraticCurveTo(s[0],s[1],s[0]-L*0.28,s[1]);ctx.quadraticCurveTo(s[0],s[1],s[0],s[1]-L);ctx.fill();
     ctx.beginPath();ctx.moveTo(s[0]-L*0.7,s[1]);ctx.quadraticCurveTo(s[0],s[1],s[0],s[1]+L*0.2);ctx.quadraticCurveTo(s[0],s[1],s[0]+L*0.7,s[1]);ctx.quadraticCurveTo(s[0],s[1],s[0],s[1]-L*0.2);ctx.fill()}
+  ctx.restore()}
+
+// ---------- extra effects ----------
+const loopN=per=>Math.max(1,Math.round(D/per));   // whole number of repeats per loop keeps it seamless
+function shadowDraw(ctx,img,col,a,blur,k,dx=0,dy=0){const OFF=4*W*k;let rem=a;while(rem>0.02){ctx.shadowColor=rgba(col,Math.min(1,rem));ctx.shadowBlur=blur*k;ctx.shadowOffsetX=OFF+dx*k;ctx.shadowOffsetY=dy*k;ctx.drawImage(img,-OFF/k,0);rem-=1}}
+function drawAura(ctx,t,col,f,str,k,sp){const h=V("auraH")/100,n=loopN(0.6);ctx.save();ctx.globalCompositeOperation="screen";
+  for(let i=0;i<6;i++){const ph=2*Math.PI*(t/D)*n*(1+(i%2));const dx=Math.sin(ph+i*1.7)*(2+i)*f,dy=-(4+i*9)*f*h*(0.75+0.25*Math.sin(ph*2+i));
+    shadowDraw(ctx,glowC,mix(col,[255,255,255],i===0?0.3:0),0.6*(1-i/6)*str,(5+i*4)*f*sp,k,dx,dy)}
+  ctx.restore()}
+function traceHead(t){const ph=((t%P)+P)%P/P;if(ph>0.8)return null;const q=ph/0.8,d=$("dir").value,horiz=d==="lr"||d==="rl";
+  const a0=horiz?U.x0:U.y0,len=(horiz?U.x1-U.x0:U.y1-U.y0)||1,tail=0.4*len,lead=0.04*len,rev=d==="rl"||d==="bt";
+  const hpos=rev?a0+len+tail-q*(len+tail+lead):a0-lead+q*(len+tail+lead);return{horiz,rev,hpos,tail,lead}}
+function traceGrad(c,t,col,ox,oy){const h=traceHead(t);if(!h)return null;const s=h.rev?1:-1,from=h.hpos+s*h.tail,to=h.hpos-s*h.lead;
+  const g=h.horiz?c.createLinearGradient(from+ox,0,to+ox,0):c.createLinearGradient(0,from+oy,0,to+oy);const m=h.tail/(h.tail+h.lead);
+  g.addColorStop(0,rgba(col,0));g.addColorStop(m*0.7,rgba(col,0.55));g.addColorStop(m,"rgba(255,255,255,0.95)");g.addColorStop(1,"rgba(255,255,255,0)");return g}
+function drawTraceGlow(ctx,t,col,f,str,k){const g=traceGrad(tmpA.getContext("2d"),t,col,0,0);if(!g)return;const x=tmpA.getContext("2d");
+  x.globalCompositeOperation="source-over";x.clearRect(0,0,W,H);x.drawImage(glowC,0,0);x.globalCompositeOperation="destination-in";x.fillStyle=g;x.fillRect(0,0,W,H);x.globalCompositeOperation="source-over";
+  ctx.save();ctx.globalCompositeOperation="screen";shadowDraw(ctx,tmpA,col,1.3*str,8*f,k);shadowDraw(ctx,tmpA,col,1.0*str,26*f,k);ctx.restore()}
+function drawEcho(ctx,t,col,f,str,k){const n=V("echoN"),x=tmpB.getContext("2d");x.globalCompositeOperation="source-over";x.clearRect(0,0,W,H);x.drawImage(outC,0,0);
+  x.globalCompositeOperation="source-in";x.fillStyle=rgba(mix(col,[255,255,255],0.25),1);x.fillRect(0,0,W,H);x.globalCompositeOperation="source-over";
+  ctx.save();ctx.globalCompositeOperation="screen";for(let i=0;i<n;i++){const p=(((t%P)+P)%P/P+i/n)%1,s=1+p*0.55;
+    ctx.globalAlpha=Math.min(1,(1-p)**1.6*str);ctx.shadowColor=rgba(col,1);ctx.shadowBlur=10*f*k;ctx.save();ctx.translate(U.cx,U.cy);ctx.scale(s,s);ctx.drawImage(tmpB,-U.cx,-U.cy);ctx.restore()}
+  ctx.restore()}
+function boltFlash(t){const tick=Math.floor(t*14),r=rng(7000+tick);return r()<0.18?1:0}
+function jag(a,b,d,disp,r,out){if(d===0){out.push(b);return}const mx=(a[0]+b[0])/2+(r()-.5)*disp,my=(a[1]+b[1])/2+(r()-.5)*disp;jag(a,[mx,my],d-1,disp/2,r,out);jag([mx,my],b,d-1,disp/2,r,out)}
+function drawBolts(ctx,t,col,f,str,k){const n=V("bolts"),tick=Math.floor(t*14),r=rng(5000+tick);ctx.save();ctx.globalCompositeOperation="screen";ctx.lineJoin="round";
+  for(let i=0;i<n;i++){if(r()<0.3)continue;const a=edges[(r()*edges.length)|0];let b;
+    if(r()<0.5){b=edges[(r()*edges.length)|0]}else{const ang=Math.atan2(a[1]-U.cy,a[0]-U.cx)+(r()-.5)*1.4,L=(25+r()*70)*f;b=[a[0]+Math.cos(ang)*L,a[1]+Math.sin(ang)*L]}
+    const len=Math.hypot(b[0]-a[0],b[1]-a[1]),p=[a];jag(a,b,4,Math.max(8*f,len*0.45),r,p);
+    for(const[w,c,bl]of[[3.2*f,rgba(col,0.7*Math.min(1,str)),14*f],[1.3*f,"rgba(255,255,255,"+Math.min(1,str)+")",6*f]]){ctx.lineWidth=w;ctx.strokeStyle=c;ctx.shadowColor=rgba(col,1);ctx.shadowBlur=bl*k;
+      ctx.beginPath();ctx.moveTo(p[0][0],p[0][1]);for(const q of p)ctx.lineTo(q[0],q[1]);ctx.stroke()}
+    if(r()<0.6){const m=p[(p.length/2)|0],ang=r()*6.3,L=(10+r()*25)*f,bp=[m];jag(m,[m[0]+Math.cos(ang)*L,m[1]+Math.sin(ang)*L],3,L*0.5,r,bp);
+      ctx.lineWidth=1*f;ctx.beginPath();ctx.moveTo(bp[0][0],bp[0][1]);for(const q of bp)ctx.lineTo(q[0],q[1]);ctx.stroke()}}
+  ctx.restore()}
+function heart(ctx,x,y,s){y-=s*0.5;ctx.beginPath();ctx.moveTo(x,y+s*0.3);ctx.bezierCurveTo(x,y,x-s*0.5,y,x-s*0.5,y+s*0.3);ctx.bezierCurveTo(x-s*0.5,y+s*0.6,x,y+s*0.8,x,y+s);
+  ctx.bezierCurveTo(x,y+s*0.8,x+s*0.5,y+s*0.6,x+s*0.5,y+s*0.3);ctx.bezierCurveTo(x+s*0.5,y,x,y,x,y+s*0.3);ctx.fill()}
+function star(ctx,x,y,s){ctx.beginPath();for(let i=0;i<10;i++){const r=i%2?s*0.22:s*0.55,a=-Math.PI/2+i*Math.PI/5;ctx.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r)}ctx.closePath();ctx.fill()}
+function drawFloat(ctx,t,col,f,str){const n=V("floatN"),shape=$("shape").value,r=rng(31),nl=loopN(2.6);ctx.save();
+  for(let i=0;i<n;i++){const s0=pts[(r()*pts.length)|0],spd=1+Math.floor(r()*2),off=r(),life=((t/D)*nl*spd/1.5+off)%1,rise=(50+r()*110)*f,sz=(12+r()*14)*f,sw=r()*6.3,tint=r();
+    const x=s0[0]+Math.sin(life*5+sw)*10*f,y=s0[1]-life*rise,sc=Math.min(1,life*7)*(1-0.25*life),a=(life<0.75?1:(1-life)/0.25)*Math.min(1,str);if(a<=0)continue;
+    const c=mix(col,[255,255,255],0.15+tint*0.35);ctx.globalAlpha=a;ctx.shadowColor=rgba(col,0.9);ctx.shadowBlur=8*f;
+    if(shape==="bubble"){ctx.strokeStyle=rgba(c,0.9);ctx.lineWidth=1.4*f;ctx.fillStyle=rgba(c,0.15);ctx.beginPath();ctx.arc(x,y,sz*0.5*sc,0,7);ctx.fill();ctx.stroke();
+      ctx.fillStyle="rgba(255,255,255,.8)";ctx.beginPath();ctx.arc(x-sz*0.18*sc,y-sz*0.18*sc,sz*0.09*sc,0,7);ctx.fill()}
+    else{ctx.fillStyle=rgba(c,1);(shape==="star"?star:heart)(ctx,x,y,sz*sc)}}
+  ctx.restore()}
+function drawSakura(ctx,t,f,str){const n=V("petals"),r=rng(61),nl=loopN(3.2),pinks=[[255,192,211],[255,176,200],[255,159,189],[255,224,234]];ctx.save();
+  for(let i=0;i<n;i++){const s0=pts[(r()*pts.length)|0],off=r(),life=((t/D)*nl+off)%1,dirx=r()<0.5?-1:1,dx=dirx*(40+r()*130)*f,dy=(30+r()*120)*f,sz=(6+r()*6)*f,rot=r()*6.3,c=pinks[(r()*4)|0];
+    const x=s0[0]+dx*life+Math.sin(life*8+rot)*8*f,y=s0[1]+dy*life*life-10*f*Math.sin(life*Math.PI),a=Math.min(1,life*8,(1-life)*4)*Math.min(1,str);if(a<=0)continue;
+    ctx.save();ctx.globalAlpha=a;ctx.translate(x,y);ctx.rotate(rot+life*5*dirx);ctx.scale(Math.max(0.15,Math.abs(Math.cos(life*9+rot))),1);
+    ctx.fillStyle=rgba(c,1);ctx.beginPath();ctx.moveTo(0,-sz);ctx.bezierCurveTo(sz*0.9,-sz*0.6,sz*0.7,sz*0.7,0,sz);ctx.bezierCurveTo(-sz*0.7,sz*0.7,-sz*0.9,-sz*0.6,0,-sz);ctx.fill();
+    ctx.fillStyle="rgba(255,255,255,.45)";ctx.beginPath();ctx.ellipse(0,-sz*0.2,sz*0.18,sz*0.45,0,0,7);ctx.fill();ctx.restore()}
   ctx.restore()}
 
 // ---------- preview loop ----------
