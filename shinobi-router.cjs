@@ -59,7 +59,7 @@ const fighterContentFiles = [
     'madara-content.js', 'guy-content.js', 'twin-dragons-guy-content.js', 'darui-content.js', 'kage-content.js',
     'torune-content.js', 'gate-lee-content.js', 'obito-content.js', 'rehabilitated-obito-content.js',
     'goofy-tobi-content.js', 'chiriku-content.js', 'anbu-captains-content.js', 'ten-tailed-obito-content.js',
-    'monster-kakuzu-content.js', 'kakashi-shippuden-content.js', 'fukasaku-shima-content.js', 'white-snake-orochimaru-content.js', 'eight-headed-serpent-content.js', 'rinnegan-madara-content.js', 'sharingan-madara-content.js',
+    'monster-kakuzu-content.js', 'kakashi-shippuden-content.js', 'fukasaku-shima-content.js', 'white-snake-orochimaru-content.js', 'eight-headed-serpent-content.js', 'rinnegan-madara-content.js', 'sharingan-madara-content.js', 'pakura-rework-content.js',
     'balance-pass-content.js', 'neji-rework-content.js', 'reaper-of-death-content.js', 'drunken-lee-rework-content.js',
 ];
 

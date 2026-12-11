@@ -134,6 +134,28 @@ globalThis.buildShinobiKits = ({
   const enemies = (action, rules) => move('all enemies', action, rules);
   const self = (action, rules) => move('self', action, rules);
   const block = self(guard);
+  // Edo Tensei Pakura's scorch orbs: orb n heals 5n, and for 1 turn enemies who use a new non-mental skill on
+  // her take that much affliction damage. Costs are on the skills (Orb (1) is free).
+  const scorchBurn = (g, u, amount) => trap(g, u, u, 1, (game, source, _t, classes) => {
+    if (!classes.includes('mental') && source.side !== u.side) hit(game, u, source, amount, 'affliction');
+    return false;
+  });
+  // The heal and the 1-turn burn of Orb Conjuration (n); Incinerate also applies them for the orb Pakura is on.
+  const scorchOrbEffects = (g, u, n) => {
+    heal(g, u, 5 * n);
+    scorchBurn(g, u, 5 * n);
+  };
+  const scorchOrb = (g, u, n) => {
+    u.scorchOrbs = n;
+    apply(g, u, 'scorchOrbs', Infinity, n);
+    scorchOrbEffects(g, u, n);
+  };
+  const scorchOrbMoves = Object.fromEntries([2, 3, 4].map(n => [n, self((g, u) => scorchOrb(g, u, n), { catalogIndex: n + 2 })]));
+  const steamingBlast = enemies((g, u, targets) => {
+    targets.forEach(t => hit(g, u, t, 25, 'affliction'));
+    heal(g, u, 25);
+    scorchBurn(g, u, 25);
+  }, { catalogIndex: 7 });
   const guyPower = (g, u) => effect(g, u, 'guySeventhGate') ? 10 : effect(g, u, 'guySixthGate') ? 5 : 0;
   const nunchukuProtection = {
     type: 'status', scope: 'self', status: 'nunchukuDefense', rounds: 1,
@@ -5704,27 +5726,29 @@ globalThis.buildShinobiKits = ({
       }, { outgoing: true })),
       block,
     ],
+    // Edo Tensei Pakura (rework, December 11): Orb Conjuration (1)-(4) heal her, permanently add an orb (which
+    // powers Incinerate and Extremely Steaming Murder) and, for 1 turn, burn enemies who use a new non-mental skill
+    // on her. After the fourth orb the slot becomes Great Steaming Explosive Blast.
     'edo-tensei-pakura-(s)': [
+      // Incinerate: 15 affliction, +5 per orb, and the heal and burn of the orb Pakura is on (Orb Conjuration (4)'s
+      // once the slot is Great Steaming Explosive Blast), without making a new orb.
       enemy((g, u, t) => {
-        if (available(g, u, t)) {
-          apply(g, t, 'healSkillBlock', 1, true, true);
-          apply(g, t, 'healBlock', 1, true, true);
-          mark(g, t, u, 'scorched', 2);
-        }
-        hit(g, u, t, marked(g, t, u, 'searingCombat') ? 30 : 20, 'affliction');
+        hit(g, u, t, 15 + 5 * (u.scorchOrbs ?? 0), 'affliction');
+        scorchOrbEffects(g, u, Math.min(4, (u.scorchOrbs ?? 0) + 1));
       }),
-      enemies((g, u, targets) => targets.forEach(t => {
-        mark(g, t, u, 'searingCombat', 3);
-        afflictionOverTime(g, u, t, 3, 5);
-        trap(g, u, t, 3, (game, _s, target, _c, { harmful }) => {
-          if (harmful) hit(game, u, target, 5, 'affliction');
-          return false;
-        }, { outgoing: true });
-      })),
+      // Orb Conjuration (1): the replacements below take over as orbs are made.
+      self((g, u) => scorchOrb(g, u, 1), {
+        replace: (_g, u) => [null, scorchOrbMoves[2], scorchOrbMoves[3], scorchOrbMoves[4], steamingBlast][u.scorchOrbs ?? 0],
+      }),
+      // Extremely Steaming Murder: 40 affliction; kills a target left at 5 health or less (+5 per orb), and caps a
+      // survivor's maximum health at what they have left, permanently.
       enemy((g, u, t) => {
-        if (available(g, u, t)) apply(g, t, 'supportStun', marked(g, t, u, 'scorched') ? 2 : 1, true, true);
-        hit(g, u, t, marked(g, t, u, 'searingCombat') ? 40 : 35, 'affliction');
-        when(g, u, 'randomChakra', 1, 1);
+        const damage = hit(g, u, t, 40, 'affliction');
+        if (damage && t.hp && t.hp <= 5 + 5 * (u.scorchOrbs ?? 0) && !effect(g, t, 'survival')) defeat(g, t);
+        if (damage && t.hp && !g.context?.noEffects) {
+          t.hpCap = Math.min(t.hpCap ?? 100, t.hp);
+          apply(g, t, 'scorchedCap', Infinity, t.hpCap, true);
+        }
       }),
       block,
     ],
