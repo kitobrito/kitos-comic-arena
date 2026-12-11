@@ -878,9 +878,22 @@
     }, 'character-face');
     face.setAttribute('aria-label', `${pending ? 'Target' : 'Read about'} ${unit.fighter.name}`);
     face.dataset.characterId = unit.fighter.id;
+    face.dataset.unitKey = `${unit.side}:${unit.slot}`;
     face.setAttribute('data-battle-portrait', '');
     const photo = portrait(unit.fighter, portraitKind);
     if (photo) face.append(photo);
+    // A fallen character gets a painted red X; while their portrait is shattering it is hidden.
+    if (unit.hp === 0) {
+      const cross = element('span', '', 'death-x');
+      // Painted in once, right after the shatter; re-renders pick the stroke up where it is.
+      const since = Date.now() - (shatteringUntil.get(`${unit.side}:${unit.slot}`) ?? -Infinity);
+      if (since >= 0 && since < 450) {
+        cross.classList.add('painting');
+        cross.style.animationDelay = `-${since}ms`;
+      }
+      face.append(cross);
+    }
+    face.classList.toggle('shattering', (shatteringUntil.get(face.dataset.unitKey) ?? -Infinity) > Date.now());
     if (pending && target !== undefined && typeof target === 'string') {
       face.addEventListener('pointerenter', () => sides.dataset.areaHover = `${unit.side === pending?.unit.side ? 'allies' : 'enemies'}`);
       face.addEventListener('pointerleave', () => delete sides.dataset.areaHover);
@@ -1140,7 +1153,96 @@
     renderEnd();
     saveDraft();
     syncTip();
+    shatterFallen();
   }
+
+  // When a character dies during the match, their portrait lifts, splits in half and shatters into pieces that
+  // fade away; then the greyed portrait with a painted red X is left. Characters already dead when the match is
+  // opened (reconnecting, spectating) just show the X.
+  const lastHp = new Map();
+  const shatteringUntil = new Map();
+  let lastHpGame = null;
+  function shatterFallen() {
+    const fresh = lastHpGame !== game;
+    lastHpGame = game;
+    if (fresh) lastHp.clear();
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    for (const unit of game.teams.flat()) {
+      const key = `${unit.side}:${unit.slot}`;
+      const before = lastHp.get(key);
+      lastHp.set(key, unit.hp);
+      if (fresh || reduced || !(before > 0) || unit.hp !== 0) continue;
+      const face = document.querySelector(`#battle .character-face[data-unit-key="${key}"]`);
+      const photo = face?.querySelector('img.portrait');
+      const box = face?.getBoundingClientRect();
+      if (!photo?.src || !box?.width) continue;
+      shatteringUntil.set(key, Date.now() + 1800);
+      face.classList.add('shattering');
+      shatter(photo.src, box);
+      setTimeout(() => {
+        const current = document.querySelector(`#battle .character-face[data-unit-key="${key}"]`);
+        current?.classList.remove('shattering');
+        current?.querySelector('.death-x')?.classList.add('painting');
+      }, 1800);
+    }
+  }
+
+  function shatter(src, box) {
+    const { width, height } = box;
+    const layer = element('div', '', 'shatter-layer');
+    layer.style.cssText = `left:${box.left}px;top:${box.top}px;width:${width}px;height:${height}px`;
+    document.body.append(layer);
+    const tile = (parent, x, y, w, h, offsetX = 0) => {
+      const node = element('div', '', 'shatter-piece');
+      node.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;background-image:url("${src}");` +
+        `background-size:${width}px ${height}px;background-position:-${x + offsetX}px -${y}px`;
+      parent.append(node);
+      return node;
+    };
+    // Two halves, each one solid picture while it lifts and splits, holding the shards it breaks into.
+    const half = width / 2, columns = 4, rows = 9;
+    const halves = [0, 1].map(side => {
+      const node = tile(layer, side * half, 0, half, height);
+      node.style.transformOrigin = side ? '0% 100%' : '100% 100%';
+      const shards = [];
+      for (let c = 0; c < columns; c++) for (let r = 0; r < rows; r++) {
+        const w = half / columns, h = height / rows;
+        const shard = tile(node, c * w, r * h, w, h, side * half);
+        shard.style.opacity = '0';
+        shards.push({ shard, c, r });
+      }
+      return { node, side, shards };
+    });
+    // 1. The portrait lifts up.
+    const lift = layer.animate([{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-12%) scale(1.06)' }],
+      { duration: 300, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards' });
+    // 2. It cracks down the middle and the halves tilt apart.
+    lift.finished.then(() => Promise.all(halves.map(({ node, side }) => node.animate([
+      { transform: 'translateX(0) rotate(0)' },
+      { transform: `translateX(${side ? 7 : -7}%) rotate(${side ? 7 : -7}deg)` },
+    ], { duration: 260, easing: 'cubic-bezier(.3,1.4,.6,1)', fill: 'forwards' }).finished))).then(() => {
+      // 3. Each half shatters into pieces that fly apart, spin and fade away.
+      for (const { node, side, shards } of halves) {
+        node.style.backgroundImage = 'none';
+        const dir = side ? 1 : -1;
+        for (const { shard, c, r } of shards) {
+          shard.style.opacity = '1';
+          const angle = (Math.random() - .5) * Math.PI;
+          const dist = 30 + Math.random() * 90;
+          shard.animate([
+            { transform: 'translate(0, 0) rotate(0) scale(1)', opacity: 1 },
+            { transform: `translate(${dir * (20 + Math.cos(angle) * dist)}px, ${Math.sin(angle) * dist + 30 + r * 6}px) ` +
+              `rotate(${dir * (90 + Math.random() * 300)}deg) scale(${.2 + Math.random() * .4})`, opacity: 0 },
+          ], {
+            duration: 900 + Math.random() * 400, delay: (side ? c : columns - 1 - c) * 30 + Math.random() * 60,
+            easing: 'cubic-bezier(.25,.6,.5,1)', fill: 'forwards',
+          });
+        }
+      }
+      setTimeout(() => layer.remove(), 1500);
+    });
+  }
+
 
   async function loadPlayers() {
     playerInfo = [];

@@ -534,3 +534,17 @@ button:focus-visible, input:focus-visible, summary:focus-visible {
 }
 .battle-tip-line { margin: 0; padding-left: 0.9em; text-indent: -0.9em; }
 .battle-tip-title + .battle-tip-line { margin-top: 2px; }
+
+/* Fallen characters: the portrait is greyed under a painted red X (match.js); while it is shattering it is hidden. */
+html .character-card.knocked-out .character-face { filter: none !important; position: relative; }
+html .character-card.knocked-out .character-face .portrait { filter: grayscale(1) brightness(.45); }
+.character-face .death-x {
+  position: absolute; inset: 6%; z-index: 2; pointer-events: none;
+  background: url('art/ui/death-x.svg') center / contain no-repeat;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .7));
+}
+.character-face .death-x.painting { animation: death-x-paint .45s ease-out both; }
+.character-face.shattering .portrait, .character-face.shattering .death-x { visibility: hidden; }
+@keyframes death-x-paint { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.shatter-layer { position: fixed; z-index: 9000; pointer-events: none; }
+.shatter-piece { position: absolute; background-repeat: no-repeat; will-change: transform, opacity; }

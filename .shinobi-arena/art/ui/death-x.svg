@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <filter id="brush" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="3" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <linearGradient id="paint" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e0201b"/>
+      <stop offset="0.55" stop-color="#b30f0c"/>
+      <stop offset="1" stop-color="#7d0806"/>
+    </linearGradient>
+  </defs>
+  <g filter="url(#brush)" fill="url(#paint)">
+    <!-- first stroke: top left to bottom right, thick in the middle, tapering, with a drip -->
+    <path d="M10 14 C 14 10, 20 11, 27 17 L 58 47 C 70 58, 80 68, 90 84 C 92 88, 89 91, 85 88 C 74 79, 62 68, 50 57 L 17 26 C 11 21, 7 17, 10 14 Z"/>
+    <path d="M60 60 C 62 66, 63 74, 61 80 C 60 83, 57 83, 57 80 C 57 74, 57 67, 57 62 Z"/>
+    <!-- second stroke: top right to bottom left -->
+    <path d="M88 11 C 92 13, 92 18, 87 23 L 52 55 C 41 66, 30 76, 18 88 C 15 91, 10 90, 11 86 C 15 79, 25 68, 38 55 L 76 17 C 81 12, 85 9, 88 11 Z"/>
+    <path d="M30 70 C 31 76, 32 82, 30 89 C 29 92, 26 92, 26 89 C 26 83, 27 77, 27 72 Z"/>
+    <circle cx="94" cy="92" r="2"/>
+    <circle cx="6" cy="9" r="1.6"/>
+  </g>
+</svg>
