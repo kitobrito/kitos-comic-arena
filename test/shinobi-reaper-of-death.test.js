@@ -184,3 +184,12 @@ test("Soul Snatch's 10 defense lasts one turn and doesn't stack; Reaper's Hand g
   cast(game, sasuke, 1, reaper);
   assert.equal(reaper.hp, 70, "Chidori's 40 piercing is cut by 25%");
 });
+
+test('The Reaper of Death: Soul Snatch, Reaper Sealing and Reaper\'s Hand are affliction skills', () => {
+  const entry = globalThis.shinobiRoster.roster.find(candidate => candidate.id === '/chars/the-reaper-of-death');
+  const classesOf = name => entry.skills.find(skill => skill.name === name).classes;
+  assert.equal(classesOf('Soul Snatch'), 'Affliction, Ranged, Instant.');
+  assert.equal(classesOf('Spirit Grasp'), 'Chakra, Instant.');
+  assert.equal(classesOf('Reaper Sealing'), 'Affliction, Ranged, Instant.');
+  assert.equal(classesOf('Reaper’s Hand'), 'Affliction, Instant.');
+});

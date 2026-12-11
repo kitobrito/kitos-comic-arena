@@ -1,10 +1,10 @@
 'use strict';
 
 const title = 'Shinobi Arena: The Reaper of Death joins, and Hyuuga Neji is reworked';
-const key = 'shinobi-reaper-neji-news-v1';
+const key = 'shinobi-reaper-neji-news-v2';
 const id = '6a211c110000000000000043';
 const paragraphs = [
-    'The Reaper of Death joins the Shinobi roster. Soul Snatch tears health out of an enemy, lowers their maximum health for the rest of the battle and gives the Reaper 10 destructible defense for 1 turn. Spirit Grasp makes him invulnerable while he takes a third of the damage aimed at an ally, Reaper\'s Hand takes health from an ally to store it and gives him 25% damage reduction for 2 turns, and Reaper Sealing hands everything he stored to an ally or turns it on an enemy. As an Ethereal Being, all damage to him counts as normal damage, he can\'t be killed instantly and only he can protect or heal himself.',
+    'The Reaper of Death joins the Shinobi roster. Soul Snatch tears health out of an enemy, lowers their maximum health for the rest of the battle and gives the Reaper 10 destructible defense for 1 turn. Spirit Grasp makes him invulnerable while he takes a third of the damage aimed at an ally, Reaper\'s Hand takes health from an ally to store it and gives him 25% damage reduction for 2 turns, and Reaper Sealing hands everything he stored to an ally or turns it on an enemy. As an Ethereal Being, all damage to him counts as normal damage, he can\'t be killed instantly and only he can protect or heal himself. Soul Snatch, Reaper Sealing and Reaper\'s Hand are affliction skills.',
     'To unlock The Reaper of Death through The Dead Demon Consuming Seal, reach Jinchuuriki and win 10 battles with Namikaze Minato, Yondaime Hokage or Uzumaki Kushina.',
     'Hyuuga Neji is reworked with a new portrait and new skill pictures. Chakra Chop breaks him out of stuns. 8-Trigrams 64-Palms doubles its damage each time it is used and becomes 8-Trigrams 128-Palms after the 32 damage hit. 8-Trigrams Circle stops an enemy from reducing damage or becoming invulnerable and makes the palms hit them harder, and Rotation hits all enemies while keeping Neji safe for a turn. Neji is still a starter.',
 ];
