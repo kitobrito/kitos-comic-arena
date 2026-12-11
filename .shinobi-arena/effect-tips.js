@@ -2140,6 +2140,30 @@ globalThis.shinobiEffectTips = {
   "'Stolen Kotoamatsukami' is replaced by the countered skill (no cost)." ]
   }
  },
+  "/chars/mother-and-father-puppeteer-chiyo-(s)": {
+  "Razor Cutting Wire": {
+  "enemy": [
+  "Takes 20 piercing damage each turn." ]
+  },
+  "Wooden Spike Strip": {
+  "self": [
+  "Enemies that use a new skill on Chiyo take 15 piercing damage." ]
+  },
+  "Parental Protection": {
+  "ally": [
+  "15 destructible defense." ],
+  "self": [
+  "15 destructible defense." ]
+  },
+  "String Mastery": {
+  "self": [
+  "10 unpierceable damage reduction." ],
+  "enemy": [
+  "Takes 20 piercing damage next turn from 'Razor Cutting Wire'." ],
+  "ally": [
+  "15 destructible defense." ]
+  }
+ },
   "/chars/chiyo-(s)": {
   "White Secret Attack Rampage": {
   "enemy": [

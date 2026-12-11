@@ -195,6 +195,7 @@
     '/chars/aburame-torune-(s)': 'Remover',
     '/chars/yamanaka-fu-(s)': 'Damage',
     '/chars/shimura-danzo-(s)': 'Tank',
+    '/chars/mother-and-father-puppeteer-chiyo-(s)': 'Counter',
     '/chars/chiyo-(s)': 'Support',
     '/chars/kankuro-(s)': 'Damage',
     '/chars/kazekage-gaara-(s)': 'Scaler',
