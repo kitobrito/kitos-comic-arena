@@ -897,6 +897,48 @@ globalThis.buildShinobiKits = ({
     when(g, u, key, 1, 3);
     return damage;
   };
+  // Hyuuga Neji's palms. The next 64-Palms hit deals 2 doubled once per use; it is shown on Neji's status icon.
+  const palmsName = '8-Trigrams 64-Palms';
+  const showPalms = (g, u) => {
+    u.effects.palmsPower = { until: Infinity, value: u.palmsUsed ?? 0,
+      origin: { side: u.side, slot: u.slot, index: 1, name: u.palms128 ? '8-Trigrams 128-Palms' : palmsName, harmful: false },
+      lines: [u.palms128 ? "'8-Trigrams 128-Palms' is ready." : `Next '${palmsName}' deals ${2 ** ((u.palmsUsed ?? 0) + 1)} piercing damage.`] };
+  };
+  const palmStrike = (g, u, t) => {
+    const used = (u.palmsUsed ?? 0) + 1;
+    const canDrain = available(g, u, t);
+    hit(g, u, t, 2 ** used, 'piercing');
+    if (used % 2 === 0 && canDrain && t.hp) disrupt(g, t, chakraTypes, u);
+    u.palmsUsed = used;
+    if (used >= 5) u.palms128 = true;
+    showPalms(g, u);
+  };
+  // 8-Trigrams 128-Palms: 32 piercing damage for 2 turns; the second hit stops the enemy adding chakra for 3 turns.
+  // On an enemy in 8-Trigrams Circle both hits land at once.
+  const palms128 = enemy((g, u, t) => {
+    u.palms128 = false;
+    u.palmsUsed = 0;
+    showPalms(g, u);
+    let hits = 0;
+    const strike = () => {
+      hits++;
+      const canLock = available(g, u, t);
+      hit(g, u, t, 32, 'piercing');
+      if (hits === 2 && canLock && t.hp) apply(g, t, 'noChakraGain', 3, true, true);
+    };
+    if (marked(g, t, u, 'trigramsCircle')) {
+      strike();
+      strike();
+    } else repeat(g, u, 2, strike);
+  }, { catalogIndex: 4 });
+  // Rotation keeps 2 uses. The skill's cooldown slot always holds when the next use is ready (0 while one is).
+  const rotationCharge = (g, u) => {
+    const charges = u.rotationCharges ??= [0, 0];
+    const ready = charges.findIndex(turn => turn <= g.turn);
+    charges[ready < 0 ? 0 : ready] = u.cooldown[3];
+    u.cooldown[3] = charges.some(turn => turn <= g.turn + 1) ? 0 : Math.min(...charges);
+  };
+
   // Tenten's Weapon Scroll: each volley throws 2 different weapons (drawn by their odds) at every living enemy.
   // An enemy gains at most one 'Twin Rising Dragons Trap' stack per turn from it, however many weapons hit, and a
   // status icon lists the weapons that hit them this turn.
@@ -1854,23 +1896,31 @@ globalThis.buildShinobiKits = ({
       block,
     ],
     'hyuuga-neji': [
+      // Chakra Chop: usable while stunned. Removes the stuns on Neji, then he ignores stuns for 2 turns.
       enemy((g, u, t) => {
-        repeat(g, u, 2, () => hit(g, u, t, 25));
-        if (available(g, u, t)) apply(g, t, 'supportTax', 2);
+        hit(g, u, t, 25);
+        for (const key of ['stun', 'harmStun', 'supportStun', 'nonMentalHarmStun', 'golemSmashStun']) delete u.effects[key];
+        apply(g, u, 'stunImmune', 2);
+        apply(g, u, 'stunIgnore', 2);
+      }, { usableWhileStunned: true }),
+      // 8-Trigrams 64-Palms: 2 piercing damage, doubling with every use (2/4/8/16/32); every 2nd hit removes 1 random
+      // chakra. After the 32 damage hit it becomes 8-Trigrams 128-Palms until that is used.
+      enemy((g, u, t) => {
+        const casts = marked(g, t, u, 'trigramsCircle') ? 2 : 1;
+        for (let cast = 0; cast < casts && !u.palms128 && u.hp; cast++) palmStrike(g, u, t);
+      }, { replace: (g, u) => u.palms128 ? palms128 : null }),
+      // 8-Trigrams Circle: for 5 turns the enemy can't reduce damage or become invulnerable, and the palms skills
+      // double-cast on them. Ignores invulnerability.
+      enemy((g, u, t) => {
+        apply(g, t, 'exposed', 5, true, true);
+        mark(g, t, u, 'trigramsCircle', 5);
       }),
+      // Rotation: 10 damage to all enemies and invulnerable for 1 turn. 2 uses, each with its own 5-turn cooldown.
       enemies((g, u, targets) => {
         guard(g, u);
-        for (const t of targets) hit(g, u, t, 15);
+        for (const t of targets) hit(g, u, t, 10);
+        rotationCharge(g, u);
       }),
-      enemy((g, u, t) => {
-        const canDrain = available(g, u, t);
-        hit(g, u, t, 40);
-        if (canDrain) disrupt(g, t, chakraTypes, u);
-      }, {
-        cost: (g, u, base) => last(g, u, 0) ? ['taijutsu', 'random']
-          : last(g, u, 1) ? ['bloodline', 'random'] : base,
-      }),
-      block,
     ],
     'rock-lee': [
       enemy((g, u, t) => {

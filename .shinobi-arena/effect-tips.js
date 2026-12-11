@@ -212,25 +212,26 @@ globalThis.shinobiEffectTips = {
   }
  },
   "/chars/hyuuga-neji": {
-  "Neji Gentle Fist": {
-  "enemy": [
-  "Takes 25 damage each turn.",
-  "Their non-harmful skills cost 1 more random chakra." ],
+  "Chakra Chop": {
   "self": [
-  "'Eight Trigram Sixty-Four Palms' costs 1 taijutsu and 1 random chakra." ]
+  "Ignores stuns." ]
   },
-  "Eight Trigram Heavenly Spin": {
+  "8-Trigrams 64-Palms": {
   "self": [
-  "Invulnerable.",
-  "'Eight Trigram Sixty-Four Palms' costs 1 bloodline and 1 random chakra." ]
+  "Each use of '8-Trigrams 64-Palms' doubles its damage." ]
   },
-  "Eight Trigram Sixty-Four Palms": {
+  "8-Trigrams Circle": {
   "enemy": [
-  "Loses 1 random chakra." ]
+  "Can't reduce damage or become invulnerable.",
+  "'8-Trigrams 64-Palms' is used twice on them, and both hits of '8-Trigrams 128-Palms' land at once." ]
   },
-  "Neji Byakugan": {
+  "Rotation": {
   "self": [
   "Invulnerable." ]
+  },
+  "8-Trigrams 128-Palms": {
+  "enemy": [
+  "Generates no chakra." ]
   }
  },
   "/chars/rock-lee": {

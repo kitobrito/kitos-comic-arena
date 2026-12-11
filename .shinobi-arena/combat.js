@@ -178,7 +178,8 @@ globalThis.ShinobiCombat = (() => {
     const side = active(game);
     const before = { ...game.chakra[side] };
     for (const unit of living(game, side)) {
-      gainChakra(game, side);
+      // Eight Trigrams 128-Palms: a character with closed chakra points adds no chakra.
+      if (!effect(game, unit, 'noChakraGain')) gainChakra(game, side);
       extra[unit.fighter.id]?.startTurn?.(game, unit);
       if (unit.pills === 3 || unit.manda) gainChakra(game, side);
       if (effect(game, unit, 'kunaiIncome')) gainChakra(game, side);
@@ -782,7 +783,8 @@ globalThis.ShinobiCombat = (() => {
         unit.effects.forgotten?.until >= game.turn) return [];
     if ((unit.izanamiLocks?.[index] ?? -1) >= game.turn) return [];
     const move = moveFor(game, unit, index);
-    const rage = effect(game, unit, 'chirikuRage');
+    // Neji's Chakra Chop can be used while stunned, and for 2 turns after it he ignores stuns.
+    const rage = effect(game, unit, 'chirikuRage') || move?.usableWhileStunned || effect(game, unit, 'stunIgnore');
     const harmStun = !rage && effect(game, unit, 'harmStun');
     const supportStun = !rage && effect(game, unit, 'supportStun');
     if (!rage && effect(game, unit, 'golemSmashStun') === index && !effect(game, unit, 'stunImmune') &&
