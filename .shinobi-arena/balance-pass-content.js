@@ -41,7 +41,7 @@
     edit('/chars/tenten', 'Twin Rising Dragons Trap', { description: 'Tenten uses multiple projectiles on all ' +
       'enemies, dealing 15 piercing damage to them and an additional 5 damage for every stack of \'Weapon Scroll: ' +
       'Endless Arsenal\' on them, removing all stacks afterwards. This skill cannot be countered.' });
-    edit('/chars/tenten', 'Twin Rising Dragons Full Release', { classes: 'Physical, Action, Ranged.', cost: ['genjutsu', 'random'],
+    edit('/chars/tenten', 'Twin Rising Dragons Full Release', { classes: 'Physical, Action, Ranged.', cost: ['genjutsu'],
       description: 'For 2 turns, Tenten throws 1 random weapon at 3 random enemies, the same way as \'Weapon Scroll: ' +
       'Endless Arsenal\'. She becomes invulnerable to non-mental skills for 1 turn and improves her skills for the next ' +
       '3 times they are used. Improved, \'Weapon Scroll: Endless Arsenal\' lasts 3 turns instead of 2, it and \'Weapon ' +
