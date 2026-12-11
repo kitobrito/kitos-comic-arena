@@ -506,6 +506,18 @@ globalThis.ShinobiCombat = (() => {
       if (!target.ibuse.health) target.ibuse.explode();
     }
     const minimum = effect(game, target, 'survival') ? 1 : 0;
+    // Drunken Lee's Drunken Frenzy: damage dealt to him lands over 2 turns (half now, the rest a turn later).
+    if (effect(game, target, 'drunkenFrenzy') && Math.round(value) > 1) {
+      const total = Math.round(value);
+      const rest = Math.floor(total / 2);
+      value = total - rest;
+      later(game, target, 1, () => {
+        if (!target.hp) return;
+        const { hpLost } = resolution.applyResolvedDamage(target, rest, effect(game, target, 'survival') ? 1 : 0);
+        game.log.push(`${nameOf(target)} took ${hpLost} delayed damage.`);
+        if (!target.hp) defeat(game, target);
+      }).ignoresStun = true;
+    }
     const { hpLost: damage } = resolution.applyResolvedDamage(target, Math.max(0, Math.round(value)), minimum);
     if (damage && source.side !== target.side) {
       (source.lastHit ??= new Map()).set(target, game.turn);
@@ -862,7 +874,8 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function cast(game, unit, index, target, { prepaid = false, randomPayment = [] } = {}) {
-    if (!options(game, unit, index, { ignoreCost: prepaid }).includes(target)) return false;
+    const choices = options(game, unit, index, { ignoreCost: prepaid });
+    if (!choices.includes(target)) return false;
     unit.lastUsedIndex = index;
     const move = moveFor(game, unit, index);
     const skill = skillFor(game, unit, index, move);
@@ -902,6 +915,13 @@ globalThis.ShinobiCombat = (() => {
     if (harmful && !taunter && !Array.isArray(recipients) && effect(game, unit, 'blind')) {
       const enemies = living(game, 1 - unit.side);
       recipients = enemies[Math.floor(game.random() * enemies.length)];
+    }
+    // Skills that hit a random enemy (Drunken Lee's Unpredictable Assault): one of the enemies the skill could
+    // target, preferring those who aren't invulnerable.
+    if (harmful && !taunter && !Array.isArray(recipients) && move.randomTarget?.(game, unit)) {
+      const open = choices.filter(enemy => !effect(game, enemy, 'invulnerable'));
+      const pool = open.length ? open : choices;
+      recipients = pool[Math.floor(game.random() * pool.length)];
     }
     const actual = Array.isArray(recipients) ? recipients : [recipients];
     const skillClasses = classes.split(/[^a-z-]+/);
@@ -945,6 +965,7 @@ globalThis.ShinobiCombat = (() => {
         const evasion = extra[recipient.fighter.id]?.dodgeChance?.(game, recipient) ?? 0;
         if (harmful && recipient.side !== unit.side && evasion > 0 && game.random() < evasion) {
           game.log.push(`${nameOf(recipient)} dodged ${name}.`);
+          extra[recipient.fighter.id]?.onDodge?.(game, recipient, unit);
           return false;
         }
         return true;
