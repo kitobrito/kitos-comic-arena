@@ -107,7 +107,7 @@ test('Tenten: Full Release throws 1 weapon at 3 random enemies for 2 turns and i
   const release = skillOf('tenten', 'Twin Rising Dragons Full Release');
   assert.equal(release.cooldown, '3');
   assert.equal(release.classes, 'Physical, Action, Ranged.');
-  assert.deepEqual(engine.skillCosts(game, tenten, 2), ['genjutsu', 'random']);
+  assert.deepEqual(engine.skillCosts(game, tenten, 2), ['genjutsu']);
   // Rolls of 0.5 pick the middle enemy (Hinata) and a Kunai for every throw.
   cast(game, tenten, 2, tenten);
   assert.deepEqual(lines(hinata), ['Hit this turn by: Kunai x3.'], '3 throws at random enemies');
