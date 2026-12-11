@@ -103,8 +103,9 @@ globalThis.ShinobiMissions = (() => {
 
   // The newest and the reworked characters: the only ones that still have to be unlocked (by mission or with
   // points). Add every reworked character that has a mission here.
-  // The December 11 balance pass (balance-pass-content.js): each changed character is unlocked again by mission.
-  const missionOnlyCharacters = new Set(['/chars/hatake-kakashi-(s)', ...['tenten', 'young-kushina', 'young-nagato-(s)',
+  // The December 11 balance pass (balance-pass-content.js): each changed character is unlocked again by mission,
+  // except Tenten, who stays a starter that everyone owns.
+  const missionOnlyCharacters = new Set(['/chars/hatake-kakashi-(s)', ...['young-kushina', 'young-nagato-(s)',
     'shinobi-war-might-guy-(s)', 'shinobi-alliance-a-(s)', 'shinobi-alliance-tsunade-(s)', 'twin-dragons-might-guy',
     'et-mokuton-madara-(s)', 'shinobi-alliance-ohnoki-(s)', 'edo-tensei-yugito-(s)', 'shinobi-alliance-kankuro-(s)']
     .map(slug => '/chars/' + slug)]);

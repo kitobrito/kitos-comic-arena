@@ -1,7 +1,7 @@
 'use strict';
 
 const title = 'Balance update: Tenten’s Weapon Scroll and 10 more characters';
-const key = 'shinobi-balance-pass-dec11-v4';
+const key = 'shinobi-balance-pass-dec11-v5';
 const id = '6a211c110000000000000042';
 const paragraphs = [
     'Tenten: Weapon Scroll: Endless Arsenal replaces Twin Rising Dragons. For 1 taijutsu chakra, Tenten throws a random weapon at each enemy every turn for 3 turns: shuriken, kunai, sword, hooked sword, scythe or, rarely, a mace that stuns physical and chakra skills for 1 turn. Each enemy hit gains one Twin Rising Dragons Trap stack per turn, and their icon lists every weapon that hit them that turn. While it runs, it becomes Weapon Scroll: Single Volley, one more weapon at each enemy for 1 random chakra. Twin Rising Dragons Full Release now costs 2 random chakra and permanently makes Endless Arsenal and Single Volley throw one more weapon each time it is used. For 2 turns it also throws a weapon at 3 random enemies and makes the trap stun. The hooked sword makes enemies bleed for 4 affliction damage for 2 turns. Tenten also has a new portrait and new skill pictures.',
@@ -15,7 +15,7 @@ const paragraphs = [
     'Shinobi War Ohnoki (S): Dust Release: Massive Cube deals 30 damage with the golem and 25 without (was 35 and 30). New skill: for 2 turns after Dust Release: Skyscraper, it becomes Dust Release: Reconstruction, which heals Ohnoki 20 health, rebuilds the golem and removes harmful effects from him.',
     'Edo Tensei Yugito (S): Fiery Mouse Hairball costs 1 ninjutsu chakra. Nibi: Rage Punch costs 1 bloodline chakra and finishes enemies at 15 health or less (was 10). Yugito: Rinnegan Awareness keeps her damage stacks for that turn.',
     'Shinobi War Kankuro (S): Puppet Mastery regains 5 damage reduction at the start of each of his turns, up to 25. Puppet Manipulation: Sasori deals 5 more damage and has a 1 turn cooldown.',
-    'All 11 changed characters are unlocked again through their missions, with progress starting over. Tenten has a new Genin mission, The Weapon Scroll.',
+    'The other 10 changed characters are unlocked again through their missions, with progress starting over. Tenten is still a starter, so everyone keeps her.',
 ];
 
 module.exports = async function publishShinobiBalancePassDec11(news, appState, ObjectId) {

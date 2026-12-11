@@ -327,10 +327,9 @@ test('Shinobi War Kankuro (S): Puppet Mastery regains 5 a turn, and Sasori deals
   assert.equal(kankuro.puppetMastery, 25);
 });
 
-test('every reworked character is unlocked again through its mission, at Sannin rank or below', () => {
+test('every reworked character but Tenten is unlocked again through its mission, at Sannin rank or below', () => {
   const missions = globalThis.ShinobiMissions;
   const reworked = {
-    tenten: '/mission/the-weapon-scroll',
     'young-kushina': '/mission/red-hot-habanero',
     'young-nagato-(s)': '/mission/the-young-rinnegan-bearer',
     'shinobi-war-might-guy-(s)': '/mission/the-blue-beast-of-the-leaf',
@@ -348,13 +347,20 @@ test('every reworked character is unlocked again through its mission, at Sannin 
     assert.ok(mission.unlocks.includes('/chars/' + slug), id);
     assert.ok(missions.missionOnlyCharacters.has('/chars/' + slug), slug);
     assert.ok(missions.newCharacters.has('/chars/' + slug), slug);
-    if (slug !== 'tenten') assert.equal(mission.progressKey, id + '-rework-dec11', 'progress starts over');
+    assert.equal(mission.progressKey, id + '-rework-dec11', 'progress starts over');
     // Wood Style Madara's mission was already a Jinchuuriki mission.
     if (slug !== 'et-mokuton-madara-(s)') assert.ok(missions.rankOf(mission) <= 6, `${id} is Sannin or below`);
   }
-  const scroll = missions.missions.find(entry => entry.id === '/mission/the-weapon-scroll');
-  assert.equal(missions.rankOf(scroll), 1, 'Genin');
-  assert.match(fighter('tenten').unlock, /The Weapon Scroll/);
+});
+
+test('Tenten stays a starter that every account owns', () => {
+  const missions = globalThis.ShinobiMissions;
+  assert.equal(fighter('tenten').unlock, 'No requirements');
+  assert.ok(!missions.missions.some(entry => entry.id === '/mission/the-weapon-scroll'));
+  assert.ok(!missions.missions.some(entry => entry.unlocks.includes('/chars/tenten')));
+  assert.ok(!missions.missionOnlyCharacters.has('/chars/tenten'));
+  assert.ok(!missions.newCharacters.has('/chars/tenten'));
+  assert.ok(missions.owned('/chars/tenten'));
 });
 
 test('reworked characters get roles that match their new skills', () => {

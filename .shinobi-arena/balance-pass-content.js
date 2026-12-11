@@ -112,22 +112,8 @@
       '\'Kankuro: Puppet Mastery\' currently has. If \'Kankuro: Puppet Mastery\' has 15 points of damage reduction or ' +
       'less, this skill will cost 1 less random chakra.' });
 
-  // Every changed character is unlocked again through their mission, from the start (missions.js lists them as
-  // mission-only). Young Tenten was a starter, so she gets a mission of her own.
-  if (tenten) {
-    const name = 'The Weapon Scroll';
-    tenten.unlock = 'Mission: ' + name;
-    globalThis.shinobiMissions.push({
-      id: '/mission/the-weapon-scroll',
-      name,
-      category: 'Tales Missions',
-      requirements: ['Rank: At least Genin'],
-      objectives: ['Win 10 battles with Rock Lee or Hyuuga Neji.'],
-      rewards: ['Tenten'],
-      unlocks: ['/chars/tenten'],
-      image: { ...tenten.images.find(ref => ref.kind === 'pageborda'), kind: 'mission' },
-    });
-  }
+  // Every other changed character is unlocked again through their mission, from the start (missions.js lists
+  // them as mission-only). Tenten stays a starter with no requirements, so everyone keeps her.
   const restarted = ['/mission/red-hot-habanero', '/mission/the-young-rinnegan-bearer',
     '/mission/the-blue-beast-of-the-leaf', '/mission/the-speed-of-lightning', '/mission/hashirama\'s-granddaughter',
     '/mission/the-twin-dragons', '/mission/the-forest-reborn', '/mission/the-will-of-stone',
