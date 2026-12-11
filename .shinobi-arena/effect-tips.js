@@ -203,6 +203,7 @@ globalThis.shinobiEffectTips = {
   },
   "Twin Rising Dragons Full Release": {
   "self": [
+  "Throws 1 random weapon at 3 random enemies each turn.",
   "Invulnerable to non-mental skills.",
   "Next 3 skill uses improved: 'Weapon Scroll: Endless Arsenal' lasts 3 turns, volleys throw 3 weapons at each enemy, 'Twin Rising Dragons Trap' stuns." ]
   },

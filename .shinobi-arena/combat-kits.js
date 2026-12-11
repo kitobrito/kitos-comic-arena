@@ -952,14 +952,25 @@ globalThis.buildShinobiKits = ({
     return damaged;
   };
   // During Full Release (an improved use) each enemy gets 3 weapons instead of 2.
+  // Only one weapon a turn adds a trap stack, even when several of Tenten's skills hit the same enemy.
+  const stackOncePerTurn = (g, u, target) => {
+    const stacked = u.arsenalStackTurn ??= new Map();
+    if (stacked.get(target) === g.turn) return;
+    stacked.set(target, g.turn);
+    setCount(target, u, 'dragons', count(target, u, 'dragons') + 1);
+  };
   const weaponVolley = (g, u, amount = 2) => {
     for (const target of allEnemies(g, u)) {
-      // Only one weapon a turn adds a trap stack, even when Single Volley and Endless Arsenal both hit.
-      const stacked = u.arsenalStackTurn ??= new Map();
-      if (throwWeapons(g, u, target, amount) && stacked.get(target) !== g.turn) {
-        stacked.set(target, g.turn);
-        setCount(target, u, 'dragons', count(target, u, 'dragons') + 1);
-      }
+      if (throwWeapons(g, u, target, amount)) stackOncePerTurn(g, u, target);
+    }
+  };
+  // Full Release: 1 weapon at each of 3 random enemies (the same enemy can be picked more than once).
+  const scatterWeapons = (g, u) => {
+    for (let throwNumber = 0; throwNumber < 3 && u.hp; throwNumber++) {
+      const targets = living(g, 1 - u.side);
+      if (!targets.length) return;
+      const target = targets[Math.min(targets.length - 1, Math.floor(g.random() * targets.length))];
+      if (throwWeapons(g, u, target, 1)) stackOncePerTurn(g, u, target);
     }
   };
   const singleVolley = enemies((g, u) => {
@@ -1830,9 +1841,12 @@ globalThis.buildShinobiKits = ({
           setCount(t, u, 'dragons', 0);
         }
       }),
-      // Full Release improves her next 3 skill uses and throws one improved Single Volley (3 weapons each) at the
-      // enemy team straight away.
-      self((g, u) => { apply(g, u, 'nonMentalGuard', 1); u.releaseUses = 3; weaponVolley(g, u, 3); }),
+      // Full Release improves her next 3 skill uses and, this turn and next, throws 1 weapon at 3 random enemies.
+      self((g, u) => {
+        apply(g, u, 'nonMentalGuard', 1);
+        u.releaseUses = 3;
+        repeat(g, u, 2, () => scatterWeapons(g, u));
+      }),
       block,
     ],
     'hyuuga-neji': [
