@@ -144,8 +144,10 @@ globalThis.buildShinobiKits = ({
     { type: 'damage', amount: 10, damageType: 'affliction' },
   ]);
   const morningPeacock = enemies((g, u, targets) => {
+    // Its cooldown has its own slot so Hurricane's cooldown can't block it, but it still carries onto Hurricane.
+    u.cooldown[1] = Math.max(u.cooldown[1] ?? 0, u.cooldown[6] ?? 0);
     targets.forEach(t => peacockHit(g, u, t));
-  }, { catalogIndex: 6 });
+  }, { catalogIndex: 6, cooldownSlot: 6 });
   const activateSeventhGate = effectAction([
     { type: 'status', scope: 'self', status: 'guySeventhGate', rounds: 3 },
   ]);
@@ -535,7 +537,8 @@ globalThis.buildShinobiKits = ({
     for (const target of strikes) hit(g, u, target, damage);
     g.context = context;
     if (!combo || !u.hp) return;
-    u.cooldown = u.cooldown.map(until => until > g.turn ? Math.max(g.turn, until - 2) : until);
+    // Dragon's Wings (slot 1): its cooldown cannot be lowered.
+    u.cooldown = u.cooldown.map((until, slot) => slot !== 1 && until > g.turn ? Math.max(g.turn, until - 2) : until);
     u.shields += 5;
     g.log.push(`${u.fighter.name}'s Twin Dragons Nunchaku struck the same enemy twice.`);
   };
@@ -894,6 +897,56 @@ globalThis.buildShinobiKits = ({
     when(g, u, key, 1, 3);
     return damage;
   };
+  // Tenten's Weapon Scroll: 4 weapons, each drawn by its odds and thrown at a random living enemy. Every enemy it
+  // damages gets one 'Twin Rising Dragons Trap' stack per volley, and a status icon listing the weapons that hit
+  // them this turn.
+  const tentenWeapons = [
+    { name: 'Shuriken', odds: .30, strike: (g, u, t) => hit(g, u, t, 4) },
+    { name: 'Kunai', odds: .25, strike: (g, u, t) => hit(g, u, t, 5) },
+    { name: 'Sword', odds: .15, strike: (g, u, t) => hit(g, u, t, g.random() < .35 ? 16 : 6) },
+    { name: 'Hooked Sword', odds: .15, strike: (g, u, t) => {
+      const dealt = hit(g, u, t, 6);
+      if (dealt && t.hp) afflictionOverTime(g, u, t, 5, 2);
+      return dealt;
+    } },
+    { name: 'Scythe', odds: .10, strike: (g, u, t) => hit(g, u, t, 13, 'piercing') },
+    { name: 'Mace', odds: .05, strike: (g, u, t) => {
+      if (available(g, u, t)) stun(g, t, ['physical', 'chakra'], 1);
+      return hit(g, u, t, 18);
+    } },
+  ];
+  const drawWeapon = g => {
+    let roll = g.random();
+    return tentenWeapons.find(weapon => (roll -= weapon.odds) < 0) ?? tentenWeapons.at(-1);
+  };
+  const arsenalName = 'Weapon Scroll: Endless Arsenal';
+  const noteWeaponHit = (g, u, t, weapon) => {
+    const previous = t.effects.arsenalHits;
+    const list = previous && previous.turn === g.turn && previous.origin?.side === u.side &&
+      previous.origin?.slot === u.slot ? previous.value : [];
+    list.push(weapon);
+    const counts = new Map();
+    for (const name of list) counts.set(name, (counts.get(name) ?? 0) + 1);
+    const names = [...counts].map(([name, times]) => times > 1 ? `${name} x${times}` : name);
+    t.effects.arsenalHits = { until: g.turn + 1, turn: g.turn, value: list,
+      origin: { side: u.side, slot: u.slot, index: 0, name: arsenalName, harmful: true },
+      lines: [`Hit this turn by: ${names.join(', ')}.`] };
+  };
+  const weaponVolley = (g, u) => {
+    const damaged = new Set();
+    for (let throwIndex = 0; throwIndex < 4; throwIndex++) {
+      const foes = allEnemies(g, u);
+      if (!foes.length || !u.hp) break;
+      const target = foes[Math.floor(g.random() * foes.length)];
+      const weapon = drawWeapon(g);
+      if (weapon.strike(g, u, target)) {
+        damaged.add(target);
+        noteWeaponHit(g, u, target, weapon.name);
+      }
+    }
+    for (const t of damaged) setCount(t, u, 'dragons', count(t, u, 'dragons') + 1);
+  };
+  const singleVolley = enemies((g, u) => weaponVolley(g, u), { catalogIndex: 4 });
   const finalKenjutsu = enemy((g, u, t) => {
     const damage = hit(g, u, t, 35, 'piercingIgnoresGuard');
     if (damage && t.hp && t.hp <= 5 && !effect(g, t, 'survival')) defeat(g, t);
@@ -1073,6 +1126,14 @@ globalThis.buildShinobiKits = ({
   const lightningStraight = enemy((g, u, t) => hit(g, u, t, 25), { catalogIndex: 4 });
   const rebuildStoneGolem = defense => self((_g, u) => { u.stoneGolem = defense; });
   const rebuildSmallGolem = rebuildStoneGolem(25);
+  // Dust Release: Reconstruction (catalog skill 5): Skyscraper becomes this for Ohnoki's next 2 turns. It keeps its
+  // own cooldown, apart from Skyscraper's.
+  const dustReconstruction = self((g, u) => {
+    heal(g, u, 20);
+    u.stoneGolem = Math.max(u.stoneGolem ?? 0, 25);
+    cleanseHarmful(g, u);
+    delete u.effects.ohnokiReconstruction;
+  }, { catalogIndex: 5, cooldownSlot: 5 });
   // Ohnoki's Guardian: rebuilding the golem with it also cuts Guardian's cooldown by 2 turns.
   const rebuildGuardianGolem = self((g, u) => {
     u.stoneGolem = 35;
@@ -1730,29 +1791,15 @@ globalThis.buildShinobiKits = ({
       block,
     ],
     tenten: [
-      enemies((g, u, targets) => {
-        const boost = u.releaseUses > 0 ? 5 : 0;
-        if (boost) u.releaseUses--;
-        const splash = (t, damage) => {
-          if (hit(g, u, t, damage + boost)) setCount(t, u, 'dragons', count(t, u, 'dragons') + 1);
-        };
-        const hitAll = () => targets.forEach(t => splash(t, 10));
-        repeat(g, u, 2, hitAll);
-        apply(g, u, 'dragonsRunning', 2);
-        when(g, u, 'twinFollowUp', 2, 2);
-      }, {
-        allow: (g, u) => !effect(g, u, 'dragonsRunning'),
-        replace: (g, u) => window(g, u, 'twinFollowUp') ? enemy((game, source, target) => {
-          const boost = source.releaseUses > 0 ? 5 : 0;
-          if (boost) source.releaseUses--;
-          for (const victim of allEnemies(game, source)) {
-            if (hit(game, source, victim, (victim === target ? 20 : 10) + boost)) {
-              setCount(victim, source, 'dragons', count(victim, source, 'dragons') + 1);
-            }
-          }
-          delete source.effects.twinFollowUp;
-        }) : null,
-      }),
+      // Weapon Scroll: Endless Arsenal. Lasts 2 turns (3 during Full Release, using one improved use). While it
+      // runs, the slot becomes Weapon Scroll: Single Volley (catalog skill 4), one round for 1 taijutsu.
+      enemies((g, u) => {
+        const improved = u.releaseUses > 0;
+        if (improved) u.releaseUses--;
+        const rounds = improved ? 3 : 2;
+        repeat(g, u, rounds, () => weaponVolley(g, u));
+        apply(g, u, 'arsenalRunning', rounds);
+      }, { replace: (g, u) => effect(g, u, 'arsenalRunning') ? singleVolley : null }),
       enemies((g, u, targets) => {
         const improved = u.releaseUses > 0;
         if (improved) u.releaseUses--;
@@ -3560,9 +3607,9 @@ globalThis.buildShinobiKits = ({
       }
       u.thundercutBonus = (u.thundercutBonus ?? 0) + 10;
       const stacks = u.allianceLastHarm === g.turn - 2 ? u.allianceDodgeStacks : 0;
-      u.allianceDodgeStacks = Math.min(6, stacks + 1);
+      u.allianceDodgeStacks = Math.min(4, stacks + 1);
       u.allianceLastHarm = g.turn;
-      apply(g, u, 'allianceLightningDodge', 1, u.allianceDodgeStacks * .15);
+      apply(g, u, 'allianceLightningDodge', 1, u.allianceDodgeStacks * .1);
     } }),
     'shinobi-alliance-ohnoki-(s)': Object.assign([
       enemy((g, u, t) => {
@@ -3575,7 +3622,7 @@ globalThis.buildShinobiKits = ({
         apply(g, u, 'halfGuard', 2);
       }, { replace: (_g, u) => u.stoneGolem ? null : rebuildGuardianGolem }),
       enemies((g, u, targets) => {
-        const damage = u.stoneGolem ? 35 : 30;
+        const damage = u.stoneGolem ? 30 : 25;
         targets.forEach(t => {
           destroyDestructibleDefense(g, t);
           hit(g, u, t, damage, 'irreduciblePiercing');
@@ -3583,6 +3630,7 @@ globalThis.buildShinobiKits = ({
         when(g, u, 'skyscraperDiscount', 1, 1);
       }),
       enemy((g, u, t) => {
+        when(g, u, 'ohnokiReconstruction', 1, 2);
         mark(g, t, u, 'dustSkyscraper', 2);
         later(g, u, 1, () => {
           if (!t.hp || !marked(g, t, u, 'dustSkyscraper')) return;
@@ -3596,7 +3644,10 @@ globalThis.buildShinobiKits = ({
           hit(g, u, t, 65, 'irreduciblePiercing');
           if (!t.hp && u.hp) u.stoneGolem = Math.max(u.stoneGolem ?? 0, 15);
         });
-      }, { cost: (g, u, costs) => effect(g, u, 'skyscraperDiscount') ? ['bloodline', 'ninjutsu', 'random'] : costs }),
+      }, {
+        cost: (g, u, costs) => effect(g, u, 'skyscraperDiscount') ? ['bloodline', 'ninjutsu', 'random'] : costs,
+        replace: (g, u) => window(g, u, 'ohnokiReconstruction') ? dustReconstruction : null,
+      }),
     ], { initialize: u => { u.stoneGolem = 15; } }),
     // Uchiha Obito (S) (obito-content.js).
     'uchiha-obito-(s)': [
@@ -5376,14 +5427,16 @@ globalThis.buildShinobiKits = ({
       }),
       block,
     ],
-    'shinobi-alliance-kankuro-(s)': [
+    'shinobi-alliance-kankuro-(s)': Object.assign([
       self((_g, u) => { u.puppetMastery = 25; }),
-      enemies((g, u, targets) => targets.forEach(t => hit(g, u, t, u.puppetMastery ?? 0)),
+      enemies((g, u, targets) => targets.forEach(t => hit(g, u, t, 5 + (u.puppetMastery ?? 0))),
         { cost: (_g, u, costs) => (u.puppetMastery ?? 0) <= 15 ? minusRandom(costs) : costs }),
       move('ally', (_g, u, t) => { t.shields += 2 * (u.puppetMastery ?? 0); },
         { cost: (_g, u, costs) => (u.puppetMastery ?? 0) <= 15 ? minusRandom(costs) : costs }),
       block,
-    ],
+    ], { startTurn: (_g, u) => {
+      if (u.puppetMastery !== undefined) u.puppetMastery = Math.min(25, u.puppetMastery + 5);
+    } }),
     'shinobi-alliance-bee-(s)': [
       enemy((g, u, t) => {
         hit(g, u, t, 15, 'piercing');
@@ -5420,18 +5473,14 @@ globalThis.buildShinobiKits = ({
       }),
       self((g, u) => {
         if (u.tsunadeEmpowered) {
-          heal(g, u, 50);
-          gainChakra(g, u.side); gainChakra(g, u.side);
+          heal(g, u, 30);
+          gainChakra(g, u.side);
           u.tsunadeEmpowered = false;
         } else {
           if (u.hp <= 75) heal(g, u, 15);
           u.tsunadeEmpowered = true;
         }
-      }, { replace: (_g, u) => u.tsunadeEmpowered ? self((g, source) => {
-        heal(g, source, 50);
-        gainChakra(g, source.side); gainChakra(g, source.side);
-        source.tsunadeEmpowered = false;
-      }, { overrideCooldown: true }) : null }),
+      }),
       block,
     ],
     'shinobi-alliance-mei-(s)': [
@@ -6124,16 +6173,19 @@ globalThis.buildShinobiKits = ({
       enemy((g, u, t) => {
         removeDefense(t);
         const damage = hit(g, u, t, 15 + 10 * (u.yugitoStreak ?? 0), 'piercing');
-        if (damage && t.hp && t.hp <= 10 && !effect(g, t, 'survival')) defeat(g, t);
+        if (damage && t.hp && t.hp <= 15 && !effect(g, t, 'survival')) defeat(g, t);
       }),
       block,
     ], {
       afterCast(g, u, { harmful }) {
-        u.yugitoStreak = harmful ? Math.min(3, (u.yugitoStreak ?? 0) + 1) : 0;
+        // Yugito: Rinnegan Awareness keeps her stacks for that turn.
+        const kept = !harmful && g.context?.index === 3;
+        u.yugitoStreak = harmful ? Math.min(3, (u.yugitoStreak ?? 0) + 1) : kept ? (u.yugitoStreak ?? 0) : 0;
         if (harmful) u.lastYugitoHarm = g.turn;
+        if (harmful || kept) u.lastYugitoStreak = g.turn;
       },
       beforeTurn(g, u) {
-        if (u.lastYugitoHarm !== g.turn - 2) u.yugitoStreak = 0;
+        if (u.lastYugitoStreak !== g.turn - 2) u.yugitoStreak = 0;
         if (g.turn - (u.lastYugitoHarm ?? (u.side - 2)) >= 6) apply(g, u, 'yugitoCheap', 1);
       },
     }),
@@ -6283,13 +6335,11 @@ globalThis.buildShinobiKits = ({
         when(g, u, 'stunImmune', 1, 3);
       }, { validTarget: (_g, u, t) => u !== t }),
       enemy((g, u, t) => {
-        const combo = last(g, u, 2);
-        if (combo && available(g, u, t)) stun(g, t, 'all', 1);
-        hit(g, u, t, combo ? 30 : 20);
+        hit(g, u, t, last(g, u, 2) ? 30 : 20);
         protectHabanero(g, u);
       }),
       enemy((g, u, t) => {
-        if (available(g, u, t)) stun(g, t, 'all', 1);
+        if (available(g, u, t)) stun(g, t, 'non-mental', 1);
         hit(g, u, t, last(g, u, 1) ? 30 : 10);
         protectHabanero(g, u);
       }),
@@ -6315,7 +6365,7 @@ globalThis.buildShinobiKits = ({
       }, { cooldownTax: (_g, u) => u.dominionUses ?? 0 }),
       enemy((g, u, t) => {
         if (available(g, u, t)) stun(g, t, 'all', 1);
-        hit(g, u, t, effect(g, u, 'dominion') ? 50 : 25);
+        hit(g, u, t, effect(g, u, 'dominion') ? 40 : 25);
       }),
       move('ally', (g, u, t) => {
         guard(g, t);
@@ -6349,8 +6399,9 @@ globalThis.buildShinobiKits = ({
       enemies((g, u, targets) => {
         const burn = () => targets.forEach(t => hit(g, u, t, 5, 'fixed'));
         burn();
-        if (effect(g, u, 'deepForest')) g.recurring.push({
-          source: u, active: () => targets.some(t => t.hp), run: burn, persistsAfterDefeat: true,
+        const stacks = g.recurring.filter(entry => entry.source === u && entry.greatForestFire).length;
+        if (effect(g, u, 'deepForest') && stacks < 3) g.recurring.push({
+          source: u, active: () => targets.some(t => t.hp), run: burn, persistsAfterDefeat: true, greatForestFire: true,
         });
       }),
       enemy((g, u, t) => {
@@ -6397,7 +6448,7 @@ globalThis.buildShinobiKits = ({
         { ...nunchukuProtection, when: (g, u) => guyPower(g, u) },
       ])),
       enemy(effectAction([
-        { type: 'damage', amount: (g, u) => 45 + guyPower(g, u) },
+        { type: 'damage', amount: (g, u) => 40 + guyPower(g, u) },
         { type: 'status', scope: 'self', status: 'guySixthGate', rounds: 2 },
       ]), { replace: (g, u) => effect(g, u, 'guySixthGate') ? morningPeacock : null }),
       enemy((g, u, t) => {

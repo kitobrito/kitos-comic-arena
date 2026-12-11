@@ -826,7 +826,8 @@
       icon.type = 'button';
       const turnsText = turns === null ? 'PERMANENT' : `${turns} TURN${turns === 1 ? '' : 'S'} LEFT`;
       const toggle = withTip(icon, `status:${unit.side}:${unit.slot}:${status.side}:${status.slot}:${name}`,
-        () => ({ title: name, lines: effectLines(source, unit, name, status.harmful), description: skill?.description ?? '',
+        () => ({ title: name, lines: status.lines ? [...status.lines, ...(effectLines(source, unit, name, status.harmful) ?? [])]
+          : effectLines(source, unit, name, status.harmful), description: skill?.description ?? '',
           context: turnsText }));
       icon.addEventListener('click', toggle);
       icon.classList.toggle('harmful', status.harmful);

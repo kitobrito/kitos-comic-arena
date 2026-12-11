@@ -103,7 +103,11 @@ globalThis.ShinobiMissions = (() => {
 
   // The newest and the reworked characters: the only ones that still have to be unlocked (by mission or with
   // points). Add every reworked character that has a mission here.
-  const missionOnlyCharacters = new Set(['/chars/hatake-kakashi-(s)']);
+  // The December 11 balance pass (balance-pass-content.js): each changed character is unlocked again by mission.
+  const missionOnlyCharacters = new Set(['/chars/hatake-kakashi-(s)', ...['tenten', 'young-kushina', 'young-nagato-(s)',
+    'shinobi-war-might-guy-(s)', 'shinobi-alliance-a-(s)', 'shinobi-alliance-tsunade-(s)', 'twin-dragons-might-guy',
+    'et-mokuton-madara-(s)', 'shinobi-alliance-ohnoki-(s)', 'edo-tensei-yugito-(s)', 'shinobi-alliance-kankuro-(s)']
+    .map(slug => '/chars/' + slug)]);
   const newCharacters = new Set(['5th-gate-rock-lee', 'edo-tensei-torune-aburame-(s)', 'edo-tensei-susanoo-madara-(s)',
     'et-mokuton-madara-(s)', 'shinobi-war-might-guy-(s)', 'shinobi-alliance-ohnoki-(s)', 'shinobi-alliance-darui-(s)',
     'shinobi-alliance-a-(s)', 'hoshigaki-kisame-(s)', 'samehada-fusion-kisame-(s)', 'twin-dragons-might-guy', 'uchiha-obito-(s)', 'rehabilitated-obito-(s)',
