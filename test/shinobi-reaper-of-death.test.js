@@ -59,6 +59,7 @@ test('Soul Snatch: 20 damage through invulnerability, lowers max health, sets th
   assert.equal(sasuke.hpCap, 80);
   assert.equal(reaper.reaperHealth, 20);
   assert.equal(reaper.hp, 100, 'the Reaper does not heal');
+  assert.equal(reaper.shields, 10, 'he gains 10 destructible defense');
   assert.match(reaper.effects.reaperStore.lines[0], /20 health/);
   assert.match(sasuke.effects.soulSnatched.lines[0], /80/);
   sasuke.hp = 100;
@@ -160,4 +161,26 @@ test('Ethereal Being: no damage reduction, destructible defense, damage boosts, 
   sasuke.payback = reaper;
   cast(game, sasuke, 0, reaper);
   assert.equal(reaper.hp, 10, 'the execute at 15 health does not kill him');
+});
+
+test("Soul Snatch's 10 defense lasts one turn and doesn't stack; Reaper's Hand gives 25% reduction", () => {
+  const { game, reaper, naruto, sasuke } = battle();
+  cast(game, reaper, 0, sasuke);
+  assert.equal(reaper.shields, 10);
+  engine.end(game);
+  assert.equal(reaper.shields, 10, 'still there on the enemy turn');
+  engine.end(game);
+  assert.equal(reaper.shields, 0, 'gone at the start of his next turn');
+  cast(game, reaper, 0, sasuke);
+  nextRound(game);
+  cast(game, reaper, 0, sasuke);
+  assert.equal(reaper.shields, 10, 'never more than 10');
+  nextRound(game);
+  cast(game, reaper, 3, naruto);
+  assert.ok(engine.effect(game, reaper, 'reaperGuard'));
+  engine.end(game);
+  reaper.shields = 0;
+  sasuke.effects.sharingan = { until: Infinity, value: naruto };
+  cast(game, sasuke, 1, reaper);
+  assert.equal(reaper.hp, 70, "Chidori's 40 piercing is cut by 25%");
 });

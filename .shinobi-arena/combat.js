@@ -33,8 +33,8 @@ globalThis.ShinobiCombat = (() => {
       set(next) {
         const gained = next - shields;
         const game = unit.game;
-        // The Reaper of Death's Ethereal Being: he can't gain destructible defense.
-        if (gained > 0 && extra[id]?.ethereal) return;
+        // The Reaper of Death's Ethereal Being: only he can give himself destructible defense.
+        if (gained > 0 && extra[id]?.ethereal && game?.context?.source !== unit) return;
         if (gained > 0 && game?.context?.source) next = shields + edited(game, game.context.source, 'defense', gained);
         shields = next;
       },
@@ -312,8 +312,8 @@ globalThis.ShinobiCombat = (() => {
 
   function harm(game, source, target, value, type = 'normal') {
     if (!target.hp || kamuiTransportBlocks(game, source, target) || monsterTauntBlocks(game, source, target)) return 0;
-    // The Reaper of Death's Ethereal Being: all damage to him is normal damage that can't be increased, and nothing
-    // reduces it (he can't gain damage reduction or destructible defense).
+    // The Reaper of Death's Ethereal Being: all damage to him is normal damage that can't be increased, and only his
+    // own damage reduction (Reaper's Hand) and destructible defense (Soul Snatch) reduce it.
     const ethereal = Boolean(extra[target.fighter.id]?.ethereal);
     if (ethereal) type = 'fixed';
     const unignorable = type === 'unignorableAffliction';
@@ -426,6 +426,7 @@ globalThis.ShinobiCombat = (() => {
         if (outgoing.remainingPoints) source.effects.brickOven.value = outgoing.remainingPoints;
         else delete source.effects.brickOven;
       }
+      if (ethereal && !exposed && effect(game, target, 'reaperGuard')) value *= 1 - effect(game, target, 'reaperGuard');
       if (!exposed && !ethereal && !effect(game, target, 'ignoreHelpful')) {
         const reduction = (effect(game, target, 'hardGuard') || 0) +
           (starterKit(target)?.damageReduction?.(game, target) ?? 0) +
@@ -476,7 +477,7 @@ globalThis.ShinobiCombat = (() => {
         value = impact.remainingDamage;
         if (impact.absorbed && !barrier.points) barrier.onBreak?.(source);
       }
-      if (!toxic(game) && !ethereal) {
+      if (!toxic(game)) {
         const impact = resolution.absorbDamage(value, target.shields);
         target.shields = impact.remainingPoints;
         value = impact.remainingDamage;

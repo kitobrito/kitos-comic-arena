@@ -1850,6 +1850,9 @@ globalThis.buildShinobiKits = ({
     const grasp = effect(g, u, 'spiritGrasp');
     const hand = effect(g, u, 'reaperHand');
     const dealt = hit(g, u, t, hand ? 25 : 20, 'ignoresGuard');
+    // 10 destructible defense until his next turn (beforeTurn clears what is left).
+    u.shields += 10;
+    u.reaperShieldTurn = g.turn;
     if (dealt && t.hp && !g.context?.noEffects) {
       t.hpCap = Math.max(1, (t.hpCap ?? 100) - dealt);
       t.effects.soulSnatched = { until: Infinity, value: t.hpCap,
@@ -6836,11 +6839,19 @@ globalThis.buildShinobiKits = ({
         const dealt = hit(g, u, t, 15, 'unignorableAffliction');
         if (dealt) u.reaperHealth = (u.reaperHealth ?? 0) + dealt;
         apply(g, u, 'reaperHand', 2);
+        apply(g, u, 'reaperGuard', 2, 0.25);
         showReaperStore(g, u);
       }, { validTarget: (_g, u, t) => u !== t }),
     ], {
-      // Passive: Ethereal Being (rules in combat.js: harm, heal and defeat check this flag).
+      // Passive: Ethereal Being (rules in combat.js: harm, heal, defeat and the defense setter check this flag).
       ethereal: true,
+      // Soul Snatch's destructible defense lasts one turn.
+      beforeTurn(g, u) {
+        if (u.reaperShieldTurn !== undefined && u.reaperShieldTurn < g.turn) {
+          u.shields = 0;
+          delete u.reaperShieldTurn;
+        }
+      },
     }),
   };
   return Object.fromEntries(Object.entries(kits).map(([slug, moves]) => ['/chars/' + slug, moves]));

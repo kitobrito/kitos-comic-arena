@@ -5728,6 +5728,7 @@ globalThis.shinobiEffectTips = {
   },
   "Reaper’s Hand": {
   "self": [
+  "25% damage reduction.",
   "'Soul Snatch' steals 5 more health and removes 1 ninjutsu or bloodline chakra." ]
   }
  }
