@@ -685,8 +685,9 @@ globalThis.buildShinobiKits = ({
     g.statusContext = { source: u, index, name };
     try { run(); } finally { if (before) g.statusContext = before; else delete g.statusContext; }
   };
-  // Lee’n Back: 100% dodge chance for 1 turn (invisible). The dodge itself is in combat.js (dodgeChance/onDodge).
-  const leenBack = (g, u) => asDrunkenSkill(g, u, 2, 'Lee’n Back', () => hidden(g, u, 'leenBack', 1));
+  // Lee’n Back: Lee or one ally gets 100% dodge chance for 1 turn (invisible); the effect remembers Lee, who casts
+  // Unpredictable Assault on whoever's skill it dodges. The dodge itself is in combat.js (leenBack/leenBackCounter).
+  const leenBack = (g, u, t = u) => asDrunkenSkill(g, u, 2, 'Lee’n Back', () => hidden(g, t, 'leenBack', 1, u));
   // Drunken Frenzy: 3 turns of ignoring stuns, aiming Unpredictable Assault, and damage to Lee spread over 2 turns.
   const drunkenFrenzy = (g, u) => asDrunkenSkill(g, u, 4, 'Drunken Frenzy', () => {
     apply(g, u, 'drunkenFrenzy', 3);
@@ -2746,8 +2747,8 @@ globalThis.buildShinobiKits = ({
           leenBack(g, u);
         }
       }),
-      // Lee’n Back
-      self(leenBack),
+      // Lee’n Back: on Lee or one ally.
+      move('ally', leenBack),
       // Sippin’ on Gin and Juice
       self((g, u) => {
         heal(g, u, 15);
@@ -2758,12 +2759,13 @@ globalThis.buildShinobiKits = ({
         drunkenFrenzy(g, u);
       }),
     ], {
-      // Lee dodges at most one skill per turn: 100% during Lee’n Back, otherwise Unpredictable Assault's chance.
-      dodgeChance: (g, u) => u.drunkDodgedTurn === g.turn ? 0
-        : effect(g, u, 'leenBack') ? 1 : effect(g, u, 'drunkDodge') || 0,
-      onDodge(g, u, attacker) {
-        u.drunkDodgedTurn = g.turn;
-        if (!effect(g, u, 'leenBack') || !attacker.hp) return;
+      // Lee dodges at most one skill per turn. Lee’n Back's 100% is handled in combat.js for whoever has it;
+      // otherwise Lee has Unpredictable Assault's chance.
+      dodgeChance: (g, u) => u.drunkDodgedTurn === g.turn ? 0 : effect(g, u, 'drunkDodge') || 0,
+      onDodge(g, u) { u.drunkDodgedTurn = g.turn; },
+      // Lee’n Back dodged a skill for Lee or an ally: Lee casts Unpredictable Assault on the attacker.
+      leenBackCounter(g, u, attacker) {
+        if (!u.hp || !attacker.hp) return;
         const context = g.context;
         g.context = { source: u, classes: 'physical instant melee', name: 'Unpredictable Assault', index: 0 };
         try { asDrunkenSkill(g, u, 0, 'Unpredictable Assault', () => drunkenAssault(g, u, attacker)); } finally {

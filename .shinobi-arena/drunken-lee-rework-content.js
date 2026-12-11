@@ -24,8 +24,8 @@
       'their skills will deal 100% less damage.',
       '1', 'Physical, Instant, Melee.', 'genjutsu', 'random'),
     skill('leen-back-2.jpg', 'Lee’n Back',
-      'Lee gains 100% dodge chance for 1 turn. If he successfully dodges an enemy’s skill, he casts ' +
-      '\'Unpredictable Assault\' on them. Lee can dodge only one skill per turn. This skill is invisible.',
+      'Lee or one ally gains 100% dodge chance for 1 turn. If they successfully dodge an enemy’s skill, Lee casts ' +
+      '\'Unpredictable Assault\' on that enemy. Only one skill can be dodged per turn. This skill is invisible.',
       '2', 'Physical, Instant.', 'random'),
     skill('sippin-2.jpg', 'Sippin’ on Gin and Juice',
       'Lee heals 15 health, adds 5% more dodge chance to \'Unpredictable Assault\' and deals 5 more damage with ' +
