@@ -15,7 +15,7 @@
   if (!lee) return;
   lee.images.find(ref => ref.kind === 'pageborda').asset = art.push('art/drunken-lee/portrait-2.jpg') - 1;
   lee.skills = [
-    skill('unpredictable-assault-2.jpg', 'Unpredictable Assault',
+    skill('unpredictable-assault-3.jpg', 'Unpredictable Assault',
       'Using his drunken master abilities, Lee deals 20 damage to one random enemy that cannot be countered. ' +
       'For 1 turn, Lee gains 25% dodge chance. Permanently, Lee will deal 5 additional damage. This effect stacks.',
       'None', 'Physical, Instant, Melee.', 'taijutsu'),
