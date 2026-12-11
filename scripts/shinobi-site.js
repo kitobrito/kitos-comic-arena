@@ -668,7 +668,7 @@
       }
       // The latest reworked characters (newest first). Update this list with each rework.
       if (reworks) {
-        var reworked = pick(['/chars/fukasaku-(s)', '/chars/shima-(s)', '/chars/hatake-kakashi-(s)', '/chars/uchiha-obito-(s)', '/chars/rehabilitated-obito-(s)',
+        var reworked = pick(['/chars/hyuuga-neji', '/chars/fukasaku-(s)', '/chars/shima-(s)', '/chars/hatake-kakashi-(s)', '/chars/uchiha-obito-(s)', '/chars/rehabilitated-obito-(s)',
           '/chars/ten-tailed-obito-(s)', '/chars/uchiha-itachi', '/chars/samehada-fusion-kisame-(s)', '/chars/hoshigaki-kisame-(s)']);
         reworks.replaceChildren.apply(reworks, cards(reworked));
         reworks.closest('section').hidden = !reworked.length;
