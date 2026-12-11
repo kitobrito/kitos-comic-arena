@@ -24,7 +24,7 @@ const chakraTotal = (game, side) => Object.values(game.chakra[side]).reduce((sum
 test('The Reaper of Death: roster entry, skills, pictures and Jinchuuriki mission', () => {
   const { roster, art } = globalThis.shinobiRoster;
   const index = roster.findIndex(fighter => fighter.id === id);
-  assert.equal(roster[index - 1].id, '/chars/uzumaki-kushina');
+  assert.equal(roster[index - 1].id, '/chars/yondaime-hokage');
   const fighter = roster[index];
   const rows = fighter.skills.map(skill => [skill.name, skill.cooldown,
     skill.images.filter(ref => ref.kind === 'page-energy').map(ref => ref.alt), art[skill.images[0].asset]]);

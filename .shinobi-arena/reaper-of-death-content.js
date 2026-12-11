@@ -43,8 +43,8 @@
         0, 'ethereal-being.jpg', 'Chakra, Instant.'),
     ],
   };
-  // Listed right after Uzumaki Kushina.
-  const after = roster.findIndex(fighter => fighter.id === '/chars/uzumaki-kushina');
+  // Listed right after Yondaime Hokage.
+  const after = roster.findIndex(fighter => fighter.id === '/chars/yondaime-hokage');
   roster.splice(after >= 0 ? after + 1 : roster.length, 0, reaper);
 
   globalThis.shinobiMissions.push({
