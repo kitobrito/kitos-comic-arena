@@ -951,7 +951,6 @@ globalThis.buildShinobiKits = ({
     }
     return damaged;
   };
-  // During Full Release (an improved use) each enemy gets 3 weapons instead of 2.
   // Only one weapon a turn adds a trap stack, even when several of Tenten's skills hit the same enemy.
   const stackOncePerTurn = (g, u, target) => {
     const stacked = u.arsenalStackTurn ??= new Map();
@@ -973,11 +972,9 @@ globalThis.buildShinobiKits = ({
       if (throwWeapons(g, u, target, 1)) stackOncePerTurn(g, u, target);
     }
   };
-  const singleVolley = enemies((g, u) => {
-    const improved = u.releaseUses > 0;
-    if (improved) u.releaseUses--;
-    weaponVolley(g, u, improved ? 3 : 2);
-  }, { catalogIndex: 4 });
+  // Endless Arsenal and Single Volley throw 1 weapon each, plus 1 for every Full Release she has used (no cap).
+  const arsenalWeapons = u => 1 + (u.arsenalBonus ?? 0);
+  const singleVolley = enemies((g, u) => weaponVolley(g, u, arsenalWeapons(u)), { catalogIndex: 4 });
   const finalKenjutsu = enemy((g, u, t) => {
     const damage = hit(g, u, t, 35, 'piercingIgnoresGuard');
     if (damage && t.hp && t.hp <= 5 && !effect(g, t, 'survival')) defeat(g, t);
@@ -1822,29 +1819,27 @@ globalThis.buildShinobiKits = ({
       block,
     ],
     tenten: [
-      // Weapon Scroll: Endless Arsenal. Lasts 2 turns (3 during Full Release, using one improved use). While it
-      // runs, the slot becomes Weapon Scroll: Single Volley (catalog skill 4), one round for 1 taijutsu.
+      // Weapon Scroll: Endless Arsenal. Lasts 3 turns; the weapon count is read each turn, so a Full Release used
+      // while it runs counts straight away. While it runs, the slot becomes Weapon Scroll: Single Volley (skill 4).
       enemies((g, u) => {
-        // An improved use lasts 3 turns and throws 3 weapons each turn until it ends.
-        const improved = u.releaseUses > 0;
-        if (improved) u.releaseUses--;
-        const rounds = improved ? 3 : 2;
-        repeat(g, u, rounds, () => weaponVolley(g, u, improved ? 3 : 2));
-        apply(g, u, 'arsenalRunning', rounds);
+        repeat(g, u, 3, () => weaponVolley(g, u, arsenalWeapons(u)));
+        apply(g, u, 'arsenalRunning', 3);
       }, { replace: (g, u) => effect(g, u, 'arsenalRunning') ? singleVolley : null }),
+      // Twin Rising Dragons Trap: also stuns during the 2 turns after Full Release.
       enemies((g, u, targets) => {
-        const improved = u.releaseUses > 0;
-        if (improved) u.releaseUses--;
+        const improved = effect(g, u, 'releaseTrap');
         for (const t of targets) {
           if (improved && available(g, u, t)) stun(g, t, ['physical', 'chakra'], 1);
           hit(g, u, t, 15 + 5 * count(t, u, 'dragons'), 'piercing');
           setCount(t, u, 'dragons', 0);
         }
       }),
-      // Full Release improves her next 3 skill uses and, this turn and next, throws 1 weapon at 3 random enemies.
+      // Full Release: Endless Arsenal and Single Volley throw 1 more weapon for the rest of the game (stacks). For 2
+      // turns the trap also stuns and she throws a random weapon at 3 random enemies.
       self((g, u) => {
         apply(g, u, 'nonMentalGuard', 1);
-        u.releaseUses = 3;
+        u.arsenalBonus = (u.arsenalBonus ?? 0) + 1;
+        apply(g, u, 'releaseTrap', 2);
         repeat(g, u, 2, () => scatterWeapons(g, u));
       }),
       block,

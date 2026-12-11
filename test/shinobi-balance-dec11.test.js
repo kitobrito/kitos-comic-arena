@@ -30,50 +30,55 @@ const battle = (mine, random = () => 0.5) => engine.create([
   team('uchiha-sasuke', 'hyuuga-hinata', 'inuzuka-kiba'),
 ], random);
 
-test('Tenten: Endless Arsenal replaces Twin Rising Dragons and costs taijutsu plus random', () => {
+const hitBy = (game, target) => engine.statuses(game, target)
+  .find(status => status.name === 'Weapon Scroll: Endless Arsenal')?.lines ?? [];
+
+test('Tenten: skill costs, cooldowns and classes', () => {
   const tenten = fighter('tenten');
   assert.equal(tenten.skills[0].name, 'Weapon Scroll: Endless Arsenal');
   assert.ok(!tenten.skills.some(skill => skill.name === 'Twin Rising Dragons'));
   assert.equal(tenten.skills[4].name, 'Weapon Scroll: Single Volley');
   const game = battle('tenten');
-  assert.deepEqual(engine.skillCosts(game, game.teams[0][0], 0), ['taijutsu', 'random']);
+  const unit = game.teams[0][0];
+  assert.deepEqual(engine.skillCosts(game, unit, 0), ['taijutsu']);
+  assert.deepEqual(engine.skillCosts(game, unit, 2), ['random', 'random']);
+  assert.equal(skillOf('tenten', 'Weapon Scroll: Single Volley').cooldown, '1');
+  const release = skillOf('tenten', 'Twin Rising Dragons Full Release');
+  assert.equal(release.cooldown, '4');
+  assert.equal(release.classes, 'Physical, Action, Ranged.');
 });
 
-test('Tenten: Endless Arsenal throws 2 different weapons at each enemy a turn for 2 turns and lists them', () => {
-  // With rolls of 0.5 each enemy draws a Kunai (5) and then a Sword (6, no bonus roll).
+test('Tenten: Endless Arsenal throws 1 weapon at each enemy a turn for 3 turns', () => {
+  // With rolls of 0.5 every throw is a Kunai (5).
   const game = battle('tenten');
   const [tenten] = game.teams[0];
   const [sasuke, hinata, kiba] = game.teams[1];
   cast(game, tenten, 0, 'all enemies');
-  assert.deepEqual([sasuke.hp, hinata.hp, kiba.hp], [89, 89, 89], 'every enemy is hit');
-  const icon = engine.statuses(game, hinata).find(status => status.name === 'Weapon Scroll: Endless Arsenal');
-  assert.deepEqual(icon.lines, ['Hit this turn by: Kunai, Sword.']);
+  assert.deepEqual([sasuke.hp, hinata.hp, kiba.hp], [95, 95, 95], 'every enemy is hit');
+  assert.deepEqual(hitBy(game, hinata), ['Hit this turn by: Kunai.']);
   assert.equal(engine.skillName(tenten, 0, game), 'Weapon Scroll: Single Volley');
-
   pass(game);
-  assert.equal(hinata.hp, 78, 'second turn of throws');
-  assert.deepEqual(engine.skillCosts(game, tenten, 0), ['taijutsu'], 'Single Volley costs 1 taijutsu');
-  cast(game, tenten, 0, 'all enemies');
-  assert.equal(hinata.hp, 67, 'Single Volley throws 2 more weapons at each enemy');
-  assert.deepEqual(engine.statuses(game, hinata).find(status => status.name === 'Weapon Scroll: Endless Arsenal').lines,
-    ['Hit this turn by: Kunai x2, Sword x2.'], 'the icon lists everything that hit this turn');
-
+  assert.equal(hinata.hp, 90, 'turn 2');
   pass(game);
-  assert.equal(hinata.hp, 67, 'no third turn of throws');
+  assert.equal(hinata.hp, 85, 'turn 3');
+  assert.equal(engine.skillName(tenten, 0, game), 'Weapon Scroll: Single Volley');
+  pass(game);
+  assert.equal(hinata.hp, 85, 'no fourth turn');
   assert.equal(engine.skillName(tenten, 0, game), 'Weapon Scroll: Endless Arsenal');
 });
 
-test('Tenten: the 2 weapons thrown at one enemy are always different', () => {
-  for (let seed = 1; seed <= 200; seed++) {
-    let state = seed;
-    const game = battle('tenten', () => ((state = (state * 16807) % 2147483647) / 2147483647));
-    cast(game, game.teams[0][0], 0, 'all enemies');
-    for (const enemy of game.teams[1]) {
-      const icon = engine.statuses(game, enemy).find(status => status.name === 'Weapon Scroll: Endless Arsenal');
-      if (!icon) continue;
-      assert.doesNotMatch(icon.lines[0], / x\d/, `seed ${seed}: ${icon.lines[0]}`);
-    }
-  }
+test('Tenten: Single Volley throws 1 weapon at each enemy for 1 random chakra, cooldown 1', () => {
+  const game = battle('tenten');
+  const [tenten] = game.teams[0];
+  const [, hinata] = game.teams[1];
+  cast(game, tenten, 0, 'all enemies');
+  pass(game);
+  assert.deepEqual(engine.skillCosts(game, tenten, 0), ['random']);
+  cast(game, tenten, 0, 'all enemies');
+  assert.equal(hinata.hp, 85, 'Endless Arsenal turn 2 and Single Volley both hit');
+  assert.deepEqual(hitBy(game, hinata), ['Hit this turn by: Kunai x2.']);
+  pass(game);
+  assert.equal(engine.cast(game, tenten, 0, 'all enemies', { prepaid: true }), false, 'on cooldown');
 });
 
 test('Tenten: an enemy gains only one Twin Rising Dragons Trap stack per turn', () => {
@@ -84,10 +89,12 @@ test('Tenten: an enemy gains only one Twin Rising Dragons Trap stack per turn', 
   pass(game);
   cast(game, tenten, 0, 'all enemies');
   pass(game);
-  // 2 turns of throws (Single Volley in the same turn adds none): Trap deals 15 + 2 x 5 to everyone.
+  // 3 turns of Endless Arsenal; Single Volley in the same turn as turn 2 adds no extra stack.
+  assert.equal(sasuke.counters.get(tenten)?.dragons, 3);
   cast(game, tenten, 1, 'all enemies');
-  assert.equal(sasuke.hp, 100 - 33 - 25);
-  assert.equal(hinata.hp, 100 - 33 - 25);
+  assert.equal(sasuke.hp, 100 - 20 - 30);
+  assert.equal(hinata.hp, 100 - 20 - 30);
+  assert.equal(sasuke.counters.get(tenten)?.dragons, 0, 'the trap removes the stacks');
 });
 
 test('Tenten: Twin Rising Dragons Trap with no stacks deals only 15 piercing damage', () => {
@@ -98,39 +105,43 @@ test('Tenten: Twin Rising Dragons Trap with no stacks deals only 15 piercing dam
   assert.equal(sasuke.hp, 85);
 });
 
-test('Tenten: Full Release throws 1 weapon at 3 random enemies for 2 turns and improves the next 3 skill uses', () => {
+test('Tenten: Full Release throws at 3 random enemies for 2 turns and adds a weapon for good', () => {
   const game = battle('tenten');
   const [tenten] = game.teams[0];
   const [sasuke, hinata] = game.teams[1];
-  const lines = target => engine.statuses(game, target)
-    .find(status => status.name === 'Weapon Scroll: Endless Arsenal')?.lines ?? [];
-  const release = skillOf('tenten', 'Twin Rising Dragons Full Release');
-  assert.equal(release.cooldown, '3');
-  assert.equal(release.classes, 'Physical, Action, Ranged.');
-  assert.deepEqual(engine.skillCosts(game, tenten, 2), ['genjutsu']);
   // Rolls of 0.5 pick the middle enemy (Hinata) and a Kunai for every throw.
   cast(game, tenten, 2, tenten);
-  assert.deepEqual(lines(hinata), ['Hit this turn by: Kunai x3.'], '3 throws at random enemies');
+  assert.deepEqual(hitBy(game, hinata), ['Hit this turn by: Kunai x3.'], '3 throws at random enemies');
   assert.equal(hinata.hp, 85);
   assert.equal(hinata.counters.get(tenten)?.dragons, 1, 'one trap stack a turn, however many weapons hit');
-  assert.equal(tenten.releaseUses, 3, 'the throws use none of the 3 improved uses');
+  assert.equal(tenten.arsenalBonus, 1);
   pass(game);
-  assert.deepEqual(lines(hinata), ['Hit this turn by: Kunai x3.'], 'second turn of throws');
-  assert.equal(hinata.hp, 70);
+  assert.equal(hinata.hp, 70, 'second turn of throws');
   cast(game, tenten, 0, 'all enemies');
-  assert.equal(tenten.releaseUses, 2, 'Endless Arsenal used one improved use');
-  assert.deepEqual(lines(sasuke), ['Hit this turn by: Kunai, Sword, Hooked Sword.'], 'improved: 3 weapons each');
+  assert.deepEqual(hitBy(game, sasuke), ['Hit this turn by: Kunai, Sword.'], 'Endless Arsenal now throws 2 weapons');
+  assert.equal(sasuke.hp, 89);
   pass(game);
-  assert.deepEqual(lines(sasuke), ['Hit this turn by: Kunai, Sword, Hooked Sword.'], 'Endless Arsenal turn 2 of 3');
-  cast(game, tenten, 0, 'all enemies');
-  assert.equal(tenten.releaseUses, 1, 'Single Volley used one improved use');
-  pass(game);
-  assert.equal(engine.skillName(tenten, 0, game), 'Weapon Scroll: Single Volley', 'turn 3 of 3');
-  pass(game);
-  assert.equal(engine.skillName(tenten, 0, game), 'Weapon Scroll: Endless Arsenal');
+  assert.equal(sasuke.hp, 78, 'no third turn of Full Release throws');
+  assert.equal(hinata.hp, 70 - 11 - 11, 'only Endless Arsenal hits Hinata now');
 });
 
-test('Tenten: Trap stuns only when improved by Full Release', () => {
+test('Tenten: Full Release stacks with no cap', () => {
+  const game = battle('tenten');
+  const [tenten] = game.teams[0];
+  cast(game, tenten, 2, tenten);
+  let turns = 0;
+  while (!engine.cast(game, tenten, 2, tenten, { prepaid: true })) { pass(game); turns++; assert.ok(turns < 10); }
+  assert.equal(tenten.arsenalBonus, 2);
+  pass(game);
+  const [sasuke] = game.teams[1];
+  const before = sasuke.hp;
+  cast(game, tenten, 0, 'all enemies');
+  assert.equal(hitBy(game, sasuke)[0].split(',').length, 3, 'Endless Arsenal throws 3 weapons');
+  assert.doesNotMatch(hitBy(game, sasuke)[0], / x\d/, 'all 3 are different');
+  assert.ok(sasuke.hp < before);
+});
+
+test('Tenten: Trap stuns only in the 2 turns after Full Release', () => {
   const game = battle('tenten');
   const [tenten] = game.teams[0];
   const [sasuke] = game.teams[1];
@@ -139,32 +150,26 @@ test('Tenten: Trap stuns only when improved by Full Release', () => {
   cast(game, tenten, 1, 'all enemies');
   assert.deepEqual(engine.effect(game, sasuke, 'stun'), ['physical', 'chakra']);
   const later = battle('tenten');
+  cast(later, later.teams[0][0], 2, later.teams[0][0]);
+  pass(later);
+  pass(later);
   cast(later, later.teams[0][0], 1, 'all enemies');
-  assert.ok(!engine.effect(later, later.teams[1][0], 'stun'));
-});
-
-test('Tenten: without Full Release, Single Volley throws 2 weapons at each enemy', () => {
-  const game = battle('tenten');
-  const [tenten] = game.teams[0];
-  const [, hinata] = game.teams[1];
-  cast(game, tenten, 0, 'all enemies');
-  pass(game);
-  const before = hinata.hp;
-  cast(game, tenten, 0, 'all enemies');
-  assert.equal(before - hinata.hp, 11);
+  assert.ok(!engine.effect(later, later.teams[1][0], 'stun'), 'no stun on the third turn');
+  const plain = battle('tenten');
+  cast(plain, plain.teams[0][0], 1, 'all enemies');
+  assert.ok(!engine.effect(plain, plain.teams[1][0], 'stun'));
 });
 
 test('Tenten: the mace stuns physical and chakra skills for 1 turn', () => {
-  // The first enemy draws a Mace, then a Kunai.
+  // The first enemy draws a Mace.
   const game = battle('tenten');
   game.random = rolls(0.97);
   const [tenten] = game.teams[0];
   const [sasuke] = game.teams[1];
   cast(game, tenten, 0, 'all enemies');
-  assert.equal(sasuke.hp, 77);
+  assert.equal(sasuke.hp, 82);
   assert.deepEqual(engine.effect(game, sasuke, 'stun'), ['physical', 'chakra']);
-  assert.deepEqual(engine.statuses(game, sasuke).find(status => status.name === 'Weapon Scroll: Endless Arsenal').lines,
-    ['Hit this turn by: Mace, Kunai.']);
+  assert.deepEqual(hitBy(game, sasuke), ['Hit this turn by: Mace.']);
 });
 
 test('Tenten: new portrait and skill pictures', () => {
@@ -383,16 +388,17 @@ test('the balance news post shows every changed character with real skill names'
 });
 
 test('Tenten: Hooked Sword bleeds for 4 affliction damage for 2 turns', () => {
-  // Sasuke draws Hooked Sword and then Kunai.
-  const game = battle('tenten', rolls(0.5, 0.5, 0.5, 0.8, 0.5));
+  const game = battle('tenten');
+  game.random = rolls(0.8);
   const [tenten] = game.teams[0];
   const [sasuke] = game.teams[1];
   cast(game, tenten, 0, 'all enemies');
-  assert.equal(sasuke.hp, 100 - 6 - 4 - 5, 'Hooked Sword 6, the first 4 bleed damage, Kunai 5');
+  assert.deepEqual(hitBy(game, sasuke), ['Hit this turn by: Hooked Sword.']);
+  assert.equal(sasuke.hp, 100 - 6 - 4, 'Hooked Sword 6 and the first 4 bleed damage');
   pass(game);
-  assert.equal(sasuke.hp, 85 - 4 - 5 - 6, 'second turn of bleeding, plus Kunai and Sword');
+  assert.equal(sasuke.hp, 90 - 4 - 5, 'second turn of bleeding, plus a Kunai');
   pass(game);
-  assert.equal(sasuke.hp, 70, 'no third turn of bleeding');
+  assert.equal(sasuke.hp, 81 - 5, 'no third turn of bleeding, just a Kunai');
 });
 
 test('Tenten: Endless Arsenal lists each weapon chance, the sword crit chance and the bleed', () => {
