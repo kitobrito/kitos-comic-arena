@@ -4533,28 +4533,55 @@ globalThis.shinobiEffectTips = {
   }
  },
   "/chars/edo-tensei-pakura-(s)": {
-  "Scorch Release": {
+  "Extremely Steaming Murder": {
   "enemy": [
-  "Their healing skills are stunned.",
-  "Can't be healed." ]
+   "Maximum health is permanently capped at the health they had left."
+  ]
   },
-  "Searing Combat": {
-  "enemy": [
-  "Takes 5 affliction damage each turn.",
-  "Takes 5 affliction damage if they use a new harmful skill.",
-  "'Scorch Release' deals 10 more damage to them." ]
+  "Incinerate": {
+   "self": [
+    "Enemies who use a new non-mental skill on her take affliction damage equal to her current 'Orb Conjuration' (5 to 20)."
+   ]
   },
-  "Steaming Murder": {
-  "enemy": [
-  "Their helpful skills are stunned." ],
-  "self": [
-  "Pakura's skills cost random chakra." ]
+  "Orb Conjuration (1)": {
+   "self": [
+    "1 orb: 'Incinerate' deals 5 more damage permanently.",
+    "'Extremely Steaming Murder' kills at 10 health or less.",
+    "The turn this orb is made, enemies who use a new non-mental skill on her take 5 affliction damage."
+   ]
   },
-  "Experienced Defense": {
-  "self": [
-  "Invulnerable." ]
+  "Orb Conjuration (2)": {
+   "self": [
+    "2 orbs: 'Incinerate' deals 10 more damage permanently.",
+    "'Extremely Steaming Murder' kills at 15 health or less.",
+    "The turn this orb is made, enemies who use a new non-mental skill on her take 10 affliction damage."
+   ]
+  },
+  "Orb Conjuration (3)": {
+   "self": [
+    "3 orbs: 'Incinerate' deals 15 more damage permanently.",
+    "'Extremely Steaming Murder' kills at 20 health or less.",
+    "The turn this orb is made, enemies who use a new non-mental skill on her take 15 affliction damage."
+   ]
+  },
+  "Orb Conjuration (4)": {
+   "self": [
+    "4 orbs: 'Incinerate' deals 20 more damage permanently.",
+    "'Extremely Steaming Murder' kills at 25 health or less.",
+    "The turn this orb is made, enemies who use a new non-mental skill on her take 20 affliction damage."
+   ]
+  },
+  "Great Steaming Explosive Blast": {
+   "self": [
+    "Enemies who use a new non-mental skill on her take 25 affliction damage."
+   ]
+  },
+  "Block": {
+   "self": [
+    "Invulnerable."
+   ]
   }
- },
+},
   "/chars/edo-tensei-chukichi-(s)": {
   "Frozen Veil": {
   "self": [
