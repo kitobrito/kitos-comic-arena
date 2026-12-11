@@ -32,3 +32,14 @@ test('server publishes the Reaper and Neji post at startup', () => {
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   assert.ok(server.includes("require('./shinobi-reaper-neji-news.cjs')"));
 });
+
+test('Reaper and Neji post was updated in place to say three Reaper skills are affliction skills', async () => {
+  const saved = [];
+  const queries = [];
+  const news = { updateOne: async (query, update) => { queries.push(query); saved.push(update.$set); } };
+  const appState = { findOne: async () => null, updateOne: async () => {} };
+  await require('../shinobi-reaper-neji-news.cjs')(news, appState, function ObjectId(value) { this.id = value; });
+  assert.equal(queries[0]._id.id, '6a211c110000000000000043');
+  assert.ok(saved[0].paragraphs[0].includes('Soul Snatch, Reaper Sealing and Reaper\'s Hand are affliction skills.'));
+  assert.ok(fs.readFileSync(path.join(__dirname, '..', 'shinobi-reaper-neji-news.cjs'), 'utf8').includes("'shinobi-reaper-neji-news-v2'"));
+});
