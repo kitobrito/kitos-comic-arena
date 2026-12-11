@@ -36,15 +36,15 @@ test('Drunken Lee: new skills, costs, cooldowns, classes and pictures', () => {
   const rows = fighter.skills.map(skill => [skill.name, skill.cooldown, skill.classes,
     skill.images.filter(ref => ref.kind === 'page-energy').map(ref => ref.alt), art[skill.images[0].asset]]);
   assert.deepEqual(rows, [
-    ['Unpredictable Assault', 'None', 'Physical, Instant, Melee.', ['taijutsu'], 'art/drunken-lee/unpredictable-assault.jpg'],
-    ['Drunken Fist', '1', 'Physical, Instant, Melee.', ['genjutsu', 'random'], 'art/drunken-lee/drunken-fist.jpg'],
-    ['Lee’n Back', '2', 'Physical, Instant.', ['random'], 'art/drunken-lee/leen-back.jpg'],
-    ['Sippin’ on Gin and Juice', '4', 'Physical, Instant.', ['random'], 'art/drunken-lee/sippin.jpg'],
-    ['Drunken Frenzy', 'None', 'Physical, Instant.', [], 'art/drunken-lee/drunken-frenzy.jpg'],
+    ['Unpredictable Assault', 'None', 'Physical, Instant, Melee.', ['taijutsu'], 'art/drunken-lee/unpredictable-assault-2.jpg'],
+    ['Drunken Fist', '1', 'Physical, Instant, Melee.', ['genjutsu', 'random'], 'art/drunken-lee/drunken-fist-2.jpg'],
+    ['Lee’n Back', '2', 'Physical, Instant.', ['random'], 'art/drunken-lee/leen-back-2.jpg'],
+    ['Sippin’ on Gin and Juice', '4', 'Physical, Instant.', ['random'], 'art/drunken-lee/sippin-2.jpg'],
+    ['Drunken Frenzy', 'None', 'Physical, Instant.', [], 'art/drunken-lee/drunken-frenzy-2.jpg'],
   ]);
-  assert.equal(art[fighter.images.find(ref => ref.kind === 'pageborda').asset], 'art/drunken-lee/portrait.jpg');
+  assert.equal(art[fighter.images.find(ref => ref.kind === 'pageborda').asset], 'art/drunken-lee/portrait-2.jpg');
   for (const file of ['portrait', 'unpredictable-assault', 'drunken-fist', 'leen-back', 'sippin', 'drunken-frenzy']) {
-    assert.ok(fs.existsSync(path.join(arena, 'art/drunken-lee', file + '.jpg')), file);
+    assert.ok(fs.existsSync(path.join(arena, 'art/drunken-lee', file + '-2.jpg')), file);
   }
   const tips = globalThis.shinobiEffectTips['/chars/drunken-lee'];
   for (const name of ['Unpredictable Assault', 'Lee’n Back', 'Sippin’ on Gin and Juice', 'Drunken Frenzy']) {
