@@ -963,7 +963,8 @@ globalThis.buildShinobiKits = ({
     }
   };
   const singleVolley = enemies((g, u) => {
-    const improved = !!effect(g, u, 'tentenFullRelease');
+    const improved = u.releaseUses > 0;
+    if (improved) u.releaseUses--;
     weaponVolley(g, u, improved ? 3 : 2);
   }, { catalogIndex: 4 });
   const finalKenjutsu = enemy((g, u, t) => {
@@ -1813,23 +1814,25 @@ globalThis.buildShinobiKits = ({
       // Weapon Scroll: Endless Arsenal. Lasts 2 turns (3 during Full Release, using one improved use). While it
       // runs, the slot becomes Weapon Scroll: Single Volley (catalog skill 4), one round for 1 taijutsu.
       enemies((g, u) => {
-        // Cast during Full Release, it lasts 3 turns and throws 3 weapons each turn until it ends.
-        const improved = !!effect(g, u, 'tentenFullRelease');
+        // An improved use lasts 3 turns and throws 3 weapons each turn until it ends.
+        const improved = u.releaseUses > 0;
+        if (improved) u.releaseUses--;
         const rounds = improved ? 3 : 2;
         repeat(g, u, rounds, () => weaponVolley(g, u, improved ? 3 : 2));
         apply(g, u, 'arsenalRunning', rounds);
       }, { replace: (g, u) => effect(g, u, 'arsenalRunning') ? singleVolley : null }),
       enemies((g, u, targets) => {
-        const improved = !!effect(g, u, 'tentenFullRelease');
+        const improved = u.releaseUses > 0;
+        if (improved) u.releaseUses--;
         for (const t of targets) {
           if (improved && available(g, u, t)) stun(g, t, ['physical', 'chakra'], 1);
           hit(g, u, t, 15 + 5 * count(t, u, 'dragons'), 'piercing');
           setCount(t, u, 'dragons', 0);
         }
       }),
-      // Full Release improves her other skills for 2 turns and throws one improved Single Volley (3 weapons each)
-      // at the enemy team straight away.
-      self((g, u) => { apply(g, u, 'nonMentalGuard', 1); apply(g, u, 'tentenFullRelease', 2); weaponVolley(g, u, 3); }),
+      // Full Release improves her next 3 skill uses and throws one improved Single Volley (3 weapons each) at the
+      // enemy team straight away.
+      self((g, u) => { apply(g, u, 'nonMentalGuard', 1); u.releaseUses = 3; weaponVolley(g, u, 3); }),
       block,
     ],
     'hyuuga-neji': [

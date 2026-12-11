@@ -42,9 +42,9 @@
       'Endless Arsenal\' on them, removing all stacks afterwards. This skill cannot be countered.' });
     edit('/chars/tenten', 'Twin Rising Dragons Full Release', { description: 'Tenten throws one improved ' +
       '\'Weapon Scroll: Single Volley\' at all enemies, becomes invulnerable to non-mental skills for 1 turn and ' +
-      'improves her skills for 2 turns. During this time, \'Weapon Scroll: Endless Arsenal\' will last 3 turns ' +
-      'instead of 2, it and \'Weapon Scroll: Single Volley\' will throw 3 weapons at each enemy instead of 2, and ' +
-      '\'Twin Rising Dragons Trap\' will also stun all physical and chakra skills for 1 turn.', cooldown: '3' });
+      'improves her skills for the next 3 times they are used. Improved, \'Weapon Scroll: Endless Arsenal\' lasts 3 turns ' +
+      'instead of 2, it and \'Weapon Scroll: Single Volley\' throw 3 weapons at each enemy instead of 2, and ' +
+      '\'Twin Rising Dragons Trap\' also stuns all physical and chakra skills for 1 turn. This skill does not stack.', cooldown: '3' });
   }
 
   edit('/chars/young-kushina', 'Dropping Kick', { cooldown: '2', cost: ['taijutsu', 'random'],

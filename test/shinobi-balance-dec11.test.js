@@ -98,35 +98,34 @@ test('Tenten: Twin Rising Dragons Trap with no stacks deals only 15 piercing dam
   assert.equal(sasuke.hp, 85);
 });
 
-test('Tenten: Full Release lasts 2 turns, throws an improved volley and improves Endless Arsenal', () => {
+test('Tenten: Full Release throws an improved volley and improves the next 3 skill uses', () => {
   const game = battle('tenten');
   const [tenten] = game.teams[0];
-  const [sasuke, hinata] = game.teams[1];
+  const [, hinata] = game.teams[1];
   const lines = () => engine.statuses(game, hinata)
     .find(status => status.name === 'Weapon Scroll: Endless Arsenal')?.lines ?? [];
   assert.equal(skillOf('tenten', 'Twin Rising Dragons Full Release').cooldown, '3');
   cast(game, tenten, 2, tenten);
   assert.deepEqual(lines(), ['Hit this turn by: Kunai, Sword, Hooked Sword.'], 'Full Release throws 3 weapons each');
+  assert.equal(tenten.releaseUses, 3, 'the free volley uses none of the 3 improved uses');
   pass(game);
-  assert.ok(engine.effect(game, tenten, 'tentenFullRelease'), 'still active on its second turn');
   cast(game, tenten, 0, 'all enemies');
   assert.deepEqual(lines(), ['Hit this turn by: Kunai, Sword, Hooked Sword.']);
+  assert.equal(tenten.releaseUses, 2, 'Endless Arsenal used one improved use');
   pass(game);
-  assert.ok(!engine.effect(game, tenten, 'tentenFullRelease'), 'over after 2 turns');
-  assert.deepEqual(lines(), ['Hit this turn by: Kunai, Sword, Hooked Sword.'], 'Endless Arsenal keeps 3 weapons');
+  assert.deepEqual(lines(), ['Hit this turn by: Kunai, Sword, Hooked Sword.'], 'turn 2 of 3');
   cast(game, tenten, 0, 'all enemies');
-  assert.deepEqual(lines(), ['Hit this turn by: Kunai x2, Sword x2, Hooked Sword.'],
-    'Single Volley after Full Release ended throws 2');
+  assert.equal(tenten.releaseUses, 1, 'Single Volley used one improved use');
+  assert.deepEqual(lines(), ['Hit this turn by: Kunai x2, Sword x2, Hooked Sword x2.'], 'improved Single Volley');
   pass(game);
   assert.deepEqual(lines(), ['Hit this turn by: Kunai, Sword, Hooked Sword.'], 'turn 3 of 3');
   assert.equal(engine.skillName(tenten, 0, game), 'Weapon Scroll: Single Volley');
   pass(game);
   assert.deepEqual(lines(), [], 'no fourth turn');
   assert.equal(engine.skillName(tenten, 0, game), 'Weapon Scroll: Endless Arsenal');
-  assert.ok(sasuke.hp < 100);
 });
 
-test('Tenten: Trap stuns only while Full Release is active', () => {
+test('Tenten: Trap stuns only when improved by Full Release', () => {
   const game = battle('tenten');
   const [tenten] = game.teams[0];
   const [sasuke] = game.teams[1];
