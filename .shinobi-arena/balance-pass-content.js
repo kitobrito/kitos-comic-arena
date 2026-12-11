@@ -4,7 +4,7 @@
 // combat-kits.js), Young Tenten's Weapon Scroll, and the missions that unlock each changed character again.
 // Loaded after the other content files and before character-edits.js.
 (() => {
-  const { roster } = globalThis.shinobiRoster;
+  const { roster, art } = globalThis.shinobiRoster;
   const chakra = { taijutsu: 11, bloodline: 24, ninjutsu: 5, genjutsu: 40, random: 3 };
   const fighter = id => roster.find(entry => entry.id === id);
   const energy = type => ({ asset: chakra[type], kind: 'page-energy', alt: type, title: type });
@@ -23,28 +23,28 @@
 
   // Young Tenten: Weapon Scroll: Endless Arsenal replaces Twin Rising Dragons; Single Volley is catalog skill 4.
   const tenten = fighter('/chars/tenten');
-  const weapons = 'Each weapon is drawn from her scroll: Shuriken (30%) deals 4 damage. Kunai (25%) deals 5 damage. ' +
-    'Sword (15%) deals 6 damage with a 35% chance to deal 10 more. Hooked Sword (15%) deals 6 damage and makes the ' +
-    'target bleed for 2 affliction damage each turn for 5 turns. Scythe (10%) deals 13 piercing damage. Mace (5%) ' +
-    'deals 18 damage and stuns the target’s physical and chakra skills for 1 turn.';
+  const weapons = 'Shuriken (4), Kunai (5), Sword (6 or 16), Hooked Sword (6 plus bleeding), Scythe (13 piercing) ' +
+    'or Mace (18 plus a 1-turn physical and chakra stun)';
+  const tentenArt = file => ({ asset: art.push('art/tenten/' + file) - 1, kind: 'pageborda', alt: '', title: '' });
   if (tenten) {
-    const twinDragons = tenten.skills[0];
-    tenten.skills[0] = skill(twinDragons, 'Weapon Scroll: Endless Arsenal',
-      `Tenten unseals her weapon scroll and throws 4 weapons at random enemies each turn for 2 turns. ${weapons} ` +
-      'Every turn this skill damages an enemy adds a stack for \'Twin Rising Dragons Trap\'. While active, this skill ' +
-      'is replaced by \'Weapon Scroll: Single Volley\'. This skill cannot be countered.',
+    tenten.images.find(ref => ref.kind === 'pageborda').asset = art.push('art/tenten/portrait.jpg') - 1;
+    tenten.skills[0] = skill({ images: [tentenArt('endless-arsenal.jpg')] }, 'Weapon Scroll: Endless Arsenal',
+      `Tenten throws 2 different weapons at each enemy every turn for 2 turns: ${weapons}. Each enemy hit gains 1 ` +
+      '\'Twin Rising Dragons Trap\' stack per turn. While active, this becomes \'Weapon Scroll: Single Volley\'. Cannot be ' +
+      'countered.',
       'None', 'Physical, Action, Ranged.', 'taijutsu', 'random');
-    tenten.skills[4] = skill(twinDragons, 'Weapon Scroll: Single Volley',
-      'Tenten throws one more volley of 4 weapons at random enemies, drawn the same way as \'Weapon Scroll: Endless ' +
-      'Arsenal\'. Every enemy it damages gains a stack for \'Twin Rising Dragons Trap\'. This skill cannot be countered.',
+    tenten.skills[4] = skill({ images: [tentenArt('single-volley.jpg')] }, 'Weapon Scroll: Single Volley',
+      'Tenten throws 2 more different weapons at each enemy, the same way as \'Weapon Scroll: Endless Arsenal\'. ' +
+      'Each enemy still gains at most 1 \'Twin Rising Dragons Trap\' stack per turn. This skill cannot be countered.',
       'None', 'Physical, Instant, Ranged.', 'taijutsu');
     edit('/chars/tenten', 'Twin Rising Dragons Trap', { description: 'Tenten uses multiple projectiles on all ' +
       'enemies, dealing 15 piercing damage to them and an additional 5 damage for every stack of \'Weapon Scroll: ' +
       'Endless Arsenal\' on them, removing all stacks afterwards. This skill cannot be countered.' });
-    edit('/chars/tenten', 'Twin Rising Dragons Full Release', { description: 'Tenten becomes invulnerable to ' +
-      'non-mental skills for 1 turn and improves her skills for the next 3 times they are used. \'Weapon Scroll: ' +
-      'Endless Arsenal\' will last 3 turns instead of 2, and \'Twin Rising Dragons Trap\' will also stun all physical ' +
-      'and chakra skills for 1 turn. This skill does not stack.' });
+    edit('/chars/tenten', 'Twin Rising Dragons Full Release', { description: 'Tenten throws one improved ' +
+      '\'Weapon Scroll: Single Volley\' at all enemies, becomes invulnerable to non-mental skills for 1 turn and ' +
+      'improves her skills for the next 3 times they are used. Improved, \'Weapon Scroll: Endless Arsenal\' lasts 3 turns ' +
+      'instead of 2, it and \'Weapon Scroll: Single Volley\' throw 3 weapons at each enemy instead of 2, and ' +
+      '\'Twin Rising Dragons Trap\' also stuns all physical and chakra skills for 1 turn. This skill does not stack.', cooldown: '3' });
   }
 
   edit('/chars/young-kushina', 'Dropping Kick', { cooldown: '2', cost: ['taijutsu', 'random'],

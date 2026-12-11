@@ -897,9 +897,9 @@ globalThis.buildShinobiKits = ({
     when(g, u, key, 1, 3);
     return damage;
   };
-  // Tenten's Weapon Scroll: 4 weapons, each drawn by its odds and thrown at a random living enemy. Every enemy it
-  // damages gets one 'Twin Rising Dragons Trap' stack per volley, and a status icon listing the weapons that hit
-  // them this turn.
+  // Tenten's Weapon Scroll: each volley throws 2 different weapons (drawn by their odds) at every living enemy.
+  // An enemy gains at most one 'Twin Rising Dragons Trap' stack per turn from it, however many weapons hit, and a
+  // status icon lists the weapons that hit them this turn.
   const tentenWeapons = [
     { name: 'Shuriken', odds: .30, strike: (g, u, t) => hit(g, u, t, 4) },
     { name: 'Kunai', odds: .25, strike: (g, u, t) => hit(g, u, t, 5) },
@@ -915,9 +915,16 @@ globalThis.buildShinobiKits = ({
       return hit(g, u, t, 18);
     } },
   ];
-  const drawWeapon = g => {
-    let roll = g.random();
-    return tentenWeapons.find(weapon => (roll -= weapon.odds) < 0) ?? tentenWeapons.at(-1);
+  // Draws `amount` different weapons, each by its odds among the weapons not drawn yet.
+  const drawWeapons = (g, amount) => {
+    const pool = [...tentenWeapons];
+    const drawn = [];
+    while (drawn.length < amount && pool.length) {
+      let roll = g.random() * pool.reduce((total, weapon) => total + weapon.odds, 0);
+      const index = pool.findIndex(weapon => (roll -= weapon.odds) < 0);
+      drawn.push(...pool.splice(index < 0 ? pool.length - 1 : index, 1));
+    }
+    return drawn;
   };
   const arsenalName = 'Weapon Scroll: Endless Arsenal';
   const noteWeaponHit = (g, u, t, weapon) => {
@@ -932,21 +939,34 @@ globalThis.buildShinobiKits = ({
       origin: { side: u.side, slot: u.slot, index: 0, name: arsenalName, harmful: true },
       lines: [`Hit this turn by: ${names.join(', ')}.`] };
   };
-  const weaponVolley = (g, u) => {
-    const damaged = new Set();
-    for (let throwIndex = 0; throwIndex < 4; throwIndex++) {
-      const foes = allEnemies(g, u);
-      if (!foes.length || !u.hp) break;
-      const target = foes[Math.floor(g.random() * foes.length)];
-      const weapon = drawWeapon(g);
+  // Throws `amount` different weapons at one enemy; true when any of them dealt damage.
+  const throwWeapons = (g, u, target, amount) => {
+    let damaged = false;
+    for (const weapon of drawWeapons(g, amount)) {
+      if (!u.hp || !target.hp) break;
       if (weapon.strike(g, u, target)) {
-        damaged.add(target);
+        damaged = true;
         noteWeaponHit(g, u, target, weapon.name);
       }
     }
-    for (const t of damaged) setCount(t, u, 'dragons', count(t, u, 'dragons') + 1);
+    return damaged;
   };
-  const singleVolley = enemies((g, u) => weaponVolley(g, u), { catalogIndex: 4 });
+  // During Full Release (an improved use) each enemy gets 3 weapons instead of 2.
+  const weaponVolley = (g, u, amount = 2) => {
+    for (const target of allEnemies(g, u)) {
+      // Only one weapon a turn adds a trap stack, even when Single Volley and Endless Arsenal both hit.
+      const stacked = u.arsenalStackTurn ??= new Map();
+      if (throwWeapons(g, u, target, amount) && stacked.get(target) !== g.turn) {
+        stacked.set(target, g.turn);
+        setCount(target, u, 'dragons', count(target, u, 'dragons') + 1);
+      }
+    }
+  };
+  const singleVolley = enemies((g, u) => {
+    const improved = u.releaseUses > 0;
+    if (improved) u.releaseUses--;
+    weaponVolley(g, u, improved ? 3 : 2);
+  }, { catalogIndex: 4 });
   const finalKenjutsu = enemy((g, u, t) => {
     const damage = hit(g, u, t, 35, 'piercingIgnoresGuard');
     if (damage && t.hp && t.hp <= 5 && !effect(g, t, 'survival')) defeat(g, t);
@@ -1794,10 +1814,11 @@ globalThis.buildShinobiKits = ({
       // Weapon Scroll: Endless Arsenal. Lasts 2 turns (3 during Full Release, using one improved use). While it
       // runs, the slot becomes Weapon Scroll: Single Volley (catalog skill 4), one round for 1 taijutsu.
       enemies((g, u) => {
+        // An improved use lasts 3 turns and throws 3 weapons each turn until it ends.
         const improved = u.releaseUses > 0;
         if (improved) u.releaseUses--;
         const rounds = improved ? 3 : 2;
-        repeat(g, u, rounds, () => weaponVolley(g, u));
+        repeat(g, u, rounds, () => weaponVolley(g, u, improved ? 3 : 2));
         apply(g, u, 'arsenalRunning', rounds);
       }, { replace: (g, u) => effect(g, u, 'arsenalRunning') ? singleVolley : null }),
       enemies((g, u, targets) => {
@@ -1809,7 +1830,9 @@ globalThis.buildShinobiKits = ({
           setCount(t, u, 'dragons', 0);
         }
       }),
-      self((g, u) => { apply(g, u, 'nonMentalGuard', 1); u.releaseUses = 3; }),
+      // Full Release improves her next 3 skill uses and throws one improved Single Volley (3 weapons each) at the
+      // enemy team straight away.
+      self((g, u) => { apply(g, u, 'nonMentalGuard', 1); u.releaseUses = 3; weaponVolley(g, u, 3); }),
       block,
     ],
     'hyuuga-neji': [
