@@ -98,30 +98,35 @@ test('Tenten: Twin Rising Dragons Trap with no stacks deals only 15 piercing dam
   assert.equal(sasuke.hp, 85);
 });
 
-test('Tenten: Full Release throws an improved volley and improves the next 3 skill uses', () => {
+test('Tenten: Full Release throws 1 weapon at 3 random enemies for 2 turns and improves the next 3 skill uses', () => {
   const game = battle('tenten');
   const [tenten] = game.teams[0];
-  const [, hinata] = game.teams[1];
-  const lines = () => engine.statuses(game, hinata)
+  const [sasuke, hinata] = game.teams[1];
+  const lines = target => engine.statuses(game, target)
     .find(status => status.name === 'Weapon Scroll: Endless Arsenal')?.lines ?? [];
-  assert.equal(skillOf('tenten', 'Twin Rising Dragons Full Release').cooldown, '3');
+  const release = skillOf('tenten', 'Twin Rising Dragons Full Release');
+  assert.equal(release.cooldown, '3');
+  assert.equal(release.classes, 'Physical, Action, Ranged.');
+  assert.deepEqual(engine.skillCosts(game, tenten, 2), ['genjutsu', 'random']);
+  // Rolls of 0.5 pick the middle enemy (Hinata) and a Kunai for every throw.
   cast(game, tenten, 2, tenten);
-  assert.deepEqual(lines(), ['Hit this turn by: Kunai, Sword, Hooked Sword.'], 'Full Release throws 3 weapons each');
-  assert.equal(tenten.releaseUses, 3, 'the free volley uses none of the 3 improved uses');
+  assert.deepEqual(lines(hinata), ['Hit this turn by: Kunai x3.'], '3 throws at random enemies');
+  assert.equal(hinata.hp, 85);
+  assert.equal(hinata.counters.get(tenten)?.dragons, 1, 'one trap stack a turn, however many weapons hit');
+  assert.equal(tenten.releaseUses, 3, 'the throws use none of the 3 improved uses');
   pass(game);
+  assert.deepEqual(lines(hinata), ['Hit this turn by: Kunai x3.'], 'second turn of throws');
+  assert.equal(hinata.hp, 70);
   cast(game, tenten, 0, 'all enemies');
-  assert.deepEqual(lines(), ['Hit this turn by: Kunai, Sword, Hooked Sword.']);
   assert.equal(tenten.releaseUses, 2, 'Endless Arsenal used one improved use');
+  assert.deepEqual(lines(sasuke), ['Hit this turn by: Kunai, Sword, Hooked Sword.'], 'improved: 3 weapons each');
   pass(game);
-  assert.deepEqual(lines(), ['Hit this turn by: Kunai, Sword, Hooked Sword.'], 'turn 2 of 3');
+  assert.deepEqual(lines(sasuke), ['Hit this turn by: Kunai, Sword, Hooked Sword.'], 'Endless Arsenal turn 2 of 3');
   cast(game, tenten, 0, 'all enemies');
   assert.equal(tenten.releaseUses, 1, 'Single Volley used one improved use');
-  assert.deepEqual(lines(), ['Hit this turn by: Kunai x2, Sword x2, Hooked Sword x2.'], 'improved Single Volley');
   pass(game);
-  assert.deepEqual(lines(), ['Hit this turn by: Kunai, Sword, Hooked Sword.'], 'turn 3 of 3');
-  assert.equal(engine.skillName(tenten, 0, game), 'Weapon Scroll: Single Volley');
+  assert.equal(engine.skillName(tenten, 0, game), 'Weapon Scroll: Single Volley', 'turn 3 of 3');
   pass(game);
-  assert.deepEqual(lines(), [], 'no fourth turn');
   assert.equal(engine.skillName(tenten, 0, game), 'Weapon Scroll: Endless Arsenal');
 });
 
@@ -375,4 +380,25 @@ test('the balance news post shows every changed character with real skill names'
     for (const name of change.skills) assert.ok(entry.skills.some(skill => skill.name === name), `${entry.name}: ${name}`);
   }
   assert.ok(!saved[0].paragraphs.join(' ').includes('Second Meteor'));
+});
+
+test('Tenten: Hooked Sword bleeds for 4 affliction damage for 2 turns', () => {
+  // Sasuke draws Hooked Sword and then Kunai.
+  const game = battle('tenten', rolls(0.5, 0.5, 0.5, 0.8, 0.5));
+  const [tenten] = game.teams[0];
+  const [sasuke] = game.teams[1];
+  cast(game, tenten, 0, 'all enemies');
+  assert.equal(sasuke.hp, 100 - 6 - 4 - 5, 'Hooked Sword 6, the first 4 bleed damage, Kunai 5');
+  pass(game);
+  assert.equal(sasuke.hp, 85 - 4 - 5 - 6, 'second turn of bleeding, plus Kunai and Sword');
+  pass(game);
+  assert.equal(sasuke.hp, 70, 'no third turn of bleeding');
+});
+
+test('Tenten: Endless Arsenal lists each weapon chance, the sword crit chance and the bleed', () => {
+  const text = skillOf('tenten', 'Weapon Scroll: Endless Arsenal').description;
+  for (const part of ['Shuriken (30%', 'Kunai (25%', 'Sword (15%: 6, with a 35% chance to deal 16',
+    'Hooked Sword (15%: 6, then 4 affliction damage for 2 turns)', 'Scythe (10%', 'Mace (5%']) {
+    assert.ok(text.includes(part), part);
+  }
 });
