@@ -176,6 +176,13 @@ select{min-height:40px;border:1px solid var(--line);border-radius:8px;background
 <div class="row"><label for="pSize">Coverage</label><input type="range" id="pSize" min="30" max="160" value="95"><output id="pSizeO"></output></div>
 <div class="row"><label for="pTime">Cycle length</label><input type="range" id="pTime" min="2" max="10" value="4"><output id="pTimeO"></output></div>
 <p class="note" style="margin:4px 0 0">On a still image, raise Cycles / loop so the loop is long enough to paint in.</p></div>
+<div class="sub" data-for="hair"><b>Hair sway</b>
+<div class="row"><label for="hAnchor">Pinned at</label><select id="hAnchor"><option value="top">Top (hanging hair)</option><option value="bottom">Bottom</option><option value="left">Left</option><option value="right">Right</option></select><span></span></div>
+<div class="row"><label for="hAmp">Strength</label><input type="range" id="hAmp" min="2" max="40" value="10"><output id="hAmpO"></output></div>
+<div class="row"><label for="hWave">Wave size</label><input type="range" id="hWave" min="30" max="300" value="130"><output id="hWaveO"></output></div>
+<div class="row"><label for="hSpeed">Sway time</label><input type="range" id="hSpeed" min="6" max="40" value="18"><output id="hSpeedO"></output></div>
+<div class="row"><label for="hFeather">Soft edge</label><input type="range" id="hFeather" min="2" max="60" value="8"><output id="hFeatherO"></output></div>
+<p class="note" style="margin:4px 0 0">Brush over just the hair. Works best when the hair is over a plain or dark background.</p></div>
 <div class="sub" data-for="echo"><b>Echo outline</b>
 <div class="row"><label for="echoN">Echoes</label><input type="range" id="echoN" min="1" max="4" value="2"><output id="echoNO"></output></div></div>
 </div>
@@ -194,14 +201,14 @@ select{min-height:40px;border:1px solid var(--line);border-radius:8px;background
 <script>
 {
 const $=id=>document.getElementById(id);
-const FX=[["heart","Heartbeat"],["splat","Paint splatter"],["shine","Shine & sparkle"],["neon","Neon flicker"],["glitch","Glitch"],["ember","Embers"],["rainbow","Rainbow"],["bolt","Lightning"],["aura","Chakra aura"],["float","Floating icons"],["sakura","Sakura petals"],["trace","Trace sweep"],["breathe","Breathe"],["echo","Echo outline"],["storm","Storm clouds"],["orbit","Orbit light"],["rain","Rain"],["snow","Snow"],["sand","Sand"],["paint","Paint strokes"]];
+const FX=[["heart","Heartbeat"],["splat","Paint splatter"],["shine","Shine & sparkle"],["neon","Neon flicker"],["glitch","Glitch"],["ember","Embers"],["rainbow","Rainbow"],["bolt","Lightning"],["aura","Chakra aura"],["float","Floating icons"],["sakura","Sakura petals"],["trace","Trace sweep"],["breathe","Breathe"],["echo","Echo outline"],["storm","Storm clouds"],["orbit","Orbit light"],["rain","Rain"],["snow","Snow"],["sand","Sand"],["paint","Paint strokes"],["hair","Hair sway"]];
 const COLORS=["#ff1f4b","#ff7a1a","#ffd21f","#28e07a","#20d8ff","#4d6bff","#b04dff","#ffffff"];
 const S={fx:{heart:true},color:"#ff1f4b",name:"sample"};
-const ranges=["bpm","beats","str","spread","grow","swell","dub","drops","reach","count","scale","fps","bolts","auraH","floatN","petals","echoN","cSpread","cThick","flashes","cOpac","oSpeed","oTail","oN","rainN","snowN","sandN","wind","pAng","pSize","pTime"];
-const fmt={bpm:v=>v,beats:v=>v,str:v=>v+"%",spread:v=>v+"%",grow:v=>v+"px",swell:v=>v+"%",dub:v=>v+"%",drops:v=>v,reach:v=>v+"%",count:v=>v,scale:v=>v+"%",fps:v=>v+" fps",bolts:v=>v,auraH:v=>v+"%",floatN:v=>v,petals:v=>v,echoN:v=>v,cSpread:v=>v+"%",cThick:v=>v+"%",flashes:v=>v,cOpac:v=>v+"%",oSpeed:v=>(v/10).toFixed(1)+"/s",oTail:v=>v+"%",oN:v=>v,rainN:v=>v,snowN:v=>v,sandN:v=>v,wind:v=>v,pAng:v=>v+"°",pSize:v=>v+"%",pTime:v=>v+" s"};
-try{const sv=JSON.parse(localStorage.getItem("pulseStudio")||"null");if(sv){for(const k of ranges)if(sv[k]!=null)$(k).value=sv[k];if(sv.fx)S.fx=sv.fx;if(sv.color)S.color=sv.color;if(sv.ring!=null)$("ring").checked=sv.ring;if(sv.flash!=null)$("flash").checked=sv.flash;if(sv.shape)$("shape").value=sv.shape;if(sv.dir)$("dir").value=sv.dir;if(sv.cover)$("cover").value=sv.cover;if(sv.stormCol)$("stormCol").value=sv.stormCol;if(sv.oDir)$("oDir").value=sv.oDir;if(sv.front!=null)$("front").checked=sv.front;if(sv.pCols)$("pCols").value=sv.pCols}}catch(e){}
+const ranges=["bpm","beats","str","spread","grow","swell","dub","drops","reach","count","scale","fps","bolts","auraH","floatN","petals","echoN","cSpread","cThick","flashes","cOpac","oSpeed","oTail","oN","rainN","snowN","sandN","wind","pAng","pSize","pTime","hAmp","hWave","hSpeed","hFeather"];
+const fmt={bpm:v=>v,beats:v=>v,str:v=>v+"%",spread:v=>v+"%",grow:v=>v+"px",swell:v=>v+"%",dub:v=>v+"%",drops:v=>v,reach:v=>v+"%",count:v=>v,scale:v=>v+"%",fps:v=>v+" fps",bolts:v=>v,auraH:v=>v+"%",floatN:v=>v,petals:v=>v,echoN:v=>v,cSpread:v=>v+"%",cThick:v=>v+"%",flashes:v=>v,cOpac:v=>v+"%",oSpeed:v=>(v/10).toFixed(1)+"/s",oTail:v=>v+"%",oN:v=>v,rainN:v=>v,snowN:v=>v,sandN:v=>v,wind:v=>v,pAng:v=>v+"°",pSize:v=>v+"%",pTime:v=>v+" s",hAmp:v=>v+"px",hWave:v=>v+"%",hSpeed:v=>(v/10).toFixed(1)+" s",hFeather:v=>v+"px"};
+try{const sv=JSON.parse(localStorage.getItem("pulseStudio")||"null");if(sv){for(const k of ranges)if(sv[k]!=null)$(k).value=sv[k];if(sv.fx)S.fx=sv.fx;if(sv.color)S.color=sv.color;if(sv.ring!=null)$("ring").checked=sv.ring;if(sv.flash!=null)$("flash").checked=sv.flash;if(sv.shape)$("shape").value=sv.shape;if(sv.dir)$("dir").value=sv.dir;if(sv.cover)$("cover").value=sv.cover;if(sv.stormCol)$("stormCol").value=sv.stormCol;if(sv.oDir)$("oDir").value=sv.oDir;if(sv.front!=null)$("front").checked=sv.front;if(sv.pCols)$("pCols").value=sv.pCols;if(sv.hAnchor)$("hAnchor").value=sv.hAnchor}}catch(e){}
 const V=k=>+$(k).value;
-function saveSettings(){try{const o={fx:S.fx,color:S.color,ring:$("ring").checked,flash:$("flash").checked,shape:$("shape").value,dir:$("dir").value,cover:$("cover").value,stormCol:$("stormCol").value,oDir:$("oDir").value,front:$("front").checked,pCols:$("pCols").value};for(const k of ranges)o[k]=$(k).value;localStorage.setItem("pulseStudio",JSON.stringify(o))}catch(e){}}
+function saveSettings(){try{const o={fx:S.fx,color:S.color,ring:$("ring").checked,flash:$("flash").checked,shape:$("shape").value,dir:$("dir").value,cover:$("cover").value,stormCol:$("stormCol").value,oDir:$("oDir").value,front:$("front").checked,pCols:$("pCols").value,hAnchor:$("hAnchor").value};for(const k of ranges)o[k]=$(k).value;localStorage.setItem("pulseStudio",JSON.stringify(o))}catch(e){}}
 
 // ---------- UI ----------
 $("fx").innerHTML=FX.map(([k,n])=>`<button class="chip" data-fx="${k}" aria-pressed="${!!S.fx[k]}">${n}</button>`).join("");
@@ -211,8 +218,8 @@ $("fx").onclick=e=>{const b=e.target.closest("[data-fx]");if(!b)return;const k=b
 function setColor(c){S.color=c;paintDirty=true;$("cpick").value=c;document.querySelectorAll("#sw [data-c]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.c===c));recolor();saveSettings()}
 $("sw").onclick=e=>{const b=e.target.closest("[data-c]");if(b)setColor(b.dataset.c)};
 $("sw").addEventListener("input",e=>{if(e.target.id==="cpick")setColor(e.target.value)});
-for(const k of ranges){const f=()=>{$(k+"O").textContent=fmt[k]($(k).value)};f();$(k).addEventListener("input",()=>{f();saveSettings();if(k==="grow")schedulePrep();if(k==="cSpread")prepStorm();if(k==="pAng"||k==="pSize")paintDirty=true;if(k==="bpm"||k==="beats")retime()})}
-$("ring").onchange=$("flash").onchange=$("shape").onchange=$("dir").onchange=saveSettings;$("cover").onchange=()=>{saveSettings();prepStorm()};$("stormCol").oninput=saveSettings;$("oDir").onchange=$("front").onchange=saveSettings;$("pCols").onchange=()=>{saveSettings();paintDirty=true};syncSubs();
+for(const k of ranges){const f=()=>{$(k+"O").textContent=fmt[k]($(k).value)};f();$(k).addEventListener("input",()=>{f();saveSettings();if(k==="grow")schedulePrep();if(k==="cSpread")prepStorm();if(k==="pAng"||k==="pSize")paintDirty=true;if(k==="hFeather")prepHair();if(k==="bpm"||k==="beats")retime()})}
+$("ring").onchange=$("flash").onchange=$("shape").onchange=$("dir").onchange=saveSettings;$("cover").onchange=()=>{saveSettings();prepStorm()};$("stormCol").oninput=saveSettings;$("oDir").onchange=$("front").onchange=saveSettings;$("pCols").onchange=()=>{saveSettings();paintDirty=true};$("hAnchor").onchange=saveSettings;syncSubs();
 
 // ---------- image state ----------
 let W=770,H=560,frames=[],D=1,animated=false,P=1,cycles=1;
@@ -326,7 +333,7 @@ function prep(){const g=V("grow"),gc=mk(W,H),gx=gc.getContext("2d",{willReadFreq
   ox2.globalCompositeOperation="destination-out";ox2.drawImage(gc,0,0);ox2.globalCompositeOperation="source-over";
   for(const g of G){const p=6;g.ox=Math.max(0,g.x-p);g.oy=Math.max(0,g.y-p);g.ow=Math.min(W,g.x+g.w+p)-g.ox;g.oh=Math.min(H,g.y+g.h+p)-g.oy;
     g.o=mk(g.ow,g.oh);const q=g.o.getContext("2d");q.drawImage(outC,-g.ox,-g.oy);q.globalCompositeOperation="source-over";q.drawImage(g.m,g.x-g.ox,g.y-g.oy);g.og=mk(g.ow,g.oh)}
-  tmpA=mk(W,H);tmpB=mk(W,H);prepStorm()}
+  tmpA=mk(W,H);tmpB=mk(W,H);prepStorm();prepHair()}
 function recolor(){if(!glowC)return;const x=glowC.getContext("2d");x.globalCompositeOperation="source-in";x.fillStyle=S.color;x.fillRect(0,0,W,H);x.globalCompositeOperation="source-over"}
 function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const hex2rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
@@ -343,7 +350,7 @@ function neonOn(t){const c=Math.floor(t/P)%cycles,ph=((t%P)+P)%P/P,r=rng(101+c*7
 function glitchAmt(t){const c=Math.floor(t/P)%cycles,ph=((t%P)+P)%P/P,r=rng(303+c*13);let a=0;
   for(let i=0;i<2;i++){const s=r()*0.85,l=0.05+r()*0.08;if(ph>s&&ph<s+l)a=1}return a}
 
-function render(ctx,t,k){const fr=frameAt(t);ctx.setTransform(k,0,0,k,0,0);ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;ctx.shadowColor="transparent";ctx.drawImage(fr,0,0);
+function render(ctx,t,k){let fr=frameAt(t);if(S.fx.hair&&hasSel&&hairU)fr=warpFrame(fr,t);ctx.setTransform(k,0,0,k,0,0);ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;ctx.shadowColor="transparent";ctx.drawImage(fr,0,0);
   const wx=S.fx.rain||S.fx.snow||S.fx.sand,wf=$("front").checked&&hasSel;
   if(!hasSel||!glowC){if(wx)drawWeather(ctx,t);return}
   if(wx&&wf)drawWeather(ctx,t);
@@ -491,6 +498,31 @@ function drawOrbit(ctx,t,col,f,str,k){for(const g of G){if(!g.o)continue;const x
     ctx.save();ctx.globalCompositeOperation="screen";ctx.translate(g.ox,g.oy);const OFF=4*W*k;
     for(const[bl,a]of[[3,1.2],[12,1.4],[30,0.9]]){let rem=a*str;while(rem>0.02){ctx.shadowColor=rgba(col,Math.min(1,rem));ctx.shadowBlur=bl*f*k;ctx.shadowOffsetX=OFF;ctx.drawImage(g.og,-OFF/k,0);rem-=1}}
     ctx.shadowColor="transparent";ctx.drawImage(g.og,0,0);ctx.restore()}}
+
+// ---------- hair sway (pixel warp, no ghosting) ----------
+let hairU=null,hairG=[],hdx=null,hdy=null,hairOut=null,warpC=null;const srcCache=new Map();
+function prepHair(){hairU=null;hairG=[];srcCache.clear();if(!hasSel||!G.length)return;const f=Math.max(W,H)/770,pad=Math.round(V("hFeather")*f);
+  let ux0=W,uy0=H,ux1=0,uy1=0;
+  for(const g of G){const x0=Math.max(0,g.x-pad),y0=Math.max(0,g.y-pad),x1=Math.min(W,g.x+g.w+pad),y1=Math.min(H,g.y+g.h+pad),w=x1-x0,h=y1-y0;
+    const c=mk(w,h),q=c.getContext("2d",{willReadFrequently:true}),OFF=w*4;q.shadowColor="#fff";q.shadowBlur=pad*0.9;q.shadowOffsetX=OFF;
+    q.drawImage(g.m,g.x-x0-OFF,g.y-y0);q.drawImage(g.m,g.x-x0-OFF,g.y-y0);q.shadowColor="transparent";q.shadowOffsetX=0;q.drawImage(g.m,g.x-x0,g.y-y0);
+    const d=q.getImageData(0,0,w,h).data,wt=new Float32Array(w*h);for(let i=0;i<wt.length;i++){const a=d[i*4+3]/255;wt[i]=a*a*(3-2*a)}
+    hairG.push({g,x0,y0,w,h,wt});ux0=Math.min(ux0,x0);uy0=Math.min(uy0,y0);ux1=Math.max(ux1,x1);uy1=Math.max(uy1,y1)}
+  hairU={x:ux0,y:uy0,w:ux1-ux0,h:uy1-uy0};hdx=new Float32Array(hairU.w*hairU.h);hdy=new Float32Array(hairU.w*hairU.h);
+  hairOut=new ImageData(hairU.w,hairU.h);warpC=mk(W,H)}
+function srcData(c){let d=srcCache.get(c);if(!d){d=c.getContext("2d",{willReadFrequently:true}).getImageData(0,0,W,H).data;srcCache.set(c,d)}return d}
+function warpFrame(fr,t){const U2=hairU,f=Math.max(W,H)/770,A=V("hAmp")*f,Tl=D/loopN(V("hSpeed")/10),ph=2*Math.PI*(t/Tl),an=$("hAnchor").value,vert=an==="top"||an==="bottom";
+  hdx.fill(0);hdy.fill(0);
+  for(const hg of hairG){const g=hg.g,len=vert?g.h:g.w,lam=Math.max(8,len*V("hWave")/100),wt=hg.wt;
+    for(let y=0;y<hg.h;y++){const gy=hg.y0+y;for(let x=0;x<hg.w;x++){const wv=wt[y*hg.w+x];if(wv<0.003)continue;const gx=hg.x0+x;
+      let p=an==="top"?(gy-g.y)/g.h:an==="bottom"?(g.y+g.h-gy)/g.h:an==="left"?(gx-g.x)/g.w:(g.x+g.w-gx)/g.w;p=p<0?0:p>1?1:p;
+      const a=A*Math.pow(p,1.35)*wv,phase=ph-2*Math.PI*p*len/lam,dd=a*(Math.sin(phase)+0.22*Math.sin(2*phase+1.3));
+      const ui=(gy-U2.y)*U2.w+(gx-U2.x);if(vert){hdx[ui]+=dd;hdy[ui]+=-Math.abs(dd)*0.06*(an==="top"?1:-1)}else{hdy[ui]+=dd;hdx[ui]+=-Math.abs(dd)*0.06*(an==="left"?1:-1)}}}}
+  const src=srcData(fr),out=hairOut.data;
+  for(let y=0;y<U2.h;y++)for(let x=0;x<U2.w;x++){const ui=y*U2.w+x,o=ui*4;let sx=U2.x+x-hdx[ui],sy=U2.y+y-hdy[ui];
+    sx=sx<0?0:sx>W-1.001?W-1.001:sx;sy=sy<0?0:sy>H-1.001?H-1.001:sy;const x0=sx|0,y0=sy|0,fx=sx-x0,fy=sy-y0,i00=(y0*W+x0)*4,i10=i00+4,i01=i00+W*4,i11=i01+4;
+    for(let c=0;c<4;c++){const a=src[i00+c]+(src[i10+c]-src[i00+c])*fx,b=src[i01+c]+(src[i11+c]-src[i01+c])*fx;out[o+c]=a+(b-a)*fy}}
+  const x=warpC.getContext("2d");x.clearRect(0,0,W,H);x.drawImage(fr,0,0);x.putImageData(hairOut,U2.x,U2.y);return warpC}
 
 // ---------- paint strokes ----------
 let paintDirty=true,bands=[],paintW=0;
