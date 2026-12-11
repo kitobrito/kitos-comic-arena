@@ -102,25 +102,43 @@ test('Wooden Spike Strip: 5 to all, 15 piercing back at enemies who use a skill 
   assert.equal(kiba.hp, 75, 'the recast punishes again');
 });
 
-test('Hug With Swords: counters the next enemy skill on the ally, 40 piercing and executes at 15 or less', () => {
-  const { game, chiyo, naruto, sasuke, kiba } = battle();
+test('Hug With Swords: counters the next enemy skill on the ally, 40 piercing and executes at 10 or less', () => {
+  const { game, chiyo, naruto, sasuke, kiba, enemySakura } = battle();
   assert.ok(engine.options(game, chiyo, 2).includes(chiyo), 'can target herself');
   cast(game, chiyo, 2, naruto);
   assert.equal(engine.statuses(game, naruto).length, 0, 'invisible');
   engine.end(game);
-  sasuke.hp = 54;
+  sasuke.hp = 50;
   cast(game, sasuke, hitOn(game, sasuke, naruto), naruto);
   assert.equal(naruto.hp, 100, 'countered');
-  assert.equal(sasuke.hp, 0, '54 - 40 = 14, executed');
-  // String Mastery casts it again on the same ally.
+  assert.equal(sasuke.hp, 0, '50 - 40 = 10, executed');
+  // After Hug With Swords, String Mastery hits one enemy for 20 piercing instead of setting another counter.
   engine.end(game);
   assert.equal(name(game, chiyo, 2), 'String Mastery');
-  cast(game, chiyo, 2, chiyo);
-  engine.end(game);
+  const options = engine.options(game, chiyo, 2);
+  assert.ok(options.includes(kiba) && !options.includes(naruto), 'targets an enemy');
   kiba.hp = 100;
-  cast(game, kiba, hitOn(game, kiba, naruto), naruto);
-  assert.equal(naruto.hp, 100, 'countered again');
-  assert.equal(kiba.hp, 60, '40 piercing, no execute above 15');
+  cast(game, chiyo, 2, kiba);
+  assert.equal(kiba.hp, 80, '20 piercing');
+  assert.equal(engine.effect(game, chiyo, 'hardGuard'), 10);
+  engine.end(game);
+  cast(game, enemySakura, hitOn(game, enemySakura, naruto), naruto);
+  assert.ok(naruto.hp < 100, 'no second counter');
+});
+
+test('String Mastery after Hug With Swords executes an enemy left at 10 or less', () => {
+  const { game, chiyo, naruto, kiba } = battle();
+  cast(game, chiyo, 2, naruto);
+  nextRound(game);
+  kiba.hp = 30;
+  cast(game, chiyo, 2, kiba);
+  assert.equal(kiba.hp, 0, '30 - 20 = 10, executed');
+  const again = battle();
+  cast(again.game, again.chiyo, 2, again.naruto);
+  nextRound(again.game);
+  again.kiba.hp = 31;
+  cast(again.game, again.chiyo, 2, again.kiba);
+  assert.equal(again.kiba.hp, 11, 'above 10 survives');
 });
 
 test('Parental Protection: 15 destructible defense to the team, cast again by String Mastery', () => {

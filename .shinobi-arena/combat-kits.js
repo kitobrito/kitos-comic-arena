@@ -6940,7 +6940,7 @@ globalThis.buildShinobiKits = ({
         if (source.side === t.side || context?.harmful === false) return false;
         strike(game, u, 2, () => {
           const dealt = hit(game, u, source, 40, 'piercing');
-          if (dealt && source.hp && source.hp <= 15 && !effect(game, source, 'survival')) defeat(game, source);
+          if (dealt && source.hp && source.hp <= 10 && !effect(game, source, 'survival')) defeat(game, source);
         });
         return true;
       }, { counter: true });
@@ -6958,16 +6958,21 @@ globalThis.buildShinobiKits = ({
         } else if (last.index === 1) {
           spikeStrip(g, u, allEnemies(g, u));
           if (u.effects.spikeStrip) u.effects.spikeStrip.lines = ['Enemies that use a new skill on Chiyo take 15 piercing damage.'];
-        } else if (last.index === 2) hugWithSwords(g, u, last.target?.hp ? last.target : u);
-        else if (last.index === 3) {
+        } else if (last.index === 3) {
           parentalProtection(g, u, living(g, u.side));
           if (u.effects.parentalProtection) u.effects.parentalProtection.lines = ['15 destructible defense.'];
         }
       }, { catalogIndex: 4, overrideCooldown: true });
+      // After Hug With Swords, String Mastery strikes one enemy instead of setting another counter.
+      const stringMasteryStrike = enemy((g, u, t) => {
+        apply(g, u, 'hardGuard', 1, 10);
+        const dealt = hit(g, u, t, 20, 'piercing');
+        if (dealt && t.hp && t.hp <= 10 && !effect(g, t, 'survival')) defeat(g, t);
+      }, { catalogIndex: 4, overrideCooldown: true });
       // The slot of the skill she used on her last turn is String Mastery until her next turn ends.
       const swaps = index => ({
         replace: (g, u) => u.puppeteerLast?.index === index && g.turn > u.puppeteerLast.turn &&
-          g.turn <= u.puppeteerLast.turn + 2 ? stringMastery : null,
+          g.turn <= u.puppeteerLast.turn + 2 ? (index === 2 ? stringMasteryStrike : stringMastery) : null,
       });
       const used = (g, u, index, target) => { u.puppeteerLast = { index, turn: g.turn, target }; };
       return [
