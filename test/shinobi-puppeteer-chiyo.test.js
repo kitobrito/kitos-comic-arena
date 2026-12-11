@@ -88,21 +88,40 @@ test('String Mastery lasts only her next turn', () => {
   assert.equal(name(game, chiyo, 0), 'Razor Cutting Wire');
 });
 
-test('Wooden Spike Strip: 5 to all, 15 piercing back at enemies who use a skill on Chiyo, recast by String Mastery', () => {
-  const { game, chiyo, sasuke, kiba, enemySakura } = battle();
+test('Wooden Spike Strip: 5 to all, 15 piercing back at enemies who use a skill on Chiyo\'s team once per turn, recast by String Mastery', () => {
+  const { game, chiyo, naruto, sakura, sasuke, kiba, enemySakura } = battle();
   cast(game, chiyo, 1, 'all enemies');
   assert.deepEqual([sasuke.hp, kiba.hp, enemySakura.hp], [95, 95, 95]);
+  assert.ok([chiyo, naruto, sakura].every(unit => engine.effect(game, unit, 'spikeStrip')), 'on the whole team');
   engine.end(game);
-  cast(game, sasuke, hitOn(game, sasuke, chiyo), chiyo);
-  assert.equal(sasuke.hp, 80, 'took 15 piercing');
-  assert.ok(chiyo.hp < 100, 'not a counter: the skill still lands');
+  cast(game, sasuke, hitOn(game, sasuke, naruto), naruto);
+  assert.equal(sasuke.hp, 80, 'took 15 piercing for hitting an ally');
+  assert.ok(naruto.hp < 100, 'not a counter: the skill still lands');
+  const second = [0, 1, 2].find(index => index !== hitOn(game, sasuke, naruto) &&
+    engine.options(game, sasuke, index).includes(chiyo));
+  if (second !== undefined && engine.cast(game, sasuke, second, chiyo, { prepaid: true })) {
+    assert.equal(sasuke.hp, 80, 'only once per turn');
+  }
+  cast(game, kiba, hitOn(game, kiba, chiyo), chiyo);
+  assert.equal(kiba.hp, 80, 'each enemy is punished once');
   engine.end(game);
   assert.equal(name(game, chiyo, 1), 'String Mastery');
   cast(game, chiyo, 1, chiyo);
-  assert.deepEqual([sasuke.hp, kiba.hp, enemySakura.hp], [75, 90, 90], 'cast again');
+  assert.deepEqual([sasuke.hp, kiba.hp, enemySakura.hp], [75, 75, 90], 'cast again');
   engine.end(game);
-  cast(game, kiba, hitOn(game, kiba, chiyo), chiyo);
-  assert.equal(kiba.hp, 75, 'the recast punishes again');
+  cast(game, kiba, hitOn(game, kiba, sakura), sakura);
+  assert.equal(kiba.hp, 60, 'the recast punishes again');
+});
+
+test('Wooden Spike Strip: an area skill on Chiyo\'s whole team is punished only once', () => {
+  const { game, chiyo, naruto, sakura } = battle(['/chars/hyuuga-hinata', '/chars/inuzuka-kiba', '/chars/uchiha-sasuke']);
+  const hinata = game.teams[1][0];
+  cast(game, chiyo, 1, 'all enemies');
+  engine.end(game);
+  const before = [chiyo, naruto, sakura].map(unit => unit.hp);
+  cast(game, hinata, 1, 'all enemies');
+  assert.equal([chiyo, naruto, sakura].filter((unit, index) => unit.hp < before[index]).length, 3, 'hit all three');
+  assert.equal(hinata.hp, 80, '95 - 15, once');
 });
 
 test('Hug With Swords: counters the next enemy skill on the ally, 40 piercing and executes at 10 or less', () => {

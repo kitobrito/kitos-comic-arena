@@ -6928,12 +6928,19 @@ globalThis.buildShinobiKits = ({
         apply(g, t, 'razorWire', 2, true, true);
         repeat(g, u, 2, () => hit(g, u, t, 20, 'piercing'));
       };
+      // For 1 turn, an enemy that uses a new skill on anyone on Chiyo's team takes 15 piercing (once per turn each).
       const spikeStrip = (g, u, targets) => {
         targets.forEach(t => hit(g, u, t, 5));
-        apply(g, u, 'spikeStrip', 1);
-        trap(g, u, u, 1, (game, source, _target, _classes, context) => {
-          if (source.side !== u.side && context?.harmful !== false) strike(game, u, 1, () => hit(game, u, source, 15, 'piercing'));
-          return false;
+        const punished = new Map();
+        living(g, u.side).forEach(ally => {
+          apply(g, ally, 'spikeStrip', 1);
+          trap(g, u, ally, 1, (game, source, _target, _classes, context) => {
+            if (source.side === u.side || context?.harmful === false) return false;
+            if (punished.get(source) === game.turn) return false;
+            punished.set(source, game.turn);
+            strike(game, u, 1, () => hit(game, u, source, 15, 'piercing'));
+            return false;
+          });
         });
       };
       const hugWithSwords = (g, u, t) => trap(g, u, t, 1, (game, source, _target, _classes, context) => {
@@ -6957,7 +6964,8 @@ globalThis.buildShinobiKits = ({
           later(g, u, 1, () => hit(g, u, last.target, 20, 'piercing'));
         } else if (last.index === 1) {
           spikeStrip(g, u, allEnemies(g, u));
-          if (u.effects.spikeStrip) u.effects.spikeStrip.lines = ['Enemies that use a new skill on Chiyo take 15 piercing damage.'];
+          const line = 'Enemies that use a new skill on Chiyo\'s team take 15 piercing damage (once per turn).';
+          living(g, u.side).forEach(ally => { if (ally.effects.spikeStrip) ally.effects.spikeStrip.lines = [line]; });
         } else if (last.index === 3) {
           parentalProtection(g, u, living(g, u.side));
           if (u.effects.parentalProtection) u.effects.parentalProtection.lines = ['15 destructible defense.'];

@@ -2147,7 +2147,9 @@ globalThis.shinobiEffectTips = {
   },
   "Wooden Spike Strip": {
   "self": [
-  "Enemies that use a new skill on Chiyo take 15 piercing damage." ]
+  "Enemies that use a new skill on Chiyo's team take 15 piercing damage (once per turn)." ],
+  "ally": [
+  "Enemies that use a new skill on Chiyo's team take 15 piercing damage (once per turn)." ]
   },
   "Parental Protection": {
   "ally": [
