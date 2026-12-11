@@ -30,8 +30,10 @@ const battle = (mine, random = () => 0.5) => engine.create([
   team('uchiha-sasuke', 'hyuuga-hinata', 'inuzuka-kiba'),
 ], random);
 
-const hitBy = (game, target) => engine.statuses(game, target)
+const arsenalLines = (game, target) => engine.statuses(game, target)
   .find(status => status.name === 'Weapon Scroll: Endless Arsenal')?.lines ?? [];
+const hitBy = (game, target) => arsenalLines(game, target).filter(line => line.startsWith('Hit this turn by'));
+const trapStacks = (game, target) => arsenalLines(game, target).filter(line => line.startsWith('Twin Rising Dragons Trap stacks'));
 
 test('Tenten: skill costs, cooldowns and classes', () => {
   const tenten = fighter('tenten');
@@ -95,6 +97,22 @@ test('Tenten: an enemy gains only one Twin Rising Dragons Trap stack per turn', 
   assert.equal(sasuke.hp, 100 - 20 - 30);
   assert.equal(hinata.hp, 100 - 20 - 30);
   assert.equal(sasuke.counters.get(tenten)?.dragons, 0, 'the trap removes the stacks');
+});
+
+test('Tenten: the Endless Arsenal icon shows how many trap stacks the enemy has', () => {
+  const game = battle('tenten');
+  const [tenten] = game.teams[0];
+  const [sasuke] = game.teams[1];
+  cast(game, tenten, 0, 'all enemies');
+  assert.deepEqual(trapStacks(game, sasuke), ['Twin Rising Dragons Trap stacks: 1.']);
+  pass(game);
+  assert.deepEqual(trapStacks(game, sasuke), ['Twin Rising Dragons Trap stacks: 2.']);
+  cast(game, tenten, 1, 'all enemies');
+  assert.deepEqual(trapStacks(game, sasuke), ['Twin Rising Dragons Trap stacks: 0.'], 'the trap uses them up');
+  const status = engine.statuses(game, sasuke).find(entry => entry.name === 'Weapon Scroll: Endless Arsenal');
+  const tips = globalThis.shinobiEffectTips?.['/chars/tenten']?.['Weapon Scroll: Endless Arsenal']?.enemy ?? [];
+  assert.ok(status, 'the icon is there');
+  assert.ok(!tips.some(line => line.includes('Each turn they are damaged')), 'the old stack line is gone');
 });
 
 test('Tenten: Twin Rising Dragons Trap with no stacks deals only 15 piercing damage', () => {
@@ -179,7 +197,13 @@ test('Tenten: new portrait and skill pictures', () => {
   assert.equal(path(tenten.images.find(ref => ref.kind === 'pageborda')), 'art/tenten/portrait.jpg');
   assert.equal(path(tenten.skills[0].images[0]), 'art/tenten/endless-arsenal.jpg');
   assert.equal(path(tenten.skills[4].images[0]), 'art/tenten/single-volley.jpg');
-  for (const file of ['portrait.jpg', 'endless-arsenal.jpg', 'single-volley.jpg']) {
+  const trap = tenten.skills.find(entry => entry.name === 'Twin Rising Dragons Trap');
+  const release = tenten.skills.find(entry => entry.name === 'Twin Rising Dragons Full Release');
+  assert.equal(path(trap.images[0]), 'art/tenten/trap.png');
+  assert.equal(path(release.images[0]), 'art/tenten/full-release.png');
+  assert.equal(trap.images.filter(ref => ref.kind !== 'page-energy').length, 1);
+  assert.deepEqual(release.images.filter(ref => ref.kind === 'page-energy').map(ref => ref.alt), ['random', 'random']);
+  for (const file of ['portrait.jpg', 'endless-arsenal.jpg', 'single-volley.jpg', 'trap.png', 'full-release.png']) {
     assert.ok(fs.existsSync(require('node:path').join(arena, 'art/tenten', file)), file);
   }
 });

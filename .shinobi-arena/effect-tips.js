@@ -187,8 +187,7 @@ globalThis.shinobiEffectTips = {
   "/chars/tenten": {
   "Weapon Scroll: Endless Arsenal": {
   "enemy": [
-  "A random weapon is thrown at each of them each turn (1 more for every 'Twin Rising Dragons Full Release' used).",
-  "Each turn they are damaged adds one stack for 'Twin Rising Dragons Trap'." ],
+  "A random weapon is thrown at each of them each turn (1 more for every 'Twin Rising Dragons Full Release' used)." ],
   "self": [
   "Throws a random weapon at each enemy each turn (1 more for every 'Twin Rising Dragons Full Release' used).",
   "'Weapon Scroll: Endless Arsenal' is replaced by 'Weapon Scroll: Single Volley'." ]

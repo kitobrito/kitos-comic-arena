@@ -938,6 +938,13 @@ globalThis.buildShinobiKits = ({
     t.effects.arsenalHits = { until: g.turn + 1, turn: g.turn, value: list,
       origin: { side: u.side, slot: u.slot, index: 0, name: arsenalName, harmful: true },
       lines: [`Hit this turn by: ${names.join(', ')}.`] };
+    showTrapStacks(t, u);
+  };
+  // The same icon shows how many 'Twin Rising Dragons Trap' stacks Tenten has on them right now.
+  const showTrapStacks = (t, u) => {
+    const hits = t.effects.arsenalHits;
+    if (!hits || hits.origin?.side !== u.side || hits.origin?.slot !== u.slot) return;
+    hits.lines = [hits.lines[0], `Twin Rising Dragons Trap stacks: ${count(t, u, 'dragons')}.`];
   };
   // Throws `amount` different weapons at one enemy; true when any of them dealt damage.
   const throwWeapons = (g, u, target, amount) => {
@@ -957,6 +964,7 @@ globalThis.buildShinobiKits = ({
     if (stacked.get(target) === g.turn) return;
     stacked.set(target, g.turn);
     setCount(target, u, 'dragons', count(target, u, 'dragons') + 1);
+    showTrapStacks(target, u);
   };
   const weaponVolley = (g, u, amount = 2) => {
     for (const target of allEnemies(g, u)) {
@@ -1832,6 +1840,7 @@ globalThis.buildShinobiKits = ({
           if (improved && available(g, u, t)) stun(g, t, ['physical', 'chakra'], 1);
           hit(g, u, t, 15 + 5 * count(t, u, 'dragons'), 'piercing');
           setCount(t, u, 'dragons', 0);
+          showTrapStacks(t, u);
         }
       }),
       // Full Release: Endless Arsenal and Single Volley throw 1 more weapon for the rest of the game (stacks). For 2
