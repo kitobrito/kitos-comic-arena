@@ -139,3 +139,22 @@ test('Drunken Lee: Sippin’ on Gin and Juice heals, stacks, sets up Lee’n Bac
   // The dodge chance from Unpredictable Assault grew by 5%.
   assert.equal(engine.effect(game, unit, 'drunkDodge'), .3);
 });
+
+test('Drunken Lee: Lee’n Back on an ally makes them dodge one skill, and Lee hits that enemy', () => {
+  const game = battle();
+  const [unit, friend] = game.teams[0];
+  const [sasuke, hinata] = game.teams[1];
+  roll = .99;
+  cast(game, unit, 2, friend);
+  assert.ok(engine.effect(game, friend, 'leenBack'), 'the ally gets Lee’n Back');
+  assert.equal(engine.effect(game, unit, 'leenBack'), undefined, 'Lee does not');
+  assert.equal(friend.effects.leenBack.origin, undefined, 'invisible');
+  engine.end(game);
+  const friendBefore = friend.hp;
+  cast(game, hinata, 0, friend);
+  assert.equal(friend.hp, friendBefore, 'the ally dodged even with a high roll');
+  assert.equal(hinata.hp, 80, 'Lee hits the dodged enemy with Unpredictable Assault');
+  assert.equal(unit.drunkBonus, 5, 'the bonus is Lee’s');
+  cast(game, sasuke, 0, friend);
+  assert.ok(friend.hp < friendBefore, 'only one skill is dodged per turn');
+});

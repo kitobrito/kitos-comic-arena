@@ -1200,7 +1200,9 @@ globalThis.shinobiEffectTips = {
   },
   "Lee’n Back": {
   "self": [
-  "100% dodge chance against the first new enemy skill this turn; the dodged enemy is hit by 'Unpredictable Assault'." ]
+  "100% dodge chance against the first new enemy skill this turn; the dodged enemy is hit by 'Unpredictable Assault'." ],
+  "ally": [
+  "100% dodge chance against the first new enemy skill this turn; Drunken Lee hits the dodged enemy with 'Unpredictable Assault'." ]
   },
   "Sippin’ on Gin and Juice": {
   "self": [

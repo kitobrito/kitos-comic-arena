@@ -961,6 +961,15 @@ globalThis.ShinobiCombat = (() => {
           game.log.push(`${nameOf(recipient)} dodged ${name}.`);
           return false;
         }
+        // Drunken Lee's Lee’n Back (on Lee or an ally): dodges one new enemy skill per turn, and Lee answers with
+        // Unpredictable Assault.
+        const leen = effect(game, recipient, 'leenBack');
+        if (harmful && recipient.side !== unit.side && leen && recipient.drunkDodgedTurn !== game.turn) {
+          recipient.drunkDodgedTurn = game.turn;
+          game.log.push(`${nameOf(recipient)} dodged ${name}.`);
+          extra['/chars/drunken-lee']?.leenBackCounter?.(game, leen === true ? recipient : leen, unit);
+          return false;
+        }
         // A lasting chance to dodge new enemy skills (it isn't used up).
         const evasion = extra[recipient.fighter.id]?.dodgeChance?.(game, recipient) ?? 0;
         if (harmful && recipient.side !== unit.side && evasion > 0 && game.random() < evasion) {
