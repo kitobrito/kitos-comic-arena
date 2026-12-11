@@ -433,8 +433,8 @@ test('Tenten: Hooked Sword bleeds for 4 affliction damage for 2 turns', () => {
 
 test('Tenten: Endless Arsenal lists each weapon chance, the sword crit chance and the bleed', () => {
   const text = skillOf('tenten', 'Weapon Scroll: Endless Arsenal').description;
-  for (const part of ['Shuriken (30%', 'Kunai (25%', 'Sword (15%: 6, with a 35% chance to deal 16',
-    'Hooked Sword (15%: 6, then 4 affliction damage for 2 turns)', 'Scythe (10%', 'Mace (5%']) {
+  for (const part of ['Shuriken 4 (30%)', 'Kunai 5 (25%)', 'Sword 6 with a 35% chance of 16 (15%)',
+    'Hooked Sword 6 plus 4 affliction for 2 turns (15%)', 'Scythe 13 piercing (10%)', 'Mace 18 and a 1-turn stun (5%)']) {
     assert.ok(text.includes(part), part);
   }
 });
