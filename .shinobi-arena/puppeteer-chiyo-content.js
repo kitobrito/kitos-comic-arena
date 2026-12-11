@@ -31,8 +31,8 @@
         'Deals 20 piercing damage to one enemy each turn for 2 turns. Swaps to String Mastery for 1 turn.',
         1, 'razor-cutting-wire.jpg', 'Physical, Control, Ranged.', 'random', 'random'),
       skill('Wooden Spike Strip',
-        'Deals 5 damage to all enemies. For 1 turn, any enemy that uses a new skill on Chiyo takes 15 piercing ' +
-        'damage. Swaps to String Mastery next turn.',
+        'Deals 5 damage to all enemies. For 1 turn, any enemy that uses a new skill on Chiyo\'s team takes 15 ' +
+        'piercing damage (once per turn). Swaps to String Mastery next turn.',
         1, 'wooden-spike-strip.jpg', 'Physical, Ranged, Instant.', 'random'),
       skill('Hug With Swords',
         'Chiyo targets herself or an ally for 1 turn. If a new enemy skill is used on them, it will be countered. ' +

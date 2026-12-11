@@ -23,6 +23,7 @@ test('Puppeteer Chiyo news post shows her with all her skills and links her miss
   assert.ok(paragraphs[3].includes('Chiyo (S) is now Ten Puppets Chiyo (S)'));
   assert.ok(paragraphs[1].includes('After Hug With Swords, String Mastery instead deals 20 piercing damage to one enemy'));
   assert.ok(paragraphs[0].includes('executed if their health falls to 10 or below'));
+  assert.ok(paragraphs[0].includes("new skill on Chiyo's team takes 15 piercing damage (once per turn)"));
   assert.ok(globalThis.shinobiRoster.roster.find(entry => entry.id === '/chars/mother-and-father-puppeteer-chiyo-(s)'));
   const image = blocks.find(block => block.type === 'image');
   assert.equal(image.href, '/shinobi-missions?mission=mother-and-father');
