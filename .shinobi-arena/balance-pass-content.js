@@ -93,7 +93,9 @@
       'genjutsu.' });
   const skyscraper = ohnoki?.skills.find(entry => entry.name === 'Dust Release: Skyscraper');
   if (skyscraper) {
-    ohnoki.skills[5] = skill(skyscraper, 'Dust Release: Reconstruction',
+    const reconstructionArt = { images: [{ asset: art.push('art/alliance-ohnoki/reconstruction.jpg') - 1,
+      kind: 'skill', alt: '', title: '' }] };
+    ohnoki.skills[5] = skill(reconstructionArt, 'Dust Release: Reconstruction',
       'After Dust Release: Skyscraper is used, it becomes this skill for Ohnoki’s next 2 turns. Ohnoki heals 20 ' +
       'health, rebuilds the Stone Golem with 25 destructible defense and removes harmful effects from himself.',
       '4', 'Chakra, Instant.', 'random');

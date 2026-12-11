@@ -438,3 +438,14 @@ test('Tenten: Endless Arsenal lists each weapon chance, the sword crit chance an
     assert.ok(text.includes(part), part);
   }
 });
+
+test('Shinobi War Ohnoki (S): Dust Release: Reconstruction has its own picture', () => {
+  const art = globalThis.shinobiRoster.art;
+  const reconstruction = skillOf('shinobi-alliance-ohnoki-(s)', 'Dust Release: Reconstruction');
+  const skyscraper = skillOf('shinobi-alliance-ohnoki-(s)', 'Dust Release: Skyscraper');
+  const pictureOf = skill => skill.images.find(ref => ref.kind !== 'page-energy');
+  assert.equal(art[pictureOf(reconstruction).asset], 'art/alliance-ohnoki/reconstruction.jpg');
+  assert.notEqual(pictureOf(reconstruction).asset, pictureOf(skyscraper).asset);
+  assert.ok(fs.existsSync(path.join(arena, 'art', 'alliance-ohnoki', 'reconstruction.jpg')));
+  assert.deepEqual(reconstruction.images.filter(ref => ref.kind === 'page-energy').map(ref => ref.alt), ['random']);
+});
