@@ -23,8 +23,9 @@
 
   // Young Tenten: Weapon Scroll: Endless Arsenal replaces Twin Rising Dragons; Single Volley is catalog skill 4.
   const tenten = fighter('/chars/tenten');
-  const weapons = 'Shuriken (4), Kunai (5), Sword (6 or 16), Hooked Sword (6 plus bleeding), Scythe (13 piercing) ' +
-    'or Mace (18 plus a 1-turn physical and chakra stun)';
+  const weapons = 'Shuriken (30%: 4 damage), Kunai (25%: 5), Sword (15%: 6, with a 35% chance to deal 16 instead), ' +
+    'Hooked Sword (15%: 6, then 4 affliction damage for 2 turns), Scythe (10%: 13 piercing) or Mace (5%: 18 and a ' +
+    '1-turn physical and chakra stun)';
   const tentenArt = file => ({ asset: art.push('art/tenten/' + file) - 1, kind: 'pageborda', alt: '', title: '' });
   if (tenten) {
     tenten.images.find(ref => ref.kind === 'pageborda').asset = art.push('art/tenten/portrait.jpg') - 1;

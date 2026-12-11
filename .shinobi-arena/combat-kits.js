@@ -906,7 +906,7 @@ globalThis.buildShinobiKits = ({
     { name: 'Sword', odds: .15, strike: (g, u, t) => hit(g, u, t, g.random() < .35 ? 16 : 6) },
     { name: 'Hooked Sword', odds: .15, strike: (g, u, t) => {
       const dealt = hit(g, u, t, 6);
-      if (dealt && t.hp) afflictionOverTime(g, u, t, 5, 2);
+      if (dealt && t.hp) afflictionOverTime(g, u, t, 2, 4);
       return dealt;
     } },
     { name: 'Scythe', odds: .10, strike: (g, u, t) => hit(g, u, t, 13, 'piercing') },

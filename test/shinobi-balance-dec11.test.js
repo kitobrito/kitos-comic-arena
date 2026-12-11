@@ -118,7 +118,7 @@ test('Tenten: Full Release throws an improved volley and improves the next 3 ski
   assert.equal(tenten.releaseUses, 1, 'Single Volley used one improved use');
   assert.deepEqual(lines(), ['Hit this turn by: Kunai x2, Sword x2, Hooked Sword x2.'], 'improved Single Volley');
   pass(game);
-  assert.deepEqual(lines(), ['Hit this turn by: Kunai, Sword, Hooked Sword.'], 'turn 3 of 3');
+  assert.equal(hinata.hp, 0, 'the stronger bleed defeats Hinata during turn 3, after Kunai and Sword');
   assert.equal(engine.skillName(tenten, 0, game), 'Weapon Scroll: Single Volley');
   pass(game);
   assert.deepEqual(lines(), [], 'no fourth turn');
@@ -375,4 +375,24 @@ test('the balance news post shows every changed character with real skill names'
     for (const name of change.skills) assert.ok(entry.skills.some(skill => skill.name === name), `${entry.name}: ${name}`);
   }
   assert.ok(!saved[0].paragraphs.join(' ').includes('Second Meteor'));
+});
+
+test('Tenten: Hooked Sword bleeds for 4 affliction damage for 2 turns', () => {
+  const game = battle('tenten');
+  const [tenten] = game.teams[0];
+  const [, hinata] = game.teams[1];
+  cast(game, tenten, 2, tenten);
+  assert.equal(hinata.hp, 100 - 5 - 6 - 6 - 4, 'Kunai, Sword, Hooked Sword, then the first 4 bleed damage');
+  pass(game);
+  assert.equal(hinata.hp, 79 - 4, 'second turn of bleeding');
+  pass(game);
+  assert.equal(hinata.hp, 75, 'no third turn of bleeding');
+});
+
+test('Tenten: Endless Arsenal lists each weapon chance, the sword crit chance and the bleed', () => {
+  const text = skillOf('tenten', 'Weapon Scroll: Endless Arsenal').description;
+  for (const part of ['Shuriken (30%', 'Kunai (25%', 'Sword (15%: 6, with a 35% chance to deal 16',
+    'Hooked Sword (15%: 6, then 4 affliction damage for 2 turns)', 'Scythe (10%', 'Mace (5%']) {
+    assert.ok(text.includes(part), part);
+  }
 });
