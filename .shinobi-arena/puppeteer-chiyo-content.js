@@ -25,7 +25,7 @@
     bio: 'Chiyo of the Sand, fighting with the puppets of Sasori\'s mother and father. Every technique leaves her ' +
       'chakra strings ready, so she can hold a puppet in place for one more turn.',
     unlock: 'Mission: ' + missionName,
-    images: [picture('portrait.jpg', 'pageborda')],
+    images: [picture('face.jpg', 'pageborda')],
     skills: [
       skill('Razor Cutting Wire',
         'Deals 20 piercing damage to one enemy each turn for 2 turns. Swaps to String Mastery for 1 turn.',

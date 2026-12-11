@@ -29,6 +29,9 @@ test('Puppeteer Chiyo: roster entry before Ten Puppets Chiyo (S), skills, pictur
   assert.equal(roster[index + 1].id, '/chars/chiyo-(s)');
   const fighter = roster[index];
   assert.equal(fighter.name, 'Mother and Father Puppeteer Chiyo (S)');
+  const face = art[fighter.images.find(ref => ref.kind === 'pageborda').asset];
+  assert.equal(face, 'art/puppeteer-chiyo/face.jpg');
+  assert.ok(fs.existsSync(path.join(directory, face)));
   const rows = fighter.skills.map(skill => [skill.name, skill.cooldown,
     skill.images.filter(ref => ref.kind === 'page-energy').map(ref => ref.alt), art[skill.images[0].asset]]);
   assert.deepEqual(rows, [
