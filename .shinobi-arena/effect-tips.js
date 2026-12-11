@@ -1190,24 +1190,27 @@ globalThis.shinobiEffectTips = {
  },
   "/chars/drunken-lee": {
   "Unpredictable Assault": {
-  "enemy": [
-  "If they use a new harmful skill, Lee heals 10 health." ],
   "self": [
+  "Dodge chance against new enemy skills (one dodge per turn).",
   "Deals 5 more damage (stacks)." ]
   },
   "Drunken Fist": {
   "enemy": [
   "Their skills deal no damage." ]
   },
-  "Drunken Counter": {
+  "Lee’n Back": {
   "self": [
-  "Counters the first harmful physical skill used on them, then 'Unpredictable Assault' hits that enemy." ],
-  "ally": [
-  "Counters the first harmful physical skill used on them, then 'Unpredictable Assault' hits that enemy." ]
+  "100% dodge chance against the first new enemy skill this turn; the dodged enemy is hit by 'Unpredictable Assault'." ]
   },
-  "Drunken Leap": {
+  "Sippin’ on Gin and Juice": {
   "self": [
-  "Invulnerable." ]
+  "'Drunken Fist' casts 'Lee’n Back' on Lee." ]
+  },
+  "Drunken Frenzy": {
+  "self": [
+  "Ignores stuns.",
+  "'Unpredictable Assault' can target a specific enemy.",
+  "Damage dealt to Lee is dealt over 2 turns." ]
   }
  },
   "/chars/cursed-seal-mizuki": {

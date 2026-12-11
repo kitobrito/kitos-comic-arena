@@ -710,7 +710,8 @@
     });
     const extras = unit.fighter.skills.slice(4).filter(skill => /^Passive:/i.test(skill.name) ||
       (skill.name === '7th Gate' && engine.effect(game, unit, 'guySeventhGate')) ||
-      (skill.name === '6th Gate' && engine.effect(game, unit, 'guySixthGate')));
+      (skill.name === '6th Gate' && engine.effect(game, unit, 'guySixthGate')) ||
+      (skill.name === 'Drunken Frenzy' && engine.effect(game, unit, 'drunkenFrenzy')));
     return [...active, ...extras.map(skill => ({ skill, title: skill.name }))];
   }
 

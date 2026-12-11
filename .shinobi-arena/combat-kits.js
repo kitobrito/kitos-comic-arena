@@ -672,14 +672,26 @@ globalThis.buildShinobiKits = ({
     targets.forEach(t => hit(g, u, t, 15, 'affliction'));
     living(g, u.side).forEach(ally => heal(g, ally, 15));
   }, { catalogIndex: 5 });
+  // Drunken Lee's Unpredictable Assault (also cast by Lee’n Back): 20 damage, +5 damage for the rest of the battle,
+  // and a dodge chance for 1 turn (25%, +5% for each Sippin’ on Gin and Juice). The +5 bonuses are drunkBonus (harm).
   const drunkenAssault = (g, u, t) => {
     hit(g, u, t, 20);
     u.drunkBonus = (u.drunkBonus ?? 0) + 5;
-    if (t.hp) trap(g, u, t, 1, (game, _source, _target, _classes, { harmful }) => {
-      if (!harmful) return false;
-      heal(game, u, 10);
-    }, { outgoing: true });
+    apply(g, u, 'drunkDodge', 1, .25 + (u.drunkDodgeBonus ?? 0));
   };
+  // Runs `run` with Drunken Lee's status icons credited to one of his own skills.
+  const asDrunkenSkill = (g, u, index, name, run) => {
+    const before = g.statusContext;
+    g.statusContext = { source: u, index, name };
+    try { run(); } finally { if (before) g.statusContext = before; else delete g.statusContext; }
+  };
+  // Lee’n Back: 100% dodge chance for 1 turn (invisible). The dodge itself is in combat.js (dodgeChance/onDodge).
+  const leenBack = (g, u) => asDrunkenSkill(g, u, 2, 'Lee’n Back', () => hidden(g, u, 'leenBack', 1));
+  // Drunken Frenzy: 3 turns of ignoring stuns, aiming Unpredictable Assault, and damage to Lee spread over 2 turns.
+  const drunkenFrenzy = (g, u) => asDrunkenSkill(g, u, 4, 'Drunken Frenzy', () => {
+    apply(g, u, 'drunkenFrenzy', 3);
+    apply(g, u, 'stunImmune', 3);
+  });
   const tigerBomb = enemy((g, u, t) => { hit(g, u, t, 45); guard(g, u); }, { catalogIndex: 4 });
   const darkVoid = enemy((g, u, t) => {
     stun(g, t, 'all', 2, true);
@@ -2722,22 +2734,43 @@ globalThis.buildShinobiKits = ({
       }),
       move('all allies', (g, _u, targets) => targets.forEach(t => barrier(g, t, 20, 3))),
     ],
-    'drunken-lee': [
-      enemy(drunkenAssault),
+    'drunken-lee': Object.assign([
+      // Unpredictable Assault: hits a random enemy unless Drunken Frenzy is on.
+      enemy(drunkenAssault, { randomTarget: (g, u) => !effect(g, u, 'drunkenFrenzy') }),
+      // Drunken Fist (after Sippin’ on Gin and Juice it also casts Lee’n Back on Lee).
       enemy((g, u, t) => {
         if (available(g, u, t)) apply(g, t, 'zeroPower', 1, true, true);
         hit(g, u, t, 30);
+        if (effect(g, u, 'ginAndJuice')) {
+          delete u.effects.ginAndJuice;
+          leenBack(g, u);
+        }
       }),
-      move('ally', (g, u, t) => trap(g, u, t, 1, (game, source, _target, classes) => {
-        if (!classes.includes('physical')) return false;
-        const context = game.context;
-        game.context = { source: u, classes: 'physical melee' };
-        drunkenAssault(game, u, source);
-        game.context = context;
-        return true;
-      }, { counter: true })),
-      block,
-    ],
+      // Lee’n Back
+      self(leenBack),
+      // Sippin’ on Gin and Juice
+      self((g, u) => {
+        heal(g, u, 15);
+        u.drunkDodgeBonus = (u.drunkDodgeBonus ?? 0) + .05;
+        u.drunkBonus = (u.drunkBonus ?? 0) + 5;
+        // Lasts into Lee's next turn, so the Drunken Fist he uses then casts Lee’n Back.
+        apply(g, u, 'ginAndJuice', 2);
+        drunkenFrenzy(g, u);
+      }),
+    ], {
+      // Lee dodges at most one skill per turn: 100% during Lee’n Back, otherwise Unpredictable Assault's chance.
+      dodgeChance: (g, u) => u.drunkDodgedTurn === g.turn ? 0
+        : effect(g, u, 'leenBack') ? 1 : effect(g, u, 'drunkDodge') || 0,
+      onDodge(g, u, attacker) {
+        u.drunkDodgedTurn = g.turn;
+        if (!effect(g, u, 'leenBack') || !attacker.hp) return;
+        const context = g.context;
+        g.context = { source: u, classes: 'physical instant melee', name: 'Unpredictable Assault', index: 0 };
+        try { asDrunkenSkill(g, u, 0, 'Unpredictable Assault', () => drunkenAssault(g, u, attacker)); } finally {
+          g.context = context;
+        }
+      },
+    }),
     'cursed-seal-mizuki': [
       self((g, u) => delayedGuard(g, u, 'tiger', 1, 3, 35)),
       enemy((g, u, t) => {
