@@ -48,6 +48,11 @@
       'different weapon at each enemy. This stacks. Tenten becomes invulnerable to non-mental skills for 1 turn. For 2 ' +
       'turns, she throws 1 random weapon at 3 random enemies each turn, and \'Twin Rising Dragons Trap\' also stuns all ' +
       'physical and chakra skills for 1 turn.' });
+    // New pictures for Twin Rising Dragons Trap and Full Release; their chakra icons stay as they are.
+    for (const [name, file] of [['Twin Rising Dragons Trap', 'trap.png'], ['Twin Rising Dragons Full Release', 'full-release.png']]) {
+      const changed = tenten.skills.find(entry => entry.name === name);
+      if (changed) changed.images = [tentenArt(file), ...changed.images.filter(ref => ref.kind === 'page-energy')];
+    }
   }
 
   edit('/chars/young-kushina', 'Dropping Kick', { cooldown: '2', cost: ['taijutsu', 'random'],
