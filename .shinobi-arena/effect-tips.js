@@ -5708,6 +5708,29 @@ globalThis.shinobiEffectTips = {
   "self": [
   "The Stone Golem has destructible defense (rebuilt by his first two skills)." ]
   }
+ },
+  "/chars/the-reaper-of-death": {
+  "Soul Snatch": {
+  "enemy": [
+  "Their maximum health is lowered for the rest of the battle." ]
+  },
+  "Spirit Grasp": {
+  "self": [
+  "Invulnerable to enemy skills.",
+  "Takes 1/3 of the damage dealt to the grasped ally.",
+  "'Soul Snatch' removes 1 taijutsu or genjutsu chakra and gives the health it steals to that ally." ],
+  "ally": [
+  "The Reaper takes 1/3 of the damage dealt to this character." ]
+  },
+  "Reaper Sealing": {
+  "self": [
+  "Health and chakra set aside for 'Reaper Sealing'." ]
+  },
+  "Reaper’s Hand": {
+  "self": [
+  "25% damage reduction.",
+  "'Soul Snatch' steals 5 more health and removes 1 ninjutsu or bloodline chakra." ]
+  }
  }
 };
 

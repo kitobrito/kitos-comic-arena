@@ -1825,6 +1825,66 @@ globalThis.buildShinobiKits = ({
     cost: (g, u, costs) => last(g, u, 3) ? costs.concat(Array(u.tenTailsShieldUses ?? 0).fill('random')) : costs,
   });
 
+  // The Reaper of Death. Health and chakra he steals are kept on him (u.reaperHealth, u.reaperChakra) until
+  // Reaper Sealing hands them to an ally (or himself) or turns them on an enemy.
+  const showReaperStore = (g, u) => {
+    const health = u.reaperHealth ?? 0;
+    const stored = u.reaperChakra ?? [];
+    if (!health && !stored.length) {
+      delete u.effects.reaperStore;
+      return;
+    }
+    const parts = [`${health} health`];
+    if (stored.length) parts.push(`${stored.length} chakra (${stored.join(', ')})`);
+    u.effects.reaperStore = { until: Infinity, value: health,
+      origin: { side: u.side, slot: u.slot, index: 2, name: 'Reaper Sealing', harmful: false },
+      lines: [`Set aside for 'Reaper Sealing': ${parts.join(' and ')}.`] };
+  };
+  // Removes one chakra of the allowed types from `t` and returns its type (or null when none was removed).
+  const reaperDrain = (g, u, t, allowed) => {
+    const before = g.chakraLosses.length;
+    disrupt(g, t, allowed, u);
+    return g.chakraLosses.length > before ? g.chakraLosses[g.chakraLosses.length - 1].type : null;
+  };
+  const soulSnatch = enemy((g, u, t) => {
+    const grasp = effect(g, u, 'spiritGrasp');
+    const hand = effect(g, u, 'reaperHand');
+    const dealt = hit(g, u, t, hand ? 25 : 20, 'ignoresGuard');
+    // 10 destructible defense until his next turn (beforeTurn clears what is left).
+    u.shields += 10;
+    u.reaperShieldTurn = g.turn;
+    if (dealt && t.hp && !g.context?.noEffects) {
+      t.hpCap = Math.max(1, (t.hpCap ?? 100) - dealt);
+      t.effects.soulSnatched = { until: Infinity, value: t.hpCap,
+        origin: { side: u.side, slot: u.slot, index: 0, name: 'Soul Snatch', harmful: true },
+        lines: [`Maximum health lowered to ${t.hpCap}.`] };
+    }
+    if (dealt && grasp?.hp) heal(g, grasp, dealt);
+    else if (dealt) u.reaperHealth = (u.reaperHealth ?? 0) + dealt;
+    const drained = [];
+    if (grasp) drained.push(reaperDrain(g, u, t, ['taijutsu', 'genjutsu']));
+    if (hand) drained.push(reaperDrain(g, u, t, ['ninjutsu', 'bloodline']));
+    u.reaperChakra = (u.reaperChakra ?? []).concat(drained.filter(Boolean));
+    showReaperStore(g, u);
+  });
+  const reaperSealing = move('any', (g, u, t) => {
+    const health = u.reaperHealth ?? 0;
+    const stored = u.reaperChakra ?? [];
+    u.reaperHealth = 0;
+    u.reaperChakra = [];
+    showReaperStore(g, u);
+    if (t.side === u.side) {
+      if (health) heal(g, t, health);
+      for (const type of stored) g.chakra[u.side][type]++;
+      if (stored.length) g.log.push(`${t.fighter.name}'s team gained ${stored.length} chakra.`);
+      return;
+    }
+    if (health) hit(g, u, t, health, 'affliction');
+    for (const type of stored) {
+      if (!t.hp) break;
+      if (!reaperDrain(g, u, t, [type])) reaperDrain(g, u, t, chakraTypes);
+    }
+  });
   const kits = {
     'akimichi-chouji': [
       enemy((g, u, t) => hit(g, u, t, 20 + 20 * (u.pills ?? 0))),
@@ -6762,6 +6822,36 @@ globalThis.buildShinobiKits = ({
         addNeurotoxin(g, u, attacker, 1);
       },
       beforeTurn(g, u) { if (u.stolenBody) rollStolenSkill(g, u); },
+    }),
+    'the-reaper-of-death': Object.assign([
+      // Soul Snatch
+      soulSnatch,
+      // Spirit Grasp: 2 turns invulnerable, taking 1/3 of the damage dealt to one ally (see harm in combat.js).
+      move('ally', (g, u, t) => {
+        apply(g, u, 'invulnerable', 2);
+        apply(g, u, 'spiritGrasp', 2, t);
+        apply(g, t, 'reaperGrasp', 2, u);
+      }, { validTarget: (_g, u, t) => u !== t }),
+      // Reaper Sealing
+      reaperSealing,
+      // Reaper's Hand
+      move('ally', (g, u, t) => {
+        const dealt = hit(g, u, t, 15, 'unignorableAffliction');
+        if (dealt) u.reaperHealth = (u.reaperHealth ?? 0) + dealt;
+        apply(g, u, 'reaperHand', 2);
+        apply(g, u, 'reaperGuard', 2, 0.25);
+        showReaperStore(g, u);
+      }, { validTarget: (_g, u, t) => u !== t }),
+    ], {
+      // Passive: Ethereal Being (rules in combat.js: harm, heal, defeat and the defense setter check this flag).
+      ethereal: true,
+      // Soul Snatch's destructible defense lasts one turn.
+      beforeTurn(g, u) {
+        if (u.reaperShieldTurn !== undefined && u.reaperShieldTurn < g.turn) {
+          u.shields = 0;
+          delete u.reaperShieldTurn;
+        }
+      },
     }),
   };
   return Object.fromEntries(Object.entries(kits).map(([slug, moves]) => ['/chars/' + slug, moves]));
