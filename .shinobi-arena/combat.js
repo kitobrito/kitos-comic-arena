@@ -590,6 +590,11 @@ globalThis.ShinobiCombat = (() => {
         (effect(game, unit, 'guySeventhGate') && caster?.side !== unit.side)) return;
     if (!ignoreGuard && effect(game, unit, 'invulnerable') && !effect(game, unit, 'exposed')) return;
     apply(game, unit, 'stun', rounds, (effect(game, unit, 'stun') ?? []).concat(type), true);
+    // Shinobi War A (S): being stunned resets Version 2 Lightning Cloak's dodge chance.
+    if (unit.allianceDodgeStacks && effect(game, unit, 'stun')) {
+      unit.allianceDodgeStacks = 0;
+      delete unit.effects.allianceLightningDodge;
+    }
     if (living(game, unit.side).some(ally => effect(game, ally, 'adaptivePainting'))) guard(game, unit);
   }
 
@@ -1238,14 +1243,18 @@ globalThis.ShinobiCombat = (() => {
   // longest effect ends on (Infinity for permanent ones).
   function statuses(game, unit) {
     const found = new Map();
-    function add(origin, until) {
+    // An effect can carry its own tip lines (e.g. which of Tenten's weapons hit this turn), shown above the usual ones.
+    function add(origin, until, lines) {
       const key = `${origin.side}:${origin.slot}:${origin.index}`;
       const entry = found.get(key);
-      if (!entry) found.set(key, { ...origin, until });
-      else entry.until = Math.max(entry.until, until);
+      if (!entry) found.set(key, { ...origin, until, ...(lines?.length ? { lines: [...lines] } : {}) });
+      else {
+        entry.until = Math.max(entry.until, until);
+        if (lines?.length) entry.lines = [...(entry.lines ?? []), ...lines];
+      }
     }
     for (const entry of Object.values(unit.effects)) {
-      if (entry?.origin && entry.until >= game.turn && (entry.from ?? -1) <= game.turn + 1) add(entry.origin, entry.until);
+      if (entry?.origin && entry.until >= game.turn && (entry.from ?? -1) <= game.turn + 1) add(entry.origin, entry.until, entry.lines);
     }
     for (const { origin, source, name } of unit.statusMarks?.values() ?? []) {
       const until = unit.marks.get(source)?.[name] ?? -1;

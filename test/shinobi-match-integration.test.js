@@ -194,7 +194,7 @@ test('Shinobi counters consume their protection only when an eligible skill trig
         team('uchiha-sasuke', 'shinobi-war-might-guy-(s)', 'aburame-shino'),
     ], () => 0.5);
 
-    for (const [attacker, skill, expectedHealth, spent] of [[0, 0, 100, true], [1, 1, 55, false]]) {
+    for (const [attacker, skill, expectedHealth, spent] of [[0, 0, 100, true], [1, 1, 60, false]]) {
         const game = createMatch();
         const [shizune, naruto] = game.teams[0];
         assert.equal(engine.cast(game, shizune, 1, naruto, { prepaid: true }), true);

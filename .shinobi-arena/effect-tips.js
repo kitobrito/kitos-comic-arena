@@ -185,12 +185,17 @@ globalThis.shinobiEffectTips = {
   }
  },
   "/chars/tenten": {
-  "Twin Rising Dragons": {
+  "Weapon Scroll: Endless Arsenal": {
   "enemy": [
-  "Takes 10 damage each turn.",
-  "Each hit adds a stack for 'Twin Rising Dragons Trap'." ],
+  "Random weapons are thrown at their team each turn.",
+  "Each turn they are damaged adds a stack for 'Twin Rising Dragons Trap'." ],
   "self": [
-  "'Twin Rising Dragons' can be used again (20 to one enemy, 10 to the rest)." ]
+  "Throws 4 random weapons at the enemy team each turn.",
+  "'Weapon Scroll: Endless Arsenal' is replaced by 'Weapon Scroll: Single Volley' (1 taijutsu)." ]
+  },
+  "Weapon Scroll: Single Volley": {
+  "enemy": [
+  "Each volley that damages them adds a stack for 'Twin Rising Dragons Trap'." ]
   },
   "Twin Rising Dragons Trap": {
   "enemy": [
@@ -199,7 +204,7 @@ globalThis.shinobiEffectTips = {
   "Twin Rising Dragons Full Release": {
   "self": [
   "Invulnerable to non-mental skills.",
-  "The next 3 skill uses are improved: 'Twin Rising Dragons' deals 5 more damage; 'Twin Rising Dragons Trap' also stuns physical and chakra skills." ]
+  "The next 3 skill uses are improved: 'Weapon Scroll: Endless Arsenal' lasts 3 turns; 'Twin Rising Dragons Trap' also stuns physical and chakra skills." ]
   },
   "Spiked Boulder Shield": {
   "self": [
@@ -4441,7 +4446,8 @@ globalThis.shinobiEffectTips = {
   "Kankuro: Puppet Mastery": {
   "self": [
   "Unpierceable damage reduction (starts at 25).",
-  "Loses 5 each time a new harmful non-affliction damage skill targets him." ]
+  "Loses 5 each time a new harmful non-affliction damage skill targets him.",
+  "Regains 5 at the start of each of his turns (up to 25)." ]
   },
   "Puppet Manipulation: Father and Mother": {
   "self": [
@@ -5225,6 +5231,7 @@ globalThis.shinobiEffectTips = {
   "Passive: Nibi Awakening": {
   "self": [
   "Deals 10 more damage per new harmful skill in a row (up to 30).",
+  "Using 'Yugito: Rinnegan Awareness' keeps the bonus.",
   "After 2 turns without one, her skills cost 1 random chakra for 1 turn." ]
   }
  },
@@ -5350,15 +5357,13 @@ globalThis.shinobiEffectTips = {
   },
   "Fierce Punch": {
   "self": [
-  "Next turn, 'Dropping Kick' deals 20 more damage." ],
-  "enemy": [
-  "Stunned (after 'Dropping Kick')." ]
+  "Next turn, 'Dropping Kick' deals 20 more damage." ]
   },
   "Dropping Kick": {
   "enemy": [
-  "Their skills are stunned." ],
+  "Their non-mental skills are stunned." ],
   "self": [
-  "Next turn, 'Fierce Punch' deals 10 more damage and stuns." ]
+  "Next turn, 'Fierce Punch' deals 10 more damage." ]
   },
   "Skilled Landing": {
   "self": [
@@ -5385,7 +5390,7 @@ globalThis.shinobiEffectTips = {
   "Rinnegan Dominion": {
   "self": [
   "Destructible defense.",
-  "'Wind Style: Air Bullets' deals double damage.",
+  "'Wind Style: Air Bullets' deals 15 more damage.",
   "'Amateur Shinra Tensei' costs 1 random chakra." ]
   },
   "Wind Style: Air Bullets": {
@@ -5486,7 +5491,7 @@ globalThis.shinobiEffectTips = {
   },
   "Great Forest Fire": {
   "enemy": [
-  "Takes 5 damage each turn for the rest of the match (stacks)." ]
+  "Takes 5 damage each turn for the rest of the match (stacks up to 3 times)." ]
   },
   "Wood Entanglement": {
   "enemy": [
@@ -5620,7 +5625,7 @@ globalThis.shinobiEffectTips = {
   "Passive: Twin Dragons Nunchaku": {
   "self": [
   "Each new skill strikes two random enemies for 5 damage.",
-  "Hitting the same enemy twice lowers his cooldowns by 1 and gives 5 destructible defense." ]
+  "Hitting the same enemy twice lowers his cooldowns by 1 (not 'Dragon’s Wings') and gives 5 destructible defense." ]
   }
  },
   "/chars/shinobi-alliance-darui-(s)": {
@@ -5659,7 +5664,8 @@ globalThis.shinobiEffectTips = {
   "Version 2 Lightning Cloak": {
   "self": [
   "His other skills can be used.",
-  "Each harmful skill in a row adds 15% dodge chance (up to 90%).",
+  "Each harmful skill in a row adds 10% dodge chance (up to 40%).",
+  "Being stunned resets the dodge chance.",
   "'Version 2 Lightning Cloak' becomes 'Lightning Straight'." ]
   },
   "Shocking Rush": {
