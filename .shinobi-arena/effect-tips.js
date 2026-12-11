@@ -187,11 +187,11 @@ globalThis.shinobiEffectTips = {
   "/chars/tenten": {
   "Weapon Scroll: Endless Arsenal": {
   "enemy": [
-  "2 different weapons are thrown at each of them each turn (3 when improved by 'Twin Rising Dragons Full Release').",
+  "A random weapon is thrown at each of them each turn (1 more for every 'Twin Rising Dragons Full Release' used).",
   "Each turn they are damaged adds one stack for 'Twin Rising Dragons Trap'." ],
   "self": [
-  "Throws 2 different weapons at each enemy each turn (3 when improved by 'Twin Rising Dragons Full Release').",
-  "'Weapon Scroll: Endless Arsenal' is replaced by 'Weapon Scroll: Single Volley' (1 taijutsu)." ]
+  "Throws a random weapon at each enemy each turn (1 more for every 'Twin Rising Dragons Full Release' used).",
+  "'Weapon Scroll: Endless Arsenal' is replaced by 'Weapon Scroll: Single Volley'." ]
   },
   "Weapon Scroll: Single Volley": {
   "enemy": [
@@ -205,7 +205,7 @@ globalThis.shinobiEffectTips = {
   "self": [
   "Throws 1 random weapon at 3 random enemies each turn.",
   "Invulnerable to non-mental skills.",
-  "Next 3 skill uses improved: 'Weapon Scroll: Endless Arsenal' lasts 3 turns, volleys throw 3 weapons at each enemy, 'Twin Rising Dragons Trap' stuns." ]
+  "'Twin Rising Dragons Trap' also stuns physical and chakra skills." ]
   },
   "Spiked Boulder Shield": {
   "self": [
