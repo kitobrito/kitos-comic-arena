@@ -13,26 +13,26 @@
 
   const lee = roster.find(entry => entry.id === '/chars/drunken-lee');
   if (!lee) return;
-  lee.images.find(ref => ref.kind === 'pageborda').asset = art.push('art/drunken-lee/portrait.jpg') - 1;
+  lee.images.find(ref => ref.kind === 'pageborda').asset = art.push('art/drunken-lee/portrait-2.jpg') - 1;
   lee.skills = [
-    skill('unpredictable-assault.jpg', 'Unpredictable Assault',
+    skill('unpredictable-assault-2.jpg', 'Unpredictable Assault',
       'Using his drunken master abilities, Lee deals 20 damage to one random enemy that cannot be countered. ' +
       'For 1 turn, Lee gains 25% dodge chance. Permanently, Lee will deal 5 additional damage. This effect stacks.',
       'None', 'Physical, Instant, Melee.', 'taijutsu'),
-    skill('drunken-fist.jpg', 'Drunken Fist',
+    skill('drunken-fist-2.jpg', 'Drunken Fist',
       'Lee charges at an enemy and hits them with a knockout blow, dealing 30 damage to that enemy, and for 1 turn, ' +
       'their skills will deal 100% less damage.',
       '1', 'Physical, Instant, Melee.', 'genjutsu', 'random'),
-    skill('leen-back.jpg', 'Lee’n Back',
+    skill('leen-back-2.jpg', 'Lee’n Back',
       'Lee gains 100% dodge chance for 1 turn. If he successfully dodges an enemy’s skill, he casts ' +
       '\'Unpredictable Assault\' on them. Lee can dodge only one skill per turn. This skill is invisible.',
       '2', 'Physical, Instant.', 'random'),
-    skill('sippin.jpg', 'Sippin’ on Gin and Juice',
+    skill('sippin-2.jpg', 'Sippin’ on Gin and Juice',
       'Lee heals 15 health, adds 5% more dodge chance to \'Unpredictable Assault\' and deals 5 more damage with ' +
       'both of his damaging skills (these stack). For 1 turn, using \'Drunken Fist\' will cast \'Lee’n Back\' on ' +
       'him. This casts \'Drunken Frenzy\' on Lee.',
       '4', 'Physical, Instant.', 'random'),
-    skill('drunken-frenzy.jpg', 'Drunken Frenzy',
+    skill('drunken-frenzy-2.jpg', 'Drunken Frenzy',
       'For 3 turns, Lee ignores enemy stun effects, may target a specific enemy with \'Unpredictable Assault\', ' +
       'and all damage dealt to Lee is dealt over 2 turns instead of all at once.',
       'None', 'Physical, Instant.'),
