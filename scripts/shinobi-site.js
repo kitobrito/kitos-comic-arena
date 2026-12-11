@@ -732,6 +732,16 @@
     if (hint) wrap.appendChild(el('span', 'shinobi-edit-hint', hint));
     return wrap;
   }
+  // A titled box for a group of buttons. Not a <label>: a label passes any click on its text or
+  // empty space to the first button inside, which silently added or removed a chakra.
+  function group(labelText, control) {
+    var wrap = el('div', 'shinobi-edit-field');
+    wrap.setAttribute('role', 'group');
+    wrap.setAttribute('aria-label', labelText);
+    wrap.appendChild(el('span', 'shinobi-edit-label', labelText));
+    wrap.appendChild(control);
+    return wrap;
+  }
   function input(value, type) {
     var node = el('input', 'shinobi-edit-input');
     node.type = type || 'text';
@@ -965,7 +975,7 @@
 
           var grid = el('div', 'shinobi-edit-grid');
           grid.append(field('Classes', classes, 'For example: Physical, Melee, Instant.'), field('Cooldown (turns)', cooldown));
-          card.append(top, field('Description', description), grid, field('Chakra cost', costBox), numbersBox);
+          card.append(top, field('Description', description), grid, group('Chakra cost', costBox), numbersBox);
           if (change.description || change.name || change.cooldown !== undefined || change.cost || change.picture || change.numbers || change.classes !== undefined) {
             card.classList.add('is-edited');
             var was = el('details', 'shinobi-edit-original');
