@@ -23,7 +23,7 @@ const name = (game, unit, index) => engine.skillName(unit, index, game);
 // One of the enemy's skills that can be used on `target`.
 const hitOn = (game, enemy, target) => [0, 1, 2].find(index => engine.options(game, enemy, index).includes(target));
 
-test('Puppeteer Chiyo: roster entry before Chiyo (S), skills, pictures and ANBU mission', () => {
+test('Puppeteer Chiyo: roster entry before Ten Puppets Chiyo (S), skills, pictures and ANBU mission', () => {
   const { roster, art } = globalThis.shinobiRoster;
   const index = roster.findIndex(fighter => fighter.id === id);
   assert.equal(roster[index + 1].id, '/chars/chiyo-(s)');
@@ -44,7 +44,7 @@ test('Puppeteer Chiyo: roster entry before Chiyo (S), skills, pictures and ANBU 
   const old = missions.missions.find(entry => entry.unlocks.includes('/chars/chiyo-(s)'));
   assert.deepEqual(mission.unlocks, [id]);
   assert.equal(missions.rankOf(mission), 4, 'ANBU');
-  assert.equal(missions.rankOf(old), 5, 'Chiyo (S) is one rank higher (Jounin)');
+  assert.equal(missions.rankOf(old), 5, 'Ten Puppets Chiyo (S) is one rank higher (Jounin)');
   assert.deepEqual(mission.rules[0], { type: 'wins', goal: 8,
     fighters: ['/chars/haruno-sakura-(s)', '/chars/kankuro', '/chars/gaara-rehabilitated'] });
   assert.equal(missions.owned(id), false);
@@ -134,4 +134,35 @@ test('Parental Protection: 15 destructible defense to the team, cast again by St
   cast(game, chiyo, 3, chiyo);
   assert.deepEqual([chiyo, naruto, sakura].map(defense), [15, 15, 15]);
   assert.equal(engine.effect(game, chiyo, 'hardGuard'), 10);
+});
+
+test('Ten Puppets Chiyo (S): new name, portrait, skill pictures and skill names; same skills', () => {
+  const { roster, art } = globalThis.shinobiRoster;
+  const fighter = roster.find(entry => entry.id === '/chars/chiyo-(s)');
+  assert.equal(fighter.name, 'Ten Puppets Chiyo (S)');
+  assert.equal(art[fighter.images.find(ref => ref.kind === 'pageborda').asset], 'art/ten-puppets-chiyo/portrait.jpg');
+  assert.deepEqual(fighter.skills.map(skill => skill.name), ['White Secret Attack Rampage', 'Sealing Lion Head',
+    'The Chikamatsu Collection of Ten Puppets', 'Chakra Buzz Saw', 'One\'s Own Life Reincarnation']);
+  assert.deepEqual(fighter.skills.slice(0, 4).map(skill => art[skill.images[0].asset]), [
+    'art/ten-puppets-chiyo/white-secret-attack-rampage.jpg', 'art/ten-puppets-chiyo/sealing-lion-head.jpg',
+    'art/ten-puppets-chiyo/ten-puppets.jpg', 'art/ten-puppets-chiyo/chakra-buzz-saw.jpg']);
+  assert.ok(String(art[fighter.skills[4].images[0].asset]).startsWith('data:image'), 'skill 5 keeps its picture');
+  for (const skill of fighter.skills.slice(0, 4)) {
+    assert.ok(fs.existsSync(path.join(directory, art[skill.images[0].asset])));
+  }
+  assert.match(fighter.skills[0].description, /'Sealing Lion Head' will deal 5 aditional damage/);
+  assert.doesNotMatch(JSON.stringify(fighter.skills), /Sanbou|Ally Puppetry|Chakra Shield/);
+  assert.equal(globalThis.ShinobiRoles.role(fighter), 'Support');
+  require(path.join(directory, 'effect-tips.js'));
+  assert.deepEqual(globalThis.shinobiEffectLines('/chars/chiyo-(s)', 'Sealing Lion Head', { harmful: true, enemy: true }),
+    ['Their physical and chakra skills are stunned.', 'Takes 5 more damage from everything.']);
+  // Same battle effects: Sealing Lion Head still deals 20 piercing, stuns and makes the enemy take 5 more damage.
+  const game = engine.create([['/chars/chiyo-(s)', '/chars/uzumaki-naruto', '/chars/haruno-sakura'],
+    ['/chars/uchiha-sasuke', '/chars/inuzuka-kiba', '/chars/haruno-sakura']], () => 0.99);
+  game.chakra = game.teams.map(() => Object.fromEntries(engine.chakraTypes.map(type => [type, 5])));
+  const [[chiyo], [sasuke]] = game.teams;
+  cast(game, chiyo, 1, sasuke);
+  assert.equal(sasuke.hp, 80);
+  assert.ok(engine.effect(game, sasuke, 'stun'));
+  assert.equal(engine.effect(game, sasuke, 'poisonFragile'), 5);
 });

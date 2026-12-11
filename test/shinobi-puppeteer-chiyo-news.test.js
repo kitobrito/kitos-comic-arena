@@ -18,7 +18,9 @@ test('Puppeteer Chiyo news post shows her with all her skills and links her miss
   const { blocks, paragraphs } = saved[0];
   assert.deepEqual(blocks.filter(block => block.type === 'character'), [
     { type: 'character', id: '/chars/mother-and-father-puppeteer-chiyo-(s)', allSkills: true, newDrop: true },
+    { type: 'character', id: '/chars/chiyo-(s)', allSkills: true },
   ]);
+  assert.ok(paragraphs[3].includes('Chiyo (S) is now Ten Puppets Chiyo (S)'));
   assert.ok(globalThis.shinobiRoster.roster.find(entry => entry.id === '/chars/mother-and-father-puppeteer-chiyo-(s)'));
   const image = blocks.find(block => block.type === 'image');
   assert.equal(image.href, '/shinobi-missions?mission=mother-and-father');

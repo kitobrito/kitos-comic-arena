@@ -2,8 +2,8 @@
 
 // Mother and Father Puppeteer Chiyo (S): fights with the puppets of Sasori's mother and father. Each of her four
 // skills turns into String Mastery for her next turn, which gives her 10 unpierceable damage reduction and lengthens
-// the skill she just used by 1 turn (a 1-turn skill is cast again). Listed right before Chiyo (S).
-// Unlocked by "Mother and Father" (ANBU rank, one below Chiyo (S)'s Jounin mission). Battle rules are in combat-kits.js.
+// the skill she just used by 1 turn (a 1-turn skill is cast again). Listed right before Ten Puppets Chiyo (S).
+// Unlocked by "Mother and Father" (ANBU rank, one below Ten Puppets Chiyo (S)'s Jounin mission). Battle rules are in combat-kits.js.
 (() => {
   const { roster, art } = globalThis.shinobiRoster;
   const id = '/chars/mother-and-father-puppeteer-chiyo-(s)';
@@ -49,7 +49,7 @@
         0, 'string-mastery.jpg', 'Physical, Instant, Ranged.'),
     ],
   };
-  // Listed right before Chiyo (S).
+  // Listed right before Ten Puppets Chiyo (S) (the old Chiyo (S)).
   const before = roster.findIndex(fighter => fighter.id === '/chars/chiyo-(s)');
   roster.splice(before >= 0 ? before : roster.length, 0, chiyo);
 
