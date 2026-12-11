@@ -33,6 +33,8 @@ globalThis.ShinobiCombat = (() => {
       set(next) {
         const gained = next - shields;
         const game = unit.game;
+        // The Reaper of Death's Ethereal Being: he can't gain destructible defense.
+        if (gained > 0 && extra[id]?.ethereal) return;
         if (gained > 0 && game?.context?.source) next = shields + edited(game, game.context.source, 'defense', gained);
         shields = next;
       },
@@ -192,6 +194,7 @@ globalThis.ShinobiCombat = (() => {
   function heal(game, unit, value) {
     if (toxic(game) || kamuiTransportBlocks(game, game.context?.source, unit)) return;
     value = edited(game, game.context?.source, 'heal', value);
+    if (extra[unit.fighter.id]?.ethereal && game.context?.source !== unit) return;
     if (!unit.hp || unit.mangekyo || effect(game, unit, 'friendlyGuard') || effect(game, unit, 'healBlock') ||
         effect(game, unit, 'guySixthGate')) return;
     const healing = resolution.applyResolvedHealing(unit, value, unit.hpCap ?? 100);
@@ -214,6 +217,10 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function defeat(game, unit) {
+    if (unit.hp > 0 && extra[unit.fighter.id]?.ethereal) {
+      game.log.push(`${nameOf(unit)} can't be killed instantly.`);
+      return;
+    }
     if (unit.jionguHearts > 0) {
       unit.jionguHearts--;
       unit.hp = 15;
@@ -305,6 +312,10 @@ globalThis.ShinobiCombat = (() => {
 
   function harm(game, source, target, value, type = 'normal') {
     if (!target.hp || kamuiTransportBlocks(game, source, target) || monsterTauntBlocks(game, source, target)) return 0;
+    // The Reaper of Death's Ethereal Being: all damage to him is normal damage that can't be increased, and nothing
+    // reduces it (he can't gain damage reduction or destructible defense).
+    const ethereal = Boolean(extra[target.fighter.id]?.ethereal);
+    if (ethereal) type = 'fixed';
     const unignorable = type === 'unignorableAffliction';
     const afflictionIgnoresGuard = type === 'afflictionIgnoresGuard';
     if (unignorable || afflictionIgnoresGuard) type = 'affliction';
@@ -325,7 +336,7 @@ globalThis.ShinobiCombat = (() => {
       heal(game, target, value);
       return 0;
     }
-    if (type !== 'affliction' && game.context?.absorb?.has(target)) {
+    if (type !== 'affliction' && !ethereal && game.context?.absorb?.has(target)) {
       target.shields += value;
       return 0;
     }
@@ -378,7 +389,7 @@ globalThis.ShinobiCombat = (() => {
     if (type === 'affliction' && living(game, 1 - target.side).some(unit => unit.gamabunta)) value += 5;
     if (classes.includes('mental') && effect(game, target, 'mentalFragile')) value *= 2;
     if (fixed) value = Math.min(value, baseValue);
-    if (value > 0 && effect(game, target, 'goofyWackExposure')) value += 5;
+    if (value > 0 && !ethereal && effect(game, target, 'goofyWackExposure')) value += 5;
     if (type !== 'affliction' && !irreducible) {
       const weakened = [...source.marks.keys()].some(unit => marked(game, source, unit, 'female'));
       if (weakened) value -= 5;
@@ -415,7 +426,7 @@ globalThis.ShinobiCombat = (() => {
         if (outgoing.remainingPoints) source.effects.brickOven.value = outgoing.remainingPoints;
         else delete source.effects.brickOven;
       }
-      if (!exposed && !effect(game, target, 'ignoreHelpful')) {
+      if (!exposed && !ethereal && !effect(game, target, 'ignoreHelpful')) {
         const reduction = (effect(game, target, 'hardGuard') || 0) +
           (starterKit(target)?.damageReduction?.(game, target) ?? 0) +
           (extra[target.fighter.id]?.damageReduction?.(game, target) ?? 0);
@@ -450,14 +461,14 @@ globalThis.ShinobiCombat = (() => {
         }
       }
       if (!fixed && classes.includes('melee') && effect(game, source, 'samuraiMelee')) value += 5;
-      const jacket = !toxic(game) && effect(game, target, 'jacket');
+      const jacket = !toxic(game) && !ethereal && effect(game, target, 'jacket');
       if (jacket?.points) {
         const impact = resolution.absorbDamage(value, jacket.points);
         jacket.points = impact.remainingPoints;
         value = impact.remainingDamage;
         if (!jacket.points) delete target.effects.immunity;
       }
-      const barriers = toxic(game) ? [] : target.barriers ?? [];
+      const barriers = toxic(game) || ethereal ? [] : target.barriers ?? [];
       for (const barrier of barriers) {
         if (barrier.until < game.turn) continue;
         const impact = resolution.absorbDamage(value, barrier.points);
@@ -465,7 +476,7 @@ globalThis.ShinobiCombat = (() => {
         value = impact.remainingDamage;
         if (impact.absorbed && !barrier.points) barrier.onBreak?.(source);
       }
-      if (!toxic(game)) {
+      if (!toxic(game) && !ethereal) {
         const impact = resolution.absorbDamage(value, target.shields);
         target.shields = impact.remainingPoints;
         value = impact.remainingDamage;
@@ -479,6 +490,14 @@ globalThis.ShinobiCombat = (() => {
     }
     if (effect(game, source, 'zeroPower')) value = 0;
     if (irreducible || unignorable) value = baseValue;
+    const grasp = effect(game, target, 'reaperGrasp');
+    if (grasp?.hp && grasp !== target && source.side !== target.side && value > 0) {
+      const share = Math.round(value / 3);
+      value -= share;
+      const { hpLost } = resolution.applyResolvedDamage(grasp, share, 0);
+      game.log.push(`${nameOf(grasp)} took ${hpLost} of the damage for ${nameOf(target)}.`);
+      if (!grasp.hp) defeat(game, grasp);
+    }
     if (type !== 'affliction' && !irreducible && value > 0 && target.ibuse?.health > 0) {
       const shared = Math.min(target.ibuse.health, Math.round(value / 2));
       target.ibuse.health -= shared;

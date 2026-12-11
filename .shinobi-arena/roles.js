@@ -352,6 +352,7 @@
     '/chars/eight-headed-serpent-(s)': 'Specialist',
     '/chars/edo-tensei-rinnegan-madara-(s)': 'Disruptor',
     '/chars/edo-tensei-sharingan-madara-(s)': 'Bruiser',
+    '/chars/the-reaper-of-death': 'Specialist',
   };
 
   const cache = new WeakMap();
