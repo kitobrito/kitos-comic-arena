@@ -1,10 +1,10 @@
 'use strict';
 
 const title = 'Balance update: Tenten’s Weapon Scroll and 10 more characters';
-const key = 'shinobi-balance-pass-dec11-v1';
+const key = 'shinobi-balance-pass-dec11-v2';
 const id = '6a211c110000000000000042';
 const paragraphs = [
-    'Tenten: Weapon Scroll: Endless Arsenal replaces Twin Rising Dragons. For 1 taijutsu and 1 random chakra, Tenten throws 4 random weapons at random enemies each turn for 2 turns (3 during Twin Rising Dragons Full Release): shuriken, kunai, sword, hooked sword, scythe or, rarely, a mace that stuns physical and chakra skills for 1 turn. While it runs, it becomes Weapon Scroll: Single Volley, one more volley for 1 taijutsu. Enemies it hits still build stacks for Twin Rising Dragons Trap, and their icon lists every weapon that hit them that turn.',
+    'Tenten: Weapon Scroll: Endless Arsenal replaces Twin Rising Dragons. For 1 taijutsu and 1 random chakra, Tenten throws 2 different weapons at each enemy every turn for 2 turns: shuriken, kunai, sword, hooked sword, scythe or, rarely, a mace that stuns physical and chakra skills for 1 turn. While it runs, it becomes Weapon Scroll: Single Volley, one more volley for 1 taijutsu. Each enemy hit gains one Twin Rising Dragons Trap stack per turn, and their icon lists every weapon that hit them that turn. Twin Rising Dragons Full Release now also throws a free Single Volley, and for her next 3 skill uses Endless Arsenal lasts 3 turns, both volleys throw 3 weapons at each enemy and the trap stuns. Tenten also has a new portrait and new skill pictures.',
     'Young Kushina: Fierce Punch no longer stuns. Dropping Kick now stuns non-mental skills, costs 1 taijutsu and 1 random chakra and has a 2 turn cooldown.',
     'Young Nagato (S): Wind Style: Air Bullets deals 40 damage during Rinnegan Dominion (was 50).',
     'Shinobi War Might Guy (S): Superhuman Leaf Hurricane deals 40 damage (was 45) and has a 1 turn cooldown. Daytime Tiger’s cooldown is now 3 turns.',
