@@ -37,7 +37,7 @@
       skill('Hug With Swords',
         'Chiyo targets herself or an ally for 1 turn. If a new enemy skill is used on them, it will be countered. ' +
         'If successful, the countered enemy is dealt 40 piercing damage and is executed if their health falls to ' +
-        '15 HP or below. Swaps to String Mastery for 1 turn. This skill is invisible.',
+        '10 HP or below. Swaps to String Mastery for 1 turn. This skill is invisible.',
         3, 'hug-with-swords.jpg', 'Physical, Instant.', 'random', 'random', 'random'),
       skill('Parental Protection',
         'Makes Chiyo and her allies gain 15 points of destructible defense for 1 turn. Swaps to String Mastery ' +
@@ -45,7 +45,8 @@
         3, 'parental-protection.jpg', 'Physical, Instant.', 'random'),
       skill('String Mastery',
         'Chiyo gains 10 unpierceable damage reduction for 1 turn and extends the duration of her last used skill ' +
-        'by 1 turn. A skill that lasts 1 turn is cast again.',
+        'by 1 turn. A skill that lasts 1 turn is cast again. After Hug With Swords, String Mastery instead deals ' +
+        '20 piercing damage to one enemy, who is executed if their health falls to 10 HP or below.',
         0, 'string-mastery.jpg', 'Physical, Instant, Ranged.'),
     ],
   };
