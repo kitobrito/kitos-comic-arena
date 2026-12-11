@@ -6912,6 +6912,71 @@ globalThis.buildShinobiKits = ({
         }
       },
     }),
+    // Mother and Father Puppeteer Chiyo (S): each of her four skills turns into String Mastery (skill 5) for her
+    // next turn. String Mastery gives her 10 unpierceable damage reduction for 1 turn and extends the skill she just
+    // used by 1 turn: Razor Cutting Wire cuts the same enemy once more, and the 1-turn skills are cast again (with
+    // no new swap, so String Mastery can't chain into itself).
+    'mother-and-father-puppeteer-chiyo-(s)': (() => {
+      // Damage Chiyo deals outside her own turn (her traps), credited to the skill that set the trap.
+      const strike = (g, u, index, action) => {
+        const context = g.context;
+        const skill = u.fighter.skills[index];
+        g.context = { source: u, classes: String(skill?.classes ?? '').toLowerCase(), name: skill?.name, index, delayed: true };
+        try { action(); } finally { g.context = context; }
+      };
+      const razorWire = (g, u, t) => {
+        apply(g, t, 'razorWire', 2, true, true);
+        repeat(g, u, 2, () => hit(g, u, t, 20, 'piercing'));
+      };
+      const spikeStrip = (g, u, targets) => {
+        targets.forEach(t => hit(g, u, t, 5));
+        apply(g, u, 'spikeStrip', 1);
+        trap(g, u, u, 1, (game, source, _target, _classes, context) => {
+          if (source.side !== u.side && context?.harmful !== false) strike(game, u, 1, () => hit(game, u, source, 15, 'piercing'));
+          return false;
+        });
+      };
+      const hugWithSwords = (g, u, t) => trap(g, u, t, 1, (game, source, _target, _classes, context) => {
+        if (source.side === t.side || context?.harmful === false) return false;
+        strike(game, u, 2, () => {
+          const dealt = hit(game, u, source, 40, 'piercing');
+          if (dealt && source.hp && source.hp <= 15 && !effect(game, source, 'survival')) defeat(game, source);
+        });
+        return true;
+      }, { counter: true });
+      const parentalProtection = (g, u, targets) => targets.forEach(t => {
+        barrier(g, t, 15, 1);
+        apply(g, t, 'parentalProtection', 1);
+      });
+      const stringMastery = self((g, u) => {
+        apply(g, u, 'hardGuard', 1, 10);
+        const last = u.puppeteerLast;
+        if (!last) return;
+        if (last.index === 0 && last.target?.hp) {
+          apply(g, last.target, 'razorWire', 2, true, true);
+          later(g, u, 1, () => hit(g, u, last.target, 20, 'piercing'));
+        } else if (last.index === 1) {
+          spikeStrip(g, u, allEnemies(g, u));
+          if (u.effects.spikeStrip) u.effects.spikeStrip.lines = ['Enemies that use a new skill on Chiyo take 15 piercing damage.'];
+        } else if (last.index === 2) hugWithSwords(g, u, last.target?.hp ? last.target : u);
+        else if (last.index === 3) {
+          parentalProtection(g, u, living(g, u.side));
+          if (u.effects.parentalProtection) u.effects.parentalProtection.lines = ['15 destructible defense.'];
+        }
+      }, { catalogIndex: 4, overrideCooldown: true });
+      // The slot of the skill she used on her last turn is String Mastery until her next turn ends.
+      const swaps = index => ({
+        replace: (g, u) => u.puppeteerLast?.index === index && g.turn > u.puppeteerLast.turn &&
+          g.turn <= u.puppeteerLast.turn + 2 ? stringMastery : null,
+      });
+      const used = (g, u, index, target) => { u.puppeteerLast = { index, turn: g.turn, target }; };
+      return [
+        enemy((g, u, t) => { razorWire(g, u, t); used(g, u, 0, t); }, swaps(0)),
+        enemies((g, u, targets) => { spikeStrip(g, u, targets); used(g, u, 1); }, swaps(1)),
+        move('ally', (g, u, t) => { hugWithSwords(g, u, t); used(g, u, 2, t); }, swaps(2)),
+        move('all allies', (g, u, targets) => { parentalProtection(g, u, targets); used(g, u, 3); }, swaps(3)),
+      ];
+    })(),
   };
   return Object.fromEntries(Object.entries(kits).map(([slug, moves]) => ['/chars/' + slug, moves]));
 };

@@ -2140,26 +2140,50 @@ globalThis.shinobiEffectTips = {
   "'Stolen Kotoamatsukami' is replaced by the countered skill (no cost)." ]
   }
  },
+  "/chars/mother-and-father-puppeteer-chiyo-(s)": {
+  "Razor Cutting Wire": {
+  "enemy": [
+  "Takes 20 piercing damage each turn." ]
+  },
+  "Wooden Spike Strip": {
+  "self": [
+  "Enemies that use a new skill on Chiyo take 15 piercing damage." ]
+  },
+  "Parental Protection": {
+  "ally": [
+  "15 destructible defense." ],
+  "self": [
+  "15 destructible defense." ]
+  },
+  "String Mastery": {
+  "self": [
+  "10 unpierceable damage reduction." ],
+  "enemy": [
+  "Takes 20 piercing damage next turn from 'Razor Cutting Wire'." ],
+  "ally": [
+  "15 destructible defense." ]
+  }
+ },
   "/chars/chiyo-(s)": {
   "White Secret Attack Rampage": {
   "enemy": [
   "Takes 20 damage next turn." ],
   "self": [
-  "Next 'Sanbou Kyuukai' deals 5 more damage (stacks)." ]
+  "Next 'Sealing Lion Head' deals 5 more damage (stacks)." ]
   },
-  "Sanbou Kyuukai": {
+  "Sealing Lion Head": {
   "enemy": [
   "Their physical and chakra skills are stunned.",
   "Takes 5 more damage from everything." ]
   },
-  "Ally Puppetry": {
+  "The Chikamatsu Collection of Ten Puppets": {
   "ally": [
   "Nullifies the first physical or chakra skill used on them each turn.",
   "Non-affliction skills deal 25% more damage." ],
   "self": [
-  "'Ally Puppetry' is replaced by 'One's Own Life Reincarnation'." ]
+  "'The Chikamatsu Collection of Ten Puppets' is replaced by 'One's Own Life Reincarnation'." ]
   },
-  "Chakra Shield": {
+  "Chakra Buzz Saw": {
   "self": [
   "Invulnerable." ]
   },

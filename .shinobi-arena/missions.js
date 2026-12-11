@@ -70,7 +70,7 @@ globalThis.ShinobiMissions = (() => {
       'Uchiha Shisui (S)', 'Uzumaki Kushina', 'Mifune (S)', 'Shark Form Kisame (S)'],
     Jounin: ['Hatake Kakashi', 'Hatake Kakashi (S)', 'Shinobi War Kakashi (S)', 'Maito Gai', 'Maito Gai (S)',
       'Sarutobi Asuma', 'Sarutobi Asuma (S)', 'Yuhi Kurenai', 'Yamato (S)', 'Nara Shikaku (S)', 'Hyuuga Hiashi (S)',
-      'Yamanaka Inoichi (S)', 'Akimichi Chouza (S)', 'Morino Ibiki (S)', 'Chiyo (S)', 'Edo Tensei Chiyo (S)',
+      'Yamanaka Inoichi (S)', 'Akimichi Chouza (S)', 'Morino Ibiki (S)', 'Ten Puppets Chiyo (S)', 'Edo Tensei Chiyo (S)',
       'Uchiha Sasuke (S)', 'Gaara Rehabilitated', 'Temari (S)', 'Kankuro (S)', 'Itachi Body Double (S)',
       'Kisame Body Double (S)', 'Edo Tensei Zabuza (S)', 'Edo Tensei Kimimaro (S)', 'Edo Tensei Mangetsu (S)',
       'Edo Tensei Jinpachi (S)', 'Edo Tensei Ameyuri (S)', 'Edo Tensei Kuriarare (S)', 'Edo Tensei Fuguki (S)',
@@ -116,7 +116,8 @@ globalThis.ShinobiMissions = (() => {
     'bird-mask-anbu-captain', 'boar-masked-anbu-captain', 'zo', 'monster-form-kakuzu-(s)',
     // Fukasaku (S) and Shima (S) unlock together, from their mission or one purchase.
     'fukasaku-(s)', 'shima-(s)', 'white-snake-orochimaru-(s)', 'eight-headed-serpent-(s)', 'edo-tensei-rinnegan-madara-(s)',
-    'edo-tensei-sharingan-madara-(s)', 'the-reaper-of-death', 'edo-tensei-pakura-(s)'].map(slug => '/chars/' + slug).concat([...missionOnlyCharacters]));
+    'edo-tensei-sharingan-madara-(s)', 'the-reaper-of-death', 'edo-tensei-pakura-(s)',
+    'mother-and-father-puppeteer-chiyo-(s)'].map(slug => '/chars/' + slug).concat([...missionOnlyCharacters]));
   // The lowest mission rank that unlocks each character (characters with no mission are always owned).
   const unlockRank = new Map();
   for (const mission of globalThis.shinobiMissions) {
