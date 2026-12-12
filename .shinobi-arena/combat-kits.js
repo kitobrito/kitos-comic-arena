@@ -1567,12 +1567,12 @@ globalThis.buildShinobiKits = ({
     spendJetCharge(g, u);
     const jets = () => {
       const stunnedBonus = t => effect(g, t, 'stun') ? 5 : 0;
-      if (primary.hp) hit(g, u, primary, 15 + stunnedBonus(primary), 'piercing');
+      if (primary.hp) hit(g, u, primary, 15 + stunnedBonus(primary), 'affliction');
       const others = allEnemies(g, u).filter(t => t !== primary);
       const open = others.filter(t => !effect(g, t, 'invulnerable'));
       const pool = open.length ? open : others;
       const secondary = pool[Math.floor(g.random() * pool.length)];
-      if (secondary) hit(g, u, secondary, 15 + stunnedBonus(secondary), 'piercing');
+      if (secondary) hit(g, u, secondary, 10 + stunnedBonus(secondary), 'piercing');
     };
     jets();
     tick(g, u, 2, jets);
