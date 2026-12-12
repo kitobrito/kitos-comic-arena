@@ -5781,6 +5781,20 @@ globalThis.shinobiEffectTips = {
   "Banished: treated as dead." ]
   }
  },
+  "/chars/matatabi": {
+  "Matatabi Fire": {
+  "enemy": [
+  "Deals 10 less damage." ]
+  },
+  "Matatabi Tailed Beast Bomb": {
+  "enemy": [
+  "Matatabi Fire and Matatabi Claw grow by 15 damage instead of 5 when used on this character." ]
+  },
+  "Matatabi Two Tails": {
+  "self": [
+  "15 points of unpierceable damage reduction. Matatabi can use her other skills." ]
+  }
+ },
   "/chars/the-reaper-of-death": {
   "Soul Snatch": {
   "enemy": [

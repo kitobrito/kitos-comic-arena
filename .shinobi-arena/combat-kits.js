@@ -7170,6 +7170,60 @@ globalThis.buildShinobiKits = ({
         },
       });
     })(),
+    // Matatabi: Matatabi Two Tails (permanent 15 unpierceable damage reduction) unlocks her other three skills; used
+    // again it gives 1 ninjutsu or bloodline chakra. Matatabi Fire and Matatabi Claw each grow by 5 damage per use
+    // (Claw at most once per turn), or by 15 when used on an enemy marked by Matatabi Tailed Beast Bomb (4 turns).
+    'matatabi': (() => {
+      const freed = (_g, u) => Boolean(u.matatabiTails);
+      const growth = (g, u, t) => marked(g, t, u, 'matatabiBomb') ? 15 : 5;
+      return Object.assign([
+        // Matatabi Fire
+        enemy((g, u, t) => {
+          const canApply = available(g, u, t);
+          const grow = growth(g, u, t);
+          hit(g, u, t, 25 + (u.matatabiFire ?? 0), 'affliction');
+          if (canApply) apply(g, t, 'weakness', 1, (effect(g, t, 'weakness') || 0) + 10, true);
+          u.matatabiFire = (u.matatabiFire ?? 0) + grow;
+        }, { allow: freed }),
+        // Matatabi Claw
+        enemy((g, u, t) => {
+          const grow = growth(g, u, t);
+          const bonus = u.matatabiClaw ?? 0;
+          hit(g, u, t, 15 + bonus, 'piercing');
+          for (const other of allEnemies(g, u).filter(enemy => enemy !== t)) hit(g, u, other, 5 + bonus, 'piercing');
+          if (u.matatabiClawTurn !== g.turn) {
+            u.matatabiClaw = bonus + grow;
+            u.matatabiClawTurn = g.turn;
+          }
+        }, { allow: freed }),
+        // Matatabi Tailed Beast Bomb: the mark doesn't stack; using it again restarts the 4 turns.
+        enemy((g, u, t) => {
+          const canApply = available(g, u, t);
+          hit(g, u, t, 40);
+          if (canApply) mark(g, t, u, 'matatabiBomb', 4);
+        }, { allow: freed }),
+        // Matatabi Two Tails
+        self((g, u) => {
+          if (u.matatabiTails) {
+            const type = g.random() < .5 ? 'ninjutsu' : 'bloodline';
+            g.chakra[u.side][type]++;
+            g.log.push(`${u.fighter.name} gained 1 ${type} chakra.`);
+            return;
+          }
+          u.matatabiTails = true;
+          const entry = { until: Infinity, value: true,
+            origin: { side: u.side, slot: u.slot, index: 3, name: 'Matatabi Two Tails', harmful: false } };
+          Object.defineProperty(entry, 'lines', { enumerable: true, get: () => [
+            '15 points of unpierceable damage reduction.',
+            ...(u.matatabiFire ? [`Matatabi Fire deals ${u.matatabiFire} more damage.`] : []),
+            ...(u.matatabiClaw ? [`Matatabi Claw deals ${u.matatabiClaw} more damage.`] : []),
+          ] });
+          u.effects.matatabiTails = entry;
+        }),
+      ], {
+        damageReduction: (_g, u) => u.matatabiTails ? 15 : 0,
+      });
+    })(),
     'the-reaper-of-death': Object.assign([
       // Soul Snatch
       soulSnatch,
