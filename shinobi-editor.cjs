@@ -28,8 +28,10 @@ function cleanEdit(fighter, base, body, kinds) {
     const bio = text(body.bio, 2000);
     if (bio !== undefined && bio !== base.bio) edit.bio = bio;
     if (typeof body.face === 'string' && ART_PATH.test(body.face)) edit.face = body.face;
+    // Any role the admin types (the usual role names are only suggestions); empty goes back to the code's role.
     const roles = globalThis.ShinobiRoles;
-    if (roles?.names.includes(body.role) && body.role !== roles.codeRole(fighter.id)) edit.role = body.role;
+    const role = text(body.role, 40)?.replace(/\s+/g, ' ');
+    if (roles && role && role !== roles.codeRole(fighter.id)) edit.role = role;
     for (const [key, change] of Object.entries(body.skills ?? {})) {
         const index = Number(key);
         const original = base.skills[index];
