@@ -795,7 +795,9 @@
       if (pending) nodes.push(element('p', 'CHOOSE A HIGHLIGHTED CHARACTER. CLICK THE SKILL AGAIN OR PRESS ESC TO CANCEL.', 'ingame-target-hint'));
     } else {
       const { hp, hpCap, displayMaxHp } = BattleBoard.healthMetrics(unit);
-      const defense = unit.shields + (unit.barriers?.find(barrier => barrier.perfectSusanoo)?.points ?? 0);
+      const defense = unit.shields + (unit.barriers?.find(barrier => barrier.perfectSusanoo)?.points ?? 0) +
+        (unit.barriers ?? []).filter(barrier => barrier.shown && barrier.until >= game.turn)
+          .reduce((sum, barrier) => sum + barrier.points, 0);
       const notes = [`ROLE: ${ShinobiRoles.role(unit.fighter)}`, `${BattleBoard.formatHealth(hp, hpCap, displayMaxHp)} HP`];
       if (defense) notes.push(`${defense} DESTRUCTIBLE DEFENSE`);
       if (unit.stoneGolem !== undefined) notes.push(`GOLEM: ${unit.stoneGolem} DEFENSE`);
@@ -906,7 +908,9 @@
     const { hp, hpCap, displayMaxHp } = BattleBoard.healthMetrics(unit);
     health.append(element('span', BattleBoard.formatHealth(hp, hpCap, displayMaxHp), 'health-text'));
     card.append(hat, face, health);
-    const defense = unit.shields + (unit.barriers?.find(barrier => barrier.perfectSusanoo)?.points ?? 0);
+    const defense = unit.shields + (unit.barriers?.find(barrier => barrier.perfectSusanoo)?.points ?? 0) +
+        (unit.barriers ?? []).filter(barrier => barrier.shown && barrier.until >= game.turn)
+          .reduce((sum, barrier) => sum + barrier.points, 0);
     if (defense) {
       const shield = element('span', String(defense), 'defense-badge');
       shield.title = `${defense} destructible defense`;

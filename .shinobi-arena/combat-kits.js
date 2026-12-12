@@ -1484,17 +1484,99 @@ globalThis.buildShinobiKits = ({
       spendIronSand(g, u, 10);
     });
   }, { catalogIndex: 5, cooldownSlot: 5 });
-  const elementalPuppet = (name, opposite, damage, lock) => enemy((g, u, t) => {
-    if (marked(g, t, u, opposite)) {
-      hit(g, u, t, damage, 'affliction');
-      apply(g, t, lock, 1, true, true);
-      return;
-    }
-    hit(g, u, t, 10, 'affliction');
-    if (!t.hp || marked(g, t, u, name)) return;
-    mark(g, t, u, name, Infinity);
-    recurring(g, u, () => t.hp && marked(g, t, u, name), () => hit(g, u, t, 5, 'affliction'));
-  });
+  // True Form Sasori (S). Flamethrower Jets and High-Pressure Water Jets share skill slot 1 and run on charges: each
+  // use spends one, and when the last is spent the slot switches to the other skill with 2 fresh charges.
+  const credited = (g, origin, run) => {
+    const before = g.statusContext;
+    g.statusContext = origin;
+    try { return run(); } finally { if (before) g.statusContext = before; else delete g.statusContext; }
+  };
+  const jetCharges = u => u.sasoriJetCharges ??= 2;
+  const showJetCharges = (g, u) => {
+    if (u.effects.sasoriJets) return;
+    const entry = { until: Infinity, value: true };
+    Object.defineProperty(entry, 'origin', { enumerable: true, get: () => u.sasoriWaterJets
+      ? { side: u.side, slot: u.slot, index: 4, name: 'High-Pressure Water Jets', harmful: false }
+      : { side: u.side, slot: u.slot, index: 0, name: 'Flamethrower Jets', harmful: false } });
+    Object.defineProperty(entry, 'lines', { enumerable: true, get: () => {
+      const charges = jetCharges(u);
+      return [`${charges} charge${charges === 1 ? '' : 's'} left before switching to ` +
+        `'${u.sasoriWaterJets ? 'Flamethrower Jets' : 'High-Pressure Water Jets'}'.`];
+    } });
+    u.effects.sasoriJets = entry;
+  };
+  const spendJetCharge = (g, u) => {
+    u.sasoriJetCharges = jetCharges(u) - 1;
+    if (u.sasoriJetCharges > 0) return;
+    u.sasoriWaterJets = !u.sasoriWaterJets;
+    u.sasoriJetCharges = 2;
+  };
+  const wireOrigin = u => ({ source: u, index: 1, name: 'Poison-Drenched Wire' });
+  // Poison-Drenched Wire on `t`: hits left (after the one when it is used). Ends with a 1-turn stun when it runs out.
+  const sasoriWireOn = (g, t, u) => {
+    const state = effect(g, t, 'sasoriWire');
+    return state?.owner === u && state.left > 0 ? state : null;
+  };
+  const wireHit = (g, state, t) => {
+    state.ownHit = true;
+    try { hit(g, state.owner, t, 5, 'affliction'); } finally { state.ownHit = false; }
+  };
+  const shortenWire = (g, state, t) => {
+    state.left = Math.max(0, state.left - 1);
+    if (t.effects.sasoriWire?.value === state) t.effects.sasoriWire.until = state.left ? g.turn + state.left * 2 : g.turn;
+    if (state.left || !t.hp) return;
+    state.over = true;
+    delete t.effects.sasoriWire;
+    if (t.hp) credited(g, wireOrigin(state.owner), () => stun(g, t, 'all', 1));
+  };
+  const poisonWire = (g, u, t) => {
+    const old = effect(g, t, 'sasoriWire');
+    if (old) old.over = true;
+    const state = { owner: u, left: 3 };
+    apply(g, t, 'sasoriWire', 4, state, true);
+    if (t.effects.sasoriWire?.value !== state) return wireHit(g, state, t);
+    (t.afflictionWatchers ??= []).push((game, _source) => {
+      if (state.over || state.ownHit || !t.hp || effect(game, t, 'sasoriWire') !== state) return;
+      shortenWire(game, state, t);
+      if (t.hp) wireHit(game, state, t);
+    });
+    wireHit(g, state, t);
+    recurring(g, u, () => !state.over && t.hp && effect(g, t, 'sasoriWire') === state, () => {
+      wireHit(g, state, t);
+      if (!state.over && t.hp) shortenWire(g, state, t);
+    });
+  };
+  const danceActive = (g, u) => {
+    const dance = u.sasoriDance;
+    return Boolean(dance && dance.points > 0 && dance.until >= g.turn);
+  };
+  // Red Secret Technique: Dance of 100 Puppets: a random enemy, twice as likely if Sasori's wire is on them.
+  const puppetDanceTarget = (g, u) => {
+    const pool = allEnemies(g, u).flatMap(t => sasoriWireOn(g, t, u) ? [t, t] : [t]);
+    return pool[Math.floor(g.random() * pool.length)];
+  };
+  const puppetDanceStrike = (g, u, dance) => {
+    const t = puppetDanceTarget(g, u);
+    if (t) credited(g, { source: u, index: 3, name: 'Red Secret Technique: Dance of 100 Puppets' }, () => {
+      hit(g, u, t, 15, 'ignoresGuard');
+      hit(g, u, t, 10, 'afflictionIgnoresGuard');
+    });
+    dance.points = Math.max(0, dance.points - 25);
+  };
+  const highPressureWaterJets = enemy((g, u, primary) => {
+    spendJetCharge(g, u);
+    const jets = () => {
+      const stunnedBonus = t => effect(g, t, 'stun') ? 5 : 0;
+      if (primary.hp) hit(g, u, primary, 15 + stunnedBonus(primary), 'piercing');
+      const others = allEnemies(g, u).filter(t => t !== primary);
+      const open = others.filter(t => !effect(g, t, 'invulnerable'));
+      const pool = open.length ? open : others;
+      const secondary = pool[Math.floor(g.random() * pool.length)];
+      if (secondary) hit(g, u, secondary, 15 + stunnedBonus(secondary), 'piercing');
+    };
+    jets();
+    tick(g, u, 2, jets);
+  }, { catalogIndex: 4 });
   const zukokku = enemies((g, u, targets) => targets.forEach(t => hit(g, u, t, 15, 'affliction')),
     { catalogIndex: 4, overrideCooldown: true });
   const infernoGust = enemy((g, u, target) => allEnemies(g, u).forEach(t => hit(g, u, t, t === target ? 40 : 15)),
@@ -4785,19 +4867,43 @@ globalThis.buildShinobiKits = ({
       damageReduction: (g, u) => Math.min(30, ironSandStacks(g, u)),
       afterCast(g, u) { clearSpentBarrier(g, u); },
     }),
-    'true-form-sasori': [
-      elementalPuppet('flamethrower', 'waterShooter', 20, 'harmStun'),
-      elementalPuppet('waterShooter', 'flamethrower', 30, 'supportStun'),
+    'true-form-sasori': Object.assign([
+      enemy((g, u, t) => {
+        spendJetCharge(g, u);
+        // Marked first, so a stun that this hit's affliction damage sets off (Poison-Drenched Wire) is longer too.
+        if (available(g, u, t)) apply(g, t, 'nextStunLonger', 1, true, true);
+        hit(g, u, t, 20, 'affliction');
+      }, { replace: (_g, u) => u.sasoriWaterJets ? highPressureWaterJets : null }),
+      enemy(poisonWire),
       self((g, u) => {
-        const army = { points: 50, until: Infinity };
-        (u.barriers ??= []).push(army);
-        u.puppetArmy = army;
-        const attack = () => allEnemies(g, u).forEach(t => hit(g, u, t, 15, 'piercing'));
-        attack();
-        recurring(g, u, () => u.puppetArmy === army && army.points > 0, attack);
-      }, { harmful: true, allow: (_g, u) => !u.puppetArmy?.points }),
-      block,
-    ],
+        u.sasoriJetCharges = jetCharges(u) + 2;
+        const lost = (u.sasoriDamageLog ?? []).filter(entry => entry.turn > g.turn - 4)
+          .reduce((sum, entry) => sum + entry.damage, 0);
+        if (lost) heal(g, u, lost);
+      }, { usableWhileStunned: true, allow: (g, u) => !danceActive(g, u) }),
+      self((g, u) => {
+        const dance = { points: 100, until: g.turn + 7, shown: true };
+        (u.barriers ??= []).push(dance);
+        u.sasoriDance = dance;
+        apply(g, u, 'sasoriDance', 4, true);
+        if (u.effects.sasoriDance) {
+          // The icon goes when the defense is gone.
+          Object.defineProperty(u.effects.sasoriDance, 'until', { enumerable: true, configurable: true,
+            get: () => danceActive(g, u) && u.sasoriDance === dance ? dance.until : -1 });
+          Object.defineProperty(u.effects.sasoriDance, 'lines', { enumerable: true,
+            get: () => [`${dance.points} destructible defense left.`] });
+        }
+        puppetDanceStrike(g, u, dance);
+        recurring(g, u, () => u.sasoriDance === dance && danceActive(g, u), () => puppetDanceStrike(g, u, dance));
+      }, { harmful: true }),
+    ], {
+      startTurn(g, u) { showJetCharges(g, u); },
+      // Core Shift heals the health Sasori lost over the previous 2 turns.
+      onDamageTaken(g, u, damage) {
+        u.sasoriDamageLog = (u.sasoriDamageLog ?? []).filter(entry => entry.turn > g.turn - 4);
+        u.sasoriDamageLog.push({ turn: g.turn, damage });
+      },
+    }),
     'hidan-(s)': [
       enemy((g, u, t) => {
         hit(g, u, t, 20);

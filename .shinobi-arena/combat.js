@@ -529,7 +529,6 @@ globalThis.ShinobiCombat = (() => {
     const { hpLost: damage } = resolution.applyResolvedDamage(target, Math.max(0, Math.round(value)), minimum);
     if (damage && source.side !== target.side) {
       (source.lastHit ??= new Map()).set(target, game.turn);
-      if (target.puppetArmy) target.puppetArmy = null;
     }
     if (damage && source.side !== target.side && game.context?.source === source) {
       delete target.effects.ambushTactics;
@@ -593,6 +592,11 @@ globalThis.ShinobiCombat = (() => {
       game.log.push(`${nameOf(target)} awakened.`);
     }
     if (target.hp > 0 && target.hp <= 50) extra[target.fighter.id]?.onLowHealth?.(game, target);
+    if (damage && target.hp > 0) extra[target.fighter.id]?.onDamageTaken?.(game, target, damage);
+    // Effects that react whenever this character takes affliction damage (True Form Sasori (S)'s Poison-Drenched Wire).
+    if (damage && target.hp > 0 && type === 'affliction') {
+      for (const watch of [...(target.afflictionWatchers ?? [])]) watch(game, source);
+    }
     return damage;
   }
 
@@ -630,6 +634,11 @@ globalThis.ShinobiCombat = (() => {
     if (effect(game, unit, 'stunImmune') || effect(game, unit, 'chirikuRage') ||
         (effect(game, unit, 'guySeventhGate') && caster?.side !== unit.side)) return;
     if (!ignoreGuard && effect(game, unit, 'invulnerable') && !effect(game, unit, 'exposed')) return;
+    // True Form Sasori (S)'s Flamethrower Jets: the first stun used on this character lasts 1 more turn.
+    if (effect(game, unit, 'nextStunLonger')) {
+      rounds++;
+      delete unit.effects.nextStunLonger;
+    }
     apply(game, unit, 'stun', rounds, (effect(game, unit, 'stun') ?? []).concat(type), true);
     // Shinobi War A (S): being stunned resets Version 2 Lightning Cloak's dodge chance.
     if (unit.allianceDodgeStacks && effect(game, unit, 'stun')) {

@@ -33,12 +33,12 @@ test('Kazekage Puppeteer Sasori news post shows his new skills and says he has t
   assert.ok(!/ [-–—] /.test(text), 'no dashes');
 });
 
-test('server publishes the Sasori post at startup, no other post uses its id, and he leads New Reworks', () => {
+test('server publishes the Sasori post at startup, no other post uses its id, and he is in New Reworks', () => {
   const root = path.join(__dirname, '..');
   assert.ok(fs.readFileSync(path.join(root, 'server.js'), 'utf8').includes("require('./shinobi-kazekage-sasori-news.cjs')"));
   const others = fs.readdirSync(root).filter(file => file.endsWith('.cjs') && file !== 'shinobi-kazekage-sasori-news.cjs')
     .filter(file => fs.readFileSync(path.join(root, file), 'utf8').includes('6a211c110000000000000050'));
   assert.deepEqual(others, []);
   const site = fs.readFileSync(path.join(root, 'scripts', 'shinobi-site.js'), 'utf8');
-  assert.ok(site.includes("var reworked = pick(['/chars/sasori-of-the-red-sand-(s)'"));
+  assert.ok(site.includes("var reworked = pick(['/chars/true-form-sasori', '/chars/sasori-of-the-red-sand-(s)'"));
 });
