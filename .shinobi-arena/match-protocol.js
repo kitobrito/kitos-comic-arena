@@ -12,10 +12,20 @@ globalThis.ShinobiMatchProtocol = (() => {
     };
   }
 
-  function targetFor(game, target) {
+  const targetRef = target => ({ side: target?.side, slot: target?.slot });
+
+  function encodeTarget(target) {
     if (typeof target === 'string') return target;
-    if (!Number.isInteger(target?.side) || !Number.isInteger(target?.slot)) return undefined;
-    return game.teams[target.side]?.[target.slot];
+    if (Array.isArray(target)) return target.length === 2 ? target.map(targetRef) : null;
+    return targetRef(target);
+  }
+
+  function targetFor(game, target) {
+    const fighter = ref => Number.isInteger(ref?.side) && Number.isInteger(ref?.slot)
+      ? game.teams[ref.side]?.[ref.slot] : undefined;
+    if (typeof target === 'string') return target;
+    if (Array.isArray(target)) return target.length === 2 ? target.map(fighter) : undefined;
+    return fighter(target);
   }
 
   function reserveTurn(game, actions, exchanges = []) {
@@ -37,8 +47,9 @@ globalThis.ShinobiMatchProtocol = (() => {
       if (!Number.isInteger(action?.slot) || !Number.isInteger(action?.skill) ||
           action.skill < 0 || action.skill > 3 || reservations.has(action.slot)) return null;
       const unit = game.teams[side][action.slot];
+      const target = targetFor(game, action.target);
       if (!unit || !engine.options(game, unit, action.skill, { ignoreCost: true })
-        .includes(targetFor(game, action.target))) return null;
+        .some(choice => engine.matchesTarget(choice, target))) return null;
       const reservedSpecific = {};
       let requiredRandom = 0;
       for (const type of engine.skillCosts(game, unit, action.skill)) {
@@ -123,5 +134,5 @@ globalThis.ShinobiMatchProtocol = (() => {
     return game;
   }
 
-  return { apply, rebuild, random, plan, targetFor };
+  return { apply, rebuild, random, plan, encodeTarget, targetFor };
 })();

@@ -7224,6 +7224,61 @@ globalThis.buildShinobiKits = ({
         damageReduction: (_g, u) => u.matatabiTails ? 15 : 0,
       });
     })(),
+    'isobu': Object.assign([
+      enemy((g, u, target) => {
+        const rounds = last(g, u, 1) ? 3 : 2;
+        apply(g, u, 'isobuRazorShell', rounds, 20);
+        repeat(g, u, rounds, () => hit(g, u, target, 20));
+      }),
+      move('two enemies', (g, u, targets) => {
+        for (const [index, target] of targets.entries()) {
+          if (!target?.hp) continue;
+          const canStun = available(g, u, target) && !effect(g, target, 'stunImmune') &&
+            !effect(g, target, 'chirikuRage') && !effect(g, target, 'guySeventhGate');
+          hit(g, u, target, 20, 'affliction');
+          if (canStun) {
+            const key = index === 0 ? 'harmStun' : 'supportStun';
+            const previous = target.effects[key];
+            apply(g, target, key, 1, true, true);
+            if (target.effects[key] !== previous) {
+              target.effects[key].lines = [index === 0 ? 'Harmful skills are stunned.' : 'Helpful skills are stunned.'];
+            }
+          }
+        }
+      }, { cost: (g, u, costs) => last(g, u, 0) ? minusRandom(costs) : costs }),
+      enemy((g, u, target) => {
+        if (g.context?.noEffects) return;
+        const layer = { points: 20, until: g.turn + 3, shown: true };
+        (u.barriers ??= []).push(layer);
+        if (available(g, u, target)) mark(g, target, u, 'isobuTailedBeastBomb', 2);
+        later(g, u, 1, () => {
+          if (u.barriers.includes(layer)) layer.points += 20;
+        }).ignoresStun = true;
+        later(g, u, 2, () => {
+          if (target.marks.get(u)?.isobuTailedBeastBomb === layer.until && layer.points && u.barriers.includes(layer)) {
+            hit(g, u, target, layer.points);
+          }
+        }).ignoresStun = true;
+      }),
+      self((g, u) => {
+        if (g.context?.noEffects) return;
+        const layer = { points: 25, until: g.turn + 1, shown: true };
+        (u.barriers ??= []).push(layer);
+        apply(g, u, 'isobuThreeTailedDefense', 1);
+        for (const enemy of living(g, 1 - u.side)) {
+          if (available(g, u, enemy)) apply(g, enemy, 'monsterTaunt', 1, u, true);
+        }
+        later(g, u, 1, () => {
+          if (layer.points && u.barriers.includes(layer)) heal(g, u, layer.points);
+        }).ignoresStun = true;
+      }),
+    ], {
+      afterReceivingHarmfulSkill(g, u, attacker) {
+        if (u.hp && effect(g, u, 'isobuRazorShell')) {
+          strikeAs(g, u, 'Spinning Razor Shell', 0, 'physical, melee, action', () => hit(g, u, attacker, 20));
+        }
+      },
+    }),
     'the-reaper-of-death': Object.assign([
       // Soul Snatch
       soulSnatch,

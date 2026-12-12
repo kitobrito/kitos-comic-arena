@@ -541,7 +541,7 @@
 
   function withMove(unit, index, target) {
     const move = { slot: unit.slot, skill: index,
-      target: typeof target === 'string' ? target : { side: target.side, slot: target.slot } };
+      target: protocol.encodeTarget(target) };
     const draft = [...queued];
     const slot = draft.findIndex(entry => entry.slot === unit.slot);
     if (slot < 0) draft.push(move);
@@ -558,6 +558,8 @@
   // whole team) the team they are on. Area skills highlight every character they reach.
   function targetForUnit(unit, legal) {
     if (legal.includes(unit)) return unit;
+    if (legal.some(target => Array.isArray(target) &&
+        (pending?.firstTarget ? target[0] === pending.firstTarget && target[1] === unit : target[0] === unit))) return unit;
     if (!unit.hp || !pending) return undefined;
     const ally = unit.side === pending.unit.side;
     if (ally && legal.includes('all allies')) return 'all allies';
@@ -686,6 +688,15 @@
 
   function choose(target) {
     if (!pending) return;
+    const pairs = legalTargets(pending.unit, pending.index).filter(Array.isArray);
+    if (pairs.length && !pending.firstTarget) {
+      if (!pairs.some(([first]) => first === target)) return;
+      pending.firstTarget = target;
+      playArenaSound('click');
+      render();
+      return;
+    }
+    if (pending.firstTarget) target = [pending.firstTarget, target];
     const draft = withMove(pending.unit, pending.index, target);
     if (protocol.plan(game, draft, exchanges)) {
       queued = draft;
@@ -792,7 +803,13 @@
         element('p', skill.description, 'ingameskilldescription'),
         element('p', `CLASSES: ${skill.classes || 'UNLISTED'}`, 'ingameclasses'),
         element('p', `COOLDOWN: ${skill.cooldown || 0}${cooldown ? ` (${cooldown} LEFT)` : ''}`, 'ingamecooldown'));
-      if (pending) nodes.push(element('p', 'CHOOSE A HIGHLIGHTED CHARACTER. CLICK THE SKILL AGAIN OR PRESS ESC TO CANCEL.', 'ingame-target-hint'));
+      if (pending) {
+        const pair = legalTargets(pending.unit, pending.index).some(Array.isArray);
+        const instruction = pair
+          ? pending.firstTarget ? 'CHOOSE THE SECOND ENEMY TO STUN HELPFUL SKILLS.' : 'CHOOSE THE FIRST ENEMY TO STUN HARMFUL SKILLS.'
+          : 'CHOOSE A HIGHLIGHTED CHARACTER. CLICK THE SKILL AGAIN OR PRESS ESC TO CANCEL.';
+        nodes.push(element('p', instruction, 'ingame-target-hint'));
+      }
     } else {
       const { hp, hpCap, displayMaxHp } = BattleBoard.healthMetrics(unit);
       const defense = unit.shields + (unit.barriers?.find(barrier => barrier.perfectSusanoo)?.points ?? 0) +
@@ -846,11 +863,12 @@
       for (const move of queued) {
         const actor = game.teams[engine.active(game)][move.slot];
         const target = protocol.targetFor(game, move.target);
-        const hits = target === unit || (target === 'all enemies' && unit.side !== actor.side && unit.hp) ||
+        const hits = target === unit || (Array.isArray(target) && target.includes(unit)) || (target === 'all enemies' && unit.side !== actor.side && unit.hp) ||
           (target === 'all allies' && unit.side === actor.side && unit.hp);
         if (!hits) continue;
         const skill = engine.skillFor(game, actor, move.skill);
-        const title = `Queued: ${engine.skillName(actor, move.skill, game, skill)}`;
+        const role = Array.isArray(target) ? (target[0] === unit ? ' · First target' : ' · Second target') : '';
+        const title = `Queued: ${engine.skillName(actor, move.skill, game, skill)}${role}`;
         const marker = element('button', '', 'status-icon queued-marker');
         marker.type = 'button';
         marker.addEventListener('click', withTip(marker, `queued:${unit.side}:${unit.slot}:${move.slot}`,
@@ -879,6 +897,11 @@
       inspect(unit);
     }, 'character-face');
     face.setAttribute('aria-label', `${pending ? 'Target' : 'Read about'} ${unit.fighter.name}`);
+    if (pending?.firstTarget === unit) {
+      face.setAttribute('aria-label', `First target selected: ${unit.fighter.name}`);
+      face.setAttribute('aria-pressed', 'true');
+      card.dataset.firstTarget = '';
+    }
     face.dataset.characterId = unit.fighter.id;
     face.dataset.unitKey = `${unit.side}:${unit.slot}`;
     face.setAttribute('data-battle-portrait', '');
@@ -920,7 +943,7 @@
     card.classList.toggle('area-target', typeof target === 'string');
     card.dataset.team = unit.side === pending?.unit.side ? 'allies' : 'enemies';
     if (own) card.append(skillScroll(unit));
-    BattleBoard.setFighterTarget(card, { selecting: Boolean(pending), legal: target !== undefined });
+    BattleBoard.setFighterTarget(card, { selecting: Boolean(pending), legal: target !== undefined || pending?.firstTarget === unit });
     return card;
   }
 
