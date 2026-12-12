@@ -85,12 +85,13 @@ test('Flamethrower Jets and High-Pressure Water Jets swap after 2 charges each',
   assert.match(engine.statuses(game, sasori).find(status => status.name === 'High-Pressure Water Jets').lines[0],
     /^2 charges left before switching to 'Flamethrower Jets'/);
   nextRound(game);
-  // 15 piercing to the chosen enemy and to a different random one (the last one with this random), again next turn.
+  // 15 affliction to the chosen enemy and 10 piercing to a different random one (the last one with this random),
+  // again next turn.
   const before = [sasuke.hp, kiba.hp, shino.hp];
   cast(game, sasori, 0, kiba);
-  assert.deepEqual([sasuke.hp, kiba.hp, shino.hp], [before[0], before[1] - 15, before[2] - 15]);
+  assert.deepEqual([sasuke.hp, kiba.hp, shino.hp], [before[0], before[1] - 15, before[2] - 10]);
   nextRound(game);
-  assert.deepEqual([sasuke.hp, kiba.hp, shino.hp], [before[0], before[1] - 30, before[2] - 30], 'second turn');
+  assert.deepEqual([sasuke.hp, kiba.hp, shino.hp], [before[0], before[1] - 30, before[2] - 20], 'second turn');
   cast(game, sasori, 0, shino);
   assert.equal(name(game, sasori, 0), 'Flamethrower Jets', 'back after 2 charges');
 });
@@ -100,8 +101,8 @@ test('High-Pressure Water Jets deal 5 more to stunned enemies', () => {
   sasori.sasoriWaterJets = true;
   sasuke.effects.stun = { until: game.turn + 1, value: ['all'] };
   cast(game, sasori, 0, sasuke);
-  assert.equal(sasuke.hp, 80, 'stunned: 20');
-  assert.equal(shino.hp, 85, 'not stunned: 15');
+  assert.equal(sasuke.hp, 80, 'stunned primary: 15 + 5');
+  assert.equal(shino.hp, 90, 'secondary, not stunned: 10');
   assert.equal(kiba.hp, 100);
 });
 

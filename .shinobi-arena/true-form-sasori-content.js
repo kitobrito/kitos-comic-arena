@@ -39,8 +39,9 @@
       'destroyed. Core Shift may not be used while active.',
       8, 'dance-of-100-puppets.jpg', 'Affliction, Ranged, Instant.', 'bloodline', 'ninjutsu', 'random'),
     skill('High-Pressure Water Jets',
-      'Deals 15 piercing damage to one selected primary enemy and one different random secondary enemy each turn ' +
-      'for 2 turns. Deals 5 more damage to stunned enemies. Switches to Flamethrower Jets when out of charges.',
+      'Deals 15 affliction damage to one selected primary enemy and 10 piercing damage to one different random ' +
+      'secondary enemy each turn for 2 turns. Deals 5 more damage to stunned enemies. Switches to Flamethrower Jets ' +
+      'when out of charges.',
       '2 charges', 'high-pressure-water-jets.jpg', 'Physical, Ranged, Action.', 'ninjutsu'),
   ];
 
