@@ -16,25 +16,19 @@
   lee.images.find(ref => ref.kind === 'pageborda').asset = art.push('art/drunken-lee/portrait-2.jpg') - 1;
   lee.skills = [
     skill('unpredictable-assault-3.jpg', 'Unpredictable Assault',
-      'Using his drunken master abilities, Lee deals 20 damage to one random enemy that cannot be countered. ' +
-      'For 1 turn, Lee gains 25% dodge chance. Permanently, Lee will deal 5 additional damage. This effect stacks.',
+      'Deals 15 damage to one random enemy and cannot be countered. Lee gains 25% dodge chance for 1 turn and permanently deals 5 more damage (this stacks).',
       'None', 'Physical, Instant, Melee.', 'taijutsu'),
     skill('drunken-fist-2.jpg', 'Drunken Fist',
-      'Lee charges at an enemy and hits them with a knockout blow, dealing 30 damage to that enemy, and for 1 turn, ' +
-      'their skills will deal 100% less damage.',
+      'Deals 25 damage to one enemy, and their skills deal 100% less damage for 1 turn. If Sippin’ on Gin and Juice was used last turn, this also casts Lee’n Back on Lee.',
       '1', 'Physical, Instant, Melee.', 'genjutsu', 'random'),
     skill('leen-back-2.jpg', 'Lee’n Back',
-      'Lee or one ally gains 100% dodge chance for 1 turn. If they successfully dodge an enemy’s skill, Lee casts ' +
-      '\'Unpredictable Assault\' on that enemy. Only one skill can be dodged per turn. This skill is invisible.',
+      'Lee or one ally gains 100% dodge chance for 1 turn. When they dodge an enemy skill, Lee casts Unpredictable Assault on that enemy. Only one skill can be dodged per turn. Invisible.',
       '2', 'Physical, Instant.', 'random'),
     skill('sippin-2.jpg', 'Sippin’ on Gin and Juice',
-      'Lee heals 15 health, adds 5% more dodge chance to \'Unpredictable Assault\' and deals 5 more damage with ' +
-      'both of his damaging skills (these stack). For 1 turn, using \'Drunken Fist\' will cast \'Lee’n Back\' on ' +
-      'him. This casts \'Drunken Frenzy\' on Lee.',
+      'Lee heals 15 health. Unpredictable Assault gets 5% more dodge chance and both of his damaging skills deal 5 more damage (these stack). Casts Drunken Frenzy on Lee.',
       '4', 'Physical, Instant.', 'random'),
     skill('drunken-frenzy-2.jpg', 'Drunken Frenzy',
-      'For 3 turns, Lee ignores enemy stun effects, may target a specific enemy with \'Unpredictable Assault\', ' +
-      'and all damage dealt to Lee is dealt over 2 turns instead of all at once.',
+      'For 3 turns, Lee ignores stuns, can pick Unpredictable Assault\'s target, and damage dealt to him is spread over 2 turns.',
       'None', 'Physical, Instant.'),
   ];
 })();
