@@ -219,6 +219,11 @@
     status(grid, 'Loading the Shinobi roster…');
     roster().then(function (list) {
       all = list;
+      // Roles typed in the character editor that aren't one of the usual names get their own filter entry.
+      var listed = Array.prototype.map.call(roleSelect.options, function (option) { return option.value; });
+      all.map(function (f) { return f.role; }).filter(function (role, i, roles) {
+        return role && listed.indexOf(role) === -1 && roles.indexOf(role) === i;
+      }).sort().forEach(function (role) { roleSelect.appendChild(new Option(role, role)); });
       if (params.get('search')) search.value = params.get('search');
       draw();
       var wanted = params.get('characterId');
@@ -867,13 +872,20 @@
         var copy = el('div', 'shinobi-edit-copy');
         var name = input(character.current.name);
         var bio = area(character.current.bio, 3);
-        // Role: shown on the character select and the Characters & Skills page.
-        var role = el('select', 'shinobi-select');
-        (character.roles || []).forEach(function (option) {
-          role.appendChild(new Option(option + (option === original.role ? ' (original)' : ''), option));
-        });
-        role.value = character.current.role || original.role || '';
-        copy.append(field('Name', name), field('Role', role, original.role && saved.role ? 'Original role: ' + original.role + '.' : ''), field('Bio', bio));
+        // Role: shown on the character select and the Characters & Skills page. Type any role; the usual
+        // role names are offered as suggestions, and an empty box goes back to the original role.
+        var role = input(character.current.role || original.role || '');
+        role.maxLength = 40;
+        role.placeholder = original.role || 'Type a role';
+        role.setAttribute('autocomplete', 'off');
+        var roleList = el('datalist');
+        roleList.id = 'shinobi-edit-role-options';
+        (character.roles || []).forEach(function (option) { roleList.appendChild(new Option(option + (option === original.role ? ' (original)' : ''), option)); });
+        role.setAttribute('list', roleList.id);
+        var roleField = field('Role', role, 'Type any role, or pick a usual one. Leave it empty to go back to the original role' +
+          (original.role ? ' (' + original.role + ').' : '.'));
+        roleField.appendChild(roleList);
+        copy.append(field('Name', name), roleField, field('Bio', bio));
         var view = link('/shinobi-charactersandskills?characterId=' + encodeURIComponent(character.slug), 'View on Characters & Skills');
         view.className = 'shinobi-edit-view';
         copy.appendChild(view);
@@ -1029,7 +1041,7 @@
         function collect() {
           var skills = {};
           readers.forEach(function (read, index) { skills[index] = read(); });
-          return { name: name.value, bio: bio.value, role: role.value || undefined, face: draft.face || undefined, skills: skills };
+          return { name: name.value, bio: bio.value, role: role.value.trim() || undefined, face: draft.face || undefined, skills: skills };
         }
 
         var bar = el('div', 'shinobi-edit-bar');

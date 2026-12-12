@@ -1,6 +1,6 @@
 'use strict';
 
-// The website character editor can change a character's role; a later role change in roles.js wins.
+// The website character editor can change a character's role to any typed text; a later role change in roles.js wins.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const test = require('node:test');
@@ -63,14 +63,33 @@ test('an admin can change a character’s role in the editor, and it shows every
     const client = await (await fetch(url('character-edits.js'))).text();
     assert.match(client, new RegExp(`"role":"${picked}"`), 'the game client gets the role too');
 
-    // Picking the original role again (or an unknown one) is not an edit.
+    // Picking the original role again (or leaving the box empty) is not an edit.
     const back = await json('editor/characters/inuzuka-kiba', { method: 'PUT',
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: code }) });
     assert.equal(back.character.edited, false);
     assert.equal(roles.role(kiba), code);
-    const junk = await json('editor/characters/inuzuka-kiba', { method: 'PUT',
-        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'Wizard' }) });
-    assert.equal(junk.character.edited, false);
+    const empty = await json('editor/characters/inuzuka-kiba', { method: 'PUT',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: '   ' }) });
+    assert.equal(empty.character.edited, false);
+    assert.equal(roles.role(kiba), code);
+
+    // Any typed role works, not only the usual names: spaces are tidied and it is cut at 40 characters.
+    const typed = await json('editor/characters/inuzuka-kiba', { method: 'PUT',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: '  Beast   Tamer ' }) });
+    assert.equal(typed.character.edited, true);
+    assert.equal(typed.character.edit.role, 'Beast Tamer');
+    assert.equal(typed.character.current.role, 'Beast Tamer');
+    assert.equal(roles.role(kiba), 'Beast Tamer');
+    const typedRoster = await json('catalog/roster.json');
+    assert.equal(typedRoster.characters.find(fighter => fighter.id === kiba.id).role, 'Beast Tamer');
+    const long = await json('editor/characters/inuzuka-kiba', { method: 'PUT',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'W'.repeat(60) }) });
+    assert.equal(long.character.edit.role, 'W'.repeat(40));
+    for (const junk of [42, null, { role: 'Tank' }]) {
+        const result = await json('editor/characters/inuzuka-kiba', { method: 'PUT',
+            headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: junk }) });
+        assert.equal(result.character.edited, false, JSON.stringify(junk));
+    }
 });
 
 test('a role edit gives way when roles.js later gives that character a new role', (t) => {
@@ -85,4 +104,8 @@ test('a role edit gives way when roles.js later gives that character a new role'
     assert.equal(roles.role(kiba), code, 'the newer code role wins');
     tools.apply([{ id: kiba.id, role: 'Counter' }]);
     assert.equal(roles.role(kiba), 'Counter', 'edits saved without a record are kept');
+    tools.apply([{ id: kiba.id, role: 'Beast Tamer', from: { role: code } }]);
+    assert.equal(roles.role(kiba), 'Beast Tamer', 'a typed role that is not one of the usual names');
+    tools.apply([{ id: kiba.id, role: '  ', from: { role: code } }]);
+    assert.equal(roles.role(kiba), code, 'a blank role falls back to the code role');
 });

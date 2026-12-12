@@ -369,12 +369,13 @@
       if (!cache.has(fighter)) cache.set(fighter, reviewed[fighter.id] ?? roleOf(fighter));
       return cache.get(fighter);
     },
-    // The role shown everywhere: one picked in the website character editor, else the role in code.
+    // The role shown everywhere: one typed in the website character editor (any text, not only these names),
+    // else the role in code.
     role(fighter) {
       if (!fighter?.skills) return 'Hybrid';
       const code = this.codeRole(fighter);
       const edited = globalThis.ShinobiCharacterEdits?.roleFor?.(fighter.id, code);
-      return edited && this.names.includes(edited) ? edited : code;
+      return typeof edited === 'string' && edited.trim() ? edited.trim() : code;
     },
   };
 })();
