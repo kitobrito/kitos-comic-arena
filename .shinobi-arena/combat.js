@@ -419,6 +419,14 @@ globalThis.ShinobiCombat = (() => {
         outgoingBarrier.points = outgoing.remainingPoints;
         if (!outgoingBarrier.points) delete source.effects.outgoingBarrier;
       }
+      // Barrier layers that stack (Kazekage Puppeteer Sasori (S)): each absorbs this fighter's outgoing
+      // non-affliction damage until it runs out or ends, oldest first.
+      for (const layer of source.outgoingBarriers ?? []) {
+        if (layer.until < game.turn || !layer.points || value <= 0) continue;
+        const outgoing = resolution.absorbDamage(value, layer.points);
+        value = outgoing.remainingDamage;
+        layer.points = outgoing.remainingPoints;
+      }
       const brickOven = effect(game, source, 'brickOven');
       if (brickOven) {
         const outgoing = resolution.absorbDamage(value, brickOven);
@@ -888,7 +896,9 @@ globalThis.ShinobiCombat = (() => {
         + (extra[unit.fighter.id]?.cooldownTax?.(game, unit) ?? 0)
         + (effect(game, unit, 'waterShockTax') ? 1 : 0)
         + (effect(game, unit, 'bloodshedTax') ? 1 : 0)
-        + (effect(game, unit, 'lightningTax') || 0) + (unit.fusionTax ?? 0);
+        + (effect(game, unit, 'lightningTax') || 0) + (unit.fusionTax ?? 0)
+        // Thousand Hands (Kazekage Puppeteer Sasori (S)): +1 cooldown while its Barrier is on this fighter.
+        + (unit.outgoingBarriers?.some(layer => layer.cooldownTax && layer.points > 0 && layer.until >= game.turn) ? 1 : 0);
       const cooldown = (Number(skill.cooldown) || 0) + spiderTax + moveTax - (effect(game, unit, 'teamTactics') ? 1 : 0);
       resolution.commitCastCooldown(unit.cooldown, move.cooldownSlot ?? index, cooldown, { currentTurn: game.turn, turnStep: 2 });
     }

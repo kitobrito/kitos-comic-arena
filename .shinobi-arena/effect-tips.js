@@ -3413,34 +3413,35 @@ globalThis.shinobiEffectTips = {
   "/chars/sasori-of-the-red-sand-(s)": {
   "Thousand Hands": {
   "enemy": [
-  "Takes 10 damage each turn.",
-  "'Poison Gas' lasts 1 more turn on them." ],
+  "Gains 5 Barrier each turn. Barrier absorbs their outgoing non-affliction damage.",
+  "Their skills' cooldowns are 1 turn longer while they have this Barrier." ],
   "self": [
-  "Gains 5 destructible defense each turn." ]
+  "'Thousand Hands' becomes 'Poison Gas Trap'." ]
   },
-  "Poison Gas": {
+  "Chakra Overload": {
+  "self": [
+  "20 extra stacks of Iron Sand.",
+  "Iron Sand can go above 30 stacks." ]
+  },
+  "Iron Sand Block": {
   "enemy": [
-  "Takes 5 affliction damage each turn.",
-  "Takes 5 affliction damage if they use a new harmful skill.",
-  "Ends if Sasori dies." ],
-  "self": [
-  "Destructible defense." ]
+  "Permanent Barrier. Barrier absorbs their outgoing non-affliction damage." ]
   },
-  "Iron Sand": {
-  "self": [
-  "Gains 10 destructible defense each turn.",
-  "Enemies who use a new harmful skill on Sasori take 5 piercing damage.",
-  "'Iron Sand' becomes 'Satetsu Kaiho' and 'Thousand Hands' becomes 'Satetsu Kesshu'." ]
-  },
-  "Puppet Protection": {
-  "self": [
-  "Invulnerable." ]
-  },
-  "Satetsu Kaiho": {
+  "Poison Gas Trap": {
   "enemy": [
-  "Can't reduce damage or become invulnerable." ],
+  "Barrier. Barrier absorbs their outgoing non-affliction damage.",
+  "Takes affliction damage each turn equal to their Barrier from Sasori.",
+  "Their cooldowns are paralyzed each turn." ]
+  },
+  "Iron Sand World Method": {
+  "enemy": [
+  "Gains 10 Barrier each turn. Barrier absorbs their outgoing non-affliction damage.",
+  "Takes piercing damage each turn equal to their Barrier from Sasori plus his Iron Sand stacks." ]
+  },
+  "Passive: Iron Sand": {
   "self": [
-  "Destructible defense." ]
+  "Gains 1 stack of Iron Sand each turn (30 at most).",
+  "1 point of unpierceable damage reduction per stack (30 at most)." ]
   }
  },
   "/chars/true-form-sasori": {
