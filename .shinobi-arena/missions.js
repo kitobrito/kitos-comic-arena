@@ -56,7 +56,7 @@ globalThis.ShinobiMissions = (() => {
       'Edo Tensei Rasa (S)', 'Karatachi Yagura', 'Edo Tensei Yagura (S)', 'Shinobi War Tobi (S)'],
     Akatsuki: ['Uchiha Itachi (S)', 'Susanoo Itachi (S)', 'Edo Tensei Itachi (S)', 'ET Susanoo Itachi (S)',
       'Hoshigaki Kisame', 'Hoshigaki Kisame (S)', 'Deidara (S)', 'True Art Deidara (S)', 'Edo Tensei Deidara (S)',
-      'Hiruko Sasori (S)', 'Kazekage Puppeteer Sasori (S)', 'True Form Sasori', 'Edo Tensei Sasori (S)', 'Hidan (S)',
+      'Hiruko Sasori (S)', 'Kazekage Puppeteer Sasori (S)', 'True Form Sasori (S)', 'Edo Tensei Sasori (S)', 'Hidan (S)',
       'Kakuzu (S)', 'Edo Tensei Kakuzu (S)', 'Konan (S)', 'Konan of the Rain (S)', 'Nagato (S)', 'Edo Tensei Nagato (S)',
       'Deva Path Pein (S)', 'Asura Path Pein (S)', 'Animal Path Pein (S)', 'Female Animal Path Pein (S)',
       'Human Path Pein (S)', 'Naraka Path Pein (S)', 'Preta Path Pein (S)', 'Serious Tobi (S)', 'Zetsu (S)', 'Masked Man',
@@ -109,7 +109,9 @@ globalThis.ShinobiMissions = (() => {
     'shinobi-war-might-guy-(s)', 'shinobi-alliance-a-(s)', 'shinobi-alliance-tsunade-(s)', 'twin-dragons-might-guy',
     'et-mokuton-madara-(s)', 'shinobi-alliance-ohnoki-(s)', 'edo-tensei-yugito-(s)', 'shinobi-alliance-kankuro-(s)',
     // Kazekage Puppeteer Sasori (S) (December 12 rework of Sasori of the Red Sand (S)): Master of Puppets again.
-    'sasori-of-the-red-sand-(s)']
+    'sasori-of-the-red-sand-(s)',
+    // True Form Sasori (S) (December 12 rework): Perfection Achieved again.
+    'true-form-sasori']
     .map(slug => '/chars/' + slug)]);
   const newCharacters = new Set(['5th-gate-rock-lee', 'edo-tensei-torune-aburame-(s)', 'edo-tensei-susanoo-madara-(s)',
     'et-mokuton-madara-(s)', 'shinobi-war-might-guy-(s)', 'shinobi-alliance-ohnoki-(s)', 'shinobi-alliance-darui-(s)',

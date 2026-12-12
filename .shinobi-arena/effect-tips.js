@@ -3445,26 +3445,20 @@ globalThis.shinobiEffectTips = {
   }
  },
   "/chars/true-form-sasori": {
-  "Puppet Flamethrower": {
+  "Flamethrower Jets": {
   "enemy": [
-  "Takes 5 affliction damage each turn, starting next turn.",
-  "After 'Water Stream Shooters': their harmful skills are stunned." ]
+  "The first stun used on them lasts 1 more turn." ]
   },
-  "Water Stream Shooters": {
+  "Poison-Drenched Wire": {
   "enemy": [
-  "Takes 5 affliction damage each turn, starting next turn.",
-  "After 'Puppet Flamethrower': their helpful skills are stunned." ]
+  "Takes 5 affliction damage each turn.",
+  "Other affliction damage shortens this by 1 turn and deals 5 more affliction damage.",
+  "Stunned for 1 turn when this ends." ]
   },
-  "Red Secret Technique: 100 Puppets": {
+  "Red Secret Technique: Dance of 100 Puppets": {
   "self": [
-  "50 destructible defense.",
-  "Ends if Sasori takes damage or loses the defense." ],
-  "enemy": [
-  "Takes 15 piercing damage each turn." ]
-  },
-  "Magnificent Pose": {
-  "self": [
-  "Invulnerable." ]
+  "Loses 25 destructible defense each turn while a random enemy takes 15 physical and 10 affliction damage.",
+  "Ends if the destructible defense is destroyed. Core Shift can't be used." ]
   }
  },
   "/chars/hidan-(s)": {
