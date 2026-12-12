@@ -20,34 +20,25 @@
   sasori.images = [picture('portrait.jpg', 'pageborda')];
   sasori.skills = [
     skill('Thousand Hands',
-      'Grants 5 Barrier to the enemy team each turn for 2 turns. Enemies with Barrier from this skill have their ' +
-      'cooldowns increased by 1 turn. This swaps to Poison Gas Trap while active.',
+      'Gives the enemy team 5 Barrier each turn for 2 turns, and their cooldowns are 1 turn longer while they have it. Becomes Poison Gas Trap while active.',
       2, 'thousand-hands.jpg', 'Physical, Action, Ranged.', 'random'),
     skill('Chakra Overload',
-      'Temporarily allows Iron Sand to gain stacks above its maximum limit (30) and grants him 20 stacks of Iron Sand ' +
-      'for 2 turns.',
+      'For 2 turns, Sasori gains 20 Iron Sand stacks and can go above the limit of 30.',
       3, 'chakra-overload.jpg', 'Chakra, Instant.', 'ninjutsu'),
     skill('Five Sun Nails',
-      'Deals piercing damage to one enemy equal to the sum of Sasori\'s Iron Sand stacks and the Barrier they have ' +
-      'from his skills. If only one source of damage is factored into the sum, it deals 10 more damage.',
+      'Deals piercing damage to one enemy equal to Sasori\'s Iron Sand stacks plus their Barrier from him, with 10 more if only one of the two counts.',
       0, 'five-sun-nails.jpg', 'Physical, Ranged, Instant.', 'bloodline'),
     skill('Iron Sand Block',
-      'Grants one enemy 15 points of permanent Barrier then deals damage to them equal to the sum of their Barrier ' +
-      'from Sasori and Sasori\'s Iron Sand stacks. Consumes (but doesn\'t require) 5 stacks of Iron Sand. At max Iron ' +
-      'Sand stacks, this becomes Iron Sand World Method.',
+      'Gives one enemy 15 permanent Barrier, then deals damage equal to their Barrier from Sasori plus his Iron Sand stacks. Uses up to 5 stacks. At max stacks, becomes Iron Sand: World Method.',
       0, 'iron-sand-block.jpg', 'Physical, Ranged, Instant.', 'bloodline', 'random'),
     skill('Poison Gas Trap',
-      'All enemies affected by Thousand Hands are granted 5 Barrier for 2 turns. During this time, they take ' +
-      'affliction damage equal to their total Barrier from Sasori, and their cooldowns are paralyzed for 1 turn each turn.',
+      'Enemies with Thousand Hands gain 5 Barrier for 2 turns. Each turn they take affliction damage equal to their Barrier from Sasori, and their cooldowns are paralyzed for 1 turn.',
       3, 'poison-gas-trap.jpg', 'Affliction, Ranged, Instant.', 'random', 'random'),
     skill('Iron Sand World Method',
-      'Grants the enemy team 10 Barrier each turn for 3 turns. During this time, they take piercing damage equal to ' +
-      'the sum of their Barrier from Sasori and his Iron Sand stacks. Consumes (but doesn\'t require) 10 stacks of ' +
-      'Iron Sand per turn.',
+      'Gives the enemy team 10 Barrier each turn for 3 turns, and deals piercing damage equal to their Barrier from Sasori plus his Iron Sand stacks. Uses up to 10 stacks per turn.',
       6, 'iron-sand-world-method.jpg', 'Physical, Ranged, Instant.', 'bloodline', 'ninjutsu', 'random'),
     skill('Passive: Iron Sand',
-      'Every turn Sasori gains 1 stack of Iron Sand. Every stack grants him 1 point of unpierceable damage reduction ' +
-      '(max 30).',
+      'Sasori gains 1 Iron Sand stack each turn (max 30). Each stack gives him 1 unpierceable damage reduction.',
       0, 'iron-sand.jpg', 'Passive, Instant.'),
   ];
 

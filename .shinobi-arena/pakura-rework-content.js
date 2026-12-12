@@ -14,9 +14,8 @@
     images: [picture(file, 'skill'), ...costs.map(type => ({ asset: chakra[type], kind: 'page-energy', alt: type, title: type }))],
   });
   const orb = (n, next) => skill(`Orb Conjuration (${n})`,
-    `Pakura conjures a scorch style orb, healing her ${5 * n} health and permanently improving her skills. ` +
-    `For 1 turn, any enemy who uses a new non-mental skill on Pakura will take ${5 * n} affliction damage. ` +
-    `Becomes '${next}'.`,
+    `Pakura creates an orb, heals ${5 * n} health and permanently improves her skills. For 1 turn, enemies that ` +
+    `use a new non-mental skill on her take ${5 * n} affliction damage. Becomes ${next}.`,
     0, `orb-${n}.jpg`, 'Affliction, Instant.', ...(n === 1 ? [] : ['random']));
 
   const pakura = roster.find(fighter => fighter.id === id);
@@ -26,18 +25,18 @@
   pakura.images = [picture('portrait.jpg', 'pageborda')];
   pakura.skills = [
     skill('Incinerate',
-      'Deals 15 affliction damage to one enemy, plus 5 for every orb Pakura has created. Pakura also gains the healing and 1-turn counter of her current \'Orb Conjuration\' (\'Orb Conjuration (4)\' after it becomes the blast), without creating an orb. This skill cannot be reflected.',
+      'Deals 15 affliction damage to one enemy, plus 5 per orb Pakura has created. Pakura also gains the healing and 1-turn damage-on-self of her current Orb Conjuration. Cannot be reflected.',
       0, 'incinerate.jpg', 'Affliction, Ranged, Instant.', 'bloodline'),
     orb(1, 'Orb Conjuration (2)'),
     skill('Extremely Steaming Murder',
-      'Deals 40 affliction damage to one enemy. If the target falls to 5 health or less, they die. This skill\'s execution threshold increases by 5 health for every orb Pakura has created using \'Orb Conjuration\'. If the target survives, their maximum health is permanently capped at the health they have left. This skill cannot be reflected.',
+      'Deals 40 affliction damage to one enemy, who dies at 5 health or less (5 more per orb Pakura has created). If they survive, their maximum health is permanently capped at what they have left. Cannot be reflected.',
       1, 'extremely-steaming-murder.jpg', 'Affliction, Ranged, Instant.', 'bloodline', 'bloodline'),
     skill('Block', 'This skill makes Pakura invulnerable for 1 turn.', 4, 'block.jpg', 'Physical, Instant.', 'random'),
     orb(2, 'Orb Conjuration (3)'),
     orb(3, 'Orb Conjuration (4)'),
     orb(4, 'Great Steaming Explosive Blast'),
     skill('Great Steaming Explosive Blast',
-      'Deals 25 affliction damage to all enemies and heals Pakura 25 health. For 1 turn, any enemy who uses a new non-mental skill on Pakura will take 25 affliction damage.',
+      'Deals 25 affliction damage to all enemies and heals Pakura 25 health. For 1 turn, enemies that use a new non-mental skill on her take 25 affliction damage.',
       3, 'great-steaming-explosive-blast.jpg', 'Affliction, Ranged, Instant.', 'bloodline', 'random', 'random'),
   ];
 

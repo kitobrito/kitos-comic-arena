@@ -44,7 +44,7 @@ test('Shukaku: roster entry, skills, pictures, role and Jinchuuriki mission', ()
     ['Grand Sand Mausoleum Seal', '5', 'Physical, Instant, Ranged.', ['bloodline', 'genjutsu', 'random'],
       'art/shukaku/grand-sand-mausoleum-seal.jpg'],
   ]);
-  assert.match(fighter.skills[3].description, /If it reaches 0, this skill is cancelled and ends\./);
+  assert.match(fighter.skills[3].description, /lowers it by 5, and at 0 this ends\./);
   assert.ok(engine.ready.has(id));
   assert.equal(globalThis.ShinobiRoles.role(fighter), 'Disruptor');
   const missions = globalThis.ShinobiMissions;

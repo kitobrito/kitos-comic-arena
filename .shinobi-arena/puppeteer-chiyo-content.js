@@ -31,22 +31,16 @@
         'Deals 20 piercing damage to one enemy each turn for 2 turns. Swaps to String Mastery for 1 turn.',
         1, 'razor-cutting-wire.jpg', 'Physical, Control, Ranged.', 'random', 'random'),
       skill('Wooden Spike Strip',
-        'Deals 5 damage to all enemies. For 1 turn, any enemy that uses a new skill on Chiyo\'s team takes 15 ' +
-        'piercing damage (once per turn). Swaps to String Mastery next turn.',
+        'Deals 5 damage to all enemies. For 1 turn, enemies that use a new skill on Chiyo\'s team take 15 piercing damage (once per turn). Swaps to String Mastery next turn.',
         1, 'wooden-spike-strip.jpg', 'Physical, Ranged, Instant.', 'random'),
       skill('Hug With Swords',
-        'Chiyo targets herself or an ally for 1 turn. If a new enemy skill is used on them, it will be countered. ' +
-        'If successful, the countered enemy is dealt 40 piercing damage and is executed if their health falls to ' +
-        '10 HP or below. Swaps to String Mastery for 1 turn. This skill is invisible.',
+        'For 1 turn, the first new enemy skill used on Chiyo or one ally is countered. The countered enemy takes 40 piercing damage and is executed at 10 health or less. Swaps to String Mastery for 1 turn. Invisible.',
         3, 'hug-with-swords.jpg', 'Physical, Instant.', 'random', 'random', 'random'),
       skill('Parental Protection',
-        'Makes Chiyo and her allies gain 15 points of destructible defense for 1 turn. Swaps to String Mastery ' +
-        'for 1 turn.',
+        'Chiyo and her allies gain 15 destructible defense for 1 turn. Swaps to String Mastery for 1 turn.',
         3, 'parental-protection.jpg', 'Physical, Instant.', 'random'),
       skill('String Mastery',
-        'Chiyo gains 10 unpierceable damage reduction for 1 turn and extends the duration of her last used skill ' +
-        'by 1 turn. A skill that lasts 1 turn is cast again. After Hug With Swords, String Mastery instead deals ' +
-        '20 piercing damage to one enemy, who is executed if their health falls to 10 HP or below.',
+        'Chiyo gains 10 unpierceable damage reduction for 1 turn, and her last used skill lasts 1 turn longer (a 1-turn skill is cast again). After Hug With Swords, this instead deals 20 piercing damage to one enemy, executing them at 10 health or less.',
         0, 'string-mastery.jpg', 'Physical, Instant, Ranged.'),
     ],
   };

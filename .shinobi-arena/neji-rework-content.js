@@ -16,27 +16,19 @@
   neji.images.find(ref => ref.kind === 'pageborda').asset = art.push('art/neji/portrait.jpg') - 1;
   neji.skills = [
     skill('chakra-chop.jpg', 'Chakra Chop',
-      'Neji strikes one enemy, dealing 25 damage to them. All stun effects on Neji are removed, and he ignores stuns ' +
-      'for 2 turns. This skill can be used while Neji is stunned.',
+      'Deals 25 damage to one enemy. Removes stuns on Neji, and he ignores stuns for 2 turns. Can be used while stunned.',
       '2', 'Physical, Instant, Melee.', 'taijutsu'),
     skill('64-palms.jpg', '8-Trigrams 64-Palms',
-      'Neji deals 2 piercing damage to one enemy. Each time this skill is used its damage doubles (2, 4, 8, 16, 32), ' +
-      'and every 2nd hit removes 1 random chakra from the target. After the 32 damage hit, this skill becomes ' +
-      '\'8-Trigrams 128-Palms\' until that is used.',
+      'Deals 2 piercing damage to one enemy, doubling each use (2, 4, 8, 16, 32). Every 2nd hit removes 1 random chakra. After the 32 damage hit, becomes 8-Trigrams 128-Palms until it is used.',
       'None', 'Physical, Instant, Melee.', 'random'),
     skill('circle.jpg', '8-Trigrams Circle',
-      'For 5 turns, one enemy can\'t reduce damage or become invulnerable. \'8-Trigrams 64-Palms\' used on them is ' +
-      'used twice, and \'8-Trigrams 128-Palms\' used on them deals both of its hits at once. This skill ignores ' +
-      'invulnerability.',
+      'For 5 turns, one enemy can\'t reduce damage or become invulnerable, 64-Palms on them is used twice, and 128-Palms on them deals both hits at once. Ignores invulnerability.',
       '4', 'Chakra, Instant, Ranged.', 'bloodline'),
     skill('rotation.jpg', 'Rotation',
-      'Neji deals 10 damage to all enemies and becomes invulnerable for 1 turn. This skill has 2 uses, each with its ' +
-      'own 5 turn cooldown.',
+      'Deals 10 damage to all enemies and Neji becomes invulnerable for 1 turn. Has 2 uses, each with its own 5 turn cooldown.',
       '5', 'Chakra, Instant, Melee.', 'random'),
     skill('128-palms.jpg', '8-Trigrams 128-Palms',
-      'Neji deals 32 piercing damage to one enemy each turn for 2 turns. The second hit stops the target from ' +
-      'generating chakra for 3 turns. Afterwards this skill becomes \'8-Trigrams 64-Palms\' again, starting at 2 ' +
-      'damage.',
+      'Deals 32 piercing damage to one enemy each turn for 2 turns. The second hit stops their chakra gain for 3 turns. Then becomes 8-Trigrams 64-Palms again, starting at 2 damage.',
       'None', 'Physical, Action, Melee.', 'bloodline', 'random'),
   ];
 })();

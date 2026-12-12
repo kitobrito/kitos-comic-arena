@@ -50,7 +50,7 @@ test('Kazekage Puppeteer Sasori (S): new name, skills, pictures and chakra', () 
   for (const image of fighter.images.concat(fighter.skills.flatMap(skill => skill.images))) {
     if (image.kind !== 'page-energy') assert.ok(fs.existsSync(path.join(directory, art[image.asset])), art[image.asset]);
   }
-  assert.ok(/paralyzed for 1 turn each turn/.test(fighter.skills[4].description));
+  assert.ok(/cooldowns are paralyzed for 1 turn\./.test(fighter.skills[4].description));
   assert.ok(globalThis.shinobiEffectTips[id]['Poison Gas Trap']);
   const html = fs.readFileSync(path.join(directory, 'index.html'), 'utf8');
   assert.ok(html.indexOf('kazekage-sasori-content.js') > html.indexOf('roster-data.js'));

@@ -20,28 +20,19 @@
   sasori.images = [picture('portrait.jpg', 'pageborda')];
   sasori.skills = [
     skill('Flamethrower Jets',
-      'Deals 20 affliction damage to one enemy and marks them for 1 turn. The first stun used on this character ' +
-      'lasts 1 additional turn. Switches to High-Pressure Water Jets when out of charges.',
+      'Deals 20 affliction damage to one enemy. For 1 turn, the first stun used on them lasts 1 turn longer. Becomes High-Pressure Water Jets when out of charges.',
       '2 charges', 'flamethrower-jets.jpg', 'Affliction, Ranged, Instant.', 'ninjutsu'),
     skill('Poison-Drenched Wire',
-      'Deals 5 affliction damage to one enemy every turn for 4 turns. When this ends, the opponent is stunned for ' +
-      '1 turn. Each time this character takes affliction damage, this lasts 1 less turn and they are dealt 5 ' +
-      'affliction damage. This skill\'s damage cannot shorten its own duration.',
+      'Deals 5 affliction damage to one enemy each turn for 4 turns, then stuns them for 1 turn. Each time they take other affliction damage, this loses 1 turn and deals 5 affliction damage.',
       1, 'poison-drenched-wire.jpg', 'Affliction, Instant, Ranged.', 'bloodline'),
     skill('Core Shift',
-      'Sasori grants skill slot 1 2 charges and heals all of the health he lost from the previous 2 turns. May be ' +
-      'used even while stunned.',
+      'Gives Flamethrower Jets/High-Pressure Water Jets 2 charges and heals all the health Sasori lost in the previous 2 turns. Can be used while stunned.',
       6, 'core-shift.jpg', 'Physical, Instant.', 'random', 'random', 'random'),
     skill('Red Secret Technique: Dance of 100 Puppets',
-      'Sasori gains 100 destructible defense for 4 turns. Every turn Sasori loses 25 destructible defense, and a ' +
-      'random enemy takes 15 physical and 10 affliction damage that ignores invulnerability. Enemies affected by ' +
-      'Poison-Drenched Wire are more likely to be selected as a target. Ends if the destructible defense has been ' +
-      'destroyed. Core Shift may not be used while active.',
+      'Sasori gains 100 destructible defense for 4 turns, losing 25 each turn as a random enemy takes 15 physical and 10 affliction damage, ignoring invulnerability (Poison-Drenched Wire targets are picked more often). Ends if the defense breaks. Core Shift can\'t be used meanwhile.',
       8, 'dance-of-100-puppets.jpg', 'Affliction, Ranged, Instant.', 'bloodline', 'ninjutsu', 'random'),
     skill('High-Pressure Water Jets',
-      'Deals 15 affliction damage to one selected primary enemy and 10 piercing damage to one different random ' +
-      'secondary enemy each turn for 2 turns. Deals 5 more damage to stunned enemies. Switches to Flamethrower Jets ' +
-      'when out of charges.',
+      'Deals 15 affliction damage to one enemy and 10 piercing damage to a different random enemy each turn for 2 turns, 5 more against stunned enemies. Becomes Flamethrower Jets when out of charges.',
       '2 charges', 'high-pressure-water-jets.jpg', 'Physical, Ranged, Action.', 'ninjutsu'),
   ];
 
