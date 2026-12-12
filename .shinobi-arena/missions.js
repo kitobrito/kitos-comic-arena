@@ -56,7 +56,7 @@ globalThis.ShinobiMissions = (() => {
       'Edo Tensei Rasa (S)', 'Karatachi Yagura', 'Edo Tensei Yagura (S)', 'Shinobi War Tobi (S)'],
     Akatsuki: ['Uchiha Itachi (S)', 'Susanoo Itachi (S)', 'Edo Tensei Itachi (S)', 'ET Susanoo Itachi (S)',
       'Hoshigaki Kisame', 'Hoshigaki Kisame (S)', 'Deidara (S)', 'True Art Deidara (S)', 'Edo Tensei Deidara (S)',
-      'Hiruko Sasori (S)', 'Sasori of the Red Sand (S)', 'True Form Sasori', 'Edo Tensei Sasori (S)', 'Hidan (S)',
+      'Hiruko Sasori (S)', 'Kazekage Puppeteer Sasori (S)', 'True Form Sasori', 'Edo Tensei Sasori (S)', 'Hidan (S)',
       'Kakuzu (S)', 'Edo Tensei Kakuzu (S)', 'Konan (S)', 'Konan of the Rain (S)', 'Nagato (S)', 'Edo Tensei Nagato (S)',
       'Deva Path Pein (S)', 'Asura Path Pein (S)', 'Animal Path Pein (S)', 'Female Animal Path Pein (S)',
       'Human Path Pein (S)', 'Naraka Path Pein (S)', 'Preta Path Pein (S)', 'Serious Tobi (S)', 'Zetsu (S)', 'Masked Man',
@@ -107,7 +107,9 @@ globalThis.ShinobiMissions = (() => {
   // except Tenten, who stays a starter that everyone owns.
   const missionOnlyCharacters = new Set(['/chars/hatake-kakashi-(s)', ...['young-kushina', 'young-nagato-(s)',
     'shinobi-war-might-guy-(s)', 'shinobi-alliance-a-(s)', 'shinobi-alliance-tsunade-(s)', 'twin-dragons-might-guy',
-    'et-mokuton-madara-(s)', 'shinobi-alliance-ohnoki-(s)', 'edo-tensei-yugito-(s)', 'shinobi-alliance-kankuro-(s)']
+    'et-mokuton-madara-(s)', 'shinobi-alliance-ohnoki-(s)', 'edo-tensei-yugito-(s)', 'shinobi-alliance-kankuro-(s)',
+    // Kazekage Puppeteer Sasori (S) (December 12 rework of Sasori of the Red Sand (S)): Master of Puppets again.
+    'sasori-of-the-red-sand-(s)']
     .map(slug => '/chars/' + slug)]);
   const newCharacters = new Set(['5th-gate-rock-lee', 'edo-tensei-torune-aburame-(s)', 'edo-tensei-susanoo-madara-(s)',
     'et-mokuton-madara-(s)', 'shinobi-war-might-guy-(s)', 'shinobi-alliance-ohnoki-(s)', 'shinobi-alliance-darui-(s)',
@@ -132,6 +134,8 @@ globalThis.ShinobiMissions = (() => {
   // Up to three characters related to a mission's reward (sharing a name with it or the mission), picked from
   // characters a player at that rank can already have: starters and characters unlocked by lower-rank missions.
   function relatedFighters(mission) {
+    // A reworked character's mission can keep the characters it asked for before the rename.
+    if (mission.relatedFighters?.length) return mission.relatedFighters;
     const rank = rankOf(mission);
     const rewards = mission.unlocks.map(id => rosterById.get(id)).filter(Boolean);
     const rewardWords = new Set(rewards.flatMap(fighter => words(fighter.name)));

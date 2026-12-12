@@ -1405,15 +1405,85 @@ globalThis.buildShinobiKits = ({
     wounds.forEach(([t, amount]) => { if (amount) hit(g, u, t, 15 * amount, 'affliction'); });
     if (wounds.reduce((sum, [, amount]) => sum + amount, 0) >= 5) guard(g, u);
   }, { catalogIndex: 5, overrideCooldown: true });
-  const ironKaiho = enemy((g, u, t) => {
-    apply(g, t, 'exposed', 2, true, true);
-    hit(g, u, t, 30, 'piercing');
-    barrier(g, u, 15, 1);
-  }, { catalogIndex: 4, overrideCooldown: true });
-  const ironKesshu = enemies((g, u, targets) => targets.forEach(t => {
-    const damage = hit(g, u, t, 25, 'piercing');
-    if (damage && t.hp <= 10 && t.hp && !effect(g, t, 'survival')) defeat(g, t);
-  }), { catalogIndex: 5, overrideCooldown: true });
+  // Kazekage Puppeteer Sasori (S) (December 12 rework). Iron Sand stacks: u.sasoriSand (30 at most) plus the 20
+  // that Chakra Overload adds for 2 turns (u.sasoriOverload), which are spent first. While Overload lasts, Iron Sand
+  // can also grow past 30; once it ends, the extra stacks go and Iron Sand drops back to 30.
+  const sasoriOverloaded = (g, u) => (u.sasoriOverloadUntil ?? -1) >= g.turn;
+  const settleIronSand = (g, u) => {
+    if (sasoriOverloaded(g, u)) return;
+    u.sasoriOverload = 0;
+    u.sasoriSand = Math.min(30, u.sasoriSand ?? 0);
+  };
+  const ironSandStacks = (g, u) => {
+    settleIronSand(g, u);
+    return (u.sasoriSand ?? 0) + (u.sasoriOverload ?? 0);
+  };
+  const gainIronSand = (g, u, stacks) => {
+    settleIronSand(g, u);
+    u.sasoriSand = Math.min(sasoriOverloaded(g, u) ? Infinity : 30, (u.sasoriSand ?? 0) + stacks);
+  };
+  // Iron Sand Block and Iron Sand World Method use up stacks, but work without them.
+  const spendIronSand = (g, u, stacks) => {
+    settleIronSand(g, u);
+    const fromOverload = Math.min(u.sasoriOverload ?? 0, stacks);
+    u.sasoriOverload = (u.sasoriOverload ?? 0) - fromOverload;
+    u.sasoriSand = Math.max(0, (u.sasoriSand ?? 0) - (stacks - fromOverload));
+  };
+  // The passive's icon on Sasori, with his current stacks.
+  const showIronSand = (g, u) => {
+    if (u.effects.sasoriIronSand) return;
+    const entry = { until: Infinity, value: true,
+      origin: { side: u.side, slot: u.slot, index: 6, name: 'Passive: Iron Sand', harmful: false } };
+    Object.defineProperty(entry, 'lines', { enumerable: true, get: () => {
+      const stacks = ironSandStacks(g, u);
+      return [`${stacks} stack${stacks === 1 ? '' : 's'} of Iron Sand: ${Math.min(30, stacks)} unpierceable damage reduction.`];
+    } });
+    u.effects.sasoriIronSand = entry;
+  };
+  // Sasori's Barrier on an enemy: layers that stack, each absorbing that enemy's outgoing non-affliction damage
+  // (combat.js) until it is used up or its skill ends. `key` is the skill's status on the enemy.
+  const liveLayers = (g, t) => (t.outgoingBarriers ?? []).filter(layer => layer.until >= g.turn && layer.points > 0);
+  const sasoriBarrierOn = (g, t, u, key) => liveLayers(g, t)
+    .filter(layer => layer.owner === u && (!key || layer.key === key)).reduce((sum, layer) => sum + layer.points, 0);
+  const giveSasoriBarrier = (g, u, t, key, points, until, rules = {}) => {
+    if (g.context?.noEffects || !t.hp || !effect(g, t, key)) return;
+    t.outgoingBarriers = [...liveLayers(g, t), { points, until, owner: u, key, ...rules }];
+    const entry = t.effects[key];
+    if (!Object.getOwnPropertyDescriptor(entry, 'lines')) {
+      Object.defineProperty(entry, 'lines', { enumerable: true,
+        get: () => [`${sasoriBarrierOn(g, t, u, key)} Barrier from this skill (${sasoriBarrierOn(g, t, u)} from Sasori in all).`] });
+    }
+  };
+  // Iron Sand Block's Barrier is permanent: its icon goes once that Barrier is used up.
+  const clearSpentBarrier = (g, u) => living(g, 1 - u.side).forEach(t => {
+    if (t.effects.sasoriIronSandBlock && !sasoriBarrierOn(g, t, u, 'sasoriIronSandBlock')) delete t.effects.sasoriIronSandBlock;
+  });
+  const poisonGasTrap = enemies((g, u, targets) => {
+    const gassed = targets.filter(t => t.hp && marked(g, t, u, 'sasoriThousandHands'));
+    gassed.forEach(t => {
+      apply(g, t, 'sasoriPoisonGasTrap', 2, true, true);
+      giveSasoriBarrier(g, u, t, 'sasoriPoisonGasTrap', 5, g.turn + 3);
+    });
+    repeat(g, u, 2, () => gassed.forEach(t => {
+      if (!t.hp || !effect(g, t, 'sasoriPoisonGasTrap')) return;
+      hit(g, u, t, sasoriBarrierOn(g, t, u), 'affliction');
+      apply(g, t, 'cooldownFreeze', 1, true, true);
+    }));
+  }, { catalogIndex: 4, cooldownSlot: 4 });
+  const ironSandWorld = enemies((g, u, targets) => {
+    const caught = targets.filter(t => available(g, u, t));
+    caught.forEach(t => apply(g, t, 'sasoriIronSandWorld', 3, true, true));
+    const until = g.turn + 5;
+    repeat(g, u, 3, () => {
+      const stacks = ironSandStacks(g, u);
+      caught.forEach(t => {
+        if (!t.hp || !effect(g, t, 'sasoriIronSandWorld')) return;
+        giveSasoriBarrier(g, u, t, 'sasoriIronSandWorld', 10, until);
+        hit(g, u, t, sasoriBarrierOn(g, t, u) + stacks, 'piercing');
+      });
+      spendIronSand(g, u, 10);
+    });
+  }, { catalogIndex: 5, cooldownSlot: 5 });
   const elementalPuppet = (name, opposite, damage, lock) => enemy((g, u, t) => {
     if (marked(g, t, u, opposite)) {
       hit(g, u, t, damage, 'affliction');
@@ -4664,29 +4734,57 @@ globalThis.buildShinobiKits = ({
       }),
       block,
     ],
-    'sasori-of-the-red-sand-(s)': [
-      enemy((g, u, t) => {
-        mark(g, t, u, 'thousandHands', 2);
-        repeat(g, u, 2, () => { hit(g, u, t, 10); u.shields += 5; });
-      }, { replace: (g, u) => effect(g, u, 'ironSand') ? ironKesshu : null }),
+    // Kazekage Puppeteer Sasori (S): Thousand Hands, Chakra Overload, Five Sun Nails, Iron Sand Block (skills 1 to 4),
+    // Poison Gas Trap and Iron Sand World Method (the skills they turn into) and Passive: Iron Sand.
+    'sasori-of-the-red-sand-(s)': Object.assign([
+      // Thousand Hands: 5 Barrier to every enemy each turn for 2 turns (+1 cooldown while they have it), and the
+      // skill is Poison Gas Trap for those 2 turns.
       enemies((g, u, targets) => {
-        u.shields += 5;
-        targets.forEach(t => {
-          const duration = marked(g, t, u, 'thousandHands') ? 6 : 5;
-          afflictionOverTime(g, u, t, duration, 5);
-          trap(g, u, t, duration, (game, _source, target, _classes, { harmful }) => {
-            if (harmful) hit(game, u, target, 5, 'affliction');
-            return false;
-          }, { outgoing: true });
+        const until = g.turn + 3;
+        u.sasoriHandsUntil = until;
+        const caught = targets.filter(t => available(g, u, t));
+        caught.forEach(t => {
+          mark(g, t, u, 'sasoriThousandHands', 2);
+          apply(g, t, 'sasoriThousandHands', 2, true, true);
         });
-      }),
+        repeat(g, u, 2, () => caught.forEach(t =>
+          giveSasoriBarrier(g, u, t, 'sasoriThousandHands', 5, until, { cooldownTax: true })));
+      }, { replace: (g, u) => (u.sasoriHandsUntil ?? -1) >= g.turn ? poisonGasTrap : null }),
+      // Chakra Overload: 20 more stacks for 2 turns, and no limit of 30 meanwhile.
       self((g, u) => {
-        apply(g, u, 'ironSand', 3);
-        repeat(g, u, 3, () => { u.shields += 10; });
-        trap(g, u, u, 3, (game, source) => { hit(game, u, source, 5, 'piercing'); return false; });
-      }, { replace: (g, u) => effect(g, u, 'ironSand') ? ironKaiho : null }),
-      block,
-    ],
+        settleIronSand(g, u);
+        u.sasoriOverloadUntil = g.turn + 3;
+        u.sasoriOverload = 20;
+        apply(g, u, 'sasoriChakraOverload', 2);
+      }),
+      // Five Sun Nails: piercing equal to Iron Sand stacks plus the target's Barrier from Sasori, +10 when only one
+      // of the two counts.
+      enemy((g, u, t) => {
+        const stacks = ironSandStacks(g, u);
+        const barrier = sasoriBarrierOn(g, t, u);
+        hit(g, u, t, stacks + barrier + (stacks && barrier ? 0 : 10), 'piercing');
+      }),
+      // Iron Sand Block: 15 permanent Barrier, then damage equal to the target's Barrier from Sasori plus his stacks;
+      // uses up 5 stacks. At 30 stacks or more it is Iron Sand World Method.
+      enemy((g, u, t) => {
+        if (available(g, u, t)) {
+          apply(g, t, 'sasoriIronSandBlock', Infinity, true, true);
+          giveSasoriBarrier(g, u, t, 'sasoriIronSandBlock', 15, Infinity);
+        }
+        hit(g, u, t, sasoriBarrierOn(g, t, u) + ironSandStacks(g, u));
+        spendIronSand(g, u, 5);
+      }, { replace: (g, u) => ironSandStacks(g, u) >= 30 ? ironSandWorld : null }),
+    ], {
+      // Passive: Iron Sand. 1 stack at the start of each of his turns; 1 unpierceable damage reduction per stack (30 at
+      // most, even past 30 stacks).
+      startTurn(g, u) {
+        gainIronSand(g, u, 1);
+        showIronSand(g, u);
+        clearSpentBarrier(g, u);
+      },
+      damageReduction: (g, u) => Math.min(30, ironSandStacks(g, u)),
+      afterCast(g, u) { clearSpentBarrier(g, u); },
+    }),
     'true-form-sasori': [
       elementalPuppet('flamethrower', 'waterShooter', 20, 'harmStun'),
       elementalPuppet('waterShooter', 'flamethrower', 30, 'supportStun'),
