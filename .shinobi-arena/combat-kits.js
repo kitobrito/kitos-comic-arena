@@ -7279,6 +7279,60 @@ globalThis.buildShinobiKits = ({
         }
       },
     }),
+    'son-goku': (() => {
+      const flowerFruit = enemy((g, u, target) => {
+        const canMark = available(g, u, target);
+        afflictionOverTime(g, u, target, 2, 10);
+        if (canMark) apply(g, target, 'sonGokuFlowerFruit', 2, game => {
+          if (u.hp) strikeAs(game, u, 'Flower-Fruit Mountain', 4, 'affliction, ranged, instant',
+            () => hit(game, u, target, 15, 'affliction'));
+        }, true);
+      }, { catalogIndex: 4, sonGokuSwap: true });
+      const monkeyBite = enemy((g, u, target) => {
+        const canStun = available(g, u, target);
+        hit(g, u, target, 25);
+        if (canStun) stun(g, target, ['physical', 'affliction'], 2);
+      }, { sonGokuSwap: true, replace: (_g, u) => u.sonGokuFlowerFruitNext ? flowerFruit : null });
+      return Object.assign([
+        enemy((g, u, target) => {
+          const canMark = available(g, u, target);
+          hit(g, u, target, 20, 'affliction');
+          if (canMark) mark(g, target, u, 'sonGokuFlameMark', 2);
+        }),
+        monkeyBite,
+        enemy((g, u, target) => {
+          const canStun = available(g, u, target);
+          hit(g, u, target, 20);
+          if (canStun) stun(g, target, 'non-affliction', 2);
+        }),
+        move('ally', (g, u, ally) => {
+          const stacks = (effect(g, ally, 'sonGokuFourTails')?.stacks ?? 0) + 1;
+          const buff = { stacks, strike(game, target) {
+            if (!u.hp) return;
+            strikeAs(game, u, 'Son Goku Four Tails', 3, 'affliction, instant', () => {
+              afflictionOverTime(game, u, target, 2, 5 * stacks);
+            });
+          } };
+          apply(g, ally, 'sonGokuFourTails', Infinity, buff);
+          if (effect(g, ally, 'sonGokuFourTails') === buff) {
+            ally.effects.sonGokuFourTails.lines = [`${stacks} stack${stacks === 1 ? '' : 's'}. New harmful skills apply ${5 * stacks} affliction damage per turn for 2 turns.`];
+          }
+        }),
+      ], {
+        afterCast(g, u) {
+          if (g.context.move?.sonGokuSwap) u.sonGokuFlowerFruitNext = !u.sonGokuFlowerFruitNext;
+        },
+        onSkillDamage(g, u, target) {
+          if (g.context.sonGokuFlameBurn || u.sonGokuFlameTurn === g.turn ||
+              !marked(g, target, u, 'sonGokuFlameMark')) return;
+          u.sonGokuFlameTurn = g.turn;
+          strikeAs(g, u, 'Green Monkey Flame', 0, 'affliction, ranged, instant', () => {
+            g.context.sonGokuFlameBurn = true;
+            afflictionOverTime(g, u, target, 2, 5);
+          });
+        },
+      });
+    })(),
     'the-reaper-of-death': Object.assign([
       // Soul Snatch
       soulSnatch,

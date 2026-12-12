@@ -5811,6 +5811,24 @@ globalThis.shinobiEffectTips = {
   "Isobu heals for the remaining defense from this skill when the turn ends." ]
   }
  },
+  "/chars/son-goku": {
+  "Green Monkey Flame": {
+  "enemy": [
+  "Son Goku’s skills add a 2-turn burn when they damage this fighter." ]
+  },
+  "Monkey Bite": {
+  "enemy": [
+  "Physical and affliction skills are stunned." ]
+  },
+  "Son Goku Tailed Beast Bomb": {
+  "enemy": [
+  "Non-affliction skills are stunned." ]
+  },
+  "Flower-Fruit Mountain": {
+  "enemy": [
+  "Takes 10 affliction damage per turn, plus 15 on turns without a new skill." ]
+  }
+ },
   "/chars/the-reaper-of-death": {
   "Soul Snatch": {
   "enemy": [

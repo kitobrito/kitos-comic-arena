@@ -594,6 +594,10 @@ globalThis.ShinobiCombat = (() => {
     }
     if (target.hp > 0 && target.hp <= 50) extra[target.fighter.id]?.onLowHealth?.(game, target);
     if (damage && target.hp > 0) extra[target.fighter.id]?.onDamageTaken?.(game, target, damage);
+    if (damage && target.hp && source.side !== target.side && game.context?.source === source &&
+        Number.isInteger(game.context.index) && !game.context.noEffects) {
+      extra[source.fighter.id]?.onSkillDamage?.(game, source, target);
+    }
     // Effects that react whenever this character takes affliction damage (True Form Sasori (S)'s Poison-Drenched Wire).
     if (damage && target.hp > 0 && type === 'affliction') {
       for (const watch of [...(target.afflictionWatchers ?? [])]) watch(game, source);
@@ -1127,6 +1131,9 @@ globalThis.ShinobiCombat = (() => {
               if (recipient.side === unit.side) continue;
               effect(game, recipient, 'obitoStyleBarrier')?.(game, unit);
               extra[recipient.fighter.id]?.afterReceivingHarmfulSkill?.(game, recipient, unit);
+              if (!game.context.noEffects && !game.context.convert && recipient.hp) {
+                effect(game, unit, 'sonGokuFourTails')?.strike(game, recipient);
+              }
             }
             // Nano infections spread from an infected fighter who uses a Melee skill (to its targets),
             // and from an infected fighter who receives a helpful skill (to the skill's user).
@@ -1242,6 +1249,7 @@ globalThis.ShinobiCombat = (() => {
         const owner = effect(game, unit, 'punishIdle');
         if (owner.hp) harm(game, owner, unit, 10);
       }
+      if (unit.acted !== game.turn) effect(game, unit, 'sonGokuFlowerFruit')?.(game);
       const chamber = effect(game, unit, 'tortureChamber');
       if (chamber?.hp && unit.acted !== game.turn) harm(game, chamber, unit, 20, 'piercing');
       if (effect(game, unit, 'cooldownFreeze')) unit.cooldown = unit.cooldown.map(until => until > game.turn ? until + 2 : until);

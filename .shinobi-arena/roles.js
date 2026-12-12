@@ -357,6 +357,7 @@
     '/chars/shukaku': 'Disruptor',
     '/chars/matatabi': 'Scaler',
     '/chars/isobu': 'Tank',
+    '/chars/son-goku': 'Afflicter',
   };
 
   const cache = new WeakMap();
