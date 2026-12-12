@@ -354,6 +354,7 @@
     '/chars/edo-tensei-rinnegan-madara-(s)': 'Disruptor',
     '/chars/edo-tensei-sharingan-madara-(s)': 'Bruiser',
     '/chars/the-reaper-of-death': 'Specialist',
+    '/chars/shukaku': 'Disruptor',
   };
 
   const cache = new WeakMap();

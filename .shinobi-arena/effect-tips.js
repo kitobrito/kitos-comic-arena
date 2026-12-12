@@ -5762,6 +5762,25 @@ globalThis.shinobiEffectTips = {
   "The Stone Golem has destructible defense (rebuilt by his first two skills)." ]
   }
  },
+  "/chars/shukaku": {
+  "Sand Buckshot": {
+  "enemy": [
+  "New harmful skills are delayed by 1 turn." ]
+  },
+  "Shukaku Tailed Beast Bomb": {
+  "enemy": [
+  "New harmful skills are delayed by 2 turns." ]
+  },
+  "Shukaku Tail Defense": {
+  "self": [
+  "Damage reduction that drops by 5 with each new non-affliction harmful skill used on Shukaku, and ends at 0.",
+  "Every 3 turns, a random enemy takes damage equal to the reduction." ]
+  },
+  "Grand Sand Mausoleum Seal": {
+  "enemy": [
+  "Banished: treated as dead." ]
+  }
+ },
   "/chars/the-reaper-of-death": {
   "Soul Snatch": {
   "enemy": [

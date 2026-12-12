@@ -121,7 +121,7 @@ globalThis.ShinobiMissions = (() => {
     // Fukasaku (S) and Shima (S) unlock together, from their mission or one purchase.
     'fukasaku-(s)', 'shima-(s)', 'white-snake-orochimaru-(s)', 'eight-headed-serpent-(s)', 'edo-tensei-rinnegan-madara-(s)',
     'edo-tensei-sharingan-madara-(s)', 'the-reaper-of-death', 'edo-tensei-pakura-(s)',
-    'mother-and-father-puppeteer-chiyo-(s)'].map(slug => '/chars/' + slug).concat([...missionOnlyCharacters]));
+    'mother-and-father-puppeteer-chiyo-(s)', 'shukaku'].map(slug => '/chars/' + slug).concat([...missionOnlyCharacters]));
   // The lowest mission rank that unlocks each character (characters with no mission are always owned).
   const unlockRank = new Map();
   for (const mission of globalThis.shinobiMissions) {
