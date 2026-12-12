@@ -62,7 +62,7 @@ const fighterContentFiles = [
     'monster-kakuzu-content.js', 'kakashi-shippuden-content.js', 'fukasaku-shima-content.js', 'white-snake-orochimaru-content.js', 'eight-headed-serpent-content.js', 'rinnegan-madara-content.js', 'sharingan-madara-content.js', 'pakura-rework-content.js',
     'balance-pass-content.js', 'neji-rework-content.js', 'reaper-of-death-content.js', 'drunken-lee-rework-content.js',
     'puppeteer-chiyo-content.js', 'ten-puppets-chiyo-content.js', 'kazekage-sasori-content.js',
-    'true-form-sasori-content.js', 'shukaku-content.js', 'matatabi-content.js',
+    'true-form-sasori-content.js', 'shukaku-content.js', 'matatabi-content.js', 'isobu-content.js',
 ];
 
 module.exports = function shinobiRouter(directory, requireSession, getUsers, bots = null, turnDurationMs = durationMs, getMatches = () => null, requirePageSession = requireSession, getCollection = () => null) {
@@ -313,17 +313,18 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         const candidates = game.teams[1].flatMap(unit => [0, 1, 2, 3].flatMap(skill =>
             engine.options(game, unit, skill).map(target => {
                 const { description } = engine.skillFor(game, unit, skill);
-                const enemy = target === 'all enemies' || target.side === 0;
+                const enemy = target === 'all enemies' || (Array.isArray(target) ? target[0].side : target.side) === 0;
                 const allies = target === 'all allies' ? game.teams[1] : [target];
+                const foes = Array.isArray(target) ? target : typeof target === 'string' ? [] : [target];
                 const damage = Number(description.match(/(\d+)\s+(?:(?:points? of|piercing|affliction)\s+)*damage/i)?.[1] ?? 0);
                 const score = enemy
-                    ? 18 + damage + (target === 'all enemies' ? 18 : (100 - target.hp) / 5) +
+                    ? 18 + damage + (target === 'all enemies' ? 18 : foes.reduce((sum, foe) => sum + (100 - foe.hp) / 5, 0)) +
                         (/stun/i.test(description) ? 10 : 0) -
-                        (typeof target !== 'string' && engine.effect(game, target, 'invulnerable') ? 50 : 0)
+                        foes.filter(foe => engine.effect(game, foe, 'invulnerable')).length * 50
                     : /heal/i.test(description) ? Math.max(...allies.map(ally => ally.hp ? (100 - ally.hp) / 2 : 0))
                     : 8 + (100 - (target.hp ?? unit.hp)) / 5;
                 return { score: score + Math.random() * 8, move: { slot: unit.slot, skill,
-                    target: typeof target === 'string' ? target : { side: target.side, slot: target.slot } } };
+                    target: protocol.encodeTarget(target) } };
             })));
         candidates.sort((left, right) => right.score - left.score);
         for (const { score, move } of candidates) {
@@ -773,7 +774,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
             type: 'turn',
             moves: submitted.moves.map(move => ({
                 slot: move?.slot, skill: move?.skill, chakraColor: move?.chakraColor,
-                target: typeof move?.target === 'string' ? move.target : { side: move?.target?.side, slot: move?.target?.slot },
+                target: protocol.encodeTarget(move?.target),
             })),
             exchanges: submitted.exchanges.map(exchange => ({ from: exchange?.from, to: exchange?.to })),
             random: submitted.random,

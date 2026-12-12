@@ -237,3 +237,8 @@ html.battle-scroll body.bs-shinobi .bs-opp-team .opponent-preview { width: 79px;
 html.battle-scroll body.bs-shinobi .battle-end-panel:has(.battle-end-scene) { width: 560px; padding: 20px 22px 22px; text-align: center; }
 html.battle-scroll body.bs-shinobi .battle-end-portrait.battle-end-scene { position: static; display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; margin: 0 0 12px; object-fit: cover; filter: none; }
 html.battle-scroll body.bs-shinobi .battle-end-panel:has(.battle-end-scene) .battle-end-title { margin-top: 0; }
+
+#sides .character-card[data-first-target] .character-face {
+  outline: 2px solid #ffc26d;
+  outline-offset: 2px;
+}

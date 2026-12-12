@@ -463,6 +463,7 @@ globalThis.ShinobiCombat = (() => {
             (effect(game, target, 'sharingan') || effect(game, target, 'visionGuard') ? 5 : 0);
           value -= target.modifiers.filter(entry => entry.until >= game.turn)
             .reduce((sum, entry) => sum + entry.reduction, 0);
+          value -= effect(game, target, 'isobuRazorShell') ?? 0;
           if (effect(game, target, 'kyuubiChakra')) value -= 10;
           if (target.raikageCharge) value -= 5 + 5 * target.raikageCharge;
           if (target.whiteClones >= 3) value -= 15;
@@ -824,7 +825,7 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function isHarmful(move) {
-    return move?.harmful ?? ['enemy', 'all enemies'].includes(move?.target);
+    return move?.harmful ?? ['enemy', 'all enemies', 'two enemies'].includes(move?.target);
   }
 
   function options(game, unit, index, { ignoreCost = false } = {}) {
@@ -873,6 +874,12 @@ globalThis.ShinobiCombat = (() => {
     // A defeated fighter marked noRevive (the Eight-Headed Serpent after it sacrifices itself) can't be revived.
     const candidates = side => move.allowDefeated
       ? game.teams[side].filter(target => target.hp || !target.noRevive) : living(game, side);
+    if (type === 'two enemies') {
+      if (taunter || forced?.hp || partner?.hp) return [];
+      const targets = living(game, 1 - unit.side)
+        .filter(target => validTarget(target) && !cannotTarget(game, unit, target));
+      return targets.flatMap(first => targets.filter(second => second !== first).map(second => [first, second]));
+    }
     return resolution.selectSkillTargets({
       type: type === 'any' ? 'single-character' : type === 'ally' ? 'self-or-single-ally' : 'single-enemy',
       actorSlot: unit.slot,
@@ -893,9 +900,15 @@ globalThis.ShinobiCombat = (() => {
     if (!alive[0] || !alive[1]) game.winner = alive[0] ? 0 : alive[1] ? 1 : 'draw';
   }
 
+  function matchesTarget(choice, target) {
+    return Array.isArray(choice)
+      ? Array.isArray(target) && choice.length === target.length && choice.every((fighter, index) => fighter === target[index])
+      : choice === target;
+  }
+
   function cast(game, unit, index, target, { prepaid = false, randomPayment = [] } = {}) {
     const choices = options(game, unit, index, { ignoreCost: prepaid });
-    if (!choices.includes(target)) return false;
+    if (!choices.some(choice => matchesTarget(choice, target))) return false;
     unit.lastUsedIndex = index;
     const move = moveFor(game, unit, index);
     const skill = skillFor(game, unit, index, move);
@@ -968,7 +981,8 @@ globalThis.ShinobiCombat = (() => {
       if (guardSource.hp) harm(game, guardSource, unit, 30, 'ignoresGuard');
     }
     let activeIzanagi = [];
-    const allowed = resolution.resolveCastRecipients(actual, {
+    let acceptedPositions;
+    const resolved = resolution.resolveCastRecipients(actual, {
       eligible: recipient => {
         if (kamuiTransportBlocks(game, unit, recipient)) return false;
         if (recipient.side !== unit.side && effect(game, recipient, 'tenTailsShield') && !move.tenTailsRod) return false;
@@ -1005,6 +1019,7 @@ globalThis.ShinobiCombat = (() => {
         (!triggerTraps(game, unit, recipient, classes, counterable, false, { harmful, skill, index }) &&
           !game.context.nullify?.has(recipient))),
       beforeRedirect(targets) {
+        if (move.target === 'two enemies') acceptedPositions = targets.map(target => actual.indexOf(target));
         if (!Array.isArray(recipients) && targets.length && game.context.redirectTarget?.hp) {
           targets[0] = game.context.redirectTarget;
         }
@@ -1063,7 +1078,13 @@ globalThis.ShinobiCombat = (() => {
         }
         return redirected;
       } : undefined,
-    }).filter(recipient => !kamuiTransportBlocks(game, unit, recipient));
+    });
+    const allowed = resolved.filter(recipient => !kamuiTransportBlocks(game, unit, recipient));
+    // Leave a blocked target’s position empty so the other hit keeps its original effect.
+    const ordered = acceptedPositions && actual.map((_, position) => {
+      const recipient = resolved[acceptedPositions.indexOf(position)];
+      return recipient && allowed.includes(recipient) ? recipient : null;
+    });
     if (effect(game, unit, 'leeStrain')) unit.hp = Math.max(1, unit.hp - 10);
     if (unit.hp && !trappedOutgoing && !blockedOutgoing && (allowed.length || move.target === 'all enemies')) {
       const eligible = harmful || move.target === 'self' ? allowed
@@ -1100,7 +1121,7 @@ globalThis.ShinobiCombat = (() => {
               if (harmful && target.side !== unit.side) extra[target.fighter.id]?.onTargeted?.(game, target, unit, classes);
             }
           },
-          apply: effect => effect.action(game, unit, Array.isArray(recipients) ? eligible : eligible[0]),
+          apply: effect => effect.action(game, unit, ordered ?? (Array.isArray(recipients) ? eligible : eligible[0])),
           afterEffects() {
             if (harmful) for (const recipient of eligible) {
               if (recipient.side === unit.side) continue;
@@ -1337,6 +1358,6 @@ globalThis.ShinobiCombat = (() => {
     return [...found.values()];
   }
 
-  return { create, active, cast, end, turnEnd, options, skillName, skillFor, skillCosts, cooldownRemaining, ready, chakraTypes, effect, statuses,
+  return { create, active, cast, end, turnEnd, options, matchesTarget, skillName, skillFor, skillCosts, cooldownRemaining, ready, chakraTypes, effect, statuses,
     pairOf, pairsTogether, validTeam, randomTeam };
 })();

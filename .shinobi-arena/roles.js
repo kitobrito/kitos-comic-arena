@@ -356,6 +356,7 @@
     '/chars/the-reaper-of-death': 'Specialist',
     '/chars/shukaku': 'Disruptor',
     '/chars/matatabi': 'Scaler',
+    '/chars/isobu': 'Tank',
   };
 
   const cache = new WeakMap();
