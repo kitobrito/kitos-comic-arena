@@ -7086,6 +7086,90 @@ globalThis.buildShinobiKits = ({
       },
       beforeTurn(g, u) { if (u.stolenBody) rollStolenSkill(g, u); },
     }),
+    // Shukaku: Sand Buckshot and Shukaku Tailed Beast Bomb delay the enemy's new harmful skills, Drilling Air Bullet
+    // cancels the skills they already delayed, Shukaku Tail Defense is 35 damage reduction that wears down by 5 with
+    // each new non-affliction harmful skill used on him (it ends at 0) and hits back every 3 turns, and the bomb
+    // swaps to Grand Sand Mausoleum Seal (skill 5, its own cooldown) for 2 turns, which banishes one enemy.
+    'shukaku': (() => {
+      const delay = (g, u, t, turns) => apply(g, t, 'delayCast', 1, turns, true);
+      const cancelDelayed = (g, t) => {
+        g.ticks = g.ticks.filter(entry => !(entry.source === t && entry.delayedCast));
+      };
+      const tailActive = (g, u) => Boolean(u.hp && u.shukakuTail?.points > 0);
+      const endTail = (g, u) => {
+        delete u.shukakuTail;
+        delete u.effects.shukakuTail;
+        g.log.push(`${u.fighter.name}'s Shukaku Tail Defense crumbled.`);
+      };
+      // Every 3 turns of Shukaku's (counted from the turn he used it), a random enemy takes the current reduction as damage.
+      const tailStrike = (g, u, tail) => {
+        if (u.shukakuTail !== tail || (g.turn - tail.start) % 6 !== 0) return;
+        const enemies = living(g, 1 - u.side);
+        const open = enemies.filter(t => !effect(g, t, 'invulnerable'));
+        const pool = open.length ? open : enemies;
+        const t = pool[Math.floor(g.random() * pool.length)];
+        if (!t) return;
+        const context = g.context;
+        g.context = { source: u, classes: 'physical, instant, melee', name: 'Shukaku Tail Defense', index: 3, delayed: true };
+        try { credited(g, { side: u.side, slot: u.slot, index: 3, name: 'Shukaku Tail Defense' }, () => hit(g, u, t, tail.points)); }
+        finally { g.context = context; }
+      };
+      const grandSandMausoleumSeal = enemy((g, u, t) => {
+        const rounds = 2;
+        const until = g.turn + rounds * 2 - 1;
+        apply(g, t, 'forgotten', rounds, true, true);
+        if (t.hp && !(t.effects.forgotten?.until >= until)) t.effects.forgotten = { until, value: true };
+        g.log.push(`${t.fighter.name} was sealed away in a sand tomb.`);
+      }, { catalogIndex: 4, cooldownSlot: 4, cannotReflect: true });
+      return Object.assign([
+        // Sand Buckshot
+        enemy((g, u, t) => {
+          const canApply = available(g, u, t);
+          hit(g, u, t, 15, 'piercing');
+          if (canApply) delay(g, u, t, 1);
+          for (const other of allEnemies(g, u).filter(enemy => enemy !== t)) hit(g, u, other, 5, 'piercing');
+        }),
+        // Drilling Air Bullet
+        enemy((g, u, t) => {
+          const canApply = available(g, u, t);
+          hit(g, u, t, 35, 'piercing');
+          if (canApply) cancelDelayed(g, t);
+        }),
+        // Shukaku Tailed Beast Bomb: Grand Sand Mausoleum Seal takes its place for Shukaku's next 2 turns.
+        enemies((g, u, targets) => {
+          for (const t of targets) {
+            const canApply = available(g, u, t);
+            hit(g, u, t, 20);
+            if (canApply) delay(g, u, t, 2);
+          }
+          when(g, u, 'shukakuSeal', 1, 2);
+        }, { replace: (g, u) => window(g, u, 'shukakuSeal') ? grandSandMausoleumSeal : null }),
+        // Shukaku Tail Defense: refreshes to 35 if used while active (the 3-turn count keeps going).
+        self((g, u) => {
+          if (tailActive(g, u)) {
+            u.shukakuTail.points = 35;
+            return;
+          }
+          const tail = { points: 35, start: g.turn };
+          u.shukakuTail = tail;
+          const entry = { value: true, origin: { side: u.side, slot: u.slot, index: 3, name: 'Shukaku Tail Defense', harmful: false } };
+          Object.defineProperty(entry, 'until', { enumerable: true, configurable: true,
+            get: () => u.shukakuTail === tail && tail.points > 0 ? Infinity : -1 });
+          Object.defineProperty(entry, 'lines', { enumerable: true,
+            get: () => [`${tail.points} points of damage reduction.`] });
+          u.effects.shukakuTail = entry;
+          recurring(g, u, () => u.shukakuTail === tail, () => tailStrike(g, u, tail));
+        }),
+      ], {
+        damageReduction: (g, u) => tailActive(g, u) ? u.shukakuTail.points : 0,
+        // Each new non-affliction harmful skill used on Shukaku lowers the reduction by 5; at 0 it ends.
+        afterReceivingHarmfulSkill(g, u) {
+          if (!tailActive(g, u) || String(g.context?.classes ?? '').includes('affliction')) return;
+          u.shukakuTail.points = Math.max(0, u.shukakuTail.points - 5);
+          if (!u.shukakuTail.points) endTail(g, u);
+        },
+      });
+    })(),
     'the-reaper-of-death': Object.assign([
       // Soul Snatch
       soulSnatch,

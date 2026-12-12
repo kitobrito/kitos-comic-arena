@@ -884,8 +884,11 @@ globalThis.ShinobiCombat = (() => {
     }).targets;
   }
 
+  // A team is beaten once every member is dead or banished (treated as dead): two dead and one banished, or one
+  // banished and the other two dying before the banish ends.
   function checkWinner(game) {
-    const alive = game.teams.map((_, side) => game.teams[side].some(unit => unit.hp > 0) ||
+    const banished = unit => unit.effects.forgotten?.until >= game.turn;
+    const alive = game.teams.map((_, side) => game.teams[side].some(unit => unit.hp > 0 && !banished(unit)) ||
       game.ticks.some(entry => entry.resolveWhileDefeated && entry.source.side === side));
     if (!alive[0] || !alive[1]) game.winner = alive[0] ? 0 : alive[1] ? 1 : 'draw';
   }
