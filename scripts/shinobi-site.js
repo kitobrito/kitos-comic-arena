@@ -519,6 +519,34 @@
     }).catch(function () { status(feed, 'News could not be loaded. Please refresh the page.'); });
   }
 
+  // ---- New Releases/Reworks: the faces of the 20 most recently released or reworked characters, newest first.
+  function renderReleases(main) {
+    main.appendChild(el('h1', '', 'New Releases and Reworks'));
+    main.appendChild(el('p', 'shinobi-count', 'The 20 most recently released and reworked characters, newest first. Choose a face to open that character.'));
+    var grid = el('div', 'shinobi-release-grid');
+    main.appendChild(grid);
+    status(grid, 'Loading characters…');
+    Promise.all([roster(), news()]).then(function (data) {
+      var list = data[0];
+      var entries = (globalThis.ShinobiReleases ? globalThis.ShinobiReleases.recent(data[1]) : []).map(function (entry) {
+        var fighter = list.find(function (f) { return f.id === entry.id; });
+        return fighter && fighter.battleReady ? { fighter: fighter, kind: entry.kind } : null;
+      }).filter(Boolean).slice(0, 20);
+      if (!entries.length) { status(grid, 'No new releases or reworks yet.'); return; }
+      grid.replaceChildren.apply(grid, entries.map(function (entry) {
+        var name = entry.fighter.name;
+        var card = link(characterHref(entry.fighter.slug), '', 'shinobi-release-card');
+        card.title = name;
+        card.setAttribute('aria-label', name + (entry.kind === 'rework' ? ' (rework)' : ' (new release)'));
+        var face = el('span', 'shinobi-release-face');
+        face.appendChild(img(entry.fighter.portrait, '', ''));
+        card.append(face, el('span', 'shinobi-release-name', name),
+          el('span', 'shinobi-release-tag is-' + entry.kind, entry.kind === 'rework' ? 'Rework' : 'New'));
+        return card;
+      }));
+    }).catch(function () { status(grid, 'Characters could not be loaded. Please refresh the page.'); });
+  }
+
   // ---- Manual.
   function renderManual(main) {
     var sections = [
@@ -1094,7 +1122,7 @@
     if (page === 'home') { renderHome(); return; }
     if (!main) return;
     ({ characters: renderCharacters, missions: renderMissions, community: renderCommunity, events: renderEvents,
-      manual: renderManual, profile: renderProfile, reset: renderReset, editor: renderEditor })[page]?.(main);
+      manual: renderManual, profile: renderProfile, reset: renderReset, editor: renderEditor, newreleases: renderReleases })[page]?.(main);
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', start);
   else start();

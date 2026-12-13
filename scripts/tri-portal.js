@@ -40,7 +40,7 @@
     if (/^shinobi(-|\.|$)/.test(file)) {
       var shinobiCSS = doc.createElement("link");
       shinobiCSS.rel = "stylesheet";
-      shinobiCSS.href = "/styles/shinobi-site.css?v=new-reworks-v1";
+      shinobiCSS.href = "/styles/shinobi-site.css?v=shinobi-nav-1";
       doc.head.appendChild(shinobiCSS);
     }
     if (/^shattered(-|$)/.test(file)) {
@@ -553,7 +553,7 @@
       doc.body.classList.add("tp-native");
       if (!referenceHomepage) {
         var referenceScript = doc.createElement("script");
-        referenceScript.src = "/scripts/reference-site.js?v=pulse-studio-1";
+        referenceScript.src = "/scripts/reference-site.js?v=shinobi-nav-1";
         doc.head.appendChild(referenceScript);
       }
     }
