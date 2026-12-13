@@ -40,7 +40,7 @@
     if (/^shinobi(-|\.|$)/.test(file)) {
       var shinobiCSS = doc.createElement("link");
       shinobiCSS.rel = "stylesheet";
-      shinobiCSS.href = "/styles/shinobi-site.css?v=shinobi-nav-1";
+      shinobiCSS.href = "/styles/shinobi-site.css?v=shinobi-releases-35";
       doc.head.appendChild(shinobiCSS);
     }
     if (/^shattered(-|$)/.test(file)) {
