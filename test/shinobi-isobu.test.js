@@ -26,7 +26,7 @@ test('Isobu joins after Matatabi and unlocks by completing a Jinchuuriki mission
   const index = roster.findIndex(fighter => fighter.id === id);
   assert.equal(roster[index - 1].id, '/chars/matatabi');
   assert.ok(engine.ready.has(id));
-  assert.deepEqual(roster[index].skills.map(skill => Number(skill.cooldown)), [2, 2, 3, 3]);
+  assert.deepEqual(roster[index].skills.map(skill => Number(skill.cooldown)), [2, 2, 3, 2]);
   const mission = missions.find(entry => entry.id === '/mission/the-three-tailed-turtle');
   assert.deepEqual(mission.unlocks, [id]);
   assert.equal(rankOf(mission), 7);
@@ -120,7 +120,7 @@ test('Tailed Beast Bomb builds defense twice and uses its remaining defense for 
   assert.ok(isobu.barriers[0].until < game.turn);
 });
 
-test('Three Tailed Defense forces harmful skills onto Isobu, then heals remaining defense and has cooldown 3', () => {
+test('Three Tailed Defense forces harmful skills onto Isobu, then heals remaining defense and has cooldown 2', () => {
   const { game, isobu, naruto, sasuke, sakura } = battle();
   isobu.hp = 50;
   assert.ok(engine.cast(game, isobu, 3, isobu));
@@ -134,6 +134,6 @@ test('Three Tailed Defense forces harmful skills onto Isobu, then heals remainin
   assert.equal(isobu.hp, 50);
   engine.end(game);
   assert.equal(isobu.hp, 50 + remaining);
-  assert.equal(engine.cooldownRemaining(game, isobu, 3), 3);
+  assert.equal(engine.cooldownRemaining(game, isobu, 3), 2);
   assert.equal(engine.effect(game, sasuke, 'monsterTaunt'), undefined);
 });
