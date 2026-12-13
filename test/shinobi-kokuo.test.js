@@ -102,7 +102,7 @@ test('Tailed Beast Bomb has a cheaper area follow-up the next turn only', () => 
   assert.deepEqual(engine.skillCosts(game, kokuo, 2), ['bloodline', 'ninjutsu']);
 });
 
-test('Five Tails gives 10 defense, then each new enemy skill on Kokuo gives 4 defense and hits every enemy for 4 affliction per stack', () => {
+test('Five Tails gives 10 defense, then each new enemy skill on Kokuo gives 4 defense, 4 affliction to that enemy and 2 to the others, per stack', () => {
   const { game, kokuo, naruto, sasuke, sakura, shino } = battle();
   assert.deepEqual(engine.skillCosts(game, kokuo, 3), ['random']);
   cast(game, kokuo, 3, kokuo);
@@ -112,11 +112,11 @@ test('Five Tails gives 10 defense, then each new enemy skill on Kokuo gives 4 de
   enemyTurn(game, () => {
     const before = kokuo.barriers.length;
     cast(game, sakura, 0, kokuo);
-    assert.deepEqual([sasuke.hp, sakura.hp, shino.hp], [96, 96, 96], 'an enemy skill on Kokuo hits every enemy for 4');
+    assert.deepEqual([sasuke.hp, sakura.hp, shino.hp], [98, 96, 98], 'the attacker takes 4, the others 2');
     assert.equal(kokuo.barriers.at(-1).points, 4, 'and gives him 4 destructible defense');
     assert.ok(kokuo.barriers.length >= before);
     cast(game, shino, 0, naruto);
-    assert.deepEqual([sasuke.hp, sakura.hp], [96, 96], 'an enemy skill on an ally does not trigger it');
+    assert.deepEqual([sasuke.hp, sakura.hp], [98, 96], 'an enemy skill on an ally does not trigger it');
   });
   nextRound(game); // KO Punch stunned Kokuo for his turn
   const hp = [sasuke.hp, sakura.hp, shino.hp];
@@ -128,7 +128,7 @@ test('Five Tails gives 10 defense, then each new enemy skill on Kokuo gives 4 de
   const stacked = [sakura.hp, shino.hp];
   enemyTurn(game, () => {
     cast(game, sakura, 0, kokuo);
-    assert.deepEqual([sakura.hp, shino.hp], stacked.map(value => value - 8), 'two stacks deal 8');
+    assert.deepEqual([sakura.hp, shino.hp], [stacked[0] - 8, stacked[1] - 4], 'two stacks deal 8 to the attacker and 4 to the others');
     assert.equal(kokuo.barriers.at(-1).points, 8, 'and give 8 defense');
   });
 });
