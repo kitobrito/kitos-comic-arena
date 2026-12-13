@@ -1,6 +1,6 @@
 'use strict';
 
-// The Shinobi menu's Characters and New Releases/Reworks buttons, the page that shows the 39 newest
+// The Shinobi menu's Characters and New Releases/Reworks buttons, the page that shows the 45 newest
 // released or reworked characters, and the news post about them.
 const assert = require('node:assert/strict');
 const test = require('node:test');
@@ -59,8 +59,15 @@ test('the newest releases and reworks come from the news, newest first, with bal
     { id: '/chars/samehada-fusion-kisame-(s)', kind: 'rework' },
     { id: '/chars/uchiha-itachi', kind: 'rework' },
   ]);
+  assert.deepEqual(shown.slice(39, 45), [
+    { id: '/chars/edo-tensei-torune-aburame-(s)', kind: 'new' },
+    { id: '/chars/shinobi-alliance-darui-(s)', kind: 'new' },
+    { id: '/chars/shinobi-alliance-ohnoki-(s)', kind: 'new' },
+    { id: '/chars/shinobi-alliance-a-(s)', kind: 'new' },
+    { id: '/chars/edo-tensei-susanoo-madara-(s)', kind: 'new' },
+    { id: '/chars/et-mokuton-madara-(s)', kind: 'new' },
+  ]);
   assert.equal(kind['/chars/5th-gate-rock-lee'], 'new');
-  assert.equal(kind['/chars/shinobi-alliance-ohnoki-(s)'], undefined, 'a balance note in the roundup is not a rework');
 });
 
 test('a character keeps its newest entry, and posts that are not releases or reworks are skipped', () => {
@@ -103,7 +110,7 @@ test('the New Releases/Reworks page is served and draws the faces', () => {
   assert.ok(read('server.js').includes("'/shinobi-newreleases': 'shinobi-newreleases.html'"));
   const site = read('scripts/shinobi-site.js');
   assert.ok(site.includes('newreleases: renderReleases'));
-  assert.ok(site.includes('var limit = 39;'));
+  assert.ok(site.includes('var limit = 45;'));
   assert.ok(site.includes('.slice(0, limit)'));
   assert.ok(site.includes("link(characterHref(entry.fighter.slug), '', 'shinobi-release-card')"));
 });
