@@ -521,7 +521,7 @@
 
   // ---- New Releases/Reworks.
   function renderReleases(main) {
-    var limit = 35;
+    var limit = 39;
     main.appendChild(el('h1', '', 'New Releases and Reworks'));
     main.appendChild(el('p', 'shinobi-count', 'The ' + limit + ' most recently released and reworked characters, newest first. Choose a face to open that character.'));
     var grid = el('div', 'shinobi-release-grid');
