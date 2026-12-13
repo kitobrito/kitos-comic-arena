@@ -64,6 +64,7 @@ test('Steam Headbutt hits one enemy for 20 and all enemies for 10 affliction, wi
   assert.ok(engine.effect(game, kokuo, 'kokuoSteam'));
   assert.ok(engine.effect(game, kokuo, 'stunImmune'));
   assert.equal(engine.effect(game, naruto, 'kokuoSteam'), undefined);
+  assert.equal(engine.effect(game, naruto, 'stunImmune'), undefined, 'first use: only Kokuo ignores stuns');
   enemyTurn(game, () => {
     cast(game, sakura, 0, kokuo);
     assert.equal(kokuo.hp, 84, '20 damage reduced by 20%');
@@ -71,6 +72,11 @@ test('Steam Headbutt hits one enemy for 20 and all enemies for 10 affliction, wi
   });
   cast(game, kokuo, 1, sasuke);
   assert.ok(engine.effect(game, naruto, 'kokuoSteam'), 'used again: the whole team gets the reduction');
+  assert.ok(engine.effect(game, naruto, 'stunImmune'), 'used again: the whole team ignores stuns too');
+  enemyTurn(game, () => {
+    cast(game, sakura, 0, naruto);
+    assert.deepEqual(engine.effect(game, naruto, 'stun'), undefined, 'Naruto ignores the stun');
+  });
 });
 
 test('Steam Headbutt reduction also works against piercing damage', () => {
@@ -96,20 +102,33 @@ test('Tailed Beast Bomb has a cheaper area follow-up the next turn only', () => 
   assert.deepEqual(engine.skillCosts(game, kokuo, 2), ['bloodline', 'ninjutsu']);
 });
 
-test('Five Tails gives 15 defense and each new skill afterwards hits every enemy for 4 affliction per stack', () => {
-  const { game, kokuo, sasuke, sakura, shino } = battle();
+test('Five Tails gives 10 defense, then each new enemy skill on Kokuo gives 4 defense and hits every enemy for 4 affliction per stack', () => {
+  const { game, kokuo, naruto, sasuke, sakura, shino } = battle();
   assert.deepEqual(engine.skillCosts(game, kokuo, 3), ['random']);
   cast(game, kokuo, 3, kokuo);
-  assert.deepEqual([sasuke.hp, sakura.hp, shino.hp], [100, 100, 100], 'the first cast adds the stack only');
-  assert.equal(kokuo.barriers.at(-1).points, 15);
-  nextRound(game);
+  assert.deepEqual([sasuke.hp, sakura.hp, shino.hp], [100, 100, 100], 'casting it deals no damage');
+  assert.equal(kokuo.barriers.at(-1).points, 10);
+  assert.equal(engine.effect(game, kokuo, 'kokuoFiveTails'), 1);
+  enemyTurn(game, () => {
+    const before = kokuo.barriers.length;
+    cast(game, sakura, 0, kokuo);
+    assert.deepEqual([sasuke.hp, sakura.hp, shino.hp], [96, 96, 96], 'an enemy skill on Kokuo hits every enemy for 4');
+    assert.equal(kokuo.barriers.at(-1).points, 4, 'and gives him 4 destructible defense');
+    assert.ok(kokuo.barriers.length >= before);
+    cast(game, shino, 0, naruto);
+    assert.deepEqual([sasuke.hp, sakura.hp], [96, 96], 'an enemy skill on an ally does not trigger it');
+  });
+  nextRound(game); // KO Punch stunned Kokuo for his turn
+  const hp = [sasuke.hp, sakura.hp, shino.hp];
   cast(game, kokuo, 0, sasuke);
-  assert.deepEqual([sasuke.hp, sakura.hp, shino.hp], [66, 96, 96]);
+  assert.deepEqual([sakura.hp, shino.hp], hp.slice(1), 'his own skills no longer trigger it');
   for (let i = 0; i < 4; i++) nextRound(game);
   cast(game, kokuo, 3, kokuo);
   assert.equal(engine.effect(game, kokuo, 'kokuoFiveTails'), 2);
-  assert.deepEqual([sasuke.hp, sakura.hp, shino.hp], [62, 92, 92], 'the second cast triggers the first stack');
-  nextRound(game);
-  cast(game, kokuo, 0, shino);
-  assert.deepEqual([sasuke.hp, sakura.hp, shino.hp], [54, 84, 54]);
+  const stacked = [sakura.hp, shino.hp];
+  enemyTurn(game, () => {
+    cast(game, sakura, 0, kokuo);
+    assert.deepEqual([sakura.hp, shino.hp], stacked.map(value => value - 8), 'two stacks deal 8');
+    assert.equal(kokuo.barriers.at(-1).points, 8, 'and give 8 defense');
+  });
 });

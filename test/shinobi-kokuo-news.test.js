@@ -25,6 +25,9 @@ test('Kokuo news post shows all his skills and his mission', async () => {
   assert.equal(fighter.skills.length, 4);
   for (const skill of fighter.skills) assert.ok(text.includes(skill.name), skill.name);
   assert.ok(text.includes('win 6 battles in a row with Edo Tensei Yugito (S), Edo Tensei Yagura (S) or Edo Tensei Fuu (S)'));
+  assert.ok(text.includes('whole team the stun immunity'), 'mentions the Steam Headbutt update');
+  assert.ok(text.includes('triggers when enemies use new skills on him'), 'mentions the Five Tails update');
+  assert.ok(fighter.skills[1].description.includes('damage reduction and stun immunity are given to Kokuo’s entire team'));
   assert.ok(blocks.some(block => block.href === '/shinobi-missions?mission=the-five-tailed-horse'));
   assert.ok(fs.existsSync(path.join(__dirname, '../.shinobi-arena/art/kokuo/mission.jpg')));
   assert.ok(!/ [-–—] /.test(text), 'no dashes');
