@@ -1,0 +1,115 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const test = require('node:test');
+require('../shinobi-router.cjs')(path.resolve(__dirname, '../.shinobi-arena'), (_req, _res, next) => next(), () => null);
+const engine = globalThis.ShinobiCombat;
+const id = '/chars/kokuo';
+
+function battle() {
+  const game = engine.create([
+    [id, '/chars/uzumaki-naruto', '/chars/inuzuka-kiba'],
+    ['/chars/uchiha-sasuke', '/chars/haruno-sakura', '/chars/aburame-shino'],
+  ], () => 0);
+  game.chakra = game.teams.map(() => Object.fromEntries(engine.chakraTypes.map(type => [type, 20])));
+  const [[kokuo, naruto, kiba], [sasuke, sakura, shino]] = game.teams;
+  return { game, kokuo, naruto, kiba, sasuke, sakura, shino };
+}
+
+const cast = (game, unit, skill, target) => assert.ok(engine.cast(game, unit, skill, target, { prepaid: true }));
+const nextRound = game => { engine.end(game); engine.end(game); };
+const enemyTurn = (game, action) => { engine.end(game); action(); engine.end(game); };
+
+test('Kokuo follows Son Goku and has a Jinchuuriki unlock mission', () => {
+  const { roster } = globalThis.shinobiRoster;
+  const index = roster.findIndex(fighter => fighter.id === id);
+  assert.equal(roster[index - 1].id, '/chars/son-goku');
+  assert.equal(roster[index].skills.length, 4);
+  assert.deepEqual(roster[index].skills.map(skill => skill.cooldown), ['None', 'None', 'None', '4']);
+  assert.equal(engine.ready.has(id), true);
+  const { missions, rankOf, owned } = globalThis.ShinobiMissions;
+  const mission = missions.find(entry => entry.id === '/mission/the-five-tailed-horse');
+  assert.equal(rankOf(mission), 7);
+  assert.deepEqual(mission.unlocks, [id]);
+  assert.deepEqual(mission.rules, [{ type: 'streak', goal: 6, fighters:
+    ['/chars/edo-tensei-yugito-(s)', '/chars/edo-tensei-yagura-(s)', '/chars/edo-tensei-fuu-(s)'] }]);
+  assert.equal(owned(id), false);
+});
+
+test('Breaking Horns deals 30 piercing, stops the target from using harmful skills on Kokuo, and adds ignore helpful when repeated', () => {
+  const { game, kokuo, naruto, sasuke, sakura } = battle();
+  assert.deepEqual(engine.skillCosts(game, kokuo, 0), ['taijutsu', 'random']);
+  cast(game, kokuo, 0, sasuke);
+  assert.equal(sasuke.hp, 70);
+  engine.end(game);
+  assert.ok(!engine.options(game, sasuke, 0).includes(kokuo), 'feared enemy cannot target Kokuo');
+  assert.ok(engine.options(game, sasuke, 0).includes(naruto));
+  assert.ok(engine.options(game, sakura, 0).includes(kokuo), 'other enemies still can');
+  assert.equal(engine.effect(game, sasuke, 'ignoreHelpful'), undefined);
+  engine.end(game);
+  cast(game, kokuo, 0, sasuke);
+  assert.equal(sasuke.hp, 40);
+  assert.equal(engine.effect(game, sasuke, 'ignoreHelpful'), true);
+  nextRound(game);
+  engine.end(game);
+  assert.ok(engine.options(game, sasuke, 0).includes(kokuo));
+});
+
+test('Steam Headbutt hits one enemy for 20 and all enemies for 10 affliction, with 20% unpierceable reduction', () => {
+  const { game, kokuo, naruto, sasuke, sakura, shino } = battle();
+  assert.deepEqual(engine.skillCosts(game, kokuo, 1), ['genjutsu', 'random']);
+  cast(game, kokuo, 1, sasuke);
+  assert.deepEqual([sasuke.hp, sakura.hp, shino.hp], [70, 90, 90]);
+  assert.ok(engine.effect(game, kokuo, 'kokuoSteam'));
+  assert.ok(engine.effect(game, kokuo, 'stunImmune'));
+  assert.equal(engine.effect(game, naruto, 'kokuoSteam'), undefined);
+  enemyTurn(game, () => {
+    cast(game, sakura, 0, kokuo);
+    assert.equal(kokuo.hp, 84, '20 damage reduced by 20%');
+    assert.deepEqual(engine.effect(game, kokuo, 'stun'), undefined, 'Kokuo ignores the stun');
+  });
+  cast(game, kokuo, 1, sasuke);
+  assert.ok(engine.effect(game, naruto, 'kokuoSteam'), 'used again: the whole team gets the reduction');
+});
+
+test('Steam Headbutt reduction also works against piercing damage', () => {
+  const game = engine.create([[id, '/chars/uzumaki-naruto', '/chars/inuzuka-kiba'], [id, '/chars/haruno-sakura', '/chars/aburame-shino']], () => 0);
+  game.chakra = game.teams.map(() => Object.fromEntries(engine.chakraTypes.map(type => [type, 20])));
+  const [[kokuo], [rival]] = game.teams;
+  cast(game, kokuo, 1, rival);
+  engine.end(game);
+  cast(game, rival, 0, kokuo);
+  assert.equal(kokuo.hp, 76, '30 piercing reduced by 20%');
+});
+
+test('Tailed Beast Bomb has a cheaper area follow-up the next turn only', () => {
+  const { game, kokuo, sasuke, sakura, shino } = battle();
+  assert.deepEqual(engine.skillCosts(game, kokuo, 2), ['bloodline', 'ninjutsu']);
+  cast(game, kokuo, 2, sasuke);
+  assert.deepEqual([sasuke.hp, sakura.hp, shino.hp], [65, 85, 85]);
+  nextRound(game);
+  assert.deepEqual(engine.skillCosts(game, kokuo, 2), ['ninjutsu']);
+  cast(game, kokuo, 2, 'all enemies');
+  assert.deepEqual([sasuke.hp, sakura.hp, shino.hp], [50, 70, 70]);
+  nextRound(game);
+  assert.deepEqual(engine.skillCosts(game, kokuo, 2), ['bloodline', 'ninjutsu']);
+});
+
+test('Five Tails gives 15 defense and each new skill afterwards hits every enemy for 4 affliction per stack', () => {
+  const { game, kokuo, sasuke, sakura, shino } = battle();
+  assert.deepEqual(engine.skillCosts(game, kokuo, 3), ['random']);
+  cast(game, kokuo, 3, kokuo);
+  assert.deepEqual([sasuke.hp, sakura.hp, shino.hp], [100, 100, 100], 'the first cast adds the stack only');
+  assert.equal(kokuo.barriers.at(-1).points, 15);
+  nextRound(game);
+  cast(game, kokuo, 0, sasuke);
+  assert.deepEqual([sasuke.hp, sakura.hp, shino.hp], [66, 96, 96]);
+  for (let i = 0; i < 4; i++) nextRound(game);
+  cast(game, kokuo, 3, kokuo);
+  assert.equal(engine.effect(game, kokuo, 'kokuoFiveTails'), 2);
+  assert.deepEqual([sasuke.hp, sakura.hp, shino.hp], [62, 92, 92], 'the second cast triggers the first stack');
+  nextRound(game);
+  cast(game, kokuo, 0, shino);
+  assert.deepEqual([sasuke.hp, sakura.hp, shino.hp], [54, 84, 54]);
+});

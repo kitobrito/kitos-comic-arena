@@ -7333,6 +7333,58 @@ globalThis.buildShinobiKits = ({
         },
       });
     })(),
+    // Kokuo: Breaking Horns and Steam Headbutt grow stronger when used two turns in a row; the Tailed Beast Bomb
+    // has a cheap area follow-up the next turn; each Five Tails adds 4 affliction to every enemy per new skill.
+    'kokuo': (() => {
+      const bombFollowUp = enemies((g, u, targets) => {
+        for (const target of targets) hit(g, u, target, 15, 'affliction');
+      }, { catalogIndex: 2, cost: () => ['ninjutsu'] });
+      return Object.assign([
+        enemy((g, u, target) => {
+          const canFear = available(g, u, target);
+          const again = last(g, u, 0);
+          hit(g, u, target, 30, 'piercing');
+          if (!canFear || !target.hp) return;
+          apply(g, target, 'kokuoFear', 1, u, true);
+          const fear = effect(g, target, 'kokuoFear');
+          if (fear === u) (target.cannotTarget ??= []).push({
+            target: u, active: game => u.hp > 0 && effect(game, target, 'kokuoFear') === u,
+          });
+          if (again) apply(g, target, 'ignoreHelpful', 1, true, true);
+        }),
+        enemy((g, u, target) => {
+          const again = last(g, u, 1);
+          for (const ally of again ? living(g, u.side) : [u]) apply(g, ally, 'kokuoSteam', 1);
+          apply(g, u, 'stunImmune', 1);
+          hit(g, u, target, 20);
+          for (const foe of allEnemies(g, u)) hit(g, u, foe, 10, 'affliction');
+        }),
+        enemy((g, u, target) => {
+          hit(g, u, target, 20);
+          for (const foe of allEnemies(g, u)) hit(g, u, foe, 15, 'affliction');
+          u.kokuoBombFollowUp = g.turn + 2;
+          apply(g, u, 'kokuoBombFollowUp', 2);
+        }, { replace: (g, u) => u.kokuoBombFollowUp === g.turn ? bombFollowUp : null }),
+        self((g, u) => {
+          if (g.context?.noEffects) return;
+          (u.barriers ??= []).push({ points: 15, until: Infinity, shown: true });
+          u.kokuoFiveTails = (u.kokuoFiveTails ?? 0) + 1;
+          apply(g, u, 'kokuoFiveTails', Infinity, u.kokuoFiveTails);
+          if (u.effects.kokuoFiveTails) {
+            const stacks = u.kokuoFiveTails;
+            u.effects.kokuoFiveTails.lines = [`${stacks} stack${stacks === 1 ? '' : 's'}. Each new skill Kokuo uses deals ${4 * stacks} affliction damage to all enemies.`];
+          }
+        }),
+      ], {
+        afterCast(g, u) {
+          const stacks = (u.kokuoFiveTails ?? 0) - (g.context?.index === 3 && !g.context.noEffects ? 1 : 0);
+          if (!u.hp || stacks <= 0) return;
+          strikeAs(g, u, 'Kokuo Five Tails', 3, 'affliction, instant', () => {
+            for (const foe of living(g, 1 - u.side)) hit(g, u, foe, 4 * stacks, 'affliction');
+          });
+        },
+      });
+    })(),
     'the-reaper-of-death': Object.assign([
       // Soul Snatch
       soulSnatch,

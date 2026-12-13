@@ -449,6 +449,8 @@ globalThis.ShinobiCombat = (() => {
         if (effect(game, target, 'whirlwindGuard')) value *= .65;
         // Edo Tensei Rinnegan: 35% damage reduction that piercing damage doesn't get past.
         if (effect(game, target, 'rinneganGuard')) value *= .65;
+        // Kokuo's Steam Headbutt: 20% damage reduction that piercing damage doesn't get past.
+        if (effect(game, target, 'kokuoSteam')) value *= .8;
         if (effect(game, target, 'killerImpulse')) value *= .25;
         if ((target.susanoo?.points && target.susanooMangekyo) || target.katsuyuHealth > 0) value *= .75;
         if (target.hachibi === 1) value -= 5;
