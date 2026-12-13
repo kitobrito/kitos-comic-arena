@@ -5,7 +5,8 @@ const key = 'shinobi-kokuo-news-v2';
 const id = '6a211c110000000000000059';
 const paragraphs = [
     'Kokuo joins the roster after Son Goku. Breaking Horns deals 30 piercing damage and stops the target from using harmful skills on him, and Steam Headbutt shields him with 20% damage reduction while hitting every enemy.',
-    'Use Breaking Horns or Steam Headbutt two turns in a row for a bonus. Update: Steam Headbutt used again now gives his whole team the stun immunity along with the damage reduction. Kokuo Tailed Beast Bomb gets a cheap follow-up the next turn, and every Kokuo Five Tails adds 4 affliction damage to all enemies whenever he uses a new skill.',
+    'Use Breaking Horns or Steam Headbutt two turns in a row for a bonus. Kokuo Tailed Beast Bomb gets a cheap follow-up the next turn, and Kokuo Five Tails gives him 10 destructible defense, then each new enemy skill used on him gives him 4 more and deals 4 affliction damage to all enemies. This stacks.',
+    'Update: Steam Headbutt used again now gives his whole team the stun immunity along with the damage reduction. Kokuo Five Tails now starts at 10 destructible defense and triggers when enemies use new skills on him, instead of when he uses one.',
     'To unlock Kokuo through The Five-Tailed Horse, reach Jinchuuriki and win 6 battles in a row with Edo Tensei Yugito (S), Edo Tensei Yagura (S) or Edo Tensei Fuu (S).',
 ];
 

@@ -26,7 +26,7 @@
         'Deals 20 damage to one enemy and 15 affliction damage to all enemies. For 1 turn, this skill costs 1 ninjutsu chakra and only deals 15 affliction damage to all enemies.',
         0, 'tailed-beast-bomb', 'Affliction, Instant, Ranged.', 'bloodline', 'ninjutsu'),
       skill('Kokuo Five Tails',
-        'Kokuo gains 15 destructible defense. For the rest of the game, Kokuo deals 4 affliction damage to all enemies each time he uses a new skill. This stacks.',
+        'Kokuo gains 10 destructible defense. For the rest of the game, each time a new enemy skill is used on Kokuo, he gains 4 destructible defense and deals 4 affliction damage to all enemies. This stacks.',
         4, 'five-tails', 'Affliction, Instant.', 'random'),
     ],
   };

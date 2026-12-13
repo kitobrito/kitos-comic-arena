@@ -7369,18 +7369,21 @@ globalThis.buildShinobiKits = ({
         }, { replace: (g, u) => u.kokuoBombFollowUp === g.turn ? bombFollowUp : null }),
         self((g, u) => {
           if (g.context?.noEffects) return;
-          (u.barriers ??= []).push({ points: 15, until: Infinity, shown: true });
+          (u.barriers ??= []).push({ points: 10, until: Infinity, shown: true });
           u.kokuoFiveTails = (u.kokuoFiveTails ?? 0) + 1;
           apply(g, u, 'kokuoFiveTails', Infinity, u.kokuoFiveTails);
           if (u.effects.kokuoFiveTails) {
             const stacks = u.kokuoFiveTails;
-            u.effects.kokuoFiveTails.lines = [`${stacks} stack${stacks === 1 ? '' : 's'}. Each new skill Kokuo uses deals ${4 * stacks} affliction damage to all enemies.`];
+            u.effects.kokuoFiveTails.lines = [`${stacks} stack${stacks === 1 ? '' : 's'}. Each new enemy skill used on Kokuo gives him ${4 * stacks} destructible defense and deals ${4 * stacks} affliction damage to all enemies.`];
           }
         }),
       ], {
-        afterCast(g, u) {
-          const stacks = (u.kokuoFiveTails ?? 0) - (g.context?.index === 3 && !g.context.noEffects ? 1 : 0);
-          if (!u.hp || stacks <= 0) return;
+        // Kokuo Five Tails: each new enemy skill used on Kokuo gives him 4 destructible defense and
+        // deals 4 affliction damage to all enemies, per stack.
+        afterReceivingHarmfulSkill(g, u) {
+          const stacks = u.kokuoFiveTails ?? 0;
+          if (!u.hp || stacks <= 0 || !effect(g, u, 'kokuoFiveTails')) return;
+          (u.barriers ??= []).push({ points: 4 * stacks, until: Infinity, shown: true });
           strikeAs(g, u, 'Kokuo Five Tails', 3, 'affliction, instant', () => {
             for (const foe of living(g, 1 - u.side)) hit(g, u, foe, 4 * stacks, 'affliction');
           });

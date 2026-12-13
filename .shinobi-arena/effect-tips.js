@@ -5846,7 +5846,7 @@ globalThis.shinobiEffectTips = {
   },
   "Kokuo Five Tails": {
   "self": [
-  "Each new skill Kokuo uses deals 4 affliction damage to all enemies per stack." ]
+  "Each new enemy skill used on Kokuo gives him 4 destructible defense and deals 4 affliction damage to all enemies per stack." ]
   }
  },
   "/chars/the-reaper-of-death": {
