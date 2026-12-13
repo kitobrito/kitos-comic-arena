@@ -90,6 +90,8 @@ html.battle-scroll body.bs-shinobi #sides.targeting .character-card.target-inval
 html.battle-scroll body.bs-shinobi #sides.targeting .character-card.targetable .character-face { box-shadow: 0 0 0 3px var(--bs-accent), 0 0 14px var(--bs-accent); animation: bs-target 0.9s ease-in-out infinite alternate; }
 html.battle-scroll body.bs-shinobi #sides[data-area-hover="enemies"] .character-card.area-target[data-team="enemies"] .character-face,
 html.battle-scroll body.bs-shinobi #sides[data-area-hover="allies"] .character-card.area-target[data-team="allies"] .character-face { box-shadow: 0 0 0 4px #fff, 0 0 18px var(--bs-accent); }
+/* The first enemy picked for a two-enemy skill stays lit while the second is chosen. */
+html.battle-scroll body.bs-shinobi #sides.targeting .character-card.first-target .character-face { filter: none; box-shadow: 0 0 0 4px #fff, 0 0 16px var(--bs-accent) !important; cursor: default; }
 @keyframes bs-target { from { filter: brightness(1); } to { filter: brightness(1.18); } }
 
 /* ---- Your skill scrolls: the queued-skill box and four skills (buttons). */

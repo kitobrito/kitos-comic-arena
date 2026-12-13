@@ -539,9 +539,10 @@
     return randomChakraState(planned)?.remaining === 0 && !missingSkillPayment(planned);
   }
 
-  function withMove(unit, index, target) {
+  function withMove(unit, index, target, secondTarget = null) {
     const move = { slot: unit.slot, skill: index,
-      target: typeof target === 'string' ? target : { side: target.side, slot: target.slot } };
+      target: typeof target === 'string' ? target : { side: target.side, slot: target.slot },
+      ...(secondTarget ? { secondTarget: { side: secondTarget.side, slot: secondTarget.slot } } : {}) };
     const draft = [...queued];
     const slot = draft.findIndex(entry => entry.slot === unit.slot);
     if (slot < 0) draft.push(move);
@@ -550,6 +551,11 @@
   }
 
   function legalTargets(unit, index) {
+    // Second step of a two-enemy skill: the enemies that can be its second target.
+    if (pending?.unit === unit && pending.index === index && pending.first) {
+      return engine.secondTargets(game, unit, index, pending.first).filter(target =>
+        protocol.plan(game, withMove(unit, index, pending.first, target), exchanges));
+    }
     return engine.options(game, unit, index, { ignoreCost: true }).filter(target =>
       protocol.plan(game, withMove(unit, index, target), exchanges));
   }
@@ -686,7 +692,16 @@
 
   function choose(target) {
     if (!pending) return;
-    const draft = withMove(pending.unit, pending.index, target);
+    // A two-enemy skill asks for its second enemy after the first, when there is one to pick.
+    if (!pending.first && typeof target !== 'string' &&
+        engine.secondTargets(game, pending.unit, pending.index, target).length) {
+      pending = { ...pending, first: target };
+      playArenaSound('click');
+      render();
+      return;
+    }
+    const draft = pending.first ? withMove(pending.unit, pending.index, pending.first, target)
+      : withMove(pending.unit, pending.index, target);
     if (protocol.plan(game, draft, exchanges)) {
       queued = draft;
       random = {};
@@ -792,7 +807,12 @@
         element('p', skill.description, 'ingameskilldescription'),
         element('p', `CLASSES: ${skill.classes || 'UNLISTED'}`, 'ingameclasses'),
         element('p', `COOLDOWN: ${skill.cooldown || 0}${cooldown ? ` (${cooldown} LEFT)` : ''}`, 'ingamecooldown'));
-      if (pending) nodes.push(element('p', 'CHOOSE A HIGHLIGHTED CHARACTER. CLICK THE SKILL AGAIN OR PRESS ESC TO CANCEL.', 'ingame-target-hint'));
+      if (pending) nodes.push(element('p', pending.first
+        ? `${pending.first.fighter.name.toUpperCase()} IS THE FIRST ENEMY. NOW CHOOSE A DIFFERENT HIGHLIGHTED ENEMY AS THE SECOND. CLICK THE SKILL AGAIN OR PRESS ESC TO CANCEL.`
+        : engine.secondTargets(game, pending.unit, pending.index, engine.options(game, pending.unit, pending.index, { ignoreCost: true })
+          .find(target => typeof target !== 'string')).length
+          ? 'CHOOSE THE FIRST ENEMY, THEN A DIFFERENT SECOND ENEMY. CLICK THE SKILL AGAIN OR PRESS ESC TO CANCEL.'
+          : 'CHOOSE A HIGHLIGHTED CHARACTER. CLICK THE SKILL AGAIN OR PRESS ESC TO CANCEL.', 'ingame-target-hint'));
     } else {
       const { hp, hpCap, displayMaxHp } = BattleBoard.healthMetrics(unit);
       const defense = unit.shields + (unit.barriers?.find(barrier => barrier.perfectSusanoo)?.points ?? 0) +
@@ -918,6 +938,8 @@
     }
     statusIcons(unit, card);
     card.classList.toggle('area-target', typeof target === 'string');
+    // The enemy already picked as the first target of a two-enemy skill.
+    card.classList.toggle('first-target', Boolean(pending?.first) && pending.first === unit);
     card.dataset.team = unit.side === pending?.unit.side ? 'allies' : 'enemies';
     if (own) card.append(skillScroll(unit));
     BattleBoard.setFighterTarget(card, { selecting: Boolean(pending), legal: target !== undefined });

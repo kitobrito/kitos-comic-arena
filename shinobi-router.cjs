@@ -62,7 +62,7 @@ const fighterContentFiles = [
     'monster-kakuzu-content.js', 'kakashi-shippuden-content.js', 'fukasaku-shima-content.js', 'white-snake-orochimaru-content.js', 'eight-headed-serpent-content.js', 'rinnegan-madara-content.js', 'sharingan-madara-content.js', 'pakura-rework-content.js',
     'balance-pass-content.js', 'neji-rework-content.js', 'reaper-of-death-content.js', 'drunken-lee-rework-content.js',
     'puppeteer-chiyo-content.js', 'ten-puppets-chiyo-content.js', 'kazekage-sasori-content.js',
-    'true-form-sasori-content.js', 'shukaku-content.js', 'matatabi-content.js',
+    'true-form-sasori-content.js', 'shukaku-content.js', 'matatabi-content.js', 'isobu-content.js',
 ];
 
 module.exports = function shinobiRouter(directory, requireSession, getUsers, bots = null, turnDurationMs = durationMs, getMatches = () => null, requirePageSession = requireSession, getCollection = () => null) {
@@ -774,6 +774,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
             moves: submitted.moves.map(move => ({
                 slot: move?.slot, skill: move?.skill, chakraColor: move?.chakraColor,
                 target: typeof move?.target === 'string' ? move.target : { side: move?.target?.side, slot: move?.target?.slot },
+                ...(move?.secondTarget ? { secondTarget: { side: move.secondTarget.side, slot: move.secondTarget.slot } } : {}),
             })),
             exchanges: submitted.exchanges.map(exchange => ({ from: exchange?.from, to: exchange?.to })),
             random: submitted.random,

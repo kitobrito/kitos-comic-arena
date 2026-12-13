@@ -7224,6 +7224,79 @@ globalThis.buildShinobiKits = ({
         damageReduction: (_g, u) => u.matatabiTails ? 15 : 0,
       });
     })(),
+    // Isobu: Spinning Razor Shell and Great Water Mass Bullet help each other on back-to-back turns (Bullet costs 1 less
+    // random chakra after Razor Shell; Razor Shell lasts 1 more turn after Bullet). Great Water Mass Bullet hits two
+    // different enemies the player picks one after the other (secondTargets, read back from g.context.secondTarget);
+    // with no second pick (bots) or one that died first, it picks a random other enemy. Isobu Tailed Beast Bomb and
+    // Three Tailed Defense give destructible defense of their own, so what is left of it can be measured.
+    'isobu': (() => {
+      const defense = (g, u, points, rounds) => {
+        const layer = { points: Math.max(0, points - (effect(g, u, 'surveillance') ? 15 : 0)),
+          until: g.turn + rounds * 2 - 1, shown: true };
+        (u.barriers ??= []).push(layer);
+        return layer;
+      };
+      // Runs once the given number of turns have passed, even if Isobu is stunned then.
+      const afterwards = (g, u, rounds, action) => { later(g, u, rounds, action).ignoresStun = true; };
+      return [
+        // Spinning Razor Shell
+        enemy((g, u, t) => {
+          const rounds = last(g, u, 1) ? 3 : 2;
+          changedDamage(g, u, rounds, 20);
+          apply(g, u, 'isobuRazorShell', rounds);
+          trap(g, u, u, rounds, (game, source, _t, _classes, context) => {
+            if (context?.harmful && source.side !== u.side && source.hp) hit(game, u, source, 20);
+            return false;
+          });
+          repeat(g, u, rounds, () => hit(g, u, t, 20));
+        }),
+        // Great Water Mass Bullet
+        enemy((g, u, t) => {
+          const others = allEnemies(g, u).filter(enemy => enemy !== t);
+          const picked = g.context?.secondTarget;
+          const open = others.filter(enemy => available(g, u, enemy));
+          const pool = open.length ? open : others;
+          const second = others.includes(picked) ? picked : pool.length ? pool[Math.floor(g.random() * pool.length)] : null;
+          const stunFirst = available(g, u, t);
+          hit(g, u, t, 20, 'affliction');
+          if (stunFirst) apply(g, t, 'harmStun', 1, true, true);
+          if (second) {
+            const stunSecond = available(g, u, second);
+            hit(g, u, second, 20, 'affliction');
+            if (stunSecond) apply(g, second, 'supportStun', 1, true, true);
+          }
+        }, {
+          cost: (g, u, costs) => last(g, u, 0) ? minusRandom(costs) : costs,
+          secondTargets: (g, u, first) => effect(g, u, 'monsterTaunt')?.hp ? []
+            : living(g, 1 - u.side).filter(enemy => enemy !== first && !effect(g, enemy, 'forgotten')),
+        }),
+        // Isobu Tailed Beast Bomb: the enemy takes what is left of this skill's 20 defense when its 2 turns end.
+        enemy((g, u, t) => {
+          const layer = defense(g, u, 20, 2);
+          apply(g, u, 'isobuBombDefense', 2);
+          if (!available(g, u, t)) return;
+          mark(g, t, u, 'isobuBomb', 2);
+          afterwards(g, u, 2, () => {
+            const damage = layer.points;
+            layer.points = 0;
+            if (damage && t.hp) hit(g, u, t, damage);
+          });
+        }),
+        // Three Tailed Defense
+        self((g, u) => {
+          const layer = defense(g, u, 25, 1);
+          apply(g, u, 'isobuDefense', 1);
+          afterwards(g, u, 1, () => {
+            const left = layer.points;
+            layer.points = 0;
+            if (left) heal(g, u, left);
+          });
+          for (const enemy of living(g, 1 - u.side)) {
+            if (available(g, u, enemy)) apply(g, enemy, 'monsterTaunt', 1, u, true);
+          }
+        }),
+      ];
+    })(),
     'the-reaper-of-death': Object.assign([
       // Soul Snatch
       soulSnatch,

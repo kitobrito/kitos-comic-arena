@@ -893,9 +893,19 @@ globalThis.ShinobiCombat = (() => {
     if (!alive[0] || !alive[1]) game.winner = alive[0] ? 0 : alive[1] ? 1 : 'draw';
   }
 
-  function cast(game, unit, index, target, { prepaid = false, randomPayment = [] } = {}) {
+  // Skills that hit two different enemies the player picks one after the other (Isobu's Great Water Mass Bullet):
+  // the enemies that can be the second pick once `first` is chosen. Empty for every other skill.
+  function secondTargets(game, unit, index, first) {
+    const move = moveFor(game, unit, index);
+    if (!move?.secondTargets || !first || typeof first === 'string') return [];
+    return move.secondTargets(game, unit, first) ?? [];
+  }
+
+  function cast(game, unit, index, target, { prepaid = false, randomPayment = [], secondTarget = null } = {}) {
     const choices = options(game, unit, index, { ignoreCost: prepaid });
     if (!choices.includes(target)) return false;
+    // A second pick that is no longer valid (it died earlier this turn) is dropped; the skill picks for itself.
+    const second = secondTarget && secondTargets(game, unit, index, target).includes(secondTarget) ? secondTarget : null;
     unit.lastUsedIndex = index;
     const move = moveFor(game, unit, index);
     const skill = skillFor(game, unit, index, move);
@@ -920,7 +930,7 @@ globalThis.ShinobiCombat = (() => {
     game.missionActions.push({ side: unit.side, id: unit.fighter.id, name,
       sharingan: starterKit(unit)?.sharinganTarget?.(game, unit, target) ?? false });
     const classes = skill.classes.toLowerCase();
-    game.context = { source: unit, classes, name, index, move, randomPayment, costs: skillCosts(game, unit, index) };
+    game.context = { source: unit, classes, name, index, move, randomPayment, costs: skillCosts(game, unit, index), secondTarget: second };
     if (effect(game, unit, 'granite') || effect(game, unit, 'daruiSoulNullification')) game.context.noEffects = true;
     const harmful = move.target === 'either team' ? target === 'all enemies'
       : move.target === 'any' ? target.side !== unit.side : isHarmful(move);
@@ -1337,6 +1347,6 @@ globalThis.ShinobiCombat = (() => {
     return [...found.values()];
   }
 
-  return { create, active, cast, end, turnEnd, options, skillName, skillFor, skillCosts, cooldownRemaining, ready, chakraTypes, effect, statuses,
+  return { create, active, cast, secondTargets, end, turnEnd, options, skillName, skillFor, skillCosts, cooldownRemaining, ready, chakraTypes, effect, statuses,
     pairOf, pairsTogether, validTeam, randomTeam };
 })();

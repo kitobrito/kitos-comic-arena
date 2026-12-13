@@ -5795,6 +5795,30 @@ globalThis.shinobiEffectTips = {
   "15 points of unpierceable damage reduction. Matatabi can use her other skills." ]
   }
  },
+  "/chars/isobu": {
+  "Spinning Razor Shell": {
+  "self": [
+  "20 points of damage reduction. Enemies who use a new harmful skill on Isobu take 20 damage." ],
+  "enemy": [
+  "Takes 20 damage each turn." ]
+  },
+  "Great Water Mass Bullet": {
+  "enemy": [
+  "Harmful skills are stunned (first enemy) or helpful skills are stunned (second enemy)." ]
+  },
+  "Isobu Tailed Beast Bomb": {
+  "self": [
+  "Destructible defense from Isobu Tailed Beast Bomb." ],
+  "enemy": [
+  "Takes damage equal to the defense Isobu has left from Isobu Tailed Beast Bomb when it ends." ]
+  },
+  "Three Tailed Defense": {
+  "self": [
+  "25 destructible defense. Isobu heals for whatever is left when it ends." ],
+  "enemy": [
+  "Must target only Isobu with new harmful skills." ]
+  }
+ },
   "/chars/the-reaper-of-death": {
   "Soul Snatch": {
   "enemy": [

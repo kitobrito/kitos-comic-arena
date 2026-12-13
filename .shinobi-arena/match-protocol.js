@@ -39,6 +39,9 @@ globalThis.ShinobiMatchProtocol = (() => {
       const unit = game.teams[side][action.slot];
       if (!unit || !engine.options(game, unit, action.skill, { ignoreCost: true })
         .includes(targetFor(game, action.target))) return null;
+      // An optional second enemy, for skills that hit two enemies picked one after the other.
+      if (action.secondTarget !== undefined && action.secondTarget !== null && !engine.secondTargets(game, unit,
+        action.skill, targetFor(game, action.target)).includes(targetFor(game, action.secondTarget))) return null;
       const reservedSpecific = {};
       let requiredRandom = 0;
       for (const type of engine.skillCosts(game, unit, action.skill)) {
@@ -104,7 +107,8 @@ globalThis.ShinobiMatchProtocol = (() => {
           }
           const randomPayment = Object.entries(assigned).flatMap(([type, count]) => Array(count).fill(type));
           if (reservation.chakraColor) randomPayment.unshift(reservation.chakraColor);
-          if (!engine.cast(game, unit, move.skill, target, { prepaid: true, randomPayment })) {
+          const secondTarget = move.secondTarget ? targetFor(game, move.secondTarget) ?? null : null;
+          if (!engine.cast(game, unit, move.skill, target, { prepaid: true, randomPayment, secondTarget })) {
             battleChakra.refundReservedChakra(game.chakra[side], reservation, needsPayment ? assigned : unallocatedRandom);
             game.log.push(`${unit.fighter.name}'s queued skill could no longer be used.`);
           }

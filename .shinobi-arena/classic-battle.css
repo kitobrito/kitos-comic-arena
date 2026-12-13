@@ -264,6 +264,8 @@ html.sh-classic-battle #sides.targeting .character-card.targetable .character-fa
 }
 html.sh-classic-battle #sides[data-area-hover="enemies"] .character-card.area-target[data-team="enemies"] .character-face,
 html.sh-classic-battle #sides[data-area-hover="allies"] .character-card.area-target[data-team="allies"] .character-face { box-shadow: 0 0 0 4px #fff, 0 0 18px #ff9a2e !important; }
+/* The first enemy picked for a two-enemy skill stays lit while the second is chosen. */
+html.sh-classic-battle #sides.targeting .character-card.first-target .character-face { filter: none; box-shadow: 0 0 0 4px #fff, 0 0 16px #ff9a2e !important; cursor: default; }
 @keyframes sh-classic-target { from { filter: brightness(1); } to { filter: brightness(1.2); } }
 /* Your skills: the queued-skill box and four skills are buttons. */
 html.sh-classic-battle .player-characters :is(.skillqueue, .skillimage) { padding: 0 !important; overflow: hidden; cursor: pointer; }
