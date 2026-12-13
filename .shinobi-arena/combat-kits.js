@@ -7447,6 +7447,126 @@ globalThis.buildShinobiKits = ({
         damageReduction: (g, u) => sixTailsActive(g, u) ? 10 : 0,
       });
     })(),
+    // Chomei: Spear Attack Shining Horn makes its target ignore helpful effects and paralyzes their cooldowns;
+    // Cocoon stuns Chomei to heal and gain chakra while ignoring physical, affliction and mental skills, until an
+    // enemy chakra skill breaks it; the Tailed Beast Bomb adds permanent stacking cooldown; Seven Tails (Control)
+    // makes Chomei invulnerable to enemy ranged skills and repeats the Spear every 2 turns until he is stunned.
+    'chomei': (() => {
+      const cocoonGuard = ['physical', 'affliction', 'mental'];
+      const shiningHorn = (g, u, target) => {
+        const canApply = available(g, u, target);
+        hit(g, u, target, 25);
+        if (!canApply || !target.hp) return;
+        apply(g, target, 'ignoreHelpful', 1, true, true);
+        apply(g, target, 'cooldownFreeze', 1, true, true);
+      };
+      // Chomei's stuns, leaving out the one his own Cocoon put on him while it lasts.
+      const outsideStuns = (g, u) => {
+        const types = [...(effect(g, u, 'stun') ?? [])];
+        if (effect(g, u, 'chomeiCocoon')) {
+          const own = types.indexOf('all');
+          if (own >= 0) types.splice(own, 1);
+        }
+        return types;
+      };
+      // Is Chomei stunned in a way that stops Seven Tails (a Physical, Melee, Control skill)?
+      const sevenTailsStunned = (g, u) => {
+        if (!u.hp) return true;
+        if (effect(g, u, 'stunImmune')) return false;
+        const classes = ['physical', 'melee', 'control'];
+        return outsideStuns(g, u).some(type => type === 'all' ||
+          (type.startsWith('non-') ? !classes.includes(type.slice(4)) : classes.includes(type)));
+      };
+      const sevenTailsActive = (g, u) => {
+        if (!effect(g, u, 'chomeiSevenTails')) return false;
+        if (!sevenTailsStunned(g, u)) return true;
+        delete u.effects.chomeiSevenTails;
+        g.log.push('Chomei Seven Tails ended.');
+        return false;
+      };
+      // Seven Tails' effect: 1 turn of invulnerability to enemy ranged skills and a Spear on the lowest HP enemy.
+      const sevenTailsStrike = (g, u) => {
+        apply(g, u, 'chomeiRangedGuard', 1);
+        strikeAs(g, u, 'Spear Attack Shining Horn', 0, 'physical, melee, instant', () => {
+          const foes = living(g, 1 - u.side);
+          const open = foes.filter(foe => available(g, u, foe));
+          const target = (open.length ? open : foes).reduce((low, foe) => !low || foe.hp < low.hp ? foe : low, null);
+          if (target) shiningHorn(g, u, target);
+        });
+      };
+      const bombCooldown = (g, u, t, amount) => {
+        const stacks = (effect(g, t, 'chomeiBomb') || 0) + amount;
+        apply(g, t, 'chomeiBomb', Infinity, stacks, true);
+        if (t.effects.chomeiBomb?.value === stacks) {
+          t.effects.chomeiBomb.lines = [`Skills have ${stacks} more turn${stacks === 1 ? '' : 's'} of cooldown.`];
+        }
+      };
+      const empoweredBomb = enemy((g, u, t) => {
+        const targetable = available(g, u, t);
+        hit(g, u, t, 40, 'piercing');
+        if (targetable && t.hp) bombCooldown(g, u, t, 2);
+      }, { catalogIndex: 2 });
+      const endCocoon = (g, u) => {
+        delete u.effects.chomeiCocoon;
+        const stun = u.effects.stun;
+        if (Array.isArray(stun?.value)) {
+          const own = stun.value.indexOf('all');
+          if (own >= 0) stun.value = stun.value.filter((_, position) => position !== own);
+          if (!stun.value.length) delete u.effects.stun;
+        }
+        g.log.push('Chomei\'s Cocoon ended.');
+      };
+      return Object.assign([
+        enemy(shiningHorn),
+        self((g, u) => {
+          if (g.context?.noEffects) return;
+          apply(g, u, 'stun', 2, (effect(g, u, 'stun') ?? []).concat('all'));
+          apply(g, u, 'chomeiCocoon', 2);
+          const recover = () => {
+            if (!u.hp || !effect(g, u, 'chomeiCocoon')) return;
+            heal(g, u, 25);
+            gainChakra(g, u.side);
+          };
+          recover();
+          // The second turn's recovery happens while Chomei is fully stunned by the Cocoon itself.
+          later(g, u, 1, recover).ignoresStun = true;
+        }),
+        enemies((g, u, targets) => {
+          for (const t of targets) {
+            const targetable = available(g, u, t);
+            hit(g, u, t, 20, 'piercing');
+            if (targetable && t.hp) bombCooldown(g, u, t, 1);
+          }
+        }, { replace: (g, u) => effect(g, u, 'chomeiRangedGuard') ? empoweredBomb : null }),
+        self((g, u) => {
+          if (g.context?.noEffects) return;
+          apply(g, u, 'chomeiSevenTails', Infinity);
+          u.chomeiSevenTailsStart = g.turn;
+          sevenTailsStrike(g, u);
+        }, { allow: (g, u) => !sevenTailsActive(g, u) }),
+      ], {
+        // Cocoon ignores enemy physical, affliction and mental skills; Seven Tails, enemy ranged skills.
+        classGuard(g, u, source) {
+          if (!source || source.side === u.side) return [];
+          return [
+            ...(effect(g, u, 'chomeiCocoon') ? cocoonGuard : []),
+            ...(effect(g, u, 'chomeiRangedGuard') ? ['ranged'] : []),
+          ];
+        },
+        // A new enemy chakra skill used on Chomei ends Cocoon.
+        onTargeted(g, u, attacker, classes) {
+          if (!effect(g, u, 'chomeiCocoon')) return;
+          const types = Array.isArray(classes) ? classes : String(classes ?? '').toLowerCase().split(/[^a-z]+/);
+          if (types.includes('chakra')) endCocoon(g, u);
+        },
+        // Seven Tails repeats every 2 of Chomei's turns for the rest of the game.
+        startTurn(g, u) {
+          if (!sevenTailsActive(g, u)) return;
+          if ((g.turn - (u.chomeiSevenTailsStart ?? g.turn)) % 4 !== 0 || g.turn === u.chomeiSevenTailsStart) return;
+          sevenTailsStrike(g, u);
+        },
+      });
+    })(),
     'the-reaper-of-death': Object.assign([
       // Soul Snatch
       soulSnatch,
