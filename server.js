@@ -10272,6 +10272,7 @@ const PUBLIC_SCRIPTS_FILES = new Set([
     '/scripts/reference-home.js',
     '/scripts/reference-site.js',
     '/scripts/shinobi-site.js',
+    '/scripts/shinobi-releases.js',
     '/scripts/arena-select-ui.js',
     '/scripts/script.js',
     '/scripts/battle-fx.js',
@@ -10625,6 +10626,7 @@ const SHINOBI_SITE_PAGES = {
     '/shinobi-manual': 'shinobi-manual.html',
     '/shinobi-community': 'shinobi-community.html',
     '/shinobi-events': 'shinobi-events.html',
+    '/shinobi-newreleases': 'shinobi-newreleases.html',
     '/shinobi-profile': 'shinobi-profile.html',
     '/shinobi-resetaccount': 'shinobi-resetaccount.html',
     '/shinobi-editor': 'shinobi-editor.html',
@@ -14721,6 +14723,7 @@ async function initDb() {
         await require('./shinobi-saiken-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-tailed-beasts-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-chomei-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-new-releases-menu-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         // Retire Chiriku's two balance posts while keeping the launch announcement public.
         await newsPostsCollection.updateMany(
             { _id: { $in: ['6a211c110000000000000018', '6a211c110000000000000019'].map(id => new ObjectId(id)) },

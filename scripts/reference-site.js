@@ -45,6 +45,8 @@
   nav.appendChild(link(routes.manual,'Game Manual','nav-link'+(/manual/.test(path)?' active':'')));
   nav.appendChild(link(routes.ladder,'Ladders','nav-link'+(/community|ladder|winrates/.test(path)?' active':'')));
   nav.appendChild(link(routes.missions,pokemon?'Trainer Missions':shinobi?'Ninja Missions':shattered?'Factions':'Hero Missions','nav-link'+(/missions/.test(path)?' active':'')));
+  // Shinobi Arena also lists its characters and the newest releases and reworks in the menu.
+  if(shinobi){nav.appendChild(link(routes.characters,'Characters','nav-link shinobi-nav-characters'+(/charactersandskills/.test(path)?' active':'')));nav.appendChild(link('/shinobi-newreleases','New Releases/Reworks','nav-link shinobi-nav-releases'+(path==='shinobi-newreleases'?' active':'')));}
   var discord=link('https://discord.gg/j3uV3Y4HAw','Discord','nav-link');discord.target='_blank';discord.rel='noopener noreferrer';nav.appendChild(discord);
   navGroup.appendChild(nav);masthead.appendChild(navGroup);
   var banner=element('div','reference-banner reference-inner-banner'),brand=element('div','brand');

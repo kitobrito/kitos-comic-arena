@@ -292,3 +292,31 @@ html#reference-home.tp-on[data-reference-layout] .reference-inner-content .shino
 html#reference-home.tp-on[data-reference-layout] .reference-inner-content .shinobi-edit-badge { color: #fff !important; background: #c35a0c !important; }
 /* Long names in the New Drops / New Reworks cards break with a hyphen instead of mid-word. */
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-shinobi .aside .release-label { hyphens: auto !important; -webkit-hyphens: auto !important; overflow-wrap: normal !important; word-break: normal !important; }
+
+/* ---- Menu: Characters and New Releases/Reworks join the six usual buttons, so the masthead row is taller
+   on Shinobi pages to fit all eight. The longer label uses a slightly smaller font so it fits on one line. */
+@media (min-width: 541px) {
+  html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-shinobi .app { grid-template-rows: 285px minmax(0, 1fr) !important; }
+  html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-shinobi :is(.reference-masthead, .reference-banner) { height: 285px !important; }
+  html#reference-home.tp-on[data-reference-layout="inner"] body[data-page-arena="shinobi"] .reference-inner-app { grid-template-rows: 285px minmax(0, 1fr) !important; }
+  html#reference-home.tp-on[data-reference-layout="inner"] body[data-page-arena="shinobi"] :is(.reference-inner-masthead, .reference-inner-banner) { height: 285px !important; }
+}
+html#reference-home.tp-on[data-home-design="classic-reference"] body[data-page-arena="shinobi"] .reference-masthead .nav-link.shinobi-nav-releases {
+  font-size: 14px !important; letter-spacing: 0 !important; white-space: nowrap; overflow: hidden;
+}
+@media (max-width: 540px) {
+  html#reference-home.tp-on[data-home-design="classic-reference"] body[data-page-arena="shinobi"] .reference-masthead .nav-link.shinobi-nav-releases { font-size: 15px !important; }
+}
+
+/* ---- New Releases/Reworks page: one face per character, with its name and whether it is new or reworked. */
+.shinobi-release-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.reference-inner-content a.shinobi-release-card { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; color: #192b42 !important; text-align: center; text-decoration: none !important; }
+.shinobi-release-face { display: block; width: 100%; aspect-ratio: 1; border: 2px solid #1d1726; background: #e2d6b4; overflow: hidden; }
+.shinobi-release-face img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.shinobi-release-card:hover .shinobi-release-face, .shinobi-release-card:focus-visible .shinobi-release-face { border-color: var(--shinobi-orange); box-shadow: 0 0 0 2px var(--shinobi-orange); }
+.shinobi-release-name { width: 100%; font: 700 10px/1.25 'Trebuchet MS', Verdana, sans-serif; overflow-wrap: anywhere; }
+.shinobi-release-tag { padding: 1px 6px; background: var(--shinobi-orange, #ff8a1f); color: #fff; font: 12px/1.2 'Bangers', Impact, sans-serif; letter-spacing: .4px; text-transform: uppercase; }
+.shinobi-release-tag.is-rework { background: var(--shinobi-red, #b8262b); }
+@media (max-width: 540px) {
+  .shinobi-release-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+}
