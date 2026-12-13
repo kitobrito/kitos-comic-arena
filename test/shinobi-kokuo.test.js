@@ -64,6 +64,7 @@ test('Steam Headbutt hits one enemy for 20 and all enemies for 10 affliction, wi
   assert.ok(engine.effect(game, kokuo, 'kokuoSteam'));
   assert.ok(engine.effect(game, kokuo, 'stunImmune'));
   assert.equal(engine.effect(game, naruto, 'kokuoSteam'), undefined);
+  assert.equal(engine.effect(game, naruto, 'stunImmune'), undefined, 'first use: only Kokuo ignores stuns');
   enemyTurn(game, () => {
     cast(game, sakura, 0, kokuo);
     assert.equal(kokuo.hp, 84, '20 damage reduced by 20%');
@@ -71,6 +72,11 @@ test('Steam Headbutt hits one enemy for 20 and all enemies for 10 affliction, wi
   });
   cast(game, kokuo, 1, sasuke);
   assert.ok(engine.effect(game, naruto, 'kokuoSteam'), 'used again: the whole team gets the reduction');
+  assert.ok(engine.effect(game, naruto, 'stunImmune'), 'used again: the whole team ignores stuns too');
+  enemyTurn(game, () => {
+    cast(game, sakura, 0, naruto);
+    assert.deepEqual(engine.effect(game, naruto, 'stun'), undefined, 'Naruto ignores the stun');
+  });
 });
 
 test('Steam Headbutt reduction also works against piercing damage', () => {

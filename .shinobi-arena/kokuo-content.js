@@ -20,7 +20,7 @@
         'Deals 30 piercing damage to one enemy and fears them for 1 turn, so they cannot use new harmful skills on Kokuo. If used again next turn, the target also ignores all helpful effects for 1 turn.',
         0, 'breaking-horns', 'Physical, Melee, Instant.', 'taijutsu', 'random'),
       skill('Steam Headbutt',
-        'Kokuo gains 20% unpierceable damage reduction and ignores enemy stun effects for 1 turn. Deals 20 physical damage to one enemy and 10 affliction damage to all enemies. If used again next turn, the damage reduction is given to Kokuo’s entire team.',
+        'Kokuo gains 20% unpierceable damage reduction and ignores enemy stun effects for 1 turn. Deals 20 physical damage to one enemy and 10 affliction damage to all enemies. If used again next turn, the damage reduction and stun immunity are given to Kokuo’s entire team.',
         0, 'steam-headbutt', 'Physical, Melee, Instant.', 'genjutsu', 'random'),
       skill('Kokuo Tailed Beast Bomb',
         'Deals 20 damage to one enemy and 15 affliction damage to all enemies. For 1 turn, this skill costs 1 ninjutsu chakra and only deals 15 affliction damage to all enemies.',

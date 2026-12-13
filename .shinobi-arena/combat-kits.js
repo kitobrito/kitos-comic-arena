@@ -7354,8 +7354,10 @@ globalThis.buildShinobiKits = ({
         }),
         enemy((g, u, target) => {
           const again = last(g, u, 1);
-          for (const ally of again ? living(g, u.side) : [u]) apply(g, ally, 'kokuoSteam', 1);
-          apply(g, u, 'stunImmune', 1);
+          for (const ally of again ? living(g, u.side) : [u]) {
+            apply(g, ally, 'kokuoSteam', 1);
+            apply(g, ally, 'stunImmune', 1);
+          }
           hit(g, u, target, 20);
           for (const foe of allEnemies(g, u)) hit(g, u, foe, 10, 'affliction');
         }),

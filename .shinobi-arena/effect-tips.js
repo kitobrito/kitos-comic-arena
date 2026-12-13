@@ -5838,7 +5838,7 @@ globalThis.shinobiEffectTips = {
   "self": [
   "20% unpierceable damage reduction. Kokuo ignores enemy stun effects." ],
   "ally": [
-  "20% unpierceable damage reduction." ]
+  "20% unpierceable damage reduction. This character ignores enemy stun effects." ]
   },
   "Kokuo Tailed Beast Bomb": {
   "self": [
