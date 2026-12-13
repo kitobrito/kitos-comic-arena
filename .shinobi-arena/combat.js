@@ -388,6 +388,13 @@ globalThis.ShinobiCombat = (() => {
     if (type === 'affliction' && effect(game, target, 'afflictionFragile') && game.context?.name !== 'Dragon Fire') value += 5;
     if (type === 'affliction' && living(game, 1 - target.side).some(unit => unit.gamabunta)) value += 5;
     if (classes.includes('mental') && effect(game, target, 'mentalFragile')) value *= 2;
+    // Saiken: affliction-only skills (affliction damage from an Affliction skill) deal 5 more to enemies in Slug Goo
+    // and 3 more per Saiken Tailed Beast Bomb stack.
+    if (type === 'affliction' && /\baffliction\b/.test(classes)) {
+      value += (effect(game, target, 'saikenGoo') ? 5 : 0) + 3 * (target.saikenBomb ?? 0);
+    }
+    // Saiken's Slug Goo: physical and affliction skills of a fighter in it deal half damage.
+    if (source.side !== target.side && effect(game, source, 'saikenGoo') && /\b(physical|affliction)\b/.test(classes)) value *= .5;
     if (fixed) value = Math.min(value, baseValue);
     if (value > 0 && !ethereal && effect(game, target, 'goofyWackExposure')) value += 5;
     if (type !== 'affliction' && !irreducible) {

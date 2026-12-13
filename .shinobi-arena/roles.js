@@ -359,6 +359,7 @@
     '/chars/isobu': 'Tank',
     '/chars/son-goku': 'Afflicter',
     '/chars/kokuo': 'AoE',
+    '/chars/saiken': 'Afflicter',
   };
 
   const cache = new WeakMap();
