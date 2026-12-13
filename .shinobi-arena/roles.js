@@ -358,6 +358,7 @@
     '/chars/matatabi': 'Scaler',
     '/chars/isobu': 'Tank',
     '/chars/son-goku': 'Afflicter',
+    '/chars/kokuo': 'AoE',
   };
 
   const cache = new WeakMap();

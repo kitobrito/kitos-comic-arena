@@ -5829,6 +5829,26 @@ globalThis.shinobiEffectTips = {
   "Takes 10 affliction damage per turn, plus 15 on turns without a new skill." ]
   }
  },
+  "/chars/kokuo": {
+  "Breaking Horns": {
+  "enemy": [
+  "Cannot use new harmful skills on Kokuo." ]
+  },
+  "Steam Headbutt": {
+  "self": [
+  "20% unpierceable damage reduction. Kokuo ignores enemy stun effects." ],
+  "ally": [
+  "20% unpierceable damage reduction." ]
+  },
+  "Kokuo Tailed Beast Bomb": {
+  "self": [
+  "Kokuo Tailed Beast Bomb costs 1 ninjutsu chakra and only deals 15 affliction damage to all enemies next turn." ]
+  },
+  "Kokuo Five Tails": {
+  "self": [
+  "Each new skill Kokuo uses deals 4 affliction damage to all enemies per stack." ]
+  }
+ },
   "/chars/the-reaper-of-death": {
   "Soul Snatch": {
   "enemy": [
