@@ -6,7 +6,8 @@
  * ("rework", "becomes"). Each character block in it is a release when it is marked newDrop, and a
  * rework otherwise. A post that only reworks a character (for example "Edo Tensei Pakura is reworked")
  * counts its characters as reworks even when they carry newDrop. Small balance updates, shorter skill
- * text and roster moves are not releases or reworks, so they are left out.
+ * text and roster moves are not releases or reworks, so they are left out. Roundup posts can also
+ * announce releases and reworks in the paragraph that introduces a character block.
  */
 (function (root) {
   'use strict';
@@ -21,16 +22,23 @@
       var title = typeof (post && post.title) === 'string' ? post.title : '';
       var joins = JOIN.test(title);
       var reworks = REWORK.test(title);
-      if (!joins && !reworks) return;
-      var blocks = (post.blocks || []).filter(function (block) { return block && block.type === 'character' && typeof block.id === 'string'; });
-      var hasNewDrop = blocks.some(function (block) { return block.newDrop; });
+      var blocks = post?.blocks || [];
+      var hasNewDrop = blocks.some(function (block) { return block?.type === 'character' && block.newDrop; });
+      var announcement;
       blocks.forEach(function (block) {
+        if (!block) return;
+        if (!joins && !reworks && (block.type === 'paragraph' || block.type === 'divider')) {
+          var text = block.text || '';
+          announcement = /^New character[:,]/i.test(text) ? 'new'
+            : /^(?:[^:]+ rework|[^:]+ with a new kit):/i.test(text) ? 'rework' : undefined;
+        }
+        if (block.type !== 'character' || typeof block.id !== 'string') return;
         var kind;
-        if (block.newDrop) kind = reworks && !joins ? 'rework' : 'new';
+        if (!joins && !reworks) kind = announcement;
+        else if (block.newDrop) kind = reworks && !joins ? 'rework' : 'new';
         else if (reworks) kind = 'rework';
         else if (!hasNewDrop) kind = 'new';
-        else return;
-        if (seen.has(block.id)) return;
+        if (!kind || seen.has(block.id)) return;
         seen.add(block.id);
         list.push({ id: block.id, kind: kind });
       });

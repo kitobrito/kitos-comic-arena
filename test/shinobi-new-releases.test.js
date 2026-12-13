@@ -1,6 +1,6 @@
 'use strict';
 
-// The Shinobi menu's Characters and New Releases/Reworks buttons, the page that shows the 20 newest
+// The Shinobi menu's Characters and New Releases/Reworks buttons, the page that shows the 35 newest
 // released or reworked characters, and the news post about them.
 const assert = require('node:assert/strict');
 const test = require('node:test');
@@ -52,7 +52,10 @@ test('the newest releases and reworks come from the news, newest first, with bal
   const ready = globalThis.ShinobiCombat.ready;
   const shown = list.filter(entry => roster.some(fighter => fighter.id === entry.id) && ready.has(entry.id));
   assert.deepEqual(shown.slice(0, 3).map(entry => entry.id), ['/chars/chomei', '/chars/saiken', '/chars/kokuo']);
-  assert.ok(shown.length >= 20, `at least 20 characters to show (found ${shown.length})`);
+  assert.equal(shown[34]?.id, '/chars/5th-gate-rock-lee');
+  assert.equal(kind['/chars/5th-gate-rock-lee'], 'new');
+  assert.equal(kind['/chars/rock-lee'], 'rework');
+  assert.equal(kind['/chars/shinobi-alliance-ohnoki-(s)'], undefined, 'a balance note in the roundup is not a rework');
 });
 
 test('a character keeps its newest entry, and posts that are not releases or reworks are skipped', () => {
@@ -80,7 +83,7 @@ test('the Shinobi menu has Characters and New Releases/Reworks on the homepage a
   assert.ok(shell.includes("link('/shinobi-newreleases','New Releases/Reworks'"));
   const portal = read('scripts/tri-portal.js');
   assert.ok(portal.includes('reference-site.js?v=shinobi-nav-1'));
-  assert.ok(portal.includes('shinobi-site.css?v=shinobi-nav-1'));
+  assert.ok(portal.includes('shinobi-site.css?v=shinobi-releases-35'));
   const css = read('styles/shinobi-site.css');
   assert.ok(css.includes('grid-template-rows: 285px'), 'the masthead is tall enough for eight buttons');
   assert.ok(css.includes('.nav-link.shinobi-nav-releases'));
@@ -95,7 +98,8 @@ test('the New Releases/Reworks page is served and draws the faces', () => {
   assert.ok(read('server.js').includes("'/shinobi-newreleases': 'shinobi-newreleases.html'"));
   const site = read('scripts/shinobi-site.js');
   assert.ok(site.includes('newreleases: renderReleases'));
-  assert.ok(site.includes('.slice(0, 20)'));
+  assert.ok(site.includes('var limit = 35;'));
+  assert.ok(site.includes('.slice(0, limit)'));
   assert.ok(site.includes("link(characterHref(entry.fighter.slug), '', 'shinobi-release-card')"));
 });
 

@@ -519,10 +519,11 @@
     }).catch(function () { status(feed, 'News could not be loaded. Please refresh the page.'); });
   }
 
-  // ---- New Releases/Reworks: the faces of the 20 most recently released or reworked characters, newest first.
+  // ---- New Releases/Reworks.
   function renderReleases(main) {
+    var limit = 35;
     main.appendChild(el('h1', '', 'New Releases and Reworks'));
-    main.appendChild(el('p', 'shinobi-count', 'The 20 most recently released and reworked characters, newest first. Choose a face to open that character.'));
+    main.appendChild(el('p', 'shinobi-count', 'The ' + limit + ' most recently released and reworked characters, newest first. Choose a face to open that character.'));
     var grid = el('div', 'shinobi-release-grid');
     main.appendChild(grid);
     status(grid, 'Loading characters…');
@@ -531,7 +532,7 @@
       var entries = (globalThis.ShinobiReleases ? globalThis.ShinobiReleases.recent(data[1]) : []).map(function (entry) {
         var fighter = list.find(function (f) { return f.id === entry.id; });
         return fighter && fighter.battleReady ? { fighter: fighter, kind: entry.kind } : null;
-      }).filter(Boolean).slice(0, 20);
+      }).filter(Boolean).slice(0, limit);
       if (!entries.length) { status(grid, 'No new releases or reworks yet.'); return; }
       grid.replaceChildren.apply(grid, entries.map(function (entry) {
         var name = entry.fighter.name;
