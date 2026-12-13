@@ -5849,6 +5849,20 @@ globalThis.shinobiEffectTips = {
   "Each new enemy skill used on Kokuo gives him 4 destructible defense and deals 4 affliction damage to that enemy and 2 to the others, per stack." ]
   }
  },
+  "/chars/saiken": {
+  "Slug Goo": {
+  "enemy": [
+  "Physical and affliction skills deal half damage. Takes 5 damage per turn and 5 additional damage from affliction-only skills." ]
+  },
+  "Saiken Tailed Beast Bomb": {
+  "enemy": [
+  "Takes 3 additional damage from affliction-only skills per stack." ]
+  },
+  "Saiken Six Tails": {
+  "self": [
+  "Heals 25% of missing health per turn. 10 unpierceable damage reduction. Ends if Saiken is stunned." ]
+  }
+ },
   "/chars/the-reaper-of-death": {
   "Soul Snatch": {
   "enemy": [

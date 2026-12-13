@@ -7390,6 +7390,63 @@ globalThis.buildShinobiKits = ({
         },
       });
     })(),
+    // Saiken: Slug Goo weakens the enemy team's physical and affliction skills and makes affliction-only skills hit
+    // them harder; Wisdom Wolf Decay drains enemies in Slug Goo; the Tailed Beast Bomb adds permanent stacking
+    // affliction weakness; Six Tails (Control) heals and gives damage reduction until Saiken is stunned.
+    'saiken': (() => {
+      // Is Saiken stunned in a way that stops Six Tails (a Chakra, Control skill)?
+      const sixTailsStunned = (g, u) => {
+        if (!u.hp) return true;
+        if (effect(g, u, 'stunImmune')) return false;
+        const classes = ['chakra', 'control'];
+        return (effect(g, u, 'stun') ?? []).some(type => type === 'all' ||
+          (type.startsWith('non-') ? !classes.includes(type.slice(4)) : classes.includes(type)));
+      };
+      const sixTailsActive = (g, u) => {
+        if (!effect(g, u, 'saikenSixTails')) return false;
+        if (!sixTailsStunned(g, u)) return true;
+        delete u.effects.saikenSixTails;
+        g.log.push('Saiken Six Tails ended.');
+        return false;
+      };
+      return Object.assign([
+        enemies((g, u, targets) => {
+          for (const t of targets) {
+            if (!available(g, u, t)) continue;
+            apply(g, t, 'saikenGoo', 3, u, true);
+            repeat(g, u, 3, () => hit(g, u, t, 5), () => Boolean(effect(g, t, 'saikenGoo')));
+          }
+        }),
+        enemies((g, u, targets) => {
+          let drained = 0;
+          for (const t of targets) {
+            const gooed = Boolean(effect(g, t, 'saikenGoo'));
+            const dealt = hit(g, u, t, 20, 'afflictionIgnoresGuard');
+            if (gooed) drained += dealt;
+          }
+          if (drained > 0) heal(g, u, Math.round(drained / 2));
+        }),
+        enemies((g, u, targets) => {
+          for (const t of targets) {
+            const targetable = available(g, u, t);
+            hit(g, u, t, 25);
+            if (!targetable || !t.hp) continue;
+            t.saikenBomb = (t.saikenBomb ?? 0) + 1;
+            apply(g, t, 'saikenBomb', Infinity, t.saikenBomb, true);
+            if (t.effects.saikenBomb) t.effects.saikenBomb.lines =
+              [`Takes ${3 * t.saikenBomb} additional damage from affliction-only skills.`];
+          }
+        }),
+        self((g, u) => {
+          apply(g, u, 'saikenSixTails', 4);
+          const healMissing = () => heal(g, u, Math.round(((u.hpCap ?? 100) - u.hp) * .25));
+          repeat(g, u, 4, healMissing, () => sixTailsActive(g, u));
+        }),
+      ], {
+        // Saiken Six Tails: 10 damage reduction that piercing damage doesn't get past.
+        damageReduction: (g, u) => sixTailsActive(g, u) ? 10 : 0,
+      });
+    })(),
     'the-reaper-of-death': Object.assign([
       // Soul Snatch
       soulSnatch,
