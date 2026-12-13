@@ -5863,6 +5863,26 @@ globalThis.shinobiEffectTips = {
   "Heals 25% of missing health per turn. 10 unpierceable damage reduction. Ends if Saiken is stunned." ]
   }
  },
+  "/chars/chomei": {
+  "Spear Attack Shining Horn": {
+  "enemy": [
+  "Ignores helpful effects. Cooldowns are paralyzed." ]
+  },
+  "Cocoon": {
+  "self": [
+  "Fully stunned. Heals 25 health and gains 1 random chakra per turn.",
+  "Ignores enemy physical, affliction and mental skills. Ends if an enemy uses a new chakra skill on Chomei." ]
+  },
+  "Chomei Tailed Beast Bomb": {
+  "enemy": [
+  "Skills have more cooldown for the rest of the game, per stack." ]
+  },
+  "Chomei Seven Tails": {
+  "self": [
+  "Invulnerable to enemy ranged skills. Ends if Chomei is stunned.",
+  "Every 2 turns this repeats and Chomei casts Spear Attack Shining Horn on the lowest health enemy." ]
+  }
+ },
   "/chars/the-reaper-of-death": {
   "Soul Snatch": {
   "enemy": [

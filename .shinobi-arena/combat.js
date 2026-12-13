@@ -201,6 +201,11 @@ globalThis.ShinobiCombat = (() => {
     if (healing) game.log.push(`${nameOf(unit)} recovered ${healing} health.`);
   }
 
+  // Classes of skills a fighter's own kit ignores right now (Chomei's Cocoon and Seven Tails).
+  function kitClassGuard(game, target, source) {
+    return extra[target.fighter.id]?.classGuard?.(game, target, source) ?? [];
+  }
+
   function damageFlags(game, source, target) {
     const exposed = effect(game, target, 'exposed') || effect(game, target, 'ignoreHelpful') ||
       game.teams[source.side].some(unit =>
@@ -211,7 +216,8 @@ globalThis.ShinobiCombat = (() => {
       (effect(game, target, 'nonMentalDamageGuard') && !classes.includes('mental')) ||
       (effect(game, target, 'nonAfflictionGuard') && !classes.includes('affliction')) ||
       (effect(game, target, 'nonPhysicalGuard') && !classes.includes('physical')) ||
-      effect(game, target, 'classGuard')?.some(type => classes.includes(type));
+      effect(game, target, 'classGuard')?.some(type => classes.includes(type)) ||
+      kitClassGuard(game, target, source).some(type => classes.includes(type));
     return { exposed, classes, blocked: kamuiTransportBlocks(game, source, target) ||
       (!exposed && (effect(game, target, 'invulnerable') || protectedFromClass)) };
   }
@@ -348,6 +354,8 @@ globalThis.ShinobiCombat = (() => {
     if (!unignorable && type === 'affliction' && (effect(game, target, 'afflictionGuard') || target.whiteClones >= 9)) return 0;
     const ignoresGuard = ['affliction', 'ignoresGuard', 'piercingIgnoresGuard'].includes(type);
     if (!unignorable && !afflictionIgnoresGuard && blocked && (!ignoresGuard || (type === 'affliction' && (effect(game, target, 'classGuard')?.includes('affliction') ||
+        // A kit's own class guard stops affliction damage too when it covers one of the skill's classes.
+        kitClassGuard(game, target, source).some(guarded => guarded === 'affliction' || classes.includes(guarded)) ||
         (effect(game, target, 'nonPhysicalGuard') && !classes.includes('physical')))))) {
       game.log.push(`${nameOf(target)} blocked the hit.`);
       return 0;
@@ -935,6 +943,8 @@ globalThis.ShinobiCombat = (() => {
         + (effect(game, unit, 'waterShockTax') ? 1 : 0)
         + (effect(game, unit, 'bloodshedTax') ? 1 : 0)
         + (effect(game, unit, 'lightningTax') || 0) + (unit.fusionTax ?? 0)
+        // Chomei Tailed Beast Bomb: permanent stacking cooldown increase.
+        + (effect(game, unit, 'chomeiBomb') || 0)
         // Thousand Hands (Kazekage Puppeteer Sasori (S)): +1 cooldown while its Barrier is on this fighter.
         + (unit.outgoingBarriers?.some(layer => layer.cooldownTax && layer.points > 0 && layer.until >= game.turn) ? 1 : 0);
       const cooldown = (Number(skill.cooldown) || 0) + spiderTax + moveTax - (effect(game, unit, 'teamTactics') ? 1 : 0);

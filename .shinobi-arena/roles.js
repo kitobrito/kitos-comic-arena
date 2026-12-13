@@ -360,6 +360,7 @@
     '/chars/son-goku': 'Afflicter',
     '/chars/kokuo': 'AoE',
     '/chars/saiken': 'Afflicter',
+    '/chars/chomei': 'Disruptor',
   };
 
   const cache = new WeakMap();

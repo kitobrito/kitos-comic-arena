@@ -10,10 +10,13 @@ require('../server');
 
 const beasts = ['/chars/shukaku', '/chars/matatabi', '/chars/isobu', '/chars/son-goku', '/chars/kokuo', '/chars/saiken'];
 
-test('the tailed beasts are the last six fighters, in tailed-beast order', () => {
+// Every tailed beast in the game, in order; Chomei joined after the original six.
+const roster = [...beasts, '/chars/chomei'];
+
+test('the tailed beasts are the last fighters, in tailed-beast order', () => {
   const ids = globalThis.shinobiRoster.roster.map(fighter => fighter.id);
-  assert.deepEqual(ids.slice(-beasts.length), beasts);
-  for (const beast of beasts) assert.equal(ids.filter(entry => entry === beast).length, 1, beast);
+  assert.deepEqual(ids.slice(-roster.length), roster);
+  for (const beast of roster) assert.equal(ids.filter(entry => entry === beast).length, 1, beast);
 });
 
 test('news post names each tailed beast and shows them all', async () => {
