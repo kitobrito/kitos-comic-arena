@@ -14,10 +14,27 @@
 
   var JOIN = /\bjoins?\b|new character:/i;
   var REWORK = /rework|\bbecomes?\b/i;
+  var LAUNCH_TITLE = 'Shinobi Arena launch and December 1 update';
+  // The combined news post mentions seven launch fighters without tagging them individually.
+  // These are the fighters added by the original launch, PR #188.
+  var LAUNCH_FIGHTERS = [
+    '/chars/shinobi-war-might-guy-(s)',
+    '/chars/edo-tensei-torune-aburame-(s)',
+    '/chars/shinobi-alliance-darui-(s)',
+    '/chars/shinobi-alliance-ohnoki-(s)',
+    '/chars/shinobi-alliance-a-(s)',
+    '/chars/edo-tensei-susanoo-madara-(s)',
+    '/chars/et-mokuton-madara-(s)',
+  ];
 
   function recent(posts) {
     var seen = new Set();
     var list = [];
+    function add(id, kind) {
+      if (!kind || seen.has(id)) return;
+      seen.add(id);
+      list.push({ id: id, kind: kind });
+    }
     (posts || []).forEach(function (post) {
       var title = typeof (post && post.title) === 'string' ? post.title : '';
       var joins = JOIN.test(title);
@@ -38,10 +55,10 @@
         else if (block.newDrop) kind = reworks && !joins ? 'rework' : 'new';
         else if (reworks) kind = 'rework';
         else if (!hasNewDrop) kind = 'new';
-        if (!kind || seen.has(block.id)) return;
-        seen.add(block.id);
-        list.push({ id: block.id, kind: kind });
+        add(block.id, kind);
       });
+      // The original launch preceded the December 1 updates in this post.
+      if (title === LAUNCH_TITLE) LAUNCH_FIGHTERS.forEach(function (id) { add(id, 'new'); });
     });
     return list;
   }
