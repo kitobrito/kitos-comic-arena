@@ -27,7 +27,7 @@
         3, 'tailed-beast-bomb.png', 'Chakra, Ranged, Instant.', 'bloodline', 'ninjutsu'),
       skill('Three Tailed Defense',
         'Isobu gains 25 destructible defense for 1 turn and forces all enemies to target him with new harmful skills. When the turn ends, he heals for the defense he has left from this skill.',
-        3, 'three-tailed-defense.jpg', 'Physical, Instant.', 'random'),
+        2, 'three-tailed-defense.jpg', 'Physical, Instant.', 'random'),
     ],
   };
   const after = roster.findIndex(fighter => fighter.id === '/chars/matatabi');
