@@ -27,6 +27,7 @@ test('Kokuo news post shows all his skills and his mission', async () => {
   assert.ok(text.includes('win 6 battles in a row with Edo Tensei Yugito (S), Edo Tensei Yagura (S) or Edo Tensei Fuu (S)'));
   assert.ok(text.includes('whole team the stun immunity'), 'mentions the Steam Headbutt update');
   assert.ok(text.includes('triggers when enemies use new skills on him'), 'mentions the Five Tails update');
+  assert.ok(text.includes('4 affliction damage to the enemy who used the skill and 2 to the other enemies'));
   assert.ok(fighter.skills[1].description.includes('damage reduction and stun immunity are given to Kokuo’s entire team'));
   assert.ok(blocks.some(block => block.href === '/shinobi-missions?mission=the-five-tailed-horse'));
   assert.ok(fs.existsSync(path.join(__dirname, '../.shinobi-arena/art/kokuo/mission.jpg')));
