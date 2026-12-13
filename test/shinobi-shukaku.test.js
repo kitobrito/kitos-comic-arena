@@ -30,7 +30,6 @@ const name = (game, unit, index) => engine.skillName(unit, index, game);
 test('Shukaku: roster entry, skills, pictures, role and Jinchuuriki mission', () => {
   const { roster, art } = globalThis.shinobiRoster;
   const index = roster.findIndex(fighter => fighter.id === id);
-  assert.equal(roster[index - 1].id, '/chars/shukaku-gaara');
   const fighter = roster[index];
   assert.equal(fighter.name, 'Shukaku');
   const rows = fighter.skills.map(skill => [skill.name, skill.cooldown, skill.classes,

@@ -38,9 +38,8 @@
         5, 'grand-sand-mausoleum-seal.jpg', 'Physical, Instant, Ranged.', 'bloodline', 'genjutsu', 'random'),
     ],
   };
-  // Listed right after Shukaku Gaara.
-  const after = roster.findIndex(fighter => fighter.id === '/chars/shukaku-gaara');
-  roster.splice(after >= 0 ? after + 1 : roster.length, 0, shukaku);
+  // The tailed beasts close the roster, in tailed-beast order, starting with Shukaku.
+  roster.push(shukaku);
 
   globalThis.shinobiMissions.push({
     id: '/mission/the-one-tailed-beast',
