@@ -37,7 +37,7 @@
   captain('bird-mask-anbu-captain', 'Bird Mask ANBU Captain',
     'A masked ANBU captain who uses Wind Style and coordinates techniques through hand seals.',
     'Recruit the Bird Mask Captain', 'Hatake Kakashi or Uzuki Yugao', skill => [
-      skill('Wind Shear', 'Deals 20 piercing damage to one enemy. For 1 turn, that enemy deals 5 less non-affliction damage and their harmful skills lose their non-damage effects.',
+      skill('Wind Shear', 'Deals 20 piercing damage to one enemy. For 1 turn, that enemy deals 5 less non-affliction damage and their harmful skills are silenced.',
         0, 'wind-shear', 'Chakra, Instant, Ranged.', 'genjutsu'),
       skill('Wind Guillotine', 'Marks one enemy. After your team uses 2 ANBU hand seals, the mark activates, dealing 50 piercing damage and permanently lowering the enemy’s non-affliction damage by 10. The damage reduction stacks. This skill cannot be used again while the mark is active.' + markDuration,
         2, 'wind-guillotine', 'Chakra, Instant, Ranged.', 'genjutsu', 'genjutsu'),

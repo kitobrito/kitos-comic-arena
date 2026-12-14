@@ -30,7 +30,7 @@
         1, 'airborne-taijutsu.jpg', 'Physical, Melee, Instant.', 'taijutsu'),
       skill('Bandage Wrap Catch', 'May only be used if Airborne Taijutsu was used last turn. Refreshes the invulnerability effect on Lee, stuns one enemy’s non-mental skills for 1 turn and marks them. Swaps to Final Lotus next turn, which can always be used on the marked enemy.',
         2, 'bandage-wrap-catch.jpg', 'Physical, Ranged, Instant.', 'random'),
-      skill('5th Gate Agility', 'Lee gains 100% dodge chance for 1 turn. Next turn, Skyward Kick costs 1 less random chakra.',
+      skill('5th Gate Agility', 'For 1 turn, Lee nullifies the next harmful enemy skill used on him. Next turn, Skyward Kick costs 1 less random chakra.',
         4, 'gate-agility.jpg', 'Physical, Instant.', 'random'),
       skill('Final Lotus', 'Lee deals 80 damage to the enemy marked by Bandage Wrap Catch.',
         2, 'final-lotus.jpg', 'Physical, Instant, Melee.', 'taijutsu', 'taijutsu', 'random'),

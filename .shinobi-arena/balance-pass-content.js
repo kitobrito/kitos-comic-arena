@@ -64,8 +64,8 @@
   edit('/chars/shinobi-war-might-guy-(s)', 'Daytime Tiger', { cooldown: '3' });
 
   edit('/chars/shinobi-alliance-a-(s)', 'Version 2 Lightning Cloak', {
-    description: 'Unlocks A’s other skills and becomes Lightning Straight. Consecutive harmful skills add 10% dodge ' +
-      'chance, up to 40%, and refresh the chance to dodge one enemy skill for 1 turn. If A is stunned, the dodge ' +
+    description: 'Unlocks A’s other skills and becomes Lightning Straight. Consecutive harmful skills add 10% evasion, ' +
+      'up to 40%, and refresh the chance to evade one enemy skill for 1 turn. If A is stunned, the evasion ' +
       'chance resets.' });
 
   edit('/chars/shinobi-alliance-tsunade-(s)', 'Tsunade: Strength of a Hundred Seal', {

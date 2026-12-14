@@ -907,6 +907,28 @@
     face.setAttribute('data-battle-portrait', '');
     const photo = portrait(unit.fighter, portraitKind);
     if (photo) face.append(photo);
+    // Evasion: two afterimages slide off the portrait and the chance sits in the middle, so players see it
+    // without opening the status icons. (A guaranteed block is Nullify and keeps its status icon only.)
+    const dodge = unit.hp ? engine.evasionChance(game, unit) : 0;
+    face.classList.toggle('has-dodge', dodge > 0);
+    if (dodge > 0) {
+      const percent = Math.min(99, Math.max(1, Math.round(dodge * 100)));
+      if (photo) {
+        for (const delay of [0, 1]) {
+          const ghost = photo.cloneNode();
+          ghost.className = 'dodge-ghost';
+          ghost.alt = '';
+          ghost.setAttribute('aria-hidden', 'true');
+          ghost.style.setProperty('--dodge-delay', String(delay));
+          face.append(ghost);
+        }
+      }
+      const marker = element('span', `${percent}%`, 'dodge-marker');
+      marker.setAttribute('aria-hidden', 'true');
+      face.append(marker);
+      face.dataset.dodge = String(percent);
+      face.setAttribute('aria-label', `${face.getAttribute('aria-label')}, ${percent}% evasion`);
+    }
     // A fallen character gets a painted red X; while their portrait is shattering it is hidden.
     if (unit.hp === 0) {
       const cross = element('span', '', 'death-x');

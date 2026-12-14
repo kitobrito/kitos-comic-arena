@@ -314,6 +314,7 @@
     proxy('Store', '#unlock-characters');
     proxy('Styles', '#tray-styles');
     proxy('User Interface', function () { if (window.ShinobiUiLayoutSettings) window.ShinobiUiLayoutSettings.open('selection'); });
+    proxy('Glossary', function () { if (window.ShinobiGlossary) window.ShinobiGlossary.open(); });
     proxy('News', function () { window.location.href = '/shinobi-events'; });
     proxy('Local Game', '#start-match');
     proxy('Fullscreen', '#fullscreen-toggle');

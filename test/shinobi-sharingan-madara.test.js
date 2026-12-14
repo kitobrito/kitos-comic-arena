@@ -89,7 +89,7 @@ test('One Shinobi Army gives a 10% chance to dodge new enemy skills; Spinning St
     roll = 0.05;
     assert.ok(engine.cast(game, sasuke, 0, madara));
     assert.equal(madara.hp, 100, 'dodged at 5%');
-    assert.ok(game.log.some(line => /dodged Lion Combo/.test(line)));
+    assert.ok(game.log.some(line => /evaded Lion Combo/.test(line)));
     roll = 0.2;
     assert.ok(engine.cast(game, kiba, 0, madara));
     assert.ok(madara.hp < 100, 'not dodged at 20% without Spinning Staff Smash');
