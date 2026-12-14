@@ -134,6 +134,10 @@ globalThis.ShinobiCombat = (() => {
     if (!unit.hp || (harmful && effect(game, unit, 'immunity')) ||
         ((harmful || enemyEffect) && effect(game, unit, 'perfectSusanoo'))) return;
     if (key === 'invulnerable' && (unit.whiteClones !== null || effect(game, unit, 'noInvulnerability'))) return;
+    // Kurama's The Fox Unleashed: the partial stuns an enemy puts on him last 1 less turn (full stuns are
+    // shortened in stun below).
+    if (unit.kyuubiUnleashed && enemyEffect && ['harmStun', 'supportStun', 'nonMentalHarmStun', 'golemSmashStun'].includes(key) &&
+        --rounds <= 0) return;
     if (key === 'hardGuard' && typeof value === 'number') value = edited(game, game.context?.source, 'reduction', value);
     unit.effects[key] = { until: game.turn + rounds * 2 - 1, value };
     const origin = statusOrigin(game, harmful);
@@ -660,7 +664,7 @@ globalThis.ShinobiCombat = (() => {
       rounds++;
       delete unit.marks.get(caster).lilyStun;
     }
-    if (effect(game, unit, 'stunImmune') || unit.kyuubiUnleashed || effect(game, unit, 'chirikuRage') ||
+    if (effect(game, unit, 'stunImmune') || effect(game, unit, 'chirikuRage') ||
         (effect(game, unit, 'guySeventhGate') && caster?.side !== unit.side)) return;
     if (!ignoreGuard && effect(game, unit, 'invulnerable') && !effect(game, unit, 'exposed')) return;
     // True Form Sasori (S)'s Flamethrower Jets: the first stun used on this character lasts 1 more turn.
@@ -668,6 +672,8 @@ globalThis.ShinobiCombat = (() => {
       rounds++;
       delete unit.effects.nextStunLonger;
     }
+    // Kurama's The Fox Unleashed: stuns on him last 1 less turn.
+    if (unit.kyuubiUnleashed && --rounds <= 0) return;
     apply(game, unit, 'stun', rounds, (effect(game, unit, 'stun') ?? []).concat(type), true);
     // Shinobi War A (S): being stunned resets Version 2 Lightning Cloak's dodge chance.
     if (unit.allianceDodgeStacks && effect(game, unit, 'stun')) {
@@ -874,14 +880,14 @@ globalThis.ShinobiCombat = (() => {
     const rage = effect(game, unit, 'chirikuRage') || move?.usableWhileStunned || effect(game, unit, 'stunIgnore');
     const harmStun = !rage && effect(game, unit, 'harmStun');
     const supportStun = !rage && effect(game, unit, 'supportStun');
-    if (!rage && effect(game, unit, 'golemSmashStun') === index && !effect(game, unit, 'stunImmune') && !unit.kyuubiUnleashed &&
+    if (!rage && effect(game, unit, 'golemSmashStun') === index && !effect(game, unit, 'stunImmune') &&
         !effect(game, unit, 'guySeventhGate')) return [];
     if (unit.fuuLocked?.index === index && unit.fuuLocked.until >= game.turn) return [];
     if (!move || cooldownRemaining(game, unit, index, move) ||
         move.allow?.(game, unit) === false || (!ignoreCost && !price(game, unit, index))) return [];
     if (harmStun && isHarmful(move)) return [];
     if (supportStun && !isHarmful(move) && !['any', 'either team'].includes(move.target)) return [];
-    const stunTypes = effect(game, unit, 'stunImmune') || unit.kyuubiUnleashed || rage || effect(game, unit, 'guySeventhGate') ? [] : effect(game, unit, 'stun') ?? [];
+    const stunTypes = effect(game, unit, 'stunImmune') || rage || effect(game, unit, 'guySeventhGate') ? [] : effect(game, unit, 'stun') ?? [];
     if (effect(game, unit, 'stunSkillBlock') && /stun/i.test(skillFor(game, unit, index).description)) return [];
     if (effect(game, unit, 'drainSkillBlock') && /(remov\w*|steal\w*)[^.]{0,45}chakra/i.test(skillFor(game, unit, index).description)) return [];
     if (effect(game, unit, 'healSkillBlock') && /heal/i.test(skillFor(game, unit, index).description)) return [];
@@ -1306,7 +1312,7 @@ globalThis.ShinobiCombat = (() => {
         return entry;
       },
       canApply: entry => (entry.resolveWhileDefeated || entry.source.hp) &&
-        (entry.ignoresStun || effect(game, entry.source, 'stunImmune') || entry.source.kyuubiUnleashed || effect(game, entry.source, 'chirikuRage') ||
+        (entry.ignoresStun || effect(game, entry.source, 'stunImmune') || effect(game, entry.source, 'chirikuRage') ||
           !effect(game, entry.source, 'stun')?.includes('all')) && entry.shouldContinue(),
       apply: entry => entry.action(),
     });

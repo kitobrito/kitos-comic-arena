@@ -1,12 +1,14 @@
 'use strict';
 
-const title = 'Shinobi Arena: Kurama now has a Jinchuuriki mission';
+const title = 'Shinobi Arena: Kurama gets a Jinchuuriki mission and skill changes';
 const key = 'shinobi-kurama-mission-news-v1';
 const id = '6a211c110000000000000069';
 const kuramaPostId = '6a211c110000000000000068';
 const paragraphs = [
     'Kurama, the Nine-Tailed Fox, is now unlocked through his own Jinchuuriki mission, The Nine-Tailed Fox, instead of being available to everyone from the start.',
     'To unlock Kurama, reach Jinchuuriki and win 6 battles in a row with Kyuubi Naruto, Four Tail Kyuubi Naruto (S) or Shinobi War Naruto (S). Kurama is also in the store.',
+    'The Fox Unleashed no longer makes Kurama ignore stuns. Instead, stun effects on him last 1 less turn, so a 1 turn stun does nothing and a 2 turn stun lasts 1 turn.',
+    'Kyuubi Devastation is now an Action skill instead of Instant, and its turn by turn hits end if Kurama dies.',
 ];
 // The Kurama launch post said he was available to everyone; it now points to his mission.
 const oldLaunchText = 'Kurama, the Nine-Tailed Fox, joins Shinobi Arena and is available to everyone from the start. He starts each battle with only two skills, so his skill row in battle has just two boxes.';

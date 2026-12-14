@@ -25,7 +25,7 @@
     skills: [
       // Kurama's own two skills (the only boxes he has in battle until he uses one of them).
       skill(null, 'The Fox Unleashed',
-        'Kurama joins the battlefield himself and swaps his skills to The Kyuubi Unleashed alternates. From then on, Kurama ignores stun effects and has 15% unpierceable damage reduction.',
+        'Kurama joins the battlefield himself and swaps his skills to The Kyuubi Unleashed alternates. From then on, stun effects on Kurama last 1 less turn and he has 15% unpierceable damage reduction.',
         0, 'the-fox-unleashed', 'Chakra, Instant.', 'random'),
       skill(null, 'The Fox Sealed',
         'The Kyuubi is sealed within one ally permanently. Kurama dies and cannot be revived by other characters. The ally is granted 60 points of destructible defense and 1 extra random chakra every turn, and their skill slots 3 and 4 swap to Three-Tailed Kyuubi and Kurama Chakra Mode Level I.',
@@ -35,8 +35,8 @@
         'Deals 10 piercing damage to one enemy. This skill cannot be countered or reflected.',
         0, 'heavy-cannon', 'Chakra, Instant, Ranged.', 'ninjutsu'),
       skill(unleashed, 'Kyuubi Devastation',
-        'Destroys the enemy team\'s destructible defense and deals 15 damage to them. Every turn after, a random enemy has this effect cast on them again. This skill stacks.',
-        1, 'kyuubi-devastation', 'Physical, Melee, Instant.', 'taijutsu', 'taijutsu'),
+        'Destroys the enemy team\'s destructible defense and deals 15 damage to them. Every turn after, a random enemy has this effect cast on them again. This skill stacks, and it ends if Kurama dies.',
+        1, 'kyuubi-devastation', 'Physical, Melee, Action.', 'taijutsu', 'taijutsu'),
       skill(unleashed, 'Mass Chakra Stockpile',
         'For 3 turns, Tailed Beast Bomb Heavy Cannon deals 20 more damage each turn (up to 60 more) and costs 1 more random chakra each turn (up to 3 more). This ends as soon as the Kyuubi uses another skill, Tailed Beast Bomb Heavy Cannon included.',
         0, 'mass-chakra-stockpile', 'Chakra, Control.', 'random'),

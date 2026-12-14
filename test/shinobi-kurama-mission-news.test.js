@@ -20,6 +20,8 @@ test('Kurama mission post names the mission and its Narutos, and fixes the launc
   assert.deepEqual(blocks.filter(block => block.type === 'character'), [{ type: 'character', id: '/chars/kurama', allSkills: true }]);
   const text = paragraphs.join(' ');
   assert.ok(text.includes('The Nine-Tailed Fox'));
+  assert.ok(text.includes('stun effects on him last 1 less turn'), 'The Fox Unleashed change');
+  assert.ok(text.includes('Kyuubi Devastation is now an Action skill'), 'Devastation change');
   assert.ok(text.includes('win 6 battles in a row with Kyuubi Naruto, Four Tail Kyuubi Naruto (S) or Shinobi War Naruto (S)'));
   const mission = globalThis.ShinobiMissions.missions.find(entry => entry.id === '/mission/the-nine-tailed-fox');
   assert.equal(mission.objectives[0], 'Win 6 battles in a row with Kyuubi Naruto, Four Tail Kyuubi Naruto (S) or Shinobi War Naruto (S).');
