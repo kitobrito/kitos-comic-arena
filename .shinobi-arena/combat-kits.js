@@ -1068,7 +1068,7 @@ globalThis.buildShinobiKits = ({
     cleanseAffliction(g, target);
     for (const key of ['stun', 'weakness', 'exposed', 'ignoreHelpful', 'friendlyGuard', 'harmStun', 'supportStun',
       'stunSkillBlock', 'halfPower', 'harmTax', 'skillTax', 'genjutsuTax', 'forcedTarget', 'blind', 'delayCast', 'classWeakness',
-      'classTax', 'supportTax', 'stunShortened', 'granite', 'daruiSoulNullification',
+      'classTax', 'supportTax', 'stunShortened', 'granite', 'daruiSoulNullification', 'gyukiSilence',
       'rangedExposure', 'poisonFragile']) delete target.effects[key];
     target.traps = target.traps.filter(entry => entry.owner.side === target.side);
     for (const [source] of target.marks) if (source.side !== target.side) target.marks.delete(source);
@@ -7566,6 +7566,39 @@ globalThis.buildShinobiKits = ({
           sevenTailsStrike(g, u);
         },
       });
+    })(),
+    // Gyuki: Black Chakra Mass makes his next Tailed Beast Bomb free with no cooldown; the Bomb silences an enemy's
+    // harmful skills; Tailed Beast Lariat finishes silenced enemies (any enemy during Eight Tails), executing at 10.
+    'gyuki': (() => {
+      // A silenced enemy: one whose skills (or harmful skills) are silenced right now.
+      const silenced = (g, t) => ['gyukiSilence', 'windShear', 'granite', 'daruiSoulNullification']
+        .some(key => effect(g, t, key));
+      const tailedBeastBomb = (g, u, t) => {
+        const canApply = available(g, u, t);
+        hit(g, u, t, 35, 'affliction');
+        if (canApply && t.hp) apply(g, t, 'gyukiSilence', 2, true, true);
+      };
+      // Black Chakra Mass: on Gyuki's next turn, the Bomb costs nothing and is ready even if it is on cooldown.
+      const freeBomb = enemy((g, u, t) => {
+        delete u.effects.gyukiBlackMass;
+        tailedBeastBomb(g, u, t);
+      }, { catalogIndex: 2, overrideCooldown: true, cost: () => [], cannotReflect: true });
+      return [
+        self((g, u) => apply(g, u, 'gyukiBlackMass', 2)),
+        enemy((g, u, t) => {
+          const dealt = hit(g, u, t, 35);
+          if (dealt && t.hp && t.hp <= 10 && !effect(g, t, 'survival')) defeat(g, t);
+        }, { validTarget: (g, u, t) => Boolean(effect(g, u, 'gyukiEightTails')) || silenced(g, t) }),
+        enemy(tailedBeastBomb, {
+          cannotReflect: true,
+          replace: (g, u) => effect(g, u, 'gyukiBlackMass') ? freeBomb : null,
+        }),
+        self((g, u) => {
+          apply(g, u, 'hardGuard', 3, 10);
+          apply(g, u, 'gyukiEightTails', 3);
+          repeat(g, u, 3, () => heal(g, u, 10));
+        }),
+      ];
     })(),
     'the-reaper-of-death': Object.assign([
       // Soul Snatch

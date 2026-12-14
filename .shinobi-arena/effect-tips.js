@@ -5883,6 +5883,21 @@ globalThis.shinobiEffectTips = {
   "Every 2 turns this repeats and Chomei casts Spear Attack Shining Horn on the lowest health enemy." ]
   }
  },
+  "/chars/gyuki": {
+  "Black Chakra Mass": {
+  "self": [
+  "Gyuki Tailed Beast Bomb has no cost or cooldown." ]
+  },
+  "Gyuki Tailed Beast Bomb": {
+  "enemy": [
+  "Their harmful skills are silenced." ]
+  },
+  "Gyuki Eight Tails": {
+  "self": [
+  "10 unpierceable damage reduction. Heals 10 health per turn.",
+  "Tailed Beast Lariat can be used on enemies that are not silenced." ]
+  }
+ },
   "/chars/the-reaper-of-death": {
   "Soul Snatch": {
   "enemy": [

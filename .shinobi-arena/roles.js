@@ -361,6 +361,7 @@
     '/chars/kokuo': 'AoE',
     '/chars/saiken': 'Afflicter',
     '/chars/chomei': 'Disruptor',
+    '/chars/gyuki': 'Afflicter',
   };
 
   const cache = new WeakMap();
