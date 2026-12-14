@@ -3,7 +3,7 @@
 // Evasion on the battle portraits, the Settings > Glossary, and Nullify, Evasion and Silence as official skill terms. The character blocks
 // show every changed character's skills the way the Characters & Skills page does.
 const title = 'Shinobi Arena: Evasion on portraits, a Glossary, and Nullify, Evasion and Silence';
-const key = 'shinobi-skill-terms-news-v1';
+const key = 'shinobi-skill-terms-news-v2';
 const id = '6a211c110000000000000064';
 const characters = [
     '/chars/chiyo-(s)', '/chars/shinobi-alliance-bee-(s)', '/chars/et-nidaime-mizukage-(s)', '/chars/edo-tensei-yagura-(s)',
@@ -18,7 +18,7 @@ const paragraphs = [
     'Skill text now uses three official terms, and the Game Manual explains each one. Nullify is a guaranteed block: the character is not affected by the skill at all. Evasion is a chance below 100% to evade a new harmful enemy skill, and an evaded skill is nullified. Silence means a skill still deals its damage, but none of its other effects happen.',
     'There is also a new Glossary button in Settings on the character select, and in the battle menu. It explains every effect in the skill text, from banish, delay, paralyze and fear to stuns, drains, removals, blinds and taunts.',
     'Only the wording changed. Every skill below works exactly as it did before.',
-    'Nullify: Chiyo (S), Shinobi Alliance Bee (S), Gengetsu, Yagura, Rehabilitated Obito, 5th Gate Rock Lee and Drunken Lee. Evasion: Drunken Lee, Sharingan Madara and Shinobi Alliance A. Silence: Inoichi, Kitsuchi, Tobi, Hanzo, Rinnegan Madara, Shinobi Alliance Darui, the Bird Mask ANBU Captain and Shinobi Alliance Neji (S)\'s passive.',
+    'Nullify: Ten Puppets Chiyo (S), Shinobi War Bee (S), ET Nidaime Mizukage (S), Edo Tensei Yagura (S), Rehabilitated Obito (S), 5th Gate Rock Lee and Drunken Lee. Evasion: Drunken Lee, Edo Tensei Sharingan Madara (S) and Shinobi War A (S). Silence: Yamanaka Inoichi (S), Kitsuchi (S), Serious Tobi (S), Edo Tensei Hanzo (S), Edo Tensei Rinnegan Madara (S), Shinobi War Darui (S), Bird Mask ANBU Captain and Shinobi War Neji (S)\'s passive.',
 ];
 
 module.exports = async function publishShinobiSkillTerms(news, appState, ObjectId) {
