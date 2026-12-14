@@ -21,13 +21,21 @@ const cast = (game, unit, skill, target) => assert.ok(engine.cast(game, unit, sk
 const nextRound = game => { engine.end(game); engine.end(game); };
 const names = (game, unit) => Array.from({ length: engine.slotCount(game, unit) }, (_, index) => engine.skillFor(game, unit, index).name);
 
-test('Kurama follows Gyuki, is unlocked, and keeps his alternate skills in two groups', () => {
+test('Kurama follows Gyuki, unlocks by his Jinchuuriki mission, and keeps his alternate skills in two groups', () => {
   const { roster } = globalThis.shinobiRoster;
   const index = roster.findIndex(fighter => fighter.id === id);
   assert.equal(roster[index - 1].id, '/chars/gyuki');
   assert.equal(index, roster.length - 1);
   const fighter = roster[index];
-  assert.equal(fighter.unlock, 'No requirements');
+  assert.equal(fighter.unlock, 'Mission: The Nine-Tailed Fox');
+  const { missions, rankOf, owned } = globalThis.ShinobiMissions;
+  const mission = missions.find(entry => entry.id === '/mission/the-nine-tailed-fox');
+  assert.equal(rankOf(mission), 7);
+  assert.deepEqual(mission.unlocks, [id]);
+  assert.deepEqual(mission.rules, [{ type: 'streak', goal: 6,
+    fighters: ['/chars/kyuubi-naruto', '/chars/four-tail-kyuubi-naruto-(s)', '/chars/shinobi-alliance-naruto-(s)'] }]);
+  assert.ok(fs.existsSync(path.join(root, '.shinobi-arena', globalThis.shinobiRoster.art[mission.image.asset])));
+  assert.equal(owned(id), false);
   assert.equal(engine.ready.has(id), true);
   assert.deepEqual(fighter.skills.slice(0, 2).map(skill => skill.name), ['The Fox Unleashed', 'The Fox Sealed']);
   assert.equal(fighter.skills.slice(0, 2).some(skill => skill.group), false);

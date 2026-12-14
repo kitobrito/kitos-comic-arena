@@ -7,6 +7,7 @@
 (() => {
   const { roster, art } = globalThis.shinobiRoster;
   const id = '/chars/kurama';
+  const mission = 'The Nine-Tailed Fox';
   const chakra = { taijutsu: 11, bloodline: 24, ninjutsu: 5, genjutsu: 40, random: 3 };
   const picture = (file, kind) => ({ asset: art.push('art/kurama/' + file + '.jpg') - 1, kind, alt: '', title: '' });
   const skill = (group, name, description, cooldown, file, classes, ...costs) => ({
@@ -19,7 +20,7 @@
   const kurama = {
     id, name: 'Kurama',
     bio: 'The Nine-Tailed Fox, the strongest of the tailed beasts. Kurama can take the battlefield himself, or seal himself inside an ally and lend them his chakra for the rest of the battle.',
-    unlock: 'No requirements',
+    unlock: 'Mission: ' + mission,
     images: [picture('portrait', 'pageborda'), picture('the-fox-unleashed', 'kyuubi-unleashed')],
     skills: [
       // Kurama's own two skills (the only boxes he has in battle until he uses one of them).
@@ -78,4 +79,10 @@
   // The tailed beasts close the roster in order, so Kurama comes right after Gyuki.
   const after = roster.findIndex(fighter => fighter.id === '/chars/gyuki');
   roster.splice(after < 0 ? roster.length : after + 1, 0, kurama);
+  globalThis.shinobiMissions.push({
+    id: '/mission/the-nine-tailed-fox', name: mission, category: 'Tales Missions',
+    requirements: ['Rank: At least Jinchuuriki'], rankGated: true,
+    objectives: ['Win 6 battles in a row with Kyuubi Naruto, Four Tail Kyuubi Naruto (S) or Shinobi War Naruto (S).'],
+    rewards: ['Kurama'], unlocks: [id], image: picture('mission', 'mission'),
+  });
 })();
