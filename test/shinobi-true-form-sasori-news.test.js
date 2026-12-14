@@ -26,7 +26,7 @@ test('True Form Sasori news post shows his new skills and says he has to be unlo
   assert.ok(text.includes('everyone has to complete it again'));
   assert.ok(text.includes('win 10 battles with Kinuta Dosu'));
   const fighter = globalThis.shinobiRoster.roster.find(entry => entry.id === '/chars/true-form-sasori');
-  assert.equal(fighter.name, 'True Form Sasori (S)');
+  assert.equal(fighter.name, 'Sasori (True Form)');
   assert.equal(fighter.skills.length, 5);
   assert.ok(blocks.some(block => block.href === '/shinobi-missions?mission=perfection-achieved'));
   assert.ok(!/ [-–—] /.test(text), 'no dashes');

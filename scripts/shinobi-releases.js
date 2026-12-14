@@ -15,6 +15,10 @@
   var JOIN = /\bjoins?\b|new character:/i;
   var REWORK = /rework|\bbecomes?\b/i;
   var LAUNCH_TITLE = 'Shinobi Arena launch and December 1 update';
+  var FIRST_FIGHTERS = [
+    '/chars/edo-tensei-susanoo-madara-(s)',
+    '/chars/et-mokuton-madara-(s)',
+  ];
   // The combined news post mentions seven launch fighters without tagging them individually.
   // These are the fighters added by the original launch, PR #188.
   var LAUNCH_FIGHTERS = [
@@ -23,9 +27,7 @@
     '/chars/shinobi-alliance-darui-(s)',
     '/chars/shinobi-alliance-ohnoki-(s)',
     '/chars/shinobi-alliance-a-(s)',
-    '/chars/edo-tensei-susanoo-madara-(s)',
-    '/chars/et-mokuton-madara-(s)',
-  ];
+  ].concat(FIRST_FIGHTERS);
 
   // Fixes from the team: these three were new characters, not reworks, and these two are not releases or reworks at
   // all, whatever their old news posts say.
@@ -69,7 +71,11 @@
       // The original launch preceded the December 1 updates in this post.
       if (title === LAUNCH_TITLE) LAUNCH_FIGHTERS.forEach(function (id) { add(id, 'new'); });
     });
-    return list;
+    // Keep the original two additions at the bottom even if a later post features them.
+    return list.filter(function (entry) { return !FIRST_FIGHTERS.includes(entry.id); })
+      .concat(FIRST_FIGHTERS.map(function (id) {
+        return list.find(function (entry) { return entry.id === id; });
+      }).filter(Boolean));
   }
 
   var api = { recent: recent };

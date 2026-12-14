@@ -107,7 +107,7 @@ test('Kisame (S): Samehada Heal heals 15 only after Kisame removed or stole chak
 
 test('Shark Form Kisame (S): renamed, with the new skills and passive', () => {
   const fighter = globalThis.shinobiRoster.roster.find(entry => entry.id === '/chars/samehada-fusion-kisame-(s)');
-  assert.equal(fighter.name, 'Shark Form Kisame (S)');
+  assert.equal(fighter.name, 'Kisame Hoshigaki (Shark Form)');
   assert.deepEqual(fighter.skills.map(skill => skill.name), ['Predatory Bite', 'Shark Spines',
     'Super Explosive Water Shockwave', 'Whirlwind Spin', 'Passive: Samehada Fusion', 'Predator Hunting']);
 });

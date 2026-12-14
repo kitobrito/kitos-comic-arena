@@ -84,7 +84,7 @@ test('Unleashed: the Serpent dies and hides (invisibly) in an ally, who turns in
     finishOff(game, sasuke, first);
     assert.equal(first.fighter.id, id, 'the ally became the Serpent');
     assert.equal(first.hp, 70, 'with the health the Serpent had');
-    assert.ok(game.log.some(line => /became Eight-Headed Serpent \(S\)/.test(line)));
+    assert.ok(game.log.some(line => /became Orochimaru \(Eight-Headed Serpent\)/.test(line)));
     engine.end(game);
     assert.equal(skillName(game, first, 0), 'Giant Serpent Regeneration');
     for (const index of [0, 1, 2]) assert.ok(usable(game, first, index), skillName(game, first, index));

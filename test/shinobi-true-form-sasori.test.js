@@ -33,7 +33,7 @@ const stunTurns = (game, unit) => {
 test('True Form Sasori (S): new name, skills, pictures and chakra', () => {
   const { roster, art } = globalThis.shinobiRoster;
   const fighter = roster.find(entry => entry.id === id);
-  assert.equal(fighter.name, 'True Form Sasori (S)');
+  assert.equal(fighter.name, 'Sasori (True Form)');
   assert.equal(roster.filter(entry => entry.name === fighter.name).length, 1, 'no second copy');
   assert.equal(art[fighter.images.find(ref => ref.kind === 'pageborda').asset], 'art/true-form-sasori/portrait.jpg');
   const rows = fighter.skills.map(skill => [skill.name, skill.cooldown, skill.classes,

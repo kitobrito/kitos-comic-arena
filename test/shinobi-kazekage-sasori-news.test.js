@@ -27,7 +27,7 @@ test('Kazekage Puppeteer Sasori news post shows his new skills and says he has t
   assert.ok(text.includes('everyone has to complete it again'));
   assert.ok(text.includes('win 10 battles with Ten Puppets Chiyo (S)'));
   const fighter = globalThis.shinobiRoster.roster.find(entry => entry.id === '/chars/sasori-of-the-red-sand-(s)');
-  assert.equal(fighter.name, 'Kazekage Puppeteer Sasori (S)');
+  assert.equal(fighter.name, 'Sasori (Kazekage Puppeteer)');
   assert.equal(fighter.skills.length, 7);
   assert.ok(blocks.some(block => block.href === '/shinobi-missions?mission=master-of-puppets'));
   assert.ok(!/ [-–—] /.test(text), 'no dashes');

@@ -2,7 +2,19 @@
 
 globalThis.ShinobiMissions = (() => {
   const { roster } = globalThis.shinobiRoster;
+  const missionName = fighter => fighter.previousName ?? fighter.name;
   const names = new Map(roster.map(fighter => [fighter.name.toLowerCase(), fighter.id]));
+  const renamed = new Map();
+  for (const fighter of roster) {
+    if (!fighter.previousName) continue;
+    const previous = fighter.previousName.toLowerCase();
+    names.set(previous, fighter.id);
+    renamed.set(previous, fighter.name);
+  }
+  const oldNamePattern = renamed.size ? new RegExp(
+    '(?<![\\w])(?:' + [...renamed.keys()].sort((a, b) => b.length - a.length)
+      .map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?![\\w])', 'gi') : null;
+  const displayText = text => oldNamePattern ? text.replace(oldNamePattern, name => renamed.get(name.toLowerCase())) : text;
   const key = 'shinobi-arena-mission-progress-v1';
   const difficulty = 4;
   const scale = count => Math.ceil(count / 10) * difficulty;
@@ -138,13 +150,14 @@ globalThis.ShinobiMissions = (() => {
     if (mission.relatedFighters?.length) return mission.relatedFighters;
     const rank = rankOf(mission);
     const rewards = mission.unlocks.map(id => rosterById.get(id)).filter(Boolean);
-    const rewardWords = new Set(rewards.flatMap(fighter => words(fighter.name)));
+    // Matching still uses the names that authored missions and assigned related fighters.
+    const rewardWords = new Set(rewards.flatMap(fighter => words(missionName(fighter))));
     const missionWords = new Set(words(mission.name));
-    const rewardNames = new Set(rewards.map(fighter => simplify(fighter.name)));
+    const rewardNames = new Set(rewards.map(fighter => simplify(missionName(fighter))));
     const scored = roster
-      .filter(fighter => !mission.unlocks.includes(fighter.id) && !rewardNames.has(simplify(fighter.name)) &&
+      .filter(fighter => !mission.unlocks.includes(fighter.id) && !rewardNames.has(simplify(missionName(fighter))) &&
         (!unlockRank.has(fighter.id) || unlockRank.get(fighter.id) < rank))
-      .map(fighter => ({ fighter, score: words(fighter.name).reduce((sum, word) =>
+      .map(fighter => ({ fighter, score: words(missionName(fighter)).reduce((sum, word) =>
         sum + (rewardWords.has(word) ? 2 : 0) + (missionWords.has(word) ? 1 : 0), 0) }))
       .filter(entry => entry.score > 0)
       .sort((a, b) => b.score - a.score || Number(!starters.includes(a.fighter)) - Number(!starters.includes(b.fighter)));
@@ -162,22 +175,23 @@ globalThis.ShinobiMissions = (() => {
   }
 
   const missions = globalThis.shinobiMissions.map(mission => {
+    const displayRewards = mission.rewards?.map(displayText);
     if (mission.borderReward) {
       const rules = mission.streakFighters.map(id => ({ type: 'streak', goal: mission.streakGoal, fighters: [id] }));
       const objectives = mission.objectives.length ? mission.objectives : rules.map(rule =>
         `Win ${rule.goal} battles in a row with ${rosterById.get(rule.fighters[0]).name}.`);
-      return { ...mission, objectives, displayObjectives: objectives, rules, available: true };
+      return { ...mission, objectives, displayObjectives: objectives.map(displayText), displayRewards, rules, available: true };
     }
     if (!mission.unlocks.length) {
       const rules = mission.objectives.map(objective);
-      return { ...mission, displayObjectives: mission.objectives.map(scaledText), rules, available: false };
+      return { ...mission, displayObjectives: mission.objectives.map(text => displayText(scaledText(text))), displayRewards, rules, available: false };
     }
     // Missions with their own objectives keep the characters they name (the first three); the rest get
     // related characters and are worked on by tracking them, as before.
     const named = [...new Set(mission.objectives.map(objective).filter(Boolean).flatMap(rule => rule.fighters))].slice(0, 3);
     const custom = !named.length;
     const { rule, text } = unlockGoal(mission, custom ? relatedFighters(mission) : named);
-    return { ...mission, displayObjectives: [text], rules: [rule], available: true, ...(custom ? { custom } : {}) };
+    return { ...mission, displayObjectives: [text], displayRewards, rules: [rule], available: true, ...(custom ? { custom } : {}) };
   });
   const unlocks = new Map();
   for (const mission of missions) {

@@ -87,6 +87,45 @@ test('a character keeps its newest entry, and posts that are not releases or rew
   assert.deepEqual(recent(undefined), []);
 });
 
+test('the two original Madaras stay at the end even after another announcement', () => {
+  const susanoo = '/chars/edo-tensei-susanoo-madara-(s)';
+  const woodStyle = '/chars/et-mokuton-madara-(s)';
+  assert.deepEqual(recent([
+    { title: 'Madara rework', blocks: [{ type: 'character', id: woodStyle }] },
+    { title: 'Kurama joins', blocks: [{ type: 'character', id: '/chars/kurama', newDrop: true }] },
+    { title: 'Shinobi Arena launch and December 1 update' },
+  ]).slice(-2), [{ id: susanoo, kind: 'new' }, { id: woodStyle, kind: 'rework' }]);
+});
+
+test('variant names lead with the fighter and keep the existing roster IDs', () => {
+  const expected = {
+    'shinobi-war-might-guy-(s)': 'Might Guy (Shinobi War)',
+    'edo-tensei-pakura-(s)': 'Pakura (Reanimated)',
+    'edo-tensei-sharingan-madara-(s)': 'Madara Uchiha (Reanimated Sharingan)',
+    'edo-tensei-susanoo-madara-(s)': 'Madara Uchiha (Reanimated Susanoo)',
+    'et-mokuton-madara-(s)': 'Madara Uchiha (Reanimated Wood Style)',
+    'rehabilitated-obito-(s)': 'Obito Uchiha (Rehabilitated)',
+    'shodai-hokage': 'Hashirama Senju (Reanimated)',
+    'nidaime-hokage': 'Tobirama Senju (Reanimated)',
+    'kyuubi-naruto': 'Naruto Uzumaki (One-Tailed)',
+    'yondaime-hokage': 'Minato Namikaze (Hokage)',
+  };
+  const { roster } = globalThis.shinobiRoster;
+  assert.equal(new Set(roster.map(fighter => fighter.name)).size, roster.length);
+  for (const [slug, name] of Object.entries(expected)) {
+    const fighter = roster.find(entry => entry.id === '/chars/' + slug);
+    assert.equal(fighter.name, name);
+    assert.ok(fighter.previousName);
+  }
+  assert.ok(roster.some(fighter => fighter.name === 'Hatake Kakashi (S)'));
+  const mission = globalThis.ShinobiMissions.missions.find(entry => entry.id === '/mission/the-nine-tailed-fox');
+  assert.deepEqual(mission.rules[0].fighters, [
+    '/chars/kyuubi-naruto', '/chars/four-tail-kyuubi-naruto-(s)', '/chars/shinobi-alliance-naruto-(s)',
+  ]);
+  assert.equal(mission.displayObjectives[0],
+    'Win 6 battles in a row with Naruto Uzumaki (One-Tailed), Naruto Uzumaki (Four-Tailed) or Naruto Uzumaki (Shinobi War).');
+});
+
 test('the Shinobi menu has Characters and New Releases/Reworks on the homepage and every inner page', () => {
   const home = read('shinobi-home.html');
   const missions = home.indexOf('<span>Ninja Missions</span>');
@@ -114,8 +153,8 @@ test('the New Releases/Reworks page is served and draws the faces', () => {
   assert.ok(read('server.js').includes("'/shinobi-newreleases': 'shinobi-newreleases.html'"));
   const site = read('scripts/shinobi-site.js');
   assert.ok(site.includes('newreleases: renderReleases'));
-  assert.ok(site.includes('var limit = 46;'));
-  assert.ok(site.includes('.slice(0, limit)'));
+  assert.ok(site.includes("count.textContent = entries.length"));
+  assert.ok(!site.includes('.slice(0, limit)'));
   assert.ok(site.includes("link(characterHref(entry.fighter.slug), '', 'shinobi-release-card')"));
 });
 
