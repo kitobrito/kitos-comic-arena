@@ -18,8 +18,9 @@ const roster = globalThis.shinobiRoster.roster;
 const missions = globalThis.ShinobiMissions;
 const nameOf = id => roster.find(fighter => fighter.id === id)?.name;
 
-// The December 14 list: the only characters that need a mission (or the store) to unlock.
-const lockedNames = ['Chomei', 'Saiken', 'Kokuo', 'Son Goku', 'Isobu', 'Matatabi', 'Shukaku', 'True Form Sasori (S)',
+// The December 14 list: the only characters that need a mission (or the store) to unlock. Gyuki joined it with
+// his mission later the same day.
+const decemberFourteen = ['Chomei', 'Saiken', 'Kokuo', 'Son Goku', 'Isobu', 'Matatabi', 'Shukaku', 'True Form Sasori (S)',
   'Kazekage Puppeteer Sasori (S)', 'Mother and Father Puppeteer Chiyo (S)', 'Edo Tensei Pakura (S)', 'Drunken Lee',
   'The Reaper of Death', 'Edo Tensei Sharingan Madara (S)', 'Edo Tensei Rinnegan Madara (S)', 'Eight-Headed Serpent (S)',
   'White Snake Orochimaru (S)', 'Fukasaku (S)', 'Shima (S)', 'Hatake Kakashi (S)', 'Monster Form Kakuzu (S)',
@@ -28,9 +29,11 @@ const lockedNames = ['Chomei', 'Saiken', 'Kokuo', 'Son Goku', 'Isobu', 'Matatabi
   'Shinobi War Might Guy (S)', '5th Gate Rock Lee', 'Hoshigaki Kisame (S)', 'Shark Form Kisame (S)', 'Uchiha Itachi',
   'Edo Tensei Torune Aburame (S)', 'Shinobi War Darui (S)', 'Shinobi War Ohnoki (S)', 'Shinobi War A (S)',
   'Edo Tensei Susanoo Madara (S)', 'Edo Tensei Wood Style Madara (S)'];
+const lockedNames = [...decemberFourteen, 'Gyuki'];
 
 test('only the December 14 list is locked, and each one has a mission', () => {
-  assert.equal(lockedNames.length, 42);
+  assert.equal(decemberFourteen.length, 42);
+  assert.equal(lockedNames.length, 43);
   assert.deepEqual([...missions.newCharacters].map(nameOf).sort(), [...lockedNames].sort());
   for (const id of missions.newCharacters) {
     assert.ok(missions.required(id).length, `${nameOf(id)} has a mission`);
@@ -50,7 +53,7 @@ test('everyone owns every other character, including the ones taken off the list
   }
   const owned = roster.filter(fighter => !missions.newCharacters.has(fighter.id));
   assert.ok(owned.every(fighter => missions.owned(fighter.id)));
-  assert.equal(owned.length + 42, roster.length);
+  assert.equal(owned.length + lockedNames.length, roster.length);
 });
 
 test('the store sells every locked character except the mission-only ones', () => {
@@ -79,8 +82,8 @@ test('an admin account has every character unlocked, mission-only ones included'
 test('the news post lists exactly the locked characters and runs on startup', () => {
   const { paragraphs } = require(path.join(repo, 'shinobi-locked-characters-news.cjs'));
   const list = paragraphs.find(text => text.startsWith('The full list'));
-  for (const name of lockedNames) assert.ok(list.includes(name), name);
-  assert.equal(list.split(', ').length + 1, lockedNames.length, 'no extra names');
+  for (const name of decemberFourteen) assert.ok(list.includes(name), name);
+  assert.equal(list.split(', ').length + 1, decemberFourteen.length, 'no extra names');
   for (const name of ['Young Kushina', 'Drunken Lee', 'Serious Tobi (S)']) assert.ok(paragraphs.join(' ').includes(name), name);
   const server = fs.readFileSync(path.join(repo, 'server.js'), 'utf8');
   assert.match(server, /require\('\.\/shinobi-locked-characters-news\.cjs'\)\(newsPostsCollection, appStateCollection, ObjectId\)/);

@@ -132,7 +132,8 @@ test('battle portraits get the afterimages and the % for Evasion', () => {
   assert.match(css, /\.enemy-characters \.dodge-marker \{ scale: -1 1; \}/, 'readable on the mirrored enemy side');
   assert.match(css, /prefers-reduced-motion/);
   const page = read('.shinobi-arena/index.html');
-  for (const file of ['style.css', 'combat.js', 'match.js']) assert.ok(page.includes(`${file}?v=dodge-marker-1`), file);
+  for (const file of ['style.css', 'match.js']) assert.ok(page.includes(`${file}?v=dodge-marker-1`), file);
+  assert.ok(page.includes('combat.js?v=gyuki-1'), 'combat.js');
 });
 
 test('Settings > Glossary explains every effect, and opens from Settings and the battle menu', () => {

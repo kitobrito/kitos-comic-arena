@@ -996,7 +996,8 @@ globalThis.ShinobiCombat = (() => {
         withStatusContext(game, watch.origin, () => watch.run(game, unit, { harmful, skill, index, target }));
       }
     }
-    if (effect(game, unit, 'daruiSoulNullification') || (harmful && effect(game, unit, 'windShear'))) game.context.noEffects = true;
+    if (effect(game, unit, 'daruiSoulNullification') ||
+        (harmful && (effect(game, unit, 'windShear') || effect(game, unit, 'gyukiSilence')))) game.context.noEffects = true;
     const blockedOutgoing = harmful && counterable && effect(game, unit, 'nextPunch');
     if (blockedOutgoing) {
       delete unit.effects.nextPunch;

@@ -21,7 +21,7 @@ test('the chakra cost buttons are not inside a <label>', () => {
 test('pages load the new site script', () => {
   for (const file of fs.readdirSync(root).filter(name => name.endsWith('.html'))) {
     const html = fs.readFileSync(path.join(root, file), 'utf8');
-    if (html.includes('/scripts/shinobi-site.js')) assert.ok(html.includes('shinobi-site.js?v=skill-terms-1'), file);
+    if (html.includes('/scripts/shinobi-site.js')) assert.ok(html.includes('shinobi-site.js?v=gyuki-1'), file);
   }
 });
 

@@ -21,11 +21,11 @@ const enemyTurn = (game, action) => { engine.end(game); action(); engine.end(gam
 const hps = units => units.map(unit => unit.hp);
 const chakraTotal = (game, side) => Object.values(game.chakra[side]).reduce((sum, n) => sum + n, 0);
 
-test('Chomei follows Saiken at the end of the roster and has a Jinchuuriki mission with Edo Tensei Fuu (S)', () => {
+test('Chomei follows Saiken near the end of the roster and has a Jinchuuriki mission with Edo Tensei Fuu (S)', () => {
   const { roster } = globalThis.shinobiRoster;
   const index = roster.findIndex(fighter => fighter.id === id);
   assert.equal(roster[index - 1].id, '/chars/saiken');
-  assert.equal(index, roster.length - 1);
+  assert.equal(roster[index + 1].id, '/chars/gyuki');
   assert.deepEqual(roster[index].skills.map(skill => skill.cooldown), ['1', '4', '2', 'None']);
   assert.equal(engine.ready.has(id), true);
   const { game, chomei } = battle();

@@ -1,6 +1,6 @@
 'use strict';
 
-// The Shinobi menu's Characters and New Releases/Reworks buttons, the page that shows the 45 newest
+// The Shinobi menu's Characters and New Releases/Reworks buttons, the page that shows the 46 newest
 // released or reworked characters, and the news post about them.
 const assert = require('node:assert/strict');
 const test = require('node:test');
@@ -32,8 +32,8 @@ async function publishedPosts() {
 test('the newest releases and reworks come from the news, newest first, with balance tweaks left out', async () => {
   const list = recent(await publishedPosts());
   const kind = Object.fromEntries(list.map(entry => [entry.id, entry.kind]));
-  assert.deepEqual(list.slice(0, 7), [
-    { id: '/chars/chomei', kind: 'new' }, { id: '/chars/saiken', kind: 'new' }, { id: '/chars/kokuo', kind: 'new' },
+  assert.deepEqual(list.slice(0, 8), [
+    { id: '/chars/gyuki', kind: 'new' }, { id: '/chars/chomei', kind: 'new' }, { id: '/chars/saiken', kind: 'new' }, { id: '/chars/kokuo', kind: 'new' },
     { id: '/chars/son-goku', kind: 'new' }, { id: '/chars/isobu', kind: 'new' }, { id: '/chars/matatabi', kind: 'new' },
     { id: '/chars/shukaku', kind: 'new' },
   ]);
@@ -51,15 +51,15 @@ test('the newest releases and reworks come from the news, newest first, with bal
   const roster = globalThis.shinobiRoster.roster;
   const ready = globalThis.ShinobiCombat.ready;
   const shown = list.filter(entry => roster.some(fighter => fighter.id === entry.id) && ready.has(entry.id));
-  assert.deepEqual(shown.slice(0, 3).map(entry => entry.id), ['/chars/chomei', '/chars/saiken', '/chars/kokuo']);
-  assert.equal(shown[34]?.id, '/chars/5th-gate-rock-lee');
-  assert.deepEqual(shown.slice(35, 39), [
+  assert.deepEqual(shown.slice(0, 3).map(entry => entry.id), ['/chars/gyuki', '/chars/chomei', '/chars/saiken']);
+  assert.equal(shown[35]?.id, '/chars/5th-gate-rock-lee');
+  assert.deepEqual(shown.slice(36, 40), [
     { id: '/chars/rock-lee', kind: 'rework' },
     { id: '/chars/hoshigaki-kisame-(s)', kind: 'rework' },
     { id: '/chars/samehada-fusion-kisame-(s)', kind: 'rework' },
     { id: '/chars/uchiha-itachi', kind: 'rework' },
   ]);
-  assert.deepEqual(shown.slice(39, 45), [
+  assert.deepEqual(shown.slice(40, 46), [
     { id: '/chars/edo-tensei-torune-aburame-(s)', kind: 'new' },
     { id: '/chars/shinobi-alliance-darui-(s)', kind: 'new' },
     { id: '/chars/shinobi-alliance-ohnoki-(s)', kind: 'new' },
@@ -110,7 +110,7 @@ test('the New Releases/Reworks page is served and draws the faces', () => {
   assert.ok(read('server.js').includes("'/shinobi-newreleases': 'shinobi-newreleases.html'"));
   const site = read('scripts/shinobi-site.js');
   assert.ok(site.includes('newreleases: renderReleases'));
-  assert.ok(site.includes('var limit = 45;'));
+  assert.ok(site.includes('var limit = 46;'));
   assert.ok(site.includes('.slice(0, limit)'));
   assert.ok(site.includes("link(characterHref(entry.fighter.slug), '', 'shinobi-release-card')"));
 });
