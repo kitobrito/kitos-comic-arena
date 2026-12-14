@@ -66,7 +66,7 @@ const fighterContentFiles = [
 ];
 
 module.exports = function shinobiRouter(directory, requireSession, getUsers, bots = null, turnDurationMs = durationMs, getMatches = () => null, requirePageSession = requireSession, getCollection = () => null) {
-    for (const module of ['roster-data.js', 'skill-range.js', 'mission-data.js', ...fighterContentFiles, 'character-edits.js',
+    for (const module of ['roster-data.js', 'skill-range.js', 'mission-data.js', ...fighterContentFiles, 'character-names.js', 'character-edits.js',
         'combat-kits.js', 'combat.js', 'match-protocol.js', 'missions.js']) {
         require(path.join(directory, module));
     }
@@ -408,6 +408,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
     function siteRosterPayload() {
         rosterJson ??= JSON.stringify({ characters: siteRoster.map(fighter => ({
             id: fighter.id, slug: fighter.id.replace(/^\/chars\//, ''), name: fighter.name, bio: fighter.bio,
+            ...(fighter.previousName ? { previousName: fighter.previousName } : {}),
             unlock: fighter.unlock || '', battleReady: engine.ready.has(fighter.id), role: globalThis.ShinobiRoles.role(fighter), portrait: portraitOf(fighter),
             missions: unlockMissions.get(fighter.id) ?? [], price: offers.get(fighter.id)?.price ?? null,
             rank: characterUnlocks.has(fighter.id) ? ranks[characterUnlocks.get(fighter.id).rank][0] : null,
@@ -428,7 +429,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
             .map(mission => ({
                 id: mission.id, slug: mission.id.replace(/^\/mission\//, ''), name: mission.name, category: mission.category,
                 rank: missionRanks[mission.id] ?? null, requirements: mission.requirements ?? [],
-                objectives: mission.displayObjectives ?? mission.objectives, rewards: mission.rewards ?? [],
+                objectives: mission.displayObjectives ?? mission.objectives, rewards: mission.displayRewards ?? mission.rewards ?? [],
                 image: mission.borderReward ? `/shinobi/${mission.borderReward}` : globalThis.shinobiMissionArt?.[mission.id] ? `/shinobi/${globalThis.shinobiMissionArt[mission.id]}` : assetUrl(mission.image),
                 border: Boolean(mission.borderReward),
                 unlocks: mission.unlocks.map(id => byId.get(id)).filter(Boolean)
@@ -793,7 +794,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
 
     const files = ['roles.js', 'style.css', 'dashboard.css', 'selection-stage.css', 'scroll-select.css', 'scroll-battle.css', 'scroll-stage.js',
         'ui-layout.js', 'classic-battle.css', 'classic-select.css', 'classic-select.js', 'arena-select.js', 'arena-select-shinobi.css', 'ui-layout-settings.js', 'glossary.js', 'app.js', 'effect-tips.js', 'match.js',
-        'roster-data.js', 'skill-range.js', 'mission-data.js', 'mission-art.js', 'missions.js', 'combat-kits.js', 'combat.js', 'match-protocol.js',
+        'roster-data.js', 'skill-range.js', 'mission-data.js', 'mission-art.js', 'character-names.js', 'missions.js', 'combat-kits.js', 'combat.js', 'match-protocol.js',
         'matchmaking.js', 'profile.js', ...fighterContentFiles];
     router.get(['/', '/home.html'], (_req, res) => res.redirect(301, '/shinobi'));
     router.get('/news.html', (_req, res) => res.redirect(301, '/shinobi-events'));

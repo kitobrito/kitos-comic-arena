@@ -39,13 +39,13 @@ test('every unlock mission is one goal with 1 to 3 characters, scaled by its ran
     }
     const byId = id => missions.find(mission => mission.id === id);
     assert.equal(byId('/mission/the-twin-dragons').displayObjectives[0],
-        'Win 10 battles with Maito Gai or Shinobi War Might Guy (S).');
+        'Win 10 battles with Maito Gai or Might Guy (Shinobi War).');
     assert.equal(byId('/mission/the-hidden-lotus').displayObjectives[0], 'Win 4 battles with Rock Lee.');
     assert.equal(rankOf(byId('/mission/the-blue-beast-of-the-leaf')), 6, 'Shinobi War Might Guy is a Sannin mission');
     // Missions are ranked by who their reward is, never lower than their category.
     const rankOfReward = name => rankOf(missions.find(mission => mission.unlocks.includes(
         globalThis.shinobiRoster.roster.find(fighter => fighter.name === name).id)));
-    assert.equal(rankOfReward('Shark Form Kisame (S)'), 6);
+    assert.equal(rankOfReward('Kisame Hoshigaki (Shark Form)'), 6);
     // No mission goes above Sannin unless the mission itself sets a higher rank (only Jinchuuriki ones do).
     assert.equal(rankOfReward('Hoshigaki Kisame (S)'), 6);
     assert.equal(rankOfReward('Senju Hashirama'), 6);

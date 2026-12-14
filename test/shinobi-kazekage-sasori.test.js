@@ -32,7 +32,7 @@ const barrierOn = (game, unit) => (unit.outgoingBarriers ?? [])
 test('Kazekage Puppeteer Sasori (S): new name, skills, pictures and chakra', () => {
   const { roster, art } = globalThis.shinobiRoster;
   const fighter = roster.find(entry => entry.id === id);
-  assert.equal(fighter.name, 'Kazekage Puppeteer Sasori (S)');
+  assert.equal(fighter.name, 'Sasori (Kazekage Puppeteer)');
   assert.equal(roster.filter(entry => entry.name === fighter.name).length, 1, 'no second copy');
   assert.equal(roster.some(entry => entry.name === 'Sasori of the Red Sand (S)'), false, 'old name gone');
   assert.equal(art[fighter.images.find(ref => ref.kind === 'pageborda').asset], 'art/kazekage-sasori/portrait.jpg');
@@ -65,7 +65,7 @@ test('Sasori keeps Master of Puppets, but everyone has to complete it again', ()
   assert.ok(missions.newCharacters.has(id));
   assert.equal(missions.owned(id), false);
   assert.equal(missions.rankOf(mission), 6, 'Sannin, as before');
-  assert.deepEqual(mission.displayObjectives, ['Win 10 battles with Ten Puppets Chiyo (S).']);
+  assert.deepEqual(mission.displayObjectives, ['Win 10 battles with Chiyo (Ten Puppets).']);
   assert.equal(mission.custom, true);
 });
 

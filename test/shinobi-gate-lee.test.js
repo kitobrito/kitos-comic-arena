@@ -16,7 +16,7 @@ const pass = (game, turns = 2) => { for (let i = 0; i < turns; i++) engine().end
 
 test('5th Gate Rock Lee is in the catalog with his unlock mission', () => {
     const lee = globalThis.shinobiRoster.roster.find(fighter => fighter.id === '/chars/5th-gate-rock-lee');
-    assert.equal(lee.name, '5th Gate Rock Lee');
+    assert.equal(lee.name, 'Rock Lee (Fifth Gate)');
     assert.deepEqual(lee.skills.map(skill => skill.name), ['Skyward Kick', 'Airborne Taijutsu', 'Bandage Wrap Catch',
         '5th Gate Agility', 'Final Lotus', 'Passive: Muscle Destruction']);
     const mission = globalThis.shinobiMissions.find(entry => entry.id === '/mission/the-hidden-lotus');

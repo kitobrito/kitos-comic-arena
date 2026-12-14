@@ -51,7 +51,7 @@ test('Shukaku: roster entry, skills, pictures, role and Jinchuuriki mission', ()
   assert.deepEqual(mission.unlocks, [id]);
   assert.deepEqual(mission.requirements, ['Rank: At least Jinchuuriki']);
   assert.equal(missions.rankOf(mission), 7);
-  assert.deepEqual(mission.displayObjectives, ['Win 6 battles in a row with Shukaku Gaara or Gaara of the Desert.']);
+  assert.deepEqual(mission.displayObjectives, ['Win 6 battles in a row with Gaara (Shukaku) or Gaara (of the Desert).']);
   assert.ok(missions.newCharacters.has(id));
   assert.equal(missions.owned(id), false);
   assert.equal(art[mission.image.asset], 'art/shukaku/mission.webp');

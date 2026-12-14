@@ -70,9 +70,9 @@ test('Sleeping Forest Pollen also stuns affliction skills used by affected enemi
     assert.equal(engine.options(game, shino, 0).length, 0, 'Chakra Leach is stunned');
 });
 
-test('ET Mokuton Madara is now Edo Tensei Wood Style Madara (S); missions follow the new name', () => {
+test('Wood Style Madara keeps his missions after the display name change', () => {
     const fighter = globalThis.shinobiRoster.roster.find(entry => entry.id === '/chars/et-mokuton-madara-(s)');
-    assert.equal(fighter.name, 'Edo Tensei Wood Style Madara (S)');
+    assert.equal(fighter.name, 'Madara Uchiha (Reanimated Wood Style)');
     const missions = globalThis.ShinobiMissions.missions;
     const rinnegan = missions.find(entry => entry.id === '/mission/the-rinnegan-awakened');
     assert.ok(rinnegan.rules[0].fighters.includes('/chars/et-mokuton-madara-(s)'), 'the Rinnegan mission still counts his wins');

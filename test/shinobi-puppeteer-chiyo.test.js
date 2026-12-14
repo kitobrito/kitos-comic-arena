@@ -28,7 +28,7 @@ test('Puppeteer Chiyo: roster entry before Ten Puppets Chiyo (S), skills, pictur
   const index = roster.findIndex(fighter => fighter.id === id);
   assert.equal(roster[index + 1].id, '/chars/chiyo-(s)');
   const fighter = roster[index];
-  assert.equal(fighter.name, 'Mother and Father Puppeteer Chiyo (S)');
+  assert.equal(fighter.name, 'Chiyo (Mother and Father Puppeteer)');
   const face = art[fighter.images.find(ref => ref.kind === 'pageborda').asset];
   assert.equal(face, 'art/puppeteer-chiyo/face.jpg');
   assert.ok(fs.existsSync(path.join(directory, face)));
@@ -179,7 +179,7 @@ test('Parental Protection: 15 destructible defense to the team, cast again by St
 test('Ten Puppets Chiyo (S): new name, portrait, skill pictures and skill names; same skills', () => {
   const { roster, art } = globalThis.shinobiRoster;
   const fighter = roster.find(entry => entry.id === '/chars/chiyo-(s)');
-  assert.equal(fighter.name, 'Ten Puppets Chiyo (S)');
+  assert.equal(fighter.name, 'Chiyo (Ten Puppets)');
   assert.equal(art[fighter.images.find(ref => ref.kind === 'pageborda').asset], 'art/ten-puppets-chiyo/portrait.jpg');
   assert.deepEqual(fighter.skills.map(skill => skill.name), ['White Secret Attack Rampage', 'Sealing Lion Head',
     'The Chikamatsu Collection of Ten Puppets', 'Chakra Buzz Saw', 'One\'s Own Life Reincarnation']);

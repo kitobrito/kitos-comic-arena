@@ -21,15 +21,14 @@ test('Twin Dragons Might Guy is in the catalog right after Shinobi War Might Guy
     const roster = globalThis.shinobiRoster.roster;
     const index = roster.findIndex(fighter => fighter.id === '/chars/twin-dragons-might-guy');
     const guy = roster[index];
-    assert.equal(guy.name, 'Twin Dragons Might Guy');
+    assert.equal(guy.name, 'Might Guy (Twin Dragons)');
     assert.equal(roster[index - 1].id, '/chars/shinobi-war-might-guy-(s)');
     assert.equal(guy.unlock, 'Mission: The Twin Dragons');
     const mission = globalThis.shinobiMissions.find(entry => entry.id === '/mission/the-twin-dragons');
     assert.deepEqual(mission.unlocks, ['/chars/twin-dragons-might-guy']);
     assert.deepEqual(mission.requirements, ['Rank: At least Sannin']);
-    // Mission progress matches these names against the roster exactly.
-    const [, names] = /^Win \d+ battles with (.+)\.$/.exec(mission.objectives[0]);
-    assert.deepEqual(names.split(' or ').map(name => roster.find(fighter => fighter.name === name)?.id),
+    const progress = globalThis.ShinobiMissions.missions.find(entry => entry.id === mission.id);
+    assert.deepEqual(progress.rules[0].fighters,
         ['/chars/maito-gai', '/chars/shinobi-war-might-guy-(s)']);
     assert.deepEqual(guy.skills.map(skill => skill.name), ['Dragon’s Bite', 'Dragon’s Wings', 'Dragon’s Claws',
         'Dragon’s Tail', 'Passive: Twin Dragons Nunchaku']);

@@ -22,7 +22,7 @@ const stunned = (game, unit) => engine.effect(game, unit, 'stun') ?? [];
 
 test('White Snake Orochimaru (S) is in the roster, battle-ready, and unlocked by his new mission', () => {
     const fighter = globalThis.shinobiRoster.roster.find(entry => entry.id === id);
-    assert.equal(fighter.name, 'White Snake Orochimaru (S)');
+    assert.equal(fighter.name, 'Orochimaru (White Snake)');
     assert.deepEqual(fighter.skills.map(skill => skill.name),
         ['White Snake Bite', 'White Serpent Assault', 'Living Corpse Reanimation', 'Snake Shield', 'Toxic Blood']);
     assert.ok(engine.ready.has(id));

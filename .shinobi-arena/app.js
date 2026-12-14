@@ -366,7 +366,7 @@ const cards = roster.map(fighter => {
     if (!second || selected !== fighter) showFighterSkills();
   });
   card.addEventListener('dblclick', () => addToTeam(fighter));
-  const terms = [fighter.name, ...fighter.skills.flatMap(skill => [skill.name, skill.classes])]
+  const terms = [fighter.name, fighter.previousName, ...fighter.skills.flatMap(skill => [skill.name, skill.classes])]
     .join(' ').toLowerCase();
   return { card, fighter, terms };
 });
