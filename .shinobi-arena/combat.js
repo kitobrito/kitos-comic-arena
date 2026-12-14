@@ -1017,22 +1017,22 @@ globalThis.ShinobiCombat = (() => {
         const dodge = effect(game, recipient, 'allianceLightningDodge');
         if (harmful && recipient.side !== unit.side && dodge && game.random() < dodge) {
           delete recipient.effects.allianceLightningDodge;
-          game.log.push(`${nameOf(recipient)} dodged ${name}.`);
+          game.log.push(`${nameOf(recipient)} ${dodge >= 1 ? 'nullified' : 'evaded'} ${name}.`);
           return false;
         }
-        // Drunken Lee's Lee’n Back (on Lee or an ally): dodges one new enemy skill per turn, and Lee answers with
+        // Drunken Lee's Lee’n Back (on Lee or an ally): nullifies one new harmful enemy skill per turn, and Lee answers with
         // Unpredictable Assault.
         const leen = effect(game, recipient, 'leenBack');
         if (harmful && recipient.side !== unit.side && leen && recipient.drunkDodgedTurn !== game.turn) {
           recipient.drunkDodgedTurn = game.turn;
-          game.log.push(`${nameOf(recipient)} dodged ${name}.`);
+          game.log.push(`${nameOf(recipient)} nullified ${name}.`);
           extra['/chars/drunken-lee']?.leenBackCounter?.(game, leen === true ? recipient : leen, unit);
           return false;
         }
-        // A lasting chance to dodge new enemy skills (it isn't used up).
+        // Evasion: a lasting chance to evade new harmful enemy skills (it isn't used up).
         const evasion = extra[recipient.fighter.id]?.dodgeChance?.(game, recipient) ?? 0;
         if (harmful && recipient.side !== unit.side && evasion > 0 && game.random() < evasion) {
-          game.log.push(`${nameOf(recipient)} dodged ${name}.`);
+          game.log.push(`${nameOf(recipient)} evaded ${name}.`);
           extra[recipient.fighter.id]?.onDodge?.(game, recipient, unit);
           return false;
         }
@@ -1385,6 +1385,23 @@ globalThis.ShinobiCombat = (() => {
     return [...found.values()];
   }
 
-  return { create, active, cast, end, turnEnd, options, matchesTarget, skillName, skillFor, skillCosts, cooldownRemaining, ready, chakraTypes, effect, statuses,
+  // Evasion (for the battle screen's portrait): the chance, above 0 and under 1, that this character evades the
+  // next harmful enemy skill. A guaranteed (100%) block is Nullify, not Evasion, so it is left out here: 5th Gate
+  // Agility, Lee’n Back and the "nullify the next skill" traps keep their own status icons. It reads the chances
+  // cast() rolls (Version 2 Lightning Cloak's stacks and a character's lasting chance). Display only: nothing is rolled.
+  function evasionChance(game, unit) {
+    if (!unit?.hp) return 0;
+    const chances = [];
+    const lightning = effect(game, unit, 'allianceLightningDodge');
+    if (typeof lightning === 'number' && lightning > 0) chances.push(lightning);
+    const lasting = extra[unit.fighter.id]?.dodgeChance?.(game, unit) ?? 0;
+    if (lasting > 0) chances.push(lasting);
+    if (chances.some(chance => chance >= 1)) return 0;
+    const miss = chances.reduce((left, chance) => left * (1 - chance), 1);
+    const chance = 1 - miss;
+    return chance > 0 && chance < 1 ? chance : 0;
+  }
+
+  return { create, active, cast, end, turnEnd, options, matchesTarget, skillName, skillFor, skillCosts, cooldownRemaining, ready, chakraTypes, effect, statuses, evasionChance,
     pairOf, pairsTogether, validTeam, randomTeam };
 })();

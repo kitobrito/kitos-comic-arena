@@ -548,3 +548,32 @@ html .character-card.knocked-out .character-face .portrait { filter: grayscale(1
 @keyframes death-x-paint { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 .shatter-layer { position: fixed; z-index: 9000; pointer-events: none; }
 .shatter-piece { position: absolute; background-repeat: no-repeat; will-change: transform, opacity; }
+
+/* Dodge chance (match.js): two pale afterimages slide off the portrait and the chance sits in the middle,
+   so players can see it without opening the status icons. */
+.character-face.has-dodge { overflow: hidden; }
+.character-face .dodge-ghost {
+  position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover;
+  border: 0; border-radius: inherit; pointer-events: none; opacity: 0;
+  filter: grayscale(1) brightness(1.35) sepia(1) hue-rotate(160deg) saturate(2.4) blur(.6px);
+  mix-blend-mode: screen;
+  animation: dodge-afterimage 1.6s ease-out infinite;
+  animation-delay: calc(var(--dodge-delay, 0) * -.8s);
+}
+@keyframes dodge-afterimage {
+  0% { opacity: .6; transform: translateX(0); }
+  75%, 100% { opacity: 0; transform: translateX(-24%); }
+}
+.character-face .dodge-marker {
+  position: absolute; left: 50%; top: 50%; z-index: 3; translate: -50% -50%;
+  padding: 2px 6px; border: 1.5px solid #7fe7ff; border-radius: 9px;
+  background: rgba(6, 22, 38, .8); box-shadow: 0 0 8px rgba(80, 220, 255, .7);
+  color: #fff; font: 900 15px/1 Impact, 'Arial Black', sans-serif; letter-spacing: .5px;
+  text-shadow: 0 1px 2px #000; white-space: nowrap; pointer-events: none;
+}
+/* The enemy column is mirrored, so the number is turned back to read the right way round. */
+.enemy-characters .dodge-marker { scale: -1 1; }
+@media (prefers-reduced-motion: reduce) {
+  .character-face .dodge-ghost { animation: none; opacity: .35; transform: translateX(-10%); }
+  .character-face .dodge-ghost ~ .dodge-ghost { display: none; }
+}

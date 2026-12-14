@@ -26,10 +26,10 @@
     images: [picture('portrait.jpg', 'pageborda')],
     skills: [
       skill('One Shinobi Army',
-        'For the rest of the match, Madara gains 5 unpierceable damage reduction and a 10% chance to dodge enemy skills, and deals 10 damage to all enemies every turn. Each time one of his allies dies, the reduction and damage go up by 5 for good (twice at most). This skill is replaced by Battlefield Assassinate.',
+        'For the rest of the match, Madara gains 5 unpierceable damage reduction and 10% evasion, and deals 10 damage to all enemies every turn. Each time one of his allies dies, the reduction and damage go up by 5 for good (twice at most). This skill is replaced by Battlefield Assassinate.',
         0, 'one-shinobi-army.jpg', 'Physical, Action, Melee.', 'random', 'random', 'random'),
       skill('Spinning Staff Smash',
-        'For 2 turns, Madara gains a 30% chance to dodge enemy skills, ignores stuns, and One Shinobi Army deals piercing damage. At the end of the 2nd turn, all enemies take 15 piercing damage.',
+        'For 2 turns, Madara gains 30% evasion, ignores stuns, and One Shinobi Army deals piercing damage. At the end of the 2nd turn, all enemies take 15 piercing damage.',
         3, 'spinning-staff-smash.jpg', 'Physical, Control, Instant.', 'taijutsu'),
       skill('Majestic Destroyer Flame',
         'Deals 15 affliction damage to all enemies. For each dead ally, this deals 10 more damage and costs 1 more random chakra.',

@@ -1179,7 +1179,7 @@ globalThis.shinobiEffectTips = {
   },
   "5th Gate Agility": {
   "self": [
-  "100% chance to dodge.",
+  "Nullifies the next harmful enemy skill used on him.",
   "Next turn, 'Skyward Kick' costs 1 less random chakra." ]
   },
   "Passive: Muscle Destruction": {
@@ -1191,7 +1191,7 @@ globalThis.shinobiEffectTips = {
   "/chars/drunken-lee": {
   "Unpredictable Assault": {
   "self": [
-  "Dodge chance against new enemy skills (one dodge per turn).",
+  "Evasion against new harmful enemy skills (one evade per turn).",
   "Deals 5 more damage (stacks)." ]
   },
   "Drunken Fist": {
@@ -1200,9 +1200,9 @@ globalThis.shinobiEffectTips = {
   },
   "Lee’n Back": {
   "self": [
-  "100% dodge chance against the first new enemy skill this turn; the dodged enemy is hit by 'Unpredictable Assault'." ],
+  "Nullifies the next harmful enemy skill used on them; that enemy is hit by 'Unpredictable Assault'." ],
   "ally": [
-  "100% dodge chance against the first new enemy skill this turn; Drunken Lee hits the dodged enemy with 'Unpredictable Assault'." ]
+  "Nullifies the next harmful enemy skill used on them; Drunken Lee hits that enemy with 'Unpredictable Assault'." ]
   },
   "Sippin’ on Gin and Juice": {
   "self": [
@@ -1922,7 +1922,7 @@ globalThis.shinobiEffectTips = {
   "Wind Shear": {
   "enemy": [
   "Deals 5 less non-affliction damage.",
-  "Their harmful skills have no non-damage effects." ]
+  "Their harmful skills are silenced." ]
   },
   "Wind Guillotine": {
   "enemy": [
@@ -2180,7 +2180,7 @@ globalThis.shinobiEffectTips = {
   },
   "The Chikamatsu Collection of Ten Puppets": {
   "ally": [
-  "Nullifies the first physical or chakra skill used on them each turn.",
+  "Nullifies the next harmful physical or chakra skill used on them each turn.",
   "Non-affliction skills deal 25% more damage." ],
   "self": [
   "'The Chikamatsu Collection of Ten Puppets' is replaced by 'One's Own Life Reincarnation'." ]
@@ -2403,7 +2403,7 @@ globalThis.shinobiEffectTips = {
   "/chars/kitsuchi-(s)": {
   "Granite Fist": {
   "enemy": [
-  "New skills they use have no non-damage effects." ]
+  "New skills they use are silenced." ]
   },
   "Earth Rising Excavation Jutsu": {
   "self": [
@@ -3958,7 +3958,7 @@ globalThis.shinobiEffectTips = {
   "Kamui Snare": {
   "enemy": [
   "Invulnerable to helpful skills.",
-  "Their next harmful skill has no non-damage effects." ]
+  "Their next harmful skill is silenced." ]
   },
   "Tobi Sharingan": {
   "self": [
@@ -4059,7 +4059,7 @@ globalThis.shinobiEffectTips = {
   },
   "Kamui Save": {
   "self": [
-  "Ignores the first new enemy skill used on them.",
+  "Nullifies the next new harmful enemy skill used on them.",
   "Each use in a row costs 1 more random chakra." ],
   "ally": [
   "Ignores the first new enemy skill used on them." ]
@@ -4416,7 +4416,7 @@ globalThis.shinobiEffectTips = {
   "Passive: The Price of Perseverance": {
   "self": [
   "Each new skill makes all his cooldowns 1 longer (stacks).",
-  "After 6 skills: 'Heavenly Palm Rotation' and 'Airborne Palm Crush' lose their non-damage effects.",
+  "After 6 skills: 'Heavenly Palm Rotation' and 'Airborne Palm Crush' are silenced for good.",
   "After 6 skills: 'Eight Trigrams: Vanishing Step' becomes 'A Fate of His Own'." ]
   },
   "A Fate of His Own": {
@@ -4492,7 +4492,7 @@ globalThis.shinobiEffectTips = {
   "enemy": [
   "Marked: 'Samehada Monstruous Drain' can hit them; 'Fatal Sting' deals 15 more damage to them." ],
   "self": [
-  "Nullifies the first harmful physical or chakra skill used on him." ]
+  "Nullifies the next harmful physical or chakra skill used on him." ]
   },
   "Hachibi Chakra Cloak": {
   "self": [
@@ -4819,7 +4819,7 @@ globalThis.shinobiEffectTips = {
   },
   "Salamander Swallow": {
   "enemy": [
-  "Their next harmful non-mental skill loses its non-damage effects and lasts 1 turn less; they take 20 affliction damage." ]
+  "Their next harmful non-mental skill is silenced and lasts 1 turn less; they take 20 affliction damage." ]
   },
   "Venom Sac": {
   "self": [
@@ -5117,9 +5117,9 @@ globalThis.shinobiEffectTips = {
   },
   "Mirage": {
   "self": [
-  "Ignores the first harmful skill used on them." ],
+  "Nullifies the next harmful skill used on them." ],
   "ally": [
-  "Ignores the first harmful skill used on them." ]
+  "Nullifies the next harmful skill used on them." ]
   }
  },
   "/chars/edo-tensei-yota-(s)": {
@@ -5307,7 +5307,7 @@ globalThis.shinobiEffectTips = {
   },
   "Reflective Mirror": {
   "self": [
-  "Ignores the first harmful physical or chakra skill used on him and stores it." ]
+  "Nullifies the next harmful physical or chakra skill used on him and stores it." ]
   }
  },
   "/chars/edo-tensei-roshi-(s)": {
@@ -5516,13 +5516,13 @@ globalThis.shinobiEffectTips = {
   "One Shinobi Army": {
   "self": [
   "5 unpierceable damage reduction (+5 per fallen ally, up to 2).",
-  "10% chance to dodge enemy skills.",
+  "10% evasion.",
   "Deals 10 damage to all enemies each turn (+5 per fallen ally).",
   "'One Shinobi Army' is replaced by 'Battlefield Assassinate'." ]
   },
   "Spinning Staff Smash": {
   "self": [
-  "30% more chance to dodge enemy skills.",
+  "30% more evasion.",
   "Ignores stuns.",
   "'One Shinobi Army' deals piercing damage.",
   "All enemies take 15 piercing damage at the end of the 2nd turn." ]
@@ -5603,7 +5603,7 @@ globalThis.shinobiEffectTips = {
   },
   "Madara Human Path": {
   "enemy": [
-  "Their non-damage effects are nullified.",
+  "They are silenced.",
   "Madara heals for any damage their new harmful skills deal." ]
   },
   "Heaven Concealed": {
@@ -5692,7 +5692,7 @@ globalThis.shinobiEffectTips = {
   "Soul Cutter": {
   "enemy": [
   "Marked: 'Soul-Body Absorption' deals 15 more, removes 1 random chakra and fully stuns them.",
-  "Their non-damage effects are nullified." ]
+  "They are silenced." ]
   },
   "Soul-Body Absorption": {
   "enemy": [
@@ -5705,12 +5705,12 @@ globalThis.shinobiEffectTips = {
   },
   "Exposed Soul": {
   "enemy": [
-  "Their non-damage effects are nullified.",
+  "They are silenced.",
   "'Soul Cutter' can consume it." ]
   },
   "Double Black Lightning Panthers": {
   "enemy": [
-  "Their non-damage effects are nullified.",
+  "They are silenced.",
   "Takes 15 piercing damage next turn (closest other enemy)." ]
   }
  },
@@ -5718,8 +5718,8 @@ globalThis.shinobiEffectTips = {
   "Version 2 Lightning Cloak": {
   "self": [
   "His other skills can be used.",
-  "Each harmful skill in a row adds 10% dodge chance (up to 40%).",
-  "Being stunned resets the dodge chance.",
+  "Each harmful skill in a row adds 10% evasion (up to 40%).",
+  "Being stunned resets the evasion.",
   "'Version 2 Lightning Cloak' becomes 'Lightning Straight'." ]
   },
   "Shocking Rush": {
