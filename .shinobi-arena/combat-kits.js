@@ -239,6 +239,11 @@ globalThis.buildShinobiKits = ({
   const sagePartner = (g, u) => living(g, u.side).find(ally => ally !== u && ally.fighter.id === u.fighter.pair);
   // Removes every helpful skill on a fighter: helpful statuses, destructible defense and damage reduction.
   const removeHelpful = (g, t) => {
+    // Kurama Chakra Share: enemy removals don't work on this character.
+    if (effect(g, t, 'kuramaShare') && g.context?.source && g.context.source.side !== t.side) {
+      g.log.push(`${t.fighter.name}'s helpful skills could not be removed.`);
+      return;
+    }
     for (const [key, entry] of Object.entries(t.effects)) {
       if (entry?.origin && !entry.origin.harmful && entry.until >= g.turn) delete t.effects[key];
     }
@@ -7599,6 +7604,180 @@ globalThis.buildShinobiKits = ({
           repeat(g, u, 3, () => heal(g, u, 10));
         }),
       ];
+    })(),
+    // Kurama: only two skills until he picks a form. The Fox Unleashed turns his four boxes into The Kyuubi
+    // Unleashed; The Fox Sealed kills him (he can't be revived) and seals him into an ally, whose skill slots 3 and
+    // 4 become The Kyuubi sealed skills (moveFor in combat.js reads `host.kyuubi.slots` through hostMove below).
+    'kurama': (() => {
+      const silenced = g => Boolean(g.context?.noEffects);
+      // Mass Chakra Stockpile: level 1 on the turn it is used, 2 on Kurama's next turn, 3 on the one after; it
+      // lasts 3 turns and any new skill of his ends it.
+      const stockpileLevel = (g, u) => u.kuramaStockpile === undefined || g.turn > u.kuramaStockpile + 5 ? 0
+        : Math.min(3, Math.floor((g.turn - u.kuramaStockpile) / 2) + 1);
+      const endStockpile = u => {
+        delete u.kuramaStockpile;
+        delete u.effects.kuramaStockpile;
+      };
+      // Every Kyuubi Unleashed skill but Stockpile itself ends the Stockpile.
+      const unleashed = (target, catalogIndex, action, rules = {}) => move(target, (g, u, t) => {
+        endStockpile(u);
+        action(g, u, t);
+      }, { catalogIndex, ...rules });
+      const heavyCannon = move('enemy', (g, u, t) => {
+        const level = stockpileLevel(g, u);
+        endStockpile(u);
+        hit(g, u, t, 10 + 20 * level, 'piercing');
+      }, {
+        catalogIndex: 2, cannotReflect: true,
+        cost: (g, u, costs) => [...costs, ...Array(stockpileLevel(g, u)).fill('random')],
+      });
+      const devastate = (g, u, t) => {
+        if (!t?.hp) return;
+        if (available(g, u, t) && !g.context?.noEffects) destroyDestructibleDefense(g, t);
+        hit(g, u, t, 15);
+      };
+      const devastation = unleashed('all enemies', 3, (g, u, targets) => {
+        targets.forEach(t => devastate(g, u, t));
+        if (silenced(g)) return;
+        // Each use adds one more re-cast every turn on a random enemy (it stacks and never ends).
+        g.recurring.push({
+          source: u,
+          active: () => true,
+          run: () => {
+            const pool = living(g, 1 - u.side);
+            if (!pool.length) return;
+            const t = pool[Math.floor(g.random() * pool.length)];
+            itachiStrike(g, u, 'Kyuubi Devastation', 1, 'physical, melee, instant.', () => devastate(g, u, t));
+          },
+        });
+      });
+      const stockpile = move('self', (g, u) => {
+        if (silenced(g)) return;
+        u.kuramaStockpile = g.turn;
+        apply(g, u, 'kuramaStockpile', 3);
+      }, { catalogIndex: 4 });
+      const nineTails = unleashed('self', 5, (g, u) => guard(g, u));
+      const locked = self(() => {}, { allow: () => false });
+      const swap = (move, replacement) => ({ ...move, replace: (_g, u) => u.kyuubiUnleashed ? replacement : null });
+
+      // ---- The Kyuubi sealed (the host's skill slots 3 and 4) ----
+      const sealedMoves = {
+        // Three-Tailed Kyuubi
+        6: self((g, u) => {
+          if (silenced(g)) return;
+          u.kyuubi.tails = 1;
+          u.kyuubi.tailsTurn = g.turn;
+          u.kyuubi.slots = { 2: 8, 3: 9 };
+          apply(g, u, 'kuramaTails', Infinity, 1);
+        }),
+        // Kurama Chakra Mode Level I
+        7: self((g, u) => {
+          if (silenced(g)) return;
+          u.kyuubi.mode = 1;
+          u.kyuubi.slots = { 2: 11, 3: 12 };
+          apply(g, u, 'kuramaMode', Infinity, 1);
+        }),
+        // Massive Chakra Influx
+        8: self((g, u) => {
+          const tails = u.kyuubi.tails || 1;
+          hit(g, u, u, 10 * tails, 'affliction');
+          if (!silenced(g) && u.hp) apply(g, u, 'kuramaInflux', 2, 5 * tails);
+        }),
+        // Four-Tailed Kyuubi
+        9: self((g, u) => {
+          if (silenced(g)) return;
+          u.kyuubi.tails = 2;
+          u.kyuubi.slots = { ...u.kyuubi.slots, 3: 10 };
+          apply(g, u, 'kuramaTails', Infinity, 2);
+        }),
+        // Six-Tailed Kyuubi
+        10: self((g, u) => {
+          if (silenced(g)) return;
+          u.kyuubi.tails = 3;
+          u.kyuubi.slots = { ...u.kyuubi.slots, 3: 14 };
+          apply(g, u, 'kuramaTails', Infinity, 3);
+        }),
+        // Kurama Chakra Share
+        11: move('ally', (g, u, t) => {
+          if (silenced(g)) return;
+          const amount = 10 * (u.kyuubi.mode || 1);
+          apply(g, t, 'kuramaShare', 2, amount);
+          repeat(g, u, 2, () => heal(g, t, amount));
+        }),
+        // Kurama Chakra Mode Level II
+        12: self((g, u) => {
+          if (silenced(g)) return;
+          u.kyuubi.mode = 2;
+          u.kyuubi.slots = { ...u.kyuubi.slots, 3: 13 };
+          apply(g, u, 'kuramaMode', Infinity, 2);
+        }),
+        // Kurama Tailed Beast Mode
+        13: self((g, u) => {
+          if (silenced(g)) return;
+          u.kyuubi.mode = 3;
+          u.kyuubi.slots = { ...u.kyuubi.slots, 3: 15 };
+          apply(g, u, 'kuramaMode', Infinity, 3);
+        }),
+        // Six Tails Chakra Blast
+        14: enemy((g, u, t) => {
+          hit(g, u, t, 30, 'affliction');
+          living(g, t.side).filter(other => other !== t).forEach(other => hit(g, u, other, 15, 'affliction'));
+        }),
+        // Kurama Tailed Beast Bomb
+        15: enemy((g, u, t) => {
+          if (available(g, u, t) && !silenced(g)) removeHelpful(g, t);
+          hit(g, u, t, 40);
+        }),
+      };
+
+      return Object.assign([
+        // The Fox Unleashed
+        swap(self((g, u) => {
+          if (silenced(g)) return;
+          u.kyuubiUnleashed = true;
+          u.portraitKind = 'kyuubi-unleashed';
+          apply(g, u, 'kyuubiUnleashed', Infinity);
+          g.log.push(`${u.fighter.name} joined the battlefield.`);
+        }), heavyCannon),
+        // The Fox Sealed
+        swap(move('ally', (g, u, t) => {
+          if (silenced(g)) return;
+          // Invisible and unremovable: it is a note on the host, not a status.
+          t.kyuubi = { fighter: u.fighter, slots: { 2: 6, 3: 7 }, tails: 0, mode: 0 };
+          t.shields += 60;
+          apply(g, t, 'kyuubiSealed', Infinity);
+          u.noRevive = true;
+          g.log.push(`${u.fighter.name} was sealed inside ${t.fighter.name}.`);
+          defeat(g, u);
+        }, { validTarget: (_g, u, t) => t !== u && t.hp > 0 && !t.kyuubi }), devastation),
+        swap(locked, stockpile),
+        swap(locked, nineTails),
+      ], {
+        // How many skill boxes Kurama has in battle: his own two, or the four Kyuubi Unleashed skills.
+        slots: (_g, u) => u.kyuubiUnleashed ? 4 : 2,
+        // The move in a host's sealed slot (catalogIndex is one of Kurama's skills).
+        hostMove: (_g, host, index) => {
+          const catalogIndex = host.kyuubi?.slots?.[index];
+          const base = sealedMoves[catalogIndex];
+          return base ? {
+            ...base, copiedSkill: host.kyuubi.fighter.skills[catalogIndex], preserveCost: true,
+            cooldownSlot: 20 + catalogIndex,
+          } : null;
+        },
+        hostDamageBonus: (g, host) => 5 * (host.kyuubi?.tails ?? 0) + (effect(g, host, 'kuramaInflux') || 0),
+        hostDamageReduction: (_g, host) => 5 * (host.kyuubi?.tails ?? 0),
+        hostEvasion: (_g, host) => .15 * (host.kyuubi?.mode ?? 0),
+        hostBeforeTurn(g, host) {
+          gainChakra(g, host.side);
+          if (host.kyuubi.mode) heal(g, host, 5 * host.kyuubi.mode);
+        },
+        // Three-Tailed Kyuubi's toll: affliction damage every time the host uses a new skill (not on the turn it
+        // is first used).
+        hostAfterCast(g, host) {
+          const { tails, tailsTurn } = host.kyuubi;
+          if (tails && host.hp && tailsTurn !== g.turn) hit(g, host, host, 5 * tails, 'affliction');
+        },
+      });
     })(),
     'the-reaper-of-death': Object.assign([
       // Soul Snatch

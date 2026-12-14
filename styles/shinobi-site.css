@@ -65,6 +65,15 @@ html#reference-home.tp-on body[data-page-arena="shinobi"] .reference-inner-conte
 .reference-inner-content .shinobi-detail-close { position: absolute; right: 6px; top: 6px; width: 26px; min-height: 26px; padding: 0 !important; font-size: 16px !important; line-height: 1 !important; }
 .shinobi-skill-list { display: grid; gap: 8px; }
 .shinobi-skill { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; padding: 8px; border: 1px solid #e3d9c8; background: #fff; }
+/* Alternate skill sets (Kurama): folded boxes that open with a tap. */
+.shinobi-skill-group { border: 1px solid #d9c9ab; background: #faf5ea; }
+.shinobi-skill-group > summary { cursor: pointer; padding: 10px 12px; font-weight: 700; color: #6b3d16; list-style-position: inside; }
+.shinobi-skill-group > summary:hover, .shinobi-skill-group > summary:focus-visible { background: #f3e8d2; }
+.shinobi-skill-group-count { margin-left: 8px; font-weight: 400; font-size: .85em; color: #8a7458; }
+.shinobi-skill-group-count::before { content: '(tap to show '; }
+.shinobi-skill-group[open] .shinobi-skill-group-count::before { content: '(tap to hide '; }
+.shinobi-skill-group-count::after { content: ')'; }
+.shinobi-skill-group-list { display: grid; gap: 8px; padding: 0 8px 8px; }
 .shinobi-skill-art { width: 64px; height: 64px; object-fit: cover; border: 2px solid #1d1726; }
 .reference-inner-content .shinobi-skill h3 { margin: 0 0 2px !important; font-size: 16px !important; }
 .reference-inner-content .shinobi-skill p { margin: 0 0 3px !important; }

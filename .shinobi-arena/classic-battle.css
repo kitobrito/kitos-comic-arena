@@ -456,3 +456,6 @@ html.sh-classic-battle:not(.battle-portrait) .bs-s2 { top: 468px; height: 46px; 
 html.sh-classic-battle:not(.battle-portrait) .bs-s3 { top: 520px; height: 32px; }
 html.sh-classic-battle.battle-portrait body .player-characters,
 html.sh-classic-battle.battle-portrait body .enemy-characters { gap: 28px !important; }
+
+/* Kurama has only two skills until The Fox Unleashed, so his row holds just two boxes. */
+html.sh-classic-battle body .player-characters .skillscrollingame.two-skill-row { min-width: 0; }

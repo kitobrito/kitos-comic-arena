@@ -5898,6 +5898,65 @@ globalThis.shinobiEffectTips = {
   "Tailed Beast Lariat can be used on enemies that are not silenced." ]
   }
  },
+  "/chars/kurama": {
+  "The Fox Unleashed": {
+  "self": [
+  "Ignores stun effects. 15% unpierceable damage reduction.",
+  "Skills are swapped to The Kyuubi Unleashed alternates." ]
+  },
+  "The Fox Sealed": {
+  "ally": [
+  "The Kyuubi is sealed inside this character. Gains 1 extra random chakra every turn.",
+  "Skill slots 3 and 4 are The Kyuubi sealed skills." ]
+  },
+  "Kyuubi Devastation": {
+  "enemy": [
+  "Every turn, a random enemy takes 15 damage and loses their destructible defense." ]
+  },
+  "Mass Chakra Stockpile": {
+  "self": [
+  "Tailed Beast Bomb Heavy Cannon deals 20 more damage and costs 1 more random chakra each turn (up to 60 and 3)." ]
+  },
+  "Kyuubi Nine Tails": {
+  "self": [
+  "Invulnerable to all skills." ]
+  },
+  "Three-Tailed Kyuubi": {
+  "self": [
+  "5 unpierceable damage reduction per tail stage. Deals 5 more damage per tail stage.",
+  "Takes 5 affliction damage per tail stage when using a new skill." ]
+  },
+  "Four-Tailed Kyuubi": {
+  "self": [
+  "The Three-Tailed Kyuubi and Massive Chakra Influx bonuses and self-damage are doubled." ]
+  },
+  "Six-Tailed Kyuubi": {
+  "self": [
+  "The Three-Tailed Kyuubi and Massive Chakra Influx bonuses and self-damage are tripled." ]
+  },
+  "Massive Chakra Influx": {
+  "self": [
+  "Deals 5 more damage per tail stage." ]
+  },
+  "Kurama Chakra Mode Level I": {
+  "self": [
+  "15% Evasion per mode level. Heals 5 health per mode level every turn." ]
+  },
+  "Kurama Chakra Mode Level II": {
+  "self": [
+  "The Kurama Chakra Mode Level I and Kurama Chakra Share bonuses are doubled." ]
+  },
+  "Kurama Tailed Beast Mode": {
+  "self": [
+  "The Kurama Chakra Mode Level I and Kurama Chakra Share bonuses are tripled." ]
+  },
+  "Kurama Chakra Share": {
+  "ally": [
+  "Ignores enemy drains and removals. Unpierceable damage reduction and healing every turn." ],
+  "self": [
+  "Ignores enemy drains and removals. Unpierceable damage reduction and healing every turn." ]
+  }
+ },
   "/chars/the-reaper-of-death": {
   "Soul Snatch": {
   "enemy": [

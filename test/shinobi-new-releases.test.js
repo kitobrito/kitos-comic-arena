@@ -33,16 +33,19 @@ test('the newest releases and reworks come from the news, newest first, with bal
   const list = recent(await publishedPosts());
   const kind = Object.fromEntries(list.map(entry => [entry.id, entry.kind]));
   assert.deepEqual(list.slice(0, 8), [
-    { id: '/chars/gyuki', kind: 'new' }, { id: '/chars/chomei', kind: 'new' }, { id: '/chars/saiken', kind: 'new' }, { id: '/chars/kokuo', kind: 'new' },
-    { id: '/chars/son-goku', kind: 'new' }, { id: '/chars/isobu', kind: 'new' }, { id: '/chars/matatabi', kind: 'new' },
-    { id: '/chars/shukaku', kind: 'new' },
+    { id: '/chars/kurama', kind: 'new' }, { id: '/chars/gyuki', kind: 'new' }, { id: '/chars/chomei', kind: 'new' }, { id: '/chars/saiken', kind: 'new' },
+    { id: '/chars/kokuo', kind: 'new' }, { id: '/chars/son-goku', kind: 'new' }, { id: '/chars/isobu', kind: 'new' }, { id: '/chars/matatabi', kind: 'new' },
   ]);
   assert.equal(kind['/chars/true-form-sasori'], 'rework');
   assert.equal(kind['/chars/sasori-of-the-red-sand-(s)'], 'rework');
   assert.equal(kind['/chars/hyuuga-neji'], 'rework');
   assert.equal(kind['/chars/the-reaper-of-death'], 'new');
   assert.equal(kind['/chars/edo-tensei-pakura-(s)'], 'rework', 'a rework post counts as a rework even when the block is marked newDrop');
-  assert.equal(kind['/chars/chiyo-(s)'], 'rework');
+  assert.equal(kind['/chars/chiyo-(s)'], undefined, 'Ten Puppets Chiyo (S) is left off the page');
+  assert.equal(kind['/chars/tobi-(s)'], undefined, 'Serious Tobi (S) is left off the page');
+  for (const obito of ['/chars/uchiha-obito-(s)', '/chars/rehabilitated-obito-(s)', '/chars/ten-tailed-obito-(s)']) {
+    assert.equal(kind[obito], 'new', `${obito} was a new character, not a rework`);
+  }
   assert.equal(kind['/chars/mother-and-father-puppeteer-chiyo-(s)'], 'new');
   assert.equal(kind['/chars/drunken-lee'], 'rework');
   assert.equal(kind['/chars/tenten'], undefined, 'shorter skill text is not a rework');
@@ -51,15 +54,15 @@ test('the newest releases and reworks come from the news, newest first, with bal
   const roster = globalThis.shinobiRoster.roster;
   const ready = globalThis.ShinobiCombat.ready;
   const shown = list.filter(entry => roster.some(fighter => fighter.id === entry.id) && ready.has(entry.id));
-  assert.deepEqual(shown.slice(0, 3).map(entry => entry.id), ['/chars/gyuki', '/chars/chomei', '/chars/saiken']);
-  assert.equal(shown[35]?.id, '/chars/5th-gate-rock-lee');
-  assert.deepEqual(shown.slice(36, 40), [
+  assert.deepEqual(shown.slice(0, 3).map(entry => entry.id), ['/chars/kurama', '/chars/gyuki', '/chars/chomei']);
+  assert.equal(shown[34]?.id, '/chars/5th-gate-rock-lee');
+  assert.deepEqual(shown.slice(35, 39), [
     { id: '/chars/rock-lee', kind: 'rework' },
     { id: '/chars/hoshigaki-kisame-(s)', kind: 'rework' },
     { id: '/chars/samehada-fusion-kisame-(s)', kind: 'rework' },
     { id: '/chars/uchiha-itachi', kind: 'rework' },
   ]);
-  assert.deepEqual(shown.slice(40, 46), [
+  assert.deepEqual(shown.slice(39, 45), [
     { id: '/chars/edo-tensei-torune-aburame-(s)', kind: 'new' },
     { id: '/chars/shinobi-alliance-darui-(s)', kind: 'new' },
     { id: '/chars/shinobi-alliance-ohnoki-(s)', kind: 'new' },
@@ -68,6 +71,7 @@ test('the newest releases and reworks come from the news, newest first, with bal
     { id: '/chars/et-mokuton-madara-(s)', kind: 'new' },
   ]);
   assert.equal(kind['/chars/5th-gate-rock-lee'], 'new');
+  assert.equal(shown.length, 45, 'every release and rework fits on the page');
 });
 
 test('a character keeps its newest entry, and posts that are not releases or reworks are skipped', () => {
@@ -95,7 +99,7 @@ test('the Shinobi menu has Characters and New Releases/Reworks on the homepage a
   assert.ok(shell.includes("link('/shinobi-newreleases','New Releases/Reworks'"));
   const portal = read('scripts/tri-portal.js');
   assert.ok(portal.includes('reference-site.js?v=shinobi-nav-1'));
-  assert.ok(portal.includes('shinobi-site.css?v=shinobi-releases-35'));
+  assert.ok(portal.includes('shinobi-site.css?v=kurama-1'));
   const css = read('styles/shinobi-site.css');
   assert.ok(css.includes('grid-template-rows: 285px'), 'the masthead is tall enough for eight buttons');
   assert.ok(css.includes('.nav-link.shinobi-nav-releases'));

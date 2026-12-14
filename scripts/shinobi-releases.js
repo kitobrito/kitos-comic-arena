@@ -27,13 +27,22 @@
     '/chars/et-mokuton-madara-(s)',
   ];
 
+  // Fixes from the team: these three were new characters, not reworks, and these two are not releases or reworks at
+  // all, whatever their old news posts say.
+  var KIND = {
+    '/chars/uchiha-obito-(s)': 'new',
+    '/chars/rehabilitated-obito-(s)': 'new',
+    '/chars/ten-tailed-obito-(s)': 'new',
+  };
+  var LEFT_OUT = ['/chars/tobi-(s)', '/chars/chiyo-(s)'];
+
   function recent(posts) {
     var seen = new Set();
     var list = [];
     function add(id, kind) {
-      if (!kind || seen.has(id)) return;
+      if (!kind || seen.has(id) || LEFT_OUT.indexOf(id) >= 0) return;
       seen.add(id);
-      list.push({ id: id, kind: kind });
+      list.push({ id: id, kind: KIND[id] || kind });
     }
     (posts || []).forEach(function (post) {
       var title = typeof (post && post.title) === 'string' ? post.title : '';

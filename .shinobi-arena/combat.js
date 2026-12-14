@@ -374,6 +374,8 @@ globalThis.ShinobiCombat = (() => {
       value += 5 * source.releasedGates;
     }
     value += extra[source.fighter.id]?.damageBonus?.(game, source, target) ?? 0;
+    // The Kyuubi sealed: Three-Tailed Kyuubi and Massive Chakra Influx add damage to all of the host's skills.
+    if (source.kyuubi && source !== target && game.context?.source === source) value += kurama?.hostDamageBonus(game, source) ?? 0;
     if (marked(game, target, source, 'imbuedKunai')) value += 10;
     if (marked(game, target, source, 'blackLily')) value += 10;
     if (marked(game, target, source, 'assimilation')) value += 5;
@@ -453,7 +455,9 @@ globalThis.ShinobiCombat = (() => {
       if (!exposed && !ethereal && !effect(game, target, 'ignoreHelpful')) {
         const reduction = (effect(game, target, 'hardGuard') || 0) +
           (starterKit(target)?.damageReduction?.(game, target) ?? 0) +
-          (extra[target.fighter.id]?.damageReduction?.(game, target) ?? 0);
+          (extra[target.fighter.id]?.damageReduction?.(game, target) ?? 0) +
+          // The Kyuubi sealed: Three-Tailed Kyuubi and Kurama Chakra Share (unpierceable).
+          (target.kyuubi ? kurama?.hostDamageReduction(game, target) ?? 0 : 0) + (effect(game, target, 'kuramaShare') || 0);
         value -= reduction;
         value -= target.puppetMastery ?? 0;
         if (target.pills === 3) value *= .25;
@@ -466,6 +470,8 @@ globalThis.ShinobiCombat = (() => {
         if (effect(game, target, 'rinneganGuard')) value *= .65;
         // Kokuo's Steam Headbutt: 20% damage reduction that piercing damage doesn't get past.
         if (effect(game, target, 'kokuoSteam')) value *= .8;
+        // Kurama after The Fox Unleashed: 15% unpierceable damage reduction.
+        if (target.kyuubiUnleashed) value *= .85;
         if (effect(game, target, 'killerImpulse')) value *= .25;
         if ((target.susanoo?.points && target.susanooMangekyo) || target.katsuyuHealth > 0) value *= .75;
         if (target.hachibi === 1) value -= 5;
@@ -627,6 +633,7 @@ globalThis.ShinobiCombat = (() => {
     if (effect(game, source, 'drainSuppressed')) return;
     if (effect(game, unit, 'chakraShelter') || effect(game, unit, 'madaraWoodClones') ||
         (source.side !== unit.side && extra[unit.fighter.id]?.chakraShelter) ||
+        (source.side !== unit.side && effect(game, unit, 'kuramaShare')) ||
         (source.side !== unit.side && effect(game, unit, 'perfectSusanoo'))) return;
     if (game.context?.convert && unit.side !== source.side) return;
     if (!unit.hp) return;
@@ -653,7 +660,7 @@ globalThis.ShinobiCombat = (() => {
       rounds++;
       delete unit.marks.get(caster).lilyStun;
     }
-    if (effect(game, unit, 'stunImmune') || effect(game, unit, 'chirikuRage') ||
+    if (effect(game, unit, 'stunImmune') || unit.kyuubiUnleashed || effect(game, unit, 'chirikuRage') ||
         (effect(game, unit, 'guySeventhGate') && caster?.side !== unit.side)) return;
     if (!ignoreGuard && effect(game, unit, 'invulnerable') && !effect(game, unit, 'exposed')) return;
     // True Form Sasori (S)'s Flamethrower Jets: the first stun used on this character lasts 1 more turn.
@@ -706,25 +713,33 @@ globalThis.ShinobiCombat = (() => {
     transform,
     apply, chakraTypes, chakraIcons, damageFlags, defeat, disrupt, effect, effectAction, gainChakra, guard, harm,
     heal, later, living, mark, marked, rift, accelerateRift, stun, tick,
-    copyMoves: (g, u) => u.fighter.skills.slice(0, 4).flatMap((_skill, index) => {
+    copyMoves: (g, u) => u.fighter.skills.slice(0, slotCount(g, u)).flatMap((_skill, index) => {
       const move = moveFor(g, u, index);
       return move?.target === 'enemy' && !move.allow ? [{ ...move, copiedSkill: skillFor(g, u, index) }] : [];
     }),
     // Every one of a fighter's four skills that can be used on its own (White Snake Orochimaru (S) takes them over),
     // keeping each skill's own chakra cost.
-    bodyMoves: (g, u) => u.fighter.skills.slice(0, 4).flatMap((_skill, index) => {
+    bodyMoves: (g, u) => u.fighter.skills.slice(0, slotCount(g, u)).flatMap((_skill, index) => {
       const move = moveFor(g, u, index);
       return move && !move.allow && !move.copiedSkill
         ? [{ ...move, copiedSkill: skillFor(g, u, index), preserveCost: true, stolenFrom: index }] : [];
     }),
   });
   const ready = new Map([...fighterIds, ...Object.keys(extra)].map(id => [id, catalog.get(id)]));
+  // Kurama sealed inside an ally (The Fox Sealed): that ally's sealed skill slots and lasting bonuses.
+  const kurama = extra['/chars/kurama'];
+  // How many skill boxes a fighter has in battle (Kurama has only two until he picks a form).
+  function slotCount(game, unit) {
+    return extra[unit.fighter.id]?.slots?.(game, unit) ?? Math.min(4, unit.fighter.skills.length);
+  }
 
   function moveFor(game, unit, index) {
     const forced = effect(game, unit, 'puppetMove');
     if (forced) return forced;
     const rift = unit.rifts?.get(index);
     if (rift) return riftMove(unit, index, rift);
+    const sealed = unit.kyuubi && kurama?.hostMove(game, unit, index);
+    if (sealed) return sealed;
     const extension = extra[unit.fighter.id]?.[index];
     if (extension) return resolution.resolveSkillReplacement(extension, move => move.replace?.(game, unit));
     const starterMove = starterKit(unit)?.moves[index];
@@ -745,7 +760,7 @@ globalThis.ShinobiCombat = (() => {
     };
   }
   function rift(game, owner, unit, index, skill) {
-    const slots = Math.min(4, unit.fighter.skills.length);
+    const slots = slotCount(game, unit);
     if (!unit.hp || !Number.isInteger(index) || index < 0 || index >= slots) return;
     unit.rifts ??= new Map();
     if (unit.rifts.has(index) || unit.rifts.size >= slots - 1 || [...unit.rifts.values()].some(entry => !entry.permanent)) return;
@@ -842,7 +857,8 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function skillName(unit, index, game, skill) {
-    return starterKit(unit)?.skillName?.(unit, index) ?? (skill ?? skillFor(game, unit, index)).name;
+    const own = !unit.kyuubi?.slots?.[index];
+    return (own ? starterKit(unit)?.skillName?.(unit, index) : undefined) ?? (skill ?? skillFor(game, unit, index)).name;
   }
 
   function isHarmful(move) {
@@ -858,18 +874,18 @@ globalThis.ShinobiCombat = (() => {
     const rage = effect(game, unit, 'chirikuRage') || move?.usableWhileStunned || effect(game, unit, 'stunIgnore');
     const harmStun = !rage && effect(game, unit, 'harmStun');
     const supportStun = !rage && effect(game, unit, 'supportStun');
-    if (!rage && effect(game, unit, 'golemSmashStun') === index && !effect(game, unit, 'stunImmune') &&
+    if (!rage && effect(game, unit, 'golemSmashStun') === index && !effect(game, unit, 'stunImmune') && !unit.kyuubiUnleashed &&
         !effect(game, unit, 'guySeventhGate')) return [];
     if (unit.fuuLocked?.index === index && unit.fuuLocked.until >= game.turn) return [];
     if (!move || cooldownRemaining(game, unit, index, move) ||
         move.allow?.(game, unit) === false || (!ignoreCost && !price(game, unit, index))) return [];
     if (harmStun && isHarmful(move)) return [];
     if (supportStun && !isHarmful(move) && !['any', 'either team'].includes(move.target)) return [];
-    const stunTypes = effect(game, unit, 'stunImmune') || rage || effect(game, unit, 'guySeventhGate') ? [] : effect(game, unit, 'stun') ?? [];
+    const stunTypes = effect(game, unit, 'stunImmune') || unit.kyuubiUnleashed || rage || effect(game, unit, 'guySeventhGate') ? [] : effect(game, unit, 'stun') ?? [];
     if (effect(game, unit, 'stunSkillBlock') && /stun/i.test(skillFor(game, unit, index).description)) return [];
     if (effect(game, unit, 'drainSkillBlock') && /(remov\w*|steal\w*)[^.]{0,45}chakra/i.test(skillFor(game, unit, index).description)) return [];
     if (effect(game, unit, 'healSkillBlock') && /heal/i.test(skillFor(game, unit, index).description)) return [];
-    const starter = starterKit(unit);
+    const starter = unit.kyuubi?.slots?.[index] ? null : starterKit(unit);
     const classes = starter?.selectionClasses?.(unit, index) ?? skillFor(game, unit, index).classes.toLowerCase();
     if (!rage && effect(game, unit, 'nonMentalHarmStun') && isHarmful(move) && !classes.includes('mental')) return [];
     if (resolution.skillClassIsBlocked(classes.split(/[^a-z-]+/), stunTypes, { allowNegation: true })) return [];
@@ -1031,7 +1047,7 @@ globalThis.ShinobiCombat = (() => {
           return false;
         }
         // Evasion: a lasting chance to evade new harmful enemy skills (it isn't used up).
-        const evasion = extra[recipient.fighter.id]?.dodgeChance?.(game, recipient) ?? 0;
+        const evasion = lastingEvasion(game, recipient);
         if (harmful && recipient.side !== unit.side && evasion > 0 && game.random() < evasion) {
           game.log.push(`${nameOf(recipient)} evaded ${name}.`);
           extra[recipient.fighter.id]?.onDodge?.(game, recipient, unit);
@@ -1223,6 +1239,7 @@ globalThis.ShinobiCombat = (() => {
     }
     for (const after of game.context.afterAction ?? []) after();
     extra[unit.fighter.id]?.afterCast?.(game, unit, { harmful });
+    if (unit.kyuubi) kurama?.hostAfterCast(game, unit);
     if (unit.clearDrainAfterAct) {
       if (unit.effects.weakness === unit.clearDrainAfterAct) delete unit.effects.weakness;
       delete unit.clearDrainAfterAct;
@@ -1289,7 +1306,7 @@ globalThis.ShinobiCombat = (() => {
         return entry;
       },
       canApply: entry => (entry.resolveWhileDefeated || entry.source.hp) &&
-        (entry.ignoresStun || effect(game, entry.source, 'stunImmune') || effect(game, entry.source, 'chirikuRage') ||
+        (entry.ignoresStun || effect(game, entry.source, 'stunImmune') || entry.source.kyuubiUnleashed || effect(game, entry.source, 'chirikuRage') ||
           !effect(game, entry.source, 'stun')?.includes('all')) && entry.shouldContinue(),
       apply: entry => entry.action(),
     });
@@ -1320,10 +1337,12 @@ globalThis.ShinobiCombat = (() => {
       extra[unit.fighter.id]?.beforeTurn?.(game, unit);
       // Eight-Headed Serpent Unleashed: 1 extra random chakra each turn while the Serpent hides in this ally.
       if (unit.revivesAs?.bonusChakra) gainChakra(game, unit.side);
+      // The Kyuubi sealed: 1 extra random chakra every turn, and Kurama Chakra Mode's heal.
+      if (unit.kyuubi) kurama?.hostBeforeTurn(game, unit);
       if (unit.butterflyControl) unit.extraRandomCost = Math.max(0, (unit.extraRandomCost ?? 0) - 1);
       if (unit.pinned?.hp) harm(game, unit, unit.pinned, 5, 'affliction');
       if (effect(game, unit, 'copying')) {
-        const available = living(game, 1 - unit.side).flatMap(enemy => enemy.fighter.skills.slice(0, 4)
+        const available = living(game, 1 - unit.side).flatMap(enemy => enemy.fighter.skills.slice(0, slotCount(game, enemy))
           .map((_skill, index) => ({ move: moveFor(game, enemy, index), enemy, index }))
           .filter(({ move, enemy }) => isHarmful(move) && !move.copiedSkill && !move.allow && enemy.hp));
         const pick = available[Math.floor(game.random() * available.length)];
@@ -1390,12 +1409,19 @@ globalThis.ShinobiCombat = (() => {
   // next harmful enemy skill. A guaranteed (100%) block is Nullify, not Evasion, so it is left out here: 5th Gate
   // Agility, Lee’n Back and the "nullify the next skill" traps keep their own status icons. It reads the chances
   // cast() rolls (Version 2 Lightning Cloak's stacks and a character's lasting chance). Display only: nothing is rolled.
+  // A character's lasting evasion: their own kit's chance, combined with Kurama Chakra Mode's when Kurama is sealed in them.
+  function lastingEvasion(game, unit) {
+    const own = extra[unit.fighter.id]?.dodgeChance?.(game, unit) ?? 0;
+    const sealed = unit.kyuubi ? kurama?.hostEvasion(game, unit) ?? 0 : 0;
+    return 1 - (1 - own) * (1 - sealed);
+  }
+
   function evasionChance(game, unit) {
     if (!unit?.hp) return 0;
     const chances = [];
     const lightning = effect(game, unit, 'allianceLightningDodge');
     if (typeof lightning === 'number' && lightning > 0) chances.push(lightning);
-    const lasting = extra[unit.fighter.id]?.dodgeChance?.(game, unit) ?? 0;
+    const lasting = lastingEvasion(game, unit);
     if (lasting > 0) chances.push(lasting);
     if (chances.some(chance => chance >= 1)) return 0;
     const miss = chances.reduce((left, chance) => left * (1 - chance), 1);
@@ -1403,6 +1429,6 @@ globalThis.ShinobiCombat = (() => {
     return chance > 0 && chance < 1 ? chance : 0;
   }
 
-  return { create, active, cast, end, turnEnd, options, matchesTarget, skillName, skillFor, skillCosts, cooldownRemaining, ready, chakraTypes, effect, statuses, evasionChance,
+  return { create, active, cast, end, turnEnd, options, matchesTarget, skillName, skillFor, skillCosts, cooldownRemaining, ready, chakraTypes, effect, statuses, evasionChance, slotCount,
     pairOf, pairsTogether, validTeam, randomTeam };
 })();
