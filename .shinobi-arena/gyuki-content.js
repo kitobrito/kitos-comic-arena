@@ -14,7 +14,7 @@
     id, name: 'Gyuki',
     bio: 'The Eight-Tailed Beast is a giant ox with eight octopus tentacles, sealed inside Killer Bee, who fights side by side with him.',
     unlock: 'Mission: ' + mission,
-    images: [picture('portrait', 'pageborda')],
+    images: [picture('portrait-2', 'pageborda')],
     skills: [
       skill('Black Chakra Mass',
         'For 1 turn, Gyuki Tailed Beast Bomb will have no cost or cooldown.',
