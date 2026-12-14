@@ -101,26 +101,24 @@ globalThis.ShinobiMissions = (() => {
     [6, 'streak'], [6, 'streak'], [8, 'streak']];
   const goalFor = mission => goals[Math.min(rankOf(mission), goals.length - 1)];
 
-  // The newest and the reworked characters: the only ones that still have to be unlocked (by mission or with
-  // points). Add every reworked character that has a mission here.
-  // The December 11 balance pass (balance-pass-content.js): each changed character is unlocked again by mission,
-  // except Tenten, who stays a starter that everyone owns.
-  const missionOnlyCharacters = new Set(['/chars/hatake-kakashi-(s)', ...['young-kushina', 'young-nagato-(s)',
-    'shinobi-war-might-guy-(s)', 'shinobi-alliance-a-(s)', 'shinobi-alliance-tsunade-(s)', 'twin-dragons-might-guy',
-    'et-mokuton-madara-(s)', 'shinobi-alliance-ohnoki-(s)', 'edo-tensei-yugito-(s)', 'shinobi-alliance-kankuro-(s)',
+  // The only characters that still have to be unlocked, by mission or in the store (December 14 list): every other
+  // character is owned by everyone, and admins own all of them. A player keeps any of these they already
+  // bought or unlocked by mission.
+  // These ones come only from their mission (the store doesn't sell them).
+  const missionOnlyCharacters = new Set(['hatake-kakashi-(s)', 'shinobi-war-might-guy-(s)', 'shinobi-alliance-a-(s)',
+    'twin-dragons-might-guy', 'et-mokuton-madara-(s)', 'shinobi-alliance-ohnoki-(s)',
     // Kazekage Puppeteer Sasori (S) (December 12 rework of Sasori of the Red Sand (S)): Master of Puppets again.
     'sasori-of-the-red-sand-(s)',
     // True Form Sasori (S) (December 12 rework): Perfection Achieved again.
     'true-form-sasori']
-    .map(slug => '/chars/' + slug)]);
+    .map(slug => '/chars/' + slug));
   const newCharacters = new Set(['5th-gate-rock-lee', 'edo-tensei-torune-aburame-(s)', 'edo-tensei-susanoo-madara-(s)',
-    'et-mokuton-madara-(s)', 'shinobi-war-might-guy-(s)', 'shinobi-alliance-ohnoki-(s)', 'shinobi-alliance-darui-(s)',
-    'shinobi-alliance-a-(s)', 'hoshigaki-kisame-(s)', 'samehada-fusion-kisame-(s)', 'twin-dragons-might-guy', 'uchiha-obito-(s)', 'rehabilitated-obito-(s)',
-    'uchiha-itachi', 'goofy-tobi-(s)', 'chiriku-(s)', 'ten-tailed-obito-(s)',
+    'shinobi-alliance-darui-(s)', 'hoshigaki-kisame-(s)', 'samehada-fusion-kisame-(s)', 'uchiha-obito-(s)',
+    'rehabilitated-obito-(s)', 'uchiha-itachi', 'goofy-tobi-(s)', 'chiriku-(s)', 'ten-tailed-obito-(s)', 'tobi-(s)',
     'bird-mask-anbu-captain', 'boar-masked-anbu-captain', 'zo', 'monster-form-kakuzu-(s)',
     // Fukasaku (S) and Shima (S) unlock together, from their mission or one purchase.
     'fukasaku-(s)', 'shima-(s)', 'white-snake-orochimaru-(s)', 'eight-headed-serpent-(s)', 'edo-tensei-rinnegan-madara-(s)',
-    'edo-tensei-sharingan-madara-(s)', 'the-reaper-of-death', 'edo-tensei-pakura-(s)',
+    'edo-tensei-sharingan-madara-(s)', 'the-reaper-of-death', 'drunken-lee', 'edo-tensei-pakura-(s)',
     'mother-and-father-puppeteer-chiyo-(s)', 'shukaku', 'matatabi', 'isobu', 'son-goku', 'kokuo', 'saiken', 'chomei'].map(slug => '/chars/' + slug).concat([...missionOnlyCharacters]));
   // The lowest mission rank that unlocks each character (characters with no mission are always owned).
   const unlockRank = new Map();
@@ -222,13 +220,14 @@ globalThis.ShinobiMissions = (() => {
     save();
   }
   const required = id => unlocks.get(id) ?? [];
-  // Every character is unlocked for everyone except the newest ones, which still need their mission or the store.
+  // Every character is unlocked for everyone except the ones in newCharacters, which still need their mission or the store.
   const progressKey = mission => mission.progressKey ?? mission.id;
   const complete = mission => state.completed.includes(progressKey(mission));
   const owned = id => !newCharacters.has(id) || !unlocks.has(id) ||
     (!missionOnlyCharacters.has(id) && globalThis.ShinobiProfile?.account?.purchased?.includes(id)) ||
     required(id).some(complete);
-  const unlocked = id => owned(id) || (globalThis.ShinobiProfile?.account?.unlockAll === true && !missionOnlyCharacters.has(id));
+  // Admins own every character, mission-only ones included.
+  const unlocked = id => owned(id) || globalThis.ShinobiProfile?.account?.unlockAll === true;
   const count = (mission, index) => state.progress[progressKey(mission)]?.[index] ?? 0;
 
   const canProgress = mission => !mission.rankGated ||

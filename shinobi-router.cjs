@@ -174,8 +174,8 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         }
     }
 
-    const hasAdminUnlock = user => user?.username?.toLowerCase() === 'kito' &&
-        String(user.role ?? '').trim().toLowerCase() === 'admin';
+    // Admins own every character, mission-only ones included.
+    const hasAdminUnlock = user => String(user?.role ?? '').trim().toLowerCase() === 'admin';
     function ownsCharacter(user, id) {
         const unlock = characterUnlocks.get(id);
         const arena = user?.shinobiArena;
@@ -487,7 +487,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         player.missionsCompleted = siteMissions.filter(mission => completed.has(progressKey(mission))).map(mission => mission.name);
         player.squad = (user.shinobiArena?.team ?? []).map(id => byId.get(id)).filter(Boolean)
             .map(fighter => ({ name: fighter.name, slug: fighter.id.replace(/^\/chars\//, ''), portrait: portraitOf(fighter) }));
-        player.unlocked = siteRoster.filter(fighter => ownsCharacter(user, fighter.id)).length;
+        player.unlocked = siteRoster.filter(fighter => hasAdminUnlock(user) || ownsCharacter(user, fighter.id)).length;
         player.rosterSize = siteRoster.length;
         player.joined = user.createdAt ?? null;
         res.set('Cache-Control', 'no-store').json(player);
@@ -645,7 +645,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         }
         const user = await getUsers().findOne({ username });
         const unlockAll = hasAdminUnlock(user);
-        if (!team.every(id => (unlockAll && !missionOnlyCharacters.has(id)) || ownsCharacter(user, id))) {
+        if (!team.every(id => unlockAll || ownsCharacter(user, id))) {
             return res.status(403).json({ error: 'Unlock every character in your squad before joining.' });
         }
         const other = [...accounts.entries()].find(([name, entry]) =>
