@@ -175,7 +175,13 @@ test('the news post shows every changed character, and the server publishes it',
     publish.characters.map(id => [id, true]));
   assert.match(update.$set.title, /Evasion/);
   assert.ok(update.$set.paragraphs.some(text => /Glossary/.test(text)));
-  assert.deepEqual(state, [{ key: 'shinobi-skill-terms-news-v1' }]);
+  const list = update.$set.paragraphs.find(text => text.startsWith('Nullify:'));
+  for (const id of publish.characters) {
+    const { name } = roster.find(entry => entry.id === id);
+    assert.ok(list.includes(name), `the list names ${name} as the game does`);
+  }
+  assert.doesNotMatch(list, /Alliance/);
+  assert.deepEqual(state, [{ key: 'shinobi-skill-terms-news-v2' }]);
   assert.ok(read('server.js').includes("require('./shinobi-skill-terms-news.cjs')(newsPostsCollection, appStateCollection, ObjectId)"));
   assert.ok(!fs.readdirSync(repo).filter(file => file.endsWith('-news.cjs') && file !== 'shinobi-skill-terms-news.cjs')
     .some(file => read(file).includes("'6a211c110000000000000064'")), 'the id is unused elsewhere');
