@@ -21,11 +21,12 @@ const enemyTurn = (game, action) => { engine.end(game); action(); engine.end(gam
 const give = (game, unit, key, value = true) => { unit.effects[key] = { until: game.turn + 3, value }; };
 const targets = (game, unit, skill) => engine.options(game, unit, skill).filter(target => typeof target === 'object');
 
-test('Gyuki follows Chomei at the end of the roster and has a Jinchuuriki mission with any version of Killer Bee', () => {
+test('Gyuki follows Chomei and comes before Kurama at the end of the roster and has a Jinchuuriki mission with any version of Killer Bee', () => {
   const { roster } = globalThis.shinobiRoster;
   const index = roster.findIndex(fighter => fighter.id === id);
   assert.equal(roster[index - 1].id, '/chars/chomei');
-  assert.equal(index, roster.length - 1);
+  assert.equal(roster[index + 1].id, '/chars/kurama');
+  assert.equal(index, roster.length - 2);
   assert.deepEqual(roster[index].skills.map(skill => skill.name),
     ['Black Chakra Mass', 'Tailed Beast Lariat', 'Gyuki Tailed Beast Bomb', 'Gyuki Eight Tails']);
   assert.deepEqual(roster[index].skills.map(skill => skill.cooldown), ['2', 'None', '1', '4']);

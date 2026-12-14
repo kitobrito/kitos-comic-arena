@@ -10,8 +10,8 @@ require('../server');
 
 const beasts = ['/chars/shukaku', '/chars/matatabi', '/chars/isobu', '/chars/son-goku', '/chars/kokuo', '/chars/saiken'];
 
-// Every tailed beast in the game, in order; Chomei and then Gyuki joined after the original six.
-const roster = [...beasts, '/chars/chomei', '/chars/gyuki'];
+// Every tailed beast in the game, in order; Chomei, Gyuki and then Kurama joined after the original six.
+const roster = [...beasts, '/chars/chomei', '/chars/gyuki', '/chars/kurama'];
 
 test('the tailed beasts are the last fighters, in tailed-beast order', () => {
   const ids = globalThis.shinobiRoster.roster.map(fighter => fighter.id);

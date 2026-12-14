@@ -715,7 +715,7 @@
   }
 
   function currentSkills(unit) {
-    const active = unit.fighter.skills.slice(0, 4).map((_, index) => {
+    const active = Array.from({ length: engine.slotCount?.(game, unit) ?? 4 }, (_, index) => {
       const skill = engine.skillFor(game, unit, index);
       return { skill, title: engine.skillName(unit, index, game, skill), index };
     });
@@ -828,7 +828,10 @@
 
   // Short Naruto-Arena style lines for what an effect does to the character it sits on (effect-tips.js).
   function effectLines(source, unit, name, harmful) {
-    return globalThis.shinobiEffectLines?.(source.fighter.id, name, { harmful, self: unit === source, enemy: unit.side !== source.side }) ?? null;
+    const how = { harmful, self: unit === source, enemy: unit.side !== source.side };
+    // A host of the sealed Kyuubi uses Kurama's skills, so their tips are under Kurama.
+    return globalThis.shinobiEffectLines?.(source.fighter.id, name, how) ??
+      (source.kyuubi ? globalThis.shinobiEffectLines?.(source.kyuubi.fighter.id, name, how) : null) ?? null;
   }
 
   function statusIcons(unit, card) {
@@ -839,7 +842,8 @@
       if (!source) continue;
       const current = engine.skillFor(game, source, status.index);
       const name = status.name ?? current?.name ?? 'Battle effect';
-      const skill = source.fighter.skills.find(entry => entry.name === name) ?? current;
+      const skill = source.fighter.skills.find(entry => entry.name === name) ??
+        source.kyuubi?.fighter.skills.find(entry => entry.name === name) ?? current;
       const turns = status.until === Infinity ? null : Math.max(1, Math.ceil((status.until - game.turn + 1) / 2));
       const context = `${source.fighter.name} · ${turns === null ? 'Permanent' : `${turns} turn${turns === 1 ? '' : 's'} left`}`;
       const icon = element('button', '', 'status-icon');
@@ -990,7 +994,10 @@
       queueBox.classList.add('filled');
     }
     scroll.append(queueBox);
-    unit.fighter.skills.slice(0, 4).forEach((_, index) => {
+    // Kurama shows only as many skill boxes as he has skills (2 until The Fox Unleashed, then 4).
+    const slots = engine.slotCount?.(game, unit) ?? 4;
+    scroll.classList.toggle('two-skill-row', slots < 4);
+    Array.from({ length: slots }).forEach((_, index) => {
       const skill = engine.skillFor(game, unit, index);
       const skillName = engine.skillName(unit, index, game);
       const usable = unit.hp && ownsTurn() && game.winner === null && !sending && legalTargets(unit, index).length > 0;
@@ -1203,6 +1210,7 @@
     saveDraft();
     syncTip();
     shatterFallen();
+    sealKyuubi();
   }
 
   // When a character dies during the match, their portrait lifts, splits in half and shatters into pieces that
@@ -1234,6 +1242,106 @@
         current?.querySelector('.death-x')?.classList.add('painting');
       }, 1800);
     }
+  }
+
+  // When Kurama seals himself into an ally (The Fox Sealed), the Eight Trigrams Seal is drawn on that ally's portrait,
+  // a flame ignites in its middle and burns for a couple of seconds, then the seal fades away slowly behind a flash.
+  const sealedUnits = new Map();
+  let sealedGame = null;
+  function sealKyuubi() {
+    const fresh = sealedGame !== game;
+    sealedGame = game;
+    if (fresh) sealedUnits.clear();
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    for (const unit of game.teams.flat()) {
+      const key = `${unit.side}:${unit.slot}`;
+      const before = sealedUnits.get(key);
+      sealedUnits.set(key, Boolean(unit.kyuubi));
+      if (fresh || reduced || before !== false || !unit.kyuubi || !unit.hp) continue;
+      sealMark(key);
+    }
+  }
+
+  function sealSvg() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 100 100');
+    svg.setAttribute('class', 'kyuubi-seal-ink');
+    const stroke = (d, width = 1.6) => {
+      const path = document.createElementNS(ns, 'path');
+      path.setAttribute('d', d);
+      path.setAttribute('pathLength', '1');
+      path.setAttribute('stroke-width', String(width));
+      svg.append(path);
+      return path;
+    };
+    const point = (r, angle) => `${(50 + r * Math.cos(angle)).toFixed(2)} ${(50 + r * Math.sin(angle)).toFixed(2)}`;
+    // The Uzumaki spiral in the middle.
+    let spiral = 'M50 50';
+    for (let step = 1; step <= 90; step++) spiral += ` L${point(step * 0.17, step * 0.27)}`;
+    stroke(spiral, 2.2);
+    stroke(`M${point(19, 0)} A19 19 0 1 1 ${point(19, -0.001)}`, 1.2);
+    // The eight trigrams around it, three bars each (a broken bar is two short strokes).
+    const trigrams = [0b111, 0b110, 0b101, 0b100, 0b011, 0b010, 0b001, 0b000];
+    trigrams.forEach((bits, i) => {
+      const angle = (i / 8) * Math.PI * 2 - Math.PI / 2;
+      const along = angle + Math.PI / 2;
+      for (let bar = 0; bar < 3; bar++) {
+        const r = 25 + bar * 3.2;
+        const half = 4.2;
+        const centre = [50 + r * Math.cos(angle), 50 + r * Math.sin(angle)];
+        const end = sign => `${(centre[0] + sign * half * Math.cos(along)).toFixed(2)} ${(centre[1] + sign * half * Math.sin(along)).toFixed(2)}`;
+        const gapEnd = sign => `${(centre[0] + sign * 1 * Math.cos(along)).toFixed(2)} ${(centre[1] + sign * 1 * Math.sin(along)).toFixed(2)}`;
+        if (bits & (4 >> bar)) stroke(`M${end(-1)} L${end(1)}`, 1.8);
+        else { stroke(`M${end(-1)} L${gapEnd(-1)}`, 1.8); stroke(`M${gapEnd(1)} L${end(1)}`, 1.8); }
+      }
+      // A line out from the inner ring between each pair of trigrams.
+      const between = angle + Math.PI / 8;
+      stroke(`M${point(20, between)} L${point(33, between)}`, 1);
+    });
+    // The outer marks reaching toward the edges of the portrait.
+    for (let i = 0; i < 4; i++) {
+      const angle = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      stroke(`M${point(37, angle)} L${point(46, angle)}`, 1.4);
+      stroke(`M${point(40, angle - 0.12)} L${point(40, angle + 0.12)}`, 1.4);
+    }
+    return svg;
+  }
+
+  function sealMark(key) {
+    const layer = element('div', '', 'kyuubi-seal-layer');
+    const place = () => {
+      const face = document.querySelector(`#battle .character-face[data-unit-key="${key}"]`);
+      const box = face?.getBoundingClientRect();
+      if (!box?.width) { layer.style.visibility = 'hidden'; return; }
+      layer.style.visibility = '';
+      Object.assign(layer.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` });
+    };
+    const ink = sealSvg();
+    const flame = element('div', '', 'kyuubi-seal-flame');
+    for (const part of ['outer', 'middle', 'inner']) flame.append(element('span', '', `kyuubi-flame-${part}`));
+    const flash = element('div', '', 'kyuubi-seal-flash');
+    layer.append(ink, flame, flash);
+    document.body.append(layer);
+    place();
+    // Follow the portrait while the battle redraws or the page scrolls.
+    let following = true;
+    const follow = () => { if (!following) return; place(); requestAnimationFrame(follow); };
+    requestAnimationFrame(follow);
+    // 1. The seal is drawn on, stroke by stroke.
+    const strokes = [...ink.querySelectorAll('path')];
+    strokes.forEach((path, index) => path.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }],
+      { duration: 420, delay: index * (650 / strokes.length), easing: 'ease-out', fill: 'both' }));
+    // 2. A flame ignites in the middle and burns for a couple of seconds.
+    flame.animate([{ transform: 'translate(-50%, -80%) scale(0)', opacity: 0 }, { transform: 'translate(-50%, -80%) scale(1.25)', opacity: 1, offset: .6 },
+      { transform: 'translate(-50%, -80%) scale(1)', opacity: 1 }], { duration: 450, delay: 750, easing: 'ease-out', fill: 'both' });
+    const burnsUntil = 750 + 450 + 2000;
+    // 3. A flash, then the seal and the flame fade away slowly.
+    flash.animate([{ opacity: 0 }, { opacity: .95, offset: .25 }, { opacity: 0 }], { duration: 700, delay: burnsUntil, easing: 'ease-out', fill: 'both' });
+    for (const part of [ink, flame]) {
+      part.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 1600, delay: burnsUntil + 120, easing: 'ease-in', fill: 'forwards' });
+    }
+    setTimeout(() => { following = false; layer.remove(); }, burnsUntil + 1900);
   }
 
   function shatter(src, box) {

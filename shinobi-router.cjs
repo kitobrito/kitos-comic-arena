@@ -62,7 +62,7 @@ const fighterContentFiles = [
     'monster-kakuzu-content.js', 'kakashi-shippuden-content.js', 'fukasaku-shima-content.js', 'white-snake-orochimaru-content.js', 'eight-headed-serpent-content.js', 'rinnegan-madara-content.js', 'sharingan-madara-content.js', 'pakura-rework-content.js',
     'balance-pass-content.js', 'neji-rework-content.js', 'reaper-of-death-content.js', 'drunken-lee-rework-content.js',
     'puppeteer-chiyo-content.js', 'ten-puppets-chiyo-content.js', 'kazekage-sasori-content.js',
-    'true-form-sasori-content.js', 'shukaku-content.js', 'matatabi-content.js', 'isobu-content.js', 'son-goku-content.js', 'kokuo-content.js', 'saiken-content.js', 'chomei-content.js', 'gyuki-content.js',
+    'true-form-sasori-content.js', 'shukaku-content.js', 'matatabi-content.js', 'isobu-content.js', 'son-goku-content.js', 'kokuo-content.js', 'saiken-content.js', 'chomei-content.js', 'gyuki-content.js', 'kurama-content.js',
 ];
 
 module.exports = function shinobiRouter(directory, requireSession, getUsers, bots = null, turnDurationMs = durationMs, getMatches = () => null, requirePageSession = requireSession, getCollection = () => null) {
@@ -415,6 +415,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
                 name: skill.name, description: skill.description, classes: skill.classes || '', cooldown: skill.cooldown || '0',
                 chakra: skill.chakra || '', image: assetUrl(skill.images.find(ref => ref.kind !== 'page-energy')),
                 energy: skill.images.filter(ref => ref.kind === 'page-energy').map(assetUrl).filter(Boolean),
+                ...(skill.group ? { group: skill.group } : {}),
             })),
         })) });
         return rosterJson;

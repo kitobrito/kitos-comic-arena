@@ -362,6 +362,7 @@
     '/chars/saiken': 'Afflicter',
     '/chars/chomei': 'Disruptor',
     '/chars/gyuki': 'Afflicter',
+    '/chars/kurama': 'Specialist',
   };
 
   const cache = new WeakMap();

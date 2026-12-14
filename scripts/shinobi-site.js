@@ -66,6 +66,28 @@
     row.appendChild(text);
     return row;
   }
+  // A list of skills. A character with alternate skill sets (Kurama) keeps each set in its own folded box, opened with a tap.
+  function skillList(skills) {
+    var list = el('div', 'shinobi-skill-list');
+    var boxes = {};
+    skills.forEach(function (skill) {
+      if (!skill.group) { list.appendChild(skillRow(skill)); return; }
+      if (!boxes[skill.group]) {
+        var box = el('details', 'shinobi-skill-group');
+        var label = el('summary', 'shinobi-skill-group-name', skill.group);
+        box.appendChild(label);
+        boxes[skill.group] = el('div', 'shinobi-skill-group-list');
+        box.appendChild(boxes[skill.group]);
+        list.appendChild(box);
+      }
+      boxes[skill.group].appendChild(skillRow(skill));
+    });
+    Object.keys(boxes).forEach(function (group) {
+      var count = boxes[group].children.length;
+      boxes[group].parentNode.querySelector('summary').appendChild(el('span', 'shinobi-skill-group-count', count + ' skill' + (count === 1 ? '' : 's')));
+    });
+    return list;
+  }
   function profileHref(name) { return '/shinobi-profile?user=' + encodeURIComponent(name); }
   function status(target, text) { target.replaceChildren(el('p', 'shinobi-status', text)); }
   function formatDate(value) {
@@ -209,8 +231,7 @@
       me().then(function (user) {
         if (isAdmin(user)) copy.appendChild(link(editorHref(fighter.slug), 'Edit this character', 'shinobi-edit-link'));
       });
-      var skills = el('div', 'shinobi-skill-list');
-      fighter.skills.forEach(function (skill) { skills.appendChild(skillRow(skill)); });
+      var skills = skillList(fighter.skills);
       detail.replaceChildren(head, el('h3', 'shinobi-skills-title', 'Skills'), skills);
       grid.querySelectorAll('.shinobi-character-card').forEach(function (card) { card.classList.toggle('active', card.getAttribute('href') === characterHref(fighter.slug)); });
       detail.scrollIntoView({ block: 'nearest' });
@@ -467,9 +488,7 @@
       var wanted = block.skills || [];
       var shown = block.allSkills ? fighter.skills : fighter.skills.filter(function (skill) { return wanted.indexOf(skill.name) !== -1; });
       if (shown.length) {
-        var list2 = el('div', 'shinobi-skill-list');
-        shown.forEach(function (skill) { list2.appendChild(skillRow(skill)); });
-        box.appendChild(list2);
+        box.appendChild(skillList(shown));
       }
     }).catch(function () { /* the summary paragraph above still describes the change */ });
     return box;
@@ -706,8 +725,8 @@
       }
       // The latest reworked characters (newest first). Update this list with each rework.
       if (reworks) {
-        var reworked = pick(['/chars/true-form-sasori', '/chars/sasori-of-the-red-sand-(s)', '/chars/drunken-lee', '/chars/hyuuga-neji', '/chars/fukasaku-(s)', '/chars/shima-(s)', '/chars/hatake-kakashi-(s)', '/chars/uchiha-obito-(s)', '/chars/rehabilitated-obito-(s)',
-          '/chars/ten-tailed-obito-(s)', '/chars/uchiha-itachi', '/chars/samehada-fusion-kisame-(s)', '/chars/hoshigaki-kisame-(s)']);
+        var reworked = pick(['/chars/true-form-sasori', '/chars/sasori-of-the-red-sand-(s)', '/chars/drunken-lee', '/chars/hyuuga-neji', '/chars/fukasaku-(s)', '/chars/shima-(s)', '/chars/hatake-kakashi-(s)',
+          '/chars/uchiha-itachi', '/chars/samehada-fusion-kisame-(s)', '/chars/hoshigaki-kisame-(s)']);
         reworks.replaceChildren.apply(reworks, cards(reworked));
         reworks.closest('section').hidden = !reworked.length;
       }

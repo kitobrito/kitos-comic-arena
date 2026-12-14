@@ -11,7 +11,7 @@ const read = file => fs.readFileSync(path.join(arena, file), 'utf8');
 test('fallen characters shatter, then keep a painted red X over their greyed portrait', () => {
   const match = read('match.js');
   assert.match(match, /function shatterFallen\(\)/);
-  assert.match(match, /shatterFallen\(\);\n  \}/, 'checked after every render');
+  assert.match(match, /shatterFallen\(\);\n    sealKyuubi\(\);\n  \}/, 'checked after every render');
   assert.match(match, /'death-x'/);
   assert.match(match, /prefers-reduced-motion/);
   const css = read('style.css');
