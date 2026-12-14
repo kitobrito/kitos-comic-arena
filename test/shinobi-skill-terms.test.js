@@ -132,7 +132,8 @@ test('battle portraits get the afterimages and the % for Evasion', () => {
   assert.match(css, /\.enemy-characters \.dodge-marker \{ scale: -1 1; \}/, 'readable on the mirrored enemy side');
   assert.match(css, /prefers-reduced-motion/);
   const page = read('.shinobi-arena/index.html');
-  for (const file of ['style.css', 'match.js', 'combat.js']) assert.ok(page.includes(`${file}?v=kurama-1`), file);
+  // Each file is cache-busted (by the Kurama update or a later one).
+  for (const file of ['style.css', 'match.js', 'combat.js']) assert.match(page, new RegExp(`${file.replace('.', '\\.')}\\?v=kurama-\\d`), file);
 });
 
 test('Settings > Glossary explains every effect, and opens from Settings and the battle menu', () => {

@@ -18,8 +18,8 @@ const roster = globalThis.shinobiRoster.roster;
 const missions = globalThis.ShinobiMissions;
 const nameOf = id => roster.find(fighter => fighter.id === id)?.name;
 
-// The December 14 list: the only characters that need a mission (or the store) to unlock. Gyuki joined it with
-// his mission later the same day.
+// The December 14 list: the only characters that need a mission (or the store) to unlock. Gyuki and then Kurama
+// joined it with their missions later the same day.
 const decemberFourteen = ['Chomei', 'Saiken', 'Kokuo', 'Son Goku', 'Isobu', 'Matatabi', 'Shukaku', 'True Form Sasori (S)',
   'Kazekage Puppeteer Sasori (S)', 'Mother and Father Puppeteer Chiyo (S)', 'Edo Tensei Pakura (S)', 'Drunken Lee',
   'The Reaper of Death', 'Edo Tensei Sharingan Madara (S)', 'Edo Tensei Rinnegan Madara (S)', 'Eight-Headed Serpent (S)',
@@ -29,11 +29,11 @@ const decemberFourteen = ['Chomei', 'Saiken', 'Kokuo', 'Son Goku', 'Isobu', 'Mat
   'Shinobi War Might Guy (S)', '5th Gate Rock Lee', 'Hoshigaki Kisame (S)', 'Shark Form Kisame (S)', 'Uchiha Itachi',
   'Edo Tensei Torune Aburame (S)', 'Shinobi War Darui (S)', 'Shinobi War Ohnoki (S)', 'Shinobi War A (S)',
   'Edo Tensei Susanoo Madara (S)', 'Edo Tensei Wood Style Madara (S)'];
-const lockedNames = [...decemberFourteen, 'Gyuki'];
+const lockedNames = [...decemberFourteen, 'Gyuki', 'Kurama'];
 
 test('only the December 14 list is locked, and each one has a mission', () => {
   assert.equal(decemberFourteen.length, 42);
-  assert.equal(lockedNames.length, 43);
+  assert.equal(lockedNames.length, 44);
   assert.deepEqual([...missions.newCharacters].map(nameOf).sort(), [...lockedNames].sort());
   for (const id of missions.newCharacters) {
     assert.ok(missions.required(id).length, `${nameOf(id)} has a mission`);

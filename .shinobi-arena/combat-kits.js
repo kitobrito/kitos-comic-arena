@@ -7639,15 +7639,16 @@ globalThis.buildShinobiKits = ({
       const devastation = unleashed('all enemies', 3, (g, u, targets) => {
         targets.forEach(t => devastate(g, u, t));
         if (silenced(g)) return;
-        // Each use adds one more re-cast every turn on a random enemy (it stacks and never ends).
+        // Each use adds one more re-cast every turn on a random enemy (it stacks). It is an Action skill, so it
+        // ends when Kurama dies (The Fox Sealed included).
         g.recurring.push({
           source: u,
-          active: () => true,
+          active: () => u.hp > 0,
           run: () => {
             const pool = living(g, 1 - u.side);
             if (!pool.length) return;
             const t = pool[Math.floor(g.random() * pool.length)];
-            itachiStrike(g, u, 'Kyuubi Devastation', 1, 'physical, melee, instant.', () => devastate(g, u, t));
+            itachiStrike(g, u, 'Kyuubi Devastation', 1, 'physical, melee, action.', () => devastate(g, u, t));
           },
         });
       });

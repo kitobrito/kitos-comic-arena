@@ -21,13 +21,21 @@ const cast = (game, unit, skill, target) => assert.ok(engine.cast(game, unit, sk
 const nextRound = game => { engine.end(game); engine.end(game); };
 const names = (game, unit) => Array.from({ length: engine.slotCount(game, unit) }, (_, index) => engine.skillFor(game, unit, index).name);
 
-test('Kurama follows Gyuki, is unlocked, and keeps his alternate skills in two groups', () => {
+test('Kurama follows Gyuki, unlocks by his Jinchuuriki mission, and keeps his alternate skills in two groups', () => {
   const { roster } = globalThis.shinobiRoster;
   const index = roster.findIndex(fighter => fighter.id === id);
   assert.equal(roster[index - 1].id, '/chars/gyuki');
   assert.equal(index, roster.length - 1);
   const fighter = roster[index];
-  assert.equal(fighter.unlock, 'No requirements');
+  assert.equal(fighter.unlock, 'Mission: The Nine-Tailed Fox');
+  const { missions, rankOf, owned } = globalThis.ShinobiMissions;
+  const mission = missions.find(entry => entry.id === '/mission/the-nine-tailed-fox');
+  assert.equal(rankOf(mission), 7);
+  assert.deepEqual(mission.unlocks, [id]);
+  assert.deepEqual(mission.rules, [{ type: 'streak', goal: 6,
+    fighters: ['/chars/kyuubi-naruto', '/chars/four-tail-kyuubi-naruto-(s)', '/chars/shinobi-alliance-naruto-(s)'] }]);
+  assert.ok(fs.existsSync(path.join(root, '.shinobi-arena', globalThis.shinobiRoster.art[mission.image.asset])));
+  assert.equal(owned(id), false);
   assert.equal(engine.ready.has(id), true);
   assert.deepEqual(fighter.skills.slice(0, 2).map(skill => skill.name), ['The Fox Unleashed', 'The Fox Sealed']);
   assert.equal(fighter.skills.slice(0, 2).some(skill => skill.group), false);
@@ -55,11 +63,12 @@ test('Kurama has only two skill boxes until The Fox Unleashed gives him four', (
   assert.ok(match.includes('function sealMark(key)'), 'the Eight Trigrams Seal is drawn on the sealed ally');
 });
 
-test('The Kyuubi Unleashed ignores stuns and takes 15% less damage', () => {
+test('The Kyuubi Unleashed shortens stuns on him by 1 turn and takes 15% less damage', () => {
   const { game, kurama, naruto, sasuke, shikamaru } = battle();
   cast(game, kurama, 0, kurama);
   nextRound(game);
   engine.end(game);
+  // Shadow Imitation is a 1-turn stun, so on Kurama it lasts 0 turns.
   cast(game, shikamaru, 2, 'all enemies');
   const before = kurama.hp;
   cast(game, sasuke, 0, kurama);
@@ -67,6 +76,23 @@ test('The Kyuubi Unleashed ignores stuns and takes 15% less damage', () => {
   assert.ok(before - kurama.hp < 30, 'Lion Combo is reduced');
   assert.ok(engine.options(game, kurama, 2).length, 'not stunned');
   assert.deepEqual(engine.options(game, naruto, 0), [], 'Naruto is stunned');
+});
+
+test('a 2-turn stun on The Kyuubi Unleashed lasts only 1 turn, and he is not immune', () => {
+  const { game, kurama, naruto, shikamaru } = battle();
+  cast(game, kurama, 0, kurama);
+  nextRound(game);
+  engine.end(game);
+  // Meditate makes Shadow Imitation last 1 more turn on Kurama (2 turns), which he cuts back to 1.
+  cast(game, shikamaru, 0, kurama);
+  nextRound(game);
+  cast(game, shikamaru, 2, 'all enemies');
+  assert.ok(kurama.effects.stun, 'Kurama is stunned');
+  assert.equal(kurama.effects.stun.until, naruto.effects.stun.until, 'as long as a plain 1-turn stun');
+  engine.end(game);
+  assert.deepEqual(engine.options(game, kurama, 0), [], 'his non-mental Heavy Cannon is stunned');
+  nextRound(game);
+  assert.ok(engine.options(game, kurama, 0).length, 'free again a turn later');
 });
 
 test('Mass Chakra Stockpile powers up Heavy Cannon each turn and ends when it fires', () => {
@@ -95,6 +121,21 @@ test('Kyuubi Devastation hits the enemy team and then a random enemy every turn'
   const after = foes.map(unit => unit.hp);
   nextRound(game);
   assert.equal(foes.reduce((sum, unit, i) => sum + after[i] - unit.hp, 0), 15, 'one enemy is hit again');
+});
+
+test('Kyuubi Devastation is an Action skill that ends when Kurama dies', () => {
+  const { game, kurama } = battle();
+  assert.equal(globalThis.shinobiRoster.roster.find(f => f.id === id).skills[3].classes, 'Physical, Melee, Action.');
+  cast(game, kurama, 0, kurama);
+  nextRound(game);
+  cast(game, kurama, 1, 'all enemies');
+  nextRound(game);
+  const foes = game.teams[1];
+  const hp = foes.map(unit => unit.hp);
+  kurama.hp = 0;
+  nextRound(game);
+  assert.deepEqual(foes.map(unit => unit.hp), hp, 'no more re-casts once he is dead');
+  assert.equal(game.recurring.some(entry => entry.source === kurama), false);
 });
 
 test('The Fox Sealed kills Kurama for good and gives the ally the sealed skills', () => {

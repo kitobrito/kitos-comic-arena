@@ -5901,7 +5901,7 @@ globalThis.shinobiEffectTips = {
   "/chars/kurama": {
   "The Fox Unleashed": {
   "self": [
-  "Ignores stun effects. 15% unpierceable damage reduction.",
+  "Stun effects on Kurama last 1 less turn. 15% unpierceable damage reduction.",
   "Skills are swapped to The Kyuubi Unleashed alternates." ]
   },
   "The Fox Sealed": {
@@ -5911,7 +5911,7 @@ globalThis.shinobiEffectTips = {
   },
   "Kyuubi Devastation": {
   "enemy": [
-  "Every turn, a random enemy takes 15 damage and loses their destructible defense." ]
+  "Every turn, a random enemy takes 15 damage and loses their destructible defense. Ends if Kurama dies." ]
   },
   "Mass Chakra Stockpile": {
   "self": [
