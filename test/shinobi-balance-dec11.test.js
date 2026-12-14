@@ -351,20 +351,20 @@ test('Shinobi War Kankuro (S): Puppet Mastery regains 5 a turn, and Sasori deals
   assert.equal(kankuro.puppetMastery, 25);
 });
 
-test('every reworked character but Tenten is unlocked again through its mission, at Sannin rank or below', () => {
+test('reworked characters on the December 14 locked list are unlocked again through their mission, at Sannin rank or below', () => {
   const missions = globalThis.ShinobiMissions;
   const reworked = {
-    'young-kushina': '/mission/red-hot-habanero',
-    'young-nagato-(s)': '/mission/the-young-rinnegan-bearer',
     'shinobi-war-might-guy-(s)': '/mission/the-blue-beast-of-the-leaf',
     'shinobi-alliance-a-(s)': '/mission/the-speed-of-lightning',
-    'shinobi-alliance-tsunade-(s)': "/mission/hashirama's-granddaughter",
     'twin-dragons-might-guy': '/mission/the-twin-dragons',
     'et-mokuton-madara-(s)': '/mission/the-forest-reborn',
     'shinobi-alliance-ohnoki-(s)': '/mission/the-will-of-stone',
-    'edo-tensei-yugito-(s)': '/mission/yugito,-the-path-of-pain',
-    'shinobi-alliance-kankuro-(s)': '/mission/the-new-puppet-master',
   };
+  // Taken off the locked list on December 14: everyone owns them.
+  for (const slug of ['young-kushina', 'young-nagato-(s)', 'shinobi-alliance-tsunade-(s)', 'edo-tensei-yugito-(s)',
+    'shinobi-alliance-kankuro-(s)']) {
+    assert.ok(!missions.newCharacters.has('/chars/' + slug) && missions.owned('/chars/' + slug), slug);
+  }
   for (const [slug, id] of Object.entries(reworked)) {
     const mission = missions.missions.find(entry => entry.id === id);
     assert.ok(mission, id);

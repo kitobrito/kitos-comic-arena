@@ -600,8 +600,8 @@ test('Shinobi displays the opponent name without a bot suffix after reconnect', 
     assert.equal(saved.players[1], 'ArcRunner (Bot)');
 });
 
-test('Kakashi requires a fresh mission completion even with legacy progress or admin unlocks', async (t) => {
-    const username = 'kito';
+test('Kakashi requires a fresh mission completion even with legacy progress', async (t) => {
+    const username = 'kakashi-fan';
     const fighter = '/chars/hatake-kakashi-(s)';
     const original = '/mission/from-teacher-to-partner';
     const mission = globalThis.ShinobiMissions.missions.find(entry => entry.id === original);
@@ -609,7 +609,7 @@ test('Kakashi requires a fresh mission completion even with legacy progress or a
     assert.notEqual(key, original);
     assert.ok(mission.rules[0].fighters.length);
     const user = {
-        username, role: 'admin',
+        username, role: 'player',
         shinobiArena: { purchasedCharacters: [fighter], missions: {
             completed: [original], progress: { [original]: [mission.rules[0].goal] },
         } },
@@ -652,4 +652,51 @@ test('Kakashi requires a fresh mission completion even with legacy progress or a
     const room = await join();
     assert.equal(room.status, 200);
     assert.equal((await room.json()).waiting, true);
+});
+
+test('admins own every character and other players only need the December 14 locked list', async (t) => {
+    const users = {
+        'arena-admin': { username: 'arena-admin', role: 'admin', shinobiArena: {} },
+        'new-player': { username: 'new-player', role: 'player', shinobiArena: {} },
+    };
+    setPersistenceCollectionsForTests({
+        users: {
+            async findOne(filter) { return users[filter?.username] ?? null; },
+            async updateOne() { return { matchedCount: 1, modifiedCount: 1 }; },
+        },
+    });
+    t.after(() => setPersistenceCollectionsForTests());
+    const server = app.listen(0, '127.0.0.1');
+    t.after(() => new Promise(resolve => server.close(resolve)));
+    await once(server, 'listening');
+    const base = `http://127.0.0.1:${server.address().port}/shinobi/api/`;
+    const request = (username, endpoint, method, body) => fetch(base + endpoint, {
+        method,
+        headers: {
+            cookie: `${process.env.SESSION_COOKIE_NAME || 'comic_session'}=${jwt.sign({ username }, process.env.JWT_SECRET)}`,
+            'content-type': 'application/json',
+        },
+        body: body ? JSON.stringify(body) : undefined,
+    });
+    const leave = username => request(username, 'queue', 'DELETE');
+
+    // Mission-only (Hatake Kakashi (S)), store (Chomei) and newly locked (Drunken Lee): an admin owns them all.
+    const locked = ['/chars/hatake-kakashi-(s)', '/chars/chomei', '/chars/drunken-lee'];
+    const adminJoin = await request('arena-admin', 'queue', 'POST', { team: locked, mode: 'private' });
+    assert.equal(adminJoin.status, 200);
+    await leave('arena-admin');
+    const store = await (await request('arena-admin', 'store', 'GET')).json();
+    assert.ok(Object.values(store.characters).every(offer => offer.owned));
+
+    // A new player can't use a locked character...
+    for (const id of locked) {
+        const join = await request('new-player', 'queue', 'POST',
+            { team: [id, '/chars/uzumaki-naruto', '/chars/haruno-sakura'], mode: 'private' });
+        assert.equal(join.status, 403, id);
+    }
+    // ...but owns the ones that were taken off the list.
+    const freed = await request('new-player', 'queue', 'POST',
+        { team: ['/chars/young-kushina', '/chars/chiyo-(s)', '/chars/shinobi-alliance-tsunade-(s)'], mode: 'private' });
+    assert.equal(freed.status, 200);
+    await leave('new-player');
 });
