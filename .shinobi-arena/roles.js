@@ -363,6 +363,7 @@
     '/chars/chomei': 'Disruptor',
     '/chars/gyuki': 'Afflicter',
     '/chars/kurama': 'Specialist',
+    '/chars/kurama-chakra-mode-ii-naruto': 'Support',
   };
 
   const cache = new WeakMap();

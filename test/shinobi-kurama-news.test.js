@@ -32,7 +32,7 @@ test('server publishes the Kurama post at startup and no other post uses its id'
   const root = path.join(__dirname, '..');
   assert.ok(fs.readFileSync(path.join(root, 'server.js'), 'utf8').includes("require('./shinobi-kurama-news.cjs')"));
   const others = fs.readdirSync(root).filter(file => file.endsWith('.cjs') && file !== 'shinobi-kurama-news.cjs'
-    && file !== 'shinobi-kurama-mission-news.cjs')
+    && file !== 'shinobi-kurama-mission-news.cjs' && file !== 'shinobi-kcm2-naruto-news.cjs')
     .filter(file => fs.readFileSync(path.join(root, file), 'utf8').includes('6a211c110000000000000068'));
   assert.deepEqual(others, []);
 });

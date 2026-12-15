@@ -5957,6 +5957,26 @@ globalThis.shinobiEffectTips = {
   "Ignores enemy drains and removals. Unpierceable damage reduction and healing every turn." ]
   }
  },
+  "/chars/kurama-chakra-mode-ii-naruto": {
+  "Kurama Chakra Share": {
+  "ally": [
+  "30% unpierceable damage reduction. Heals 15 health every turn.",
+  "Ends when a new harmful enemy skill is used on this character, who then gains 1 random chakra." ]
+  },
+  "Repeated Rasenshuriken": {
+  "enemy": [
+  "All damage this character deals is lowered by 30% per stack. Ends if Naruto dies." ]
+  },
+  "Tailed Beast Avatar Protection": {
+  "self": [
+  "Tailed Beast Avatar Protection is swapped to Kurama Tailed Beast Bomb until the Bomb is used." ]
+  },
+  "Kurama Chakra Mode": {
+  "self": [
+  "Damage dealt to Naruto is split into thirds and dealt over 3 turns.",
+  "Using Kurama Chakra Mode again removes enemy damaging skills on Naruto and heals him 20 health." ]
+  }
+ },
   "/chars/the-reaper-of-death": {
   "Soul Snatch": {
   "enemy": [
