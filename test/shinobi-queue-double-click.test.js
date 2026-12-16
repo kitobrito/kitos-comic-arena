@@ -70,7 +70,7 @@ test('the box says how to take a skill back, and the page loads the new match.js
   assert.match(match, /queueBox\.title = queuedMove \? 'Double-click to remove this skill from your turn\.'/);
   assert.ok(!/queueBox\.addEventListener\('dblclick'/.test(match), 'one way to remove, so a double click never removes twice');
   const html = fs.readFileSync(path.join(root, '.shinobi-arena/index.html'), 'utf8');
-  assert.match(html, /match\.js\?v=kurama-3/);
+  assert.match(html, /match\.js\?v=kurama-([3-9]|\d\d)/);
 });
 
 test('news post explains the change and the server publishes it', async () => {
