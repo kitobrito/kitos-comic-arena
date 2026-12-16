@@ -5965,7 +5965,7 @@ globalThis.shinobiEffectTips = {
   },
   "Repeated Rasenshuriken": {
   "enemy": [
-  "All damage this character deals is lowered by 30% per stack. Ends if Naruto dies." ]
+  "All damage this character deals is lowered by 25% per stack, 50% from one use. Ends if Naruto dies." ]
   },
   "Tailed Beast Avatar Protection": {
   "self": [

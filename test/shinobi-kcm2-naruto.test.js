@@ -82,28 +82,36 @@ test('Kurama Chakra Share keeps healing every turn and cannot be stacked', () =>
   assert.equal(sakura.hp, 85);
 });
 
-test('Repeated Rasenshuriken deals 15 piercing and stacks a 30% damage cut for 2 turns that ends if Naruto dies', () => {
-  const { game, naruto, sakura, sasuke } = battle();
-  cast(game, naruto, 1, sasuke);
-  assert.equal(sasuke.hp, 85);
-  assert.equal(engine.skillFor(game, naruto, 1).cooldown, 'None');
-  nextRound(game);
-  cast(game, naruto, 1, sasuke);
-  engine.end(game);
-  // Two stacks: 60% less damage.
-  cast(game, sasuke, 0, sakura);
-  const twoStacks = 100 - sakura.hp;
-  sakura.hp = 100;
-  engine.end(game);
-  engine.end(game);
-  // One stack left (the first one ended).
+test('Repeated Rasenshuriken hits for 20 then 15 piercing, each cutting the enemy\'s damage by 25% for 1 turn', () => {
+  const fighter = globalThis.shinobiRoster.roster.find(entry => entry.id === id);
+  const rasen = fighter.skills.find(skill => skill.name === 'Repeated Rasenshuriken');
+  assert.deepEqual(rasen.images.filter(image => image.kind === 'page-energy').map(image => image.alt), ['genjutsu', 'random']);
+  assert.match(rasen.description, /20 piercing damage.*25% for 1 turn.*15 piercing damage.*another 25% for 1 turn/);
+
   const { game: plain, sakura: target, sasuke: attacker } = battle();
   engine.end(plain);
   cast(plain, attacker, 0, target);
   const full = 100 - target.hp;
-  assert.equal(twoStacks, Math.round(full * .4));
+
+  const { game, naruto, sakura, sasuke } = battle();
+  const before = sasuke.hp;
+  cast(game, naruto, 1, sasuke);
+  assert.equal(sasuke.hp, before - 35, '20 + 15 piercing');
+  assert.equal(engine.skillFor(game, naruto, 1).cooldown, 'None');
+  assert.equal(sasuke.kcm2Cuts.length, 2);
+  assert.deepEqual(sasuke.kcm2Cuts.map(cut => cut.amount), [.25, .25]);
+  engine.end(game);
+  // Both cuts: 50% less damage on the enemy's next turn.
   cast(game, sasuke, 0, sakura);
-  assert.equal(100 - sakura.hp, Math.round(full * .7));
+  assert.equal(100 - sakura.hp, Math.round(full * .5));
+  sakura.hp = 100;
+  engine.end(game);
+  engine.end(game);
+  // 1 turn only: gone by their following turn.
+  sasuke.cooldown = [];
+  cast(game, sasuke, 0, sakura);
+  assert.equal(100 - sakura.hp, full);
+  assert.equal(engine.effect(game, sasuke, 'kcm2Rasenshuriken'), undefined);
 
   // Naruto dies: the cut is gone (it is an Action skill).
   const again = battle();
@@ -112,6 +120,13 @@ test('Repeated Rasenshuriken deals 15 piercing and stacks a 30% damage cut for 2
   again.naruto.hp = 0;
   cast(again.game, again.sasuke, 0, again.sakura);
   assert.equal(100 - again.sakura.hp, full);
+
+  // The first hit kills: no second hit and no cut on a dead enemy.
+  const low = battle();
+  low.sasuke.hp = 20;
+  cast(low.game, low.naruto, 1, low.sasuke);
+  assert.equal(low.sasuke.hp, 0);
+  assert.equal(low.sasuke.kcm2Cuts, undefined);
 });
 
 test('Tailed Beast Avatar Protection shares Kurama chakra, guards the team, swaps to the Bomb and shows the avatar face', () => {
@@ -174,7 +189,7 @@ test('Kurama Chakra Mode splits damage into thirds; using it again removes the r
   const hp = fresh.naruto.hp;
   nextRound(fresh.game);
   cast(fresh.game, fresh.naruto, 1, fresh.kiba);
-  assert.equal(fresh.kiba.hp, 80, 'Repeated Rasenshuriken deals 5 more');
+  assert.equal(fresh.kiba.hp, 55, 'each Repeated Rasenshuriken hit deals 5 more');
   nextRound(fresh.game);
   nextRound(fresh.game);
   assert.equal(fresh.naruto.hp, hp, 'the removed damage never lands');
@@ -185,7 +200,7 @@ test('Silenced, Naruto’s skills keep only their damage', () => {
   game.context = null;
   naruto.effects.daruiSoulNullification = { until: Infinity, value: true };
   cast(game, naruto, 1, sasuke);
-  assert.equal(sasuke.hp, 85);
+  assert.equal(sasuke.hp, 65);
   assert.equal(engine.effect(game, sasuke, 'kcm2Rasenshuriken'), undefined);
   nextRound(game);
   cast(game, naruto, 2, naruto);

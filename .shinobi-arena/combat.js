@@ -409,7 +409,7 @@ globalThis.ShinobiCombat = (() => {
     }
     // Saiken's Slug Goo: physical and affliction skills of a fighter in it deal half damage.
     if (source.side !== target.side && effect(game, source, 'saikenGoo') && /\b(physical|affliction)\b/.test(classes)) value *= .5;
-    // Repeated Rasenshuriken: each stack lowers all of this fighter's damage by 30% for 2 turns (up to 100%). It is an
+    // Repeated Rasenshuriken: each stack lowers all of this fighter's damage by 25% for 1 turn (up to 100%). It is an
     // Action skill, so the stacks end if Naruto dies.
     if (source.kcm2Cuts?.length) {
       const cut = source.kcm2Cuts.filter(entry => entry.until >= game.turn && entry.owner.hp).reduce((sum, entry) => sum + entry.amount, 0);
