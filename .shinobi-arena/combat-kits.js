@@ -660,7 +660,8 @@ globalThis.buildShinobiKits = ({
         if (g.turn === appliedTurn) return;
         hit(g, owner, target, nanoDamage[stack.tier], 'affliction');
         if (--stack.remaining === 0) {
-          target.nanoInfections.set(owner, infections(target, owner).filter(entry => entry !== stack));
+          // A cleanse can remove the whole infection record before the last tick.
+          (target.nanoInfections ??= new Map()).set(owner, infections(target, owner).filter(entry => entry !== stack));
           upgradeNanoTier(g, owner, target, stack.tier + 1);
         }
       },
@@ -843,7 +844,7 @@ globalThis.buildShinobiKits = ({
     hit(g, u, t, damage + (hasMark ? 10 : 0), 'piercing');
     if (!canApply) return;
     if (hasMark) {
-      delete t.marks.get(u).lightningShadowClone;
+      if (t.marks.get(u)) delete t.marks.get(u).lightningShadowClone;
       stun(g, t, 'all', 1);
     } else if (!effect(g, t, 'stunImmune') && !effect(g, t, 'chirikuRage') && !effect(g, t, 'guySeventhGate')) {
       apply(g, t, stunKey, 1, true, true);
@@ -1369,10 +1370,11 @@ globalThis.buildShinobiKits = ({
     cost: (g, u, costs) => effect(g, u, 'thousandHands') ? minusRandom(costs) : costs,
     replace: (g, u) => effect(g, u, key) ? enemy(followUp, { overrideCooldown: true, cost: () => ['random'] }) : null,
   });
-  const armoredSusanoo = enemy((g, u, t) => hit(g, u, t, 30 + 5 * ((g.turn - u.madaraArmor.start) / 2)),
+  // A copied Armored Susanoo Assault (Zetsu, Kakashi) has no armor of its own: it deals the base 30.
+  const armoredSusanoo = enemy((g, u, t) => hit(g, u, t, 30 + 5 * ((g.turn - (u.madaraArmor?.start ?? g.turn)) / 2)),
     { catalogIndex: 4, overrideCooldown: true });
   const tsukumo = enemies((g, u, targets) => {
-    const rounds = 1 + (g.turn - u.shisuiArmor.start) / 2;
+    const rounds = 1 + (g.turn - (u.shisuiArmor?.start ?? g.turn)) / 2;
     targets.forEach(t => {
       if (available(g, u, t)) apply(g, t, 'weakness', rounds, 5, true);
       hit(g, u, t, 15);
@@ -1635,7 +1637,8 @@ globalThis.buildShinobiKits = ({
   const hiddenIzanagi = self((g, u) => {
     u.hiddenIzanagiUsed = true;
     const health = u.tobiStoredHealth;
-    later(g, u, 2, () => { u.hp = health; }).resolveWhileDefeated = true;
+    // A pending revive keeps Tobi's team in the match even if everyone is down meanwhile.
+    Object.assign(later(g, u, 2, () => { u.hp = health; }), { resolveWhileDefeated: true, keepsTeamAlive: true });
   }, { catalogIndex: 4, overrideCooldown: true, allow: (_g, u) => !u.hiddenIzanagiUsed });
   const detonatePaper = enemies((g, u, targets) => {
     targets.filter(t => marked(g, t, u, 'paperOcean')).forEach(t => {
@@ -1759,8 +1762,9 @@ globalThis.buildShinobiKits = ({
     }
   };
   const markBomb = (t, u, amount) => setCount(t, u, 'katsu', count(t, u, 'katsu') + amount);
+  // Copied by someone else (Kakashi) these have no Sharingan record of their own: start one.
   const izanami = enemy((g, u, t) => {
-    u.sharinganUsed.add(6);
+    (u.sharinganUsed ??= new Set()).add(6);
     trap(g, u, t, Infinity, (game, _source, target, _classes, { skill }) => {
       target.izanamiLocks ??= {};
       target.izanamiLocks[game.context.index] = game.turn + 2 * (3 + (Number(skill.cooldown) || 0));
@@ -1768,13 +1772,13 @@ globalThis.buildShinobiKits = ({
     }, { outgoing: true, counter: true });
   }, { catalogIndex: 6, overrideCooldown: true });
   const edoMangekyou = enemy((g, u, t) => {
-    u.sharinganUsed.add(4);
+    (u.sharinganUsed ??= new Set()).add(4);
     hit(g, u, t, 20, 'affliction');
     stun(g, t, 'all', 1);
     recurring(g, u, () => t.hp, () => hit(g, u, t, 5, 'affliction'));
   }, { catalogIndex: 4, overrideCooldown: true });
   const edoKoto = move('ally', (g, u, t) => {
-    u.sharinganUsed.add(5);
+    (u.sharinganUsed ??= new Set()).add(5);
     apply(g, t, 'edoKoto', Infinity);
   }, { catalogIndex: 5, overrideCooldown: true });
   const edoSharingan = { 4: edoMangekyou, 5: edoKoto, 6: izanami };
@@ -2718,6 +2722,7 @@ globalThis.buildShinobiKits = ({
           hit(g, u, enemy, 10);
           if (!enemy.hp) continue;
           const record = enemy.marks.get(u);
+          if (!record) continue;
           record.spaceTime += 2;
           enemy.effects.exposed = { value: true, until: record.spaceTime };
         }
@@ -3941,7 +3946,7 @@ globalThis.buildShinobiKits = ({
         if (u.hachibi === 2) allEnemies(g, u).filter(enemy => enemy !== t).forEach(enemy => {
           if (available(g, u, enemy)) apply(g, enemy, 'harmStun', 1, true, true);
         });
-        hit(g, u, t, [0, 30, 40, 65][u.hachibi], u.hachibi === 3 ? 'piercingIgnoresGuard' : 'normal');
+        hit(g, u, t, [0, 30, 40, 65][u.hachibi || 1], u.hachibi === 3 ? 'piercingIgnoresGuard' : 'normal');
       }, { allow: (_g, u) => Boolean(u.hachibi) }),
       enemies((g, u, targets) => {
         heal(g, u, 10);
@@ -4492,7 +4497,7 @@ globalThis.buildShinobiKits = ({
       }, { replace: (_g, u) => u.susanoo?.points ? susanooSharingan : null }),
       enemy((g, u, t) => {
         removeDefense(t);
-        hit(g, u, t, 20 + 5 * Math.floor(u.susanoo.points / 10), 'piercing');
+        hit(g, u, t, 20 + 5 * Math.floor((u.susanoo?.points ?? 0) / 10), 'piercing');
       }, { allow: (_g, u) => Boolean(u.susanoo?.points) }),
       enemy((g, u, t) => {
         let damage = 2;
@@ -4728,7 +4733,8 @@ globalThis.buildShinobiKits = ({
         });
       }, { allow: (g, u) => Boolean(effect(g, u, 'clayPhase')) }),
       enemy((g, u, t) => {
-        const phase = effect(g, u, 'clayPhase');
+        // A copy of this skill (Kakashi, Yagura) has no clay phase of its own: it works as phase 1.
+        const phase = effect(g, u, 'clayPhase') || 1;
         const duration = 5 - phase;
         if (available(g, u, t)) apply(g, t, 'drainSuppressed', duration, true, true);
         if (phase === 3) apply(g, u, 'nonMentalGuard', 1);
@@ -5205,7 +5211,8 @@ globalThis.buildShinobiKits = ({
     'female-animal-path-pein-(s)': [
       self((g, u) => {
         u.animalLocks ??= new Map();
-        for (const key of u.selectedAnimals) {
+        // Copied by someone with no animals picked (Zetsu, Kakashi): nothing to summon.
+        for (const key of u.selectedAnimals ?? []) {
           u.animalLocks.set(key, g.turn + 8);
           u.shields += 5;
           if (key === 'buffalo') {
@@ -5228,7 +5235,7 @@ globalThis.buildShinobiKits = ({
             }));
           } else if (key === 'crab') living(g, u.side).forEach(t => guard(g, t));
         }
-        u.selectedAnimals.clear();
+        u.selectedAnimals?.clear();
       }, { harmful: true, allow: (_g, u) => Boolean(u.selectedAnimals?.size),
         cost: (_g, u, base) => [...base, ...Array(u.selectedAnimals?.size ?? 0).fill('random')] }),
       selectAnimal('buffalo', { replace: (_g, u) => u.preferRhino ? selectRhino : null }),
@@ -5667,14 +5674,18 @@ globalThis.buildShinobiKits = ({
             return true;
           }, { outgoing: true, counter: true });
         });
-      }, { replace: (_g, u) => u.interferenceCopy ? {
-        ...u.interferenceCopy,
-        action: (g, source, target) => {
-          const copied = source.interferenceCopy;
-          source.interferenceCopy = null;
-          copied.action(g, source, target);
-        },
-      } : null }),
+      }, { replace: (_g, u) => {
+        const copy = u.interferenceCopy;
+        // The copy is captured here, so it still works when this replacement is itself copied or stored by
+        // someone else (Yagura's Water Mirror, Kakashi) who has no copy of their own.
+        return copy ? {
+          ...copy,
+          action: (g, source, target) => {
+            if (source.interferenceCopy === copy) source.interferenceCopy = null;
+            copy.action?.(g, source, target);
+          },
+        } : null;
+      } }),
       enemies((g, _u, targets) => targets.forEach(t => apply(g, t, 'surveillance', 4, true, true))),
       self((g, u) => living(g, u.side).filter(t => t !== u).forEach(t => apply(g, t, 'immunity', 3))),
       block,
@@ -6679,14 +6690,20 @@ globalThis.buildShinobiKits = ({
       }),
       enemy((g, u, t) => {
         const { index, move } = u.lastCast;
+        if (!move?.action || move.fuuRecast) return;
         g.context.bonusDamage = 5;
         // Effects of the recast skill show under that skill's icon (status icons only).
         const before = g.statusContext;
         g.statusContext = { source: u, index, name: u.lastCast.skill?.name };
         try { move.action(g, u, t); } finally { if (before) g.statusContext = before; else delete g.statusContext; }
         u.fuuLocked = { index, until: g.turn + 2 };
-      }, { allow: (_g, u) => Boolean(u.lastCast && u.lastCast.index !== 3),
-        cost: (_g, u) => u.lastCast.skill.images.filter(ref => ref.kind === 'page-energy').map(() => 'random') }),
+      }, {
+        // Never itself (a copied Awareness recasting a copied Awareness looped forever).
+        fuuRecast: true,
+        allow: (_g, u) => Boolean(u.lastCast && u.lastCast.index !== 3 && u.lastCast.move?.action && !u.lastCast.move.fuuRecast),
+        // Before Fuu has used a skill there is nothing to recast (and no cost to show).
+        cost: (_g, u) => (u.lastCast?.skill?.images ?? []).filter(ref => ref.kind === 'page-energy').map(() => 'random'),
+      }),
     ],
     'sennin-kabuto-(s)': Object.assign([
       self((_g, u) => { u.assimilation = true; }, { replace: (_g, u) => u.assimilatedMove ?? null }),
