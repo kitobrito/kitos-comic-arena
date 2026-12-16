@@ -7824,13 +7824,17 @@ globalThis.buildShinobiKits = ({
           if (silenced(g)) return;
           share(g, u, t);
         }, { validTarget: shareable }),
-        // Repeated Rasenshuriken: 15 piercing damage, and the enemy deals 30% less damage for 2 turns (stacks, up to
-        // 100%). It is an Action skill, so the weakening ends if Naruto dies.
+        // Repeated Rasenshuriken: two hits on one enemy, 20 piercing then 15 piercing, and each lowers the enemy's damage
+        // by 25% for 1 turn (50% from both). The cuts stack, up to 100%. It is an Action skill, so they end if Naruto
+        // dies.
         enemy((g, u, t) => {
-          hit(g, u, t, 15, 'piercing');
-          if (silenced(g) || !t.hp) return;
-          t.kcm2Cuts = [...(t.kcm2Cuts ?? []).filter(cut => cut.until >= g.turn), { until: g.turn + 3, amount: .3, owner: u }];
-          apply(g, t, 'kcm2Rasenshuriken', 2, true, true);
+          for (const damage of [20, 15]) {
+            if (!t.hp) return;
+            hit(g, u, t, damage, 'piercing');
+            if (silenced(g) || !t.hp) continue;
+            t.kcm2Cuts = [...(t.kcm2Cuts ?? []).filter(cut => cut.until >= g.turn), { until: g.turn + 1, amount: .25, owner: u }];
+            apply(g, t, 'kcm2Rasenshuriken', 1, true, true);
+          }
         }),
         // Tailed Beast Avatar Protection (swaps to Kurama Tailed Beast Bomb until the Bomb is used)
         {

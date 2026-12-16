@@ -23,7 +23,7 @@
         'One ally is granted 30% unpierceable damage reduction and heals 15 health every turn, permanently. If the ally has a new harmful skill used on them, this effect ends and they gain 1 random chakra. This skill cannot be used on an ally who already has it.',
         1, 'chakra-share', 'Chakra, Instant.', 'bloodline', 'random'),
       skill('Repeated Rasenshuriken',
-        'Deals 15 piercing damage to one enemy and lowers all of their damage by 30% for 2 turns. This effect stacks.',
+        'Deals 20 piercing damage to one enemy and lowers all of their damage by 25% for 1 turn, then deals 15 piercing damage to them and lowers all of their damage by another 25% for 1 turn.',
         0, 'repeated-rasenshuriken', 'Chakra, Action.', 'genjutsu', 'random'),
       skill('Tailed Beast Avatar Protection',
         'Naruto applies Kurama Chakra Share to his allies, then makes his entire team invulnerable for 1 turn. This skill swaps to Kurama Tailed Beast Bomb until it is used.',
