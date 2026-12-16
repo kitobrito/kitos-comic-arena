@@ -134,6 +134,8 @@ globalThis.buildShinobiKits = ({
   const enemies = (action, rules) => move('all enemies', action, rules);
   const self = (action, rules) => move('self', action, rules);
   const block = self(guard);
+  // A character can hold only one tailed beast per match (The Fox, Shukaku or Matatabi Sealed).
+  const holdsTailedBeast = t => Boolean(t.kyuubi || t.shukakuHost || t.matatabiHost);
   // Edo Tensei Pakura's scorch orbs: orb n heals 5n, and for 1 turn enemies who use a new non-mental skill on
   // her take that much affliction damage. Costs are on the skills (Orb (1) is free).
   const scorchBurn = (g, u, amount) => trap(g, u, u, 1, (game, source, _t, classes) => {
@@ -7109,7 +7111,7 @@ globalThis.buildShinobiKits = ({
       },
       beforeTurn(g, u) { if (u.stolenBody) rollStolenSkill(g, u); },
     }),
-    // Shukaku starts with only The Shukaku Sealed and The Shukaku Unleashed (like Kurama); The Shukaku Unleashed swaps
+    // Shukaku starts with only The Shukaku Unleashed (free) and The Shukaku Sealed (1 random), like Kurama; The Shukaku Unleashed swaps
     // in the four skills below. Sand Buckshot and Shukaku Tailed Beast Bomb delay the enemy's new harmful skills, Drilling Air Bullet
     // cancels the skills they already delayed, Shukaku Tail Defense is 35 damage reduction that wears down by 5 with
     // each new non-affliction harmful skill used on him (it ends at 0) and hits back every 3 turns, and the bomb
@@ -7161,7 +7163,7 @@ globalThis.buildShinobiKits = ({
         u.noRevive = true;
         g.log.push(`${u.fighter.name} was sealed inside ${t.fighter.name}.`);
         defeat(g, u);
-      }, { validTarget: (_g, u, t) => t !== u && t.hp > 0 && !t.shukakuHost });
+      }, { validTarget: (_g, u, t) => t !== u && t.hp > 0 && !holdsTailedBeast(t) });
       // The Shukaku Unleashed
       const unleash = self((g, u) => {
         if (silenced(g)) return;
@@ -7183,10 +7185,10 @@ globalThis.buildShinobiKits = ({
         if (canApply) cancelDelayed(g, t);
       }, { catalogIndex: 3 });
       return Object.assign([
-        // The Shukaku Sealed, then Sand Buckshot
-        swap(sealed, buckshot),
-        // The Shukaku Unleashed, then Drilling Air Bullet
-        swap(unleash, drillingAirBullet),
+        // The Shukaku Unleashed, then Sand Buckshot
+        swap(unleash, buckshot),
+        // The Shukaku Sealed, then Drilling Air Bullet
+        swap(sealed, drillingAirBullet),
         // Shukaku Tailed Beast Bomb: Grand Sand Mausoleum Seal takes its place for Shukaku's next 2 turns.
         swap(locked, enemies((g, u, targets) => {
           for (const t of targets) {
@@ -7233,7 +7235,7 @@ globalThis.buildShinobiKits = ({
         },
       });
     })(),
-    // Matatabi starts with only The Matatabi Sealed and The Matatabi Unleashed (like Kurama and Shukaku). The Matatabi
+    // Matatabi starts with only The Matatabi Unleashed (free) and The Matatabi Sealed (1 random), like Kurama and Shukaku. The Matatabi
     // Unleashed gives her permanent 15 unpierceable damage reduction and swaps in Matatabi Fire, Matatabi Claw and
     // Matatabi Tailed Beast Bomb, and itself moves to her 4th box: used again, it gives 1 ninjutsu or bloodline chakra
     // (no chakra cost, cooldown 4, as Matatabi Two Tails did before it was removed).
@@ -7266,7 +7268,7 @@ globalThis.buildShinobiKits = ({
         u.noRevive = true;
         g.log.push(`${u.fighter.name} was sealed inside ${t.fighter.name}.`);
         defeat(g, u);
-      }, { validTarget: (_g, u, t) => t !== u && t.hp > 0 && !t.matatabiHost });
+      }, { validTarget: (_g, u, t) => t !== u && t.hp > 0 && !holdsTailedBeast(t) });
       // The Matatabi Unleashed: the first use unleashes her; after that it gives 1 ninjutsu or bloodline chakra.
       const unleash = self((g, u) => {
         if (u.matatabiUnleashed) {
@@ -7278,11 +7280,10 @@ globalThis.buildShinobiKits = ({
         if (silenced(g)) return;
         u.matatabiUnleashed = true;
         u.beastUnleashed = true;
-        freeTails(u, 1, 'The Matatabi Unleashed');
+        freeTails(u, 0, 'The Matatabi Unleashed');
         g.log.push(`${u.fighter.name} joined the battlefield.`);
       }, {
-        catalogIndex: 1,
-        cost: (_g, u, costs) => u.matatabiUnleashed ? [] : costs,
+        catalogIndex: 0,
         cooldownTax: (_g, u) => u.matatabiUnleashed ? 4 : 0,
       });
       const fire = enemy((g, u, t) => {
@@ -7309,10 +7310,10 @@ globalThis.buildShinobiKits = ({
         if (canApply) mark(g, t, u, 'matatabiBomb', 4);
       }, { allow: freed, catalogIndex: 4 });
       return Object.assign([
-        // The Matatabi Sealed, then Matatabi Fire
-        swap(sealed, fire),
-        // The Matatabi Unleashed, then Matatabi Claw
-        swap(unleash, claw),
+        // The Matatabi Unleashed, then Matatabi Fire
+        swap(unleash, fire),
+        // The Matatabi Sealed, then Matatabi Claw
+        swap(sealed, claw),
         swap(locked, bomb),
         // Hidden, then The Matatabi Unleashed's second use
         swap(locked, unleash),
@@ -7848,7 +7849,7 @@ globalThis.buildShinobiKits = ({
           u.noRevive = true;
           g.log.push(`${u.fighter.name} was sealed inside ${t.fighter.name}.`);
           defeat(g, u);
-        }, { validTarget: (_g, u, t) => t !== u && t.hp > 0 && !t.kyuubi }), devastation),
+        }, { validTarget: (_g, u, t) => t !== u && t.hp > 0 && !holdsTailedBeast(t) }), devastation),
         swap(locked, stockpile),
         swap(locked, nineTails),
       ], {

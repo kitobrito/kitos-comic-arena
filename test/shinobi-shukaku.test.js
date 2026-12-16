@@ -37,8 +37,8 @@ test('Shukaku: roster entry, skills, pictures, role and Jinchuuriki mission', ()
   const rows = fighter.skills.map(skill => [skill.name, skill.cooldown, skill.classes,
     skill.images.filter(ref => ref.kind === 'page-energy').map(ref => ref.alt), art[skill.images[0].asset]]);
   assert.deepEqual(rows, [
+    ['The Shukaku Unleashed', 'None', 'Chakra, Instant.', [], 'art/shukaku/the-shukaku-unleashed.jpg'],
     ['The Shukaku Sealed', 'None', 'Chakra, Instant.', ['random'], 'art/shukaku/the-shukaku-sealed.jpg'],
-    ['The Shukaku Unleashed', 'None', 'Chakra, Instant.', ['random'], 'art/shukaku/the-shukaku-unleashed.jpg'],
     ['Sand Buckshot', 'None', 'Physical, Ranged, Instant.', ['bloodline'], 'art/shukaku/sand-buckshot.jpg'],
     ['Drilling Air Bullet', '1', 'Physical, Ranged, Instant.', ['genjutsu', 'random'], 'art/shukaku/drilling-air-bullet.jpg'],
     ['Shukaku Tailed Beast Bomb', '2', 'Chakra, Ranged, Instant.', ['bloodline', 'ninjutsu'],

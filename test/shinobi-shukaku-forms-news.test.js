@@ -23,7 +23,7 @@ test('Shukaku forms news post explains both new skills and shows all of Shukaku\
   const picture = blocks.find(block => block.type === 'image');
   assert.ok(fs.existsSync(path.join(__dirname, '../.shinobi-arena', picture.src.replace('/shinobi/', ''))), picture.src);
   const fighter = globalThis.shinobiRoster.roster.find(entry => entry.id === '/chars/shukaku');
-  assert.match(fighter.skills[0].description, /80 points of destructible defense/);
+  assert.match(fighter.skills[1].description, /80 points of destructible defense/);
   assert.ok(!/ [-–—] /.test(text + ' ' + title), 'no dashes');
 });
 

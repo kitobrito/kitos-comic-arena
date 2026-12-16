@@ -26,12 +26,12 @@
     images: [picture('portrait.jpg', 'pageborda')],
     skills: [
       // Shukaku's own two skills (the only boxes he has in battle until he uses one of them).
+      skill('The Shukaku Unleashed',
+        'Shukaku joins the battlefield himself and swaps his skills to his alternates. From then on, stun effects on Shukaku last 1 less turn and he gains 5 points of destructible defense every time he uses a new skill.',
+        0, 'the-shukaku-unleashed.jpg', 'Chakra, Instant.'),
       skill('The Shukaku Sealed',
         'The Shukaku is sealed within one ally permanently. Shukaku dies and cannot be revived by other characters. The ally is granted 80 points of destructible defense and 1 extra random chakra every turn, and 5 destructible defense every turn for the rest of the game.',
         0, 'the-shukaku-sealed.jpg', 'Chakra, Instant.', 'random'),
-      skill('The Shukaku Unleashed',
-        'Shukaku joins the battlefield himself and swaps his skills to his alternates. From then on, stun effects on Shukaku last 1 less turn and he gains 5 points of destructible defense every time he uses a new skill.',
-        0, 'the-shukaku-unleashed.jpg', 'Chakra, Instant.', 'random'),
       // His alternates, The Shukaku Unleashed (after he uses The Shukaku Unleashed).
       skill('Sand Buckshot',
         'Deals 15 piercing damage to one enemy and 5 piercing damage to the others. Delays the target\'s new harmful skills by 1 turn.',

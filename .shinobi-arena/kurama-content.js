@@ -26,7 +26,7 @@
       // Kurama's own two skills (the only boxes he has in battle until he uses one of them).
       skill(null, 'The Fox Unleashed',
         'Kurama joins the battlefield himself and swaps his skills to The Kyuubi Unleashed alternates. From then on, stun effects on Kurama last 1 less turn and he has 15% unpierceable damage reduction.',
-        0, 'the-fox-unleashed', 'Chakra, Instant.', 'random'),
+        0, 'the-fox-unleashed', 'Chakra, Instant.'),
       skill(null, 'The Fox Sealed',
         'The Kyuubi is sealed within one ally permanently. Kurama dies and cannot be revived by other characters. The ally is granted 60 points of destructible defense and 1 extra random chakra every turn, and their skill slots 3 and 4 swap to Three-Tailed Kyuubi and Kurama Chakra Mode Level I.',
         0, 'the-fox-sealed', 'Chakra, Instant.', 'random'),
