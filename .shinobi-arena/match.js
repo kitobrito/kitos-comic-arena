@@ -973,20 +973,34 @@
     return card;
   }
 
+  // Two clicks or taps on the same fighter's queue box close together count as a double click. Counted here
+  // rather than left to the browser's dblclick, which phones do not send reliably and which can miss when the
+  // board redraws between the two clicks.
+  let lastQueueBoxClick = null;
+  function queueBoxTappedTwice(unit, event) {
+    const now = performance.now();
+    const twice = event.detail >= 2 || (lastQueueBoxClick?.slot === unit.slot && now - lastQueueBoxClick.at < 450);
+    lastQueueBoxClick = twice ? null : { slot: unit.slot, at: now };
+    return twice;
+  }
+
   function skillScroll(unit) {
     const holder = element('div', '', 'skillholder');
     const scroll = element('div', '', 'skillscrollingame');
     const queuedMove = queued.find(move => move.slot === unit.slot);
-    const queueBox = button('', () => {
+    const queueBox = button('', event => {
+      // A double click or double tap on the box takes back the skill in it: the queued one, or the one
+      // still being aimed.
+      if (queueBoxTappedTwice(unit, event)) {
+        if (pending?.unit === unit) cancelTargeting();
+        else unqueue(unit.slot);
+        return;
+      }
       const move = queued.find(entry => entry.slot === unit.slot);
       if (move) inspect(unit, move.skill);
     }, 'skillqueue');
     queueBox.title = queuedMove ? 'Double-click to remove this skill from your turn.' : 'No skill queued';
     queueBox.setAttribute('aria-label', queuedMove ? `Queued: ${engine.skillName(unit, queuedMove.skill, game)}. Double-click to remove.` : `${unit.fighter.name} has no queued skill`);
-    queueBox.addEventListener('dblclick', event => {
-      event.stopPropagation();
-      unqueue(unit.slot);
-    });
     const previewSkill = pending?.unit === unit ? pending.skill : queuedMove && engine.skillFor(game, unit, queuedMove.skill);
     if (previewSkill) {
       const preview = image(skillArt(previewSkill), 'portrait');
