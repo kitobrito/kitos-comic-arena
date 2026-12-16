@@ -5791,6 +5791,15 @@ globalThis.shinobiEffectTips = {
   }
  },
   "/chars/matatabi": {
+  "The Matatabi Unleashed": {
+  "self": [
+  "Stun effects on Matatabi last 1 less turn. 15 points of unpierceable damage reduction.",
+  "Skills are swapped to her alternates." ]
+  },
+  "The Matatabi Sealed": {
+  "ally": [
+  "Matatabi is sealed inside this character. Gains 1 extra random chakra every turn and 15 points of unpierceable damage reduction." ]
+  },
   "Matatabi Fire": {
   "enemy": [
   "Deals 10 less damage." ]
@@ -5798,10 +5807,6 @@ globalThis.shinobiEffectTips = {
   "Matatabi Tailed Beast Bomb": {
   "enemy": [
   "Matatabi Fire and Matatabi Claw grow by 15 damage instead of 5 when used on this character." ]
-  },
-  "Matatabi Two Tails": {
-  "self": [
-  "15 points of unpierceable damage reduction. Matatabi can use her other skills." ]
   }
  },
   "/chars/isobu": {

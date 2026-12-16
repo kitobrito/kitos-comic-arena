@@ -7233,58 +7233,98 @@ globalThis.buildShinobiKits = ({
         },
       });
     })(),
-    // Matatabi: Matatabi Two Tails (permanent 15 unpierceable damage reduction) unlocks her other three skills; used
-    // again it gives 1 ninjutsu or bloodline chakra. Matatabi Fire and Matatabi Claw each grow by 5 damage per use
-    // (Claw at most once per turn), or by 15 when used on an enemy marked by Matatabi Tailed Beast Bomb (4 turns).
+    // Matatabi starts with only The Matatabi Sealed and The Matatabi Unleashed (like Kurama and Shukaku). The Matatabi
+    // Unleashed gives her permanent 15 unpierceable damage reduction and swaps in Matatabi Fire, Matatabi Claw and
+    // Matatabi Tailed Beast Bomb, and itself moves to her 4th box: used again, it gives 1 ninjutsu or bloodline chakra
+    // (no chakra cost, cooldown 4, as Matatabi Two Tails did before it was removed).
+    // Fire and Claw each grow by 5 damage per use (Claw at most once per turn), or by 15 when used on
+    // an enemy marked by Matatabi Tailed Beast Bomb (4 turns).
     'matatabi': (() => {
+      const silenced = g => Boolean(g.context?.noEffects);
       const freed = (_g, u) => Boolean(u.matatabiTails);
       const growth = (g, u, t) => marked(g, t, u, 'matatabiBomb') ? 15 : 5;
+      // Her tails are free: 15 unpierceable damage reduction (damageReduction below) and her other skills.
+      const freeTails = (u, index, name) => {
+        u.matatabiTails = true;
+        const entry = { until: Infinity, value: true, origin: { side: u.side, slot: u.slot, index, name, harmful: false } };
+        Object.defineProperty(entry, 'lines', { enumerable: true, configurable: true, get: () => [
+          '15 points of unpierceable damage reduction.',
+          ...(u.matatabiFire ? [`Matatabi Fire deals ${u.matatabiFire} more damage.`] : []),
+          ...(u.matatabiClaw ? [`Matatabi Claw deals ${u.matatabiClaw} more damage.`] : []),
+        ] });
+        u.effects.matatabiTails = entry;
+      };
+      const swap = (base, alternate) => ({ ...base, replace: (_g, u) => u.matatabiUnleashed ? alternate : null });
+      const locked = self(() => {}, { allow: () => false });
+      // The Matatabi Sealed
+      const sealed = move('ally', (g, u, t) => {
+        if (silenced(g)) return;
+        // Invisible and unremovable: it is a note on the host, not a status.
+        t.matatabiHost = true;
+        t.shields += 50;
+        apply(g, t, 'matatabiSealed', Infinity);
+        u.noRevive = true;
+        g.log.push(`${u.fighter.name} was sealed inside ${t.fighter.name}.`);
+        defeat(g, u);
+      }, { validTarget: (_g, u, t) => t !== u && t.hp > 0 && !t.matatabiHost });
+      // The Matatabi Unleashed: the first use unleashes her; after that it gives 1 ninjutsu or bloodline chakra.
+      const unleash = self((g, u) => {
+        if (u.matatabiUnleashed) {
+          const type = g.random() < .5 ? 'ninjutsu' : 'bloodline';
+          g.chakra[u.side][type]++;
+          g.log.push(`${u.fighter.name} gained 1 ${type} chakra.`);
+          return;
+        }
+        if (silenced(g)) return;
+        u.matatabiUnleashed = true;
+        u.beastUnleashed = true;
+        freeTails(u, 1, 'The Matatabi Unleashed');
+        g.log.push(`${u.fighter.name} joined the battlefield.`);
+      }, {
+        catalogIndex: 1,
+        cost: (_g, u, costs) => u.matatabiUnleashed ? [] : costs,
+        cooldownTax: (_g, u) => u.matatabiUnleashed ? 4 : 0,
+      });
+      const fire = enemy((g, u, t) => {
+        const canApply = available(g, u, t);
+        const grow = growth(g, u, t);
+        hit(g, u, t, 25 + (u.matatabiFire ?? 0), 'affliction');
+        if (canApply) apply(g, t, 'weakness', 1, (effect(g, t, 'weakness') || 0) + 10, true);
+        u.matatabiFire = (u.matatabiFire ?? 0) + grow;
+      }, { allow: freed, catalogIndex: 2 });
+      const claw = enemy((g, u, t) => {
+        const grow = growth(g, u, t);
+        const bonus = u.matatabiClaw ?? 0;
+        hit(g, u, t, 15 + bonus, 'piercing');
+        for (const other of allEnemies(g, u).filter(enemy => enemy !== t)) hit(g, u, other, 5 + bonus, 'piercing');
+        if (u.matatabiClawTurn !== g.turn) {
+          u.matatabiClaw = bonus + grow;
+          u.matatabiClawTurn = g.turn;
+        }
+      }, { allow: freed, catalogIndex: 3 });
+      // Matatabi Tailed Beast Bomb: the mark doesn't stack; using it again restarts the 4 turns.
+      const bomb = enemy((g, u, t) => {
+        const canApply = available(g, u, t);
+        hit(g, u, t, 40);
+        if (canApply) mark(g, t, u, 'matatabiBomb', 4);
+      }, { allow: freed, catalogIndex: 4 });
       return Object.assign([
-        // Matatabi Fire
-        enemy((g, u, t) => {
-          const canApply = available(g, u, t);
-          const grow = growth(g, u, t);
-          hit(g, u, t, 25 + (u.matatabiFire ?? 0), 'affliction');
-          if (canApply) apply(g, t, 'weakness', 1, (effect(g, t, 'weakness') || 0) + 10, true);
-          u.matatabiFire = (u.matatabiFire ?? 0) + grow;
-        }, { allow: freed }),
-        // Matatabi Claw
-        enemy((g, u, t) => {
-          const grow = growth(g, u, t);
-          const bonus = u.matatabiClaw ?? 0;
-          hit(g, u, t, 15 + bonus, 'piercing');
-          for (const other of allEnemies(g, u).filter(enemy => enemy !== t)) hit(g, u, other, 5 + bonus, 'piercing');
-          if (u.matatabiClawTurn !== g.turn) {
-            u.matatabiClaw = bonus + grow;
-            u.matatabiClawTurn = g.turn;
-          }
-        }, { allow: freed }),
-        // Matatabi Tailed Beast Bomb: the mark doesn't stack; using it again restarts the 4 turns.
-        enemy((g, u, t) => {
-          const canApply = available(g, u, t);
-          hit(g, u, t, 40);
-          if (canApply) mark(g, t, u, 'matatabiBomb', 4);
-        }, { allow: freed }),
-        // Matatabi Two Tails
-        self((g, u) => {
-          if (u.matatabiTails) {
-            const type = g.random() < .5 ? 'ninjutsu' : 'bloodline';
-            g.chakra[u.side][type]++;
-            g.log.push(`${u.fighter.name} gained 1 ${type} chakra.`);
-            return;
-          }
-          u.matatabiTails = true;
-          const entry = { until: Infinity, value: true,
-            origin: { side: u.side, slot: u.slot, index: 3, name: 'Matatabi Two Tails', harmful: false } };
-          Object.defineProperty(entry, 'lines', { enumerable: true, configurable: true, get: () => [
-            '15 points of unpierceable damage reduction.',
-            ...(u.matatabiFire ? [`Matatabi Fire deals ${u.matatabiFire} more damage.`] : []),
-            ...(u.matatabiClaw ? [`Matatabi Claw deals ${u.matatabiClaw} more damage.`] : []),
-          ] });
-          u.effects.matatabiTails = entry;
-        }),
+        // The Matatabi Sealed, then Matatabi Fire
+        swap(sealed, fire),
+        // The Matatabi Unleashed, then Matatabi Claw
+        swap(unleash, claw),
+        swap(locked, bomb),
+        // Hidden, then The Matatabi Unleashed's second use
+        swap(locked, unleash),
       ], {
+        // How many skill boxes Matatabi has in battle: her own two, or Fire, Claw, the bomb and The Matatabi Unleashed.
+        slots: (_g, u) => u.matatabiUnleashed ? 4 : 2,
         damageReduction: (_g, u) => u.matatabiTails ? 15 : 0,
+        // The Matatabi Sealed: the host gets 1 extra random chakra every turn (its 15 unpierceable damage reduction is
+        // in harm in combat.js).
+        hostBeforeTurn(g, host) {
+          gainChakra(g, host.side);
+        },
       });
     })(),
     'isobu': Object.assign([
