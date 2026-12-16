@@ -333,6 +333,9 @@ globalThis.ShinobiCombat = (() => {
     if (!unignorable && !type.startsWith('irreducible') && source.side !== target.side &&
         effect(game, source, 'spaceTimeDefense') && game.context?.source === source && game.context.harmful !== false) return 0;
     value = edited(game, source, 'damage', value);
+    // A skill used without the charge-up it counts on (a copied or mirrored skill) can hand over no number at all:
+    // that deals no damage instead of breaking the target's health or defenses.
+    if (!Number.isFinite(value)) value = 0;
     const irreducible = type.startsWith('irreducible');
     // 'fixed' damage is normal damage that nothing can increase (reductions still apply).
     const fixed = type === 'fixed';
@@ -506,6 +509,9 @@ globalThis.ShinobiCombat = (() => {
         }
       }
       if (!fixed && classes.includes('melee') && effect(game, source, 'samuraiMelee')) value += 5;
+      // Damage is whole points before defenses soak it up, so a cut like 25% never leaves half a point of
+      // destructible defense or barrier behind (it was already rounded when it reached health).
+      value = Math.round(value);
       const jacket = !toxic(game) && !ethereal && effect(game, target, 'jacket');
       if (jacket?.points) {
         const impact = resolution.absorbDamage(value, jacket.points);
@@ -1162,7 +1168,14 @@ globalThis.ShinobiCombat = (() => {
           effects: [move],
           schedule: delay ? run => {
             delete unit.effects.delayCast;
-            later(game, unit, typeof delay === 'number' ? delay : 2, run).delayedCast = true;
+            // A delayed skill lands as it was used: Fuu (Reanimated)'s recast still repeats the skill used before it,
+            // not itself (which looped forever).
+            const castBefore = unit.lastCast;
+            later(game, unit, typeof delay === 'number' ? delay : 2, () => {
+              const castNow = unit.lastCast;
+              unit.lastCast = castBefore;
+              try { run(); } finally { unit.lastCast = castNow; }
+            }).delayedCast = true;
           } : undefined,
           beforeEffects() {
             if (game.context.tauntTargets) {
