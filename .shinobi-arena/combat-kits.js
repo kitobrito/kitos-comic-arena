@@ -127,7 +127,7 @@ globalThis.buildShinobiStarterKits = ({
 
 globalThis.buildShinobiKits = ({
   transform, apply, bodyMoves, chakraTypes, chakraIcons, copyMoves, damageFlags, defeat, disrupt, effect, effectAction, gainChakra, guard, harm,
-  heal, later, living, mark, marked, rift, accelerateRift, stun, tick,
+  delayedDamage, heal, later, living, mark, marked, rift, accelerateRift, stun, tick,
 }) => {
   const move = (target, action, rules = {}) => ({ target, action, ...rules });
   const enemy = (action, rules) => move('enemy', action, rules);
@@ -7777,6 +7777,115 @@ globalThis.buildShinobiKits = ({
         hostAfterCast(g, host) {
           const { tails, tailsTurn } = host.kyuubi;
           if (tails && host.hp && tailsTurn !== g.turn) hit(g, host, host, 5 * tails, 'affliction');
+        },
+      });
+    })(),
+    // Naruto Uzumaki (Kurama Chakra Mode II). Tailed Beast Avatar Protection swaps to Kurama Tailed Beast Bomb until
+    // the Bomb is used, and while the Avatar is out his portrait shows it (portraitKind, read by match.js).
+    'kurama-chakra-mode-ii-naruto': (() => {
+      const silenced = g => Boolean(g.context?.noEffects);
+      // Kurama Chakra Share on one ally (never Naruto himself): 30% unpierceable damage reduction (harm in combat.js)
+      // and 15 healing every turn, permanently. The first new harmful enemy skill used on them ends it once that
+      // skill has resolved, and gives their team 1 random chakra.
+      const share = (g, u, t) => {
+        apply(g, t, 'kcm2Share', Infinity);
+        heal(g, t, 15);
+        g.recurring.push({ source: t, active: () => Boolean(effect(g, t, 'kcm2Share')), run: () => heal(g, t, 15) });
+        trap(g, t, t, Infinity, (game, source) => {
+          if (!effect(game, t, 'kcm2Share') || source.side === t.side) return false;
+          const ending = () => {
+            if (!effect(game, t, 'kcm2Share')) return;
+            delete t.effects.kcm2Share;
+            if (t.hp) gainChakra(game, t.side);
+            game.log.push(`${t.fighter.name}'s Kurama Chakra Share ended.`);
+          };
+          if (game.context) (game.context.afterAction ??= []).push(ending);
+          else ending();
+        });
+      };
+      const shareable = (g, u, t) => t !== u && t.hp > 0 && !effect(g, t, 'kcm2Share');
+      const bomb = enemy((g, u, t) => {
+        const pool = g.chakra[u.side];
+        const consumed = Object.values(pool).reduce((sum, count) => sum + count, 0);
+        for (const type of Object.keys(pool)) pool[type] = 0;
+        delete u.kcm2Avatar;
+        delete u.portraitKind;
+        delete u.effects.kcm2Avatar;
+        g.log.push(`${u.fighter.name} consumed ${consumed} chakra.`);
+        hit(g, u, t, 10 * consumed, 'affliction');
+        living(g, t.side).filter(other => other !== t).forEach(other => hit(g, u, other, 5 * consumed, 'affliction'));
+      }, { catalogIndex: 4, cooldownSlot: 24 });
+      // Kurama Chakra Mode: damage dealt to Naruto lands in thirds over 3 turns (spreadDamage below). These are the
+      // two thirds still on their way, with the enemy skill each came from.
+      const pending = u => u.kcm2Pending ??= [];
+      return Object.assign([
+        // Kurama Chakra Share
+        move('ally', (g, u, t) => {
+          if (silenced(g)) return;
+          share(g, u, t);
+        }, { validTarget: shareable }),
+        // Repeated Rasenshuriken: 15 piercing damage, and the enemy deals 30% less damage for 2 turns (stacks, up to
+        // 100%). It is an Action skill, so the weakening ends if Naruto dies.
+        enemy((g, u, t) => {
+          hit(g, u, t, 15, 'piercing');
+          if (silenced(g) || !t.hp) return;
+          t.kcm2Cuts = [...(t.kcm2Cuts ?? []).filter(cut => cut.until >= g.turn), { until: g.turn + 3, amount: .3, owner: u }];
+          apply(g, t, 'kcm2Rasenshuriken', 2, true, true);
+        }),
+        // Tailed Beast Avatar Protection (swaps to Kurama Tailed Beast Bomb until the Bomb is used)
+        {
+          ...self((g, u) => {
+            if (silenced(g)) return;
+            living(g, u.side).filter(ally => shareable(g, u, ally)).forEach(ally => share(g, u, ally));
+            living(g, u.side).forEach(ally => guard(g, ally));
+            u.kcm2Avatar = true;
+            u.portraitKind = 'kurama-avatar';
+            apply(g, u, 'kcm2Avatar', Infinity);
+          }),
+          replace: (_g, u) => u.kcm2Avatar ? bomb : null,
+        },
+        // Kurama Chakra Mode
+        self((g, u) => {
+          if (silenced(g)) return;
+          if (!u.kcm2Mode) {
+            u.kcm2Mode = true;
+            apply(g, u, 'kcm2Mode', Infinity);
+            return;
+          }
+          // Used again: the split damage still on its way and the enemies' damage-over-time on Naruto are removed.
+          const removed = new Set();
+          const cleared = new Set(pending(u).map(entry => {
+            removed.add(entry.from);
+            return entry.tick;
+          }));
+          u.kcm2Pending = [];
+          g.ticks = g.ticks.filter(entry => {
+            if (cleared.has(entry)) return false;
+            if (entry.removable?.target !== u || entry.source.side === u.side) return true;
+            removed.add(`${entry.source.side}:${entry.source.slot}:${entry.context?.name ?? ''}`);
+            entry.removable.onRemove?.();
+            return false;
+          });
+          heal(g, u, 20);
+          if (removed.size) apply(g, u, 'kcm2Power', 2, 5 * removed.size);
+          g.log.push(`${u.fighter.name} removed ${removed.size} enemy skill${removed.size === 1 ? '' : 's'}.`);
+        }),
+      ], {
+        damageBonus: (g, u, t) => u !== t && g.context?.source === u ? effect(g, u, 'kcm2Power') || 0 : 0,
+        // Kurama Chakra Mode: a third of the damage now, a third next turn and a third the turn after.
+        spreadDamage(g, u, source, total) {
+          if (!u.kcm2Mode || total < 3) return total;
+          const third = Math.floor(total / 3);
+          const from = `${source.side}:${source.slot}:${g.context?.source === source ? g.context.name ?? '' : ''}`;
+          for (const rounds of [1, 2]) {
+            const tick = later(g, u, rounds, () => {
+              u.kcm2Pending = pending(u).filter(entry => entry.tick !== tick);
+              delayedDamage(g, u, third);
+            });
+            tick.ignoresStun = true;
+            pending(u).push({ tick, from });
+          }
+          return total - 2 * third;
         },
       });
     })(),
