@@ -144,6 +144,19 @@ test('the battle fixes are announced on the Shinobi news page', async () => {
   const saved = [];
   await require('../shinobi-battle-audit-news.cjs')({ updateOne: async (_query, update) => saved.push(update.$set) },
     { findOne: async () => null, updateOne: async () => {} }, function ObjectId(value) { this.id = value; });
-  assert.deepEqual(saved[0].blocks.find(block => block.type === 'character'),
+  const { blocks } = saved[0];
+  assert.deepEqual(blocks.find(block => block.type === 'character' && block.id === '/chars/drunken-lee'),
     { type: 'character', id: '/chars/drunken-lee', skills: ['Drunken Fist'] });
+  // Every section starts with a divider and a short title, which the news page shows as a heading.
+  const titles = blocks.filter((block, index) => index && blocks[index - 1].type === 'divider').map(block => block.text);
+  assert.deepEqual(titles, ['Matches end on time', 'No more frozen matches', 'Fuu (Reanimated)',
+    'Health and maximum health', 'Skill text', 'Keeping it fixed']);
+  assert.ok(titles.every(text => text.length <= 40));
+  // Characters named in the post use their current names and existing skills.
+  const roster = globalThis.shinobiRoster.roster;
+  for (const block of blocks.filter(entry => entry.type === 'character')) {
+    const fighter = roster.find(entry => entry.id === block.id);
+    assert.ok(fighter, block.id);
+    for (const name of block.skills ?? []) assert.ok(fighter.skills.some(skill => skill.name === name), name);
+  }
 });
