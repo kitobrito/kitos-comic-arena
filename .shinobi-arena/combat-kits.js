@@ -660,7 +660,8 @@ globalThis.buildShinobiKits = ({
         if (g.turn === appliedTurn) return;
         hit(g, owner, target, nanoDamage[stack.tier], 'affliction');
         if (--stack.remaining === 0) {
-          target.nanoInfections.set(owner, infections(target, owner).filter(entry => entry !== stack));
+          // A cleanse can remove the whole infection record before the last tick.
+          (target.nanoInfections ??= new Map()).set(owner, infections(target, owner).filter(entry => entry !== stack));
           upgradeNanoTier(g, owner, target, stack.tier + 1);
         }
       },
@@ -843,7 +844,7 @@ globalThis.buildShinobiKits = ({
     hit(g, u, t, damage + (hasMark ? 10 : 0), 'piercing');
     if (!canApply) return;
     if (hasMark) {
-      delete t.marks.get(u).lightningShadowClone;
+      if (t.marks.get(u)) delete t.marks.get(u).lightningShadowClone;
       stun(g, t, 'all', 1);
     } else if (!effect(g, t, 'stunImmune') && !effect(g, t, 'chirikuRage') && !effect(g, t, 'guySeventhGate')) {
       apply(g, t, stunKey, 1, true, true);
@@ -1639,7 +1640,8 @@ globalThis.buildShinobiKits = ({
   const hiddenIzanagi = self((g, u) => {
     u.hiddenIzanagiUsed = true;
     const health = u.tobiStoredHealth;
-    later(g, u, 2, () => { u.hp = health; }).resolveWhileDefeated = true;
+    // A pending revive keeps Tobi's team in the match even if everyone is down meanwhile.
+    Object.assign(later(g, u, 2, () => { u.hp = health; }), { resolveWhileDefeated: true, keepsTeamAlive: true });
   }, { catalogIndex: 4, overrideCooldown: true, allow: (_g, u) => !u.hiddenIzanagiUsed });
   const detonatePaper = enemies((g, u, targets) => {
     targets.filter(t => marked(g, t, u, 'paperOcean')).forEach(t => {
@@ -1763,6 +1765,7 @@ globalThis.buildShinobiKits = ({
     }
   };
   const markBomb = (t, u, amount) => setCount(t, u, 'katsu', count(t, u, 'katsu') + amount);
+  // Copied by someone else (Kakashi) these have no Sharingan record of their own: start one.
   const izanami = enemy((g, u, t) => {
     (u.sharinganUsed ??= new Set()).add(6);
     trap(g, u, t, Infinity, (game, _source, target, _classes, { skill }) => {
@@ -2722,6 +2725,7 @@ globalThis.buildShinobiKits = ({
           hit(g, u, enemy, 10);
           if (!enemy.hp) continue;
           const record = enemy.marks.get(u);
+          if (!record) continue;
           record.spaceTime += 2;
           enemy.effects.exposed = { value: true, until: record.spaceTime };
         }
@@ -6687,14 +6691,20 @@ globalThis.buildShinobiKits = ({
       }),
       enemy((g, u, t) => {
         const { index, move } = u.lastCast;
+        if (!move?.action || move.fuuRecast) return;
         g.context.bonusDamage = 5;
         // Effects of the recast skill show under that skill's icon (status icons only).
         const before = g.statusContext;
         g.statusContext = { source: u, index, name: u.lastCast.skill?.name };
         try { move.action(g, u, t); } finally { if (before) g.statusContext = before; else delete g.statusContext; }
         u.fuuLocked = { index, until: g.turn + 2 };
-      }, { allow: (_g, u) => Boolean(u.lastCast && u.lastCast.index !== 3),
-        cost: (_g, u) => u.lastCast.skill.images.filter(ref => ref.kind === 'page-energy').map(() => 'random') }),
+      }, {
+        // Never itself (a copied Awareness recasting a copied Awareness looped forever).
+        fuuRecast: true,
+        allow: (_g, u) => Boolean(u.lastCast && u.lastCast.index !== 3 && u.lastCast.move?.action && !u.lastCast.move.fuuRecast),
+        // Before Fuu has used a skill there is nothing to recast (and no cost to show).
+        cost: (_g, u) => (u.lastCast?.skill?.images ?? []).filter(ref => ref.kind === 'page-energy').map(() => 'random'),
+      }),
     ],
     'sennin-kabuto-(s)': Object.assign([
       self((_g, u) => { u.assimilation = true; }, { replace: (_g, u) => u.assimilatedMove ?? null }),

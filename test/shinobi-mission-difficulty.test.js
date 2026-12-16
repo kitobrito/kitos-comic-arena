@@ -102,16 +102,21 @@ test('characters cost 100 points plus 25 for every rank above Genin, and earlier
         Sannin: 225, Jinchuuriki: 250, Akatsuki: 275, Kage: 300 };
     // Paired fighters (Fukasaku (S) and Shima (S)) are sold together for twice the price.
     for (const [id, offer] of Object.entries(account.offers)) assert.equal(offer.price, prices[offer.rank] * (offer.pair ? 2 : 1), id);
-    assert.equal(account.offers['/chars/twin-dragons-might-guy'].price, 225);
-    assert.equal(account.offers['/chars/shinobi-war-might-guy-(s)'].price, 225);
+    // Mission-only characters (both Might Guys among them) are not for sale.
+    assert.equal(account.offers['/chars/twin-dragons-might-guy'], undefined);
+    assert.equal(account.offers['/chars/shinobi-war-might-guy-(s)'], undefined);
+    const [sannin] = Object.entries(account.offers).find(([, offer]) => offer.rank === 'Sannin' && !offer.pair) ?? [];
+    assert.ok(sannin, 'a Sannin character is for sale');
+    assert.equal(account.offers[sannin].price, 225);
 
     const store = await request('api/store');
-    assert.equal(store.characters['/chars/twin-dragons-might-guy'].price, 225);
-    const after = await request('api/characters/purchase', { method: 'POST', body: { characterId: '/chars/twin-dragons-might-guy' } });
+    assert.equal(store.characters[sannin].price, 225);
+    const after = await request('api/characters/purchase', { method: 'POST', body: { characterId: sannin } });
     assert.equal(after.points, 900 - 225);
-    assert.deepEqual(profiles.Kito.shinobiArena.purchaseLog, [{ id: '/chars/twin-dragons-might-guy', price: 225 }]);
+    assert.deepEqual(profiles.Kito.shinobiArena.purchaseLog, [{ id: sannin, price: 225 }]);
     assert.equal((await request('account.js')).points, 675);
 
     const roster = await request('catalog/roster.json');
-    assert.equal(roster.characters.find(fighter => fighter.id === '/chars/twin-dragons-might-guy').price, 225);
+    assert.equal(roster.characters.find(fighter => fighter.id === sannin).price, 225);
+    assert.equal(roster.characters.find(fighter => fighter.id === '/chars/twin-dragons-might-guy').price, null, 'mission only');
 });

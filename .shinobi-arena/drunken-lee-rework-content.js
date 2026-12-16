@@ -19,7 +19,7 @@
       'Deals 15 damage to one random enemy and cannot be countered. Lee gains 25% evasion for 1 turn and permanently deals 5 more damage (this stacks).',
       'None', 'Physical, Instant, Melee.', 'taijutsu'),
     skill('drunken-fist-2.jpg', 'Drunken Fist',
-      'Deals 25 damage to one enemy, and their skills deal 100% less damage for 1 turn. If Sippin’ on Gin and Juice was used last turn, this also casts Lee’n Back on Lee.',
+      'Deals 30 damage to one enemy, and their skills deal 100% less damage for 1 turn. If Sippin’ on Gin and Juice was used last turn, this also casts Lee’n Back on Lee.',
       '1', 'Physical, Instant, Melee.', 'genjutsu', 'random'),
     skill('leen-back-2.jpg', 'Lee’n Back',
       'For 1 turn, Lee or one ally nullifies the next harmful enemy skill used on them. When they do, Lee casts Unpredictable Assault on that enemy. Invisible.',
