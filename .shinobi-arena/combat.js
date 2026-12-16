@@ -409,6 +409,12 @@ globalThis.ShinobiCombat = (() => {
     }
     // Saiken's Slug Goo: physical and affliction skills of a fighter in it deal half damage.
     if (source.side !== target.side && effect(game, source, 'saikenGoo') && /\b(physical|affliction)\b/.test(classes)) value *= .5;
+    // Repeated Rasenshuriken: each stack lowers all of this fighter's damage by 30% for 2 turns (up to 100%). It is an
+    // Action skill, so the stacks end if Naruto dies.
+    if (source.kcm2Cuts?.length) {
+      const cut = source.kcm2Cuts.filter(entry => entry.until >= game.turn && entry.owner.hp).reduce((sum, entry) => sum + entry.amount, 0);
+      value *= 1 - Math.min(1, cut);
+    }
     if (fixed) value = Math.min(value, baseValue);
     if (value > 0 && !ethereal && effect(game, target, 'goofyWackExposure')) value += 5;
     if (type !== 'affliction' && !irreducible) {
@@ -476,6 +482,8 @@ globalThis.ShinobiCombat = (() => {
         if (effect(game, target, 'kokuoSteam')) value *= .8;
         // Kurama after The Fox Unleashed: 15% unpierceable damage reduction.
         if (target.kyuubiUnleashed) value *= .85;
+        // Kurama Chakra Mode II Naruto's Kurama Chakra Share: 30% unpierceable damage reduction.
+        if (effect(game, target, 'kcm2Share')) value *= .7;
         if (effect(game, target, 'killerImpulse')) value *= .25;
         if ((target.susanoo?.points && target.susanooMangekyo) || target.katsuyuHealth > 0) value *= .75;
         if (target.hachibi === 1) value -= 5;
@@ -542,6 +550,9 @@ globalThis.ShinobiCombat = (() => {
       if (!target.ibuse.health) target.ibuse.explode();
     }
     const minimum = effect(game, target, 'survival') ? 1 : 0;
+    // Kurama Chakra Mode II Naruto's Kurama Chakra Mode: damage dealt to him lands in thirds over 3 turns.
+    const spread = extra[target.fighter.id]?.spreadDamage;
+    if (spread && Math.round(value) > 0) value = spread(game, target, source, Math.round(value));
     // Drunken Lee's Drunken Frenzy: damage dealt to him lands over 2 turns (half now, the rest a turn later).
     if (effect(game, target, 'drunkenFrenzy') && Math.round(value) > 1) {
       const total = Math.round(value);
@@ -690,6 +701,14 @@ globalThis.ShinobiCombat = (() => {
     }
   }
 
+  // Damage that was held back and lands now (Kurama Chakra Mode II Naruto's split damage): straight to health.
+  function delayedDamage(game, unit, amount) {
+    if (!unit.hp || amount <= 0) return;
+    const { hpLost } = resolution.applyResolvedDamage(unit, amount, effect(game, unit, 'survival') ? 1 : 0);
+    game.log.push(`${nameOf(unit)} took ${hpLost} delayed damage.`);
+    if (!unit.hp) defeat(game, unit);
+  }
+
   function later(game, source, rounds, action) {
     const entry = { turn: game.turn + rounds * 2, source, action, shouldContinue: () => true, context: game.context };
     game.ticks.push(entry);
@@ -718,7 +737,7 @@ globalThis.ShinobiCombat = (() => {
   const extra = globalThis.buildShinobiKits({
     transform,
     apply, chakraTypes, chakraIcons, damageFlags, defeat, disrupt, effect, effectAction, gainChakra, guard, harm,
-    heal, later, living, mark, marked, rift, accelerateRift, stun, tick,
+    delayedDamage, heal, later, living, mark, marked, rift, accelerateRift, stun, tick,
     copyMoves: (g, u) => u.fighter.skills.slice(0, slotCount(g, u)).flatMap((_skill, index) => {
       const move = moveFor(g, u, index);
       return move?.target === 'enemy' && !move.allow ? [{ ...move, copiedSkill: skillFor(g, u, index) }] : [];

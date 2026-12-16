@@ -726,6 +726,8 @@
     return [...active, ...extras.map(skill => ({ skill, title: skill.name }))];
   }
 
+  const kyuubiUnleashedHat = 'art/rank-hats/kyuubi-unleashed.png';
+
   function portraitKindFor(unit) {
     if (unit.portraitKind) return unit.portraitKind;
     return engine.effect(game, unit, 'guySeventhGate') ? 'seventh-gate'
@@ -952,7 +954,9 @@
     // The rank hat frames each face, as the comic and Pokémon frames do.
     const hat = element('img', '', 'rank-hat');
     hat.alt = '';
-    hat.src = rankHats.get(playerRank(unit.side)) ?? rankHats.get(defaultRank);
+    // Kurama's hat becomes the Nine-Tailed Fox once he has used The Fox Unleashed.
+    hat.src = unit.kyuubiUnleashed ? kyuubiUnleashedHat : rankHats.get(playerRank(unit.side)) ?? rankHats.get(defaultRank);
+    if (unit.kyuubiUnleashed) hat.classList.add('kyuubi-unleashed-hat');
     const health = BattleBoard.createHealthBar(`${unit.fighter.name} health`, unit);
     const { hp, hpCap, displayMaxHp } = BattleBoard.healthMetrics(unit);
     health.append(element('span', BattleBoard.formatHealth(hp, hpCap, displayMaxHp), 'health-text'));
