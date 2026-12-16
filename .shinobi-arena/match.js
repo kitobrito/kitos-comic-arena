@@ -727,6 +727,13 @@
   }
 
   const kyuubiUnleashedHat = 'art/rank-hats/kyuubi-unleashed.png';
+  // A host of The Fox Sealed wears the form they picked from Kurama's sealed skills: Three-, Four- and Six-Tailed
+  // Kyuubi, or Kurama Chakra Mode Level I, Level II and Kurama Tailed Beast Mode.
+  const kyuubiSealedHats = {
+    tails: { 1: 'art/rank-hats/kyuubi-three-tails-v2.png', 2: 'art/rank-hats/kyuubi-four-tails.png', 3: 'art/rank-hats/kyuubi-six-tails.png' },
+    mode: { 1: 'art/rank-hats/kurama-chakra-mode.png', 2: 'art/rank-hats/kurama-chakra-mode-2.png', 3: 'art/rank-hats/kurama-tailed-beast-mode.png' },
+  };
+  const kyuubiSealedHat = unit => kyuubiSealedHats.tails[unit.kyuubi?.tails] ?? kyuubiSealedHats.mode[unit.kyuubi?.mode];
 
   function portraitKindFor(unit) {
     if (unit.portraitKind) return unit.portraitKind;
@@ -955,8 +962,10 @@
     const hat = element('img', '', 'rank-hat');
     hat.alt = '';
     // Kurama's hat becomes the Nine-Tailed Fox once he has used The Fox Unleashed.
-    hat.src = unit.kyuubiUnleashed ? kyuubiUnleashedHat : rankHats.get(playerRank(unit.side)) ?? rankHats.get(defaultRank);
+    hat.src = unit.kyuubiUnleashed ? kyuubiUnleashedHat
+      : kyuubiSealedHat(unit) ?? rankHats.get(playerRank(unit.side)) ?? rankHats.get(defaultRank);
     if (unit.kyuubiUnleashed) hat.classList.add('kyuubi-unleashed-hat');
+    else if (kyuubiSealedHat(unit)) hat.classList.add('kyuubi-sealed-hat');
     const health = BattleBoard.createHealthBar(`${unit.fighter.name} health`, unit);
     const { hp, hpCap, displayMaxHp } = BattleBoard.healthMetrics(unit);
     health.append(element('span', BattleBoard.formatHealth(hp, hpCap, displayMaxHp), 'health-text'));

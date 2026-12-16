@@ -1,15 +1,16 @@
 'use strict';
 
-const title = 'Battle fixes: matches end on time, and rare skill combinations no longer freeze a match';
+const title = 'More battle fixes: matches end on time, and one broken skill can no longer freeze a match';
 const key = 'shinobi-battle-audit-news-v1';
-const id = '6a211c11000000000000006e';
+const id = '6a211c110000000000000070';
 const paragraphs = [
-    'We played tens of thousands of test battles with every character and fixed the problems they turned up.',
-    'A match now ends as soon as a whole team is down. Before, it could keep going for several turns when the last character fell to a start-of-turn effect (Chomei\'s strikes, for one), or while an effect of a fallen character was still waiting to land, such as Edo Tensei Rinnegan Madara\'s Heaven Concealed or Toad Confrontation Chant. Tobi\'s Hidden Izanagi still keeps his team in the match until he comes back.',
-    'Copied and recast skills no longer break a match. When Kakashi, Zetsu, Shinobi War Ino, Edo Tensei Fuu or Edo Tensei Yagura used another character\'s skill that depends on that character (Armored Susanoo Assault, Susano\'o Arrow, Animal Path Summoning, Izanami, the Hachibi\'s attacks, Deidara\'s clay skills and others), the turn could fail, leaving the match stuck or showing health as "NaN". Those skills now work at their base strength, and a skill that still can\'t finish stops without stopping the battle.',
-    'Reading Edo Tensei Fuu\'s Rinnegan Awareness before she has used a skill no longer breaks the skill panel.',
-    'Damage cut by a percentage is now rounded before destructible defense soaks it up, so defense and Isobu\'s shell stay whole numbers, and lowering a character\'s maximum health below their current health now lowers their health too.',
-    'Drunken Fist\'s text now says the 30 damage it has always dealt (it said 25).',
+    'We played tens of thousands of test battles with every character and fixed what they turned up, on top of yesterday\'s battle fixes.',
+    'A match now ends as soon as a whole team is down. Before, it could keep going for several turns when the last character fell to a start-of-turn effect (Chomei\'s strikes, for one), or while an effect of a fallen character was still waiting to land, such as Madara Uchiha (Reanimated Rinnegan)\'s Heaven Concealed or the Toad Confrontation Chant. Tobi\'s Hidden Izanagi still keeps his team in the match until he comes back.',
+    'If a skill ever fails part-way, it now stops with a line in the battle log instead of stopping the whole turn, which could leave an online match stuck or out of sync after a reconnect.',
+    'Fuu (Reanimated): reading Rinnegan Awareness before she has used a skill no longer breaks the skill panel, and a copied Rinnegan Awareness can no longer recast itself forever.',
+    'A few more copied or mirrored skills no longer error out: Flying Thunder God, Lightning Beast Fang, Animal Path Summoning (used twice) and a cleansed Nano infection.',
+    'Lowering a character\'s maximum health below their current health now lowers their health too.',
+    'Rock Lee (Drunken Fist): Drunken Fist\'s text now says the 30 damage it has always dealt (it said 25).',
 ];
 
 module.exports = async function publishShinobiBattleAudit(news, appState, ObjectId) {

@@ -41,7 +41,7 @@ globalThis.ShinobiCombat = (() => {
         const gained = next - shields;
         const game = unit.game;
         // The Reaper of Death's Ethereal Being: only he can give himself destructible defense.
-        if (gained > 0 && extra[id]?.ethereal && game?.context?.source !== unit) return;
+        if (gained > 0 && extra[unit.fighter?.id]?.ethereal && game?.context?.source !== unit) return;
         if (gained > 0 && game?.context?.source) next = shields + edited(game, game.context.source, 'defense', gained);
         shields = next;
       },
@@ -279,9 +279,7 @@ globalThis.ShinobiCombat = (() => {
     }
     const edo = game.teams[unit.side].find(ally => ally.hp && ally.edoReserve);
     if (edo && edo !== unit) {
-      const replacement = createFighter(edo.edoReserve.id, unit.side, unit.slot);
-      for (const key of Object.keys(unit)) delete unit[key];
-      Object.assign(unit, replacement, { hp: 35, acted: game.turn });
+      becomeFighter(game, unit, createFighter(edo.edoReserve.id, unit.side, unit.slot), 35);
       game.ticks = game.ticks.filter(entry => entry.source !== unit);
       game.recurring = game.recurring.filter(entry => entry.source !== unit);
       edo.edoReserve = null;
@@ -312,12 +310,23 @@ globalThis.ShinobiCombat = (() => {
     }
   }
 
+  // Swaps everything about `unit` for `replacement`'s, keeping `unit`'s health, defense and maximum-health
+  // accessors (copying them over as plain values dropped the maximum-health limit and the editor's defense rules).
+  function becomeFighter(game, unit, replacement, hp, state = {}) {
+    const accessors = ['hp', 'shields', 'hpCap'];
+    for (const key of Object.keys(unit)) if (!accessors.includes(key)) delete unit[key];
+    const values = { ...replacement };
+    for (const key of accessors) delete values[key];
+    Object.assign(unit, values, { acted: game.turn }, state);
+    unit.hpCap = undefined;
+    unit.shields = replacement.shields;
+    unit.hp = hp;
+  }
+
   // Turns `unit` into a fresh copy of another fighter in the same slot (skills, portrait and all), with `hp` health.
   // Effects the old fighter had started stop; it can act again next turn.
   function transform(game, unit, id, hp, state = {}) {
-    const replacement = createFighter(id, unit.side, unit.slot);
-    for (const key of Object.keys(unit)) delete unit[key];
-    Object.assign(unit, replacement, { hp, acted: game.turn }, state);
+    becomeFighter(game, unit, createFighter(id, unit.side, unit.slot), hp, state);
     game.ticks = game.ticks.filter(entry => entry.source !== unit);
     game.recurring = game.recurring.filter(entry => entry.source !== unit);
   }
@@ -329,9 +338,6 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function harm(game, source, target, value, type = 'normal') {
-    // A skill used without its usual state (copied, stored or recast by someone else) can compute no number:
-    // that deals no damage instead of turning health and defense into NaN.
-    if (!Number.isFinite(value)) value = 0;
     if (!target.hp || kamuiTransportBlocks(game, source, target) || monsterTauntBlocks(game, source, target)) return 0;
     // The Reaper of Death's Ethereal Being: all damage to him is normal damage that can't be increased, and only his
     // own damage reduction (Reaper's Hand) and destructible defense (Soul Snatch) reduce it.
@@ -344,6 +350,9 @@ globalThis.ShinobiCombat = (() => {
     if (!unignorable && !type.startsWith('irreducible') && source.side !== target.side &&
         effect(game, source, 'spaceTimeDefense') && game.context?.source === source && game.context.harmful !== false) return 0;
     value = edited(game, source, 'damage', value);
+    // A skill used without the charge-up it counts on (a copied or mirrored skill) can hand over no number at all:
+    // that deals no damage instead of breaking the target's health or defenses.
+    if (!Number.isFinite(value)) value = 0;
     const irreducible = type.startsWith('irreducible');
     // 'fixed' damage is normal damage that nothing can increase (reductions still apply).
     const fixed = type === 'fixed';
@@ -517,8 +526,8 @@ globalThis.ShinobiCombat = (() => {
         }
       }
       if (!fixed && classes.includes('melee') && effect(game, source, 'samuraiMelee')) value += 5;
-      // Percentage reductions leave fractions; round before defense soaks it up, so defense and barriers (and
-      // Isobu's shell, which heals what is left of it) stay whole numbers like health.
+      // Damage is whole points before defenses soak it up, so a cut like 25% never leaves half a point of
+      // destructible defense or barrier behind (it was already rounded when it reached health).
       value = Math.round(value);
       const jacket = !toxic(game) && !ethereal && effect(game, target, 'jacket');
       if (jacket?.points) {
@@ -1177,7 +1186,14 @@ globalThis.ShinobiCombat = (() => {
           effects: [move],
           schedule: delay ? run => {
             delete unit.effects.delayCast;
-            later(game, unit, typeof delay === 'number' ? delay : 2, run).delayedCast = true;
+            // A delayed skill lands as it was used: Fuu (Reanimated)'s recast still repeats the skill used before it,
+            // not itself (which looped forever).
+            const castBefore = unit.lastCast;
+            later(game, unit, typeof delay === 'number' ? delay : 2, () => {
+              const castNow = unit.lastCast;
+              unit.lastCast = castBefore;
+              try { run(); } finally { unit.lastCast = castNow; }
+            }).delayedCast = true;
           } : undefined,
           beforeEffects() {
             if (game.context.tauntTargets) {

@@ -1370,7 +1370,10 @@ globalThis.buildShinobiKits = ({
     cost: (g, u, costs) => effect(g, u, 'thousandHands') ? minusRandom(costs) : costs,
     replace: (g, u) => effect(g, u, key) ? enemy(followUp, { overrideCooldown: true, cost: () => ['random'] }) : null,
   });
-  // A copied Armored Susanoo Assault (Zetsu, Kakashi) has no armor of its own: it deals the base 30.
+  // Deidara (S)'s clay phase for C1 and C2. A delayed cast can land after the phase has ended, and a mirrored one
+  // is used by someone with no phase at all: those use the last phase he reached, or the first.
+  const clayPhaseOf = (g, u) => effect(g, u, 'clayPhase') || u.clayPhaseLast || 2;
+  // A copied or mirrored Armored Susanoo / Tsukumo, used by someone without the armor, counts as its first turn.
   const armoredSusanoo = enemy((g, u, t) => hit(g, u, t, 30 + 5 * ((g.turn - (u.madaraArmor?.start ?? g.turn)) / 2)),
     { catalogIndex: 4, overrideCooldown: true });
   const tsukumo = enemies((g, u, targets) => {
@@ -1441,7 +1444,7 @@ globalThis.buildShinobiKits = ({
     if (u.effects.sasoriIronSand) return;
     const entry = { until: Infinity, value: true,
       origin: { side: u.side, slot: u.slot, index: 6, name: 'Passive: Iron Sand', harmful: false } };
-    Object.defineProperty(entry, 'lines', { enumerable: true, get: () => {
+    Object.defineProperty(entry, 'lines', { enumerable: true, configurable: true, get: () => {
       const stacks = ironSandStacks(g, u);
       return [`${stacks} stack${stacks === 1 ? '' : 's'} of Iron Sand: ${Math.min(30, stacks)} unpierceable damage reduction.`];
     } });
@@ -1457,7 +1460,7 @@ globalThis.buildShinobiKits = ({
     t.outgoingBarriers = [...liveLayers(g, t), { points, until, owner: u, key, ...rules }];
     const entry = t.effects[key];
     if (!Object.getOwnPropertyDescriptor(entry, 'lines')) {
-      Object.defineProperty(entry, 'lines', { enumerable: true,
+      Object.defineProperty(entry, 'lines', { enumerable: true, configurable: true,
         get: () => [`${sasoriBarrierOn(g, t, u, key)} Barrier from this skill (${sasoriBarrierOn(g, t, u)} from Sasori in all).`] });
     }
   };
@@ -1505,7 +1508,7 @@ globalThis.buildShinobiKits = ({
     Object.defineProperty(entry, 'origin', { enumerable: true, get: () => u.sasoriWaterJets
       ? { side: u.side, slot: u.slot, index: 4, name: 'High-Pressure Water Jets', harmful: false }
       : { side: u.side, slot: u.slot, index: 0, name: 'Flamethrower Jets', harmful: false } });
-    Object.defineProperty(entry, 'lines', { enumerable: true, get: () => {
+    Object.defineProperty(entry, 'lines', { enumerable: true, configurable: true, get: () => {
       const charges = jetCharges(u);
       return [`${charges} charge${charges === 1 ? '' : 's'} left before switching to ` +
         `'${u.sasoriWaterJets ? 'Flamethrower Jets' : 'High-Pressure Water Jets'}'.`];
@@ -3946,7 +3949,9 @@ globalThis.buildShinobiKits = ({
         if (u.hachibi === 2) allEnemies(g, u).filter(enemy => enemy !== t).forEach(enemy => {
           if (available(g, u, enemy)) apply(g, enemy, 'harmStun', 1, true, true);
         });
-        hit(g, u, t, [0, 30, 40, 65][u.hachibi || 1], u.hachibi === 3 ? 'piercingIgnoresGuard' : 'normal');
+        // A copied or mirrored use (no tails of its own) hits as the first tail.
+        const tails = u.hachibi || 1;
+        hit(g, u, t, [0, 30, 40, 65][tails], tails === 3 ? 'piercingIgnoresGuard' : 'normal');
       }, { allow: (_g, u) => Boolean(u.hachibi) }),
       enemies((g, u, targets) => {
         heal(g, u, 10);
@@ -4716,15 +4721,17 @@ globalThis.buildShinobiKits = ({
     'deidara-(s)': [
       self((g, u) => {
         apply(g, u, 'clayPhase', 1, 2);
+        u.clayPhaseLast = 2;
         u.shields += 5;
         for (const phase of [3, 4]) later(g, u, phase - 2, () => {
           apply(g, u, 'clayPhase', 1, phase);
+          u.clayPhaseLast = phase;
           u.shields += 5;
         });
         later(g, u, 3, () => gainChakra(g, u.side));
       }, { allow: (g, u) => !effect(g, u, 'clayPhase') }),
       enemies((g, u, targets) => {
-        const phase = effect(g, u, 'clayPhase');
+        const phase = clayPhaseOf(g, u);
         const eligible = targets.filter(t => available(g, u, t));
         const stunned = phase === 3 ? eligible[Math.floor(g.random() * eligible.length)] : null;
         targets.forEach(t => {
@@ -4733,8 +4740,7 @@ globalThis.buildShinobiKits = ({
         });
       }, { allow: (g, u) => Boolean(effect(g, u, 'clayPhase')) }),
       enemy((g, u, t) => {
-        // A copy of this skill (Kakashi, Yagura) has no clay phase of its own: it works as phase 1.
-        const phase = effect(g, u, 'clayPhase') || 1;
+        const phase = clayPhaseOf(g, u);
         const duration = 5 - phase;
         if (available(g, u, t)) apply(g, t, 'drainSuppressed', duration, true, true);
         if (phase === 3) apply(g, u, 'nonMentalGuard', 1);
@@ -4901,7 +4907,7 @@ globalThis.buildShinobiKits = ({
           // The icon goes when the defense is gone.
           Object.defineProperty(u.effects.sasoriDance, 'until', { enumerable: true, configurable: true,
             get: () => danceActive(g, u) && u.sasoriDance === dance ? dance.until : -1 });
-          Object.defineProperty(u.effects.sasoriDance, 'lines', { enumerable: true,
+          Object.defineProperty(u.effects.sasoriDance, 'lines', { enumerable: true, configurable: true,
             get: () => [`${dance.points} destructible defense left.`] });
         }
         puppetDanceStrike(g, u, dance);
@@ -5211,7 +5217,6 @@ globalThis.buildShinobiKits = ({
     'female-animal-path-pein-(s)': [
       self((g, u) => {
         u.animalLocks ??= new Map();
-        // Copied by someone with no animals picked (Zetsu, Kakashi): nothing to summon.
         for (const key of u.selectedAnimals ?? []) {
           u.animalLocks.set(key, g.turn + 8);
           u.shields += 5;
@@ -5674,18 +5679,14 @@ globalThis.buildShinobiKits = ({
             return true;
           }, { outgoing: true, counter: true });
         });
-      }, { replace: (_g, u) => {
-        const copy = u.interferenceCopy;
-        // The copy is captured here, so it still works when this replacement is itself copied or stored by
-        // someone else (Yagura's Water Mirror, Kakashi) who has no copy of their own.
-        return copy ? {
-          ...copy,
-          action: (g, source, target) => {
-            if (source.interferenceCopy === copy) source.interferenceCopy = null;
-            copy.action?.(g, source, target);
-          },
-        } : null;
-      } }),
+      }, { replace: (_g, u) => u.interferenceCopy ? {
+        ...u.interferenceCopy,
+        // The copy is kept with the skill itself, so a second run of it (Shisui (S)'s Kotoamatsukami) still works.
+        action: ((copied) => (g, source, target) => {
+          source.interferenceCopy = null;
+          copied.action(g, source, target);
+        })(u.interferenceCopy),
+      } : null }),
       enemies((g, _u, targets) => targets.forEach(t => apply(g, t, 'surveillance', 4, true, true))),
       self((g, u) => living(g, u.side).filter(t => t !== u).forEach(t => apply(g, t, 'immunity', 3))),
       block,
@@ -7177,7 +7178,7 @@ globalThis.buildShinobiKits = ({
           const entry = { value: true, origin: { side: u.side, slot: u.slot, index: 3, name: 'Shukaku Tail Defense', harmful: false } };
           Object.defineProperty(entry, 'until', { enumerable: true, configurable: true,
             get: () => u.shukakuTail === tail && tail.points > 0 ? Infinity : -1 });
-          Object.defineProperty(entry, 'lines', { enumerable: true,
+          Object.defineProperty(entry, 'lines', { enumerable: true, configurable: true,
             get: () => [`${tail.points} points of damage reduction.`] });
           u.effects.shukakuTail = entry;
           recurring(g, u, () => u.shukakuTail === tail, () => tailStrike(g, u, tail));
@@ -7235,7 +7236,7 @@ globalThis.buildShinobiKits = ({
           u.matatabiTails = true;
           const entry = { until: Infinity, value: true,
             origin: { side: u.side, slot: u.slot, index: 3, name: 'Matatabi Two Tails', harmful: false } };
-          Object.defineProperty(entry, 'lines', { enumerable: true, get: () => [
+          Object.defineProperty(entry, 'lines', { enumerable: true, configurable: true, get: () => [
             '15 points of unpierceable damage reduction.',
             ...(u.matatabiFire ? [`Matatabi Fire deals ${u.matatabiFire} more damage.`] : []),
             ...(u.matatabiClaw ? [`Matatabi Claw deals ${u.matatabiClaw} more damage.`] : []),
