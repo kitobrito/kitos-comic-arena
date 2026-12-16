@@ -730,7 +730,7 @@
   // A host of The Fox Sealed wears the form they picked from Kurama's sealed skills: Three-, Four- and Six-Tailed
   // Kyuubi, or Kurama Chakra Mode Level I, Level II and Kurama Tailed Beast Mode.
   const kyuubiSealedHats = {
-    tails: { 1: 'art/rank-hats/kyuubi-three-tails.png', 2: 'art/rank-hats/kyuubi-four-tails.png', 3: 'art/rank-hats/kyuubi-six-tails.png' },
+    tails: { 1: 'art/rank-hats/kyuubi-three-tails-v2.png', 2: 'art/rank-hats/kyuubi-four-tails.png', 3: 'art/rank-hats/kyuubi-six-tails.png' },
     mode: { 1: 'art/rank-hats/kurama-chakra-mode.png', 2: 'art/rank-hats/kurama-chakra-mode-2.png', 3: 'art/rank-hats/kurama-tailed-beast-mode.png' },
   };
   const kyuubiSealedHat = unit => kyuubiSealedHats.tails[unit.kyuubi?.tails] ?? kyuubiSealedHats.mode[unit.kyuubi?.mode];

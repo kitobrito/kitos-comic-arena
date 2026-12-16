@@ -21,9 +21,28 @@ test('Kyuubi Sealed hats news post shows the six hats and Kurama', async () => {
   for (const form of ['Three-Tailed Kyuubi', 'Four-Tailed Kyuubi', 'Six-Tailed Kyuubi', 'Kurama Chakra Mode Level I',
     'Kurama Chakra Mode Level II', 'Kurama Tailed Beast Mode', 'The Fox Sealed']) assert.ok(text.includes(form), form);
   const picture = blocks.find(block => block.type === 'image');
+  assert.equal(picture.src, '/shinobi/art/rank-hats/kurama-hats.jpg');
+  assert.match(picture.alt, /Kurama with The Fox Unleashed hat/);
   assert.ok(fs.existsSync(path.join(root, '.shinobi-arena', picture.src.replace('/shinobi/', ''))), picture.src);
   assert.deepEqual(blocks.filter(block => block.type === 'character'), [{ type: 'character', id: '/chars/kurama', allSkills: true }]);
   assert.ok(!/ [-–—] /.test(text + ' ' + title), 'no dashes');
+});
+
+test('the already published hats post gets the new picture once, and keeps when it was posted', async () => {
+  const updates = [];
+  const seen = new Set(['shinobi-kyuubi-sealed-hats-news-v1']);
+  const news = { updateOne: async (query, update, options) => updates.push({ query, update, options }) };
+  const appState = { findOne: async ({ key }) => seen.has(key) ? { key } : null,
+    updateOne: async ({ key }) => { seen.add(key); } };
+  const publish = require('../shinobi-kyuubi-sealed-hats-news.cjs');
+  await publish(news, appState, function ObjectId(value) { this.id = value; });
+  assert.equal(updates.length, 1);
+  assert.equal(updates[0].query._id.id, '6a211c11000000000000006f');
+  assert.deepEqual(Object.keys(updates[0].update.$set).sort(), ['blocks', 'updatedAt']);
+  assert.equal(updates[0].update.$set.blocks.find(block => block.type === 'image').src, '/shinobi/art/rank-hats/kurama-hats.jpg');
+  assert.equal(updates[0].options, undefined, 'never creates a second post');
+  await publish(news, appState, function ObjectId(value) { this.id = value; });
+  assert.equal(updates.length, 1, 'only once');
 });
 
 test('server publishes the Kyuubi Sealed hats post at startup and no other post uses its id', () => {
