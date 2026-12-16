@@ -24,10 +24,10 @@ const cast = (game, unit, index, target) =>
   assert.equal(engine.cast(game, unit, index, target, { prepaid: true }), true, `cast ${index}`);
 const pass = game => { engine.end(game); refill(game); };
 const nextRound = game => { pass(game); pass(game); };
-// Matatabi Two Tails first, then on to her next turn.
+// The Matatabi Unleashed first, then on to her next turn.
 const freed = () => {
   const setup = battle();
-  cast(setup.game, setup.matatabi, 3, setup.matatabi);
+  cast(setup.game, setup.matatabi, 1, setup.matatabi);
   nextRound(setup.game);
   return setup;
 };
@@ -41,13 +41,14 @@ test('Matatabi: roster entry next to Shukaku, skills, pictures, role and Jinchuu
   const rows = fighter.skills.map(skill => [skill.name, skill.cooldown, skill.classes,
     skill.images.filter(ref => ref.kind === 'page-energy').map(ref => ref.alt), art[skill.images[0].asset]]);
   assert.deepEqual(rows, [
+    ['The Matatabi Sealed', 'None', 'Chakra, Instant.', ['random'], 'art/matatabi/the-matatabi-sealed.jpg'],
+    ['The Matatabi Unleashed', 'None', 'Chakra, Instant.', ['random'], 'art/matatabi/the-matatabi-unleashed.jpg'],
     ['Matatabi Fire', '1', 'Affliction, Instant, Ranged.', ['ninjutsu', 'random'], 'art/matatabi/matatabi-fire.jpg'],
     ['Matatabi Claw', '1', 'Physical, Instant, Ranged.', ['bloodline'], 'art/matatabi/matatabi-claw.jpg'],
     ['Matatabi Tailed Beast Bomb', '2', 'Chakra, Instant, Ranged.', ['bloodline', 'ninjutsu'],
       'art/matatabi/tailed-beast-bomb.jpg'],
-    ['Matatabi Two Tails', '4', 'Chakra, Instant.', [], 'art/matatabi/two-tails.jpg'],
   ]);
-  assert.equal(fighter.skills[3].chakra, 'None');
+  assert.deepEqual(fighter.skills.map(skill => skill.group ?? null), [null, null, ...Array(3).fill('The Matatabi Unleashed')]);
   for (const skill of fighter.skills) {
     assert.ok(skill.description.split(/\s+/).length <= 45, skill.name);
   }
@@ -67,16 +68,16 @@ test('Matatabi: roster entry next to Shukaku, skills, pictures, role and Jinchuu
   for (const image of pictures.filter(entry => entry.kind !== 'page-energy')) {
     assert.ok(fs.existsSync(path.join(directory, art[image.asset])), art[image.asset]);
   }
-  assert.ok(globalThis.shinobiEffectTips[id]['Matatabi Two Tails']);
+  assert.ok(globalThis.shinobiEffectTips[id]['The Matatabi Unleashed']);
   const html = fs.readFileSync(path.join(directory, 'index.html'), 'utf8');
   assert.ok(html.indexOf('matatabi-content.js') > html.indexOf('shukaku-content.js'));
 });
 
-test('Her other skills need Matatabi Two Tails, which gives 15 unpierceable damage reduction', () => {
+test('The Matatabi Unleashed brings out her other skills and gives 15 unpierceable damage reduction', () => {
   const { game, matatabi, sasuke, naruto } = battle();
-  for (const index of [0, 1, 2]) assert.deepEqual(engine.options(game, matatabi, index), [], `skill ${index} is locked`);
-  assert.ok(engine.options(game, matatabi, 3).length);
-  cast(game, matatabi, 3, matatabi);
+  assert.equal(engine.slotCount(game, matatabi), 2);
+  cast(game, matatabi, 1, matatabi);
+  assert.equal(engine.slotCount(game, matatabi), 4);
   pass(game);
   cast(game, sasuke, 0, matatabi);
   assert.equal(matatabi.hp, 100 - (30 - 15), 'Lion Combo loses 15');
@@ -85,15 +86,20 @@ test('Her other skills need Matatabi Two Tails, which gives 15 unpierceable dama
   assert.equal(naruto.hp, 100);
 });
 
-test('Using Matatabi Two Tails again gives 1 ninjutsu or bloodline chakra', () => {
+test('Used again, The Matatabi Unleashed gives 1 ninjutsu or bloodline chakra, free, with a cooldown of 4', () => {
   const { game, matatabi } = freed();
-  let rounds = 0;
-  while (!engine.options(game, matatabi, 3).length && rounds++ < 10) nextRound(game);
-  assert.equal(rounds, 4, 'cooldown of 4');
+  assert.equal(engine.skillFor(game, matatabi, 3).name, 'The Matatabi Unleashed', 'it is her 4th skill');
+  assert.deepEqual(engine.skillCosts(game, matatabi, 3), []);
   const before = game.chakra[0].ninjutsu + game.chakra[0].bloodline;
+  const all = Object.values(game.chakra[0]).reduce((sum, n) => sum + n, 0);
   cast(game, matatabi, 3, matatabi);
+  assert.equal(Object.values(game.chakra[0]).reduce((sum, n) => sum + n, 0), all + 1, 'no chakra spent');
   assert.equal(game.chakra[0].ninjutsu + game.chakra[0].bloodline, before + 1);
   assert.equal(matatabi.matatabiTails, true);
+  let rounds = 0;
+  nextRound(game);
+  while (!engine.options(game, matatabi, 3).length && rounds++ < 10) nextRound(game);
+  assert.equal(rounds, 4, 'cooldown of 4');
 });
 
 test('Matatabi Fire: 25 affliction, 10 less damage dealt for 1 turn, and 5 more damage every use', () => {

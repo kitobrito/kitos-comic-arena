@@ -487,7 +487,9 @@ globalThis.ShinobiCombat = (() => {
           (starterKit(target)?.damageReduction?.(game, target) ?? 0) +
           (extra[target.fighter.id]?.damageReduction?.(game, target) ?? 0) +
           // The Kyuubi sealed: Three-Tailed Kyuubi and Kurama Chakra Share (unpierceable).
-          (target.kyuubi ? kurama?.hostDamageReduction(game, target) ?? 0 : 0) + (effect(game, target, 'kuramaShare') || 0);
+          (target.kyuubi ? kurama?.hostDamageReduction(game, target) ?? 0 : 0) + (effect(game, target, 'kuramaShare') || 0) +
+          // The Matatabi sealed: 15 unpierceable damage reduction.
+          (target.matatabiHost ? 15 : 0);
         value -= reduction;
         value -= target.puppetMastery ?? 0;
         if (target.pills === 3) value *= .25;
@@ -1413,6 +1415,8 @@ globalThis.ShinobiCombat = (() => {
       if (unit.kyuubi) kurama?.hostBeforeTurn(game, unit);
       // The Shukaku sealed: 1 extra random chakra and 5 destructible defense every turn.
       if (unit.shukakuHost) extra['/chars/shukaku']?.hostBeforeTurn(game, unit);
+      // The Matatabi sealed: 1 extra random chakra every turn.
+      if (unit.matatabiHost) extra['/chars/matatabi']?.hostBeforeTurn(game, unit);
       if (unit.butterflyControl) unit.extraRandomCost = Math.max(0, (unit.extraRandomCost ?? 0) - 1);
       if (unit.pinned?.hp) harm(game, unit, unit.pinned, 5, 'affliction');
       if (effect(game, unit, 'copying')) {

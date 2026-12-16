@@ -87,7 +87,7 @@ test('Shukaku wears the Shukaku hat once unleashed, and so does the ally he is s
   const fs = require('node:fs');
   const match = fs.readFileSync(path.join(__dirname, '../.shinobi-arena/match.js'), 'utf8');
   const start = match.indexOf('  const kyuubiSealedHats = {');
-  const end = match.indexOf('\n', match.indexOf('  const beastHat = unit =>'));
+  const end = match.indexOf(';\n', match.indexOf('  const beastHat = unit =>')) + 1;
   const beastHat = new Function(`${match.slice(start, end)}\nreturn beastHat;`)();
   const file = fs.readFileSync(path.join(__dirname, '../.shinobi-arena/art/rank-hats/shukaku.png'));
   assert.deepEqual([file.readUInt32BE(16), file.readUInt32BE(20), file[25]], [320, 320, 6]);

@@ -737,7 +737,10 @@
   // Shukaku after The Shukaku Unleashed, and the ally he is sealed inside (The Shukaku Sealed). A Kurama form hat
   // comes first on a host carrying both.
   const shukakuHat = 'art/rank-hats/shukaku.png';
-  const beastHat = unit => kyuubiSealedHat(unit) ?? (unit.shukakuUnleashed || unit.shukakuHost ? shukakuHat : undefined);
+  // Matatabi after The Matatabi Unleashed, and the ally she is sealed inside (The Matatabi Sealed).
+  const matatabiHat = 'art/rank-hats/matatabi.png';
+  const beastHat = unit => kyuubiSealedHat(unit) ?? (unit.shukakuUnleashed || unit.shukakuHost ? shukakuHat
+    : unit.matatabiUnleashed || unit.matatabiHost ? matatabiHat : undefined);
 
   function portraitKindFor(unit) {
     if (unit.portraitKind) return unit.portraitKind;
@@ -970,7 +973,7 @@
       : beastHat(unit) ?? rankHats.get(playerRank(unit.side)) ?? rankHats.get(defaultRank);
     if (unit.kyuubiUnleashed) hat.classList.add('kyuubi-unleashed-hat');
     else if (kyuubiSealedHat(unit)) hat.classList.add('kyuubi-sealed-hat');
-    else if (beastHat(unit)) hat.classList.add('shukaku-hat');
+    else if (beastHat(unit)) hat.classList.add('tailed-beast-hat');
     const health = BattleBoard.createHealthBar(`${unit.fighter.name} health`, unit);
     const { hp, hpCap, displayMaxHp } = BattleBoard.healthMetrics(unit);
     health.append(element('span', BattleBoard.formatHealth(hp, hpCap, displayMaxHp), 'health-text'));

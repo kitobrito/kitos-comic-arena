@@ -22,8 +22,11 @@ test('Matatabi news post shows all her skills and her mission', async () => {
   ]);
   const text = paragraphs.join(' ');
   const fighter = globalThis.shinobiRoster.roster.find(entry => entry.id === '/chars/matatabi');
-  assert.equal(fighter.skills.length, 4);
-  for (const skill of fighter.skills) assert.ok(text.includes(skill.name), skill.name);
+  // The launch post covers her four launch skills (now The Matatabi Unleashed alternates).
+  const launch = fighter.skills.filter(skill => skill.group === 'The Matatabi Unleashed');
+  assert.equal(launch.length, 3);
+  for (const skill of launch) assert.ok(text.includes(skill.name), skill.name);
+  assert.ok(text.includes('Matatabi Two Tails'), 'the launch post still names Matatabi Two Tails');
   assert.ok(text.includes('win 6 battles in a row with Nii Yugito (S)'));
   assert.ok(blocks.some(block => block.href === '/shinobi-missions?mission=the-two-tailed-cat'));
   assert.ok(fs.existsSync(path.join(__dirname, '../.shinobi-arena/art/matatabi/mission.webp')));
