@@ -136,7 +136,7 @@ globalThis.ShinobiCombat = (() => {
     if (key === 'invulnerable' && (unit.whiteClones !== null || effect(game, unit, 'noInvulnerability'))) return;
     // Kurama's The Fox Unleashed: the partial stuns an enemy puts on him last 1 less turn (full stuns are
     // shortened in stun below).
-    if (unit.kyuubiUnleashed && enemyEffect && ['harmStun', 'supportStun', 'nonMentalHarmStun', 'golemSmashStun'].includes(key) &&
+    if ((unit.kyuubiUnleashed || unit.beastUnleashed) && enemyEffect && ['harmStun', 'supportStun', 'nonMentalHarmStun', 'golemSmashStun'].includes(key) &&
         --rounds <= 0) return;
     if (key === 'hardGuard' && typeof value === 'number') value = edited(game, game.context?.source, 'reduction', value);
     unit.effects[key] = { until: game.turn + rounds * 2 - 1, value };
@@ -689,8 +689,8 @@ globalThis.ShinobiCombat = (() => {
       rounds++;
       delete unit.effects.nextStunLonger;
     }
-    // Kurama's The Fox Unleashed: stuns on him last 1 less turn.
-    if (unit.kyuubiUnleashed && --rounds <= 0) return;
+    // Kurama's The Fox Unleashed and Shukaku's The Shukaku Unleashed: stuns on him last 1 less turn.
+    if ((unit.kyuubiUnleashed || unit.beastUnleashed) && --rounds <= 0) return;
     apply(game, unit, 'stun', rounds, (effect(game, unit, 'stun') ?? []).concat(type), true);
     // Shinobi War A (S): being stunned resets Version 2 Lightning Cloak's dodge chance.
     if (unit.allianceDodgeStacks && effect(game, unit, 'stun')) {
@@ -1377,6 +1377,8 @@ globalThis.ShinobiCombat = (() => {
       if (unit.revivesAs?.bonusChakra) gainChakra(game, unit.side);
       // The Kyuubi sealed: 1 extra random chakra every turn, and Kurama Chakra Mode's heal.
       if (unit.kyuubi) kurama?.hostBeforeTurn(game, unit);
+      // The Shukaku sealed: 1 extra random chakra and 5 destructible defense every turn.
+      if (unit.shukakuHost) extra['/chars/shukaku']?.hostBeforeTurn(game, unit);
       if (unit.butterflyControl) unit.extraRandomCost = Math.max(0, (unit.extraRandomCost ?? 0) - 1);
       if (unit.pinned?.hp) harm(game, unit, unit.pinned, 5, 'affliction');
       if (effect(game, unit, 'copying')) {

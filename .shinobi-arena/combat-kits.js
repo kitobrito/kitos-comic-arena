@@ -7099,7 +7099,8 @@ globalThis.buildShinobiKits = ({
       },
       beforeTurn(g, u) { if (u.stolenBody) rollStolenSkill(g, u); },
     }),
-    // Shukaku: Sand Buckshot and Shukaku Tailed Beast Bomb delay the enemy's new harmful skills, Drilling Air Bullet
+    // Shukaku starts with only The Shukaku Sealed and The Shukaku Unleashed (like Kurama); The Shukaku Unleashed swaps
+    // in the four skills below. Sand Buckshot and Shukaku Tailed Beast Bomb delay the enemy's new harmful skills, Drilling Air Bullet
     // cancels the skills they already delayed, Shukaku Tail Defense is 35 damage reduction that wears down by 5 with
     // each new non-affliction harmful skill used on him (it ends at 0) and hits back every 3 turns, and the bomb
     // swaps to Grand Sand Mausoleum Seal (skill 5, its own cooldown) for 2 turns, which banishes one enemy.
@@ -7133,32 +7134,60 @@ globalThis.buildShinobiKits = ({
         apply(g, t, 'forgotten', rounds, true, true);
         if (t.hp && !(t.effects.forgotten?.until >= until)) t.effects.forgotten = { until, value: true };
         g.log.push(`${t.fighter.name} was sealed away in a sand tomb.`);
-      }, { catalogIndex: 4, cooldownSlot: 4, cannotReflect: true });
+      }, { catalogIndex: 6, cooldownSlot: 4, cannotReflect: true });
+      const silenced = g => Boolean(g.context?.noEffects);
+      // Before The Shukaku Unleashed his slots hold his two own skills (slots 3 and 4 are hidden); after it, each slot
+      // holds its alternate (a replacement of its own, like the bomb's Grand Sand Mausoleum Seal, still applies).
+      const swap = (base, alternate) => ({ ...base,
+        replace: (g, u) => u.shukakuUnleashed ? (alternate.replace?.(g, u) ?? alternate) : null });
+      const locked = self(() => {}, { allow: () => false });
+      // The Shukaku Sealed
+      const sealed = move('ally', (g, u, t) => {
+        if (silenced(g)) return;
+        // Invisible and unremovable: it is a note on the host, not a status.
+        t.shukakuHost = true;
+        t.shields += 80;
+        apply(g, t, 'shukakuSealed', Infinity);
+        u.noRevive = true;
+        g.log.push(`${u.fighter.name} was sealed inside ${t.fighter.name}.`);
+        defeat(g, u);
+      }, { validTarget: (_g, u, t) => t !== u && t.hp > 0 && !t.shukakuHost });
+      // The Shukaku Unleashed
+      const unleash = self((g, u) => {
+        if (silenced(g)) return;
+        u.shukakuUnleashed = true;
+        u.beastUnleashed = true;
+        u.shukakuUnleashedTurn = g.turn;
+        apply(g, u, 'shukakuUnleashed', Infinity);
+        g.log.push(`${u.fighter.name} joined the battlefield.`);
+      });
+      const buckshot = enemy((g, u, t) => {
+        const canApply = available(g, u, t);
+        hit(g, u, t, 15, 'piercing');
+        if (canApply) delay(g, u, t, 1);
+        for (const other of allEnemies(g, u).filter(enemy => enemy !== t)) hit(g, u, other, 5, 'piercing');
+      }, { catalogIndex: 2 });
+      const drillingAirBullet = enemy((g, u, t) => {
+        const canApply = available(g, u, t);
+        hit(g, u, t, 35, 'piercing');
+        if (canApply) cancelDelayed(g, t);
+      }, { catalogIndex: 3 });
       return Object.assign([
-        // Sand Buckshot
-        enemy((g, u, t) => {
-          const canApply = available(g, u, t);
-          hit(g, u, t, 15, 'piercing');
-          if (canApply) delay(g, u, t, 1);
-          for (const other of allEnemies(g, u).filter(enemy => enemy !== t)) hit(g, u, other, 5, 'piercing');
-        }),
-        // Drilling Air Bullet
-        enemy((g, u, t) => {
-          const canApply = available(g, u, t);
-          hit(g, u, t, 35, 'piercing');
-          if (canApply) cancelDelayed(g, t);
-        }),
+        // The Shukaku Sealed, then Sand Buckshot
+        swap(sealed, buckshot),
+        // The Shukaku Unleashed, then Drilling Air Bullet
+        swap(unleash, drillingAirBullet),
         // Shukaku Tailed Beast Bomb: Grand Sand Mausoleum Seal takes its place for Shukaku's next 2 turns.
-        enemies((g, u, targets) => {
+        swap(locked, enemies((g, u, targets) => {
           for (const t of targets) {
             const canApply = available(g, u, t);
             hit(g, u, t, 20);
             if (canApply) delay(g, u, t, 2);
           }
           when(g, u, 'shukakuSeal', 1, 2);
-        }, { replace: (g, u) => window(g, u, 'shukakuSeal') ? grandSandMausoleumSeal : null }),
+        }, { catalogIndex: 4, replace: (g, u) => window(g, u, 'shukakuSeal') ? grandSandMausoleumSeal : null })),
         // Shukaku Tail Defense: refreshes to 35 if used while active (the 3-turn count keeps going).
-        self((g, u) => {
+        swap(locked, self((g, u) => {
           if (tailActive(g, u)) {
             u.shukakuTail.points = 35;
             return;
@@ -7172,8 +7201,19 @@ globalThis.buildShinobiKits = ({
             get: () => [`${tail.points} points of damage reduction.`] });
           u.effects.shukakuTail = entry;
           recurring(g, u, () => u.shukakuTail === tail, () => tailStrike(g, u, tail));
-        }),
+        }, { catalogIndex: 5 })),
       ], {
+        // How many skill boxes Shukaku has in battle: his own two, or his four alternates.
+        slots: (_g, u) => u.shukakuUnleashed ? 4 : 2,
+        // After The Shukaku Unleashed: 5 destructible defense every time he uses a new skill (not the turn he unleashes).
+        afterCast(g, u) {
+          if (u.shukakuUnleashed && u.hp && u.shukakuUnleashedTurn !== g.turn) u.shields += 5;
+        },
+        // The Shukaku Sealed: the host gets 1 extra random chakra and 5 destructible defense every turn.
+        hostBeforeTurn(g, host) {
+          gainChakra(g, host.side);
+          host.shields += 5;
+        },
         damageReduction: (g, u) => tailActive(g, u) ? u.shukakuTail.points : 0,
         // Each new non-affliction harmful skill used on Shukaku lowers the reduction by 5; at 0 it ends.
         afterReceivingHarmfulSkill(g, u) {

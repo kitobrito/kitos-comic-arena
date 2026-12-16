@@ -5763,6 +5763,15 @@ globalThis.shinobiEffectTips = {
   }
  },
   "/chars/shukaku": {
+  "The Shukaku Unleashed": {
+  "self": [
+  "Stun effects on Shukaku last 1 less turn. Gains 5 points of destructible defense every time he uses a new skill.",
+  "Skills are swapped to his alternates." ]
+  },
+  "The Shukaku Sealed": {
+  "ally": [
+  "The Shukaku is sealed inside this character. Gains 1 extra random chakra and 5 points of destructible defense every turn." ]
+  },
   "Sand Buckshot": {
   "enemy": [
   "New harmful skills are delayed by 1 turn." ]

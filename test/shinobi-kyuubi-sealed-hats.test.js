@@ -65,6 +65,7 @@ test('the host wears the Kurama Chakra Mode, Level II and Tailed Beast Mode hats
 });
 
 test('the battle board puts the form hat on the host and keeps The Fox Unleashed hat first', () => {
-  assert.ok(match.includes('hat.src = unit.kyuubiUnleashed ? kyuubiUnleashedHat\n      : kyuubiSealedHat(unit) ?? rankHats.get('));
-  assert.match(fs.readFileSync(path.join(root, '.shinobi-arena/index.html'), 'utf8'), /match\.js\?v=kurama-5/);
+  assert.ok(match.includes('hat.src = unit.kyuubiUnleashed ? kyuubiUnleashedHat\n      : beastHat(unit) ?? rankHats.get('));
+  assert.match(match, /const beastHat = unit => kyuubiSealedHat\(unit\) \?\?/);
+  assert.match(fs.readFileSync(path.join(root, '.shinobi-arena/index.html'), 'utf8'), /match\.js\?v=kurama-([5-9]|\d\d)/);
 });
