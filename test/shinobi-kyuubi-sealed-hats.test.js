@@ -23,7 +23,7 @@ const cast = (game, unit, skill, target) => assert.ok(engine.cast(game, unit, sk
 const nextRound = game => { engine.end(game); engine.end(game); };
 
 test('every Kyuubi Sealed hat is a 320 by 320 picture with see-through parts', () => {
-  for (const name of ['kyuubi-three-tails', 'kyuubi-four-tails', 'kyuubi-six-tails', 'kurama-chakra-mode', 'kurama-chakra-mode-2',
+  for (const name of ['kyuubi-three-tails-v2', 'kyuubi-four-tails', 'kyuubi-six-tails', 'kurama-chakra-mode', 'kurama-chakra-mode-2',
     'kurama-tailed-beast-mode']) {
     const file = fs.readFileSync(path.join(root, `.shinobi-arena/art/rank-hats/${name}.png`));
     assert.equal(file.readUInt32BE(16), 320, `${name} width`);
@@ -40,7 +40,7 @@ test('the host wears the Three-, Four- and Six-Tailed Kyuubi hats as they take e
   assert.equal(kyuubiSealedHat(host), undefined, 'the rank hat until a form is picked');
   nextRound(game);
   cast(game, host, 2, host);
-  assert.equal(kyuubiSealedHat(host), 'art/rank-hats/kyuubi-three-tails.png');
+  assert.equal(kyuubiSealedHat(host), 'art/rank-hats/kyuubi-three-tails-v2.png');
   assert.equal(kyuubiSealedHat(other), undefined, 'only the host');
   nextRound(game);
   cast(game, host, 3, host);
@@ -66,5 +66,5 @@ test('the host wears the Kurama Chakra Mode, Level II and Tailed Beast Mode hats
 
 test('the battle board puts the form hat on the host and keeps The Fox Unleashed hat first', () => {
   assert.ok(match.includes('hat.src = unit.kyuubiUnleashed ? kyuubiUnleashedHat\n      : kyuubiSealedHat(unit) ?? rankHats.get('));
-  assert.match(fs.readFileSync(path.join(root, '.shinobi-arena/index.html'), 'utf8'), /match\.js\?v=kurama-4/);
+  assert.match(fs.readFileSync(path.join(root, '.shinobi-arena/index.html'), 'utf8'), /match\.js\?v=kurama-5/);
 });
