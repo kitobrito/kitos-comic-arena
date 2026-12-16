@@ -734,6 +734,10 @@
     mode: { 1: 'art/rank-hats/kurama-chakra-mode.png', 2: 'art/rank-hats/kurama-chakra-mode-2.png', 3: 'art/rank-hats/kurama-tailed-beast-mode.png' },
   };
   const kyuubiSealedHat = unit => kyuubiSealedHats.tails[unit.kyuubi?.tails] ?? kyuubiSealedHats.mode[unit.kyuubi?.mode];
+  // Shukaku after The Shukaku Unleashed, and the ally he is sealed inside (The Shukaku Sealed). A Kurama form hat
+  // comes first on a host carrying both.
+  const shukakuHat = 'art/rank-hats/shukaku.png';
+  const beastHat = unit => kyuubiSealedHat(unit) ?? (unit.shukakuUnleashed || unit.shukakuHost ? shukakuHat : undefined);
 
   function portraitKindFor(unit) {
     if (unit.portraitKind) return unit.portraitKind;
@@ -963,9 +967,10 @@
     hat.alt = '';
     // Kurama's hat becomes the Nine-Tailed Fox once he has used The Fox Unleashed.
     hat.src = unit.kyuubiUnleashed ? kyuubiUnleashedHat
-      : kyuubiSealedHat(unit) ?? rankHats.get(playerRank(unit.side)) ?? rankHats.get(defaultRank);
+      : beastHat(unit) ?? rankHats.get(playerRank(unit.side)) ?? rankHats.get(defaultRank);
     if (unit.kyuubiUnleashed) hat.classList.add('kyuubi-unleashed-hat');
     else if (kyuubiSealedHat(unit)) hat.classList.add('kyuubi-sealed-hat');
+    else if (beastHat(unit)) hat.classList.add('shukaku-hat');
     const health = BattleBoard.createHealthBar(`${unit.fighter.name} health`, unit);
     const { hp, hpCap, displayMaxHp } = BattleBoard.healthMetrics(unit);
     health.append(element('span', BattleBoard.formatHealth(hp, hpCap, displayMaxHp), 'health-text'));

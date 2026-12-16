@@ -1,16 +1,20 @@
 'use strict';
 
-// Shukaku: the One-Tailed Beast. Sand Buckshot, Drilling Air Bullet, Shukaku Tailed Beast Bomb (which swaps to Grand
-// Sand Mausoleum Seal for 2 turns) and Shukaku Tail Defense. Unlocked by "The One-Tailed Beast" (Jinchuuriki rank).
-// Battle rules are in combat-kits.js; the banish win rule is in combat.js (checkWinner).
+// Shukaku: the One-Tailed Beast. Like Kurama, he starts with only two skills: The Shukaku Sealed seals him into an
+// ally, and The Shukaku Unleashed brings him onto the battlefield with his alternates (Sand Buckshot, Drilling Air
+// Bullet, Shukaku Tailed Beast Bomb, which swaps to Grand Sand Mausoleum Seal for 2 turns, and Shukaku Tail Defense).
+// The alternates carry a `group`, so the Characters & Skills page can fold them away. Unlocked by "The One-Tailed
+// Beast" (Jinchuuriki rank). Battle rules are in combat-kits.js; the banish win rule is in combat.js (checkWinner).
 (() => {
   const { roster, art } = globalThis.shinobiRoster;
   const id = '/chars/shukaku';
   const missionName = 'The One-Tailed Beast';
   const chakra = { taijutsu: 11, bloodline: 24, ninjutsu: 5, genjutsu: 40, random: 3 };
   const picture = (file, kind) => ({ asset: art.push('art/shukaku/' + file) - 1, kind, alt: '', title: '' });
+  const unleashed = 'The Shukaku Unleashed';
   const skill = (name, description, cooldown, file, classes, ...costs) => ({
     name, description, cooldown: cooldown ? String(cooldown) : 'None', classes, chakra: costs.length ? '' : 'None',
+    ...(name.startsWith('The Shukaku ') ? {} : { group: unleashed }),
     images: [picture(file, 'skill'), ...costs.map(type => ({ asset: chakra[type], kind: 'page-energy', alt: type, title: type }))],
   });
 
@@ -21,6 +25,14 @@
     unlock: 'Mission: ' + missionName,
     images: [picture('portrait.jpg', 'pageborda')],
     skills: [
+      // Shukaku's own two skills (the only boxes he has in battle until he uses one of them).
+      skill('The Shukaku Sealed',
+        'The Shukaku is sealed within one ally permanently. Shukaku dies and cannot be revived by other characters. The ally is granted 80 points of destructible defense and 1 extra random chakra every turn, and 5 destructible defense every turn for the rest of the game.',
+        0, 'the-shukaku-sealed.jpg', 'Chakra, Instant.', 'random'),
+      skill('The Shukaku Unleashed',
+        'Shukaku joins the battlefield himself and swaps his skills to his alternates. From then on, stun effects on Shukaku last 1 less turn and he gains 5 points of destructible defense every time he uses a new skill.',
+        0, 'the-shukaku-unleashed.jpg', 'Chakra, Instant.', 'random'),
+      // His alternates, The Shukaku Unleashed (after he uses The Shukaku Unleashed).
       skill('Sand Buckshot',
         'Deals 15 piercing damage to one enemy and 5 piercing damage to the others. Delays the target\'s new harmful skills by 1 turn.',
         0, 'sand-buckshot.jpg', 'Physical, Ranged, Instant.', 'bloodline'),
