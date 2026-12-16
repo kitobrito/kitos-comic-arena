@@ -13,9 +13,11 @@ test('a delayed Shinobi cast survives both players reconnecting through ingame.h
     test.setTimeout(60_000);
     setPersistenceCollectionsForTests({
         users: {
+            // Missions reset by a rework are stored under their new progress key.
             findOne: async ({ username }) => ['alice', 'bob'].includes(username) ? { username, shinobiArena: { ranked: { wins: username === 'bob' ? 20 : 0, experience: username === 'bob' ? 29500 : 0 }, missions: { completed: [
                     '/mission/the-blue-beast-of-the-leaf', '/mission/blondes-have-all-the-fun',
-                ] } } } : null,
+                ].map(id => globalThis.ShinobiMissions.missions.find(mission => mission.id === id))
+                    .map(mission => mission.progressKey ?? mission.id) } } } : null,
             updateOne: async () => ({}),
         },
     });

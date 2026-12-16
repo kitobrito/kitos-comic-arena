@@ -16,9 +16,11 @@ test('Shinobi private match replays chakra assignments and transformations after
     setPersistenceCollectionsForTests({
         users: {
             async findOne({ username }) {
-                return players.includes(username) ? { username, shinobiArena: { missions: { completed: [
-                    '/mission/the-blue-beast-of-the-leaf', '/mission/blondes-have-all-the-fun',
-                ] } } } : null;
+                // Missions that were reset by a rework are stored under their new progress key.
+                const completed = ['/mission/the-blue-beast-of-the-leaf', '/mission/blondes-have-all-the-fun']
+                    .map(id => globalThis.ShinobiMissions.missions.find(mission => mission.id === id))
+                    .map(mission => mission.progressKey ?? mission.id);
+                return players.includes(username) ? { username, shinobiArena: { missions: { completed } } } : null;
             },
             async updateOne() {
                 throw new Error('A private match must not write ranked results.');

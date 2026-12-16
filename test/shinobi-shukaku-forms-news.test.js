@@ -14,7 +14,7 @@ test('Shukaku forms news post explains both new skills and shows all of Shukaku\
   const news = { updateOne: async (query, update) => { queries.push(query); saved.push(update.$set); } };
   const appState = { findOne: async () => null, updateOne: async () => {} };
   await require('../shinobi-shukaku-forms-news.cjs')(news, appState, function ObjectId(value) { this.id = value; });
-  assert.equal(queries[0]._id.id, '6a211c110000000000000070');
+  assert.equal(queries[0]._id.id, '6a211c110000000000000071');
   const { blocks, paragraphs, title } = saved[0];
   assert.deepEqual(blocks.filter(block => block.type === 'character'), [{ type: 'character', id: '/chars/shukaku', allSkills: true }]);
   const text = paragraphs.join(' ');
@@ -31,6 +31,6 @@ test('server publishes the Shukaku forms post at startup and no other post uses 
   const root = path.join(__dirname, '..');
   assert.ok(fs.readFileSync(path.join(root, 'server.js'), 'utf8').includes("require('./shinobi-shukaku-forms-news.cjs')"));
   const others = fs.readdirSync(root).filter(file => file.endsWith('.cjs') && file !== 'shinobi-shukaku-forms-news.cjs')
-    .filter(file => fs.readFileSync(path.join(root, file), 'utf8').includes('6a211c110000000000000070'));
+    .filter(file => fs.readFileSync(path.join(root, file), 'utf8').includes('6a211c110000000000000071'));
   assert.deepEqual(others, []);
 });

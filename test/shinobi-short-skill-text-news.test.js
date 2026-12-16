@@ -31,7 +31,8 @@ test('shorter text keeps every number and the editor changes', () => {
   assert.match(text('/chars/edo-tensei-pakura-(s)', 'Orb Conjuration (3)'), /heals 15 health.*take 15 affliction damage\. Becomes Orb Conjuration \(4\)\./);
   assert.match(text('/chars/edo-tensei-pakura-(s)', 'Extremely Steaming Murder'), /40 affliction damage.*5 health or less \(5 more per orb/);
   assert.match(text('/chars/drunken-lee', 'Unpredictable Assault'), /^Deals 15 damage/);
-  assert.match(text('/chars/drunken-lee', 'Drunken Fist'), /^Deals 25 damage.*If Sippin’ on Gin and Juice was used last turn, this also casts Lee’n Back on Lee\./);
+  // 30, as Drunken Fist has always dealt (the shorter text said 25 by mistake).
+  assert.match(text('/chars/drunken-lee', 'Drunken Fist'), /^Deals 30 damage.*If Sippin’ on Gin and Juice was used last turn, this also casts Lee’n Back on Lee\./);
   assert.doesNotMatch(text('/chars/drunken-lee', 'Sippin’ on Gin and Juice'), /Drunken Fist/);
   assert.match(text('/chars/sasori-of-the-red-sand-(s)', 'Iron Sand Block'), /becomes Iron Sand: World Method\./);
   assert.match(text('/chars/hyuuga-neji', '8-Trigrams 64-Palms'), /\(2, 4, 8, 16, 32\)/);

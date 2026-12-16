@@ -25,6 +25,13 @@ globalThis.ShinobiCombat = (() => {
       get: () => hp,
       set: next => { hp = unit.hpCap == null ? next : Math.min(next, unit.hpCap); },
     });
+    // Lowering a character's maximum health (Soul Snatch, Extremely Steaming Murder) also lowers health above it.
+    let hpCap;
+    Object.defineProperty(unit, 'hpCap', {
+      enumerable: true, configurable: true,
+      get: () => hpCap,
+      set: next => { hpCap = next; if (next != null && hp > next) hp = next; },
+    });
     let shields = 0;
     Object.defineProperty(unit, 'game', { value: null, writable: true, enumerable: false, configurable: true });
     Object.defineProperty(unit, 'shields', {
@@ -34,7 +41,7 @@ globalThis.ShinobiCombat = (() => {
         const gained = next - shields;
         const game = unit.game;
         // The Reaper of Death's Ethereal Being: only he can give himself destructible defense.
-        if (gained > 0 && extra[id]?.ethereal && game?.context?.source !== unit) return;
+        if (gained > 0 && extra[unit.fighter?.id]?.ethereal && game?.context?.source !== unit) return;
         if (gained > 0 && game?.context?.source) next = shields + edited(game, game.context.source, 'defense', gained);
         shields = next;
       },
@@ -196,6 +203,7 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function heal(game, unit, value) {
+    if (!Number.isFinite(value)) return;
     if (toxic(game) || kamuiTransportBlocks(game, game.context?.source, unit)) return;
     value = edited(game, game.context?.source, 'heal', value);
     if (extra[unit.fighter.id]?.ethereal && game.context?.source !== unit) return;
@@ -271,9 +279,7 @@ globalThis.ShinobiCombat = (() => {
     }
     const edo = game.teams[unit.side].find(ally => ally.hp && ally.edoReserve);
     if (edo && edo !== unit) {
-      const replacement = createFighter(edo.edoReserve.id, unit.side, unit.slot);
-      for (const key of Object.keys(unit)) delete unit[key];
-      Object.assign(unit, replacement, { hp: 35, acted: game.turn });
+      becomeFighter(game, unit, createFighter(edo.edoReserve.id, unit.side, unit.slot), 35);
       game.ticks = game.ticks.filter(entry => entry.source !== unit);
       game.recurring = game.recurring.filter(entry => entry.source !== unit);
       edo.edoReserve = null;
@@ -304,12 +310,23 @@ globalThis.ShinobiCombat = (() => {
     }
   }
 
+  // Swaps everything about `unit` for `replacement`'s, keeping `unit`'s health, defense and maximum-health
+  // accessors (copying them over as plain values dropped the maximum-health limit and the editor's defense rules).
+  function becomeFighter(game, unit, replacement, hp, state = {}) {
+    const accessors = ['hp', 'shields', 'hpCap'];
+    for (const key of Object.keys(unit)) if (!accessors.includes(key)) delete unit[key];
+    const values = { ...replacement };
+    for (const key of accessors) delete values[key];
+    Object.assign(unit, values, { acted: game.turn }, state);
+    unit.hpCap = undefined;
+    unit.shields = replacement.shields;
+    unit.hp = hp;
+  }
+
   // Turns `unit` into a fresh copy of another fighter in the same slot (skills, portrait and all), with `hp` health.
   // Effects the old fighter had started stop; it can act again next turn.
   function transform(game, unit, id, hp, state = {}) {
-    const replacement = createFighter(id, unit.side, unit.slot);
-    for (const key of Object.keys(unit)) delete unit[key];
-    Object.assign(unit, replacement, { hp, acted: game.turn }, state);
+    becomeFighter(game, unit, createFighter(id, unit.side, unit.slot), hp, state);
     game.ticks = game.ticks.filter(entry => entry.source !== unit);
     game.recurring = game.recurring.filter(entry => entry.source !== unit);
   }
@@ -960,11 +977,12 @@ globalThis.ShinobiCombat = (() => {
   }
 
   // A team is beaten once every member is dead or banished (treated as dead): two dead and one banished, or one
-  // banished and the other two dying before the banish ends.
+  // banished and the other two dying before the banish ends. Only a pending revive (Hidden Izanagi) keeps a fallen
+  // team in the match; other effects that resolve after their user dies (watchers, Heaven Concealed's meteor) do not.
   function checkWinner(game) {
     const banished = unit => unit.effects.forgotten?.until >= game.turn;
     const alive = game.teams.map((_, side) => game.teams[side].some(unit => unit.hp > 0 && !banished(unit)) ||
-      game.ticks.some(entry => entry.resolveWhileDefeated && entry.source.side === side));
+      game.ticks.some(entry => entry.keepsTeamAlive && entry.source.side === side));
     if (!alive[0] || !alive[1]) game.winner = alive[0] ? 0 : alive[1] ? 1 : 'draw';
   }
 
@@ -1199,7 +1217,8 @@ globalThis.ShinobiCombat = (() => {
               if (harmful && target.side !== unit.side) extra[target.fighter.id]?.onTargeted?.(game, target, unit, classes);
             }
           },
-          apply: effect => effect.action(game, unit, ordered ?? (Array.isArray(recipients) ? eligible : eligible[0])),
+          apply: effect => safely(game, `${unit.fighter.name}'s ${name}`,
+            () => effect.action(game, unit, ordered ?? (Array.isArray(recipients) ? eligible : eligible[0]))),
           afterEffects() {
             if (harmful) for (const recipient of eligible) {
               if (recipient.side === unit.side) continue;
@@ -1334,6 +1353,19 @@ globalThis.ShinobiCombat = (() => {
     }
   }
 
+  // A skill that fails part-way (a rare combination, such as a copied skill missing its owner's state) stops
+  // there instead of throwing: a throw would stop the whole turn and leave an online match unable to continue.
+  // The same thing happens every time the match is replayed, so both players still see the same battle.
+  function safely(game, what, run) {
+    try {
+      return run();
+    } catch (error) {
+      game.log.push(`${what} could not finish.`);
+      if (typeof console !== 'undefined') console.error(`Shinobi battle: ${what} failed:`, error);
+      return undefined;
+    }
+  }
+
   function resolveOngoingEffects(game) {
     game.turn++;
     const due = game.ticks.filter(entry => entry.turn === game.turn);
@@ -1346,13 +1378,15 @@ globalThis.ShinobiCombat = (() => {
       canApply: entry => (entry.resolveWhileDefeated || entry.source.hp) &&
         (entry.ignoresStun || effect(game, entry.source, 'stunImmune') || effect(game, entry.source, 'chirikuRage') ||
           !effect(game, entry.source, 'stun')?.includes('all')) && entry.shouldContinue(),
-      apply: entry => entry.action(),
+      apply: entry => safely(game, `${entry.source.fighter.name}'s ongoing effect`, () => entry.action()),
     });
     game.context = null;
     const recurring = game.recurring.filter(entry => (entry.source.hp || entry.persistsAfterDefeat) && entry.active());
     game.recurring = recurring;
     for (const entry of recurring) {
-      if ((entry.source.hp || entry.persistsAfterDefeat) && entry.source.side === active(game)) entry.run();
+      if ((entry.source.hp || entry.persistsAfterDefeat) && entry.source.side === active(game)) {
+        safely(game, `${entry.source.fighter.name}'s ongoing effect`, () => entry.run());
+      }
     }
   }
 
@@ -1401,6 +1435,8 @@ globalThis.ShinobiCombat = (() => {
     }
     checkWinner(game);
     if (game.winner === null) gather(game);
+    // Start-of-turn passives run while gathering chakra (Chomei's strikes, for one) can finish off a team.
+    checkWinner(game);
   }
 
   function turnEnd(game) {

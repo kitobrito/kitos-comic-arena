@@ -2,7 +2,7 @@
 
 const title = 'Shukaku update: The Shukaku Sealed and The Shukaku Unleashed';
 const key = 'shinobi-shukaku-forms-news-v1';
-const id = '6a211c110000000000000070';
+const id = '6a211c110000000000000071';
 const paragraphs = [
     'Shukaku now starts the battle like Kurama, with only two skills, and you choose how he fights.',
     'The Shukaku Sealed seals Shukaku inside one ally for good. Shukaku dies and cannot be revived by other characters, and the ally gets 80 points of destructible defense, 1 extra random chakra every turn and 5 more destructible defense every turn for the rest of the game.',
