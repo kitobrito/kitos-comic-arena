@@ -744,6 +744,8 @@
 
   function portraitKindFor(unit) {
     if (unit.portraitKind) return unit.portraitKind;
+    // Hidan (S) wears his skull face while his Blood Curse Ritual is active.
+    if (unit.bloodCurse?.owner && engine.effect(game, unit, 'bloodCurse')) return 'blood-curse-ritual';
     return engine.effect(game, unit, 'guySeventhGate') ? 'seventh-gate'
       : engine.effect(game, unit, 'guySixthGate') ? 'sixth-gate'
       : engine.effect(game, unit, 'livingCorpseReanimation') ? 'reanimation' : undefined;

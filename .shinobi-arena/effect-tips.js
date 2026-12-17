@@ -3462,24 +3462,30 @@ globalThis.shinobiEffectTips = {
   }
  },
   "/chars/hidan-(s)": {
-  "Reaping Scythe": {
-  "self": [
-  "Ignores stuns.",
-  "Destructible defense." ],
+  "Bloodletting": {
   "enemy": [
-  "'Curse of Jashin' can target them next turn." ]
+  "Bleeding: takes 10 affliction damage.",
+  "'Blood Curse Ritual' can target them." ],
+  "self": [
+  "Bleeding: takes 10 affliction damage." ]
   },
-  "Curse of Jashin": {
+  "Self-Mutilate": {
+  "self": [
+  "Non-mental skills are stunned." ],
   "enemy": [
-  "Harmful skills used on Hidan are reflected onto them.",
-  "'Impale' can target them." ],
-  "self": [
-  "Harmful skills used on Hidan are reflected onto the cursed enemy.",
-  "'Impale' can be used." ]
+  "Non-mental skills are stunned." ]
   },
-  "Immortality": {
+  "Blood Curse Ritual": {
+  "enemy": [
+  "Damage, healing, stuns and other effects they receive are also received by Hidan, and his by them." ],
   "self": [
-  "Invulnerable." ]
+  "Damage, healing, stuns and other effects he receives are also received by the cursed enemy, and theirs by him.",
+  "Damage he deals to himself heals him instead.",
+  "'Blood Symbol' is replaced by 'Jashin's Sacrifice'." ]
+  },
+  "Passive: Gift of Immortality": {
+  "self": [
+  "The next time a skill would kill him, a stack is used and he stays at 1 health." ]
   }
  },
   "/chars/kakuzu-(s)": {

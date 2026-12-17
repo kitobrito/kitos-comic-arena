@@ -132,6 +132,29 @@ globalThis.ShinobiCombat = (() => {
     return Boolean(unit.cannotTarget?.some(entry => entry.target === target && entry.active(game)));
   }
 
+  // Hidan (S)'s Blood Curse Ritual: the character `unit` is linked to while it lasts (Hidan's cursed enemy, or Hidan
+  // for that enemy). Everything either of them receives is also received by the other, in full; what is passed on
+  // this way is not passed back again (game.bloodCurseSharing).
+  function bloodCursePartner(game, unit) {
+    const link = unit?.bloodCurse;
+    return link && link.until >= game.turn && unit.hp > 0 && link.partner.hp > 0 ? link.partner : null;
+  }
+
+  function shareBloodCurse(game, unit, run) {
+    const partner = !game.bloodCurseSharing && bloodCursePartner(game, unit);
+    if (!partner) return;
+    game.bloodCurseSharing = true;
+    try { run(partner); } finally { game.bloodCurseSharing = false; }
+  }
+
+  // Damage passed on by Blood Curse Ritual: the amount the other one actually took, straight to health (in full).
+  function bloodCurseDamage(game, unit, amount) {
+    if (!unit.hp || amount <= 0) return;
+    const { hpLost } = resolution.applyResolvedDamage(unit, Math.round(amount), effect(game, unit, 'survival') ? 1 : 0);
+    game.log.push(`${nameOf(unit)} took ${hpLost} damage through Blood Curse Ritual.`);
+    if (!unit.hp) defeat(game, unit);
+  }
+
   function apply(game, unit, key, rounds, value = true, harmful = false) {
     const source = game.context?.source;
     if (game.context?.noEffects || kamuiTransportBlocks(game, source, unit) || monsterTauntBlocks(game, source, unit)) return;
@@ -149,6 +172,7 @@ globalThis.ShinobiCombat = (() => {
     unit.effects[key] = { until: game.turn + rounds * 2 - 1, value };
     const origin = statusOrigin(game, harmful);
     if (origin) unit.effects[key].origin = origin;
+    if (key !== 'stun') shareBloodCurse(game, unit, partner => apply(game, partner, key, rounds, value, harmful));
     if (key === 'invulnerable' && !game.sharingGuard) {
       const partner = effect(game, unit, 'sixPathsPartner');
       if (partner?.hp) {
@@ -177,6 +201,7 @@ globalThis.ShinobiCombat = (() => {
     unit.marks.set(source, entries);
     const origin = statusOrigin(game, source.side !== unit.side);
     if (origin) (unit.statusMarks ??= new Map()).set(`${source.side}:${source.slot}:${name}`, { origin, source, name });
+    shareBloodCurse(game, unit, partner => mark(game, partner, source, name, rounds));
   }
 
   const marked = (game, unit, source, name) => (unit.marks.get(source)?.[name] ?? -1) >= game.turn;
@@ -211,6 +236,13 @@ globalThis.ShinobiCombat = (() => {
         effect(game, unit, 'guySixthGate')) return;
     const healing = resolution.applyResolvedHealing(unit, value, unit.hpCap ?? 100);
     if (healing) game.log.push(`${nameOf(unit)} recovered ${healing} health.`);
+    // Blood Curse Ritual: the other one recovers the same amount (unless they can't be healed).
+    if (healing) shareBloodCurse(game, unit, partner => {
+      if (partner.mangekyo || effect(game, partner, 'friendlyGuard') || effect(game, partner, 'healBlock') ||
+          effect(game, partner, 'guySixthGate')) return;
+      const shared = resolution.applyResolvedHealing(partner, healing, partner.hpCap ?? 100);
+      if (shared) game.log.push(`${nameOf(partner)} recovered ${shared} health through Blood Curse Ritual.`);
+    });
   }
 
   // Classes of skills a fighter's own kit ignores right now (Chomei's Cocoon and Seven Tails).
@@ -278,6 +310,13 @@ globalThis.ShinobiCombat = (() => {
   function defeat(game, unit) {
     if (unit.hp > 0 && extra[unit.fighter.id]?.ethereal) {
       game.log.push(`${nameOf(unit)} can't be killed instantly.`);
+      return;
+    }
+    // Hidan (S)'s Passive: Gift of Immortality: a stack is used and he stays alive (at 1 health if he was at 0).
+    if (unit.immortality > 0) {
+      unit.immortality--;
+      unit.hp = Math.max(1, unit.hp);
+      game.log.push(`${nameOf(unit)} refused to die.`);
       return;
     }
     if (unit.jionguHearts > 0) {
@@ -631,7 +670,17 @@ globalThis.ShinobiCombat = (() => {
         if (!target.hp) defeat(game, target);
       }).ignoresStun = true;
     }
+    // Blood Curse Ritual: damage Hidan deals to himself heals him instead, and the cursed enemy takes it.
+    if (source === target && !game.bloodCurseSharing && target.bloodCurse?.owner && bloodCursePartner(game, target)) {
+      const amount = Math.max(0, Math.round(value));
+      const partner = bloodCursePartner(game, target);
+      game.bloodCurseSharing = true;
+      try { heal(game, target, amount); } finally { game.bloodCurseSharing = false; }
+      shareBloodCurse(game, target, () => bloodCurseDamage(game, partner, amount));
+      return 0;
+    }
     const { hpLost: damage } = resolution.applyResolvedDamage(target, Math.max(0, Math.round(value)), minimum);
+    if (damage) shareBloodCurse(game, target, partner => bloodCurseDamage(game, partner, damage));
     if (damage && source.side !== target.side) {
       (source.lastHit ??= new Map()).set(target, game.turn);
     }
@@ -733,6 +782,7 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function stun(game, unit, type, rounds, ignoreGuard = false) {
+    const requested = rounds;
     if (effect(game, unit, 'longerStun')) rounds++;
     rounds -= effect(game, game.context?.source ?? unit, 'stunShortened') || 0;
     if (rounds <= 0) return;
@@ -752,6 +802,8 @@ globalThis.ShinobiCombat = (() => {
     // Kurama's The Fox Unleashed and Shukaku's The Shukaku Unleashed: stuns on him last 1 less turn.
     if ((unit.kyuubiUnleashed || unit.beastUnleashed) && --rounds <= 0) return;
     apply(game, unit, 'stun', rounds, (effect(game, unit, 'stun') ?? []).concat(type), true);
+    // Blood Curse Ritual: the stun Hidan or his cursed enemy receives is also received by the other.
+    shareBloodCurse(game, unit, partner => stun(game, partner, type, requested, true));
     // Shinobi War A (S): being stunned resets Version 2 Lightning Cloak's dodge chance.
     if (unit.allianceDodgeStacks && effect(game, unit, 'stun')) {
       unit.allianceDodgeStacks = 0;

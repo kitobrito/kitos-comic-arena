@@ -4929,21 +4929,119 @@ globalThis.buildShinobiKits = ({
         u.sasoriDamageLog.push({ turn: g.turn, damage });
       },
     }),
-    'hidan-(s)': [
-      enemy((g, u, t) => {
-        hit(g, u, t, 20);
-        u.shields += 10;
-        apply(g, u, 'stunImmune', 1);
-        mark(g, t, u, 'reapingScythe', 2);
-      }, { validTarget: (g, u, t) => effect(g, u, 'reflectTo') !== t }),
-      enemy((g, u, t) => apply(g, u, 'reflectTo', 2, t),
-        { validTarget: (g, u, t) => marked(g, t, u, 'reapingScythe') }),
-      enemy((g, u, t) => {
-        hit(g, u, t, 40, 'piercingIgnoresGuard');
-        disrupt(g, t, ['bloodline', 'ninjutsu'], u);
-      }, { validTarget: (g, u, t) => effect(g, u, 'reflectTo') === t }),
-      block,
-    ],
+    // Hidan (S) (December 17 rework). His first box cycles: Blood Symbol, then Blood Curse Ritual, then (while the
+    // ritual lasts) Jashin's Sacrifice, then Blood Symbol again. Most of his skills please Jashin; every 2 pleasings
+    // (in one turn, or on his own turns in a row) give an immortality stack (Passive: Gift of Immortality), used up in
+    // combat.js's defeat. The ritual's sharing of damage, healing, stuns and other effects is in combat.js too.
+    'hidan-(s)': (() => {
+      const silenced = g => Boolean(g.context?.noEffects);
+      const cursed = (g, u) => {
+        const link = u.bloodCurse;
+        return link?.owner && link.until >= g.turn && u.hp > 0 && link.partner.hp > 0 ? link.partner : null;
+      };
+      const showGift = u => {
+        if (u.effects.jashinGift) return;
+        const entry = { value: true,
+          origin: { side: u.side, slot: u.slot, index: 6, name: 'Passive: Gift of Immortality', harmful: false } };
+        Object.defineProperty(entry, 'until', { enumerable: true, configurable: true,
+          get: () => (u.immortality > 0 ? Infinity : -1) });
+        Object.defineProperty(entry, 'lines', { enumerable: true, configurable: true,
+          get: () => [`${u.immortality} immortality stack${u.immortality === 1 ? '' : 's'}.`] });
+        u.effects.jashinGift = entry;
+      };
+      // Jashin is pleased `times` times. The count carries over only from Hidan's own previous turn.
+      const please = (g, u, times = 1) => {
+        if (u.jashinTurn !== g.turn) {
+          if (u.jashinTurn !== g.turn - 2) u.jashinCount = 0;
+          u.jashinTurn = g.turn;
+        }
+        u.jashinCount = (u.jashinCount ?? 0) + times;
+        while (u.jashinCount >= 2) {
+          u.jashinCount -= 2;
+          u.immortality = (u.immortality ?? 0) + 1;
+          g.log.push(`Jashin is pleased: ${u.fighter.name} gained an immortality stack.`);
+        }
+        showGift(u);
+      };
+      // Prayer removes these enemy effects even when they carry no record of who put them there.
+      const enemyEffectKeys = ['stun', 'weakness', 'exposed', 'ignoreHelpful', 'friendlyGuard', 'harmStun', 'supportStun',
+        'nonMentalHarmStun', 'stunSkillBlock', 'halfPower', 'harmTax', 'skillTax', 'genjutsuTax', 'forcedTarget', 'blind',
+        'delayCast', 'classWeakness', 'classTax', 'supportTax', 'stunShortened', 'granite', 'daruiSoulNullification',
+        'gyukiSilence', 'rangedExposure', 'poisonFragile'];
+      const bloodSymbol = self((g, u) => {
+        if (silenced(g)) return;
+        gainChakra(g, u.side);
+        heal(g, u, 15);
+        u.hidanSymbol = true;
+        please(g, u);
+      });
+      const ritual = enemy((g, u, t) => {
+        if (silenced(g)) return;
+        const until = g.turn + 3 * 2 - 1;
+        u.bloodCurse = { partner: t, until, owner: true };
+        t.bloodCurse = { partner: u, until };
+        u.hidanSymbol = false;
+        for (const [unit, harmful] of [[u, false], [t, true]]) {
+          const link = unit.bloodCurse;
+          const entry = { value: true,
+            origin: { side: u.side, slot: u.slot, index: 4, name: 'Blood Curse Ritual', harmful } };
+          Object.defineProperty(entry, 'until', { enumerable: true, configurable: true,
+            get: () => (unit.bloodCurse === link && u.hp > 0 && t.hp > 0 ? until : -1) });
+          unit.effects.bloodCurse = entry;
+        }
+        g.log.push(`${u.fighter.name} linked himself to ${t.fighter.name}.`);
+        please(g, u);
+      }, { catalogIndex: 4, cooldownSlot: 4, cannotReflect: true,
+        validTarget: (g, u, t) => marked(g, t, u, 'hidanBleed') });
+      const sacrifice = self((g, u) => {
+        const partner = cursed(g, u);
+        hit(g, u, u, 45, 'piercing');
+        if (silenced(g)) return;
+        please(g, u, 2);
+        if (partner && !partner.hp) {
+          please(g, u, 2);
+          gainChakra(g, u.side);
+        }
+      }, { catalogIndex: 5, cooldownSlot: 5 });
+      return [
+        // Blood Symbol, then Blood Curse Ritual, then Jashin's Sacrifice while the ritual lasts.
+        { ...bloodSymbol, replace: (g, u) => (cursed(g, u) ? sacrifice : u.hidanSymbol ? ritual : null) },
+        // Bloodletting: the bleed is 10 affliction damage now and on the next turn.
+        enemy((g, u, t) => {
+          const canApply = available(g, u, t);
+          hit(g, u, t, 10, 'piercing');
+          if (canApply) mark(g, t, u, 'hidanBleed', 2);
+          const bleed = () => hit(g, u, t, 10, 'affliction');
+          bleed();
+          tick(g, u, 2, bleed);
+        }),
+        // Self-Mutilate: during Blood Curse Ritual the stun is also received by the cursed enemy.
+        self((g, u) => {
+          hit(g, u, u, 30, 'piercing');
+          if (silenced(g) || !u.hp) return;
+          stun(g, u, 'non-mental', 1, true);
+          please(g, u);
+        }),
+        // Prayer: what it removes from Hidan is also removed from the cursed enemy.
+        self((g, u) => {
+          if (silenced(g)) return;
+          const partner = cursed(g, u);
+          const removed = [];
+          for (const [key, entry] of Object.entries(u.effects)) {
+            const fromEnemy = entry?.origin ? entry.origin.side !== u.side && entry.origin.harmful : enemyEffectKeys.includes(key);
+            if (fromEnemy || (key === 'stun' && entry)) {
+              removed.push(key);
+              delete u.effects[key];
+            }
+          }
+          u.traps = u.traps.filter(entry => entry.owner.side === u.side);
+          for (const [source] of u.marks) if (source.side !== u.side) u.marks.delete(source);
+          if (partner) for (const key of removed) delete partner.effects[key];
+          heal(g, u, 15);
+          please(g, u);
+        }, { usableWhileStunned: true }),
+      ];
+    })(),
     'monster-form-kakuzu-(s)': Object.assign([
       enemies((g, u, targets) => {
         if (g.context?.noEffects) return;
