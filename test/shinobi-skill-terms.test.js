@@ -148,7 +148,7 @@ test('Settings > Glossary explains every effect, and opens from Settings and the
   assert.deepEqual(terms, [...terms].sort((x, y) => x.localeCompare(y)), 'alphabetical');
   assert.equal(typeof window.ShinobiGlossary.open, 'function');
   assert.match(read('.shinobi-arena/arena-select.js'), /proxy\('Glossary', function \(\) \{ if \(window\.ShinobiGlossary\) window\.ShinobiGlossary\.open\(\); \}\);/);
-  assert.ok(read('.shinobi-arena/index.html').includes('<script src="glossary.js?v=skill-terms-1"></script>'));
+  assert.ok(read('.shinobi-arena/index.html').match(/<script src="glossary\.js\?v=(skill-terms|beasts)-\d+"><\/script>/));
   assert.ok(read('shinobi-router.cjs').includes("'glossary.js'"), 'the server sends the file');
 });
 

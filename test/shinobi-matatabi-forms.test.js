@@ -24,10 +24,10 @@ const match = fs.readFileSync(path.join(__dirname, '../.shinobi-arena/match.js')
 const beastHat = new Function(`${match.slice(match.indexOf('  const kyuubiSealedHats = {'),
   match.indexOf(';\n', match.indexOf('  const beastHat = unit =>')) + 1)}\nreturn beastHat;`)();
 
-test('Matatabi starts with only The Matatabi Sealed and The Matatabi Unleashed', () => {
+test('Matatabi starts with only The Matatabi Unleashed (free) and The Matatabi Sealed (1 random)', () => {
   const { game, matatabi } = battle();
-  assert.deepEqual(names(game, matatabi), ['The Matatabi Sealed', 'The Matatabi Unleashed']);
-  assert.deepEqual(engine.skillCosts(game, matatabi, 0), ['random']);
+  assert.deepEqual(names(game, matatabi), ['The Matatabi Unleashed', 'The Matatabi Sealed']);
+  assert.deepEqual(engine.skillCosts(game, matatabi, 0), []);
   assert.deepEqual(engine.skillCosts(game, matatabi, 1), ['random']);
   const tips = globalThis.shinobiEffectTips['/chars/matatabi'];
   assert.ok(tips['The Matatabi Sealed'].ally);
@@ -36,7 +36,7 @@ test('Matatabi starts with only The Matatabi Sealed and The Matatabi Unleashed',
 
 test('The Matatabi Unleashed swaps in her skills, gives 15 unpierceable reduction and shortens stuns', () => {
   const { game, matatabi, sasuke, shikamaru } = battle();
-  cast(game, matatabi, 1, matatabi);
+  cast(game, matatabi, 0, matatabi);
   assert.deepEqual(names(game, matatabi), ['Matatabi Fire', 'Matatabi Claw', 'Matatabi Tailed Beast Bomb', 'The Matatabi Unleashed']);
   assert.equal(globalThis.shinobiRoster.roster.find(entry => entry.id === '/chars/matatabi').skills
     .some(skill => skill.name === 'Matatabi Two Tails'), false, 'Matatabi Two Tails is gone');
@@ -55,7 +55,7 @@ test('The Matatabi Unleashed swaps in her skills, gives 15 unpierceable reductio
 test('The Matatabi Sealed kills Matatabi for good; the ally gets 50 defense, 15 unpierceable reduction and 1 chakra a turn', () => {
   const { game, matatabi, naruto, sakura, sasuke } = battle();
   assert.equal(beastHat(naruto), undefined);
-  cast(game, matatabi, 0, naruto);
+  cast(game, matatabi, 1, naruto);
   assert.equal(matatabi.hp, 0);
   assert.equal(matatabi.noRevive, true);
   assert.equal(naruto.shields, 50);
@@ -75,10 +75,10 @@ test('a silenced Matatabi Sealed or Matatabi Unleashed does nothing', () => {
   for (const index of [0, 1]) {
     const { game, matatabi, naruto } = battle();
     matatabi.effects.granite = { until: game.turn + 2, value: true };
-    cast(game, matatabi, index, index ? matatabi : naruto);
+    cast(game, matatabi, index, index ? naruto : matatabi);
     assert.equal(matatabi.hp, 100);
     assert.equal(naruto.shields, 0);
-    assert.deepEqual(names(game, matatabi), ['The Matatabi Sealed', 'The Matatabi Unleashed']);
+    assert.deepEqual(names(game, matatabi), ['The Matatabi Unleashed', 'The Matatabi Sealed']);
   }
 });
 

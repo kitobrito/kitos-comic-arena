@@ -20,10 +20,10 @@ const nextRound = game => { engine.end(game); engine.end(game); };
 const names = (game, unit) => Array.from({ length: engine.slotCount(game, unit) }, (_, index) => engine.skillFor(game, unit, index).name);
 const total = (game, side) => Object.values(game.chakra[side]).reduce((sum, count) => sum + count, 0);
 
-test('Shukaku starts with only The Shukaku Sealed and The Shukaku Unleashed', () => {
+test('Shukaku starts with only The Shukaku Unleashed (free) and The Shukaku Sealed (1 random)', () => {
   const { game, shukaku } = battle();
-  assert.deepEqual(names(game, shukaku), ['The Shukaku Sealed', 'The Shukaku Unleashed']);
-  assert.deepEqual(engine.skillCosts(game, shukaku, 0), ['random']);
+  assert.deepEqual(names(game, shukaku), ['The Shukaku Unleashed', 'The Shukaku Sealed']);
+  assert.deepEqual(engine.skillCosts(game, shukaku, 0), []);
   assert.deepEqual(engine.skillCosts(game, shukaku, 1), ['random']);
   const tips = globalThis.shinobiEffectTips['/chars/shukaku'];
   assert.ok(tips['The Shukaku Sealed'].ally);
@@ -32,8 +32,8 @@ test('Shukaku starts with only The Shukaku Sealed and The Shukaku Unleashed', ()
 
 test('The Shukaku Unleashed swaps in his four skills, shortens stuns and adds 5 defense per new skill', () => {
   const { game, shukaku, sasuke, shikamaru } = battle();
-  assert.deepEqual(engine.options(game, shukaku, 1).map(unit => unit.fighter.id), ['/chars/shukaku']);
-  cast(game, shukaku, 1, shukaku);
+  assert.deepEqual(engine.options(game, shukaku, 0).map(unit => unit.fighter.id), ['/chars/shukaku']);
+  cast(game, shukaku, 0, shukaku);
   assert.deepEqual(names(game, shukaku),
     ['Sand Buckshot', 'Drilling Air Bullet', 'Shukaku Tailed Beast Bomb', 'Shukaku Tail Defense']);
   assert.equal(shukaku.shields, 0, 'no defense on the turn he unleashes');
@@ -56,8 +56,8 @@ test('The Shukaku Unleashed swaps in his four skills, shortens stuns and adds 5 
 
 test('The Shukaku Sealed kills Shukaku for good and gives the ally 80 defense, then 5 defense and 1 chakra every turn', () => {
   const { game, shukaku, naruto, sakura } = battle();
-  assert.deepEqual(engine.options(game, shukaku, 0).map(unit => unit.fighter.id), ['/chars/uzumaki-naruto', '/chars/haruno-sakura']);
-  cast(game, shukaku, 0, naruto);
+  assert.deepEqual(engine.options(game, shukaku, 1).map(unit => unit.fighter.id), ['/chars/uzumaki-naruto', '/chars/haruno-sakura']);
+  cast(game, shukaku, 1, naruto);
   assert.equal(shukaku.hp, 0);
   assert.equal(shukaku.noRevive, true, 'cannot be revived by other characters');
   assert.equal(naruto.shields, 80);
@@ -76,10 +76,10 @@ test('a silenced Shukaku Sealed or Shukaku Unleashed does nothing', () => {
   for (const index of [0, 1]) {
     const { game, shukaku, naruto } = battle();
     shukaku.effects.granite = { until: game.turn + 2, value: true };
-    cast(game, shukaku, index, index ? shukaku : naruto);
+    cast(game, shukaku, index, index ? naruto : shukaku);
     assert.equal(shukaku.hp, 100);
     assert.equal(naruto.shields, 0);
-    assert.deepEqual(names(game, shukaku), ['The Shukaku Sealed', 'The Shukaku Unleashed']);
+    assert.deepEqual(names(game, shukaku), ['The Shukaku Unleashed', 'The Shukaku Sealed']);
   }
 });
 
@@ -93,9 +93,9 @@ test('Shukaku wears the Shukaku hat once unleashed, and so does the ally he is s
   assert.deepEqual([file.readUInt32BE(16), file.readUInt32BE(20), file[25]], [320, 320, 6]);
   let { game, shukaku, naruto } = battle();
   assert.equal(beastHat(shukaku), undefined, 'the rank hat at first');
-  cast(game, shukaku, 1, shukaku);
+  cast(game, shukaku, 0, shukaku);
   assert.equal(beastHat(shukaku), 'art/rank-hats/shukaku.png');
   ({ game, shukaku, naruto } = battle());
-  cast(game, shukaku, 0, naruto);
+  cast(game, shukaku, 1, naruto);
   assert.equal(beastHat(naruto), 'art/rank-hats/shukaku.png');
 });

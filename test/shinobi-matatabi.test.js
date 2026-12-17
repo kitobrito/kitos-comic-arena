@@ -27,7 +27,7 @@ const nextRound = game => { pass(game); pass(game); };
 // The Matatabi Unleashed first, then on to her next turn.
 const freed = () => {
   const setup = battle();
-  cast(setup.game, setup.matatabi, 1, setup.matatabi);
+  cast(setup.game, setup.matatabi, 0, setup.matatabi);
   nextRound(setup.game);
   return setup;
 };
@@ -41,8 +41,8 @@ test('Matatabi: roster entry next to Shukaku, skills, pictures, role and Jinchuu
   const rows = fighter.skills.map(skill => [skill.name, skill.cooldown, skill.classes,
     skill.images.filter(ref => ref.kind === 'page-energy').map(ref => ref.alt), art[skill.images[0].asset]]);
   assert.deepEqual(rows, [
+    ['The Matatabi Unleashed', 'None', 'Chakra, Instant.', [], 'art/matatabi/the-matatabi-unleashed.jpg'],
     ['The Matatabi Sealed', 'None', 'Chakra, Instant.', ['random'], 'art/matatabi/the-matatabi-sealed.jpg'],
-    ['The Matatabi Unleashed', 'None', 'Chakra, Instant.', ['random'], 'art/matatabi/the-matatabi-unleashed.jpg'],
     ['Matatabi Fire', '1', 'Affliction, Instant, Ranged.', ['ninjutsu', 'random'], 'art/matatabi/matatabi-fire.jpg'],
     ['Matatabi Claw', '1', 'Physical, Instant, Ranged.', ['bloodline'], 'art/matatabi/matatabi-claw.jpg'],
     ['Matatabi Tailed Beast Bomb', '2', 'Chakra, Instant, Ranged.', ['bloodline', 'ninjutsu'],
@@ -76,7 +76,7 @@ test('Matatabi: roster entry next to Shukaku, skills, pictures, role and Jinchuu
 test('The Matatabi Unleashed brings out her other skills and gives 15 unpierceable damage reduction', () => {
   const { game, matatabi, sasuke, naruto } = battle();
   assert.equal(engine.slotCount(game, matatabi), 2);
-  cast(game, matatabi, 1, matatabi);
+  cast(game, matatabi, 0, matatabi);
   assert.equal(engine.slotCount(game, matatabi), 4);
   pass(game);
   cast(game, sasuke, 0, matatabi);

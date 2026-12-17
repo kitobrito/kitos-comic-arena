@@ -35,6 +35,7 @@
     ['Piercing damage', 'Damage that goes past damage reduction (but not unpierceable damage reduction). Destructible defense still soaks it up.'],
     ['Reflect', 'A reflected skill goes back to its user (or to whoever the reflecting skill names) instead of hitting its target.'],
     ['Remove', 'Removing skills or effects ends them early. "Removes harmful effects" ends the harmful skills affecting that character.'],
+    ['Sealed tailed beast', 'A tailed beast\'s Sealed skill seals it inside one ally for the rest of the match. A character can hold only one tailed beast per match, so an ally who already has one sealed inside them can\'t be chosen.'],
     ['Silence', 'A silenced skill still deals its damage, but none of its other effects (stuns, marks, healing, damage reduction and the like) happen. When a character is silenced, every skill they use is silenced.'],
     ['Stack', 'An effect that stacks adds up each time it is applied, instead of just resetting.'],
     ['Stun', 'A stunned character can\'t use skills (or the kind of skills named, such as "non-mental skills") while the stun lasts.'],

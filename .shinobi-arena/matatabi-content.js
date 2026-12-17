@@ -26,12 +26,12 @@
     images: [picture('portrait.jpg', 'pageborda')],
     skills: [
       // Matatabi's own two skills (the only boxes she has in battle until she uses one of them).
+      skill('The Matatabi Unleashed',
+        'Matatabi joins the battlefield herself and swaps her skills to her alternates. From then on, stun effects on her last 1 less turn and she has 15 points of unpierceable damage reduction. Used again, it gives 1 ninjutsu or bloodline chakra (free, cooldown 4).',
+        0, 'the-matatabi-unleashed.jpg', 'Chakra, Instant.'),
       skill('The Matatabi Sealed',
         'Matatabi is sealed within one ally permanently. Matatabi dies and cannot be revived by other characters. The ally is granted 50 points of destructible defense and 1 extra random chakra every turn, and gains 15 points of unpierceable damage reduction.',
         0, 'the-matatabi-sealed.jpg', 'Chakra, Instant.', 'random'),
-      skill('The Matatabi Unleashed',
-        'Matatabi joins the battlefield herself and swaps her skills to her alternates. From then on, stun effects on her last 1 less turn and she has 15 points of unpierceable damage reduction. Used again, it gives 1 ninjutsu or bloodline chakra (free, cooldown 4).',
-        0, 'the-matatabi-unleashed.jpg', 'Chakra, Instant.', 'random'),
       // Her alternates, The Matatabi Unleashed (after she uses The Matatabi Unleashed).
       skill('Matatabi Fire',
         'Deals 25 affliction damage to one enemy and lowers the damage they deal by 10 for 1 turn. Each use permanently adds 5 damage to this skill.',
