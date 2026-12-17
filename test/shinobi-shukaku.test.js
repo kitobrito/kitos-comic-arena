@@ -11,10 +11,12 @@ require(path.join(directory, 'effect-tips.js'));
 const engine = globalThis.ShinobiCombat;
 const id = '/chars/shukaku';
 
+// Shukaku with his alternates already out (The Shukaku Unleashed is tested in shinobi-shukaku-forms.test.js).
 function battle(enemies = ['/chars/uchiha-sasuke', '/chars/inuzuka-kiba', '/chars/aburame-shino']) {
   const game = engine.create([[id, '/chars/uzumaki-naruto', '/chars/haruno-sakura'], enemies], () => 0);
   refill(game);
   const [[shukaku, naruto, sakura], [sasuke, kiba, shino]] = game.teams;
+  Object.assign(shukaku, { shukakuUnleashed: true, beastUnleashed: true, shukakuUnleashedTurn: game.turn });
   return { game, shukaku, naruto, sakura, sasuke, kiba, shino };
 }
 const refill = game => {
@@ -35,6 +37,8 @@ test('Shukaku: roster entry, skills, pictures, role and Jinchuuriki mission', ()
   const rows = fighter.skills.map(skill => [skill.name, skill.cooldown, skill.classes,
     skill.images.filter(ref => ref.kind === 'page-energy').map(ref => ref.alt), art[skill.images[0].asset]]);
   assert.deepEqual(rows, [
+    ['The Shukaku Unleashed', 'None', 'Chakra, Instant.', [], 'art/shukaku/the-shukaku-unleashed.jpg'],
+    ['The Shukaku Sealed', 'None', 'Chakra, Instant.', ['random'], 'art/shukaku/the-shukaku-sealed.jpg'],
     ['Sand Buckshot', 'None', 'Physical, Ranged, Instant.', ['bloodline'], 'art/shukaku/sand-buckshot.jpg'],
     ['Drilling Air Bullet', '1', 'Physical, Ranged, Instant.', ['genjutsu', 'random'], 'art/shukaku/drilling-air-bullet.jpg'],
     ['Shukaku Tailed Beast Bomb', '2', 'Chakra, Ranged, Instant.', ['bloodline', 'ninjutsu'],
@@ -43,7 +47,9 @@ test('Shukaku: roster entry, skills, pictures, role and Jinchuuriki mission', ()
     ['Grand Sand Mausoleum Seal', '5', 'Physical, Instant, Ranged.', ['bloodline', 'genjutsu', 'random'],
       'art/shukaku/grand-sand-mausoleum-seal.jpg'],
   ]);
-  assert.match(fighter.skills[3].description, /lowers it by 5, and at 0 this ends\./);
+  assert.deepEqual(fighter.skills.map(skill => skill.group ?? null),
+    [null, null, ...Array(5).fill('The Shukaku Unleashed')]);
+  assert.match(fighter.skills[5].description, /lowers it by 5, and at 0 this ends\./);
   assert.ok(engine.ready.has(id));
   assert.equal(globalThis.ShinobiRoles.role(fighter), 'Disruptor');
   const missions = globalThis.ShinobiMissions;

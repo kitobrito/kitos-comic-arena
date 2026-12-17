@@ -22,8 +22,10 @@ test('Shukaku news post shows all his skills, his mission and the banish win rul
   ]);
   const text = paragraphs.join(' ');
   const fighter = globalThis.shinobiRoster.roster.find(entry => entry.id === '/chars/shukaku');
-  assert.equal(fighter.skills.length, 5);
-  for (const skill of fighter.skills) assert.ok(text.includes(skill.name), skill.name);
+  // The launch post covers his five launch skills (now The Shukaku Unleashed alternates).
+  const launch = fighter.skills.filter(skill => skill.group === 'The Shukaku Unleashed');
+  assert.equal(launch.length, 5);
+  for (const skill of launch) assert.ok(text.includes(skill.name), skill.name);
   assert.ok(text.includes('win 6 battles in a row with Shukaku Gaara or Gaara of the Desert'));
   assert.ok(text.includes('the game is won'));
   assert.ok(text.includes('when it reaches 0 the skill is cancelled and ends'));
