@@ -14761,6 +14761,7 @@ async function initDb() {
         await require('./shinobi-shukaku-forms-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-matatabi-forms-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-beast-rules-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-invulnerable-counters-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-match-points-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         // Retire Chiriku's two balance posts while keeping the launch announcement public.
         await newsPostsCollection.updateMany(

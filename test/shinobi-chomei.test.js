@@ -66,8 +66,11 @@ test('Cocoon stuns Chomei, heals 25 and gains chakra each turn, and ignores phys
   assert.equal(chakraTotal(game, 0), before + 1);
   let afterEnemies;
   enemyTurn(game, () => {
-    cast(game, sasuke, 0, chomei);
-    cast(game, shino, 0, chomei);
+    // Invulnerable to them: Lion Combo (physical) and Chakra Leach (affliction) can't be used on him at all.
+    for (const [enemy, skill] of [[sasuke, 0], [shino, 0]]) {
+      assert.equal(engine.options(game, enemy, skill, { ignoreCost: true }).includes(chomei), false);
+      assert.equal(engine.cast(game, enemy, skill, chomei, { prepaid: true }), false);
+    }
     assert.equal(chomei.hp, 65, 'Lion Combo and Chakra Leach are ignored');
     afterEnemies = chakraTotal(game, 0);
   });
@@ -121,7 +124,7 @@ test('Chomei Seven Tails guards against enemy ranged skills, strikes the lowest 
   assert.equal(shino.hp, 25, 'Spear on the lowest health enemy');
   assert.ok(engine.effect(game, shino, 'ignoreHelpful'));
   enemyTurn(game, () => {
-    cast(game, shino, 0, chomei);
+    assert.equal(engine.cast(game, shino, 0, chomei, { prepaid: true }), false, "Chakra Leach (ranged) can't be used on him");
     assert.equal(chomei.hp, 100, 'Chakra Leach (ranged) is ignored');
     cast(game, sasuke, 0, chomei);
     assert.equal(chomei.hp, 70, 'Lion Combo (melee) still lands');

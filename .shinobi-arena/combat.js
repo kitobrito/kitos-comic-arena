@@ -218,20 +218,61 @@ globalThis.ShinobiCombat = (() => {
     return extra[target.fighter.id]?.classGuard?.(game, target, source) ?? [];
   }
 
-  function damageFlags(game, source, target) {
-    const exposed = effect(game, target, 'exposed') || effect(game, target, 'ignoreHelpful') ||
+  // A damage skill: its text deals damage, or drains or steals health (the glossary counts draining and stealing
+  // health as damage). Counters and effects that answer only "damage skills" used to miss health-stealing skills
+  // such as Shino's Chakra Leach.
+  function dealsDamage(description = '') {
+    return /\d+[^.]{0,25}damage/i.test(description) ||
+      /\b(?:steal|drain)\w*\s+(?:\w+\s+){0,2}\d+\s+(?:\w+\s+)?health/i.test(description);
+  }
+
+  // Effects that strip a target's invulnerability against `source`'s team.
+  function exposedTo(game, source, target) {
+    return Boolean(effect(game, target, 'exposed') || effect(game, target, 'ignoreHelpful') ||
       game.teams[source.side].some(unit =>
         unit.hp && (marked(game, target, unit, 'air') ||
-          (unit.awakened && effect(game, unit, 'sharingan') === target)));
-    const classes = game.context?.source === source ? game.context.classes : '';
-    const protectedFromClass = (effect(game, target, 'nonMentalGuard') && !classes.includes('mental')) ||
-      (effect(game, target, 'nonMentalDamageGuard') && !classes.includes('mental')) ||
+          (unit.awakened && effect(game, unit, 'sharingan') === target))));
+  }
+
+  // Invulnerability to only some kinds of skills ("invulnerable to non-mental skills", Chomei's Cocoon).
+  // `damaging`: whether the skill deals damage (Jiraiya's Kebari Senbon guards only against non-mental damage skills).
+  function guardedFromClasses(game, source, target, classes, damaging = true) {
+    return Boolean((effect(game, target, 'nonMentalGuard') && !classes.includes('mental')) ||
+      (damaging && effect(game, target, 'nonMentalDamageGuard') && !classes.includes('mental')) ||
       (effect(game, target, 'nonAfflictionGuard') && !classes.includes('affliction')) ||
       (effect(game, target, 'nonPhysicalGuard') && !classes.includes('physical')) ||
       effect(game, target, 'classGuard')?.some(type => classes.includes(type)) ||
-      kitClassGuard(game, target, source).some(type => classes.includes(type));
+      kitClassGuard(game, target, source).some(type => classes.includes(type)));
+  }
+
+  function damageFlags(game, source, target) {
+    const exposed = exposedTo(game, source, target);
+    const classes = game.context?.source === source ? game.context.classes : '';
+    const protectedFromClass = guardedFromClasses(game, source, target, classes);
     return { exposed, classes, blocked: kamuiTransportBlocks(game, source, target) ||
       (!exposed && (effect(game, target, 'invulnerable') || protectedFromClass)) };
+  }
+
+  // Whether a skill reaches invulnerable enemies: a move's own rule (for skills that only do so at times, such as
+  // Gai's Strong Whirlwind during Sixth Gate Opening), otherwise its text ("ignores invulnerability"). A sentence
+  // about a random enemy (Ino's Mind Body Disturbance) is about that other enemy, not the one being targeted.
+  function ignoresInvulnerability(game, unit, index, move) {
+    if (typeof move.ignoresInvulnerability === 'function') return Boolean(move.ignoresInvulnerability(game, unit));
+    if (move.ignoresInvulnerability !== undefined) return Boolean(move.ignoresInvulnerability);
+    return (skillFor(game, unit, index, move).description ?? '').split(/(?<=\.)\s+/)
+      .some(sentence => /ignor\w*\s+invulnerab/i.test(sentence) && !/\brandom\b/i.test(sentence));
+  }
+
+  // An enemy a new harmful skill can't be used on: invulnerable (to everything, or to this kind of skill), inside
+  // the Ten-Tails' shield, or carried off by Obito's Kamui Transport. Before this, such enemies could be picked
+  // and the skill was simply wasted on them. Matches recorded under the old rule replay by it (legacyTargeting).
+  function unreachable(game, unit, index, move, target, classes) {
+    if (game.legacyTargeting || target.side === unit.side) return false;
+    if (kamuiTransportBlocks(game, unit, target)) return true;
+    if (effect(game, target, 'tenTailsShield') && !move.tenTailsRod) return true;
+    if (ignoresInvulnerability(game, unit, index, move) || exposedTo(game, unit, target)) return false;
+    const damaging = dealsDamage(skillFor(game, unit, index, move).description);
+    return Boolean(effect(game, target, 'invulnerable')) || guardedFromClasses(game, unit, target, classes, damaging);
   }
 
   function defeat(game, unit) {
@@ -760,7 +801,7 @@ globalThis.ShinobiCombat = (() => {
   const starterKit = unit => starters[unit.kind];
 
   const extra = globalThis.buildShinobiKits({
-    transform,
+    transform, dealsDamage,
     apply, chakraTypes, chakraIcons, damageFlags, defeat, disrupt, effect, effectAction, gainChakra, guard, harm,
     delayedDamage, heal, later, living, mark, marked, rift, accelerateRift, stun, tick,
     copyMoves: (g, u) => u.fighter.skills.slice(0, slotCount(g, u)).flatMap((_skill, index) => {
@@ -941,6 +982,8 @@ globalThis.ShinobiCombat = (() => {
     if (resolution.skillClassIsBlocked(classes.split(/[^a-z-]+/), stunTypes, { allowNegation: true })) return [];
     if (starter?.allowsSkill?.(game, unit, index) === false) return [];
     const type = move.target;
+    // Enemies this skill can reach: a harmful skill can't be used on an invulnerable enemy.
+    const reachable = target => (type !== 'any' && !isHarmful(move)) || !unreachable(game, unit, index, move, target, classes);
     if (type === 'self') return resolution.selectSkillTargets({
       type, actorSlot: unit.slot, allies: () => [unit],
     }).targets;
@@ -949,9 +992,9 @@ globalThis.ShinobiCombat = (() => {
     const forced = effect(game, unit, 'forcedTarget');
     const partner = effect(game, unit, 'isolatedWith');
     if (partner?.hp && type === 'enemy') return (taunter && taunter !== partner) ||
-      move.validTarget?.(game, unit, partner) === false ? [] : [partner];
+      move.validTarget?.(game, unit, partner) === false || !reachable(partner) ? [] : [partner];
     if (!taunter && forced?.hp && ['any', 'enemy', 'ally', 'self'].includes(type)) {
-      if (type === 'enemy' || type === 'any') return [forced];
+      if (type === 'enemy' || type === 'any') return reachable(forced) ? [forced] : [];
       return [];
     }
     if (type === 'either team') return harmStun ? ['all allies'] : ['all enemies', 'all allies'];
@@ -964,7 +1007,7 @@ globalThis.ShinobiCombat = (() => {
     if (type === 'two enemies') {
       if (taunter || forced?.hp || partner?.hp) return [];
       const targets = living(game, 1 - unit.side)
-        .filter(target => validTarget(target) && !cannotTarget(game, unit, target));
+        .filter(target => validTarget(target) && !cannotTarget(game, unit, target) && reachable(target));
       return targets.flatMap(first => targets.filter(second => second !== first).map(second => [first, second]));
     }
     return resolution.selectSkillTargets({
@@ -974,7 +1017,8 @@ globalThis.ShinobiCombat = (() => {
         : (type === 'any' ? living(game, unit.side) : candidates(unit.side)).filter(validTarget),
       enemies: () => type === 'any' && harmStun ? []
         : (type === 'any' ? living(game, 1 - unit.side) : candidates(1 - unit.side))
-          .filter(target => (!taunter || target === taunter) && validTarget(target) && !cannotTarget(game, unit, target)),
+          .filter(target => (!taunter || target === taunter) && validTarget(target) && !cannotTarget(game, unit, target) &&
+            reachable(target)),
     }).targets;
   }
 
@@ -1070,6 +1114,7 @@ globalThis.ShinobiCombat = (() => {
       delete unit.effects.nextPunch;
       const guardSource = blockedOutgoing;
       if (guardSource.hp) harm(game, guardSource, unit, 30, 'ignoresGuard');
+      game.log.push(`${nameOf(unit)} was countered.`);
     }
     let activeIzanagi = [];
     let acceptedPositions;
@@ -1077,6 +1122,9 @@ globalThis.ShinobiCombat = (() => {
       eligible: recipient => {
         if (kamuiTransportBlocks(game, unit, recipient)) return false;
         if (recipient.side !== unit.side && effect(game, recipient, 'tenTailsShield') && !move.tenTailsRod) return false;
+        // An area skill passes over an invulnerable enemy: it has no effect on them, and their counters stay up
+        // instead of being used up by a skill that couldn't touch them.
+        if (harmful && unreachable(game, unit, index, move, recipient, classes)) return false;
         const isolated = effect(game, recipient, 'isolatedWith');
         const partner = effect(game, unit, 'isolatedWith');
         if ((isolated?.hp && recipient !== unit && isolated !== unit) ||
@@ -1239,7 +1287,7 @@ globalThis.ShinobiCombat = (() => {
             for (const [recipient, list] of helpedInfections) {
               for (const [owner, stacks] of list) extra[owner.fighter.id]?.onInfectedCast?.(game, owner, recipient, [unit], stacks);
             }
-            if (harmful && (/\d+[^.]{0,25}damage/i.test(skill.description) || classes.includes('action'))) {
+            if (harmful && (dealsDamage(skill.description) || classes.includes('action'))) {
               if (eligible.some(recipient => effect(game, recipient, 'insectCoffin'))) heal(game, unit, 15);
             }
             const copy = harmful && effect(game, unit, 'shisuiKoto');
@@ -1288,7 +1336,7 @@ globalThis.ShinobiCombat = (() => {
     }
     if (unit.hundredSeals && index !== 3 && !move.preserveSeals) unit.hundredSeals--;
     if (unit.tsunadeEmpowered && index < 2) unit.tsunadeEmpowered = false;
-    if (harmful && !classes.startsWith('affliction') && /\d+[^.]{0,25}damage/i.test(skill.description)) {
+    if (harmful && !classes.startsWith('affliction') && dealsDamage(skill.description)) {
       for (const recipient of allowed) if (recipient.windClones) recipient.windClones--;
       for (const recipient of allowed) if (recipient.puppetMastery) recipient.puppetMastery -= 5;
     }
@@ -1330,7 +1378,9 @@ globalThis.ShinobiCombat = (() => {
         consume: () => { if (!trap.repeatCounter) trap.spent = true; },
         cancels,
       })) {
-        game.log.push(`${nameOf(target)} was protected by a counter.`);
+        // A counter placed on an enemy (Gai's Counter Punch, Omoi (S)'s Crescent Moon Reverse Beheading) stops that
+        // enemy's own skill, so the log names them as the one countered rather than as someone protected.
+        game.log.push(outgoing ? `${nameOf(target)} was countered.` : `${nameOf(target)} was protected by a counter.`);
         return true;
       }
     }

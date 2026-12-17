@@ -102,7 +102,7 @@ test('Shield blocks enemy effects, scales only on consecutive turns, and Flower 
     assert.ok(engine.cast(game, obito, 3, obito));
     assert.equal(game.chakra[0].bloodline, 19);
     engine.end(game);
-    assert.ok(engine.cast(game, enemySakura, 0, obito));
+    assert.equal(engine.cast(game, enemySakura, 0, obito), false, "the shield keeps enemy skills off him");
     assert.equal(obito.hp, 100);
     assert.equal(engine.effect(game, obito, 'stun'), undefined);
     engine.end(game);

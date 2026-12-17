@@ -55,7 +55,7 @@ test('Airborne Taijutsu: guards Lee from non-affliction skills; after Skyward Ki
     assert.ok(engine().cooldownRemaining(game, lee, 1) > 0);
     engine().end(game);
     const hpBefore = lee.hp;
-    assert.equal(engine().cast(game, sasuke, 0, lee, { prepaid: true }), true);
+    assert.equal(engine().cast(game, sasuke, 0, lee, { prepaid: true }), false, "a non-affliction skill can't be used on him");
     assert.equal(lee.hp, hpBefore, 'non-affliction skill is blocked');
 
     const combo = battle();

@@ -125,13 +125,28 @@ globalThis.ShinobiMatchProtocol = (() => {
     });
   }
 
-  function rebuild(match) {
+  function replay(match, legacyTargeting) {
     const game = globalThis.ShinobiCombat.create(match.teams, random(match.seed));
+    if (legacyTargeting) game.legacyTargeting = true;
     for (const action of match.actions) {
       if (!apply(game, action)) throw new Error('The match could not be synchronized.');
     }
     if (match.forfeit !== null) game.winner = 1 - match.forfeit;
     return game;
+  }
+
+  function rebuild(match) {
+    try {
+      return replay(match, false);
+    } catch (error) {
+      // A match already under way when invulnerable enemies stopped being targetable may hold a turn that used a
+      // skill on one: it replays, and plays on, by the old rule. Server and players rebuild it the same way.
+      try {
+        return replay(match, true);
+      } catch {
+        throw error;
+      }
+    }
   }
 
   return { apply, rebuild, random, plan, encodeTarget, targetFor };
