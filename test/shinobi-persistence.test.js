@@ -36,20 +36,7 @@ test('Shinobi purchases and ranked results persist across a server restart', asy
         async updateOne(filter, update) {
             const profile = profiles[filter.username];
             const arena = profile.shinobiArena ??= {};
-            if (update.$inc) {
-                const ranked = arena.ranked ??= { wins: 0, losses: 0, matches: [] };
-                const id = filter['shinobiArena.ranked.matches'].$ne;
-                if (ranked.matches.includes(id)) return { modifiedCount: 0 };
-                ranked.matches.push(id);
-                ranked.wins += update.$inc['shinobiArena.ranked.wins'] ?? 0;
-                ranked.losses += update.$inc['shinobiArena.ranked.losses'] ?? 0;
-                ranked.experience = update.$set['shinobiArena.ranked.experience'];
-                arena.earnedPoints = (arena.earnedPoints ?? 0) + update.$inc['shinobiArena.earnedPoints'];
-            } else if (update.$set) {
-                Object.assign(arena.ranked ??= {}, { wins: update.$set['shinobiArena.ranked.wins'],
-                    losses: update.$set['shinobiArena.ranked.losses'], experience: update.$set['shinobiArena.ranked.experience'] });
-                return { matchedCount: 1 };
-            } else {
+            if (filter['shinobiArena.purchasedCharacters']) {
                 const expected = filter['shinobiArena.purchasedCharacters'];
                 if (expected.$exists === false ? arena.purchasedCharacters !== undefined :
                     JSON.stringify(expected) !== JSON.stringify(arena.purchasedCharacters)) return { modifiedCount: 0 };
@@ -58,8 +45,25 @@ test('Shinobi purchases and ranked results persist across a server restart', asy
                 (arena.purchasedCharacters ??= []).push(update.$addToSet['shinobiArena.purchasedCharacters']);
                 const logged = update.$push?.['shinobiArena.purchaseLog'];
                 if (logged) (arena.purchaseLog ??= []).push(logged);
+                return { modifiedCount: 1 };
             }
-            return { modifiedCount: 1 };
+            // Match results and rank resets: dotted paths, the way the database applies them.
+            const read = key => key.split('.').reduce((value, part) => value?.[part], profile);
+            const write = (key, value) => {
+                const parts = key.split('.');
+                const parent = parts.slice(0, -1).reduce((value, part) => value[part] ??= {}, profile);
+                parent[parts.at(-1)] = value;
+            };
+            for (const [key, condition] of Object.entries(filter)) {
+                if (key !== 'username' && (read(key) ?? []).includes(condition.$ne)) return { modifiedCount: 0, matchedCount: 0 };
+            }
+            for (const [key, value] of Object.entries(update.$set ?? {})) write(key, structuredClone(value));
+            for (const [key, value] of Object.entries(update.$inc ?? {})) write(key, (read(key) ?? 0) + value);
+            for (const [key, value] of Object.entries(update.$addToSet ?? {})) {
+                if (!(read(key) ?? []).includes(value)) write(key, [...(read(key) ?? []), value]);
+            }
+            for (const [key, { $each, $slice }] of Object.entries(update.$push ?? {})) write(key, [...(read(key) ?? []), ...$each].slice($slice));
+            return { modifiedCount: 1, matchedCount: 1 };
         },
     };
     if (process.env.SHINOBI_TEST_MONGODB_URI) {
@@ -131,8 +135,13 @@ test('Shinobi purchases and ranked results persist across a server restart', asy
     assert.equal((await queue('Bob', { mode: 'private', targetUsername: 'other' })).waiting, true);
     const privateMatch = await queue('Bob', { mode: 'private', targetUsername: ' ALICE ' });
     assert.deepEqual(privateMatch.players, ['Alice', 'Bob']);
+    // Bob surrenders the private game: a private win pays 5 and a loss 1.
+    await request('Bob', 'api/queue', { method: 'DELETE', status: 204 });
+    await request('Alice', 'api/queue');
+    assert.equal((await request('Bob', 'account.js')).points, 1001);
+    assert.equal((await request('Alice', 'account.js')).points, 1005);
     await request('Alice', 'api/queue', { method: 'DELETE', status: 204 });
-    assert.equal((await request('Bob', 'account.js')).points, 1000);
+    assert.equal((await request('Alice', 'account.js')).points, 1005, 'leaving the finished game pays nothing more');
 
     await queue('Alice', { mode: 'ranked' });
     const ranked = await queue('Bob', { mode: 'ranked' });
@@ -165,26 +174,27 @@ test('Shinobi purchases and ranked results persist across a server restart', asy
     await start();
     await request('Alice', 'api/resume', { status: 204 });
     await request('Bob', 'api/resume', { status: 204 });
+    // A ranked win pays 10 and a loss 3 (Alice's first surrender in a row, so the full amounts).
     const alice = await request('Alice', 'account.js');
-    assert.equal(alice.points, 1001);
+    assert.equal(alice.points, 1008);
     assert.deepEqual(alice.purchased, []);
     const bob = await request('Bob', 'account.js');
-    assert.equal(bob.points, 1010);
+    assert.equal(bob.points, 1011);
     // Bob (level 5, 2900 experience) beat level-1 Alice: +150 experience reaches level 6, Genin.
     assert.equal(bob.level, 6);
     assert.equal(bob.rank, 'Genin');
     assert.equal(bob.ranked.experience, 3050);
     assert.equal(alice.ranked.experience, 0, 'experience never drops below 0');
-    assert.equal((await buy('Bob', '/chars/5th-gate-rock-lee')).points, 910);
+    assert.equal((await buy('Bob', '/chars/5th-gate-rock-lee')).points, 911);
     const reset = await request('Bob', 'api/rank/reset', { method: 'POST' });
     assert.equal(reset.rank, 'Academy Student');
     assert.deepEqual(reset.ranked, { wins: 0, losses: 0, experience: 0 });
     assert.equal(reset.level, 1);
-    assert.equal(reset.points, 910);
+    assert.equal(reset.points, 911);
     assert.deepEqual(reset.purchased, ['/chars/5th-gate-rock-lee']);
     // Back at Academy Student, a Sannin character (225 at Sannin) costs 225 + 6 × 75 = 675.
     assert.equal(reset.offers['/chars/shinobi-alliance-darui-(s)'].price, 675);
-    assert.equal((await buy('Bob', '/chars/shinobi-alliance-darui-(s)')).points, 235);
+    assert.equal((await buy('Bob', '/chars/shinobi-alliance-darui-(s)')).points, 236);
     await buy('Bob', '/chars/uchiha-itachi', 409);
     assert.deepEqual((await users.findOne({ username: 'Bob' })).shinobiArena.ranked.matches, [ranked.id]);
     // Level 46 (Kage) needs 129,500 experience; the best Kage is the Ten-Tails Jinchuuriki, the next the Hokage.
