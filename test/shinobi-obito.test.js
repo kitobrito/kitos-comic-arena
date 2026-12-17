@@ -68,7 +68,7 @@ test('Kamui Transport pierces invulnerability and protects the target from every
     assert.ok(engine.cast(game, obito, 1, temari));
     assert.equal(temari.hp, 75);
     assert.equal(engine.effect(game, temari, 'obitoKamuiTransport'), obito);
-    assert.ok(engine.cast(game, kiba, 0, temari));
+    assert.equal(engine.cast(game, kiba, 0, temari), false, "another fighter's attack can't be used on the target");
     assert.equal(temari.hp, 75, 'an attack from another fighter has no effect');
     pass(game);
     assert.ok(engine.cast(game, temari, 3, temari));
@@ -102,7 +102,7 @@ test('Uchiha Style Barrier lets the triggering attack land, retaliates once, the
     assert.equal(temari.hp, 80);
     assert.ok(engine.effect(game, kiba, 'invulnerable'));
     assert.equal(engine.effect(game, kiba, 'obitoStyleBarrier'), undefined);
-    assert.ok(engine.cast(game, haku, 0, kiba));
+    assert.equal(engine.cast(game, haku, 0, kiba), false, "the now invulnerable ally can't be targeted");
     assert.equal(haku.hp, 100, 'the spent barrier does not retaliate again');
     pass(game); pass(game);
     assert.equal(engine.effect(game, kiba, 'invulnerable'), undefined);

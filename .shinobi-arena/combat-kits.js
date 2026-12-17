@@ -126,7 +126,7 @@ globalThis.buildShinobiStarterKits = ({
 };
 
 globalThis.buildShinobiKits = ({
-  transform, apply, bodyMoves, chakraTypes, chakraIcons, copyMoves, damageFlags, defeat, disrupt, effect, effectAction, gainChakra, guard, harm,
+  transform, dealsDamage, apply, bodyMoves, chakraTypes, chakraIcons, copyMoves, damageFlags, defeat, disrupt, effect, effectAction, gainChakra, guard, harm,
   delayedDamage, heal, later, living, mark, marked, rift, accelerateRift, stun, tick,
 }) => {
   const move = (target, action, rules = {}) => ({ target, action, ...rules });
@@ -1967,6 +1967,8 @@ globalThis.buildShinobiKits = ({
   }, {
     validTarget: (g, _u, target) => !effect(g, target, 'stickyEarthDrop'),
     cost: (g, u, costs) => window(g, u, 'boarPortal') ? minusRandom(costs) : costs,
+    // Space Time Portal: on the next turn it ignores invulnerability.
+    ignoresInvulnerability: (g, u) => Boolean(window(g, u, 'boarPortal')),
   });
   const sixteenPillarBind = enemy((g, u, target) => {
     const damagePerLayer = () => effect(g, target, 'stun')?.length ? 10 : 5;
@@ -2317,7 +2319,7 @@ globalThis.buildShinobiKits = ({
             gainChakra(game, u.side);
           } else if (/stun\w*/.test(description)) {
             u.effects.copyStun = { from: game.turn + 1, until: game.turn + 2, value: true };
-          } else if (/\d+[^.]{0,25}damage/.test(description)) {
+          } else if (dealsDamage(description)) {
             u.effects.power = { from: game.turn + 1, until: game.turn + 2, value: 10 };
           } else {
             return false;
@@ -2328,9 +2330,11 @@ globalThis.buildShinobiKits = ({
     ],
     'uchiha-obito': [
       enemy((g, u, t) => effect(g, u, 'obitoSharingan')
-        ? hit(g, u, t, 25, 'piercingIgnoresGuard') : hit(g, u, t, 15)),
+        ? hit(g, u, t, 25, 'piercingIgnoresGuard') : hit(g, u, t, 15),
+      { ignoresInvulnerability: (g, u) => Boolean(effect(g, u, 'obitoSharingan')) }),
       enemy((g, u, t) => afflictionOverTime(g, u, t, effect(g, u, 'obitoSharingan') ? 1 : 2,
-        effect(g, u, 'obitoSharingan') ? 30 : 15)),
+        effect(g, u, 'obitoSharingan') ? 30 : 15),
+      { ignoresInvulnerability: (g, u) => Boolean(effect(g, u, 'obitoSharingan')) }),
       self((g, u) => {
         apply(g, u, 'obitoSharingan', 4);
         changedDamage(g, u, 4, 15);
@@ -2388,7 +2392,8 @@ globalThis.buildShinobiKits = ({
     ],
     'momochi-zabuza': [
       enemy((g, u, t) => effect(g, u, 'mist')
-        ? hit(g, u, t, 45, 'piercingIgnoresGuard') : hit(g, u, t, 30, 'piercing')),
+        ? hit(g, u, t, 45, 'piercingIgnoresGuard') : hit(g, u, t, 30, 'piercing'),
+      { ignoresInvulnerability: (g, u) => Boolean(effect(g, u, 'mist')) }),
       enemies((g, u, targets) => targets.forEach(t => {
         if (available(g, u, t)) stun(g, t, ['physical', 'affliction'], 1);
         hit(g, u, t, 10);
@@ -2478,7 +2483,7 @@ globalThis.buildShinobiKits = ({
         when(g, u, 'spiderTax', 5, 5);
       }),
       move('ally', (g, u, t) => trap(g, u, t, 1, (game, source, _target, _classes, { skill }) => {
-        if (!/\d+[^.]{0,25}damage/i.test(skill.description)) return false;
+        if (!dealsDamage(skill.description)) return false;
         apply(game, source, 'weakness', 2, 15, true);
         u.cooldown[2] += 2;
         return true;
@@ -2566,7 +2571,7 @@ globalThis.buildShinobiKits = ({
         if (!t.hp) return;
         t.effects.weakness = { value: 5, until: Infinity };
         trap(g, u, t, Infinity, (_g, _source, _target, _classes, { skill }) => {
-          if (!/\d+[^.]{0,25}damage/i.test(skill.description)) return false;
+          if (!dealsDamage(skill.description)) return false;
           t.clearDrainAfterAct = t.effects.weakness;
           return true;
         }, { outgoing: true });
@@ -2709,7 +2714,8 @@ globalThis.buildShinobiKits = ({
     ],
     'maito-gai': [
       enemy((g, u, t) => effect(g, u, 'sixthGate')
-        ? hit(g, u, t, 65, 'piercingIgnoresGuard') : hit(g, u, t, 35)),
+        ? hit(g, u, t, 65, 'piercingIgnoresGuard') : hit(g, u, t, 35),
+      { ignoresInvulnerability: (g, u) => Boolean(effect(g, u, 'sixthGate')) }),
       self((g, u) => {
         hit(g, u, u, Math.round(u.hp * .4), 'affliction');
         apply(g, u, 'invulnerable', 2);
@@ -3575,7 +3581,7 @@ globalThis.buildShinobiKits = ({
         }, { outgoing: true });
       })),
       move('ally', (g, u, t) => trap(g, u, t, 1, (game, _source, target, classes, { harmful, skill }) => {
-        if (!harmful || classes.startsWith('affliction') || !/\d+[^.]{0,25}damage/i.test(skill.description)) return false;
+        if (!harmful || classes.startsWith('affliction') || !dealsDamage(skill.description)) return false;
         (game.context.absorb ??= new Set()).add(target);
         return true;
       })),
@@ -3954,7 +3960,7 @@ globalThis.buildShinobiKits = ({
         // A copied or mirrored use (no tails of its own) hits as the first tail.
         const tails = u.hachibi || 1;
         hit(g, u, t, [0, 30, 40, 65][tails], tails === 3 ? 'piercingIgnoresGuard' : 'normal');
-      }, { allow: (_g, u) => Boolean(u.hachibi) }),
+      }, { allow: (_g, u) => Boolean(u.hachibi), ignoresInvulnerability: (_g, u) => u.hachibi === 3 }),
       enemies((g, u, targets) => {
         heal(g, u, 10);
         if (u.hachibi === 2) targets.forEach(t => afflictionOverTime(g, u, t, 2, 20));
@@ -4158,7 +4164,7 @@ globalThis.buildShinobiKits = ({
         hit(g, u, t, 20, 'piercing');
       }),
       enemy((g, u, t) => trap(g, u, t, 1, (game, _source, target, _classes, { harmful, skill }) => {
-        if (!harmful || !/\d+[^.]{0,25}damage/i.test(skill.description)) return false;
+        if (!harmful || !dealsDamage(skill.description)) return false;
         hit(game, u, target, 10, 'piercing');
         stun(game, target, 'physical', 1);
         return true;
@@ -5295,7 +5301,7 @@ globalThis.buildShinobiKits = ({
       self((g, u) => {
         apply(g, u, 'absoluteGuard', 1);
         trap(g, u, u, 1, (game, source, _target, _classes, { skill }) => {
-          if (!/\d+[^.]{0,25}damage/i.test(skill.description)) return false;
+          if (!dealsDamage(skill.description)) return false;
           for (const ref of skill.images.filter(entry => entry.kind === 'page-energy')) {
             const type = chakraIcons[ref.asset];
             if (type && type !== 'random') disrupt(game, source, [type], u);
@@ -5627,7 +5633,7 @@ globalThis.buildShinobiKits = ({
           return false;
         });
         for (const t of allEnemies(g, u)) trap(g, u, t, 3, (_game, _source, target, _classes, { harmful, skill }) => {
-          if (harmful && /\d+[^.]{0,25}damage/i.test(skill.description)) {
+          if (harmful && dealsDamage(skill.description)) {
             setCount(target, u, 'cableLeech', count(target, u, 'cableLeech') + 1);
           }
           return false;
@@ -5925,7 +5931,7 @@ globalThis.buildShinobiKits = ({
         if (!t.hp) return;
         apply(g, t, 'weakness', Infinity, (effect(g, t, 'weakness') ?? 0) + 5, true);
         trap(g, u, t, Infinity, (_game, _source, target, classes, { harmful, skill }) => {
-          if (!harmful || classes.startsWith('affliction') || !/\d+[^.]{0,25}damage/i.test(skill.description)) return false;
+          if (!harmful || classes.startsWith('affliction') || !dealsDamage(skill.description)) return false;
           const weakness = target.effects.weakness;
           if (weakness) {
             const expire = () => {
@@ -6531,7 +6537,7 @@ globalThis.buildShinobiKits = ({
         targets.forEach(t => {
           afflictionOverTime(g, u, t, 3, 5);
           trap(g, u, t, 3, (game, _s, target, _c, { harmful, skill }) => {
-            if (harmful && /\d+[^.]{0,25}damage/i.test(skill.description)) heal(game, u, hit(game, u, target, 5, 'affliction'));
+            if (harmful && dealsDamage(skill.description)) heal(game, u, hit(game, u, target, 5, 'affliction'));
             return false;
           }, { outgoing: true });
         });
@@ -6542,7 +6548,7 @@ globalThis.buildShinobiKits = ({
         if (effect(g, u, 'dokiImproved')) { heal(g, u, damage); disrupt(g, t, ['ninjutsu', 'bloodline'], u, true); }
       }),
       move('ally', (g, u, t) => trap(g, u, t, 1, (game, source, _t, _c, { harmful, skill }) => {
-        if (!harmful || !/\d+[^.]{0,25}damage/i.test(skill.description)) return false;
+        if (!harmful || !dealsDamage(skill.description)) return false;
         hit(game, u, source, 5);
         apply(game, source, 'harmStun', 1, true, true);
         return true;

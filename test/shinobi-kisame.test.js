@@ -81,7 +81,8 @@ test('Kisame (S): Super Shark Bomb hits everyone and makes Kisame ignore non-phy
   assert.equal(game.chakra[1].taijutsu, 3, 'never removes taijutsu');
   assert.equal(total(game, 1), 12 - 3);
   pass(game);
-  cast(game, shino, 0, kisame); // Chakra Leach (Affliction)
+  // Chakra Leach (Affliction): a non-physical skill can't be used on him.
+  assert.equal(engine().cast(game, shino, 0, kisame, { prepaid: true }), false);
   assert.equal(kisame.hp, 100, 'non-physical skill ignored');
 });
 

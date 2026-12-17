@@ -84,8 +84,8 @@ test('random matches stay sane, end when a team falls, and replay identically', 
 
 test('a team finished off by a start-of-turn passive (Chomei) loses right away', () => {
   const saved = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/shinobi-chomei-final-blow.json'), 'utf8'));
-  const game = engine.create(saved.teams, protocol.random(saved.seed));
-  for (const action of saved.actions) assert.ok(protocol.apply(game, action));
+  // Recorded before invulnerable enemies stopped being targetable: it replays by the old rule.
+  const game = protocol.rebuild({ ...saved, forfeit: null });
   assert.ok(game.teams[1].every(unit => !unit.hp));
   assert.equal(game.winner, 0);
 });

@@ -133,6 +133,9 @@ test('Ethereal Being: affliction counts as normal damage, so invulnerability blo
   const { game, reaper, naruto, sasuke: enemy } = battle([afflicter, '/chars/uchiha-sasuke', '/chars/inuzuka-kiba']);
   cast(game, reaper, 1, naruto);
   engine.end(game);
+  assert.equal(engine.options(game, enemy, 0).includes(reaper), false, "an invulnerable Reaper can't be targeted");
+  // Matches recorded before that rule still let the skill be used on him: the affliction hit is blocked.
+  game.legacyTargeting = true;
   assert.ok(engine.options(game, enemy, 0).includes(reaper));
   cast(game, enemy, 0, reaper);
   assert.equal(reaper.hp, 100, 'the affliction hit is blocked');
