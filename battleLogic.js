@@ -4941,7 +4941,13 @@ const applyDamageToUnit = (unit, rawAmount, context = {}) => {
         const sourceUnit = context?.match?.board?.[context.sourceUsername]?.[Number(context?.sourceSlot)] || null;
         const sourceState = sourceUnit ? ensureUnitStateShape(sourceUnit) : null;
         const sourceSkillClasses = Array.isArray(context?.skillClasses) ? context.skillClasses : [];
-        if (sourceUnit && sourceUnit.alive !== false) {
+        // "When damaged, the attacker takes damage" (Ankh of Protection) only answers an enemy
+        // attack, like reflection and shield-break damage. Self-inflicted damage (Carnage's skills
+        // cost him health) would otherwise hit the owner again and again forever, and retaliation
+        // never sets off another retaliation, so two such shields cannot bounce damage back and forth.
+        const answersAttack =
+            context.sourceUsername !== context.targetUsername && !context?.isRetaliationDamage;
+        if (sourceUnit && sourceUnit.alive !== false && answersAttack) {
             ownerDamagedReactiveStatuses.forEach((status) => {
                 const metadata = status?.metadata || {};
                 const sourceRequiredStatuses = Array.isArray(metadata.onOwnerDamagedDamageToSourceBonusIfSourceStatusIdsAny)
@@ -4986,6 +4992,7 @@ const applyDamageToUnit = (unit, rawAmount, context = {}) => {
                             ? metadata.onOwnerDamagedDamageToSourceReason
                             : 'owner damaged',
                     skipDamageReflection: true,
+                    isRetaliationDamage: true,
                 });
                 // Mirrors the applyStatusToOwner-style hooks elsewhere: this reflect has
                 // no separate "chance", so firing it at all counts as a success -- e.g.
@@ -5181,7 +5188,11 @@ const applyHealToUnit = (unit, rawAmount, context = {}) => {
         refreshDerivedStatusTooltips(targetState);
     }
     const totals = getStatusMetadataTotals(targetState);
-    const heal = Math.max(0, Number(rawAmount) || 0) * Math.max(0, Number(totals.healReceivedMultiplier) || 0);
+    // Health is always a whole number: lowered healing (75% of 15) and percentage heals round to the
+    // nearest point instead of leaving fractions such as 74.25 on the health bar.
+    const heal = Math.round(
+        Math.max(0, Number(rawAmount) || 0) * Math.max(0, Number(totals.healReceivedMultiplier) || 0)
+    );
     const cap = Math.max(0, Number(unit?.hpCap) || DEFAULT_HP);
     const healed = applyResolvedHealing(unit, heal, Math.min(DEFAULT_HP, cap));
     if (healed > 0) {
@@ -8162,7 +8173,10 @@ const resolvePendingTurnSkills = ({ match, actingUsername, characters }) => {
                       })
                     : [];
             }
-            if (scope === 'other-enemies') {
+            // 'all-other-enemies' is the same thing as 'other-enemies': every enemy except the ones the
+            // skill targeted (Flareon's Fire Blast splash, Gyarados's Hydro Pump, Mr. Mime's Dazzling
+            // Gleam). It used to fall through to the targeted enemy instead.
+            if (scope === 'other-enemies' || scope === 'all-other-enemies') {
                 const selectedKeys = new Set(
                     selectedTargets
                         .filter((entry) => entry?.username && Number.isInteger(entry?.slot))
@@ -9196,7 +9210,9 @@ const resolvePendingTurnSkills = ({ match, actingUsername, characters }) => {
                     targetState: actorState,
                     targetUnit: actorUnit,
                     statusId: 'tauros_earthquake_channel',
-                    duration: 3,
+                    // One more than the three follow-up hits: the caster's own statuses lose a turn at the
+                    // end of the casting turn, and with 3 the final 40-damage hit never came.
+                    duration: 4,
                     sourceSkillId: skill.id,
                     sourceUsername: actingUsername,
                     sourceSlot: actorSlot,
@@ -9236,7 +9252,9 @@ const resolvePendingTurnSkills = ({ match, actingUsername, characters }) => {
                     targetState: actorState,
                     targetUnit: actorUnit,
                     statusId: 'tauros_stampede_channel',
-                    duration: 1,
+                    // Statuses on the caster lose a turn at the end of the turn they are cast, so it
+                    // takes 2 for the second wave to still be there when Tauros's next turn starts.
+                    duration: 2,
                     sourceSkillId: skill.id,
                     sourceUsername: actingUsername,
                     sourceSlot: actorSlot,
@@ -9390,7 +9408,8 @@ const resolvePendingTurnSkills = ({ match, actingUsername, characters }) => {
                     targetState: actorState,
                     targetUnit: actorUnit,
                     statusId: 'lance_rock_slide_channel',
-                    duration: 1,
+                    // Like STAMPEDE!: 2, so the second wave is still there when Aerodactyl's next turn starts.
+                    duration: 2,
                     sourceSkillId: skill.id,
                     sourceUsername: actingUsername,
                     sourceSlot: actorSlot,
@@ -11381,6 +11400,20 @@ const resolvePendingTurnSkills = ({ match, actingUsername, characters }) => {
                             )
                                 ? Math.max(0, Number(appliedMetadata?.turnStartDamage) || 0)
                                 : 0;
+                        // skipFirstTurnStartTick only exists to stop a doubled hit when the status also
+                        // strikes the moment it lands (damageImmediatelyOnApply). Without that immediate
+                        // hit there is nothing to skip: a one-turn mark (Water Gun, Wartortle's Hydro Pump,
+                        // Scraggy's Focus Blast) would otherwise never deal its damage at all.
+                        if (
+                            appliedStatusEntry &&
+                            Boolean(appliedMetadata?.skipFirstTurnStartTick) &&
+                            !Boolean(appliedMetadata?.damageImmediatelyOnApply)
+                        ) {
+                            appliedStatusEntry.metadata = {
+                                ...appliedMetadata,
+                                _skipFirstTurnStartTickConsumed: true,
+                            };
+                        }
                         const immediateTurnEndDamage = Boolean(appliedMetadata?.triggerOnApply)
                             ? Math.max(0, Number(appliedMetadata?.turnEndDamage) || 0)
                             : 0;
@@ -11398,7 +11431,7 @@ const resolvePendingTurnSkills = ({ match, actingUsername, characters }) => {
                         ];
                         if (immediateTurnEndDamage > 0) {
                             appliedStatusEntry.metadata = {
-                                ...appliedMetadata,
+                                ...(appliedStatusEntry.metadata || appliedMetadata),
                                 _skipNextTurnEndDamageAfterCast: true,
                             };
                         }

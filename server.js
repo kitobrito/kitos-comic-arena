@@ -72,6 +72,8 @@ const { syncUserInterfaceNews } = require('./sync_user_interface_news');
 const { syncPokemonRankHatsNews } = require('./sync_pokemon_rank_hats_news');
 const { syncCyndaquilWarmingUpNews } = require('./sync_cyndaquil_warming_up_news');
 const { syncNeganBattleFramesNews } = require('./sync_negan_battle_frames_news');
+const { syncComicBattleAuditNews } = require('./sync_comic_battle_audit_news');
+const { syncPokemonBattleAuditNews } = require('./sync_pokemon_battle_audit_news');
 const { syncPokemonArenaClassicKitsNews } = require('./sync_pokemon_arena_classic_kits_news');
 const { syncPatchNotes } = require('./sync_patch_notes');
 const {
@@ -14477,7 +14479,7 @@ const finalizeTurn = async (match, username, options = {}) => {
             afterEffects: () => battleLogic.tickCooldownsForTurnEnd({ match, endingUsername: username }),
         },
     });
-    (match.players || []).forEach((player) => {
+    const countFightersLeft = () => (match.players || []).forEach((player) => {
         const units = Array.isArray(match.board?.[player.username]) ? match.board[player.username] : [];
         player.aliveCount = units.reduce((sum, unit) => {
             if (!unit || typeof unit !== 'object') return sum;
@@ -14487,17 +14489,21 @@ const finalizeTurn = async (match, username, options = {}) => {
             return sum + (unit.alive === false || battleLogic.isUnitBanished(unit) ? 0 : 1);
         }, 0);
     });
-    match.lastTurnDamageByUsername = buildLastTurnDamageByUsername({
-        match,
-        hpBefore: hpBeforeResolve,
-        endedBy: username,
-    });
-
-    const alivePlayers = (match.players || []).filter(
-        (player) => (Number(player?.aliveCount) || 0) > 0
-    );
-    if (alivePlayers.length <= 1) {
+    // Ends the match when at most one team still has fighters standing; returns whether it ended.
+    const endMatchIfDecided = async () => {
+        countFightersLeft();
+        const alivePlayers = (match.players || []).filter(
+            (player) => (Number(player?.aliveCount) || 0) > 0
+        );
+        if (alivePlayers.length > 1) return false;
         const winner = alivePlayers.length === 1 ? alivePlayers[0].username : null;
+        // The match is over, so nothing queued is still waiting to happen. Clearing the queues also
+        // keeps a fighter who fell during this very turn (to a delayed blast, a counter, its own
+        // skill) out of the saved queue, which the state checks would otherwise reject, leaving the
+        // winning turn unable to end.
+        (match.players || []).forEach((player) => {
+            if (player?.username) match.pendingTurns[player.username] = makeEmptyPendingTurn();
+        });
         match.status = 'ended';
         match.winner = winner;
         match.surrenderedBy = null;
@@ -14533,6 +14539,16 @@ const finalizeTurn = async (match, username, options = {}) => {
         (match.players || []).forEach((player) => {
             if (userToMatch.get(player.username)?.matchId === match.matchId) userToMatch.delete(player.username);
         });
+        return true;
+    };
+    countFightersLeft();
+    match.lastTurnDamageByUsername = buildLastTurnDamageByUsername({
+        match,
+        hpBefore: hpBeforeResolve,
+        endedBy: username,
+    });
+
+    if (await endMatchIfDecided()) {
         return match;
     }
 
@@ -14579,6 +14595,11 @@ const finalizeTurn = async (match, username, options = {}) => {
         match,
         startingUsername: nextTurn,
     });
+    // Start-of-turn effects (poison, delayed blasts, follow-up waves) can knock out the last
+    // fighters of a team; the match ends right there instead of waiting for another turn.
+    if (await endMatchIfDecided()) {
+        return match;
+    }
 
     match.turnStartedAt = new Date();
     match.turnExpiresAt = new Date(Date.now() + getTurnDurationMsForUser(match, nextTurn));
@@ -14841,6 +14862,9 @@ async function initDb() {
     console.log('Synced the Negan battle frames news post.');
     await syncPokemonArenaClassicKitsNews(db);
     console.log('Synced Pokemon Arena classic kits news.');
+    await syncComicBattleAuditNews(db);
+    await syncPokemonBattleAuditNews(db);
+    console.log('Synced the Comic Arena and Pokemon Arena battle bug fixes news posts.');
     const compensationSync = await syncPokemonCompensationGrant(db);
     if (compensationSync.migrated) {
         console.log(
@@ -21029,5 +21053,13 @@ if (require.main === module) {
         countActiveBattleUnits,
         isPrivateStaticSourcePath,
         rewriteMirroredExternalImageUrls,
+        // Turn pipeline, exported so tests can play whole matches through the same code as the routes.
+        finalizeTurn,
+        getPendingTurn,
+        hasPendingTurnStartChoice,
+        assignBattleBotRandomChakra,
+        resolveTurnStartChoiceForUser,
+        chooseBattleBotSkillCandidate,
+        getCharactersDataForTests: () => charactersData,
     };
 }
