@@ -4545,6 +4545,7 @@ const characters = [
                         "duration": 1,
                         "scope": "target",
                         "metadata": {
+                            "triggerOnApply": false,
                             "harmful": true,
                             "cannotUseHarmfulSkills": true,
                             "afflictionDamage": true,
@@ -5659,7 +5660,7 @@ const characters = [
                 "id": "invincible-head-smash",
                 "name": "Head Smash",
                 "skillimage": "/assets/images/external-mirror/i.imgur.com/2f945ac74a32a7653b84.jpg",
-                "skilldescription": "Deals 15 piercing damage to one enemy and fully stuns them for 1 turn.",
+                "skilldescription": "Deals 20 piercing damage to one enemy and fully stuns them for 1 turn.",
                 "energy": [
                     "Random",
                     "Random"
@@ -7168,7 +7169,7 @@ const characters = [
                 "id": "doctor-octopus-tentacle-manipulation",
                 "name": "Tentacle Manipulation",
                 "skillimage": "/assets/images/external-mirror/i.imgur.com/15eb8386cd3848c60082.png",
-                "skilldescription": "Deals 20 damage to all enemies and stuns their non-mental skills for 1 turn. If Doctor Octopus has 4 Mechanical Tentacles, the target's harmful skills are silenced for 1 turn.",
+                "skilldescription": "Deals 24 damage to all enemies and stuns their non-mental skills for 1 turn. If Doctor Octopus has 4 Mechanical Tentacles, the target's harmful skills are silenced for 1 turn.",
                 "energy": [
                     "Ninjutsu",
                     "Random"
@@ -9594,6 +9595,7 @@ const characters = [
                             ]
                         },
                         "metadata": {
+                            "triggerOnApply": false,
                             "harmful": true,
                             "turnEndDamage": 15,
                             "turnEndTrigger": "source_turn",
@@ -10125,6 +10127,7 @@ const characters = [
                         "duration": 1,
                         "scope": "target",
                         "metadata": {
+                            "triggerOnApply": false,
                             "harmful": true,
                             "harmfulBlind": true,
                             "afflictionDamage": true,
@@ -10597,6 +10600,7 @@ const characters = [
                         "duration": 4,
                         "scope": "target",
                         "metadata": {
+                            "turnEndTrigger": "source_turn",
                             "harmful": true,
                             "afflictionDamage": true,
                             "fixedTurnEndDamage": true,
@@ -13807,6 +13811,11 @@ const characters = [
                         "sourceSkillId": "ghost-rider-infernal-ride",
                         "scope": "target",
                         "metadata": {
+                            "turnEndDamage": 5,
+                            "afflictionDamage": true,
+                            "ignoreInvulnerability": true,
+                            "triggerOnApply": false,
+                            "turnEndTrigger": "source_turn",
                             "harmful": true,
                             "sourceSkillName": "Infernal Ride",
                             "statusIconUrl": "assets/images/ghostriderhellfiretruck.png",
@@ -14050,6 +14059,7 @@ const characters = [
                         "sourceSkillId": "doctor-strange-bolts-of-balthakk",
                         "scope": "all-enemy",
                         "metadata": {
+                            "damageImmediatelyOnApply": false,
                             "harmful": true,
                             "turnStartDamage": 15,
                             "afflictionDamage": true,
@@ -18754,6 +18764,7 @@ const characters = [
                         "duration": 5,
                         "scope": "target",
                         "metadata": {
+                            "damageImmediatelyOnApply": false,
                             "harmful": true,
                             "squirtleBubbleStacks": 1,
                             "stackMetadataKey": "squirtleBubbleStacks",
@@ -18968,6 +18979,7 @@ const characters = [
                         "duration": 5,
                         "scope": "all-enemy",
                         "metadata": {
+                            "damageImmediatelyOnApply": false,
                             "harmful": true,
                             "turnStartDamage": 10,
                             "turnStartBonusDamageIfTargetHasStatusId": {
@@ -30666,7 +30678,7 @@ const characters = [
                         "duration": 1,
                         "scope": "target",
                         "metadata": {
-                            "turnEndTrigger": "source_turn",
+                            "triggerOnApply": false,
                             "turnEndDamage": 15,
                             "harmful": true
                         }
@@ -30703,7 +30715,7 @@ const characters = [
                             "duration": 1,
                             "scope": "target",
                             "metadata": {
-                                "turnEndTrigger": "source_turn",
+                                "triggerOnApply": false,
                                 "turnEndDamage": 20,
                                 "harmful": true
                             }
@@ -32625,6 +32637,7 @@ const characters = [
                         "duration": 2,
                         "scope": "all-enemy",
                         "metadata": {
+                            "damageImmediatelyOnApply": false,
                             "harmful": true,
                             "turnStartDamage": 15
                         }
