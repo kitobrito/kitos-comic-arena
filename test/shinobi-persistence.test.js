@@ -174,27 +174,28 @@ test('Shinobi purchases and ranked results persist across a server restart', asy
     await start();
     await request('Alice', 'api/resume', { status: 204 });
     await request('Bob', 'api/resume', { status: 204 });
-    // A ranked win pays 10 and a loss 3 (Alice's first surrender in a row, so the full amounts).
+    // Alice and Bob's last game against each other (the private one) also ended in a surrender, so this one pays
+    // both of them only 1 point, even across the restart. The ranked result itself still counts.
     const alice = await request('Alice', 'account.js');
-    assert.equal(alice.points, 1008);
+    assert.equal(alice.points, 1006);
     assert.deepEqual(alice.purchased, []);
     const bob = await request('Bob', 'account.js');
-    assert.equal(bob.points, 1011);
+    assert.equal(bob.points, 1002);
     // Bob (level 5, 2900 experience) beat level-1 Alice: +150 experience reaches level 6, Genin.
     assert.equal(bob.level, 6);
     assert.equal(bob.rank, 'Genin');
     assert.equal(bob.ranked.experience, 3050);
     assert.equal(alice.ranked.experience, 0, 'experience never drops below 0');
-    assert.equal((await buy('Bob', '/chars/5th-gate-rock-lee')).points, 911);
+    assert.equal((await buy('Bob', '/chars/5th-gate-rock-lee')).points, 902);
     const reset = await request('Bob', 'api/rank/reset', { method: 'POST' });
     assert.equal(reset.rank, 'Academy Student');
     assert.deepEqual(reset.ranked, { wins: 0, losses: 0, experience: 0 });
     assert.equal(reset.level, 1);
-    assert.equal(reset.points, 911);
+    assert.equal(reset.points, 902);
     assert.deepEqual(reset.purchased, ['/chars/5th-gate-rock-lee']);
     // Back at Academy Student, a Sannin character (225 at Sannin) costs 225 + 6 × 75 = 675.
     assert.equal(reset.offers['/chars/shinobi-alliance-darui-(s)'].price, 675);
-    assert.equal((await buy('Bob', '/chars/shinobi-alliance-darui-(s)')).points, 236);
+    assert.equal((await buy('Bob', '/chars/shinobi-alliance-darui-(s)')).points, 227);
     await buy('Bob', '/chars/uchiha-itachi', 409);
     assert.deepEqual((await users.findOne({ username: 'Bob' })).shinobiArena.ranked.matches, [ranked.id]);
     // Level 46 (Kage) needs 129,500 experience; the best Kage is the Ten-Tails Jinchuuriki, the next the Hokage.
