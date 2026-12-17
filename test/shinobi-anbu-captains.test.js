@@ -107,7 +107,7 @@ test('Portal discounts Sticky Earth Drop and lets it hit invulnerable enemies an
     const { game, bird, boar, sasuke } = battle();
     assert.ok(engine.cast(game, boar, 3, boar));
     engine.end(game);
-    assert.ok(engine.cast(game, sasuke, 0, boar));
+    assert.equal(engine.cast(game, sasuke, 0, boar), false, "the invulnerable Boar can't be targeted");
     assert.equal(boar.hp, 100);
     engine.end(game);
     assert.deepEqual(engine.skillCosts(game, boar, 0), ['bloodline']);
