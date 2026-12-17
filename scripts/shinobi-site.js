@@ -258,7 +258,7 @@
   function renderMissions(main) {
     var intro = el('section', 'shinobi-intro');
     intro.append(el('p', 'shinobi-kicker', 'Track your progress'), el('h1', '', 'Ninja Missions'),
-      el('p', '', 'Clear missions to unlock new shinobi, or spend points from the ladder: every account starts with 1,000 points, a ranked win earns 10 and a loss earns 1, and a character costs 100 once you reach their rank.'));
+      el('p', '', 'Clear missions to unlock new shinobi, or spend points from the ladder: every account starts with 1,000 points, a ranked game earns 10 for a win and 3 for a loss, a quick or private game earns 5 for a win and 1 for a loss, and a character costs 100 once you reach their rank.'));
     var tools = el('div', 'shinobi-mission-tools');
     var search = el('input', 'shinobi-search'); search.type = 'search'; search.placeholder = 'Search for a mission or character...'; search.setAttribute('aria-label', 'Search missions');
     var category = el('select', 'shinobi-select'); category.setAttribute('aria-label', 'Mission category');
@@ -304,7 +304,7 @@
       amount.append(el('span', 'shinobi-wallet-label', 'Your points'), el('strong', '', store.points.toLocaleString()));
       var info = el('div', 'shinobi-wallet-info');
       info.append(el('p', 'shinobi-wallet-rank', store.rank + ' · Level ' + store.level),
-        el('p', 'shinobi-wallet-note', 'Shinobi cost ' + store.characterCost + ' points, plus 25 for every rank above Genin they are from. You can buy them before you reach their rank, for ' + (store.rankGapSurcharge || 75) + ' more points per rank you are below it. Points cost no real money: a ranked win earns 10 and a loss earns 1.'));
+        el('p', 'shinobi-wallet-note', 'Shinobi cost ' + store.characterCost + ' points, plus 25 for every rank above Genin they are from. You can buy them before you reach their rank, for ' + (store.rankGapSurcharge || 75) + ' more points per rank you are below it. Points cost no real money: a ranked game earns 10 for a win and 3 for a loss, and a quick or private game earns 5 for a win and 1 for a loss.'));
       wallet.append(amount, info, buyable);
     }
     function priceOf(offer) { return offer && offer.price != null ? offer.price : store.characterCost; }
@@ -586,10 +586,10 @@
         'Evasion: a chance, below 100%, to evade a new harmful enemy skill. An evaded skill is nullified, so it does not affect that character. A character with evasion shows a speed blur on their portrait with their evasion chance in the middle.',
         'Silence: a silenced skill still deals its damage, but none of its other effects (stuns, marks, healing, damage reduction and the like) happen. When a character is silenced, every skill they use is silenced.',
         'Every other effect (banish, delay, paralyze, fear, stun, drain, blind, taunt and more) is explained in the game under Settings > Glossary.']],
-      ['Winning', ['Defeat all three enemy characters to win. Surrender ends the match as a loss. Ranked wins move you up the ladder and earn points.']],
+      ['Winning', ['Defeat all three enemy characters to win. Surrender ends the match as a loss. Ranked wins move you up the ladder, and every finished game earns points.']],
       ['Roles', ['Every character has a role worked out from what their skills do. Damage dealers: Assassin (finishes off low-health enemies), Spiker (one skill deals 50+ damage), AoE (mostly hits all enemies), Afflicter (affliction damage), Piercer (piercing damage), Scaler (grows stronger with stacks or repeated use) and Damage (straightforward damage). Utility: Drainer (steals chakra through multiple denial skills or a kit built around improving a steal), Remover (specializes in removing chakra), Controller (stuns), Counter (counters or reflects skills), Disruptor (has multiple skills that interfere with opponents through effects besides damage, such as cost increases, redirects, delays, or blocking defenses), Healer, Protector (shields allies), Support, Bruiser (hits hard and toughens up), Tank (mostly toughens up), Hybrid (an even mix) and Specialist (built around one unusual mechanic that changes how the team plays, like the Eight-Headed Serpent (S) coming back in an ally’s place).']],
       ['Ranks', ['Ladder games earn experience, and experience raises your level from 1 to 50. Beating a higher-level player earns more; losing to a lower-level one costs more. Every 5 levels is a new rank: Academy Student (levels 1-5), Genin (6-10), Chuunin (11-15), Missing-Nin (16-20), ANBU (21-25), Jounin (26-30), Sannin (31-35), Jinchuuriki (36-40), Akatsuki (41-45) and Kage (46-50). The six Kage with the most experience get their own titles and hats: #1 Ten-Tails Jinchuuriki, #2 Hokage, #3 Tsuchikage, #4 Raikage, #5 Mizukage and #6 Kazekage; every other Kage wears the Kage hat. Your rank hat frames your characters in battle.']],
-      ['Points and Unlocks', ['Every account starts with 1,000 points. A ranked win earns 10 points and a ranked loss earns 1. Characters can be unlocked by completing their mission, or bought in the Store once you reach the rank they require. Academy Student and Genin characters cost 100 points, and every rank above Genin adds 25 (Kage characters cost 300).',
+      ['Points and Unlocks', ['Every account starts with 1,000 points. A ranked win earns 10 points and a ranked loss earns 3. A quick or private game earns 5 points for a win and 1 for a loss. If you surrender a game right after surrendering your last one, both players only get 1 point for it; finishing a game without surrendering starts the count over. Characters can be unlocked by completing their mission, or bought in the Store once you reach the rank they require. Academy Student and Genin characters cost 100 points, and every rank above Genin adds 25 (Kage characters cost 300).',
         'Missions progress automatically as you play. Border missions reward avatar borders, which you equip from STYLES on the character select.']],
     ];
     main.appendChild(el('h1', '', 'Shinobi Arena Game Manual'));

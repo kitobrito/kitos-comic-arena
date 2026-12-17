@@ -15,8 +15,16 @@ const priceForRank = rank => characterCost + characterPriceStep * Math.max(0, ra
 // Characters from a rank above the player's own can still be bought, for 75 more points per rank above.
 const rankGapSurcharge = 75;
 const startingPoints = 1000;
-const rankedWinPoints = 10;
-const rankedLossPoints = 1;
+// Points for every finished match. Ranked pays the most; quick and private games pay the same.
+const matchPoints = {
+    ranked: { win: 10, loss: 3 },
+    quick: { win: 5, loss: 1 },
+    private: { win: 5, loss: 1 },
+};
+// A player who surrenders again straight after surrendering their last match: both players only get this.
+const repeatSurrenderPoints = 1;
+// Quick and private results are only kept long enough to never pay the same match twice.
+const casualMatchMemory = 50;
 // Ten ranks, one every 5 levels; the six Kage with the most experience get their own titles.
 const ranks = [
     ['Academy Student', 1], ['Genin', 6], ['Chuunin', 11], ['Missing-Nin', 16], ['ANBU', 21],
@@ -221,10 +229,10 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         const collection = getMatches();
         if (!collection || (!force && match.seen - match.persistedSeen < 30_000)) return;
         const { players, playerRanks, teams, seed, mode, bot, actions, forfeit, seen, turnExpiresAt,
-            botPlaysAt, departed, settled, createdAt, chat = [] } = match;
+            botPlaysAt, departed, settled, reward = null, createdAt, chat = [] } = match;
         const document = {
             players, playerRanks, teams, seed, mode, bot, actions, forfeit, seen, turnExpiresAt,
-            botPlaysAt: botPlaysAt ?? null, departed, chat, settled: Boolean(settled), createdAt,
+            botPlaysAt: botPlaysAt ?? null, departed, chat, settled: Boolean(settled), reward, createdAt,
             expiresAt: new Date(seen + matchLimit),
             storageVersion: (match.storageVersion ?? 0) + 1,
         };
@@ -361,14 +369,44 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         }
     }
 
-    async function settleRanked(id, match) {
-        if (match.mode !== 'ranked' || (match.game.winner !== 0 && match.game.winner !== 1) || match.settled) return;
+    // What a finished match pays each side, and each side's surrender streak afterwards. A player's streak
+    // counts the matches in a row they ended by surrendering; any match they don't surrender resets it.
+    // Surrendering again while already on a streak pays both players only 1 point.
+    function matchReward(match, streaks) {
+        const table = matchPoints[match.mode];
+        const repeated = match.forfeit !== null && (streaks[match.forfeit] ?? 0) >= 1;
+        return {
+            points: [0, 1].map(side => repeated ? repeatSurrenderPoints : side === match.game.winner ? table.win : table.loss),
+            streaks: [0, 1].map(side => side === match.forfeit ? (streaks[side] ?? 0) + 1 : 0),
+            repeatedSurrender: repeated,
+        };
+    }
+
+    async function settleMatch(id, match) {
+        if (!matchPoints[match.mode] || (match.game.winner !== 0 && match.game.winner !== 1) || match.settled) return;
         const players = match.bot ? match.players.slice(0, 1) : match.players;
+        const arenas = await Promise.all(players.map(async username =>
+            (await getUsers().findOne({ username }, { projection: { shinobiArena: 1 } }))?.shinobiArena));
+        // Worked out once and kept with the match, so a settlement that is retried pays exactly the same.
+        if (!match.reward) {
+            match.reward = matchReward(match, arenas.map(arena => arena?.surrenderStreak ?? 0));
+            await persistMatch(id, match, true);
+        }
+        const { points, streaks } = match.reward;
         // Experience depends on both players' levels before the match; against a bot it counts as an even match.
-        const before = await Promise.all(players.map(async username =>
-            getEconomy((await getUsers().findOne({ username }, { projection: { shinobiArena: 1 } }))?.shinobiArena)));
+        const before = arenas.map(arena => getEconomy(arena));
         await Promise.all(players.map((username, side) => {
             const won = side === match.game.winner;
+            if (match.mode !== 'ranked') {
+                return getUsers().updateOne(
+                    { username, 'shinobiArena.casualMatches': { $ne: id } },
+                    {
+                        $push: { 'shinobiArena.casualMatches': { $each: [id], $slice: -casualMatchMemory } },
+                        $set: { 'shinobiArena.surrenderStreak': streaks[side] },
+                        $inc: { 'shinobiArena.earnedPoints': points[side] },
+                    },
+                );
+            }
             const opponentLevel = (before[1 - side] ?? before[side]).level;
             const experience = Math.min(maxExperience, Math.max(0,
                 before[side].ranked.experience + experienceChange(before[side].level, opponentLevel, won)));
@@ -376,10 +414,10 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
                 { username, 'shinobiArena.ranked.matches': { $ne: id } },
                 {
                     $addToSet: { 'shinobiArena.ranked.matches': id },
-                    $set: { 'shinobiArena.ranked.experience': experience },
+                    $set: { 'shinobiArena.ranked.experience': experience, 'shinobiArena.surrenderStreak': streaks[side] },
                     $inc: {
                         [won ? 'shinobiArena.ranked.wins' : 'shinobiArena.ranked.losses']: 1,
-                        'shinobiArena.earnedPoints': won ? rankedWinPoints : rankedLossPoints,
+                        'shinobiArena.earnedPoints': points[side],
                     },
                 },
             );
@@ -690,7 +728,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
                 const before = match.actions.length;
                 advanceMatch(match);
                 await persistMatch(entry.match, match, match.actions.length !== before);
-                await settleRanked(entry.match, match);
+                await settleMatch(entry.match, match);
                 if (restore && match.game.winner !== null) return res.sendStatus(204);
             }
             return res.json(response(entry));
@@ -725,7 +763,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
             match.departed.push(username);
             await persistMatch(entry.match, match, true);
             accounts.delete(username);
-            await settleRanked(entry.match, match);
+            await settleMatch(entry.match, match);
         }
         else accounts.delete(username);
         return res.sendStatus(204);
@@ -762,7 +800,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         advanceMatch(match);
         if (match.actions.length !== before) {
             await persistMatch(entry.match, match, true);
-            await settleRanked(entry.match, match);
+            await settleMatch(entry.match, match);
         }
         if (match.game.winner !== null || match.actions.length !== req.body.revision || engine.active(match.game) !== entry.side) {
             return res.status(409).json({ error: 'Wait for your turn or refresh the match.' });
@@ -788,7 +826,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         if (!applyTurn(match, action)) return res.status(400).json({ error: 'The queued skills or chakra assignment are invalid.' });
         match.seen = Date.now();
         await persistMatch(entry.match, match, true);
-        await settleRanked(entry.match, match);
+        await settleMatch(entry.match, match);
         return res.json(response(entry));
     }));
 

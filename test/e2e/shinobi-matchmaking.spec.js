@@ -10,13 +10,17 @@ test('Shinobi queues, cancels, reconnects and pairs both players in quick, ranke
     test.setTimeout(90_000);
     const team = ['uzumaki-naruto', 'haruno-sakura', 'uchiha-sasuke'].map(slug => '/chars/' + slug);
     const usernames = ['kito', 'shinobi-queue-second'];
-    const rankedWrites = [];
+    // Every finished match pays points (and updates the surrender count); these are those writes.
+    const resultWrites = [];
     const firstArena = { team };
+    const secondArena = { team };
     let firstRole;
     setPersistenceCollectionsForTests({ users: {
-        findOne: async ({ username }) => usernames.includes(username) ? { username, role: username === usernames[0] ? firstRole : undefined, shinobiArena: username === usernames[0] ? firstArena : { team } } : null,
+        findOne: async ({ username }) => usernames.includes(username) ? { username, role: username === usernames[0] ? firstRole : undefined, shinobiArena: username === usernames[0] ? firstArena : secondArena } : null,
         updateOne: async (filter, update) => {
-            if (update.$inc) rankedWrites.push([filter, update]);
+            if (update.$inc) resultWrites.push([filter, update]);
+            const streak = update.$set?.['shinobiArena.surrenderStreak'];
+            if (streak !== undefined) (filter.username === usernames[0] ? firstArena : secondArena).surrenderStreak = streak;
             if (update.$addToSet?.['shinobiArena.purchasedCharacters']) {
                 firstArena.purchasedCharacters = [update.$addToSet['shinobiArena.purchasedCharacters']];
             }
@@ -169,18 +173,25 @@ test('Shinobi queues, cancels, reconnects and pairs both players in quick, ranke
         await expect(second.locator('#end-turn')).toBeEnabled();
         expect((await snapshot(1)).revision).toBe(1);
         await leavePair();
-        expect(rankedWrites).toHaveLength(0);
+        // A quick game pays 5 for a win and 1 for a loss.
+        const paid = writes => Object.fromEntries(writes.map(([filter, update]) => [filter.username, update.$inc]));
+        expect(paid(resultWrites)).toEqual({
+            [usernames[0]]: { 'shinobiArena.earnedPoints': 1 }, [usernames[1]]: { 'shinobiArena.earnedPoints': 5 },
+        });
+        expect(firstArena.surrenderStreak).toBe(1);
 
         await queue(first, 'ranked');
         await expect(first.locator('#queue-status')).toContainText('Searching for a ranked opponent');
         await queue(second, 'ranked');
         await verifyPair('ranked');
         await leavePair();
-        expect(rankedWrites).toHaveLength(2);
-        expect(rankedWrites.find(([filter]) => filter.username === usernames[0])[1].$inc)
-            .toEqual({ 'shinobiArena.ranked.losses': 1, 'shinobiArena.earnedPoints': 1 });
-        expect(rankedWrites.find(([filter]) => filter.username === usernames[1])[1].$inc)
-            .toEqual({ 'shinobiArena.ranked.wins': 1, 'shinobiArena.earnedPoints': 10 });
+        // The first player surrendered again right after surrendering: both get only 1 point, but the
+        // ranked result still counts.
+        expect(resultWrites).toHaveLength(4);
+        expect(paid(resultWrites.slice(2))).toEqual({
+            [usernames[0]]: { 'shinobiArena.ranked.losses': 1, 'shinobiArena.earnedPoints': 1 },
+            [usernames[1]]: { 'shinobiArena.ranked.wins': 1, 'shinobiArena.earnedPoints': 1 },
+        });
 
         await queue(first, 'private');
         const opponentInput = page => page.getByRole('textbox', { name: 'Opponent username' });
@@ -196,7 +207,11 @@ test('Shinobi queues, cancels, reconnects and pairs both players in quick, ranke
         await search(second);
         await verifyPair('private');
         await leavePair();
-        expect(rankedWrites).toHaveLength(2);
+        expect(resultWrites).toHaveLength(6);
+        expect(paid(resultWrites.slice(4))).toEqual({
+            [usernames[0]]: { 'shinobiArena.earnedPoints': 1 }, [usernames[1]]: { 'shinobiArena.earnedPoints': 1 },
+        });
+        expect(firstArena.surrenderStreak).toBe(3);
         firstArena.ranked = { wins: 5, losses: 2, experience: 3000 };
         firstArena.earnedPoints = 12;
         await first.reload({ waitUntil: 'domcontentloaded' });
