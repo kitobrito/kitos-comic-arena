@@ -1,9 +1,9 @@
 /*
  * Shinobi Arena terms: how skill text, classes and effect notes are worded on screen.
  *
- * New terms (the default): a skill that ignores invulnerability is classed Bypassing, and one that can't be
- * countered, reflected or ignored is classed Uncounterable, Unreflectable or Unignorable, instead of saying so in
- * its text. An Instant skill whose effects end when its user dies is classed Soulbound. Destructible defense is
+ * New terms (the default): a skill that ignores invulnerability is classed Bypassing, one that can't be
+ * countered, reflected or ignored is classed Uncounterable, Unreflectable or Unignorable, and an invisible skill is
+ * classed Invisible, instead of saying so in its text. An Instant skill whose effects end when its user dies is classed Soulbound. Destructible defense is
  * called Shield (Barrier stays Barrier), damage reduction is called Armor, and being unable to reduce damage or
  * become invulnerable is called Exposed.
  *
@@ -115,17 +115,21 @@
       return (/^it\s/i.test(p) ? 'it ' : '') + 'cannot be ' + rest.join(' or ');
     }
     if (/^(?:ignores|ignoring|bypasses) invulnerability$/i.test(p)) { found.Bypassing = true; return null; }
-    if (/^(?:is\s+)?invisible\s+ignores invulnerability$/i.test(p)) { found.Bypassing = true; return 'is invisible'; }
+    if (/^(?:is\s+)?invisible\s+ignores invulnerability$/i.test(p)) { found.Bypassing = found.Invisible = true; return null; }
+    // "is invisible" on its own; "is invisible until triggered" or "the first turn" keeps its words.
+    // Hidden until it is triggered is what Invisible means, so that goes too.
+    if (/^(?:it\s+)?is\s+invisible(?:\s+until\s+(?:first\s+)?triggered)?$/i.test(p)) { found.Invisible = true; return null; }
     return part;
   }
 
   // A sentence that only says what the skill is: "This skill is invisible and ignores invulnerability."
   function propertySentence(sentence, found, user) {
-    var m = /^(This skill|This passive|This effect|This|It|Ignores|Cannot|Can't|Ends)\b(.*?)([.;])?(\*?)$/i.exec(sentence.trim());
+    if (/^Invisible\s*[.;]?\s*$/i.test(sentence.trim())) { found.Invisible = true; return ''; }
+    var m = /^(This skill|This is skill|This passive|This effect|The skill|This|It|Ignores|Cannot|Can't|Ends)\b(.*?)([.;])?(\*?)$/i.exec(sentence.trim());
     if (!m) return sentence;
     var lead = m[1];
     var body = (/^(Ignores|Cannot|Can't|Ends)$/i.test(lead) ? lead + m[2] : m[2]).trim();
-    if (!/invulnerability|be countered|be reflected|be ignored|reflected|ignored|dies|is killed|killed/i.test(body)) return sentence;
+    if (!/invulnerability|be countered|be reflected|be ignored|reflected|ignored|dies|is killed|killed|invisible/i.test(body)) return sentence;
     // "cannot be countered, reflected and is invisible": the bare words after a comma belong to the "cannot be" list.
     var items = [];
     parts(body).forEach(function (item) {
@@ -145,7 +149,7 @@
     });
     if (!changed) return sentence;
     if (!kept.length) return '';
-    var subject = /^(Ignores|Cannot|Can't|Ends)$/i.test(lead) ? 'This skill' : lead;
+    var subject = /^(Ignores|Cannot|Can't|Ends)$/i.test(lead) ? 'This skill' : /^This is skill$/i.test(lead) ? 'This skill' : lead;
     var text = join(kept.map(function (k) { return k.replace(/^it\s+/i, ''); }));
     // What is left may not be about the skill any more ("Kisame ignores enemy stun effects"): it stands alone.
     if (!/^(?:is|cannot|can|can't|will|requires|may|stacks|ends|becomes|costs|has|lasts|deals|gains|only|counts|triggers|applies|does|must)\b/i.test(text)) {
@@ -242,12 +246,16 @@
     } else {
       var user = userTest();
       var out = [];
+      var dropped = false;
       sentences(description).forEach(function (sentence, index) {
         var lead = sentence.match(/^\s*/)[0];
         var s = sentence.trim();
         s = propertySentence(s, found, user);
         if (s) s = actionClauses(s, found, index === 0);
-        if (s) out.push(lead + s);
+        // After a sentence that was taken out ("Invisible; can't be removed."), the next one starts a sentence.
+        if (s && dropped) s = s.charAt(0).toUpperCase() + s.slice(1);
+        dropped = !s;
+        if (s) out.push((out.length ? lead || (/^[A-Za-z0-9]/.test(s) ? ' ' : '') : '') + s);
         // A sentence taken out after "...; " leaves the one before it to end the thought.
         else if (out.length) out[out.length - 1] = out[out.length - 1].replace(/;(\s*)$/, '.$1');
       });
@@ -270,7 +278,7 @@
     }
     var list = classes.replace(/\.\s*$/, '').split(/\s*,\s*/).filter(Boolean);
     if (found.Soulbound) list = list.map(function (c) { return c.replace(/^(\*?)Instant(\*?)$/, '$1Soulbound$2'); });
-    ['Bypassing', 'Uncounterable', 'Unreflectable', 'Unignorable'].forEach(function (c) {
+    ['Bypassing', 'Uncounterable', 'Unreflectable', 'Unignorable', 'Invisible'].forEach(function (c) {
       if (found[c] && list.indexOf(c) < 0) list.push(c);
     });
     var newClasses = list.length ? list.join(', ') + (/\.\s*$/.test(classes) ? '.' : '') : classes;

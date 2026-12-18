@@ -51,6 +51,7 @@
     'Damage reduction': ['Armor', 'Takes points (or a percentage) off each hit of non-affliction damage. Piercing damage goes past it unless it is unpierceable. Called damage reduction in classic terms.'],
     'Destructible defense': ['Shield', 'Extra points that soak up damage before health does, until they are destroyed. Affliction damage goes past them. Called destructible defense in classic terms.'],
     'Unpierceable damage reduction': ['Unpierceable Armor', 'Armor that piercing damage can\'t get past.'],
+    'Invisible': ['Invisible', 'A class. The enemy team can\'t see this skill or its effects until it is revealed or triggered.'],
   };
   var ADDED = [
     ['Bypassing', 'A class. The skill ignores invulnerability, so it still reaches invulnerable characters. "Bypassing damage" in a skill\'s text means only that damage does.'],
