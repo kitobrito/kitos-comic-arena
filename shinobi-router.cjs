@@ -309,8 +309,20 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         if (!bots || entry.mode === 'private' || Date.now() - entry.queuedAt < bots.queueDelay) return;
         const id = randomUUID();
         const team = engine.randomTeam();
+        // The computer opponent plays as one of the stand-in players, with that player's rank.
+        const level = botProfile(id)?.level;
+        const rank = level ? ranks[rankIndexFor(level)][0] : ranks[0][0];
         Object.assign(entry, { match: await createMatch([username, `${bots.name(id)} (Bot)`],
-            [entry.rank, ranks[0][0]], [entry.team, team], entry.mode, true, id), side: 0 });
+            [entry.rank, rank], [entry.team, team], entry.mode, true, id), side: 0 });
+    }
+    // The stand-in player behind a computer opponent: level and record (the same every time for a match). The
+    // stand-ins' avatars are Comic Arena pictures, so Shinobi keeps the ANBU mask for them.
+    function botProfile(id) {
+        const profile = bots?.profile?.(id);
+        if (!profile) return undefined;
+        const count = value => Math.max(0, Math.floor(Number(value) || 0));
+        return { level: Math.min(maxLevel, Math.max(1, count(profile.level))),
+            ranked: { wins: count(profile.wins), losses: count(profile.losses) } };
     }
 
     function playBotTurn(match) {
@@ -740,7 +752,9 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         const match = entry?.match && games.get(entry.match);
         if (!match) return res.sendStatus(204);
         const players = await Promise.all(match.players.map(async (username, side) => {
-            if (match.bot && side === 1) return { username: displayedPlayerName(match, side), rank: match.playerRanks?.[side], bot: true };
+            if (match.bot && side === 1) {
+                return { username: displayedPlayerName(match, side), rank: match.playerRanks?.[side], bot: true, ...botProfile(entry.match) };
+            }
             const user = await getUsers().findOne({ username }, { projection: { username: 1, shinobiArena: 1, 'profile.avatarUrl': 1, 'profile.clan': 1 } });
             if (!user) return { username, rank: match.playerRanks?.[side] };
             const economy = await playerEconomy(user);
