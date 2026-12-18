@@ -569,7 +569,9 @@ globalThis.ShinobiCombat = (() => {
           // The Kyuubi sealed: Three-Tailed Kyuubi and Kurama Chakra Share (unpierceable).
           (target.kyuubi ? kurama?.hostDamageReduction(game, target) ?? 0 : 0) + (effect(game, target, 'kuramaShare') || 0) +
           // The Matatabi sealed: 15 unpierceable damage reduction.
-          (target.matatabiHost ? 15 : 0);
+          (target.matatabiHost ? 15 : 0) +
+          // The Saiken (and other beast) sealed: the host's unpierceable damage reduction.
+          (target.beastHost ? extra[target.beastHost]?.hostDamageReduction?.(game, target) ?? 0 : 0);
         value -= reduction;
         value -= target.puppetMastery ?? 0;
         if (target.pills === 3) value *= .25;
@@ -1397,7 +1399,9 @@ globalThis.ShinobiCombat = (() => {
       if (!recipient.izanagi) recipient.cooldown[0] = Math.max(recipient.cooldown[0], game.turn + 4);
     }
     for (const after of game.context.afterAction ?? []) after();
-    extra[unit.fighter.id]?.afterCast?.(game, unit, { harmful });
+    extra[unit.fighter.id]?.afterCast?.(game, unit, { harmful, targets: allowed });
+    // The Son Goku sealed: the host's new harmful skills burn their target once.
+    if (unit.beastHost) extra[unit.beastHost]?.hostAfterCast?.(game, unit, { harmful, targets: allowed });
     if (unit.kyuubi) kurama?.hostAfterCast(game, unit);
     if (unit.clearDrainAfterAct) {
       if (unit.effects.weakness === unit.clearDrainAfterAct) delete unit.effects.weakness;
@@ -1519,6 +1523,8 @@ globalThis.ShinobiCombat = (() => {
       if (unit.shukakuHost) extra['/chars/shukaku']?.hostBeforeTurn(game, unit);
       // The Matatabi sealed: 1 extra random chakra every turn.
       if (unit.matatabiHost) extra['/chars/matatabi']?.hostBeforeTurn(game, unit);
+      // Isobu, Son Goku, Kokuo, Saiken, Chomei or Gyuki sealed: 1 extra random chakra every turn and the beast's perk.
+      if (unit.beastHost) extra[unit.beastHost]?.hostBeforeTurn?.(game, unit);
       if (unit.butterflyControl) unit.extraRandomCost = Math.max(0, (unit.extraRandomCost ?? 0) - 1);
       if (unit.pinned?.hp) harm(game, unit, unit.pinned, 5, 'affliction');
       if (effect(game, unit, 'copying')) {
@@ -1595,7 +1601,9 @@ globalThis.ShinobiCombat = (() => {
   function lastingEvasion(game, unit) {
     const own = extra[unit.fighter.id]?.dodgeChance?.(game, unit) ?? 0;
     const sealed = unit.kyuubi ? kurama?.hostEvasion(game, unit) ?? 0 : 0;
-    return 1 - (1 - own) * (1 - sealed);
+    // The Chomei sealed: the host's Evasion.
+    const beast = unit.beastHost ? extra[unit.beastHost]?.hostDodgeChance?.(game, unit) ?? 0 : 0;
+    return 1 - (1 - own) * (1 - sealed) * (1 - beast);
   }
 
   function evasionChance(game, unit) {

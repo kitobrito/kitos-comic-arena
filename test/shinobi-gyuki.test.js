@@ -5,11 +5,20 @@ const path = require('node:path');
 const test = require('node:test');
 require('../shinobi-router.cjs')(path.resolve(__dirname, '../.shinobi-arena'), (_req, _res, next) => next(), () => null);
 const engine = globalThis.ShinobiCombat;
+// These tests cover the beasts' own skills, so every tailed beast starts the match with them (as after The X Unleashed, without
+// its shorter stuns and lasting perk, which shinobi-beast-forms.test.js covers).
+const create = (...args) => {
+  const game = engine.create(...args);
+  for (const unit of game.teams.flat()) {
+    if (/^\/chars\/(isobu|son-goku|kokuo|saiken|chomei|gyuki)$/.test(unit.fighter.id)) unit.beastFormUnleashed = true;
+  }
+  return game;
+};
 const id = '/chars/gyuki';
 
 // Enemies: Sasuke, Shikamaru (Shadow Imitation stuns all enemies) and Kiba (Garouga deals 30 physical damage).
 function battle(enemies = ['/chars/uchiha-sasuke', '/chars/nara-shikamaru', '/chars/inuzuka-kiba']) {
-  const game = engine.create([[id, '/chars/uzumaki-naruto', '/chars/haruno-sakura'], enemies], () => 0);
+  const game = create([[id, '/chars/uzumaki-naruto', '/chars/haruno-sakura'], enemies], () => 0);
   game.chakra = game.teams.map(() => Object.fromEntries(engine.chakraTypes.map(type => [type, 20])));
   const [[gyuki, naruto, sakura], [sasuke, shikamaru, kiba]] = game.teams;
   return { game, gyuki, naruto, sakura, sasuke, shikamaru, kiba };
@@ -27,10 +36,10 @@ test('Gyuki follows Chomei and comes before Kurama at the end of the roster and 
   assert.equal(roster[index - 1].id, '/chars/chomei');
   assert.equal(roster[index + 1].id, '/chars/kurama');
   assert.equal(index, roster.length - 2);
-  assert.deepEqual(roster[index].skills.map(skill => skill.name),
+  assert.deepEqual(roster[index].skills.slice(2).map(skill => skill.name),
     ['Black Chakra Mass', 'Tailed Beast Lariat', 'Gyuki Tailed Beast Bomb', 'Gyuki Eight Tails']);
-  assert.deepEqual(roster[index].skills.map(skill => skill.cooldown), ['2', 'None', '1', '4']);
-  assert.match(roster[index].skills[3].description, /^Gyuki gains 10 unpierceable damage reduction/);
+  assert.deepEqual(roster[index].skills.slice(2).map(skill => skill.cooldown), ['2', 'None', '1', '4']);
+  assert.match(roster[index].skills[5].description, /^Gyuki gains 10 unpierceable damage reduction/);
   assert.equal(engine.ready.has(id), true);
   const { game, gyuki } = battle();
   assert.deepEqual([0, 1, 2, 3].map(skill => engine.skillCosts(game, gyuki, skill)),
