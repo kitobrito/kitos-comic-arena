@@ -10669,6 +10669,7 @@ if (shinobiEnabled) {
             minTurnDelay: BATTLE_BOT_ACTION_DELAY_MIN_MS,
             maxTurnDelay: BATTLE_BOT_ACTION_DELAY_MAX_MS,
             name: id => getFakeBattlePlayerAccount(id, DEFAULT_ARENA_MODE).username,
+            profile: id => getFakeBattlePlayerAccount(id, DEFAULT_ARENA_MODE),
         } : null, undefined, () => shinobiMatchesCollection, requireShinobiPageSession,
         // The character editor's saved changes and uploaded pictures.
         (name) => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null)));

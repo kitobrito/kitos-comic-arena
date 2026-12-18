@@ -783,10 +783,8 @@
     if (!online) stat('MATCH', 'LOCAL GAME');
     else {
       stat('CLAN', info.clan ?? 'NONE');
-      if (!info.bot) {
-        stat('LADDER', info.ladderRank ? `#${info.ladderRank}` : 'UNRANKED');
-        if (info.ranked) stat('RECORD', `${info.ranked.wins} W · ${info.ranked.losses} L`);
-      }
+      if (!info.bot) stat('LADDER', info.ladderRank ? `#${info.ladderRank}` : 'UNRANKED');
+      if (info.ranked) stat('RECORD', `${info.ranked.wins} W · ${info.ranked.losses} L`);
     }
     const team = element('div', '', 'opponent-summary-team');
     team.setAttribute('role', 'group');
