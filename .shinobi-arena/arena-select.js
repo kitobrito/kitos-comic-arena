@@ -315,6 +315,24 @@
     proxy('Styles', '#tray-styles');
     proxy('User Interface', function () { if (window.ShinobiUiLayoutSettings) window.ShinobiUiLayoutSettings.open('selection'); });
     proxy('Glossary', function () { if (window.ShinobiGlossary) window.ShinobiGlossary.open(); });
+    // Terms: new (Shield, Armor, Exposed, Bypassing...) or classic wording for skill text and classes. Display only.
+    if (window.ShinobiTerms) {
+      var termsButton = el('button', 'as-set-btn as-set-terms', '');
+      termsButton.type = 'button';
+      var termsLabel = function () {
+        var classic = window.ShinobiTerms.classic();
+        termsButton.textContent = classic ? 'Terms: Classic' : 'Terms: New';
+        termsButton.setAttribute('aria-pressed', String(classic));
+        termsButton.title = classic ? 'Skills use the old words and classes. Click for the new terms.'
+          : 'Skills use Shield, Armor, Exposed and the new classes. Click for the classic terms.';
+      };
+      termsButton.addEventListener('click', function () {
+        window.ShinobiTerms.set(window.ShinobiTerms.classic() ? 'new' : 'classic');
+        termsLabel();
+      });
+      termsLabel();
+      grid.appendChild(termsButton);
+    }
     proxy('News', function () { window.location.href = '/shinobi-events'; });
     proxy('Local Game', '#start-match');
     proxy('Fullscreen', '#fullscreen-toggle');

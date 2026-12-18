@@ -10274,6 +10274,7 @@ const PUBLIC_SCRIPTS_FILES = new Set([
     '/scripts/reference-home.js',
     '/scripts/reference-site.js',
     '/scripts/shinobi-site.js',
+    '/scripts/shinobi-terms.js',
     '/scripts/shinobi-releases.js',
     '/scripts/arena-select-ui.js',
     '/scripts/script.js',
@@ -14765,6 +14766,7 @@ async function initDb() {
         await require('./shinobi-invulnerable-counters-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-match-points-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-hidan-rework-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-new-terms-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-opponent-info-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-kyuubi-borders-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-beast-forms-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
