@@ -653,9 +653,10 @@ window.ShinobiSelect = {
     updateSelection();
     renderProfile();
   },
-  openSkills(id) {
+  // index: open on that skill (the skill bar above the featured picture) instead of the character's story.
+  openSkills(id, index) {
     const fighter = byId.get(id) ?? focusedFighter;
-    if (fighter) openSkillScroll(fighter, { selection: true });
+    if (fighter) openSkillScroll(fighter, { selection: true, skill: index });
   },
   add(id) {
     const fighter = byId.get(id);
@@ -900,7 +901,7 @@ function fitScrollTitle() {
   if (role) role.style.display = role.textContent && room - title.scrollWidth < 90 ? 'none' : '';
 }
 
-function openSkillScroll(fighter, { selection = false, activeSkills = fighter.skills, portraitKind } = {}) {
+function openSkillScroll(fighter, { selection = false, activeSkills = fighter.skills, portraitKind, skill: openOn } = {}) {
   const scroll = document.querySelector('#skill-scroll');
   if (scroll.open && scroll.classList.contains('selection-skill-scroll') !== selection) scroll.close();
   // The Arena select shows the scroll as a pop-up over the whole page (like Comic and Pokémon Arena's skill viewer).
@@ -955,7 +956,8 @@ function openSkillScroll(fighter, { selection = false, activeSkills = fighter.sk
   }));
   iconsRow.scrollLeft = 0;
   // Like Comic and Pokémon Arena, the scroll opens on the character's story; a skill icon shows that skill.
-  if (selection) showBio();
+  if (Number.isInteger(openOn) && activeSkills[openOn]) showSkill(openOn);
+  else if (selection) showBio();
   else if (activeSkills.length) showSkill(0);
   else details.replaceChildren(element('p', 'No skills listed.'));
   scrollActions.hidden = !selection;

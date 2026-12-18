@@ -79,6 +79,7 @@
       '    <h2 class="as-heading"><span>SELECT YOUR CHARACTER</span></h2>',
       '    <div class="as-feature">',
       '      <div class="as-stage"><div class="as-stage-glow" aria-hidden="true"></div>',
+      '        <div class="as-skillbar" role="group" aria-label="Skills" hidden></div>',
       '        <img id="character-portrait" alt=""><p class="as-stage-name"></p></div>',
       '      <div class="as-info">',
       '        <div class="as-player"><span class="as-avatar"></span><span class="as-player-name"><span class="player-nameselection"></span></span></div>',
@@ -133,6 +134,7 @@
     var stage = $('.as-stage', shell);
     var picture = $('#character-portrait', shell);
     var stageName = $('.as-stage-name', shell);
+    var skillBar = $('.as-skillbar', shell);
 
     /* -------------------------------------------- move live elements into it */
     var rosterBox = $('.as-roster-scroll', shell);
@@ -227,6 +229,41 @@
     };
     var featuredId = null;
     var shownImage = '';
+    // A bar of the featured character's skill icons above their picture: tapping one opens the skill scroll on
+    // that skill (worded as Settings > Terms says).
+    var skillsShownFor = null;
+    var drawSkills = function (fighter) {
+      var id = fighter ? fighter.id : null;
+      if (id === skillsShownFor) return;
+      skillsShownFor = id;
+      var skills = (fighter && fighter.skills) || [];
+      var buttons = skills.map(function (skill, index) {
+        var button = el('button', 'as-skill');
+        button.type = 'button';
+        button.title = skill.name;
+        button.setAttribute('aria-label', skill.name);
+        var ref = (skill.images || []).find(function (entry) { return entry.kind !== 'page-energy'; });
+        var src = ref ? art[ref.asset] : null;
+        if (src) {
+          var icon = el('img');
+          icon.alt = '';
+          icon.decoding = 'async';
+          icon.src = src;
+          button.appendChild(icon);
+        } else {
+          button.appendChild(el('span', 'as-skill-text', escapeHtml(skill.name)));
+        }
+        button.addEventListener('click', function (event) {
+          event.stopPropagation();
+          if (window.ShinobiSelect) window.ShinobiSelect.openSkills(id, index);
+        });
+        return button;
+      });
+      skillBar.replaceChildren.apply(skillBar, buttons);
+      skillBar.hidden = !buttons.length;
+      // Characters with many skills (forms, beasts) get smaller icons so the bar stays a few rows high.
+      skillBar.classList.toggle('is-many', buttons.length > 8);
+    };
     var feature = function () {
       var api = window.ShinobiSelect;
       var focused = api && api.focused();
@@ -250,6 +287,7 @@
       }
       picture.alt = fighter ? fighter.name : '';
       stageName.textContent = fighter ? fighter.name : 'Pick a character';
+      drawSkills(fighter);
       shell.classList.toggle('has-render', Boolean(render));
     };
     new MutationObserver(feature).observe(fighters, { subtree: true, attributes: true, attributeFilter: ['aria-pressed'] });
@@ -278,9 +316,10 @@
     // Double-click / double-tap the stage to add the featured character to the team.
     var lastStageTap = 0;
     var addFeatured = function () { if (featuredId && window.ShinobiSelect) window.ShinobiSelect.add(featuredId); };
-    stage.addEventListener('dblclick', addFeatured);
+    var onSkillBar = function (event) { return Boolean(event.target.closest && event.target.closest('.as-skillbar')); };
+    stage.addEventListener('dblclick', function (event) { if (!onSkillBar(event)) addFeatured(); });
     stage.addEventListener('pointerup', function (event) {
-      if (event.pointerType !== 'touch') return;
+      if (event.pointerType !== 'touch' || onSkillBar(event)) return;
       var now = Date.now();
       if (now - lastStageTap < 350) { addFeatured(); lastStageTap = 0; } else { lastStageTap = now; }
     });
