@@ -459,3 +459,29 @@ html.sh-classic-battle.battle-portrait body .enemy-characters { gap: 28px !impor
 
 /* Kurama has only two skills until The Fox Unleashed, so his row holds just two boxes. */
 html.sh-classic-battle body .player-characters .skillscrollingame.two-skill-row { min-width: 0; }
+
+/* ------------------------------------------------------------ the opponent's details (the skill box with nothing picked) */
+html.sh-classic-battle #move-panel.opponent-summary .opponent-summary-tag {
+  position: absolute; left: 26px; top: 99px; width: 92px; margin: 0; text-align: center;
+  color: #ffb15c; font: 700 11px/1.2 'Arena Condensed', sans-serif; letter-spacing: 0.04em;
+}
+html.sh-classic-battle #move-panel.opponent-summary .ingamecharacterrole { color: #ffc27a !important; text-transform: uppercase; }
+html.sh-classic-battle #move-panel.opponent-summary .opponent-summary-stats { width: 300px !important; max-height: none !important; }
+html.sh-classic-battle #move-panel .opponent-summary-stat {
+  margin: 0 0 3px; color: #f3e9de; font: 700 13px/1.25 'Arena Condensed', sans-serif; text-transform: uppercase;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html.sh-classic-battle #move-panel .opponent-summary-label { color: #ffb15c; }
+html.sh-classic-battle #move-panel .opponent-summary-team { position: absolute; right: 22px; top: 38px; display: flex; gap: 8px; }
+html.sh-classic-battle #move-panel .opponent-summary-face {
+  width: 74px; height: 74px; padding: 0; margin: 0; overflow: hidden; box-sizing: border-box; cursor: pointer;
+  border: 2px solid rgba(255, 210, 160, 0.9); border-radius: 6px; background: #1a1412;
+  box-shadow: 0 0 0 1px rgba(240, 120, 20, 0.85), 0 0 8px rgba(240, 120, 20, 0.45);
+}
+html.sh-classic-battle #move-panel .opponent-summary-face .portrait { display: block; width: 100%; height: 100%; object-fit: cover; border: 0; }
+html.sh-classic-battle #move-panel .opponent-summary-face:hover { box-shadow: 0 0 0 2px #ff9a2e, 0 0 12px #ff9a2e; }
+html.sh-classic-battle #move-panel .opponent-summary-face.knocked-out .portrait { filter: grayscale(1) brightness(0.45); }
+html.sh-classic-battle.battle-portrait #move-panel.opponent-summary .opponent-summary-tag { left: 12px; top: 136px; width: 118px; }
+html.sh-classic-battle.battle-portrait #move-panel.opponent-summary .opponent-summary-stats { width: 312px !important; }
+html.sh-classic-battle.battle-portrait #move-panel .opponent-summary-team { left: 144px; right: auto; top: 118px; }
+html.sh-classic-battle.battle-portrait #move-panel .opponent-summary-face { width: 62px; height: 62px; }
