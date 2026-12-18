@@ -134,8 +134,98 @@ globalThis.buildShinobiKits = ({
   const enemies = (action, rules) => move('all enemies', action, rules);
   const self = (action, rules) => move('self', action, rules);
   const block = self(guard);
-  // A character can hold only one tailed beast per match (The Fox, Shukaku or Matatabi Sealed).
-  const holdsTailedBeast = t => Boolean(t.kyuubi || t.shukakuHost || t.matatabiHost);
+  // A character can hold only one tailed beast per match (The Fox, Shukaku, Matatabi or any other beast Sealed).
+  const holdsTailedBeast = t => Boolean(t.kyuubi || t.shukakuHost || t.matatabiHost || t.beastHost);
+  // Isobu, Son Goku, Kokuo, Saiken, Chomei and Gyuki: like Shukaku and Matatabi, each starts with only The X Unleashed
+  // (free) and The X Sealed (1 random). Unleashed brings out the beast's own four skills (catalog 2 to 5, so each is
+  // shifted by 2) and a lasting perk, and stun effects on it last 1 less turn. Sealed kills the beast for good and
+  // seals it in an ally (one beast per character), who gets destructible defense, 1 extra random chakra every turn and
+  // a lasting perk (combat.js reads the host's rules through `beastHost`). Each perk set can hold damageReduction
+  // (unpierceable), dodgeChance (Evasion), beforeTurn and afterCast.
+  // Son Goku: a new harmful skill deals 5 affliction damage to its target, once per skill.
+  const sonGokuBurn = name => (g, u, { harmful, targets } = {}) => {
+    if (!harmful || !u.hp) return;
+    const target = (targets ?? []).find(t => t?.hp && t.side !== u.side);
+    if (target) strikeAs(g, u, name, 0, 'affliction, instant', () => hit(g, u, target, 5, 'affliction'));
+  };
+  const beastPerks = {
+    '/chars/isobu': { name: 'Isobu', defense: 70, sealed: {}, unleashed: { damageReduction: 15 },
+      sealedLines: [], unleashedLines: ['15 points of unpierceable damage reduction.'] },
+    '/chars/son-goku': { name: 'Son Goku', defense: 50,
+      sealed: { afterCast: sonGokuBurn('The Son Goku Sealed') }, unleashed: { afterCast: sonGokuBurn('The Son Goku Unleashed') },
+      sealedLines: ['New harmful skills deal 5 affliction damage to their target once.'],
+      unleashedLines: ['New harmful skills deal 5 affliction damage to their target once.'] },
+    '/chars/kokuo': { name: 'Kokuo', defense: 50,
+      sealed: { beforeTurn: (g, u) => heal(g, u, 5) }, unleashed: { beforeTurn: (g, u) => heal(g, u, 5) },
+      sealedLines: ['Heals 5 health every turn.'], unleashedLines: ['Heals 5 health every turn.'] },
+    '/chars/saiken': { name: 'Saiken', defense: 50, sealed: { damageReduction: 10 }, unleashed: { damageReduction: 10 },
+      sealedLines: ['10 points of unpierceable damage reduction.'], unleashedLines: ['10 points of unpierceable damage reduction.'] },
+    '/chars/chomei': { name: 'Chomei', defense: 40, sealed: { dodgeChance: .15 }, unleashed: { dodgeChance: .2 },
+      sealedLines: ['15% Evasion.'], unleashedLines: ['20% Evasion.'] },
+    '/chars/gyuki': { name: 'Gyuki', defense: 55,
+      sealed: { beforeTurn: (_g, u) => { u.shields += 5; } }, unleashed: { damageReduction: 10 },
+      sealedLines: ['Gains 5 points of destructible defense every turn.'], unleashedLines: ['10 points of unpierceable damage reduction.'] },
+  };
+  function beastForms(id, kit) {
+    const { name, defense, sealed: hostPerk, unleashed: ownPerk, sealedLines, unleashedLines } = beastPerks[id];
+    const silenced = g => Boolean(g.context?.noEffects);
+    const out = u => Boolean(u.beastFormUnleashed);
+    // The Unleashed perk is its own note, so a test can check the beast's skills without it.
+    const perk = u => Boolean(u.beastFormPerk);
+    // The beast's own skills keep their slot and point 2 further along the catalog (so do their own replacements).
+    const shift = (m, slot) => m && { ...m, catalogIndex: (m.catalogIndex ?? slot) + 2,
+      ...(m.replace ? { replace: (g, u) => shift(m.replace(g, u), slot) ?? null } : {}) };
+    const swap = (base, alternate) => ({ ...base, replace: (g, u) => out(u) ? (alternate.replace?.(g, u) ?? alternate) : null });
+    const locked = self(() => {}, { allow: () => false });
+    const sealed = move('ally', (g, u, t) => {
+      if (silenced(g)) return;
+      t.beastHost = id;
+      t.shields += defense;
+      apply(g, t, 'beastSealed', Infinity);
+      if (t.effects.beastSealed) t.effects.beastSealed.lines =
+        [`${name} is sealed in this character.`, '1 extra random chakra every turn.', ...sealedLines];
+      u.noRevive = true;
+      g.log.push(`${u.fighter.name} was sealed inside ${t.fighter.name}.`);
+      defeat(g, u);
+    }, { validTarget: (_g, u, t) => t !== u && t.hp > 0 && !holdsTailedBeast(t) });
+    const unleash = self((g, u) => {
+      if (silenced(g)) return;
+      u.beastFormUnleashed = true;
+      u.beastFormPerk = true;
+      u.beastUnleashed = true;
+      apply(g, u, 'beastFormUnleashed', Infinity);
+      if (u.effects.beastFormUnleashed) u.effects.beastFormUnleashed.lines = ['Stun effects last 1 less turn.', ...unleashedLines];
+      g.log.push(`${u.fighter.name} joined the battlefield.`);
+    });
+    const own = Object.fromEntries(Object.keys(kit).filter(key => !/^\d+$/.test(key)).map(key => [key, kit[key]]));
+    const either = (a, b) => 1 - (1 - a) * (1 - b);
+    return Object.assign([
+      swap(unleash, shift(kit[0], 0)),
+      swap(sealed, shift(kit[1], 1)),
+      swap(locked, shift(kit[2], 2)),
+      swap(locked, shift(kit[3], 3)),
+    ], own, {
+      slots: (_g, u) => out(u) ? 4 : 2,
+      damageReduction: (g, u) => (own.damageReduction?.(g, u) ?? 0) + (perk(u) ? ownPerk.damageReduction ?? 0 : 0),
+      dodgeChance: (g, u) => either(own.dodgeChance?.(g, u) ?? 0, perk(u) ? ownPerk.dodgeChance ?? 0 : 0),
+      beforeTurn(g, u) {
+        own.beforeTurn?.(g, u);
+        if (perk(u) && u.hp) ownPerk.beforeTurn?.(g, u);
+      },
+      afterCast(g, u, info) {
+        own.afterCast?.(g, u, info);
+        if (perk(u)) ownPerk.afterCast?.(g, u, info);
+      },
+      // The X Sealed, on the host (combat.js calls these for a character whose `beastHost` is this beast).
+      hostBeforeTurn(g, host) {
+        gainChakra(g, host.side);
+        if (host.hp) hostPerk.beforeTurn?.(g, host);
+      },
+      hostDamageReduction: () => hostPerk.damageReduction ?? 0,
+      hostDodgeChance: () => hostPerk.dodgeChance ?? 0,
+      hostAfterCast: (g, host, info) => hostPerk.afterCast?.(g, host, info),
+    });
+  }
   // Edo Tensei Pakura's scorch orbs: orb n heals 5n, and for 1 turn enemies who use a new non-mental skill on
   // her take that much affliction damage. Costs are on the skills (Orb (1) is free).
   const scorchBurn = (g, u, amount) => trap(g, u, u, 1, (game, source, _t, classes) => {
@@ -175,7 +265,9 @@ globalThis.buildShinobiKits = ({
   const activateSeventhGate = effectAction([
     { type: 'status', scope: 'self', status: 'guySeventhGate', rounds: 3 },
   ]);
-  const last = (g, u, index) => u.history.some(entry => entry.turn === g.turn - 2 && entry.index === index);
+  // The Isobu/Kokuo (etc.) Unleashed shares slot 0 with the beast's first own skill, so it doesn't count as using it.
+  const last = (g, u, index) => u.history.some(entry => entry.turn === g.turn - 2 && entry.index === index &&
+    !(u.beastFormPerk && /^The .+ Unleashed$/.test(entry.name ?? '')));
   const hit = (g, u, t, damage, type) => harm(g, u, t, damage, type);
   const available = (g, u, t) => t.hp && !damageFlags(g, u, t).blocked && !effect(g, t, 'immunity');
   const allEnemies = (g, u) => {
@@ -7432,7 +7524,7 @@ globalThis.buildShinobiKits = ({
         },
       });
     })(),
-    'isobu': Object.assign([
+    'isobu': beastForms('/chars/isobu', Object.assign([
       enemy((g, u, target) => {
         const rounds = last(g, u, 1) ? 3 : 2;
         apply(g, u, 'isobuRazorShell', rounds, 20);
@@ -7486,8 +7578,8 @@ globalThis.buildShinobiKits = ({
           strikeAs(g, u, 'Spinning Razor Shell', 0, 'physical, melee, action', () => hit(g, u, attacker, 20));
         }
       },
-    }),
-    'son-goku': (() => {
+    })),
+    'son-goku': beastForms('/chars/son-goku', (() => {
       const flowerFruit = enemy((g, u, target) => {
         const canMark = available(g, u, target);
         afflictionOverTime(g, u, target, 2, 10);
@@ -7540,10 +7632,10 @@ globalThis.buildShinobiKits = ({
           });
         },
       });
-    })(),
+    })()),
     // Kokuo: Breaking Horns and Steam Headbutt grow stronger when used two turns in a row; the Tailed Beast Bomb
     // has a cheap area follow-up the next turn; each Five Tails adds 4 affliction to every enemy per new skill.
-    'kokuo': (() => {
+    'kokuo': beastForms('/chars/kokuo', (() => {
       const bombFollowUp = enemies((g, u, targets) => {
         for (const target of targets) hit(g, u, target, 15, 'affliction');
       }, { catalogIndex: 2, cost: () => ['ninjutsu'] });
@@ -7597,11 +7689,11 @@ globalThis.buildShinobiKits = ({
           });
         },
       });
-    })(),
+    })()),
     // Saiken: Slug Goo weakens the enemy team's physical and affliction skills and makes affliction-only skills hit
     // them harder; Wisdom Wolf Decay drains enemies in Slug Goo; the Tailed Beast Bomb adds permanent stacking
     // affliction weakness; Six Tails (Control) heals and gives damage reduction until Saiken is stunned.
-    'saiken': (() => {
+    'saiken': beastForms('/chars/saiken', (() => {
       // Is Saiken stunned in a way that stops Six Tails (a Chakra, Control skill)?
       const sixTailsStunned = (g, u) => {
         if (!u.hp) return true;
@@ -7654,12 +7746,12 @@ globalThis.buildShinobiKits = ({
         // Saiken Six Tails: 10 damage reduction that piercing damage doesn't get past.
         damageReduction: (g, u) => sixTailsActive(g, u) ? 10 : 0,
       });
-    })(),
+    })()),
     // Chomei: Spear Attack Shining Horn makes its target ignore helpful effects and paralyzes their cooldowns;
     // Cocoon stuns Chomei to heal and gain chakra while ignoring physical, affliction and mental skills, until an
     // enemy chakra skill breaks it; the Tailed Beast Bomb adds permanent stacking cooldown; Seven Tails (Control)
     // makes Chomei invulnerable to enemy ranged skills and repeats the Spear every 2 turns until he is stunned.
-    'chomei': (() => {
+    'chomei': beastForms('/chars/chomei', (() => {
       const cocoonGuard = ['physical', 'affliction', 'mental'];
       const shiningHorn = (g, u, target) => {
         const canApply = available(g, u, target);
@@ -7774,10 +7866,10 @@ globalThis.buildShinobiKits = ({
           sevenTailsStrike(g, u);
         },
       });
-    })(),
+    })()),
     // Gyuki: Black Chakra Mass makes his next Tailed Beast Bomb free with no cooldown; the Bomb silences an enemy's
     // harmful skills; Tailed Beast Lariat finishes silenced enemies (any enemy during Eight Tails), executing at 10.
-    'gyuki': (() => {
+    'gyuki': beastForms('/chars/gyuki', (() => {
       // A silenced enemy: one whose skills (or harmful skills) are silenced right now.
       const silenced = (g, t) => ['gyukiSilence', 'windShear', 'granite', 'daruiSoulNullification']
         .some(key => effect(g, t, key));
@@ -7807,7 +7899,7 @@ globalThis.buildShinobiKits = ({
           repeat(g, u, 3, () => heal(g, u, 10));
         }),
       ];
-    })(),
+    })()),
     // Kurama: only two skills until he picks a form. The Fox Unleashed turns his four boxes into The Kyuubi
     // Unleashed; The Fox Sealed kills him (he can't be revived) and seals him into an ally, whose skill slots 3 and
     // 4 become The Kyuubi sealed skills (moveFor in combat.js reads `host.kyuubi.slots` through hostMove below).

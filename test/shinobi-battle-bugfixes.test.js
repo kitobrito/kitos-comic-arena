@@ -37,6 +37,7 @@ test('damage cut to a half point is rounded before destructible defense soaks it
 test("Isobu's Three Tailed Defense heals back whole health", () => {
   const game = battle(['uchiha-sasuke', 'nara-shikamaru', 'inuzuka-kiba'], ['isobu', 'haruno-sakura', 'aburame-shino']);
   const [[sasuke], [isobu]] = game.teams;
+  isobu.beastFormUnleashed = true; // Isobu's own skills, as after The Isobu Unleashed
   isobu.hp = 50;
   isobu.effects.whirlwindGuard = { until: Infinity, value: true };
   engine.end(game);

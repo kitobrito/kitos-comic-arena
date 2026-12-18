@@ -125,9 +125,11 @@ globalThis.ShinobiMatchProtocol = (() => {
     });
   }
 
-  function replay(match, legacyTargeting) {
+  const formBeasts = /^\/chars\/(isobu|son-goku|kokuo|saiken|chomei|gyuki)$/;
+  function replay(match, legacyTargeting, legacyBeasts = false) {
     const game = globalThis.ShinobiCombat.create(match.teams, random(match.seed));
     if (legacyTargeting) game.legacyTargeting = true;
+    if (legacyBeasts) for (const unit of game.teams.flat()) if (formBeasts.test(unit.fighter.id)) unit.beastFormUnleashed = true;
     for (const action of match.actions) {
       if (!apply(game, action)) throw new Error('The match could not be synchronized.');
     }
@@ -141,11 +143,14 @@ globalThis.ShinobiMatchProtocol = (() => {
     } catch (error) {
       // A match already under way when invulnerable enemies stopped being targetable may hold a turn that used a
       // skill on one: it replays, and plays on, by the old rule. Server and players rebuild it the same way.
-      try {
-        return replay(match, true);
-      } catch {
-        throw error;
+      // A match already under way when Isobu, Son Goku, Kokuo, Saiken, Chomei and Gyuki got The X Unleashed and The X
+      // Sealed replays with those beasts holding their own four skills from the start, as they did then.
+      for (const [legacyTargeting, legacyBeasts] of [[true, false], [false, true], [true, true]]) {
+        try {
+          return replay(match, legacyTargeting, legacyBeasts);
+        } catch {}
       }
+      throw error;
     }
   }
 

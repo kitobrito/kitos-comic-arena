@@ -7,7 +7,8 @@
   const chakra = { taijutsu: 11, bloodline: 24, ninjutsu: 5, genjutsu: 40, random: 3 };
   const picture = (file, kind) => ({ asset: art.push('art/kokuo/' + file + '.jpg') - 1, kind, alt: '', title: '' });
   const skill = (name, description, cooldown, file, classes, ...costs) => ({
-    name, description, cooldown: cooldown ? String(cooldown) : 'None', classes, chakra: '',
+    name, description, cooldown: cooldown ? String(cooldown) : 'None', classes, chakra: costs.length || !name.endsWith(' Unleashed') ? '' : 'None',
+    ...(name.startsWith('The Kokuo ') ? {} : { group: 'The Kokuo Unleashed' }),
     images: [picture(file, 'skill'), ...costs.map(type => ({ asset: chakra[type], kind: 'page-energy', alt: type, title: type }))],
   });
   const kokuo = {
@@ -16,6 +17,14 @@
     unlock: 'Mission: ' + mission,
     images: [picture('portrait', 'pageborda')],
     skills: [
+      // Kokuo's own two skills (the only boxes in battle until one of them is used).
+      skill('The Kokuo Unleashed',
+        'Kokuo joins the battlefield and swaps to Kokuo\'s own skills. From then on, stun effects on Kokuo last 1 less turn and Kokuo heals 5 health every turn.',
+        0, 'the-kokuo-unleashed', 'Chakra, Instant.'),
+      skill('The Kokuo Sealed',
+        'Kokuo is sealed within one ally permanently. Kokuo dies and cannot be revived by other characters. The ally is granted 50 points of destructible defense and 1 extra random chakra every turn, and heals 5 health every turn.',
+        0, 'the-kokuo-sealed', 'Chakra, Instant.', 'random'),
+      // Kokuo's alternates, The Kokuo Unleashed (after The Kokuo Unleashed is used).
       skill('Breaking Horns',
         'Deals 30 piercing damage to one enemy and fears them for 1 turn, so they cannot use new harmful skills on Kokuo. If used again next turn, the target also ignores all helpful effects for 1 turn.',
         0, 'breaking-horns', 'Physical, Melee, Instant.', 'taijutsu', 'random'),
