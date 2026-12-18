@@ -315,13 +315,13 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         Object.assign(entry, { match: await createMatch([username, `${bots.name(id)} (Bot)`],
             [entry.rank, rank], [entry.team, team], entry.mode, true, id), side: 0 });
     }
-    // The stand-in player behind a computer opponent: avatar, level and record (the same every time for a match).
+    // The stand-in player behind a computer opponent: level and record (the same every time for a match). The
+    // stand-ins' avatars are Comic Arena pictures, so Shinobi keeps the ANBU mask for them.
     function botProfile(id) {
         const profile = bots?.profile?.(id);
         if (!profile) return undefined;
         const count = value => Math.max(0, Math.floor(Number(value) || 0));
-        const avatar = typeof profile.avatarUrl === 'string' && /^\/assets\//.test(profile.avatarUrl) ? profile.avatarUrl : undefined;
-        return { avatarUrl: avatar, level: Math.min(maxLevel, Math.max(1, count(profile.level))),
+        return { level: Math.min(maxLevel, Math.max(1, count(profile.level))),
             ranked: { wins: count(profile.wins), losses: count(profile.losses) } };
     }
 
