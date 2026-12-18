@@ -229,7 +229,13 @@
       banner.append(avatar);
       banners.push({ name: banner.querySelector('.player-name'), status: banner.querySelector('.player-status'), avatar });
     }
-    banners[1].avatar.addEventListener('click', () => scrollPanel.select('opp'));
+    // The opponent's avatar brings their details back to the info box.
+    banners[1].avatar.addEventListener('click', () => {
+      scrollPanel.select('opp');
+      if (pending || !inspected) return;
+      inspected = null;
+      renderSkillPanel();
+    });
     const controls = hudRoot.querySelector('[data-battle-turn-controls]');
     controls.classList.add('turn-controls');
     for (const [role, id, label] of [
@@ -758,13 +764,62 @@
     renderSkillPanel();
   }
 
+  // With nothing picked, the skill box shows who you are fighting: their avatar, name, rank and level, clan,
+  // ladder place, ranked record and team (as Naruto-Arena does). Click one of their characters to read about it.
+  function opponentSummary() {
+    const other = 1 - viewSide();
+    const info = playerInfo[other] ?? {};
+    const avatar = element('img', '', 'skillviewimage opponent-summary-avatar');
+    avatar.alt = `${playerName(other)} avatar`;
+    avatar.src = playerAvatarFor(other);
+    avatar.addEventListener('error', () => { avatar.src = defaultAvatar; }, { once: true });
+    const rank = info.level ? `${playerRank(other)} · LEVEL ${info.level}` : playerRank(other);
+    const stats = element('div', '', 'ingameskilldescription opponent-summary-stats');
+    const stat = (label, value) => {
+      const line = element('p', '', 'opponent-summary-stat');
+      line.append(element('span', `${label}: `, 'opponent-summary-label'), element('strong', value));
+      stats.append(line);
+    };
+    if (!online) stat('MATCH', 'LOCAL GAME');
+    else {
+      stat('CLAN', info.clan ?? 'NONE');
+      if (!info.bot) {
+        stat('LADDER', info.ladderRank ? `#${info.ladderRank}` : 'UNRANKED');
+        if (info.ranked) stat('RECORD', `${info.ranked.wins} W · ${info.ranked.losses} L`);
+      }
+    }
+    const team = element('div', '', 'opponent-summary-team');
+    team.setAttribute('role', 'group');
+    team.setAttribute('aria-label', `${playerName(other)} team`);
+    for (const unit of game.teams[other]) {
+      const face = button('', () => {
+        if (pending) {
+          const target = targetForUnit(unit, legalTargets(pending.unit, pending.index));
+          if (target !== undefined) choose(target);
+          return;
+        }
+        inspect(unit);
+      }, 'opponent-summary-face');
+      face.title = unit.fighter.name;
+      face.setAttribute('aria-label', `Read about ${unit.fighter.name}`);
+      face.classList.toggle('knocked-out', unit.hp === 0);
+      const photo = portrait(unit.fighter);
+      if (photo) face.append(photo);
+      else face.textContent = unit.fighter.name;
+      team.append(face);
+    }
+    return [avatar, element('p', 'YOUR OPPONENT', 'opponent-summary-tag'), element('p', playerName(other), 'ingameskillname'),
+      element('p', rank, 'ingamecharacterrole'), stats, team];
+  }
+
   function renderSkillPanel() {
     const skillError = element('p', onlineError, 'match-error');
     skillError.hidden = !onlineError;
     const shown = pending ? { unit: pending.unit, index: pending.index } :
       inspected ? { unit: game.teams[inspected.side][inspected.slot], index: inspected.index } : null;
+    panel.classList.toggle('opponent-summary', !shown);
     if (!shown) {
-      panel.replaceChildren(element('p', 'Click a character or a skill to read about it here.', 'ingameskilldescription'), skillError);
+      panel.replaceChildren(...opponentSummary(), skillError);
       return;
     }
     const { unit } = shown;
