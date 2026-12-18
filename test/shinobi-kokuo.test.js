@@ -5,10 +5,19 @@ const path = require('node:path');
 const test = require('node:test');
 require('../shinobi-router.cjs')(path.resolve(__dirname, '../.shinobi-arena'), (_req, _res, next) => next(), () => null);
 const engine = globalThis.ShinobiCombat;
+// These tests cover the beasts' own skills, so every tailed beast starts the match with them (as after The X Unleashed, without
+// its shorter stuns and lasting perk, which shinobi-beast-forms.test.js covers).
+const create = (...args) => {
+  const game = engine.create(...args);
+  for (const unit of game.teams.flat()) {
+    if (/^\/chars\/(isobu|son-goku|kokuo|saiken|chomei|gyuki)$/.test(unit.fighter.id)) unit.beastFormUnleashed = true;
+  }
+  return game;
+};
 const id = '/chars/kokuo';
 
 function battle() {
-  const game = engine.create([
+  const game = create([
     [id, '/chars/uzumaki-naruto', '/chars/inuzuka-kiba'],
     ['/chars/uchiha-sasuke', '/chars/haruno-sakura', '/chars/aburame-shino'],
   ], () => 0);
@@ -25,8 +34,8 @@ test('Kokuo follows Son Goku and has a Jinchuuriki unlock mission', () => {
   const { roster } = globalThis.shinobiRoster;
   const index = roster.findIndex(fighter => fighter.id === id);
   assert.equal(roster[index - 1].id, '/chars/son-goku');
-  assert.equal(roster[index].skills.length, 4);
-  assert.deepEqual(roster[index].skills.map(skill => skill.cooldown), ['None', 'None', 'None', '4']);
+  assert.equal(roster[index].skills.length, 6);
+  assert.deepEqual(roster[index].skills.slice(2).map(skill => skill.cooldown), ['None', 'None', 'None', '4']);
   assert.equal(engine.ready.has(id), true);
   const { missions, rankOf, owned } = globalThis.ShinobiMissions;
   const mission = missions.find(entry => entry.id === '/mission/the-five-tailed-horse');
@@ -80,7 +89,7 @@ test('Steam Headbutt hits one enemy for 20 and all enemies for 10 affliction, wi
 });
 
 test('Steam Headbutt reduction also works against piercing damage', () => {
-  const game = engine.create([[id, '/chars/uzumaki-naruto', '/chars/inuzuka-kiba'], [id, '/chars/haruno-sakura', '/chars/aburame-shino']], () => 0);
+  const game = create([[id, '/chars/uzumaki-naruto', '/chars/inuzuka-kiba'], [id, '/chars/haruno-sakura', '/chars/aburame-shino']], () => 0);
   game.chakra = game.teams.map(() => Object.fromEntries(engine.chakraTypes.map(type => [type, 20])));
   const [[kokuo], [rival]] = game.teams;
   cast(game, kokuo, 1, rival);

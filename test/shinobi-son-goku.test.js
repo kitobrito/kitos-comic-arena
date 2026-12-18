@@ -5,10 +5,19 @@ const path = require('node:path');
 const test = require('node:test');
 require('../shinobi-router.cjs')(path.resolve(__dirname, '../.shinobi-arena'), (_req, _res, next) => next(), () => null);
 const engine = globalThis.ShinobiCombat;
+// These tests cover the beasts' own skills, so every tailed beast starts the match with them (as after The X Unleashed, without
+// its shorter stuns and lasting perk, which shinobi-beast-forms.test.js covers).
+const create = (...args) => {
+  const game = engine.create(...args);
+  for (const unit of game.teams.flat()) {
+    if (/^\/chars\/(isobu|son-goku|kokuo|saiken|chomei|gyuki)$/.test(unit.fighter.id)) unit.beastFormUnleashed = true;
+  }
+  return game;
+};
 const id = '/chars/son-goku';
 
 function battle() {
-  const game = engine.create([
+  const game = create([
     [id, '/chars/uzumaki-naruto', '/chars/inuzuka-kiba'],
     ['/chars/uchiha-sasuke', '/chars/haruno-sakura', '/chars/aburame-shino'],
   ], () => 0);
