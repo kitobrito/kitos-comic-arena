@@ -52,14 +52,31 @@ test('skills that ignore invulnerability, or cannot be countered, reflected or i
   check('/chars/yondaime-hokage', 'Hiraishin Rasengan', 'Chakra, Instant, Melee, Bypassing, Uncounterable, Unreflectable.',
     'Yondaime deals 40 damage to one enemy. The following turn, this skill will cost 1 ninjutsu chakra and will deal 35 damage instead.');
   check('/chars/tsuchikage-(s)', 'Dust Implode', 'Chakra, Instant, Ranged, Uncounterable, Unignorable.');
-  check('/chars/shimura-danzo-(s)', 'Stolen Kotoamatsukami', 'Mental, Instant, Ranged, Uncounterable, Unreflectable.');
-  assert.match(api.description(skillOf('/chars/shimura-danzo-(s)', 'Stolen Kotoamatsukami')), /This skill is invisible\.$/);
+  check('/chars/shimura-danzo-(s)', 'Stolen Kotoamatsukami', 'Mental, Instant, Ranged, Uncounterable, Unreflectable, Invisible.');
+  assert.match(api.description(skillOf('/chars/shimura-danzo-(s)', 'Stolen Kotoamatsukami')), /will have no cost\.$/);
   // Only some of the time: the class stays off, and the text says Bypassing damage.
   check('/chars/maito-gai', 'Strong Whirlwind', 'Physical, Instant, Melee.',
     "Gai kicks with a strong whirlwind, dealing 35 damage to one enemy. During 'Sixth Gate Opening', this skill is improved and deals 65 Bypassing piercing damage.");
   // Text the rules can't take apart has its own wording.
   check('/chars/uzumaki-kushina', 'Life Link', 'Mental, Instant, Ranged, Bypassing, Uncounterable, Unreflectable, Unignorable.');
   assert.match(api.description(skillOf('/chars/uzumaki-kushina', 'Life Link')), /This skill cannot be removed or interact with other skills\.$/);
+});
+
+test('invisible skills are classed Invisible; a skill invisible only at first, or only its target, keeps its words', () => {
+  const { api } = terms();
+  const invisible = roster.flatMap(entry => entry.skills.map(skill => [entry, skill]))
+    .filter(([entry, skill]) => /This skill is invisible\./.test(skill.description) && !/Action|Control/.test(skill.classes));
+  assert.ok(invisible.length > 20, `${invisible.length} skills say they are invisible`);
+  for (const [entry, skill] of invisible) {
+    const shown = api.skill(skill, entry);
+    assert.match(shown.classes, /Invisible/, `${entry.name}: ${skill.name}`);
+    assert.doesNotMatch(shown.description, /This skill is invisible\./, `${entry.name}: ${skill.name}`);
+  }
+  assert.equal(api.classes(skillOf('/chars/eight-headed-serpent-(s)', 'Eight-Headed Serpent Unleashed')), 'Chakra, Instant, Invisible.');
+  assert.match(api.description(skillOf('/chars/eight-headed-serpent-(s)', 'Eight-Headed Serpent Unleashed')), /otherwise\. Can’t be removed\./);
+  assert.match(api.description(skillOf('/chars/gekko-hayate', 'Eavesdrop')), /This skill is invisible the first turn\./);
+  assert.doesNotMatch(api.classes(skillOf('/chars/gekko-hayate', 'Eavesdrop')), /Invisible/);
+  assert.match(api.description(skillOf('/chars/omoi-(s)', 'Crescent Moon Reverse Beheading')), /The target of this skill is invisible\./);
 });
 
 test('Instant skills that end when their user dies are Soulbound; Action skills keep saying so', () => {
@@ -127,7 +144,7 @@ test('effect notes, the Glossary and the Manual follow the setting', () => {
   assert.equal(api.text("'Strong Whirlwind' deals 65 piercing damage and ignores invulnerability."), "'Strong Whirlwind' deals 65 piercing damage and is Bypassing.");
   assert.equal(api.text('The damage reduction stacks.'), 'The damage reduction stacks.', 'lowering enemy damage is not Armor');
   const glossary = read('.shinobi-arena/glossary.js');
-  for (const term of ['Bypassing', 'Uncounterable', 'Unreflectable', 'Unignorable', 'Soulbound', 'Exposed', "'Shield'", "'Armor'", 'Classic terms'])
+  for (const term of ['Bypassing', 'Uncounterable', 'Unreflectable', 'Unignorable', "'Invisible': ['Invisible', 'A class.", 'Soulbound', 'Exposed', "'Shield'", "'Armor'", 'Classic terms'])
     assert.ok(glossary.includes(term), term);
   assert.match(read('.shinobi-arena/arena-select.js'), /Terms: Classic/);
   assert.match(read('scripts/shinobi-site.js'), /Classic terms/);
@@ -146,7 +163,7 @@ test('one news post explains the new terms and the toggle, with example characte
   await require('../shinobi-new-terms-news.cjs')(news, appState, function ObjectId(value) { this.id = value; });
   assert.equal(queries[0]._id.id, '6a211c11000000000000007c');
   const text = saved[0].paragraphs.join(' ');
-  for (const part of ['Bypassing', 'Uncounterable', 'Unreflectable', 'Unignorable', 'Soulbound', 'Shield', 'Armor', 'Exposed',
+  for (const part of ['Bypassing', 'Uncounterable', 'Unreflectable', 'Unignorable', 'Invisible', 'Soulbound', 'Shield', 'Armor', 'Exposed',
     'Barrier keeps its name', 'Classic terms', 'Nothing about how any skill works has changed'])
     assert.ok(text.includes(part), part);
   const characters = saved[0].blocks.filter(block => block.type === 'character');
