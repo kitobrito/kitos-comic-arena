@@ -78,6 +78,30 @@ test('Razor Cutting Wire: 20 piercing for 2 turns, then String Mastery adds a th
   assert.equal(sasuke.hp, 40, 'no fourth cut');
 });
 
+test('Razor Cutting Wire destroys 10 destructible defense each turn before its 20 piercing damage', () => {
+  const { game, chiyo, sasuke } = battle();
+  sasuke.shields = 25;
+  cast(game, chiyo, 0, sasuke);
+  assert.equal(sasuke.shields, 0, '10 destroyed, then the 20 piercing takes the other 15');
+  assert.equal(sasuke.hp, 95);
+  sasuke.shields = 30;
+  nextRound(game);
+  assert.equal(sasuke.shields, 0, '10 destroyed, then 20 more taken by the cut');
+  assert.equal(sasuke.hp, 95);
+  cast(game, chiyo, 0, chiyo);
+  sasuke.shields = 15;
+  nextRound(game);
+  assert.equal(sasuke.shields, 0, 'String Mastery\'s extra cut also destroys 10 first');
+  assert.equal(sasuke.hp, 80, '5 left of the defense, so 15 of the 20 reach health');
+  const plain = battle();
+  plain.sasuke.barriers = [{ points: 8, until: Infinity, shown: true }];
+  plain.sasuke.shields = 10;
+  cast(plain.game, plain.chiyo, 0, plain.sasuke);
+  assert.equal(plain.sasuke.barriers[0].points, 0);
+  assert.equal(plain.sasuke.shields, 0, '2 destroyed, then 8 taken by the cut');
+  assert.equal(plain.sasuke.hp, 88);
+});
+
 test('String Mastery lasts only her next turn', () => {
   const { game, chiyo, sasuke } = battle();
   cast(game, chiyo, 0, sasuke);
@@ -124,39 +148,84 @@ test('Wooden Spike Strip: an area skill on Chiyo\'s whole team is punished only 
   assert.equal(hinata.hp, 80, '95 - 15, once');
 });
 
-test('Hug With Swords: counters the next enemy skill on the ally, 40 piercing and executes at 10 or less', () => {
+test('Hug With Swords: one enemy\'s new harmful skills deal 0 damage for 1 turn, then 40 piercing that executes at 10 or less', () => {
   const { game, chiyo, naruto, sasuke, kiba, enemySakura } = battle();
-  assert.ok(engine.options(game, chiyo, 2).includes(chiyo), 'can target herself');
-  cast(game, chiyo, 2, naruto);
-  assert.equal(engine.statuses(game, naruto).length, 0, 'invisible');
-  engine.end(game);
-  sasuke.hp = 50;
-  cast(game, sasuke, hitOn(game, sasuke, naruto), naruto);
-  assert.equal(naruto.hp, 100, 'countered');
-  assert.equal(sasuke.hp, 0, '50 - 40 = 10, executed');
-  // After Hug With Swords, String Mastery hits one enemy for 20 piercing instead of setting another counter.
-  engine.end(game);
-  assert.equal(name(game, chiyo, 2), 'String Mastery');
   const options = engine.options(game, chiyo, 2);
-  assert.ok(options.includes(kiba) && !options.includes(naruto), 'targets an enemy');
+  assert.ok(options.includes(sasuke) && !options.includes(naruto) && !options.includes(chiyo), 'targets an enemy');
+  assert.match(globalThis.shinobiRoster.roster.find(entry => entry.id === id).skills[2].classes, /Control/);
+  cast(game, chiyo, 2, sasuke);
+  assert.equal(engine.statuses(game, sasuke).length, 0, 'invisible');
+  assert.equal(sasuke.hp, 100, 'no damage yet');
+  engine.end(game);
+  cast(game, sasuke, hitOn(game, sasuke, naruto), naruto);
+  assert.equal(naruto.hp, 100, 'Sasuke\'s new harmful skill deals 0 damage');
+  cast(game, kiba, hitOn(game, kiba, naruto), naruto);
+  assert.ok(naruto.hp < 100, 'the other enemies still deal damage');
+  sasuke.hp = 50;
+  engine.end(game);
+  assert.equal(sasuke.hp, 0, 'when it ends: 50 - 40 = 10, executed');
+  // After Hug With Swords, String Mastery hits one enemy for 20 piercing instead.
+  assert.equal(name(game, chiyo, 2), 'String Mastery');
+  assert.ok(engine.options(game, chiyo, 2).includes(kiba), 'targets an enemy');
   kiba.hp = 100;
   cast(game, chiyo, 2, kiba);
   assert.equal(kiba.hp, 80, '20 piercing');
   assert.equal(engine.effect(game, chiyo, 'hardGuard'), 10);
   engine.end(game);
+  enemySakura.hp = 100;
   cast(game, enemySakura, hitOn(game, enemySakura, naruto), naruto);
-  assert.ok(naruto.hp < 100, 'no second counter');
+  assert.equal(enemySakura.hp, 100, 'String Mastery sets no new Hug');
+});
+
+test('Hug With Swords deals 40 piercing to an enemy above 10 health without executing them', () => {
+  const { game, chiyo, sasuke } = battle();
+  cast(game, chiyo, 2, sasuke);
+  nextRound(game);
+  assert.equal(sasuke.hp, 60);
+  nextRound(game);
+  assert.equal(sasuke.hp, 60, 'only once');
+});
+
+test('Hug With Swords ends early, without the damage, if Chiyo is stunned or the enemy becomes invulnerable', () => {
+  let { game, chiyo, naruto, sasuke } = battle();
+  cast(game, chiyo, 2, sasuke);
+  engine.end(game);
+  chiyo.effects.stun = { until: game.turn + 1, value: ['physical'] };
+  cast(game, sasuke, hitOn(game, sasuke, naruto), naruto);
+  assert.ok(naruto.hp < 100, 'a stun on Chiyo ended it: Sasuke deals damage again');
+  engine.end(game);
+  assert.equal(sasuke.hp, 100, 'and no 40 damage');
+
+  ({ game, chiyo, naruto, sasuke } = battle());
+  cast(game, chiyo, 2, sasuke);
+  engine.end(game);
+  sasuke.effects.invulnerable = { until: game.turn + 1, value: true };
+  cast(game, sasuke, hitOn(game, sasuke, naruto), naruto);
+  assert.ok(naruto.hp < 100, 'an invulnerable Sasuke ended it');
+  delete sasuke.effects.invulnerable;
+  engine.end(game);
+  assert.equal(sasuke.hp, 100, 'and no 40 damage');
+
+  // A stun that doesn't stop Physical or Control skills leaves it running.
+  ({ game, chiyo, naruto, sasuke } = battle());
+  cast(game, chiyo, 2, sasuke);
+  engine.end(game);
+  chiyo.effects.stun = { until: game.turn + 1, value: ['mental'] };
+  cast(game, sasuke, hitOn(game, sasuke, naruto), naruto);
+  assert.equal(naruto.hp, 100);
+  engine.end(game);
+  assert.equal(sasuke.hp, 60);
 });
 
 test('String Mastery after Hug With Swords executes an enemy left at 10 or less', () => {
-  const { game, chiyo, naruto, kiba } = battle();
-  cast(game, chiyo, 2, naruto);
+  const { game, chiyo, sasuke, kiba } = battle();
+  cast(game, chiyo, 2, sasuke);
   nextRound(game);
   kiba.hp = 30;
   cast(game, chiyo, 2, kiba);
   assert.equal(kiba.hp, 0, '30 - 20 = 10, executed');
   const again = battle();
-  cast(again.game, again.chiyo, 2, again.naruto);
+  cast(again.game, again.chiyo, 2, again.sasuke);
   nextRound(again.game);
   again.kiba.hp = 31;
   cast(again.game, again.chiyo, 2, again.kiba);
@@ -205,4 +274,24 @@ test('Ten Puppets Chiyo (S): new name, portrait, skill pictures and skill names;
   assert.equal(sasuke.hp, 80);
   assert.ok(engine.effect(game, sasuke, 'stun'));
   assert.equal(engine.effect(game, sasuke, 'poisonFragile'), 5);
+});
+
+test('Hug With Swords and Razor Cutting Wire news post shows Chiyo with all her skills', async () => {
+  const saved = [];
+  const queries = [];
+  const news = { updateOne: async (query, update) => { queries.push(query); saved.push(update.$set); } };
+  const appState = { findOne: async () => null, updateOne: async () => {} };
+  await require('../shinobi-chiyo-hug-news.cjs')(news, appState, function ObjectId(value) { this.id = value; });
+  assert.equal(queries[0]._id.id, '6a211c11000000000000007a');
+  assert.deepEqual(saved[0].blocks.filter(block => block.type === 'character'), [{ type: 'character', id, allSkills: true }]);
+  const text = saved[0].paragraphs.join(' ');
+  for (const part of ['targets one enemy', 'deal 0 damage', '40 piercing damage', 'Control skill', 'invulnerable', 'Chiyo is stunned',
+    'still invisible', 'String Mastery', 'destroys 10', 'destructible defense each turn'])
+    assert.ok(text.includes(part), part);
+  assert.ok(!/ [-–—] /.test(text + ' ' + saved[0].title), 'no dashes');
+  const root = path.join(__dirname, '..');
+  assert.ok(fs.readFileSync(path.join(root, 'server.js'), 'utf8').includes("require('./shinobi-chiyo-hug-news.cjs')"));
+  const others = fs.readdirSync(root).filter(file => file.endsWith('.cjs') && file !== 'shinobi-chiyo-hug-news.cjs')
+    .filter(file => fs.readFileSync(path.join(root, file), 'utf8').includes('6a211c11000000000000007a'));
+  assert.deepEqual(others, []);
 });

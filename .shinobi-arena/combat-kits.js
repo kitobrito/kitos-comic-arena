@@ -8230,9 +8230,35 @@ globalThis.buildShinobiKits = ({
         g.context = { source: u, classes: String(skill?.classes ?? '').toLowerCase(), name: skill?.name, index, delayed: true };
         try { action(); } finally { g.context = context; }
       };
+      // Destroys up to `amount` of the target's destructible defense, in the order damage uses it up.
+      const destroyDefense = (g, u, t, amount) => {
+        if (!available(g, u, t) || g.context?.noEffects) return;
+        let left = amount;
+        const jacket = effect(g, t, 'jacket');
+        if (jacket?.points) {
+          const taken = Math.min(left, jacket.points);
+          jacket.points -= taken;
+          left -= taken;
+          if (!jacket.points) delete t.effects.immunity;
+        }
+        for (const layer of t.barriers ?? []) {
+          if (!left || layer.until < g.turn || !layer.points) continue;
+          const taken = Math.min(left, layer.points);
+          layer.points -= taken;
+          left -= taken;
+          if (!layer.points) layer.onBreak?.(u);
+        }
+        const taken = Math.min(left, t.shields || 0);
+        t.shields -= taken;
+      };
+      // Razor Cutting Wire, each turn: destroys 10 destructible defense, then 20 piercing damage.
+      const wireCut = (g, u, t) => {
+        destroyDefense(g, u, t, 10);
+        hit(g, u, t, 20, 'piercing');
+      };
       const razorWire = (g, u, t) => {
         apply(g, t, 'razorWire', 2, true, true);
-        repeat(g, u, 2, () => hit(g, u, t, 20, 'piercing'));
+        repeat(g, u, 2, () => wireCut(g, u, t));
       };
       // For 1 turn, an enemy that uses a new skill on anyone on Chiyo's team takes 15 piercing (once per turn each).
       const spikeStrip = (g, u, targets) => {
@@ -8249,14 +8275,41 @@ globalThis.buildShinobiKits = ({
           });
         });
       };
-      const hugWithSwords = (g, u, t) => trap(g, u, t, 1, (game, source, _target, _classes, context) => {
-        if (source.side === t.side || context?.harmful === false) return false;
-        strike(game, u, 2, () => {
-          const dealt = hit(game, u, source, 40, 'piercing');
-          if (dealt && source.hp && source.hp <= 10 && !effect(game, source, 'survival')) defeat(game, source);
-        });
-        return true;
-      }, { counter: true });
+      // Hug With Swords (Control, invisible): for 1 turn the enemy's new harmful skills deal 0 damage (combat.js reads
+      // `hugWithSwords`), and when it ends they take 40 piercing damage, executed at 10 health or less. It ends early,
+      // without the damage, if that enemy becomes invulnerable or Chiyo is stunned (Physical, Control).
+      const controlStunned = (g, u) => {
+        if (!u.hp) return true;
+        if (effect(g, u, 'stunImmune')) return false;
+        const classes = ['physical', 'control'];
+        return (effect(g, u, 'stun') ?? []).some(type => type === 'all' ||
+          (type.startsWith('non-') ? !classes.includes(type.slice(4)) : classes.includes(type)));
+      };
+      const hugWithSwords = (g, u, t) => {
+        if (g.context?.noEffects || !available(g, u, t)) return;
+        const hug = { ended: false };
+        hug.active = game => {
+          if (hug.ended) return false;
+          if (!t.hp || controlStunned(game, u) || effect(game, t, 'invulnerable')) {
+            hug.ended = true;
+            if (t.effects.hugWithSwords?.value === hug) delete t.effects.hugWithSwords;
+            game.log.push('Hug With Swords ended.');
+            return false;
+          }
+          return true;
+        };
+        hidden(g, t, 'hugWithSwords', 1, hug, true);
+        if (t.effects.hugWithSwords?.value !== hug) return;
+        later(g, u, 1, () => {
+          if (!hug.active(g)) return;
+          hug.ended = true;
+          delete t.effects.hugWithSwords;
+          strike(g, u, 2, () => {
+            const dealt = hit(g, u, t, 40, 'piercing');
+            if (dealt && t.hp && t.hp <= 10 && !effect(g, t, 'survival')) defeat(g, t);
+          });
+        }).ignoresStun = true;
+      };
       const parentalProtection = (g, u, targets) => targets.forEach(t => {
         barrier(g, t, 15, 1);
         apply(g, t, 'parentalProtection', 1);
@@ -8267,7 +8320,7 @@ globalThis.buildShinobiKits = ({
         if (!last) return;
         if (last.index === 0 && last.target?.hp) {
           apply(g, last.target, 'razorWire', 2, true, true);
-          later(g, u, 1, () => hit(g, u, last.target, 20, 'piercing'));
+          later(g, u, 1, () => wireCut(g, u, last.target));
         } else if (last.index === 1) {
           spikeStrip(g, u, allEnemies(g, u));
           const line = 'Enemies that use a new skill on Chiyo\'s team take 15 piercing damage (once per turn).';
@@ -8292,7 +8345,7 @@ globalThis.buildShinobiKits = ({
       return [
         enemy((g, u, t) => { razorWire(g, u, t); used(g, u, 0, t); }, swaps(0)),
         enemies((g, u, targets) => { spikeStrip(g, u, targets); used(g, u, 1); }, swaps(1)),
-        move('ally', (g, u, t) => { hugWithSwords(g, u, t); used(g, u, 2, t); }, swaps(2)),
+        enemy((g, u, t) => { hugWithSwords(g, u, t); used(g, u, 2, t); }, swaps(2)),
         move('all allies', (g, u, targets) => { parentalProtection(g, u, targets); used(g, u, 3); }, swaps(3)),
       ];
     })(),
