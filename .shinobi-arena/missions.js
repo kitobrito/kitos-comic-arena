@@ -180,7 +180,7 @@ globalThis.ShinobiMissions = (() => {
     if (mission.borderReward) {
       const rules = mission.streakFighters.map(id => ({ type: 'streak', goal: mission.streakGoal, fighters: [id] }));
       const objectives = mission.objectives.length ? mission.objectives : rules.map(rule =>
-        `Win ${rule.goal} battles in a row with ${rosterById.get(rule.fighters[0]).name}.`);
+        `Win ${rule.goal} battles in a row with ${rosterById.get(rule.fighters[0])?.name ?? rule.fighters[0]}.`);
       return { ...mission, objectives, displayObjectives: objectives.map(displayText), displayRewards, rules, available: true };
     }
     if (!mission.unlocks.length) {
