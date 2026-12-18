@@ -52,14 +52,16 @@
   }
   function characterHref(slug) { return '/shinobi-charactersandskills?characterId=' + encodeURIComponent(slug); }
   // One skill as it appears on the Characters & Skills page (also used by character changes in the news).
-  function skillRow(skill) {
+  // Text and classes are worded as the game's Settings > Terms says (shinobi-terms.js, saved on this device).
+  function skillRow(skill, fighter) {
+    var shown = window.ShinobiTerms ? window.ShinobiTerms.skill(skill, fighter) : skill;
     var row = el('article', 'shinobi-skill');
     row.appendChild(img(skill.image, skill.name, 'shinobi-skill-art'));
     var text = el('div', 'shinobi-skill-text');
     text.appendChild(el('h3', '', skill.name));
-    text.appendChild(el('p', '', skill.description));
+    text.appendChild(el('p', '', shown.description));
     var meta = el('p', 'shinobi-skill-meta');
-    meta.append('Classes: ' + (skill.classes || 'None') + ' · Cooldown: ' + (skill.cooldown || '0') + ' · Chakra: ');
+    meta.append('Classes: ' + (shown.classes || 'None') + ' · Cooldown: ' + (skill.cooldown || '0') + ' · Chakra: ');
     if (skill.energy && skill.energy.length) skill.energy.forEach(function (src) { meta.appendChild(img(src, 'chakra', 'shinobi-chakra')); });
     else meta.append(skill.chakra || 'None');
     text.appendChild(meta);
@@ -67,11 +69,11 @@
     return row;
   }
   // A list of skills. A character with alternate skill sets (Kurama) keeps each set in its own folded box, opened with a tap.
-  function skillList(skills) {
+  function skillList(skills, fighter) {
     var list = el('div', 'shinobi-skill-list');
     var boxes = {};
     skills.forEach(function (skill) {
-      if (!skill.group) { list.appendChild(skillRow(skill)); return; }
+      if (!skill.group) { list.appendChild(skillRow(skill, fighter)); return; }
       if (!boxes[skill.group]) {
         var box = el('details', 'shinobi-skill-group');
         var label = el('summary', 'shinobi-skill-group-name', skill.group);
@@ -80,7 +82,7 @@
         box.appendChild(boxes[skill.group]);
         list.appendChild(box);
       }
-      boxes[skill.group].appendChild(skillRow(skill));
+      boxes[skill.group].appendChild(skillRow(skill, fighter));
     });
     Object.keys(boxes).forEach(function (group) {
       var count = boxes[group].children.length;
@@ -170,6 +172,19 @@
       'Disruptor', 'Healer', 'Protector', 'Support', 'Bruiser', 'Tank', 'Hybrid', 'Specialist'].forEach(function (role) { roleSelect.appendChild(new Option(role, role)); });
     roleSelect.addEventListener('change', function () { draw(); });
     tools.appendChild(roleSelect);
+    // Classic terms: show skill text and classes as they were worded before Shield, Armor, Exposed and the new classes.
+    var shownFighter = null;
+    if (window.ShinobiTerms) {
+      var termsLabel = el('label', 'shinobi-terms-toggle');
+      var termsBox = el('input'); termsBox.type = 'checkbox'; termsBox.checked = window.ShinobiTerms.classic();
+      termsBox.setAttribute('aria-label', 'Classic terms');
+      termsBox.addEventListener('change', function () {
+        window.ShinobiTerms.set(termsBox.checked ? 'classic' : 'new');
+        if (shownFighter && !detail.hidden) show(shownFighter);
+      });
+      termsLabel.append(termsBox, ' Classic terms');
+      tools.appendChild(termsLabel);
+    }
     var search = el('input', 'shinobi-search'); search.type = 'search'; search.placeholder = 'Search characters or skills...'; search.setAttribute('aria-label', 'Search characters or skills');
     var count = el('p', 'shinobi-count'); count.setAttribute('role', 'status');
     var grid = el('div', 'shinobi-character-grid');
@@ -182,7 +197,9 @@
       if (current === 'unlock' && !fighter.missions.length && fighter.price == null) return false;
       var q = search.value.trim().toLowerCase();
       if (!q) return true;
-      return [fighter.name, fighter.previousName, ...fighter.skills.map(function (s) { return s.name + ' ' + s.classes; })]
+      return [fighter.name, fighter.previousName, ...fighter.skills.map(function (s) {
+        return s.name + ' ' + s.classes + (window.ShinobiTerms ? ' ' + window.ShinobiTerms.newSkill(s, fighter).classes : '');
+      })]
         .join(' ').toLowerCase().indexOf(q) !== -1;
     }
     function draw() {
@@ -205,6 +222,7 @@
       }));
     }
     function show(fighter) {
+      shownFighter = fighter;
       detail.hidden = false;
       var head = el('div', 'shinobi-detail-head');
       head.appendChild(img(fighter.portrait, fighter.name, 'shinobi-detail-portrait'));
@@ -232,7 +250,7 @@
       me().then(function (user) {
         if (isAdmin(user)) copy.appendChild(link(editorHref(fighter.slug), 'Edit this character', 'shinobi-edit-link'));
       });
-      var skills = skillList(fighter.skills);
+      var skills = skillList(fighter.skills, fighter);
       detail.replaceChildren(head, el('h3', 'shinobi-skills-title', 'Skills'), skills);
       grid.querySelectorAll('.shinobi-character-card').forEach(function (card) { card.classList.toggle('active', card.getAttribute('href') === characterHref(fighter.slug)); });
       detail.scrollIntoView({ block: 'nearest' });
@@ -489,7 +507,7 @@
       var wanted = block.skills || [];
       var shown = block.allSkills ? fighter.skills : fighter.skills.filter(function (skill) { return wanted.indexOf(skill.name) !== -1; });
       if (shown.length) {
-        box.appendChild(skillList(shown));
+        box.appendChild(skillList(shown, fighter));
       }
     }).catch(function () { /* the summary paragraph above still describes the change */ });
     return box;
@@ -600,7 +618,7 @@
       toc.appendChild(link('#' + id, section[0]));
       var box = el('section', 'manual-section'); box.id = id;
       box.appendChild(el('h2', '', section[0]));
-      section[1].forEach(function (text) { box.appendChild(el('p', '', text)); });
+      section[1].forEach(function (text) { box.appendChild(el('p', '', window.ShinobiTerms ? window.ShinobiTerms.text(text) : text)); });
       main.appendChild(box);
     });
     var chakra = el('div', 'shinobi-chakra-key');

@@ -8,6 +8,11 @@
 (() => {
   const engine = ShinobiCombat;
   const protocol = ShinobiMatchProtocol;
+  // Skill text, classes and effect notes as Settings > Terms words them (../scripts/shinobi-terms.js). Display only:
+  // the engine reads the text and classes as written.
+  const shownDescription = (skill, fighter) => globalThis.ShinobiTerms?.description(skill, fighter) ?? skill?.description ?? '';
+  const shownClasses = (skill, fighter) => globalThis.ShinobiTerms?.classes(skill, fighter) ?? skill?.classes ?? '';
+  const shownText = text => globalThis.ShinobiTerms?.text(text) ?? text;
   const selection = document.querySelector('#selection');
   const battle = document.querySelector('#battle');
   const stage = battle.querySelector('.ingame-stage');
@@ -73,7 +78,7 @@
     tipState = { ...details, key: anchor.dataset.tipKey, pinned };
     tip.replaceChildren(element('strong', details.title, 'battle-tip-title'));
     if (details.lines?.length) {
-      for (const line of details.lines) tip.append(element('p', `- ${line}`, 'battle-tip-line'));
+      for (const line of details.lines) tip.append(element('p', `- ${shownText(line)}`, 'battle-tip-line'));
     } else if (details.description) tip.append(element('p', details.description, 'battle-tip-text'));
     if (details.context) tip.append(element('p', details.context, 'battle-tip-context'));
     tip.hidden = false;
@@ -833,7 +838,7 @@
       icon.type = 'button';
       // Phones: a tap opens the small info tab beside the icon. Mouse: a click shows the skill in the viewer.
       const toggle = withTip(icon, `skill:${unit.side}:${unit.slot}:${position}`,
-        () => ({ title, description: skill.description, context: unit.fighter.name }));
+        () => ({ title, description: shownDescription(skill, unit.fighter), context: unit.fighter.name }));
       icon.addEventListener('click', event => {
         if (touchIcons.matches) {
           toggle(event);
@@ -871,8 +876,8 @@
       if (energy.children.length === 1) energy.append(element('span', skill.chakra || 'NONE'));
       const cooldown = Number.isInteger(entry.index) && entry.index < 4 ? engine.cooldownRemaining(game, unit, entry.index) : 0;
       nodes.push(element('p', title, 'ingameskillname'), energy,
-        element('p', skill.description, 'ingameskilldescription'),
-        element('p', `CLASSES: ${skill.classes || 'UNLISTED'}`, 'ingameclasses'),
+        element('p', shownDescription(skill, unit.fighter), 'ingameskilldescription'),
+        element('p', `CLASSES: ${shownClasses(skill, unit.fighter) || 'UNLISTED'}`, 'ingameclasses'),
         element('p', `COOLDOWN: ${skill.cooldown || 0}${cooldown ? ` (${cooldown} LEFT)` : ''}`, 'ingamecooldown'));
       if (pending) {
         const pair = legalTargets(pending.unit, pending.index).some(Array.isArray);
@@ -922,7 +927,7 @@
       const turnsText = turns === null ? 'PERMANENT' : `${turns} TURN${turns === 1 ? '' : 'S'} LEFT`;
       const toggle = withTip(icon, `status:${unit.side}:${unit.slot}:${status.side}:${status.slot}:${name}`,
         () => ({ title: name, lines: status.lines ? [...status.lines, ...(effectLines(source, unit, name, status.harmful) ?? [])]
-          : effectLines(source, unit, name, status.harmful), description: skill?.description ?? '',
+          : effectLines(source, unit, name, status.harmful), description: skill ? shownDescription(skill, source.fighter) : '',
           context: turnsText }));
       icon.addEventListener('click', toggle);
       icon.classList.toggle('harmful', status.harmful);
@@ -947,7 +952,7 @@
         const marker = element('button', '', 'status-icon queued-marker');
         marker.type = 'button';
         marker.addEventListener('click', withTip(marker, `queued:${unit.side}:${unit.slot}:${move.slot}`,
-          () => ({ title, description: skill.description, context: `${actor.fighter.name} · this turn` })));
+          () => ({ title, description: shownDescription(skill, actor.fighter), context: `${actor.fighter.name} · this turn` })));
         marker.setAttribute('aria-label', title);
         const art = image(skillArt(skill), 'portrait');
         if (art) marker.append(art);
@@ -1108,7 +1113,7 @@
         scrollPanel.select('skill');
         render();
       }, 'skillimage');
-      pick.title = `${skillName}: ${skill.description}`;
+      pick.title = `${skillName}: ${shownDescription(skill, unit.fighter)}`;
       pick.setAttribute('aria-label', skillName);
       pick.setAttribute('aria-pressed', String(pending?.unit === unit && pending?.index === index));
       pick.classList.toggle('skill-unusable', !usable);

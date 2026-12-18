@@ -366,7 +366,9 @@ const cards = roster.map(fighter => {
     if (!second || selected !== fighter) showFighterSkills();
   });
   card.addEventListener('dblclick', () => addToTeam(fighter));
-  const terms = [fighter.name, fighter.previousName, ...fighter.skills.flatMap(skill => [skill.name, skill.classes])]
+  // Search finds a class by either name ("Bypassing" or the text it replaced).
+  const terms = [fighter.name, fighter.previousName, ...fighter.skills.flatMap(skill =>
+    [skill.name, skill.classes, globalThis.ShinobiTerms?.newSkill(skill, fighter).classes ?? ''])]
     .join(' ').toLowerCase();
   return { card, fighter, terms };
 });
@@ -933,9 +935,11 @@ function openSkillScroll(fighter, { selection = false, activeSkills = fighter.sk
     }
     heading.append(element('h3', skill.name), cost);
     const stats = element('div', '', 'scroll-skill-stats');
-    stats.append(element('p', `Classes: ${skill.classes || 'Unlisted'}`),
+    // Worded as Settings > Terms says (../scripts/shinobi-terms.js); the engine still reads the text as written.
+    const shown = globalThis.ShinobiTerms?.skill(skill, fighter) ?? skill;
+    stats.append(element('p', `Classes: ${shown.classes || 'Unlisted'}`),
       element('p', `Cooldown: ${skill.cooldown || 'Unlisted'}`));
-    details.replaceChildren(heading, element('p', skill.description, 'scroll-description'), stats);
+    details.replaceChildren(heading, element('p', shown.description, 'scroll-description'), stats);
   }
   portraitBox.onclick = selection ? showBio : null;
   iconsRow.replaceChildren(...activeSkills.map((skill, index) => {
