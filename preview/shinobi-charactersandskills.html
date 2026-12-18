@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Preview: Characters and Skills (not for merge)</title>
+  <link rel="stylesheet" href="../styles/tri-portal.css" />
+  <link rel="stylesheet" href="../styles/reference-home.css" />
+  <script>
+    // Preview only: the page reads this copy of the six beasts from the roster instead of the server.
+    window.__roster = {"characters":[{"id":"/chars/mother-and-father-puppeteer-chiyo-(s)","slug":"mother-and-father-puppeteer-chiyo-(s)","name":"Chiyo (Mother and Father Puppeteer)","bio":"Chiyo of the Sand, fighting with the puppets of Sasori's mother and father. Every technique leaves her chakra strings ready, so she can hold a puppet in place for one more turn.","unlock":"Mission: Mother and Father","battleReady":true,"role":"Counter","portrait":"../.shinobi-arena/art/puppeteer-chiyo/face.jpg","missions":[],"price":null,"rank":"Jinchuuriki","skills":[{"name":"Razor Cutting Wire","description":"Each turn for 2 turns, destroys 10 of one enemy's destructible defense, then deals 20 piercing damage to them. Swaps to String Mastery for 1 turn.","classes":"Physical, Control, Ranged.","cooldown":"1","chakra":"","image":"../.shinobi-arena/art/puppeteer-chiyo/razor-cutting-wire.jpg","energy":["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAIAAAACUFjqAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAOSURBVChTYxgFJAMGBgABNgABY8OiGAAAAABJRU5ErkJggg==","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAIAAAACUFjqAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAOSURBVChTYxgFJAMGBgABNgABY8OiGAAAAABJRU5ErkJggg=="]},{"name":"Wooden Spike Strip","description":"Deals 5 damage to all enemies. For 1 turn, enemies that use a new skill on Chiyo's team take 15 piercing damage (once per turn). Swaps to String Mastery next turn.","classes":"Physical, Ranged, Instant.","cooldown":"1","chakra":"","image":"../.shinobi-arena/art/puppeteer-chiyo/wooden-spike-strip.jpg","energy":["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAIAAAACUFjqAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAOSURBVChTYxgFJAMGBgABNgABY8OiGAAAAABJRU5ErkJggg=="]},{"name":"Hug With Swords","description":"For 1 turn, one enemy's new harmful skills deal 0 damage. When it ends, that enemy takes 40 piercing damage and is executed at 10 health or less. Ends with no damage if they become invulnerable or Chiyo is stunned. Swaps to String Mastery. Invisible.","classes":"Physical, Control.","cooldown":"3","chakra":"","image":"../.shinobi-arena/art/puppeteer-chiyo/hug-with-swords.jpg","energy":["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAIAAAACUFjqAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAOSURBVChTYxgFJAMGBgABNgABY8OiGAAAAABJRU5ErkJggg==","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAIAAAACUFjqAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAOSURBVChTYxgFJAMGBgABNgABY8OiGAAAAABJRU5ErkJggg==","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAIAAAACUFjqAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAOSURBVChTYxgFJAMGBgABNgABY8OiGAAAAABJRU5ErkJggg=="]},{"name":"Parental Protection","description":"Chiyo and her allies gain 15 destructible defense for 1 turn. Swaps to String Mastery for 1 turn.","classes":"Physical, Instant.","cooldown":"3","chakra":"","image":"../.shinobi-arena/art/puppeteer-chiyo/parental-protection.jpg","energy":["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAIAAAACUFjqAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAOSURBVChTYxgFJAMGBgABNgABY8OiGAAAAABJRU5ErkJggg=="]},{"name":"String Mastery","description":"Chiyo gains 10 unpierceable damage reduction for 1 turn, and her last used skill lasts 1 turn longer (a 1-turn skill is cast again). After Hug With Swords, this instead deals 20 piercing damage to one enemy, executing them at 10 health or less.","classes":"Physical, Instant, Ranged.","cooldown":"None","chakra":"None","image":"../.shinobi-arena/art/puppeteer-chiyo/string-mastery.jpg","energy":[]}]}]};
+    // Scripts and styles the page adds by absolute path load from this copy of the repo instead.
+    const fix = node => {
+      for (const key of ['src', 'href']) {
+        const value = node.getAttribute && node.getAttribute(key);
+        if (value && /^\/(scripts|styles)\//.test(value)) node.setAttribute(key, '..' + value.split('?')[0]);
+      }
+      return node;
+    };
+    const append = Element.prototype.appendChild;
+    Element.prototype.appendChild = function (node) { return append.call(this, fix(node)); };
+    const realFetch = window.fetch;
+    window.fetch = url => String(url).includes('/catalog/roster.json')
+      ? Promise.resolve(new Response(JSON.stringify(window.__roster), { headers: { 'Content-Type': 'application/json' } }))
+      : Promise.resolve(new Response('{}', { status: 404 }));
+  </script>
+  <script src="../scripts/tri-portal.js"></script>
+  <script src="../scripts/shinobi-site.js" defer></script>
+</head>
+<body class="shinobi-page" data-page-arena="shinobi" data-shinobi-page="characters">
+  <aside class="sidebar" data-shinobi-account aria-label="Account"></aside>
+  <main class="shinobi-main" data-shinobi-content></main>
+</body>
+</html>
