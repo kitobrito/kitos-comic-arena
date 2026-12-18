@@ -2143,7 +2143,7 @@ globalThis.shinobiEffectTips = {
   "/chars/mother-and-father-puppeteer-chiyo-(s)": {
   "Razor Cutting Wire": {
   "enemy": [
-  "Takes 20 piercing damage each turn." ]
+  "Loses 10 destructible defense, then takes 20 piercing damage each turn." ]
   },
   "Wooden Spike Strip": {
   "self": [
@@ -2161,7 +2161,7 @@ globalThis.shinobiEffectTips = {
   "self": [
   "10 unpierceable damage reduction." ],
   "enemy": [
-  "Takes 20 piercing damage next turn from 'Razor Cutting Wire'." ],
+  "Loses 10 destructible defense, then takes 20 piercing damage next turn from 'Razor Cutting Wire'." ],
   "ally": [
   "15 destructible defense." ]
   }

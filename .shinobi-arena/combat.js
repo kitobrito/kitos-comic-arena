@@ -428,7 +428,8 @@ globalThis.ShinobiCombat = (() => {
     if (unignorable || afflictionIgnoresGuard) type = 'affliction';
     if (!unignorable && source.side !== target.side && effect(game, target, 'tenTailsShield')) return 0;
     if (!unignorable && !type.startsWith('irreducible') && source.side !== target.side &&
-        effect(game, source, 'spaceTimeDefense') && game.context?.source === source && game.context.harmful !== false) return 0;
+        (effect(game, source, 'spaceTimeDefense') || effect(game, source, 'hugWithSwords')?.active?.(game)) &&
+        game.context?.source === source && game.context.harmful !== false) return 0;
     value = edited(game, source, 'damage', value);
     // A skill used without the charge-up it counts on (a copied or mirrored skill) can hand over no number at all:
     // that deals no damage instead of breaking the target's health or defenses.
