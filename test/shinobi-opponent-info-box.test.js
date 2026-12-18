@@ -16,8 +16,16 @@ test('the empty info box is filled with the opponent summary', () => {
   const summary = match.slice(match.indexOf('function opponentSummary()'), match.indexOf('function renderSkillPanel()'));
   for (const part of ["stat('CLAN'", "stat('LADDER'", "stat('RECORD'", 'LEVEL ${info.level}', 'playerName(other)',
     'playerAvatarFor(other)', 'game.teams[other]', 'inspect(unit)', "'YOUR OPPONENT'"]) assert.ok(summary.includes(part), part);
-  assert.match(summary, /if \(!info\.bot\)/, 'a computer opponent has no ladder place or record');
+  assert.match(summary, /if \(!info\.bot\) stat\('LADDER'/, 'a computer opponent has no ladder place');
   assert.match(match, /banners\[1\]\.avatar\.addEventListener\('click', \(\) => \{[\s\S]*?inspected = null;/);
+});
+
+test('a computer opponent shows its stand-in player\'s avatar, level, rank and record', () => {
+  const router = read('shinobi-router.cjs');
+  assert.match(router, /function botProfile\(id\)/);
+  assert.match(router, /bot: true, \.\.\.botProfile\(entry\.match\)/);
+  assert.match(router, /const rank = level \? ranks\[rankIndexFor\(level\)\]\[0\] : ranks\[0\]\[0\];/);
+  assert.match(read('server.js'), /profile: id => getFakeBattlePlayerAccount\(id, DEFAULT_ARENA_MODE\)/);
 });
 
 test('the classic battle styles the summary for wide and phone screens', () => {
