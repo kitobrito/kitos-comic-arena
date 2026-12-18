@@ -136,6 +136,10 @@ globalThis.buildShinobiKits = ({
   const block = self(guard);
   // A character can hold only one tailed beast per match (The Fox, Shukaku, Matatabi or any other beast Sealed).
   const holdsTailedBeast = t => Boolean(t.kyuubi || t.shukakuHost || t.matatabiHost || t.beastHost);
+  // The tailed beasts themselves can't become jinchuuriki: no beast is ever sealed inside another beast.
+  const tailedBeasts = new Set(['shukaku', 'matatabi', 'isobu', 'son-goku', 'kokuo', 'saiken', 'chomei', 'gyuki', 'kurama']
+    .map(slug => '/chars/' + slug));
+  const canHostBeast = (u, t) => t !== u && t.hp > 0 && !holdsTailedBeast(t) && !tailedBeasts.has(t.fighter?.id);
   // Isobu, Son Goku, Kokuo, Saiken, Chomei and Gyuki: like Shukaku and Matatabi, each starts with only The X Unleashed
   // (free) and The X Sealed (1 random). Unleashed brings out the beast's own four skills (catalog 2 to 5, so each is
   // shifted by 2) and a lasting perk, and stun effects on it last 1 less turn. Sealed kills the beast for good and
@@ -187,7 +191,7 @@ globalThis.buildShinobiKits = ({
       u.noRevive = true;
       g.log.push(`${u.fighter.name} was sealed inside ${t.fighter.name}.`);
       defeat(g, u);
-    }, { validTarget: (_g, u, t) => t !== u && t.hp > 0 && !holdsTailedBeast(t) });
+    }, { validTarget: (_g, u, t) => canHostBeast(u, t) });
     const unleash = self((g, u) => {
       if (silenced(g)) return;
       u.beastFormUnleashed = true;
@@ -7359,7 +7363,7 @@ globalThis.buildShinobiKits = ({
         u.noRevive = true;
         g.log.push(`${u.fighter.name} was sealed inside ${t.fighter.name}.`);
         defeat(g, u);
-      }, { validTarget: (_g, u, t) => t !== u && t.hp > 0 && !holdsTailedBeast(t) });
+      }, { validTarget: (_g, u, t) => canHostBeast(u, t) });
       // The Shukaku Unleashed
       const unleash = self((g, u) => {
         if (silenced(g)) return;
@@ -7464,7 +7468,7 @@ globalThis.buildShinobiKits = ({
         u.noRevive = true;
         g.log.push(`${u.fighter.name} was sealed inside ${t.fighter.name}.`);
         defeat(g, u);
-      }, { validTarget: (_g, u, t) => t !== u && t.hp > 0 && !holdsTailedBeast(t) });
+      }, { validTarget: (_g, u, t) => canHostBeast(u, t) });
       // The Matatabi Unleashed: the first use unleashes her; after that it gives 1 ninjutsu or bloodline chakra.
       const unleash = self((g, u) => {
         if (u.matatabiUnleashed) {
@@ -8045,7 +8049,7 @@ globalThis.buildShinobiKits = ({
           u.noRevive = true;
           g.log.push(`${u.fighter.name} was sealed inside ${t.fighter.name}.`);
           defeat(g, u);
-        }, { validTarget: (_g, u, t) => t !== u && t.hp > 0 && !holdsTailedBeast(t) }), devastation),
+        }, { validTarget: (_g, u, t) => canHostBeast(u, t) }), devastation),
         swap(locked, stockpile),
         swap(locked, nineTails),
       ], {
