@@ -7227,7 +7227,8 @@ globalThis.buildShinobiKits = ({
         apply(g, u, 'rinneganGuard', 2);
       }),
     ], { afterCast: secondMeteor }),
-    'eight-headed-serpent-(s)': [
+    // Until the Serpent comes back out of the ally it hid in, its skill bar shows only its first skill (kito).
+    'eight-headed-serpent-(s)': Object.assign([
       // Eight-Headed Serpent Unleashed (after the Serpent is back: Giant Serpent Regeneration)
       move('ally', (g, u, t) => {
         // Invisible and unremovable: it is a note on the ally, not a status.
@@ -7268,6 +7269,8 @@ globalThis.buildShinobiKits = ({
       move('ally', (g, u, t) => {
         if (t.hp || t.noRevive) return;
         transform(g, t, orochimaruSId, 30, { portraitKind: 'serpent-resurrection' });
+        // kito: the revived Orochimaru (S) is invulnerable (Untargetable) for 1 turn, through the enemy's next turn.
+        apply(g, t, 'invulnerable', 1);
         g.log.push(`${u.fighter.name} brought back Orochimaru (S).`);
       }, {
         allowDefeated: true,
@@ -7275,7 +7278,7 @@ globalThis.buildShinobiKits = ({
         validTarget: (_g, _u, t) => !t.hp && !t.noRevive,
         replace: (g, u) => (orochimaruSAlive(g, u) ? resurrectedKusanagi : null),
       }),
-    ],
+    ], { slots: (g, u) => (serpentBack(g, u) ? 4 : 1) }),
     'white-snake-orochimaru-(s)': Object.assign([
       // White Snake Bite
       enemy((g, u, t) => {

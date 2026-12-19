@@ -36,7 +36,7 @@
         'Destroys one enemy’s destructible defense and deals 20 damage to them, plus 5 affliction damage each turn for 3 turns. At the end of the 3rd turn, they lose 1 random chakra.',
         3, 'giant-serpent-strike.png', 'Physical, Instant, Ranged.', 'genjutsu', 'genjutsu'),
       skill('Orochimaru’s Resurrection',
-        'Revives one dead ally with 30 health as Orochimaru (S), with his skills. Can’t be used while Orochimaru (S) is alive on your team; while he is, this skill becomes Resurrected Kusanagi.',
+        'Revives one dead ally with 30 health as Orochimaru (S), with his skills. He is invulnerable for 1 turn. Can’t be used while Orochimaru (S) is alive on your team; while he is, this skill becomes Resurrected Kusanagi.',
         0, 'orochimarus-resurrection.png', 'Chakra, Instant.', 'bloodline', 'genjutsu'),
       skill('Giant Serpent Regeneration',
         'The Serpent heals 15 health each turn for 3 turns. Any healing above 100 health becomes permanent destructible defense instead. At the end of the 3rd turn, the Serpent gains 1 random chakra.',
