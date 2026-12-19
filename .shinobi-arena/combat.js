@@ -92,6 +92,8 @@ globalThis.ShinobiCombat = (() => {
   const living = (game, side) => game.teams[side].filter(unit => unit.hp > 0 && !(unit.effects.forgotten?.until >= game.turn));
   const toxic = game => game.teams.flat().find(unit => unit.hp && extra[unit.fighter.id]?.toxicField);
   const effect = (game, unit, key) => {
+    // A kit that is invulnerable for as long as its own rule says (Gedo Mazo's Titan Statue (Dormant)).
+    if (key === 'invulnerable' && unit.hp > 0 && extra[unit.fighter?.id]?.untargetable?.(game, unit)) return true;
     const entry = unit.effects[key];
     return entry?.until >= game.turn && (entry.from ?? -1) <= game.turn ? entry.value : undefined;
   };
@@ -388,6 +390,8 @@ globalThis.ShinobiCombat = (() => {
       game.log.push(`${nameOf(linked)} fell to Life Link.`);
       defeat(game, linked);
     }
+    // Kits that answer an ally's death (Gedo Mazo awakens once his allies are dead).
+    for (const ally of living(game, unit.side)) extra[ally.fighter.id]?.onAllyDefeat?.(game, ally, unit);
   }
 
   // Swaps everything about `unit` for `replacement`'s, keeping `unit`'s health, defense and maximum-health
