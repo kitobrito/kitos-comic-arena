@@ -5,7 +5,7 @@ const title = 'Orochimaru (Eight-Headed Serpent) update: the revived Orochimaru 
 const key = 'shinobi-orochimaru-revive-news-v1';
 const id = '6a211c110000000000000088';
 const paragraphs = [
-    'When Orochimaru (Eight-Headed Serpent) uses Orochimaru’s Resurrection, the ally it brings back as Orochimaru (S) is now Untargetable (invulnerable in Classic terms) for 1 turn. The enemy can’t use any skill on him during their next turn, so he gets a turn to act before they can strike.',
+    'When Orochimaru (Eight-Headed Serpent) uses Orochimaru’s Resurrection, the ally it brings back as Orochimaru (S) is now Untargetable (invulnerable in Classic terms) for 1 turn. Enemy skills can’t target him during their next turn (only Bypassing skills still reach him), so he gets a turn to act before they can strike.',
     'Everything else stays the same. He still comes back with 30 health and his own skills, and the skill still becomes Resurrected Kusanagi while Orochimaru (S) is alive on your team.',
 ];
 
