@@ -132,7 +132,7 @@ globalThis.ShinobiMissions = (() => {
     'fukasaku-(s)', 'shima-(s)', 'white-snake-orochimaru-(s)', 'eight-headed-serpent-(s)', 'edo-tensei-rinnegan-madara-(s)',
     'edo-tensei-sharingan-madara-(s)', 'the-reaper-of-death', 'drunken-lee', 'edo-tensei-pakura-(s)',
     'mother-and-father-puppeteer-chiyo-(s)', 'shukaku', 'matatabi', 'isobu', 'son-goku', 'kokuo', 'saiken', 'chomei', 'gyuki', 'kurama',
-    'kurama-chakra-mode-ii-naruto'].map(slug => '/chars/' + slug).concat([...missionOnlyCharacters]));
+    'kurama-chakra-mode-ii-naruto', 'gedo-mazo'].map(slug => '/chars/' + slug).concat([...missionOnlyCharacters]));
   // The lowest mission rank that unlocks each character (characters with no mission are always owned).
   const unlockRank = new Map();
   for (const mission of globalThis.shinobiMissions) {
@@ -182,6 +182,13 @@ globalThis.ShinobiMissions = (() => {
       const objectives = mission.objectives.length ? mission.objectives : rules.map(rule =>
         `Win ${rule.goal} battles in a row with ${rosterById.get(rule.fighters[0])?.name ?? rule.fighters[0]}.`);
       return { ...mission, objectives, displayObjectives: objectives.map(displayText), displayRewards, rules, available: true };
+    }
+    // A team condition (Gedo Mazo's mission): every group in `together` needs a character in the starting team. The
+    // goal is the rank's (6 in a row at Akatsuki) and the objective is shown as written.
+    if (mission.together && mission.unlocks.length) {
+      const [goal, type] = goalFor(mission);
+      const rule = { type, goal, fighters: [...new Set(mission.together.flat())], together: mission.together };
+      return { ...mission, displayObjectives: mission.objectives.map(displayText), displayRewards, rules: [rule], available: true };
     }
     if (!mission.unlocks.length) {
       const rules = mission.objectives.map(objective);
@@ -288,6 +295,7 @@ globalThis.ShinobiMissions = (() => {
             (!rule.mark || action.sharingan)).length);
         }
         if (!game.startingTeams[side].some(id => rule.fighters.includes(id))) return before;
+        if (rule.together && !rule.together.every(group => game.startingTeams[side].some(id => group.includes(id)))) return before;
         if (game.winner === side) return Math.min(rule.goal, before + 1);
         return rule.type === 'streak' ? 0 : before;
       });

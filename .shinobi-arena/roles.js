@@ -364,6 +364,7 @@
     '/chars/gyuki': 'Afflicter',
     '/chars/kurama': 'Specialist',
     '/chars/kurama-chakra-mode-ii-naruto': 'Support',
+    '/chars/gedo-mazo': 'Scaler',
   };
 
   const cache = new WeakMap();

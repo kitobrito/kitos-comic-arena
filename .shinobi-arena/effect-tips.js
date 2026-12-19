@@ -5883,6 +5883,20 @@ globalThis.shinobiEffectTips = {
   "Heals 25% of missing health per turn. 10 unpierceable damage reduction. Ends if Saiken is stunned." ]
   }
  },
+  "/chars/gedo-mazo": {
+  "Phantom Dragons Nine Consuming Seal": {
+  "ally": [
+  "Their skills are stunned." ]
+  },
+  "Shockwave Cataclysm": {
+  "enemy": [
+  "Fully stunned." ]
+  },
+  "Demonic Statue Chains": {
+  "enemy": [
+  "Takes 20 affliction damage and loses 1 random chakra to Gedo Mazo each turn. Ends if Gedo Mazo is stunned." ]
+  }
+ },
   "/chars/chomei": {
   "Spear Attack Shining Horn": {
   "enemy": [
