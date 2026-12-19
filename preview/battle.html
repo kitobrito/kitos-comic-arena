@@ -10,7 +10,13 @@
       missions: { progress: {}, completed: [] } };
     const realFetch = window.fetch;
     window.fetch = url => /api\//.test(String(url)) ? Promise.resolve(new Response(null, { status: 204 })) : realFetch(url);
-    addEventListener('load', () => setTimeout(() => document.querySelector('#start-match')?.click(), 1500));
+    // Starts a local game as soon as the Local Game button is ready.
+    const startTimer = setInterval(() => {
+      const start = document.querySelector('#start-match');
+      if (!start || start.disabled) return;
+      clearInterval(startTimer);
+      start.click();
+    }, 500);
   </script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
