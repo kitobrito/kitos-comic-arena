@@ -30,6 +30,8 @@ test('five borders list the newer characters in one objective each, with the sam
     'Win 8 battles in a row with Jiraiya (Sage Mode), Fukasaku (S) or Shima (S).');
   assert.equal(byId['/mission/gedo-mazo-border'].displayObjectives[0],
     'Win 9 battles in a row with Obito Uchiha (Shinobi War) or Gedo Mazo.');
+  assert.deepEqual(byId['/mission/ohnoki-stone-border'].displayObjectives,
+    ['Win 8 battles in a row with Ohnoki (Tsuchikage).', 'Win 8 battles in a row with Ohnoki (Shinobi War).']);
   // Every border still names only real characters, one streak per objective.
   for (const mission of globalThis.ShinobiMissions.missions.filter(entry => entry.borderReward)) {
     assert.equal(mission.rules.length, mission.streakFighters.length, mission.id);

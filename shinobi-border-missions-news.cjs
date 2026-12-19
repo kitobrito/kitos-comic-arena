@@ -10,6 +10,7 @@ const paragraphs = [
     'Rasenshuriken Border: win 8 battles in a row with Naruto Uzumaki (Wind Style), and 8 battles in a row with Naruto Uzumaki (Shinobi War) or Naruto Uzumaki (Kurama Chakra Mode II).',
     'Truth-Seeking Orbs Border: win 9 battles in a row with Naruto Uzumaki (Shinobi War), and 9 battles in a row with Obito Uchiha (Shinobi War) or Obito Uchiha (Ten-Tailed).',
     'Gedo Mazo Border: win 9 battles in a row with Obito Uchiha (Shinobi War) or Gedo Mazo, and 9 battles in a row with Nagato (Reanimated).',
+    'Ohnoki Stone Border: the second objective now uses the character’s current name, Ohnoki (Shinobi War). Nothing else about it changed.',
     'Streaks you already have going keep counting, and borders you already earned stay yours.',
 ];
 
