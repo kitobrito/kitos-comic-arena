@@ -1352,10 +1352,21 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 
     /* Skill pictures are 75x75, the same size as on Characters & Skills.
        When the news column is narrow (the classic home and phones), the
-       character face sits above the skills so the text keeps room. */
+       character face and name share one row and the skill changes use the
+       full width below them, so the text keeps room. */
     @container news-changes (max-width: 520px) {
       .news-change-group {
-        grid-template-columns: minmax(0, 1fr);
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        gap: 10px 12px;
+      }
+
+      .news-change-group-list {
+        display: contents;
+      }
+
+      .news-change-group-list > :not(.news-change-character-name) {
+        grid-column: 1 / -1;
       }
 
       .news-change-item {

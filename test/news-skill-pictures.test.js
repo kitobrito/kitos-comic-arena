@@ -22,6 +22,7 @@ test('Comic home news shows skill pictures at 75x75 beside the text', () => {
     assert.doesNotMatch(html, /minmax\(120px, 176px\)/);
     assert.match(html, /container: news-changes \/ inline-size;/);
     assert.match(html, /@container news-changes \(max-width: 520px\)/);
+    assert.match(html, /\.news-change-group-list \{\s*display: contents;/);
 });
 
 test('Pokemon home news shows skill pictures at 75x75', () => {
