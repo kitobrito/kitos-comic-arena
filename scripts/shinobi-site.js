@@ -1196,8 +1196,8 @@
   // ---- Partner sites: clickable banners at the bottom of the left sidebar on every Shinobi page.
   var PARTNERS = [
     { name: 'Soul-Arena Remake', href: 'https://soul-arena.online/', src: '/assets/images/ShinobiArena/partners/soul-arena-sidebar.webp', width: 480, height: 160 },
-    // The same Anime Arena banner and link as the Comic and Pokémon home page.
-    { name: 'Anime Arena', href: 'https://anime-arena.itch.io/game', src: '/assets/images/animearenalogo.png', width: 531, height: 225 },
+    // The same Anime Arena banner as the Comic and Pokémon home page, at its new address.
+    { name: 'Anime Arena', href: 'https://anime-arena.live/', src: '/assets/images/animearenalogo.png', width: 531, height: 225 },
   ];
   function partnersPanel() {
     var sidebar = doc.querySelector('aside.sidebar');
