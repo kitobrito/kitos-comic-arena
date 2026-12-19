@@ -178,9 +178,11 @@ globalThis.ShinobiMissions = (() => {
   const missions = globalThis.shinobiMissions.map(mission => {
     const displayRewards = mission.rewards?.map(displayText);
     if (mission.borderReward) {
-      const rules = mission.streakFighters.map(id => ({ type: 'streak', goal: mission.streakGoal, fighters: [id] }));
+      // One streak per objective; an objective can list more than one character (any of them wins it).
+      const rules = mission.streakFighters.map((id, index) => ({ type: 'streak', goal: mission.streakGoal,
+        fighters: mission.streakOptions?.[index] ?? [id] }));
       const objectives = mission.objectives.length ? mission.objectives : rules.map(rule =>
-        `Win ${rule.goal} battles in a row with ${rosterById.get(rule.fighters[0])?.name ?? rule.fighters[0]}.`);
+        `Win ${rule.goal} battles in a row with ${listNames(rule.fighters.filter(id => rosterById.has(id)))}.`);
       return { ...mission, objectives, displayObjectives: objectives.map(displayText), displayRewards, rules, available: true };
     }
     // A team condition (Gedo Mazo's mission): every group in `together` needs a character in the starting team. The
