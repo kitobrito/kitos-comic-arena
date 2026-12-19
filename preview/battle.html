@@ -5,6 +5,25 @@
   <!-- Preview only (not for merge). -->
   <script>
     const params = new URLSearchParams(location.search);
+    // Files the page adds with a site-root address come from this copy of the site (relative to the base above).
+    const local = node => {
+      for (const attr of ['href', 'src']) {
+        const value = node.getAttribute ? node.getAttribute(attr) : null;
+        if (!value || value[0] !== '/' || value[1] === '/') continue;
+        const top = value.split('/')[1];
+        if (top === 'shinobi') node.setAttribute(attr, value.slice('/shinobi/'.length));
+        else if (['styles', 'scripts', 'assets'].includes(top)) node.setAttribute(attr, '..' + value);
+      }
+    };
+    for (const proto of [HTMLHeadElement.prototype, HTMLBodyElement.prototype, Element.prototype]) {
+      const append = proto.appendChild;
+      proto.appendChild = function (node) { if (node && node.nodeType === 1) local(node); return append.call(this, node); };
+    }
+    new MutationObserver(list => list.forEach(entry => entry.addedNodes.forEach(node => {
+      if (node.nodeType !== 1) return;
+      local(node);
+      node.querySelectorAll?.('[href],[src]').forEach(local);
+    }))).observe(document.documentElement, { childList: true, subtree: true });
     window.shinobiAccount = { username: 'Preview', unlockAll: true, level: 60, purchased: [],
       team: (params.get('team') || '/chars/might-guy-8th-gate,/chars/twin-dragons-might-guy,/chars/haruno-sakura').split(','),
       missions: { progress: {}, completed: [] } };
