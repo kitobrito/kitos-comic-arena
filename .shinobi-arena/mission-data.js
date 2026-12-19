@@ -29,7 +29,7 @@ const shinobiBorderMissions = [
   ['shinos-bugs', 'Shino’s Bugs', 8, 'aburame-shino', ['shinobi-alliance-shino-(s)', 'edo-tensei-torune-aburame-(s)']],
   ['six-tailed-3', 'Six-Tail Kyuubi', 9, 'kurama', 'sennin-naruto-(s)'],
   ['toads', 'Mount Myoboku Toads', 8, ['sennin-jiraiya-(s)', 'fukasaku-(s)', 'shima-(s)'], 'sennin-naruto-(s)'],
-  ['8th-gate', 'Eighth Gate', 12, 'shinobi-war-might-guy-(s)', 'shinobi-alliance-lee-(s)'],
+  ['8th-gate', 'Eighth Gate', 12, ['shinobi-war-might-guy-(s)', 'might-guy-8th-gate'], 'shinobi-alliance-lee-(s)'],
   ['wood-style', 'Wood Style', 8, 'shodai-hokage', 'yamato-(s)'],
   ['deidara', 'Deidara’s Explosive Art', 8, 'deidara-(s)', 'true-art-deidara-(s)'],
   ['rasenshuriken', 'Rasenshuriken', 8, 'fuuton-naruto-(s)', ['shinobi-alliance-naruto-(s)', 'kurama-chakra-mode-ii-naruto']],

@@ -21,6 +21,7 @@ const moreOptions = {
     ['deidara-(s)', 'sasori-of-the-red-sand-(s)', 'true-form-sasori']],
   '/mission/gaara-border': [['gaara-of-the-desert', 'shukaku'], ['shinobi-alliance-gaara-(s)']],
   '/mission/shinos-bugs-border': [['aburame-shino'], ['shinobi-alliance-shino-(s)', 'edo-tensei-torune-aburame-(s)']],
+  '/mission/8th-gate-border': [['shinobi-war-might-guy-(s)', 'might-guy-8th-gate'], ['shinobi-alliance-lee-(s)']],
 };
 
 test('five borders list the newer characters in one objective each, with the same streak counts', () => {
@@ -73,7 +74,7 @@ test('the news post lists each border change', async () => {
   assert.ok(fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8').includes("require('./shinobi-border-missions-news.cjs')"));
 });
 
-test('the second news post lists the Akatsuki, Gaara’s Sand and Shino’s Bugs changes', async () => {
+test('the second news post lists the Akatsuki, Gaara’s Sand, Shino’s Bugs and Eighth Gate changes', async () => {
   const saved = [];
   const news = { updateOne: async (query, update) => saved.push([query, update.$set]) };
   const appState = { findOne: async () => null, updateOne: async () => {} };
