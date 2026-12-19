@@ -61,6 +61,28 @@ test('Dormant: enemies cannot target him, and only Phantom Dragons can be used, 
   assert.equal(gedo.hp, 100, 'Shadow-Neck Bind does not reach him');
 });
 
+test('Dormant: he ignores everything, Bypassing skills, ally help and effects that land later included', () => {
+  const { game, gedo, naruto, sakura } = battle(['/chars/uchiha-obito-(s)', '/chars/yamanaka-ino', '/chars/inuzuka-kiba']);
+  assert.ok(!engine.options(game, sakura, 1).includes(gedo), 'Cure (ally heal) cannot target him');
+  assert.ok(engine.options(game, sakura, 1).includes(naruto));
+  engine.end(game);
+  const [obito, ino] = game.teams[1];
+  assert.ok(!engine.options(game, obito, 0).includes(gedo), 'Wood Style Absorb (Bypassing) cannot target him');
+  assert.ok(!engine.options(game, obito, 2).includes(gedo), 'Blast Wave Wild Dance (Bypassing affliction) cannot target him');
+  // Mind Body Disturbance's random 20 Bypassing damage to another enemy never lands on him.
+  for (let tries = 0; tries < 5; tries++) {
+    const g = battle(['/chars/yamanaka-ino', '/chars/uchiha-sasuke', '/chars/inuzuka-kiba']);
+    engine.end(g.game);
+    cast(g.game, g.game.teams[1][0], 0, g.naruto);
+    assert.equal(g.gedo.hp, 100);
+  }
+  assert.ok(ino);
+  // Once awake he can be targeted like anyone else.
+  const awake = awakened(1);
+  engine.end(awake.game);
+  assert.ok(engine.options(awake.game, awake.sasuke, 0).includes(awake.gedo));
+});
+
 test('Phantom Dragons: 15 affliction damage and a stun through the ally\'s next turn, 1 stack, or 3 if the ally dies', () => {
   const { game, gedo, naruto, sakura } = battle();
   cast(game, gedo, 0, naruto);
@@ -214,6 +236,8 @@ test('the news post shows all his skills, the mission picture linked to the miss
   assert.ok(blocks.some(block => block.href === '/shinobi-missions?mission=the-demonic-statue-of-the-outer-path' &&
     block.src === '/shinobi/art/gedo-mazo/mission.jpg'));
   const text = paragraphs.join(' ');
+  assert.match(text, /ignore all skills and effects/);
+  assert.match(text, /Update: Titan Statue \(Dormant\) now makes Gedo Mazo ignore everything/);
   for (const skill of globalThis.shinobiRoster.roster.find(entry => entry.id === id).skills) {
     assert.ok(text.includes(skill.name.replace(' Nine Consuming Seal', '')), skill.name);
   }
