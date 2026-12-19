@@ -44,7 +44,7 @@ test('pages load the new files and the news post is published', () => {
   for (const file of fs.readdirSync(root).filter(f => /^shinobi-.*\.html$/.test(f))) {
     const html = read(file);
     if (!html.includes('/scripts/shinobi-site.js')) continue;
-    assert.match(html, /shinobi-site\.js\?v=anime-arena-partner-1/, file);
+    assert.match(html, /shinobi-site\.js\?v=mangekyou-sasuke-1/, file);
     assert.match(html, /tri-portal\.js\?v=anime-arena-partner-1/, file);
   }
   assert.match(read('scripts/tri-portal.js'), /shinobi-site\.css\?v=anime-arena-partner-1/);

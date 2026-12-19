@@ -779,7 +779,7 @@
       }
       // The latest reworked characters (newest first). Update this list with each rework.
       if (reworks) {
-        var reworked = pick(['/chars/true-form-sasori', '/chars/sasori-of-the-red-sand-(s)', '/chars/drunken-lee', '/chars/hyuuga-neji', '/chars/fukasaku-(s)', '/chars/shima-(s)', '/chars/hatake-kakashi-(s)',
+        var reworked = pick(['/chars/mangekyou-sasuke-(s)', '/chars/true-form-sasori', '/chars/sasori-of-the-red-sand-(s)', '/chars/drunken-lee', '/chars/hyuuga-neji', '/chars/fukasaku-(s)', '/chars/shima-(s)', '/chars/hatake-kakashi-(s)',
           '/chars/uchiha-itachi', '/chars/samehada-fusion-kisame-(s)', '/chars/hoshigaki-kisame-(s)']);
         reworks.replaceChildren.apply(reworks, cards(reworked));
         reworks.closest('section').hidden = !reworked.length;

@@ -4571,30 +4571,123 @@ globalThis.buildShinobiKits = ({
       execution(35, 15),
       block,
     ],
-    'mangekyou-sasuke-(s)': [
-      enemies((g, u, targets) => targets.forEach(t => {
-        if (marked(g, t, u, 'flameWave')) return;
-        hit(g, u, t, 12, 'affliction');
-        mark(g, t, u, 'flameWave', Infinity);
-        let remaining = 1;
-        recurring(g, u, () => t.hp && remaining > 0, () => {
-          hit(g, u, t, 12, 'affliction');
-          if (t.acted === g.turn - 1) remaining--;
-          if (!remaining) delete t.marks.get(u)?.flameWave;
+    // Mangekyou Sasuke (S) rework (December 19, kito's kit sheet; text in mangekyou-sasuke-rework-content.js).
+    'mangekyou-sasuke-(s)': (() => {
+      // Amaterasu stacks on one enemy share one status ('sasukeAmaterasu'); each stack burns 5 a turn on Sasuke's turns
+      // (they keep burning if he dies: Amaterasu is Instant). Only the stacks Sasuke puts on with the skill spread.
+      const amaterasu = (g, t) => effect(g, t, 'sasukeAmaterasu');
+      const burning = (g, t) => Boolean(amaterasu(g, t)?.stacks.size);
+      const flameBurned = t => (t.sasukeFlameBurns ?? 0) > 0;
+      const spreading = (g, t, value) => amaterasu(g, t) === value && [...value.stacks].some(stack => stack.spreads);
+      const addAmaterasu = (g, u, t, spreads) => {
+        const rounds = 3;
+        const previous = amaterasu(g, t);
+        const value = previous ?? { stacks: new Set() };
+        const before = previous ? t.effects.sasukeAmaterasu.until : -1;
+        apply(g, t, 'sasukeAmaterasu', rounds, value, true);
+        if (t.effects.sasukeAmaterasu?.value !== value) return;
+        // Burns on Sasuke's next 3 turns; the status lasts until the last of them.
+        const first = g.turn % 2 === u.side ? g.turn + 2 : g.turn + 1;
+        const last = first + (rounds - 1) * 2;
+        const entry = t.effects.sasukeAmaterasu;
+        entry.until = Math.max(before, last);
+        Object.defineProperty(entry, 'lines', { enumerable: true, configurable: true,
+          get: () => (value.stacks.size > 1 ? [`${value.stacks.size} stacks of Amaterasu.`] : []) });
+        const stack = { spreads };
+        value.stacks.add(stack);
+        let left = rounds;
+        g.recurring.push({
+          source: u, persistsAfterDefeat: true,
+          active: () => left > 0 && t.hp > 0 && amaterasu(g, t) === value && value.stacks.has(stack),
+          run: () => {
+            left--;
+            if (!left) value.stacks.delete(stack);
+            hit(g, u, t, 5, 'affliction');
+          },
         });
-      })),
-      self((g, u) => {
-        barrier(g, u, 15, 3);
-        trap(g, u, u, 3, (game, source, _target, classes) => {
-          if (classes.includes('mental')) return false;
-          hit(game, u, source, 5, 'affliction');
-          recurring(game, u, () => source.hp, () => hit(game, u, source, 5, 'affliction'));
-          return false;
+        if (!spreads || value.watching) return;
+        // A new helpful skill the enemy uses on their allies gives each of those allies a stack of Amaterasu.
+        value.watching = true;
+        (t.castWatchers ??= []).push({
+          origin: skillOrigin(g, u),
+          until: Infinity,
+          active: () => t.hp > 0 && spreading(g, t, value),
+          run(game, caster, { harmful, target } = {}) {
+            if (harmful) return;
+            const chosen = target === 'all allies' ? living(game, caster.side) : Array.isArray(target) ? target : [target];
+            const allies = chosen.filter(ally => ally && ally !== caster && ally.side === caster.side && ally.hp > 0);
+            for (const ally of allies) {
+              strikeAs(game, u, 'Amaterasu', 2, 'affliction, instant, ranged.', () => addAmaterasu(game, u, ally, false));
+              game.log.push(`Amaterasu spread to ${ally.fighter.name}.`);
+            }
+          },
         });
-      }),
-      enemy((g, u, t) => { if (available(g, u, t)) stun(g, t, 'non-mental', 1); hit(g, u, t, 25, 'piercing'); }),
-      block,
-    ],
+      };
+      // Susanoo Unleashed (invisible until triggered): Dark Genjutsu or Amaterasu gives 40 destructible defense for
+      // 1 turn, and Sasuke's next turn swaps Susanoo Unleashed for Susanoo Squish or Susanoo Arrow.
+      const unleash = (g, u, kind) => {
+        if (!effect(g, u, 'susanooUnleashedReady')) return;
+        delete u.effects.susanooUnleashedReady;
+        barrier(g, u, 40, 1);
+        u.susanooAlternate = { kind, turn: g.turn };
+        const before = g.statusContext;
+        g.statusContext = { source: u, index: 1, name: 'Susanoo Unleashed' };
+        try { apply(g, u, 'susanooUnleashed', 1); } finally { if (before) g.statusContext = before; else delete g.statusContext; }
+        g.log.push(`${u.fighter.name}'s Susanoo was unleashed.`);
+      };
+      // Susanoo Squish: a stun the enemy already has lasts 1 more turn (kito); 2-turn cooldown (kito).
+      const squish = enemy((g, u, t) => {
+        const reach = available(g, u, t);
+        const stunned = Boolean(effect(g, t, 'stun')?.length);
+        if (reach && !g.context?.noEffects) {
+          apply(g, t, 'exposed', 1, true, true);
+          if (stunned && t.effects.stun) t.effects.stun.until += 2;
+        }
+        hit(g, u, t, 20);
+      }, { catalogIndex: 4, cooldownSlot: 4 });
+      // Susanoo Arrow: Bypassing; affliction damage against an enemy burning from Amaterasu or Susanoo Flame Control.
+      const arrow = enemy((g, u, t) => {
+        hit(g, u, t, 35, burning(g, t) || flameBurned(t) ? 'affliction' : 'ignoresGuard');
+      }, { catalogIndex: 5, cooldownSlot: 5, ignoresInvulnerability: true });
+      return [
+        // Dark Genjutsu
+        enemy((g, u, t) => {
+          if (available(g, u, t)) {
+            stun(g, t, 'all', 1);
+            apply(g, t, 'afflictionFragile', 1, true, true);
+          }
+          hit(g, u, t, 20, 'piercing');
+          unleash(g, u, 'squish');
+        }),
+        // Susanoo Unleashed, then Susanoo Squish or Susanoo Arrow for the turn after it triggers.
+        self((g, u) => hidden(g, u, 'susanooUnleashedReady', Infinity), {
+          allow: (g, u) => !effect(g, u, 'susanooUnleashedReady'),
+          replace: (g, u) => u.susanooAlternate?.turn === g.turn - 2 ? (u.susanooAlternate.kind === 'squish' ? squish : arrow) : null,
+        }),
+        // Amaterasu: not on an enemy already burning from it, unless Susanoo Flame Control burns them too.
+        enemy((g, u, t) => {
+          const reach = available(g, u, t);
+          hit(g, u, t, 15, 'affliction');
+          if (reach && t.hp && !g.context?.noEffects) addAmaterasu(g, u, t, true);
+          unleash(g, u, 'arrow');
+        }, { validTarget: (g, _u, t) => !burning(g, t) || flameBurned(t) }),
+        // Susanoo Flame Control: 20 damage reduction for 1 turn; enemies who use a new non-mental skill on Sasuke
+        // meanwhile take 5 affliction damage each turn for the rest of the game (stacks).
+        self((g, u) => {
+          changedDamage(g, u, 1, 20);
+          apply(g, u, 'sasukeFlameControl', 1);
+          trap(g, u, u, 1, (game, source, _target, classes) => {
+            if (source.side === u.side || classes.includes('mental')) return false;
+            source.sasukeFlameBurns = (source.sasukeFlameBurns ?? 0) + 1;
+            apply(game, source, 'sasukeFlameBurn', Infinity, source.sasukeFlameBurns, true);
+            hit(game, u, source, 5, 'affliction');
+            game.recurring.push({ source: u, persistsAfterDefeat: true, active: () => source.hp > 0,
+              run: () => hit(game, u, source, 5, 'affliction') });
+            return false;
+          });
+        }),
+      ];
+    })(),
     'susanoo-sasuke-(s)': [
       self((g, u) => {
         u.susanooMangekyo = false;
