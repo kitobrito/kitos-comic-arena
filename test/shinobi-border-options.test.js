@@ -15,14 +15,22 @@ const options = {
   '/mission/truthseeking-orbs-border': [['shinobi-alliance-naruto-(s)'], ['shinobi-war-tobi-(s)', 'ten-tailed-obito-(s)']],
   '/mission/gedo-mazo-border': [['shinobi-war-tobi-(s)', 'gedo-mazo'], ['edo-tensei-nagato-(s)']],
 };
+// December 19, second change (kito's yes): three more borders.
+const moreOptions = {
+  '/mission/akatsuki-border': [['uchiha-itachi-(s)'], ['hoshigaki-kisame-(s)', 'hidan-(s)'],
+    ['deidara-(s)', 'sasori-of-the-red-sand-(s)', 'true-form-sasori']],
+  '/mission/gaara-border': [['gaara-of-the-desert', 'shukaku'], ['shinobi-alliance-gaara-(s)']],
+  '/mission/shinos-bugs-border': [['aburame-shino'], ['shinobi-alliance-shino-(s)', 'edo-tensei-torune-aburame-(s)']],
+  '/mission/8th-gate-border': [['shinobi-war-might-guy-(s)', 'might-guy-8th-gate'], ['shinobi-alliance-lee-(s)']],
+};
 
 test('five borders list the newer characters in one objective each, with the same streak counts', () => {
   const byId = missions();
   const roster = new Set(globalThis.shinobiRoster.roster.map(fighter => fighter.id));
-  for (const [id, slots] of Object.entries(options)) {
+  for (const [id, slots] of Object.entries({ ...options, ...moreOptions })) {
     const mission = byId[id];
     assert.deepEqual(mission.rules.map(rule => rule.fighters), slots.map(slot => slot.map(slug => `/chars/${slug}`)), id);
-    assert.equal(mission.streakFighters.length, 2, 'saved progress keeps one count per streak');
+    assert.equal(mission.streakFighters.length, slots.length, 'saved progress keeps one count per streak');
     assert.deepEqual(mission.streakFighters, slots.map(slot => `/chars/${slot[0]}`));
     for (const rule of mission.rules) for (const fighter of rule.fighters) assert.ok(roster.has(fighter), fighter);
   }
@@ -64,4 +72,19 @@ test('the news post lists each border change', async () => {
   }
   assert.ok(!/ [-–—] /.test(text + saved[0][1].title), 'no dashes');
   assert.ok(fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8').includes("require('./shinobi-border-missions-news.cjs')"));
+});
+
+test('the second news post lists the Akatsuki, Gaara’s Sand, Shino’s Bugs and Eighth Gate changes', async () => {
+  const saved = [];
+  const news = { updateOne: async (query, update) => saved.push([query, update.$set]) };
+  const appState = { findOne: async () => null, updateOne: async () => {} };
+  await require('../shinobi-border-missions-2-news.cjs')(news, appState, function ObjectId(value) { this.id = value; });
+  assert.equal(saved[0][0]._id.id, '6a211c110000000000000087');
+  const text = saved[0][1].paragraphs.join(' ');
+  for (const objective of Object.keys(moreOptions).flatMap(id => missions()[id].displayObjectives)) {
+    const part = objective.replace(/^Win /, '').replace(/\.$/, '');
+    assert.ok(text.includes(part), part);
+  }
+  assert.ok(!/ [-–—] /.test(text + saved[0][1].title), 'no dashes');
+  assert.ok(fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8').includes("require('./shinobi-border-missions-2-news.cjs')"));
 });
