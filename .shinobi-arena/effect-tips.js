@@ -53,7 +53,7 @@ globalThis.shinobiEffectTips = {
   "'Chidori' can be used." ],
   "enemy": [
   "Takes 15 more damage from 'Lion Combo' and 'Chidori'.",
-  "After 'Cursed Seal Awakening': can't reduce damage or become invulnerable." ]
+  "Exposed after Cursed Seal Awakening." ]
   },
   "Swift Block": {
   "self": [
@@ -3026,7 +3026,7 @@ globalThis.shinobiEffectTips = {
   },
   "Susanoo Squish": {
   "enemy": [
-  "Can't reduce damage or become invulnerable.",
+  "Exposed.",
   "A stun they already had lasts 1 more turn." ]
   }
  },
