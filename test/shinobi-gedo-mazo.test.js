@@ -87,7 +87,7 @@ test('Awakening: when the last ally dies, 1 random chakra and 5 Shield per stack
   assert.ok(b.gedo.gedoAwakened);
   assert.equal(b.gedo.gedoStacks, 5, 'the 3 stacks from killing Naruto count');
   assert.equal(b.gedo.shields, 25);
-  assert.equal(Object.values(b.game.chakra[0]).reduce((a, n) => a + n, 0), before - 1 + 1, 'paid 1, gained 1');
+  assert.equal(Object.values(b.game.chakra[0]).reduce((a, n) => a + n, 0), before + 1, 'gained 1 (the cost was prepaid)');
   assert.deepEqual(names(b.game, b.gedo), ['Demonic Statue Chains', 'Shockwave Cataclysm', 'Lightning Apocalypse',
     'Titan Statue (Awakened)']);
   engine.end(b.game);
@@ -110,7 +110,8 @@ test('Shockwave Cataclysm stuns all enemies for a turn per stack, with that dura
   const { game, gedo, sasuke, kiba } = awakened(2);
   round(game);
   cast(game, gedo, 1, 'all enemies');
-  assert.equal(engine.cooldownRemaining(game, gedo, 1), 4);
+  // Cooldown 2 + 2 stacks (cooldownRemaining counts the current turn too, as for every skill).
+  assert.equal(engine.cooldownRemaining(game, gedo, 1), 5);
   engine.end(game);
   assert.deepEqual(engine.options(game, sasuke, 0), [], 'stunned turn 1');
   engine.end(game);
@@ -129,7 +130,7 @@ test('Lightning Apocalypse: 5 piercing + 10 per stack to the enemy team, through
   engine.end(game);
   cast(game, gedo, 2, 'all enemies');
   assert.deepEqual([sasuke.hp, shikamaru.hp, kiba.hp], [65, 65, 65]);
-  assert.equal(engine.cooldownRemaining(game, gedo, 2), 2);
+  assert.equal(engine.cooldownRemaining(game, gedo, 2), 3);
 });
 
 test('Demonic Statue Chains: 20 affliction and 1 stolen chakra each turn for 2 turns, once per enemy', () => {
@@ -139,12 +140,12 @@ test('Demonic Statue Chains: 20 affliction and 1 stolen chakra each turn for 2 t
   const before = mine();
   cast(game, gedo, 0, sasuke);
   assert.equal(sasuke.hp, 80);
-  assert.equal(mine(), before - 3 + 1);
-  assert.ok(!engine.options(game, gedo, 0).includes(sasuke), 'already affected');
-  assert.ok(engine.options(game, gedo, 0).includes(shikamaru));
+  assert.equal(mine(), before + 1, 'stole 1 (the cost was prepaid)');
   engine.end(game);
   engine.end(game);
   assert.equal(sasuke.hp, 60, 'second turn');
+  assert.ok(!engine.options(game, gedo, 0).includes(sasuke), 'already affected');
+  assert.ok(engine.options(game, gedo, 0).includes(shikamaru));
   round(game);
   assert.equal(sasuke.hp, 60, 'over after 2 turns');
   assert.ok(engine.options(game, gedo, 0).includes(sasuke), 'can be used again');
@@ -159,10 +160,7 @@ test('Demonic Statue Chains steals 3 chakra from the team when it kills, and end
   cast(game, gedo, 0, sasuke);
   assert.equal(sasuke.hp, 0);
   assert.equal(before - theirs(), 3);
-  cast(game, gedo, 1, 'all enemies');
-  engine.end(game);
   // Gedo Mazo stunned before the second hit: the chains end.
-  const other = battle();
   const b = awakened(3);
   round(b.game);
   cast(b.game, b.gedo, 0, b.shikamaru);
@@ -170,7 +168,6 @@ test('Demonic Statue Chains steals 3 chakra from the team when it kills, and end
   b.gedo.effects.stun = { until: b.game.turn + 1, value: ['all'] };
   engine.end(b.game);
   assert.equal(b.shikamaru.hp, 80);
-  assert.ok(other);
 });
 
 test('his Akatsuki mission needs Obito (S) or War Tobi and a Reanimated Madara on the same team, 6 wins in a row', () => {
