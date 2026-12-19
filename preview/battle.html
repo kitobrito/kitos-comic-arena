@@ -10,6 +10,18 @@
       missions: { progress: {}, completed: [] } };
     const realFetch = window.fetch;
     window.fetch = url => /api\//.test(String(url)) ? Promise.resolve(new Response(null, { status: 204 })) : realFetch(url);
+    // ?fill=1: both teams start every turn with 9 of each chakra, to try every skill quickly.
+    if (params.get('fill')) {
+      let combat;
+      Object.defineProperty(window, 'ShinobiCombat', { configurable: true, get: () => combat, set(engine) {
+        combat = engine;
+        const fill = game => { game.chakra = game.chakra.map(() => Object.fromEntries(engine.chakraTypes.map(type => [type, 9]))); };
+        const create = engine.create;
+        engine.create = (...args) => { const game = create(...args); fill(game); return game; };
+        const end = engine.end;
+        engine.end = game => { end(game); fill(game); };
+      } });
+    }
     // Starts a local game as soon as the Local Game button is ready.
     const startTimer = setInterval(() => {
       const start = document.querySelector('#start-match');
