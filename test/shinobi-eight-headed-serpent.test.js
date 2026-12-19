@@ -74,6 +74,16 @@ test('Before it comes back, the Serpent can only use Eight-Headed Serpent Unleas
         [[], ['taijutsu', 'genjutsu'], ['genjutsu', 'genjutsu'], ['taijutsu', 'bloodline']]);
 });
 
+test('In battle the Serpent shows only its first skill until it comes back out of the ally, then all four', () => {
+    const { game, serpent, first, sasuke } = battle();
+    assert.equal(engine.slotCount(game, serpent), 1);
+    bringBack(game, serpent, first, sasuke);
+    assert.equal(first.fighter.id, id);
+    assert.equal(engine.slotCount(game, first), 4);
+    assert.deepEqual([0, 1, 2, 3].map(index => skillName(game, first, index)),
+        ['Giant Serpent Regeneration', 'Serpent Strangle', 'Giant Serpent Strike', 'Orochimaru’s Resurrection']);
+});
+
 test('Unleashed: the Serpent dies and hides (invisibly) in an ally, who turns into the Serpent when they would die', () => {
     const { game, serpent, first, sasuke } = battle();
     serpent.hp = 70;
@@ -244,6 +254,7 @@ test('The Orochimaru’s Resurrection news post shows the changed skill, uses it
         [{ type: 'character', id, skills: ['Orochimaru’s Resurrection'] }]);
     const text = saved[0].paragraphs.join(' ');
     assert.match(text, /Untargetable \(invulnerable in Classic terms\) for 1 turn/);
+    assert.match(text, /shows only Eight-Headed Serpent Unleashed/);
     assert.ok(!/ [-–—] /.test(text), 'no dashes');
     const root = path.join(__dirname, '..');
     assert.ok(fs.readFileSync(path.join(root, 'server.js'), 'utf8').includes("require('./shinobi-orochimaru-revive-news.cjs')"));
