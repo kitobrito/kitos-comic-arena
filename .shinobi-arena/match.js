@@ -385,6 +385,8 @@
 
   // ---- Surrender and the end of the battle.
   const surrender = document.querySelector('#surrender-confirm');
+  // A "choose one" skill (Might Guy (8th Gate)'s Evening Elephant Next Steps) asks first: the enemy team, or one enemy.
+  const targetChoice = document.querySelector('#target-choice');
   const leaveButton = document.querySelector('#leave-match');
   const endOverlay = document.querySelector('#battle-end');
   const endContinue = document.querySelector('#battle-end-continue');
@@ -725,6 +727,30 @@
     return true;
   }
 
+  // A skill that can hit the enemy team or one enemy (Might Guy (8th Gate)'s Evening Elephant Next Steps): its targets
+  // hold 'all enemies' and the single enemies it could pick instead.
+  function offersTeamChoice(legal) {
+    return legal.includes('all enemies') && legal.some(target => target && typeof target === 'object' && !Array.isArray(target));
+  }
+  // Pressing such a skill opens a pop-up: THE ENEMY TEAM queues it on the team, ONE ENEMY lets you click the enemy.
+  function askTeamChoice(skillName) {
+    if (!pending || !offersTeamChoice(legalTargets(pending.unit, pending.index))) return;
+    targetChoice.querySelector('.target-choice-skill').textContent = skillName;
+    if (!targetChoice.open) targetChoice.showModal();
+    targetChoice.querySelector('#target-choice-one').focus();
+  }
+  targetChoice.querySelector('#target-choice-team').addEventListener('click', () => {
+    targetChoice.close('team');
+    choose('all enemies');
+  });
+  targetChoice.querySelector('#target-choice-one').addEventListener('click', () => targetChoice.close('one'));
+  targetChoice.querySelector('#target-choice-cancel').addEventListener('click', () => targetChoice.close('cancel'));
+  // Escape (or CANCEL) closes it and lets go of the skill, as Escape does while aiming.
+  targetChoice.addEventListener('close', () => {
+    if (!['team', 'one'].includes(targetChoice.returnValue)) cancelTargeting();
+    targetChoice.returnValue = '';
+  });
+
   function currentSkills(unit) {
     const active = Array.from({ length: engine.slotCount?.(game, unit) ?? 4 }, (_, index) => {
       const skill = engine.skillFor(game, unit, index);
@@ -884,15 +910,13 @@
       if (pending) {
         const legal = legalTargets(pending.unit, pending.index);
         const pair = legal.some(Array.isArray);
-        // A "choose one" skill (Might Guy (8th Gate)'s Evening Elephant Next Steps): one enemy picks option 2, and
-        // the button picks option 1, the enemy team.
-        const teamChoice = !pair && legal.includes('all enemies') && legal.some(target => target && typeof target === 'object');
+        // A "choose one" skill after ONE ENEMY was picked in its pop-up (Might Guy (8th Gate)'s Evening Elephant Next Steps).
+        const teamChoice = !pair && offersTeamChoice(legal);
         const instruction = pair
           ? pending.firstTarget ? 'CHOOSE THE SECOND ENEMY TO STUN HELPFUL SKILLS.' : 'CHOOSE THE FIRST ENEMY TO STUN HARMFUL SKILLS.'
-          : teamChoice ? 'OPTION 2: CHOOSE ONE ENEMY. OPTION 1: PRESS THE BUTTON TO USE IT ON THE ENEMY TEAM.'
+          : teamChoice ? 'CHOOSE ONE ENEMY. CLICK THE SKILL AGAIN OR PRESS ESC TO CANCEL.'
           : 'CHOOSE A HIGHLIGHTED CHARACTER. CLICK THE SKILL AGAIN OR PRESS ESC TO CANCEL.';
         nodes.push(element('p', instruction, 'ingame-target-hint'));
-        if (teamChoice) nodes.push(button('OPTION 1: THE ENEMY TEAM', () => choose('all enemies'), 'ingame-target-choice'));
       }
     } else {
       const { hp, hpCap, displayMaxHp } = BattleBoard.healthMetrics(unit);
@@ -1120,6 +1144,7 @@
         inspected = { side: unit.side, slot: unit.slot, index };
         scrollPanel.select('skill');
         render();
+        askTeamChoice(skillName);
       }, 'skillimage');
       pick.title = `${skillName}: ${shownDescription(skill, unit.fighter)}`;
       pick.setAttribute('aria-label', skillName);
