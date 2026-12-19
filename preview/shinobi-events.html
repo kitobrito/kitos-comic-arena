@@ -22,7 +22,7 @@
           { type: 'paragraph', text: 'On phones, the left-side panel moves below the news, and the Partners box is at the end of it.' }], changes: [] }] };
       news.posts.unshift({ id: 'a', author: 'Arena Team', createdAt: '2026-12-19T04:30:00Z', arena: 'shinobi', title: 'New partner: Anime Arena', changes: [], blocks: [
         { type: 'paragraph', text: 'Anime Arena, already a partner on the Comic and Pokémon pages, now has its banner in the Partners box on the left side of every Shinobi page too, right under Soul-Arena Remake.' },
-        { type: 'image', src: '/assets/images/animearenalogo.png', alt: 'Anime Arena', href: 'https://anime-arena.itch.io/game' },
+        { type: 'image', src: '/assets/images/animearenalogo.png', alt: 'Anime Arena', href: 'https://anime-arena.live/' },
         { type: 'paragraph', text: 'Click the banner (here or on the left) to try Anime Arena. It opens in a new tab, so your Shinobi Arena page stays right where you left it.' }] });
       window.fetch = url => Promise.resolve(String(url).includes('/api/news')
         ? new Response(JSON.stringify(news), { headers: { 'Content-Type': 'application/json' } })
