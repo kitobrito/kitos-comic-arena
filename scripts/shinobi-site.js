@@ -777,10 +777,13 @@
         var newest = pick(ids).filter(function (fighter) { return fighter.battleReady; });
         drops.replaceChildren.apply(drops, cards(newest));
       }
-      // The latest reworked characters (newest first). Update this list with each rework.
       if (reworks) {
-        var reworked = pick(['/chars/mangekyou-sasuke-(s)', '/chars/true-form-sasori', '/chars/sasori-of-the-red-sand-(s)', '/chars/drunken-lee', '/chars/hyuuga-neji', '/chars/fukasaku-(s)', '/chars/shima-(s)', '/chars/hatake-kakashi-(s)',
-          '/chars/uchiha-itachi', '/chars/samehada-fusion-kisame-(s)', '/chars/hoshigaki-kisame-(s)']);
+        var history = globalThis.ShinobiReleases?.recent(posts) ?? [];
+        var reworkIds = history.filter(function (entry) { return entry.kind === 'rework'; })
+          .map(function (entry) { return entry.id; });
+        var reworked = pick(reworkIds.length ? reworkIds : [
+          '/chars/mangekyou-sasuke-(s)', '/chars/edo-tensei-kuriarare-(s)', '/chars/hidan-(s)',
+        ]).filter(function (fighter) { return fighter.battleReady; });
         reworks.replaceChildren.apply(reworks, cards(reworked));
         reworks.closest('section').hidden = !reworked.length;
       }

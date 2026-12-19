@@ -22,19 +22,19 @@
   kushimaru.images = [...kushimaru.images.filter(ref => ref.kind !== 'pageborda'), picture('portrait.jpg', 'pageborda')];
   kushimaru.skills = [
     skill('Needle Sewing',
-      'Deals 20 piercing damage to one enemy and marks them for 1 turn. While marked, the target cannot use a new skill on Kushimaru and Kushimaru cannot use this skill on them. If Kushimaru marks a new enemy while any other enemy is marked, all marks of this skill are refreshed for 1 turn.',
+      'Deals 20 piercing damage to one enemy and marks them through Kushimaru’s next turn. Marked enemies can’t target Kushimaru or be sewn again. Marking a new enemy refreshes every Needle Sewing mark.',
       0, 'needle-sewing.jpg', 'Physical, Instant, Melee.', 'taijutsu'),
     skill('Stitching Spider',
-      'Deals 15 piercing damage to all enemies. Enemies affected by \'Needle Sewing\' or \'Wire Crucifixion\' have the duration of their non-damage effects extended by 1 turn.',
+      'Deals 15 piercing damage to all enemies. Extends Needle Sewing and Wire Crucifixion effects on them by 1 turn.',
       3, 'stitching-spider.jpg', 'Physical, Instant, Ranged.', 'random', 'random'),
     skill('Wire Crucifixion',
-      'This skill costs 1 random chakra for every enemy currently affected by \'Needle Sewing\'. All targets affected by \'Needle Sewing\' become unable to reduce damage or become invulnerable, take 15 damage, and are fully stunned for 1 turn.',
+      'Deals 15 damage to each enemy marked by Needle Sewing. Through Kushimaru’s next turn, they’re fully stunned and can’t reduce damage or become invulnerable. Costs 1 random chakra per marked enemy.',
       2, 'wire-crucifixion.jpg', 'Physical, Instant, Ranged.'),
     skill('Kushimaru Sword Parry',
-      'This skill makes Kushimaru invulnerable for 1 turn.',
+      'Kushimaru becomes invulnerable for 1 turn.',
       4, 'sword-parry.jpg', 'Physical, Instant.', 'random'),
     skill('Wire Strings',
-      'Every time Kushimaru harms an enemy by using 2 different skills of his and their interaction to achieve a combination effect, all affected enemies are marked by this skill for the rest of the game. Enemies marked by this effect take 5 bonus damage from Kushimaru\'s skills (stacks).',
+      'Wire Crucifixion adds a stack to each enemy it hits. Stitching Spider adds a stack to each enemy whose effects it extends. Each permanent stack adds 5 damage from Kushimaru’s skills.',
       'Passive', 'wire-strings.jpg', 'Physical, Instant.'),
   ];
 

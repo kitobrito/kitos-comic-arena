@@ -4572,6 +4572,41 @@ globalThis.buildShinobiKits = ({
       block,
     ],
     // Mangekyou Sasuke (S) rework (December 19, kito's kit sheet; text in mangekyou-sasuke-rework-content.js).
+    'akatsuki-sasuke': (() => {
+      const mastered = (g, u) => effect(g, u, 'akatsukiAmaterasuMastery');
+      const burnout = (g, u, target) => strikeAs(g, u, 'Amaterasu Burnout', 4, 'affliction, instant', () => {
+        if (available(g, u, target)) apply(g, target, 'healingReduction', 2, .75, true);
+        afflictionOverTime(g, u, target, 2, 5);
+      });
+      return [
+        enemy((g, u, target) => {
+          const damage = 10 + (u.wildAmaterasuBonus ?? 0);
+          hit(g, u, target, damage, 'affliction');
+          u.wildAmaterasuBonus = damage;
+          if (target.hp && mastered(g, u) && !g.context.noEffects && !g.context.convert) burnout(g, u, target);
+        }, { randomTarget: (g, u) => !mastered(g, u) }),
+        enemy((g, u, target) => {
+          if (!available(g, u, target)) return;
+          stun(g, target, 'all', 1);
+          apply(g, target, 'cooldownFreeze', 1, true, true);
+          apply(g, target, 'akatsukiAfflictionExposure', 2, 5, true);
+        }),
+        self((g, u) => {
+          if (g.context.noEffects) return;
+          barrier(g, u, 25, Infinity);
+          apply(g, u, 'akatsukiAmaterasuMastery', 3);
+          if (u.effects.akatsukiAmaterasuMastery) u.effects.akatsukiAmaterasuMastery.from = g.turn + 2;
+        }),
+        self((g, u) => {
+          if (g.context.noEffects) return;
+          trap(g, u, u, 1, (game, attacker) => {
+            strikeAs(game, u, 'Channeled Chidori', 3, 'chakra, instant', () => hit(game, u, attacker, 15, 'piercing'));
+            u.cooldown = u.cooldown.map(until => until > game.turn ? Math.max(game.turn, until - 2) : until);
+            return true;
+          }, { counter: true, repeatCounter: true });
+        }),
+      ];
+    })(),
     'mangekyou-sasuke-(s)': (() => {
       // Amaterasu stacks on one enemy share one status ('sasukeAmaterasu'); each stack burns 5 a turn on Sasuke's turns
       // (they keep burning if he dies: Amaterasu is Instant). Only the stacks Sasuke puts on with the skill spread.

@@ -6044,6 +6044,17 @@ globalThis.shinobiEffectTips = {
   "Using Kurama Chakra Mode again removes enemy damaging skills on Naruto and heals him 20 health." ]
   }
  },
+  "/chars/akatsuki-sasuke": {
+    "Mangekyou Genjutsu": {
+      "enemy": ["Fully stunned and cooldowns paused for 1 turn.", "Takes 5 more affliction damage for 2 turns."]
+    },
+    "Amaterasu Mastery": {
+      "self": ["Sasuke can aim Wild Amaterasu and apply Amaterasu Burnout on his next 2 turns."]
+    },
+    "Amaterasu Burnout": {
+      "enemy": ["Takes 5 affliction damage per turn and receives 75% less healing for 2 turns."]
+    }
+  },
   "/chars/the-reaper-of-death": {
   "Soul Snatch": {
   "enemy": [
