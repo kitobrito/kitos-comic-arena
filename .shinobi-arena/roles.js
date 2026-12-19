@@ -362,6 +362,7 @@
     '/chars/saiken': 'Afflicter',
     '/chars/chomei': 'Disruptor',
     '/chars/gyuki': 'Afflicter',
+    '/chars/akatsuki-sasuke': 'Afflicter',
     '/chars/kurama': 'Specialist',
     '/chars/kurama-chakra-mode-ii-naruto': 'Support',
     '/chars/gedo-mazo': 'Scaler',

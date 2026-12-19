@@ -245,13 +245,17 @@ globalThis.ShinobiCombat = (() => {
     if (extra[unit.fighter.id]?.ethereal && game.context?.source !== unit) return;
     if (!unit.hp || unit.mangekyo || effect(game, unit, 'friendlyGuard') || effect(game, unit, 'healBlock') ||
         effect(game, unit, 'guySixthGate')) return;
-    const healing = resolution.applyResolvedHealing(unit, value, unit.hpCap ?? 100);
+    const received = (target, amount) => {
+      const reduction = effect(game, target, 'healingReduction');
+      return reduction ? Math.round(amount * (1 - reduction)) : amount;
+    };
+    const healing = resolution.applyResolvedHealing(unit, received(unit, value), unit.hpCap ?? 100);
     if (healing) game.log.push(`${nameOf(unit)} recovered ${healing} health.`);
     // Blood Curse Ritual: the other one recovers the same amount (unless they can't be healed).
     if (healing) shareBloodCurse(game, unit, partner => {
       if (partner.mangekyo || effect(game, partner, 'friendlyGuard') || effect(game, partner, 'healBlock') ||
           effect(game, partner, 'guySixthGate')) return;
-      const shared = resolution.applyResolvedHealing(partner, healing, partner.hpCap ?? 100);
+      const shared = resolution.applyResolvedHealing(partner, received(partner, healing), partner.hpCap ?? 100);
       if (shared) game.log.push(`${nameOf(partner)} recovered ${shared} health through Blood Curse Ritual.`);
     });
   }
@@ -516,6 +520,7 @@ globalThis.ShinobiCombat = (() => {
     if (classes.includes('ranged') && effect(game, target, 'rangedExposure')) value *= 1.5;
     if (classes.includes('mental') && effect(game, target, 'crowOpen')) value += 5;
     if (type === 'affliction' && effect(game, target, 'afflictionFragile') && game.context?.name !== 'Dragon Fire') value += 5;
+    if (type === 'affliction') value += effect(game, target, 'akatsukiAfflictionExposure') ?? 0;
     if (type === 'affliction' && living(game, 1 - target.side).some(unit => unit.gamabunta)) value += 5;
     if (classes.includes('mental') && effect(game, target, 'mentalFragile')) value *= 2;
     // Saiken: affliction-only skills (affliction damage from an Affliction skill) deal 5 more to enemies in Slug Goo

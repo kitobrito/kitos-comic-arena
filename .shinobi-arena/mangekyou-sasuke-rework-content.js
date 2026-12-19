@@ -25,32 +25,22 @@
   sasuke.images.push(picture('portrait.jpg'));
   sasuke.skills = [
     skill('dark-genjutsu.jpg', 'Dark Genjutsu',
-      'Deals 20 piercing damage to one enemy and stuns their skills for 1 turn. The stun stays on them into Sasuke\'s ' +
-      'next turn, so Susanoo Squish can extend it. For 1 turn, affliction damage deals 5 additional damage to them.',
+      'Deals 20 piercing damage to an enemy and fully stuns them through Sasuke’s next turn. They take 5 extra damage from affliction for 1 turn.',
       '1', 'Mental, Instant, Ranged.', 'genjutsu'),
     skill('susanoo-unleashed.jpg', 'Susanoo Unleashed',
-      'The next time Sasuke uses Dark Genjutsu or Amaterasu, he gains 40 points of destructible defense for 1 turn, ' +
-      'and the following turn this skill is replaced by Susanoo Squish (after Dark Genjutsu) or Susanoo Arrow (after ' +
-      'Amaterasu). This skill is invisible until triggered and does not stack.',
+      'Sasuke’s next Dark Genjutsu or Amaterasu grants 40 destructible defense for 1 turn. On his following turn, this skill becomes Susanoo Squish after Dark Genjutsu or Susanoo Arrow after Amaterasu. Invisible until triggered. Does not stack.',
       'None', 'Chakra, Instant.', 'bloodline'),
     skill('amaterasu.jpg', 'Amaterasu',
-      'Deals 15 affliction damage to one enemy, then 5 affliction damage to them each turn for the following 3 turns. ' +
-      'If they use a new helpful skill on an ally while affected, that ally gets a stack of Amaterasu that deals 5 ' +
-      'affliction damage each turn for 3 turns. This skill does not stack and cannot be used on an enemy already ' +
-      'affected by it.',
+      'Deals 15 affliction damage to an enemy, then 5 each turn for 3 turns. A new helpful skill they use on an ally spreads a burn that deals 5 affliction per turn for 3 turns. Cannot directly target an enemy already burning from Amaterasu.',
       '1', 'Affliction, Instant, Ranged.', 'ninjutsu'),
     skill('susanoo-flame-control.jpg', 'Susanoo Flame Control',
-      'For 1 turn, Sasuke gains 20 points of damage reduction. Any enemy who uses a new non-mental skill on Sasuke ' +
-      'during this time takes 5 affliction damage each turn for the rest of the game. This stacks. Amaterasu can be ' +
-      'stacked on any enemy affected by this skill.',
+      'Sasuke gains 20 damage reduction for 1 turn. Enemies who use a new non-mental skill on him that turn take 5 affliction damage per turn for the rest of the battle. The burns stack, including with Amaterasu.',
       '2', 'Chakra, Instant, Affliction.', 'random'),
     skill('susanoo-squish.jpg', 'Susanoo Squish',
-      'Makes one enemy unable to reduce damage or become invulnerable for 1 turn and deals 20 damage to them. If they ' +
-      'are already stunned, their stun lasts 1 additional turn.',
+      'Deals 20 damage to an enemy. They can’t reduce damage or become invulnerable for 1 turn. Extends an existing stun by 1 turn.',
       'None', 'Chakra, Instant, Melee.', 'random'),
     skill('susanoo-arrow.jpg', 'Susanoo Arrow',
-      'Deals 35 damage to one enemy. If they are affected by Susanoo Flame Control or Amaterasu, this skill deals ' +
-      'affliction damage instead. This skill ignores invulnerability.',
+      'Deals 35 damage to an enemy, or 35 affliction damage if they’re burning from Amaterasu or Susanoo Flame Control. Ignores invulnerability.',
       'None', 'Chakra, Instant, Ranged.', 'bloodline', 'random'),
   ];
 

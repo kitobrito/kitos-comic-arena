@@ -32,8 +32,11 @@ async function publishedPosts() {
 test('the newest releases and reworks come from the news, newest first, with balance tweaks left out', async () => {
   const list = recent(await publishedPosts());
   const kind = Object.fromEntries(list.map(entry => [entry.id, entry.kind]));
-  assert.deepEqual(list[0], { id: '/chars/hidan-(s)', kind: 'rework' }, 'the Hidan (S) rework is the newest post');
-  assert.deepEqual(list.slice(1, 9), [
+  assert.deepEqual(list.slice(0, 13), [
+    { id: '/chars/akatsuki-sasuke', kind: 'new' },
+    { id: '/chars/mangekyou-sasuke-(s)', kind: 'rework' },
+    { id: '/chars/edo-tensei-kuriarare-(s)', kind: 'rework' },
+    { id: '/chars/gedo-mazo', kind: 'new' }, { id: '/chars/hidan-(s)', kind: 'rework' },
     { id: '/chars/kurama-chakra-mode-ii-naruto', kind: 'new' }, { id: '/chars/kurama', kind: 'new' }, { id: '/chars/gyuki', kind: 'new' },
     { id: '/chars/chomei', kind: 'new' }, { id: '/chars/saiken', kind: 'new' }, { id: '/chars/kokuo', kind: 'new' },
     { id: '/chars/son-goku', kind: 'new' }, { id: '/chars/isobu', kind: 'new' },
@@ -57,15 +60,15 @@ test('the newest releases and reworks come from the news, newest first, with bal
   const ready = globalThis.ShinobiCombat.ready;
   const shown = list.filter(entry => roster.some(fighter => fighter.id === entry.id) && ready.has(entry.id));
   assert.deepEqual(shown.slice(0, 4).map(entry => entry.id),
-    ['/chars/hidan-(s)', '/chars/kurama-chakra-mode-ii-naruto', '/chars/kurama', '/chars/gyuki']);
-  assert.equal(shown[36]?.id, '/chars/5th-gate-rock-lee');
-  assert.deepEqual(shown.slice(37, 41), [
+    ['/chars/akatsuki-sasuke', '/chars/mangekyou-sasuke-(s)', '/chars/edo-tensei-kuriarare-(s)', '/chars/gedo-mazo']);
+  assert.equal(shown.at(-11)?.id, '/chars/5th-gate-rock-lee');
+  assert.deepEqual(shown.slice(-10, -6), [
     { id: '/chars/rock-lee', kind: 'rework' },
     { id: '/chars/hoshigaki-kisame-(s)', kind: 'rework' },
     { id: '/chars/samehada-fusion-kisame-(s)', kind: 'rework' },
     { id: '/chars/uchiha-itachi', kind: 'rework' },
   ]);
-  assert.deepEqual(shown.slice(41, 47), [
+  assert.deepEqual(shown.slice(-6), [
     { id: '/chars/edo-tensei-torune-aburame-(s)', kind: 'new' },
     { id: '/chars/shinobi-alliance-darui-(s)', kind: 'new' },
     { id: '/chars/shinobi-alliance-ohnoki-(s)', kind: 'new' },
@@ -74,7 +77,7 @@ test('the newest releases and reworks come from the news, newest first, with bal
     { id: '/chars/et-mokuton-madara-(s)', kind: 'new' },
   ]);
   assert.equal(kind['/chars/5th-gate-rock-lee'], 'new');
-  assert.equal(shown.length, 47, 'every release and rework fits on the page');
+  assert.equal(shown.length, 51, 'every release and rework fits on the page');
 });
 
 test('a character keeps its newest entry, and posts that are not releases or reworks are skipped', () => {
