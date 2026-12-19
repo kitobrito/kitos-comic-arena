@@ -7,7 +7,7 @@ const id = '6a211c110000000000000082';
 const paragraphs = [
     'Shinobi Arena has a new partner: Soul-Arena Remake! You can find its banner in the new Partners box on the left side of every Shinobi page.',
     'Click the banner (here or on the left) to visit Soul-Arena Remake. It opens in a new tab, so your Shinobi Arena page stays right where you left it.',
-    'On phones, the Partners box sits with the rest of the left-side panel, below the page.',
+    'On phones, the left-side panel moves below the news, and the Partners box is at the end of it.',
 ];
 
 module.exports = async function publishShinobiSoulArenaPartner(news, appState, ObjectId) {
