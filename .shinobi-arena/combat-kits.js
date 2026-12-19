@@ -8296,6 +8296,97 @@ globalThis.buildShinobiKits = ({
         beforeTurn: (g, u) => awaken(g, u),
       });
     })(),
+    // Might Guy (8th Gate) (kito's kit sheet, December 19). A swap "for 1 turn" is his next turn: Evening Elephant
+    // First Step swaps to Next Steps, Next Steps to Final Step, and Final Stance to Night Guy. While Final Stance is up
+    // (through his next turn) he wears its face picture (match.js reads 'guyFinalStanceFace'). Air Running can be used
+    // 3 times per match, and Passive: Burn Out kills him at the start of his 9th turn, whatever protects him.
+    'might-guy-8th-gate': (() => {
+      const silenced = g => Boolean(g.context?.noEffects);
+      const airRunningUses = 3;
+      // Burn Out: his 9th turn (side 0 acts on even turns, side 1 on odd ones).
+      const burnOutTurn = u => u.side + 16;
+      const showBurnOut = u => {
+        if (u.effects.guyBurnOut) return;
+        const entry = { value: true, lines: ['Guy dies when this ends. This cannot be reduced, prevented, or ignored.'],
+          origin: { side: u.side, slot: u.slot, index: 7, name: 'Passive: Burn Out', harmful: false } };
+        Object.defineProperty(entry, 'until', { enumerable: true, configurable: true,
+          get: () => (u.hp > 0 ? burnOutTurn(u) - 1 : -1) });
+        u.effects.guyBurnOut = entry;
+      };
+      // Nothing keeps him alive: revives, last stands and survival effects on him are dropped first.
+      const burnOut = (g, u) => {
+        if (!u.hp) return;
+        for (const key of ['edoKoto', 'cellsTakeover', 'survival']) delete u.effects[key];
+        u.immortality = 0;
+        u.jionguHearts = 0;
+        u.reserveHealth = 0;
+        delete u.revivesAs;
+        g.log.push(`${u.fighter.name} burned out.`);
+        u.hp = 0;
+        defeat(g, u);
+      };
+      const harmfulStun = (g, u, t) => {
+        if (!silenced(g) && t.hp && available(g, u, t)) apply(g, t, 'harmStun', 1, true, true);
+      };
+      // Evening Elephant Next Steps: the enemy team (option 1), or one enemy every turn for 3 turns (option 2).
+      const nextSteps = move('enemy or all enemies', (g, u, target) => {
+        const strike = t => {
+          if (!t?.hp) return;
+          hit(g, u, t, 20, 'piercing');
+          harmfulStun(g, u, t);
+        };
+        if (Array.isArray(target)) target.forEach(strike);
+        else if (target) repeat(g, u, 3, () => strike(target), () => target.hp > 0);
+        when(g, u, 'guyFinalStep', 1, 1);
+      }, { catalogIndex: 4, cooldownSlot: 4 });
+      const finalStep = enemy((g, u, t) => {
+        if (!silenced(g) && available(g, u, t)) removeDefense(t);
+        hit(g, u, t, 40, 'piercing');
+        if (t.hp && !silenced(g)) stun(g, t, 'non-mental', 1);
+      }, { catalogIndex: 5, cooldownSlot: 5 });
+      // Night Guy: he dies once it has been used (afterCast below), even if the enemy evaded it.
+      const nightGuy = enemy((g, u, t) => { hit(g, u, t, 1000); }, { catalogIndex: 6, cooldownSlot: 6 });
+      return Object.assign([
+        // Evening Elephant First Step (swaps to Next Steps, then Final Step)
+        enemy((g, u, t) => {
+          hit(g, u, t, 20 + (effect(g, u, 'guyRageBonus') ? 20 : 0), 'piercing');
+          harmfulStun(g, u, t);
+          when(g, u, 'guyNextSteps', 1, 1);
+        }, { replace: (g, u) => effect(g, u, 'guyFinalStep') ? finalStep : effect(g, u, 'guyNextSteps') ? nextSteps : null }),
+        // Death Gate Rage: can't die to enemy damage (cannotDieTo below) through the enemy's turn, and First Step
+        // deals 20 more on his next turn.
+        self((g, u) => {
+          apply(g, u, 'guyDeathGate', 1);
+          when(g, u, 'guyRageBonus', 1, 1);
+        }),
+        // Final Stance (swaps to Night Guy)
+        self((g, u) => {
+          apply(g, u, 'guyFinalStance', 1);
+          apply(g, u, 'immunity', 1);
+          when(g, u, 'guyNightGuy', 1, 1);
+          u.effects.guyFinalStanceFace = { until: g.turn + 2, value: true };
+        }, { replace: (g, u) => effect(g, u, 'guyNightGuy') ? nightGuy : null }),
+        // Air Running: 3 uses per match.
+        self((g, u) => {
+          u.guyAirRunning = (u.guyAirRunning ?? 0) + 1;
+          guard(g, u);
+          const left = airRunningUses - u.guyAirRunning;
+          if (u.effects.invulnerable?.until >= g.turn) {
+            u.effects.invulnerable.lines = [`Air Running can be used ${left} more time${left === 1 ? '' : 's'}.`];
+          }
+        }, { allow: (_g, u) => (u.guyAirRunning ?? 0) < airRunningUses }),
+      ], {
+        initialize: u => showBurnOut(u),
+        cannotDieTo: (g, u) => Boolean(effect(g, u, 'guyDeathGate')),
+        beforeTurn: (g, u) => { if (g.turn >= burnOutTurn(u)) burnOut(g, u); },
+        afterCast: (g, u) => {
+          if (u.hp && g.context?.source === u && g.context.name === 'Night Guy') {
+            g.log.push(`${u.fighter.name} died after Night Guy.`);
+            defeat(g, u);
+          }
+        },
+      });
+    })(),
     'the-reaper-of-death': Object.assign([
       // Soul Snatch
       soulSnatch,

@@ -178,7 +178,7 @@ test('the Lightning Apocalypse news post shows the changed skill and is publishe
   const news = { updateOne: async (query, update) => { queries.push(query); saved.push(update.$set); } };
   const appState = { findOne: async () => null, updateOne: async () => {} };
   await require('../shinobi-gedo-lightning-news.cjs')(news, appState, function ObjectId(value) { this.id = value; });
-  assert.equal(queries[0]._id.id, '6a211c110000000000000085');
+  assert.equal(queries[0]._id.id, '6a211c110000000000000086');
   assert.deepEqual(saved[0].blocks.filter(block => block.type === 'character'),
     [{ type: 'character', id, skills: ['Lightning Apocalypse'] }]);
   const text = saved[0].paragraphs.join(' ');
@@ -188,7 +188,7 @@ test('the Lightning Apocalypse news post shows the changed skill and is publishe
   const root = path.join(__dirname, '..');
   assert.ok(fs.readFileSync(path.join(root, 'server.js'), 'utf8').includes("require('./shinobi-gedo-lightning-news.cjs')"));
   const others = fs.readdirSync(root).filter(file => file.endsWith('.cjs') && file !== 'shinobi-gedo-lightning-news.cjs')
-    .filter(file => fs.readFileSync(path.join(root, file), 'utf8').includes('6a211c110000000000000085'));
+    .filter(file => fs.readFileSync(path.join(root, file), 'utf8').includes('6a211c110000000000000086'));
   assert.deepEqual(others, []);
 });
 

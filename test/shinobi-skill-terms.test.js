@@ -133,7 +133,7 @@ test('battle portraits get the afterimages and the % for Evasion', () => {
   assert.match(css, /prefers-reduced-motion/);
   const page = read('.shinobi-arena/index.html');
   // Each file is cache-busted (by the Kurama update or a later one).
-  for (const file of ['style.css', 'match.js', 'combat.js']) assert.match(page, new RegExp(`${file.replace('.', '\\.')}\\?v=(kurama|audit|gedo-mazo)-\\d`), file);
+  for (const file of ['style.css', 'match.js', 'combat.js']) assert.match(page, new RegExp(`${file.replace('.', '\\.')}\\?v=(kurama|audit|gedo-mazo|might-guy-8th-gate)-\\d`), file);
 });
 
 test('Settings > Glossary explains every effect, and opens from Settings and the battle menu', () => {

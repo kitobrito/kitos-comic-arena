@@ -5897,6 +5897,32 @@ globalThis.shinobiEffectTips = {
   "Takes 20 affliction damage and loses 1 random chakra to Gedo Mazo each turn. Ends if Gedo Mazo is stunned." ]
   }
  },
+  "/chars/might-guy-8th-gate": {
+  "Evening Elephant First Step": {
+  "enemy": [
+  "Harmful skills are stunned." ]
+  },
+  "Death Gate Rage": {
+  "self": [
+  "Cannot die to enemy damage." ]
+  },
+  "Final Stance": {
+  "self": [
+  "50% unpierceable damage reduction. Ignores enemy non-damage effects." ]
+  },
+  "Air Running": {
+  "self": [
+  "Invulnerable." ]
+  },
+  "Evening Elephant Next Steps": {
+  "enemy": [
+  "Harmful skills are stunned." ]
+  },
+  "Evening Elephant Final Step": {
+  "enemy": [
+  "Non-mental skills are stunned." ]
+  }
+ },
   "/chars/chomei": {
   "Spear Attack Shining Horn": {
   "enemy": [

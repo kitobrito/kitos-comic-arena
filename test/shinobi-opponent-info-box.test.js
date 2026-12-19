@@ -32,7 +32,7 @@ test('the classic battle styles the summary for wide and phone screens', () => {
   const css = read('.shinobi-arena/classic-battle.css');
   for (const rule of ['#move-panel .opponent-summary-team', '#move-panel .opponent-summary-face', '#move-panel.opponent-summary .opponent-summary-tag',
     'html.sh-classic-battle.battle-portrait #move-panel .opponent-summary-team']) assert.ok(css.includes(rule), rule);
-  assert.match(read('.shinobi-arena/ui-layout.js'), /classic-battle\.css\?v=kurama-2/);
+  assert.match(read('.shinobi-arena/ui-layout.js'), /classic-battle\.css\?v=kurama-([2-9]|\d\d)/);
   assert.match(read('.shinobi-arena/index.html'), /match\.js\?v=kurama-(9|\d\d)/);
 });
 

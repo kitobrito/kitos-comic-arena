@@ -30,11 +30,12 @@ const decemberFourteen = ['Chomei', 'Saiken', 'Kokuo', 'Son Goku', 'Isobu', 'Mat
   'Shinobi War Might Guy (S)', '5th Gate Rock Lee', 'Hoshigaki Kisame (S)', 'Shark Form Kisame (S)', 'Uchiha Itachi',
   'Edo Tensei Torune Aburame (S)', 'Shinobi War Darui (S)', 'Shinobi War Ohnoki (S)', 'Shinobi War A (S)',
   'Edo Tensei Susanoo Madara (S)', 'Edo Tensei Wood Style Madara (S)'];
-const lockedNames = [...decemberFourteen, 'Gyuki', 'Kurama', 'Naruto Uzumaki (Kurama Chakra Mode II)', 'Gedo Mazo'];
+const lockedNames = [...decemberFourteen, 'Gyuki', 'Kurama', 'Naruto Uzumaki (Kurama Chakra Mode II)', 'Gedo Mazo',
+  'Might Guy (8th Gate)'];
 
 test('only the December 14 list is locked, and each one has a mission', () => {
   assert.equal(decemberFourteen.length, 42);
-  assert.equal(lockedNames.length, 46);
+  assert.equal(lockedNames.length, 47);
   assert.deepEqual([...missions.newCharacters].map(nameOf).sort(), [...lockedNames].sort());
   for (const id of missions.newCharacters) {
     assert.ok(missions.required(id).length, `${nameOf(id)} has a mission`);
