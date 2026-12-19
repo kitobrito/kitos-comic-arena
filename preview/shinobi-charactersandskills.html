@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script>
+    // Preview only (not for merge): absolute /scripts, /styles and /assets paths load from this copy of the repo,
+    // and the news feed comes from a copy of the new post.
+    (function () {
+      const rel = v => v && /^\/(scripts|styles|assets)\//.test(v) ? '..' + v.split('?')[0] : null;
+      const fix = node => { if (node.nodeType !== 1) return; for (const key of ['src', 'href']) { const v = rel(node.getAttribute(key)); if (v) node.setAttribute(key, v); } };
+      const deep = node => { fix(node); node && node.querySelectorAll && node.querySelectorAll('[src],[href]').forEach(fix); return node; };
+      for (const [proto, name] of [[Node.prototype, 'appendChild'], [Node.prototype, 'insertBefore'], [Element.prototype, 'append'], [Element.prototype, 'prepend'], [Element.prototype, 'replaceChildren']]) {
+        const real = proto[name];
+        proto[name] = function (...args) { args.forEach(a => a && a.nodeType && deep(a)); return real.apply(this, args); };
+      }
+      new MutationObserver(list => list.forEach(m => { if (m.type === 'attributes') fix(m.target); m.addedNodes.forEach(n => { fix(n); n.querySelectorAll && n.querySelectorAll('[src],[href]').forEach(fix); }); }))
+        .observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'href'] });
+      const news = { posts: [{ id: 'p', author: 'Arena Team', createdAt: '2026-12-19T04:10:00Z', arena: 'shinobi', title: 'New partner: Soul-Arena Remake',
+        blocks: [
+          { type: 'paragraph', text: 'Shinobi Arena has a new partner: Soul-Arena Remake! You can find its banner in the new Partners box on the left side of every Shinobi page.' },
+          { type: 'image', src: '/assets/images/ShinobiArena/partners/soul-arena.webp', alt: 'Soul-Arena Remake', href: 'https://soul-arena.online/' },
+          { type: 'paragraph', text: 'Click the banner (here or on the left) to visit Soul-Arena Remake. It opens in a new tab, so your Shinobi Arena page stays right where you left it.' },
+          { type: 'paragraph', text: 'On phones, the left-side panel moves below the news, and the Partners box is at the end of it.' }], changes: [] }] };
+      news.posts.unshift({ id: 'a', author: 'Arena Team', createdAt: '2026-12-19T04:30:00Z', arena: 'shinobi', title: 'New partner: Anime Arena', changes: [], blocks: [
+        { type: 'paragraph', text: 'Anime Arena, already a partner on the Comic and Pokémon pages, now has its banner in the Partners box on the left side of every Shinobi page too, right under Soul-Arena Remake.' },
+        { type: 'image', src: '/assets/images/animearenalogo.png', alt: 'Anime Arena', href: 'https://anime-arena.itch.io/game' },
+        { type: 'paragraph', text: 'Click the banner (here or on the left) to try Anime Arena. It opens in a new tab, so your Shinobi Arena page stays right where you left it.' }] });
+      window.fetch = url => Promise.resolve(String(url).includes('/api/news')
+        ? new Response(JSON.stringify(news), { headers: { 'Content-Type': 'application/json' } })
+        : new Response('{}', { status: 404 }));
+    }());
+  </script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shinobi Arena Characters and Skills</title>
+  <meta name="description" content="Every Shinobi Arena character: their story, skills, chakra costs, cooldowns and how to unlock them." />
+  <meta property="og:title" content="Shinobi Arena Characters and Skills" />
+  <meta property="og:description" content="Every Shinobi Arena character: their story, skills, chakra costs, cooldowns and how to unlock them." />
+  <meta property="og:type" content="website" />
+  <link rel="stylesheet" href="../styles/tri-portal.css" />
+  <script src="../scripts/tri-portal.js"></script>
+  <script src="../scripts/shinobi-terms.js"></script>
+  <script src="../scripts/shinobi-site.js" defer></script>
+  <link rel="stylesheet" href="../styles/reference-home.css" /><!-- preview: reference-site.css imports it by absolute path -->
+</head>
+<body class="shinobi-page" data-page-arena="shinobi" data-shinobi-page="characters">
+  <aside class="sidebar" data-shinobi-account aria-label="Account"></aside>
+  <main class="shinobi-main" data-shinobi-content></main>
+  <noscript><p>Shinobi Arena needs JavaScript to show this page.</p></noscript>
+</body>
+</html>
