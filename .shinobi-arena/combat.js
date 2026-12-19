@@ -156,7 +156,10 @@ globalThis.ShinobiCombat = (() => {
   // Damage passed on by Blood Curse Ritual: the amount the other one actually took, straight to health (in full).
   function bloodCurseDamage(game, unit, amount) {
     if (!unit.hp || amount <= 0) return;
-    const { hpLost } = resolution.applyResolvedDamage(unit, Math.round(amount), effect(game, unit, 'survival') ? 1 : 0);
+    const partner = bloodCursePartner(game, unit);
+    const minimum = effect(game, unit, 'survival') ||
+      (partner && partner.side !== unit.side && extra[unit.fighter.id]?.cannotDieTo?.(game, unit, partner)) ? 1 : 0;
+    const { hpLost } = resolution.applyResolvedDamage(unit, Math.round(amount), minimum);
     game.log.push(`${nameOf(unit)} took ${hpLost} damage through Blood Curse Ritual.`);
     if (!unit.hp) defeat(game, unit);
   }
@@ -601,6 +604,8 @@ globalThis.ShinobiCombat = (() => {
         if (target.kyuubiUnleashed) value *= .85;
         // Kurama Chakra Mode II Naruto's Kurama Chakra Share: 30% unpierceable damage reduction.
         if (effect(game, target, 'kcm2Share')) value *= .7;
+        // Might Guy (8th Gate)'s Final Stance: 50% unpierceable damage reduction.
+        if (effect(game, target, 'guyFinalStance')) value *= .5;
         if (effect(game, target, 'killerImpulse')) value *= .25;
         if ((target.susanoo?.points && target.susanooMangekyo) || target.katsuyuHealth > 0) value *= .75;
         if (target.hachibi === 1) value -= 5;
@@ -669,7 +674,9 @@ globalThis.ShinobiCombat = (() => {
       value -= shared;
       if (!target.ibuse.health) target.ibuse.explode();
     }
-    const minimum = effect(game, target, 'survival') ? 1 : 0;
+    // Might Guy (8th Gate)'s Death Gate Rage: enemy damage can't kill him (kit hook).
+    const minimum = effect(game, target, 'survival') ||
+      (source.side !== target.side && extra[target.fighter.id]?.cannotDieTo?.(game, target, source)) ? 1 : 0;
     // Kurama Chakra Mode II Naruto's Kurama Chakra Mode: damage dealt to him lands in thirds over 3 turns.
     const spread = extra[target.fighter.id]?.spreadDamage;
     if (spread && Math.round(value) > 0) value = spread(game, target, source, Math.round(value));
@@ -1022,7 +1029,7 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function isHarmful(move) {
-    return move?.harmful ?? ['enemy', 'all enemies', 'two enemies'].includes(move?.target);
+    return move?.harmful ?? ['enemy', 'all enemies', 'two enemies', 'enemy or all enemies'].includes(move?.target);
   }
 
   // Targets a skill can be used on now. A character that ignores everything (Gedo Mazo while Dormant) is never one,
@@ -1033,7 +1040,7 @@ globalThis.ShinobiCombat = (() => {
       typeof choice === 'string' || (Array.isArray(choice) ? choice.every(open) : open(choice)));
   }
 
-  function optionsIncludingIgnoring(game, unit, index, { ignoreCost = false } = {}) {
+  function optionsIncludingIgnoring(game, unit, index, { ignoreCost = false, targetAs } = {}) {
     if (game.winner !== null || unit.side !== active(game) || !unit.hp || unit.acted === game.turn ||
         unit.effects.forgotten?.until >= game.turn) return [];
     if ((unit.izanamiLocks?.[index] ?? -1) >= game.turn) return [];
@@ -1058,7 +1065,12 @@ globalThis.ShinobiCombat = (() => {
     if (!rage && effect(game, unit, 'nonMentalHarmStun') && isHarmful(move) && !classes.includes('mental')) return [];
     if (resolution.skillClassIsBlocked(classes.split(/[^a-z-]+/), stunTypes, { allowNegation: true })) return [];
     if (starter?.allowsSkill?.(game, unit, index) === false) return [];
-    const type = move.target;
+    // A choice between the enemy team and one enemy (Might Guy (8th Gate)'s Evening Elephant Next Steps): 'all enemies'
+    // picks the first option, and any enemy the skill could target on its own picks the second.
+    if (move.target === 'enemy or all enemies' && !targetAs) {
+      return ['all enemies', ...optionsIncludingIgnoring(game, unit, index, { ignoreCost, targetAs: 'enemy' })];
+    }
+    const type = targetAs ?? move.target;
     // Enemies this skill can reach: a harmful skill can't be used on an invulnerable enemy.
     const reachable = target => (type !== 'any' && !isHarmful(move)) || !unreachable(game, unit, index, move, target, classes);
     if (type === 'self') return resolution.selectSkillTargets({
@@ -1303,7 +1315,8 @@ globalThis.ShinobiCombat = (() => {
       return recipient && allowed.includes(recipient) ? recipient : null;
     });
     if (effect(game, unit, 'leeStrain')) unit.hp = Math.max(1, unit.hp - 10);
-    if (unit.hp && !trappedOutgoing && !blockedOutgoing && (allowed.length || move.target === 'all enemies')) {
+    if (unit.hp && !trappedOutgoing && !blockedOutgoing && (allowed.length || move.target === 'all enemies' ||
+        (move.target === 'enemy or all enemies' && target === 'all enemies'))) {
       const eligible = harmful || move.target === 'self' ? allowed
         : allowed.filter(recipient => !effect(game, recipient, 'friendlyGuard') || recipient === unit);
       if (eligible.length || Array.isArray(recipients)) {

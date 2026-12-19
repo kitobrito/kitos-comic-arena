@@ -365,6 +365,7 @@
     '/chars/kurama': 'Specialist',
     '/chars/kurama-chakra-mode-ii-naruto': 'Support',
     '/chars/gedo-mazo': 'Scaler',
+    '/chars/might-guy-8th-gate': 'Assassin',
   };
 
   const cache = new WeakMap();
