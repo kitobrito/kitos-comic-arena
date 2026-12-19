@@ -485,3 +485,8 @@ html.sh-classic-battle.battle-portrait #move-panel.opponent-summary .opponent-su
 html.sh-classic-battle.battle-portrait #move-panel.opponent-summary .opponent-summary-stats { width: 312px !important; }
 html.sh-classic-battle.battle-portrait #move-panel .opponent-summary-team { left: 144px; right: auto; top: 118px; }
 html.sh-classic-battle.battle-portrait #move-panel .opponent-summary-face { width: 62px; height: 62px; }
+/* The enemy-team button of a "choose one" skill sits above the target hint. */
+html.sh-classic-battle #move-panel .ingame-target-choice {
+  position: absolute; left: 42%; top: -62px; transform: translateX(-50%); margin: 0; z-index: 5;
+  border-color: rgba(255, 150, 50, 0.8); background: #b5520f; font: 700 12px/1.2 'Arena Condensed', sans-serif; border-radius: 999px;
+}

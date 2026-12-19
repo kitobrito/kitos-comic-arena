@@ -757,6 +757,8 @@
     if (unit.portraitKind) return unit.portraitKind;
     // Hidan (S) wears his skull face while his Blood Curse Ritual is active.
     if (unit.bloodCurse?.owner && engine.effect(game, unit, 'bloodCurse')) return 'blood-curse-ritual';
+    // Might Guy (8th Gate) wears his Final Stance face while Final Stance is up.
+    if (engine.effect(game, unit, 'guyFinalStanceFace')) return 'final-stance';
     return engine.effect(game, unit, 'guySeventhGate') ? 'seventh-gate'
       : engine.effect(game, unit, 'guySixthGate') ? 'sixth-gate'
       : engine.effect(game, unit, 'livingCorpseReanimation') ? 'reanimation' : undefined;
@@ -880,11 +882,17 @@
         element('p', `CLASSES: ${shownClasses(skill, unit.fighter) || 'UNLISTED'}`, 'ingameclasses'),
         element('p', `COOLDOWN: ${skill.cooldown || 0}${cooldown ? ` (${cooldown} LEFT)` : ''}`, 'ingamecooldown'));
       if (pending) {
-        const pair = legalTargets(pending.unit, pending.index).some(Array.isArray);
+        const legal = legalTargets(pending.unit, pending.index);
+        const pair = legal.some(Array.isArray);
+        // A "choose one" skill (Might Guy (8th Gate)'s Evening Elephant Next Steps): one enemy picks option 2, and
+        // the button picks option 1, the enemy team.
+        const teamChoice = !pair && legal.includes('all enemies') && legal.some(target => target && typeof target === 'object');
         const instruction = pair
           ? pending.firstTarget ? 'CHOOSE THE SECOND ENEMY TO STUN HELPFUL SKILLS.' : 'CHOOSE THE FIRST ENEMY TO STUN HARMFUL SKILLS.'
+          : teamChoice ? 'OPTION 2: CHOOSE ONE ENEMY. OPTION 1: PRESS THE BUTTON TO USE IT ON THE ENEMY TEAM.'
           : 'CHOOSE A HIGHLIGHTED CHARACTER. CLICK THE SKILL AGAIN OR PRESS ESC TO CANCEL.';
         nodes.push(element('p', instruction, 'ingame-target-hint'));
+        if (teamChoice) nodes.push(button('OPTION 1: THE ENEMY TEAM', () => choose('all enemies'), 'ingame-target-choice'));
       }
     } else {
       const { hp, hpCap, displayMaxHp } = BattleBoard.healthMetrics(unit);

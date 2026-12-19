@@ -246,3 +246,5 @@ html.battle-scroll body.bs-shinobi .battle-end-panel:has(.battle-end-scene) .bat
 /* Kurama has only two skills until The Fox Unleashed, so his scroll holds just two boxes. */
 html.battle-scroll .player-characters .skillholder:has(.two-skill-row),
 html.battle-scroll .player-characters .skillscrollingame.two-skill-row { width: 322px !important; }
+/* The enemy-team button of a "choose one" skill, beside the target hint. */
+html.battle-scroll body.bs-shinobi #move-panel .ingame-target-choice { position: absolute; right: 18px; top: 58px; margin: 0; font: 700 11px/13px 'BS Condensed', sans-serif; z-index: 3; }

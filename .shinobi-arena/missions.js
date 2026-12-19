@@ -132,7 +132,7 @@ globalThis.ShinobiMissions = (() => {
     'fukasaku-(s)', 'shima-(s)', 'white-snake-orochimaru-(s)', 'eight-headed-serpent-(s)', 'edo-tensei-rinnegan-madara-(s)',
     'edo-tensei-sharingan-madara-(s)', 'the-reaper-of-death', 'drunken-lee', 'edo-tensei-pakura-(s)',
     'mother-and-father-puppeteer-chiyo-(s)', 'shukaku', 'matatabi', 'isobu', 'son-goku', 'kokuo', 'saiken', 'chomei', 'gyuki', 'kurama',
-    'kurama-chakra-mode-ii-naruto', 'gedo-mazo'].map(slug => '/chars/' + slug).concat([...missionOnlyCharacters]));
+    'kurama-chakra-mode-ii-naruto', 'gedo-mazo', 'might-guy-8th-gate'].map(slug => '/chars/' + slug).concat([...missionOnlyCharacters]));
   // The lowest mission rank that unlocks each character (characters with no mission are always owned).
   const unlockRank = new Map();
   for (const mission of globalThis.shinobiMissions) {
@@ -189,6 +189,13 @@ globalThis.ShinobiMissions = (() => {
       const [goal, type] = goalFor(mission);
       const rule = { type, goal, fighters: [...new Set(mission.together.flat())], together: mission.together };
       return { ...mission, displayObjectives: mission.objectives.map(displayText), displayRewards, rules: [rule], available: true };
+    }
+    // One streak per character (Might Guy (8th Gate)'s mission): each objective is its own win streak at the rank's
+    // goal (6 in a row at Akatsuki), and all of them have to be done.
+    if (mission.eachInARow && mission.unlocks.length) {
+      const [goal] = goalFor(mission);
+      const rules = mission.eachInARow.map(id => ({ type: 'streak', goal, fighters: [id] }));
+      return { ...mission, displayObjectives: mission.objectives.map(displayText), displayRewards, rules, available: true };
     }
     if (!mission.unlocks.length) {
       const rules = mission.objectives.map(objective);
