@@ -15,6 +15,12 @@
   const skill = (file, name, description, cooldown, classes, ...cost) =>
     ({ name, description, cooldown, classes, chakra: cost.length ? '' : 'None', images: [picture(file), ...cost.map(energy)] });
 
+  const cursedSeal = roster.find(entry => entry.id === '/chars/uchiha-sasuke')
+    ?.skills.find(entry => entry.name === 'Passive: Cursed Seal Awakening');
+  if (cursedSeal) {
+    cursedSeal.description = 'When Sasuke first reaches 50 health, he permanently gains 10 unpierceable damage reduction. His Sharingan also Exposes its target.';
+  }
+
   const sasuke = roster.find(entry => entry.id === id);
   if (!sasuke) return;
   sasuke.bio = 'After defeating his older brother, Itachi, Sasuke has gained the Mangekyo Sharingan. The power of his new ' +
@@ -37,7 +43,7 @@
       'Sasuke gains 20 damage reduction for 1 turn. Enemies who use a new non-mental skill on him that turn take 5 affliction damage per turn for the rest of the battle. The burns stack, including with Amaterasu.',
       '2', 'Chakra, Instant, Affliction.', 'random'),
     skill('susanoo-squish.jpg', 'Susanoo Squish',
-      'Deals 20 damage to an enemy. They can’t reduce damage or become invulnerable for 1 turn. Extends an existing stun by 1 turn.',
+      'Deals 20 damage to an enemy and Exposes them for 1 turn. Extends an existing stun by 1 turn.',
       'None', 'Chakra, Instant, Melee.', 'random'),
     skill('susanoo-arrow.jpg', 'Susanoo Arrow',
       'Deals 35 damage to an enemy, or 35 affliction damage if they’re burning from Amaterasu or Susanoo Flame Control. Ignores invulnerability.',

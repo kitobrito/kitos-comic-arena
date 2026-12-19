@@ -45,6 +45,17 @@ test('dynamic marking only says what it does to the marked enemy', () => {
     ]);
 });
 
+test('Sasuke skill descriptions and tips call the condition Exposed', () => {
+    const squish = roster.find(fighter => fighter.id === '/chars/mangekyou-sasuke-(s)')
+        .skills.find(skill => skill.name === 'Susanoo Squish');
+    const cursedSeal = roster.find(fighter => fighter.id === '/chars/uchiha-sasuke')
+        .skills.find(skill => skill.name === 'Passive: Cursed Seal Awakening');
+    assert.match(squish.description, /Exposes them for 1 turn/);
+    assert.match(cursedSeal.description, /Sharingan also Exposes its target/);
+    assert.equal(tips['/chars/mangekyou-sasuke-(s)']['Susanoo Squish'].enemy[0], 'Exposed.');
+    assert.ok(tips['/chars/uchiha-sasuke'].Sharingan.enemy.includes('Exposed after Cursed Seal Awakening.'));
+});
+
 test('the battle page loads the effect tips before the match script', () => {
     const html = fs.readFileSync(path.join(directory, 'index.html'), 'utf8');
     assert.ok(html.indexOf('effect-tips.js') > 0 && html.indexOf('effect-tips.js') < html.indexOf('match.js'));
