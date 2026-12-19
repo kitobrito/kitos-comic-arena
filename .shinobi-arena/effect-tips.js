@@ -2851,6 +2851,10 @@ globalThis.shinobiEffectTips = {
   "self": [
   "Heals 15 health each turn (above 100 becomes destructible defense).",
   "Gains 1 random chakra at the end of the 3rd turn." ]
+  },
+  "Orochimaru’s Resurrection": {
+  "ally": [
+  "Invulnerable." ]
   }
  },
   "/chars/yakushi-kabuto-(s)": {

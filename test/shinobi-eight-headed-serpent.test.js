@@ -173,6 +173,29 @@ test('Orochimaru’s Resurrection brings a dead ally back as Orochimaru (S) with
     assert.deepEqual([kiba.shields, kiba.hp, chakraTotal(game, 1)], [0, 60, enemyChakra - 1]);
 });
 
+test('The ally brought back by Orochimaru’s Resurrection is invulnerable (Untargetable) for 1 turn: through the enemy’s next turn', () => {
+    const { game, serpent, first, second, sasuke, kiba } = battle();
+    const host = bringBack(game, serpent, first, sasuke);
+    engine.end(game);
+    finishOff(game, sasuke, second);
+    engine.end(game);
+    assert.ok(engine.cast(game, host, 3, second));
+    assert.equal(second.fighter.id, orochimaruS);
+    assert.ok(engine.effect(game, second, 'invulnerable'));
+    assert.match(globalThis.shinobiRoster.roster.find(f => f.id === id).skills[3].description, /He is invulnerable for 1 turn\./);
+    engine.end(game);
+    // Enemy turn: no enemy skill can be used on him, and their area skills pass over him.
+    assert.ok(engine.effect(game, second, 'invulnerable'));
+    for (const enemy of [sasuke, kiba]) {
+        for (const index of [0, 1, 2, 3]) assert.ok(!engine.options(game, enemy, index).includes(second), `${enemy.fighter.name} ${index}`);
+    }
+    engine.end(game);
+    // His team's next turn: it has ended.
+    assert.equal(engine.effect(game, second, 'invulnerable'), undefined);
+    engine.end(game);
+    assert.ok([0, 1, 2, 3].some(index => engine.options(game, sasuke, index).includes(second)), 'targetable again');
+});
+
 test('Giant Serpent Regeneration heals 15 a turn for 3 turns; healing past 100 becomes permanent defense; 1 chakra at the end of the 3rd turn', () => {
     const { game, serpent, first, sasuke } = battle();
     const host = bringBack(game, serpent, first, sasuke, 90);
@@ -208,4 +231,23 @@ test('While the Serpent hides in an ally, the team gains 1 extra random chakra e
     for (const { game } of games) engine.end(game);
     const after = games.map(({ game }) => { engine.end(game); const before = chakraTotal(game, 0); engine.end(game); return chakraTotal(game, 0) - before; });
     assert.equal(after[0], after[1], 'no bonus after the Serpent comes back');
+});
+
+test('The Orochimaru’s Resurrection news post shows the changed skill, uses its own id and is published at startup', async () => {
+    const saved = [];
+    const queries = [];
+    const news = { updateOne: async (query, update) => { queries.push(query); saved.push(update.$set); } };
+    const appState = { findOne: async () => null, updateOne: async () => {} };
+    await require('../shinobi-orochimaru-revive-news.cjs')(news, appState, function ObjectId(value) { this.id = value; });
+    assert.equal(queries[0]._id.id, '6a211c110000000000000088');
+    assert.deepEqual(saved[0].blocks.filter(block => block.type === 'character'),
+        [{ type: 'character', id, skills: ['Orochimaru’s Resurrection'] }]);
+    const text = saved[0].paragraphs.join(' ');
+    assert.match(text, /Untargetable \(invulnerable in Classic terms\) for 1 turn/);
+    assert.ok(!/ [-–—] /.test(text), 'no dashes');
+    const root = path.join(__dirname, '..');
+    assert.ok(fs.readFileSync(path.join(root, 'server.js'), 'utf8').includes("require('./shinobi-orochimaru-revive-news.cjs')"));
+    const others = fs.readdirSync(root).filter(file => file.endsWith('.cjs') && file !== 'shinobi-orochimaru-revive-news.cjs')
+        .filter(file => fs.readFileSync(path.join(root, file), 'utf8').includes('6a211c110000000000000088'));
+    assert.deepEqual(others, []);
 });

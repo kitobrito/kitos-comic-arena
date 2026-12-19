@@ -7268,6 +7268,8 @@ globalThis.buildShinobiKits = ({
       move('ally', (g, u, t) => {
         if (t.hp || t.noRevive) return;
         transform(g, t, orochimaruSId, 30, { portraitKind: 'serpent-resurrection' });
+        // kito: the revived Orochimaru (S) is invulnerable (Untargetable) for 1 turn, through the enemy's next turn.
+        apply(g, t, 'invulnerable', 1);
         g.log.push(`${u.fighter.name} brought back Orochimaru (S).`);
       }, {
         allowDefeated: true,
