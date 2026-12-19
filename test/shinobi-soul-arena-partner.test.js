@@ -76,7 +76,7 @@ test('the Anime Arena news post is published once, after the Soul-Arena one, wit
   await publish(news, appState, ObjectId);
   await publish(news, appState, ObjectId);
   assert.equal(posts.length, 1);
-  assert.equal(posts[0].filter._id.id, '6a211c110000000000000083');
+  assert.equal(posts[0].filter._id.id, '6a211c110000000000000084');
   assert.equal(posts[0].update.$set.title, 'New partner: Anime Arena');
   const image = posts[0].update.$set.blocks.find(block => block.type === 'image');
   assert.deepEqual(image, { type: 'image', src: '/assets/images/animearenalogo.png', alt: 'Anime Arena', href: 'https://anime-arena.itch.io/game' });

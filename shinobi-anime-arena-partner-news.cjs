@@ -3,7 +3,7 @@
 // News for our partner Anime Arena joining the Partners box on the left side of every Shinobi page.
 const title = 'New partner: Anime Arena';
 const key = 'shinobi-anime-arena-partner-news-v1';
-const id = '6a211c110000000000000083';
+const id = '6a211c110000000000000084';
 const paragraphs = [
     'Anime Arena, already a partner on the Comic and Pokémon pages, now has its banner in the Partners box on the left side of every Shinobi page too, right under Soul-Arena Remake.',
     'Click the banner (here or on the left) to try Anime Arena. It opens in a new tab, so your Shinobi Arena page stays right where you left it.',
