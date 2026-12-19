@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script>
+    // Preview only (not for merge): absolute /scripts, /styles and /assets paths load from this copy of the repo,
+    // and the news feed comes from a copy of the new post.
+    (function () {
+      const rel = v => v && /^\/(scripts|styles|assets)\//.test(v) ? '..' + v.split('?')[0] : null;
+      const fix = node => { if (node.nodeType !== 1) return; for (const key of ['src', 'href']) { const v = rel(node.getAttribute(key)); if (v) node.setAttribute(key, v); } };
+      new MutationObserver(list => list.forEach(m => { if (m.type === 'attributes') fix(m.target); m.addedNodes.forEach(n => { fix(n); n.querySelectorAll && n.querySelectorAll('[src],[href]').forEach(fix); }); }))
+        .observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'href'] });
+      const news = { posts: [{ id: 'p', author: 'Arena Team', createdAt: '2026-12-19T04:10:00Z', arena: 'shinobi', title: 'New partner: Soul-Arena Remake',
+        blocks: [
+          { type: 'paragraph', text: 'Shinobi Arena has a new partner: Soul-Arena Remake! You can find its banner in the new Partners box on the left side of every Shinobi page.' },
+          { type: 'image', src: '/assets/images/ShinobiArena/partners/soul-arena.webp', alt: 'Soul-Arena Remake', href: 'https://soul-arena.online/' },
+          { type: 'paragraph', text: 'Click the banner (here or on the left) to visit Soul-Arena Remake. It opens in a new tab, so your Shinobi Arena page stays right where you left it.' },
+          { type: 'paragraph', text: 'On phones, the Partners box sits with the rest of the left-side panel, below the page.' }], changes: [] }] };
+      window.fetch = url => Promise.resolve(String(url).includes('/api/news')
+        ? new Response(JSON.stringify(news), { headers: { 'Content-Type': 'application/json' } })
+        : new Response('{}', { status: 404 }));
+    }());
+  </script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shinobi Arena Characters and Skills</title>
+  <meta name="description" content="Every Shinobi Arena character: their story, skills, chakra costs, cooldowns and how to unlock them." />
+  <meta property="og:title" content="Shinobi Arena Characters and Skills" />
+  <meta property="og:description" content="Every Shinobi Arena character: their story, skills, chakra costs, cooldowns and how to unlock them." />
+  <meta property="og:type" content="website" />
+  <link rel="stylesheet" href="../styles/tri-portal.css" />
+  <script src="../scripts/tri-portal.js"></script>
+  <script src="../scripts/shinobi-terms.js"></script>
+  <script src="../scripts/shinobi-site.js" defer></script>
+</head>
+<body class="shinobi-page" data-page-arena="shinobi" data-shinobi-page="characters">
+  <aside class="sidebar" data-shinobi-account aria-label="Account"></aside>
+  <main class="shinobi-main" data-shinobi-content></main>
+  <noscript><p>Shinobi Arena needs JavaScript to show this page.</p></noscript>
+</body>
+</html>
