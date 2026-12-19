@@ -92,11 +92,15 @@ globalThis.ShinobiCombat = (() => {
   const living = (game, side) => game.teams[side].filter(unit => unit.hp > 0 && !(unit.effects.forgotten?.until >= game.turn));
   const toxic = game => game.teams.flat().find(unit => unit.hp && extra[unit.fighter.id]?.toxicField);
   const effect = (game, unit, key) => {
-    // A kit that is invulnerable for as long as its own rule says (Gedo Mazo's Titan Statue (Dormant)).
-    if (key === 'invulnerable' && unit.hp > 0 && extra[unit.fighter?.id]?.untargetable?.(game, unit)) return true;
     const entry = unit.effects[key];
     return entry?.until >= game.turn && (entry.from ?? -1) <= game.turn ? entry.value : undefined;
   };
+
+  // A character that ignores every skill and effect but its own for as long as its kit says (Gedo Mazo's Titan Statue
+  // (Dormant)): nothing can target it, area skills pass over it, and no damage, healing, effect, mark, stun, chakra
+  // loss or instant kill from anyone else reaches it, Bypassing and Unignorable ones included.
+  const ignoresAll = (game, unit) => Boolean(unit?.hp > 0 && extra[unit.fighter?.id]?.ignoresAll?.(game, unit));
+  const ignoredBy = (game, unit, source = game.context?.source) => ignoresAll(game, unit) && source !== unit;
 
   // Which skill put an effect or mark on a character, for the status icons beside each portrait.
   // Display only: nothing in the rules reads it.
@@ -159,6 +163,7 @@ globalThis.ShinobiCombat = (() => {
 
   function apply(game, unit, key, rounds, value = true, harmful = false) {
     const source = game.context?.source;
+    if (ignoredBy(game, unit)) return;
     if (game.context?.noEffects || kamuiTransportBlocks(game, source, unit) || monsterTauntBlocks(game, source, unit)) return;
     if (game.context?.source && game.context.source.side !== unit.side && effect(game, unit, 'tenTailsShield')) return;
     if (game.context?.convert && unit.side !== game.context.source.side) return;
@@ -193,6 +198,7 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function mark(game, unit, source, name, rounds) {
+    if (ignoredBy(game, unit, source)) return;
     if (game.context?.noEffects || kamuiTransportBlocks(game, source, unit) || monsterTauntBlocks(game, source, unit)) return;
     if (game.context?.source && game.context.source.side !== unit.side && effect(game, unit, 'tenTailsShield')) return;
     if (game.context?.convert && unit.side !== source.side) return;
@@ -230,7 +236,7 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function heal(game, unit, value) {
-    if (!Number.isFinite(value)) return;
+    if (!Number.isFinite(value) || ignoredBy(game, unit)) return;
     if (toxic(game) || kamuiTransportBlocks(game, game.context?.source, unit)) return;
     value = edited(game, game.context?.source, 'heal', value);
     if (extra[unit.fighter.id]?.ethereal && game.context?.source !== unit) return;
@@ -310,6 +316,7 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function defeat(game, unit) {
+    if (unit.hp > 0 && ignoredBy(game, unit)) return;
     if (unit.hp > 0 && extra[unit.fighter.id]?.ethereal) {
       game.log.push(`${nameOf(unit)} can't be killed instantly.`);
       return;
@@ -422,6 +429,7 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function harm(game, source, target, value, type = 'normal') {
+    if (ignoredBy(game, target, source)) return 0;
     if (!target.hp || kamuiTransportBlocks(game, source, target) || monsterTauntBlocks(game, source, target)) return 0;
     // The Reaper of Death's Ethereal Being: all damage to him is normal damage that can't be increased, and only his
     // own damage reduction (Reaper's Hand) and destructible defense (Soul Snatch) reduce it.
@@ -766,6 +774,7 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function disrupt(game, unit, allowed, source, transfer = false) {
+    if (ignoredBy(game, unit, source)) return;
     if (game.context?.noEffects || kamuiTransportBlocks(game, source, unit) || monsterTauntBlocks(game, source, unit)) return;
     if (effect(game, source, 'drainSuppressed')) return;
     if (effect(game, unit, 'chakraShelter') || effect(game, unit, 'madaraWoodClones') ||
@@ -789,6 +798,7 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function stun(game, unit, type, rounds, ignoreGuard = false) {
+    if (ignoredBy(game, unit)) return;
     const requested = rounds;
     if (effect(game, unit, 'longerStun')) rounds++;
     rounds -= effect(game, game.context?.source ?? unit, 'stunShortened') || 0;
@@ -1015,7 +1025,15 @@ globalThis.ShinobiCombat = (() => {
     return move?.harmful ?? ['enemy', 'all enemies', 'two enemies'].includes(move?.target);
   }
 
-  function options(game, unit, index, { ignoreCost = false } = {}) {
+  // Targets a skill can be used on now. A character that ignores everything (Gedo Mazo while Dormant) is never one,
+  // except for its own skills on itself.
+  function options(game, unit, index, settings) {
+    const open = target => target === unit || !ignoresAll(game, target);
+    return optionsIncludingIgnoring(game, unit, index, settings).filter(choice =>
+      typeof choice === 'string' || (Array.isArray(choice) ? choice.every(open) : open(choice)));
+  }
+
+  function optionsIncludingIgnoring(game, unit, index, { ignoreCost = false } = {}) {
     if (game.winner !== null || unit.side !== active(game) || !unit.hp || unit.acted === game.turn ||
         unit.effects.forgotten?.until >= game.turn) return [];
     if ((unit.izanamiLocks?.[index] ?? -1) >= game.turn) return [];
@@ -1179,6 +1197,7 @@ globalThis.ShinobiCombat = (() => {
     let acceptedPositions;
     const resolved = resolution.resolveCastRecipients(actual, {
       eligible: recipient => {
+        if (ignoredBy(game, recipient, unit)) return false;
         if (kamuiTransportBlocks(game, unit, recipient)) return false;
         if (recipient.side !== unit.side && effect(game, recipient, 'tenTailsShield') && !move.tenTailsRod) return false;
         // An area skill passes over an invulnerable enemy: it has no effect on them, and their counters stay up

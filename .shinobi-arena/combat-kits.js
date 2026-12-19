@@ -8192,7 +8192,8 @@ globalThis.buildShinobiKits = ({
         },
       });
     })(),
-    // Gedo Mazo (December 19): Titan Statue (Dormant) keeps him invulnerable (combat.js asks `untargetable`) and
+    // Gedo Mazo (December 19): Titan Statue (Dormant) makes him ignore every skill and effect (combat.js asks
+    // `ignoresAll`; kito: "invincible means he ignores everything", Bypassing and Unignorable included) and
     // lets him use only Phantom Dragons Nine Consuming Seal while an ally lives. Phantom Dragons seals an ally for
     // stacks (3 if it kills them). Once no ally is left he awakens: Titan Statue (Awakened) gives 1 random chakra and
     // 5 destructible defense per stack, Phantom Dragons becomes Demonic Statue Chains, and Shockwave Cataclysm (a full
@@ -8215,7 +8216,7 @@ globalThis.buildShinobiKits = ({
       };
       const showDormant = u => {
         if (u.effects.gedoDormant) return;
-        const entry = { value: true, lines: ['Invulnerable while an ally is alive.', `Can only use ${sealName}.`],
+        const entry = { value: true, lines: ['Ignores all skills and effects while an ally is alive.', `Can only use ${sealName}.`],
           origin: { side: u.side, slot: u.slot, index: 3, name: 'Titan Statue (Dormant)', harmful: false } };
         Object.defineProperty(entry, 'until', { enumerable: true, configurable: true,
           get: () => (!u.gedoAwakened && u.game && alliesAlive(u.game, u) ? Infinity : -1) });
@@ -8289,7 +8290,7 @@ globalThis.buildShinobiKits = ({
         { ...locked, replace: (_g, u) => (u.gedoAwakened ? { ...locked, catalogIndex: 4 } : null) },
       ], {
         initialize: u => showDormant(u),
-        untargetable: (g, u) => dormant(g, u),
+        ignoresAll: (g, u) => dormant(g, u),
         onAllyDefeat: (g, u) => awaken(g, u),
         beforeTurn: (g, u) => awaken(g, u),
       });

@@ -33,7 +33,7 @@
         `Deals 5 piercing damage to the enemy team. This deals 10 additional damage for every stack of ${stacks} it has. This skill ignores invulnerability and cannot be countered or reflected.`,
         2, 'lightning-apocalypse', 'Chakra, Instant, Ranged.', 'ninjutsu', 'ninjutsu', 'random'),
       skill('Titan Statue (Dormant)',
-        `Gedo Mazo is invulnerable to all skills while its allies are alive and cannot use any skill except for ${stacks}. When its allies are dead, Gedo Mazo awakens and this swaps to Titan Statue (Awakened).`,
+        `Gedo Mazo ignores all skills and effects while its allies are alive, and cannot use any skill except for ${stacks}. When its allies are dead, Gedo Mazo awakens and this swaps to Titan Statue (Awakened).`,
         0, 'titan-statue-dormant', 'Passive, Instant.'),
       skill('Titan Statue (Awakened)',
         `When this skill activates, Gedo Mazo gains 1 random chakra and 5 points of destructible defense for every stack of ${stacks} it has.`,
