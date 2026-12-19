@@ -52,7 +52,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Shinobi Arena</title>
-  <link rel="stylesheet" href="style.css?v=kurama-2">
+  <link rel="stylesheet" href="style.css?v=kurama-1">
   <link rel="stylesheet" href="../styles/energy-fx.css?v=energy-fx-v1">
   <link rel="stylesheet" href="../styles/battle-fx.css">
   <link rel="stylesheet" href="../styles/ingame-scroll.css?v=shinobi-naruto-arena-v1">
@@ -359,6 +359,14 @@
     <img class="surrender-preview" alt="">
     <button type="button" class="ok-buttonendturn" id="surrender-confirm-ok">OK</button>
     <button type="button" class="cancel-buttonendturn" id="surrender-confirm-cancel">CANCEL</button>
+  </dialog>
+  <!-- A "choose one" skill (Might Guy (8th Gate)'s Evening Elephant Next Steps): hit the enemy team, or pick one enemy. -->
+  <dialog id="target-choice" class="ChakraChooseEndTurn target-choice" aria-labelledby="target-choice-title">
+    <p class="chakrachoose" id="target-choice-title">CHOOSE ONE</p>
+    <p class="target-choice-skill"></p>
+    <button type="button" class="ok-buttonendturn" id="target-choice-team">THE ENEMY TEAM</button>
+    <button type="button" class="ok-buttonendturn" id="target-choice-one">ONE ENEMY</button>
+    <button type="button" class="cancel-buttonendturn" id="target-choice-cancel">CANCEL</button>
   </dialog>
   <dialog id="battle-icon-details" aria-labelledby="battle-icon-title" aria-describedby="battle-icon-description">
     <h2 id="battle-icon-title"></h2>
