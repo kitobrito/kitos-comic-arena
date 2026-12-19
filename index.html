@@ -1319,9 +1319,13 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
       object-fit: cover;
     }
 
+    .news-change-list {
+      container: news-changes / inline-size;
+    }
+
     .news-change-item {
       display: grid;
-      grid-template-columns: minmax(120px, 176px) minmax(0, 1fr);
+      grid-template-columns: auto minmax(0, 1fr);
       gap: 12px;
       align-items: start;
       padding: 12px;
@@ -1330,6 +1334,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     }
 
     .news-change-art-frame {
+      width: max-content;
       overflow: hidden;
       border: 3px solid var(--line);
       background:
@@ -1340,9 +1345,22 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 
     .news-change-art {
       display: block;
-      width: 100%;
-      aspect-ratio: 1 / 1;
+      width: 75px;
+      height: 75px;
       object-fit: cover;
+    }
+
+    /* Skill pictures are 75x75, the same size as on Characters & Skills.
+       When the news column is narrow (the classic home and phones), the
+       character face sits above the skills so the text keeps room. */
+    @container news-changes (max-width: 520px) {
+      .news-change-group {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .news-change-item {
+        padding: 10px;
+      }
     }
 
     .news-change-header {
@@ -1737,10 +1755,6 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
       .news-change-character {
         width: 84px;
         height: 84px;
-      }
-
-      .news-change-item {
-        grid-template-columns: 1fr;
       }
     }
   </style>

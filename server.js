@@ -74,6 +74,7 @@ const { syncCyndaquilWarmingUpNews } = require('./sync_cyndaquil_warming_up_news
 const { syncNeganBattleFramesNews } = require('./sync_negan_battle_frames_news');
 const { syncComicBattleAuditNews } = require('./sync_comic_battle_audit_news');
 const { syncPokemonBattleAuditNews } = require('./sync_pokemon_battle_audit_news');
+const { syncNewsSkillPicturesNews } = require('./sync_news_skill_pictures_news');
 const { syncPokemonArenaClassicKitsNews } = require('./sync_pokemon_arena_classic_kits_news');
 const { syncPatchNotes } = require('./sync_patch_notes');
 const {
@@ -14889,6 +14890,8 @@ async function initDb() {
     await syncComicBattleAuditNews(db);
     await syncPokemonBattleAuditNews(db);
     console.log('Synced the Comic Arena and Pokemon Arena battle bug fixes news posts.');
+    await syncNewsSkillPicturesNews(db);
+    console.log('Synced the news skill pictures news posts.');
     const compensationSync = await syncPokemonCompensationGrant(db);
     if (compensationSync.migrated) {
         console.log(
