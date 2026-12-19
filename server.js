@@ -9364,6 +9364,8 @@ const normalizeNewsChanges = (value) =>
 
 // Links in news posts may only point inside the site ("/missions.html", "/pokemon-missions").
 const NEWS_LINK_HREF_RE = /^\/(?!\/)[A-Za-z0-9\-._~/?=&#%]*$/;
+// Outside sites a news picture may link to: our partners only (the site opens them in a new tab).
+const NEWS_PARTNER_HREFS = new Set(['https://soul-arena.online/']);
 // Pictures in news posts may only be the site's own images.
 const NEWS_CHARACTER_ID_RE = /^\/chars\/[A-Za-z0-9\-_.()&!']{1,80}$/;
 const NEWS_IMAGE_SRC_RE = /^\/(?:assets|shinobi\/art)\/[A-Za-z0-9\-._~/%]+\.(?:png|jpe?g|webp|gif)$/i;
@@ -9374,7 +9376,7 @@ const normalizeNewsBlocks = (value) =>
             const block = { type, text: typeof entry?.text === 'string' ? entry.text.trim() : '' };
             if (type === 'link' || type === 'image') {
                 const href = typeof entry?.href === 'string' ? entry.href.trim() : '';
-                block.href = NEWS_LINK_HREF_RE.test(href) ? href : '';
+                block.href = NEWS_LINK_HREF_RE.test(href) || (type === 'image' && NEWS_PARTNER_HREFS.has(href)) ? href : '';
             }
             if (type === 'image') {
                 const src = typeof entry?.src === 'string' ? entry.src.trim() : '';
@@ -14777,6 +14779,7 @@ async function initDb() {
         await require('./shinobi-skills-two-per-row-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-untargetable-terms-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-gedo-mazo-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-soul-arena-partner-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         // Retire Chiriku's two balance posts while keeping the launch announcement public.
         await newsPostsCollection.updateMany(
             { _id: { $in: ['6a211c110000000000000018', '6a211c110000000000000019'].map(id => new ObjectId(id)) },

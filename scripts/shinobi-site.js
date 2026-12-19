@@ -556,8 +556,11 @@
       }
       else if (block.type === 'image' && /^\/(?:assets|shinobi\/art)\//.test(block.src || '')) {
         var picture = img(block.src, block.alt || '', 'shinobi-news-image');
-        if (/^\/(?!\/)/.test(block.href || '')) {
+        var partner = PARTNERS.find(function (entry) { return entry.href === block.href; });
+        if (/^\/(?!\/)/.test(block.href || '') || partner) {
           var pictureLink = link(block.href, '', 'shinobi-news-image-link');
+          // Only our listed partner sites may leave the arena, and they open in a new tab.
+          if (partner) { pictureLink.target = '_blank'; pictureLink.rel = 'noopener'; pictureLink.title = 'Visit ' + partner.name + ' (opens in a new tab)'; }
           pictureLink.appendChild(picture);
           article.appendChild(pictureLink);
         } else article.appendChild(picture);
@@ -1190,10 +1193,37 @@
     }
   }
 
+  // ---- Partner sites: clickable banners at the bottom of the left sidebar on every Shinobi page.
+  var PARTNERS = [
+    { name: 'Soul-Arena Remake', href: 'https://soul-arena.online/', src: '/assets/images/ShinobiArena/partners/soul-arena-sidebar.webp' },
+  ];
+  function partnersPanel() {
+    var sidebar = doc.querySelector('aside.sidebar');
+    if (!sidebar || sidebar.querySelector('.shinobi-partners')) return;
+    var box = el('section', 'group shinobi-partners');
+    box.appendChild(el('h2', 'group-title', 'Partners'));
+    PARTNERS.forEach(function (partner) {
+      var banner = link(partner.href, '', 'shinobi-partner-link');
+      banner.target = '_blank';
+      banner.rel = 'noopener';
+      banner.title = 'Visit ' + partner.name + ' (opens in a new tab)';
+      var picture = el('img', 'shinobi-partner-banner');
+      picture.src = partner.src;
+      picture.alt = partner.name;
+      picture.width = 480;
+      picture.height = 160;
+      picture.decoding = 'async';
+      banner.appendChild(picture);
+      box.appendChild(banner);
+    });
+    sidebar.appendChild(box);
+  }
+
   function start() {
     var main = doc.querySelector('[data-shinobi-content]');
     var sidebar = doc.querySelector('[data-shinobi-account]');
     accountPanel(sidebar);
+    partnersPanel();
     if (page === 'home') { renderHome(); return; }
     if (!main) return;
     ({ characters: renderCharacters, missions: renderMissions, community: renderCommunity, events: renderEvents,
