@@ -4787,27 +4787,23 @@ globalThis.shinobiEffectTips = {
   }
  },
   "/chars/edo-tensei-kuriarare-(s)": {
-  "Spider Sewing": {
+  "Needle Sewing": {
   "enemy": [
-  "Deals 5 less non-affliction damage (10 at 3+ 'Wire String' stacks)." ]
+  "Can't use new skills on Kushimaru.",
+  "Kushimaru can't use 'Needle Sewing' on them." ]
   },
   "Wire Crucifixion": {
   "enemy": [
-  "Their non-mental skills are stunned (fully stunned at 3+ 'Wire String' stacks)." ]
+  "Can't reduce damage or become invulnerable.",
+  "Their skills are stunned." ]
   },
-  "Senbon Block": {
+  "Kushimaru Sword Parry": {
   "self": [
   "Invulnerable." ]
   },
-  "Wire String": {
+  "Wire Strings": {
   "enemy": [
-  "Takes 5 more damage from Kuriarare's skills per stack.",
-  "3+ stacks: 'Silent Stiching' kills them at 15 health or less." ]
-  },
-  "Silent Stiching": {
-  "enemy": [
-  "Wire String: takes 5 more damage from Kuriarare's skills per stack.",
-  "3+ stacks: 'Silent Stiching' kills them at 15 health or less." ]
+  "Takes 5 more damage from Kushimaru's skills per stack." ]
   }
  },
   "/chars/edo-tensei-chiyo-(s)": {

@@ -6447,22 +6447,81 @@ globalThis.buildShinobiKits = ({
       }),
       block,
     ],
-    'edo-tensei-kuriarare-(s)': [
-      enemies((g, u, targets) => targets.forEach(t => {
-        wireString(g, u, t);
-        if (available(g, u, t)) apply(g, t, 'weakness', 1, count(t, u, 'wireString') >= 3 ? 10 : 5, true);
-      })),
-      enemy((g, u, t) => {
-        const damage = hit(g, u, t, 20, 'piercing');
-        if (damage && t.hp && t.hp <= 15 && count(t, u, 'wireString') >= 3 && !effect(g, t, 'survival')) defeat(g, t);
-        allEnemies(g, u).filter(other => other !== t).forEach(other => wireString(g, u, other));
-      }),
-      enemy((g, u, t) => {
-        if (available(g, u, t)) stun(g, t, count(t, u, 'wireString') >= 3 ? 'all' : 'non-mental', 1);
-        hit(g, u, t, 15, 'affliction');
-      }),
-      block,
-    ],
+    // Kushimaru Kuriarare (Reanimated) (December 19 rework, kito's kit sheet). His "1 turn" marks and Wire Crucifixion's
+    // effects last through his own next turn, so his other skills can still find them then (the sheet's combos:
+    // Wire Crucifixion on Needle Sewing targets, Stitching Spider extending both by 1 turn). Each enemy a combination
+    // reaches gains a Wire Strings stack: 5 more damage from his skills per stack, no cap (kito).
+    'edo-tensei-kuriarare-(s)': (() => {
+      const throughNextTurn = g => g.turn + 2;
+      const sewn = (g, u, t) => marked(g, t, u, 'needleSewing');
+      const crucified = (g, u, t) => count(t, u, 'crucifiedUntil') >= g.turn;
+      const wireStrings = (g, u, t) => {
+        if (!t.hp) return;
+        setCount(t, u, 'wireStrings', count(t, u, 'wireStrings') + 1);
+        // The stack's icon goes under the passive (slot 4), not the skill that made it.
+        const before = g.statusContext;
+        g.statusContext = { source: u, index: 4, name: 'Wire Strings' };
+        try { mark(g, t, u, 'wireStrings', Infinity); } finally {
+          if (before) g.statusContext = before; else delete g.statusContext;
+        }
+      };
+      const stretch = (t, key, until) => {
+        if (t.effects[key]?.until >= 0) t.effects[key].until = Math.max(t.effects[key].until, until);
+      };
+      const needleSewing = enemy((g, u, t) => {
+        const othersMarked = allEnemies(g, u).some(other => other !== t && sewn(g, u, other));
+        const canMark = available(g, u, t);
+        hit(g, u, t, 20, 'piercing');
+        if (!canMark || !t.hp) return;
+        mark(g, t, u, 'needleSewing', 1);
+        const marks = t.marks.get(u);
+        if (!marks?.needleSewing) return;
+        marks.needleSewing = throughNextTurn(g);
+        if (!t.kushimaruSewnBy?.has(u)) {
+          (t.kushimaruSewnBy ??= new Set()).add(u);
+          (t.cannotTarget ??= []).push({ target: u, active: game => u.hp > 0 && sewn(game, u, t) });
+        }
+        // A new mark while another enemy is marked refreshes every mark of Needle Sewing for 1 turn.
+        if (othersMarked) {
+          for (const other of allEnemies(g, u)) {
+            const entry = other.marks.get(u);
+            if (other !== t && entry?.needleSewing >= g.turn) entry.needleSewing = throughNextTurn(g);
+          }
+        }
+      }, { validTarget: (g, u, t) => !sewn(g, u, t) });
+      const stitchingSpider = enemies((g, u, targets) => targets.forEach(t => {
+        const reachable = available(g, u, t);
+        const wasSewn = sewn(g, u, t);
+        const wasCrucified = crucified(g, u, t);
+        hit(g, u, t, 15, 'piercing');
+        if (!reachable || !t.hp || (!wasSewn && !wasCrucified)) return;
+        if (wasSewn) t.marks.get(u).needleSewing += 2;
+        if (wasCrucified) {
+          const until = count(t, u, 'crucifiedUntil') + 2;
+          setCount(t, u, 'crucifiedUntil', until);
+          if (effect(g, t, 'stun')?.includes?.('all')) stretch(t, 'stun', until);
+          if (effect(g, t, 'exposed')) stretch(t, 'exposed', until);
+        }
+        wireStrings(g, u, t);
+      }));
+      const wireCrucifixion = enemies((g, u, targets) => targets.filter(t => sewn(g, u, t)).forEach(t => {
+        if (!available(g, u, t)) return;
+        const until = throughNextTurn(g);
+        apply(g, t, 'exposed', 1, true, true);
+        stretch(t, 'exposed', until);
+        stun(g, t, 'all', 1);
+        if (effect(g, t, 'stun')?.includes?.('all')) stretch(t, 'stun', until);
+        setCount(t, u, 'crucifiedUntil', until);
+        hit(g, u, t, 15);
+        wireStrings(g, u, t);
+      }), {
+        allow: (g, u) => allEnemies(g, u).some(t => sewn(g, u, t)),
+        cost: (g, u) => allEnemies(g, u).filter(t => sewn(g, u, t)).map(() => 'random'),
+      });
+      return Object.assign([needleSewing, stitchingSpider, wireCrucifixion, block], {
+        damageBonus: (g, u, t) => (u !== t && g.context?.source === u ? 5 * count(t, u, 'wireStrings') : 0),
+      });
+    })(),
     'edo-tensei-chiyo-(s)': [
       enemy((g, u, t) => {
         if (available(g, u, t)) stun(g, t, ['physical', 'chakra'], 1);
