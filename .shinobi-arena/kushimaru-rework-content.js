@@ -28,7 +28,7 @@
       'Deals 15 piercing damage to all enemies. Extends Needle Sewing and Wire Crucifixion effects on them by 1 turn.',
       3, 'stitching-spider.jpg', 'Physical, Instant, Ranged.', 'random', 'random'),
     skill('Wire Crucifixion',
-      'Deals 15 damage to each enemy marked by Needle Sewing. Through Kushimaru’s next turn, they’re fully stunned and can’t reduce damage or become invulnerable. Costs 1 random chakra per marked enemy.',
+      'Deals 15 damage to each enemy marked by Needle Sewing. They’re fully stunned and Exposed through Kushimaru’s next turn. Costs 1 random chakra per marked enemy.',
       2, 'wire-crucifixion.jpg', 'Physical, Instant, Ranged.'),
     skill('Kushimaru Sword Parry',
       'Kushimaru becomes invulnerable for 1 turn.',
