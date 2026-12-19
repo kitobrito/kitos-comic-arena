@@ -19,7 +19,7 @@ const post = (title, arena, paragraphs) => ({
 
 const comicPost = post('Comic Arena: Skill Pictures in News Posts Are 75x75', 'comic', [
     'Skill pictures in the Character and Skill Changes part of news posts are now 75x75, the same size as on the Characters & Skills page. Before, they filled most of each change box and squeezed the text beside them to one word per line.',
-    'The change label, the skill name and the description now sit next to the picture and read in full lines. On phones and on the narrow news column of the home page, the character\'s face sits above their changes so the text keeps room.',
+    'The change label, the skill name and the description now sit next to the picture and read in full lines. On phones and on the narrow news column of the home page, the character\'s face and name share one row, with their changes below at full width so the text keeps room.',
 ]);
 
 const pokemonPost = post('Pokemon Arena: Skill Pictures in News Posts Are 75x75', 'pokemon', [
