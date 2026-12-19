@@ -3001,26 +3001,33 @@ globalThis.shinobiEffectTips = {
   }
  },
   "/chars/mangekyou-sasuke-(s)": {
-  "Amaterasu Wave": {
-  "enemy": [
-  "Takes 12 affliction damage each turn.",
-  "Lasts 1 more turn each turn they don't use a new skill.",
-  "Can't be removed." ]
-  },
-  "Enton Amaterasu": {
-  "self": [
-  "15 destructible defense.",
-  "Enemies who use a new non-mental skill on Sasuke take 5 affliction damage each turn permanently (stacks)." ],
-  "enemy": [
-  "Takes 5 affliction damage each turn (stacks)." ]
-  },
   "Dark Genjutsu": {
   "enemy": [
-  "Their non-mental skills are stunned." ]
+  "All their skills are stunned.",
+  "Affliction damage deals 5 additional damage to them." ]
   },
-  "Hawk Summoning": {
+  "Susanoo Unleashed": {
   "self": [
-  "Invulnerable." ]
+  "40 destructible defense.",
+  "Next turn, 'Susanoo Unleashed' is replaced by 'Susanoo Squish' (after 'Dark Genjutsu') or 'Susanoo Arrow' (after 'Amaterasu')." ]
+  },
+  "Amaterasu": {
+  "enemy": [
+  "Takes 5 affliction damage each turn.",
+  "A new helpful skill they use on an ally gives that ally a stack of 'Amaterasu' (5 affliction damage each turn for 3 turns)." ]
+  },
+  "Susanoo Flame Control": {
+  "self": [
+  "20 points of damage reduction.",
+  "Enemies who use a new non-mental skill on Sasuke take 5 affliction damage each turn for the rest of the game (stacks)." ],
+  "enemy": [
+  "Takes 5 affliction damage each turn for the rest of the game (stacks).",
+  "'Amaterasu' can be stacked on them." ]
+  },
+  "Susanoo Squish": {
+  "enemy": [
+  "Can't reduce damage or become invulnerable.",
+  "A stun they already had lasts 1 more turn." ]
   }
  },
   "/chars/susanoo-sasuke-(s)": {
