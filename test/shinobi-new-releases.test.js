@@ -141,7 +141,7 @@ test('the Shinobi menu has Characters and New Releases/Reworks on the homepage a
   assert.ok(shell.includes("link('/shinobi-newreleases','New Releases/Reworks'"));
   const portal = read('scripts/tri-portal.js');
   assert.ok(portal.includes('reference-site.js?v=shinobi-nav-1'));
-  assert.ok(portal.includes('shinobi-site.css?v=soul-arena-partner-1'));
+  assert.ok(portal.includes('shinobi-site.css?v=anime-arena-partner-1'));
   const css = read('styles/shinobi-site.css');
   assert.ok(css.includes('grid-template-rows: 285px'), 'the masthead is tall enough for eight buttons');
   assert.ok(css.includes('.nav-link.shinobi-nav-releases'));
