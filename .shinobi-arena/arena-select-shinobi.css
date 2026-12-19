@@ -365,3 +365,103 @@ html.sh-arena-select #skill-scroll.selection-skill-scroll[open] {
     overflow-y: auto;
     font-size: 15px;
 }
+
+/* ------------------------------------- featured character: skill bar + 75x75 face */
+/* The stage keeps clear of the player's stats column (it used to run under it in landscape), and stacks the
+   skill bar, the 75x75 face and the name in the middle of the space that is left. */
+html.selection-mockup .as-shell.is-shinobi .as-stage {
+    right: 206px;
+    width: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 0 12px 64px;
+    box-sizing: border-box;
+}
+html.selection-mockup .as-shell.is-shinobi .as-stage-glow { top: 46%; width: 240px; height: 240px; }
+html.selection-mockup .as-shell.is-shinobi .as-stage #character-portrait,
+html.selection-mockup .as-shell.is-shinobi .as-stage #character-portrait:not(.uses-featured-render) {
+    flex: none;
+    width: 75px !important;
+    height: 75px !important;
+    aspect-ratio: 1;
+    object-fit: cover !important;
+}
+html.selection-mockup .as-shell.is-shinobi .as-stage-name {
+    position: static;
+    max-width: 100%;
+}
+html.selection-mockup .as-shell.is-shinobi .as-skillbar {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    max-width: 100%;
+    padding: 6px 8px;
+    border-radius: 12px;
+    background: rgba(0, 0, 0, 0.45);
+    box-shadow: inset 0 0 0 1px rgba(255, 174, 61, 0.35);
+}
+html.selection-mockup .as-shell.is-shinobi .as-skillbar[hidden] { display: none; }
+html.selection-mockup .as-shell.is-shinobi .as-skill {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    border-radius: 8px;
+    border: 1.5px solid rgba(255, 214, 170, 0.6);
+    background: #120c09;
+    color: #fff;
+    cursor: pointer;
+    transition: transform 0.1s, box-shadow 0.15s, border-color 0.15s;
+}
+html.selection-mockup .as-shell.is-shinobi .as-skill img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+html.selection-mockup .as-shell.is-shinobi .as-skill-text {
+    padding: 2px;
+    font: 700 9px/1 'Arena Condensed', sans-serif;
+    text-transform: uppercase;
+    text-align: center;
+}
+html.selection-mockup .as-shell.is-shinobi .as-skill:hover,
+html.selection-mockup .as-shell.is-shinobi .as-skill:focus-visible {
+    border-color: #ffae3d;
+    box-shadow: 0 0 10px rgba(240, 122, 18, 0.75);
+    outline: none;
+}
+html.selection-mockup .as-shell.is-shinobi .as-skill:active { transform: scale(0.94); }
+/* Long stat values (a rank with its level) wrap instead of running off the panel. */
+html.selection-mockup .as-shell.is-shinobi .as-stats .player-stat strong { white-space: normal; }
+html.selection-mockup.as-landscape .as-shell.is-shinobi .as-next { left: auto; right: 224px; }
+html.selection-mockup.as-landscape .as-shell.is-shinobi .as-dots { left: calc((100% - 206px) / 2); }
+
+/* Phones (portrait): the stats sit on the left, so the stage takes the right side, clear of the arrows. */
+html.selection-mockup.as-portrait .as-shell.is-shinobi .as-stage {
+    left: 164px;
+    right: 34px;
+    width: auto;
+    gap: 10px;
+    padding: 30px 0 34px;
+}
+html.selection-mockup.as-portrait .as-shell.is-shinobi .as-stage #character-portrait,
+html.selection-mockup.as-portrait .as-shell.is-shinobi .as-stage #character-portrait:not(.uses-featured-render) {
+    width: 75px !important;
+    height: 75px !important;
+}
+html.selection-mockup.as-portrait .as-shell.is-shinobi .as-skillbar { gap: 4px; padding: 4px 6px; }
+html.selection-mockup.as-portrait .as-shell.is-shinobi .as-skill { width: 32px; height: 32px; border-radius: 6px; }
+html.selection-mockup.as-portrait .as-shell.is-shinobi .as-stage-name { font-size: 14px; }
+html.selection-mockup .as-shell.is-shinobi .as-skillbar.is-many .as-skill { width: 34px; height: 34px; border-radius: 6px; }
+html.selection-mockup.as-portrait .as-shell.is-shinobi .as-skillbar.is-many { gap: 3px; }
+html.selection-mockup.as-portrait .as-shell.is-shinobi .as-skillbar.is-many .as-skill { width: 26px; height: 26px; border-radius: 5px; }
