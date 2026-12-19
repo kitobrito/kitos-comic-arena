@@ -144,15 +144,52 @@ test('Shockwave Cataclysm stuns all enemies for a turn per stack, with that dura
   assert.ok(engine.options(game, sasuke, 0).length, 'free on turn 3');
 });
 
-test('Lightning Apocalypse: 5 piercing + 10 per stack to the enemy team, through invulnerability', () => {
+test('Lightning Apocalypse: 5 piercing + 10 per stack to the enemy team, passing over Untargetable enemies', () => {
   const { game, gedo, sasuke, shikamaru, kiba } = awakened(3);
   round(game);
   engine.end(game);
   cast(game, sasuke, 3, sasuke);
   engine.end(game);
   cast(game, gedo, 2, 'all enemies');
-  assert.deepEqual([sasuke.hp, shikamaru.hp, kiba.hp], [65, 65, 65]);
+  assert.deepEqual([sasuke.hp, shikamaru.hp, kiba.hp], [100, 65, 65], 'Untargetable Sasuke is passed over');
   assert.equal(engine.cooldownRemaining(game, gedo, 2), 3);
+});
+
+test('Lightning Apocalypse: no stack limit, with no Bypassing class but still Uncounterable and Unreflectable', () => {
+  const { game, gedo, shikamaru } = awakened(12);
+  round(game);
+  cast(game, gedo, 2, 'all enemies');
+  assert.equal(shikamaru.hp, 0, '5 + 10 x 12 = 125 damage');
+  const skill = globalThis.shinobiRoster.roster.find(entry => entry.id === id).skills
+    .find(entry => entry.name === 'Lightning Apocalypse');
+  assert.doesNotMatch(skill.description, /ignores invulnerability/);
+  assert.match(skill.description, /cannot be countered or reflected/);
+  const terms = require('../scripts/shinobi-terms.js');
+  const shown = terms.newSkill(skill);
+  assert.doesNotMatch(shown.classes, /Bypassing/);
+  assert.match(shown.classes, /Uncounterable/);
+  assert.match(shown.classes, /Unreflectable/);
+  assert.doesNotMatch(shown.description, /Bypassing|invulnerab/i);
+});
+
+test('the Lightning Apocalypse news post shows the changed skill and is published at startup', async () => {
+  const saved = [];
+  const queries = [];
+  const news = { updateOne: async (query, update) => { queries.push(query); saved.push(update.$set); } };
+  const appState = { findOne: async () => null, updateOne: async () => {} };
+  await require('../shinobi-gedo-lightning-news.cjs')(news, appState, function ObjectId(value) { this.id = value; });
+  assert.equal(queries[0]._id.id, '6a211c110000000000000085');
+  assert.deepEqual(saved[0].blocks.filter(block => block.type === 'character'),
+    [{ type: 'character', id, skills: ['Lightning Apocalypse'] }]);
+  const text = saved[0].paragraphs.join(' ');
+  assert.match(text, /no longer reaches Untargetable enemies/);
+  assert.match(text, /cannot be countered or reflected/);
+  assert.ok(!/ [-–—] /.test(text), 'no dashes');
+  const root = path.join(__dirname, '..');
+  assert.ok(fs.readFileSync(path.join(root, 'server.js'), 'utf8').includes("require('./shinobi-gedo-lightning-news.cjs')"));
+  const others = fs.readdirSync(root).filter(file => file.endsWith('.cjs') && file !== 'shinobi-gedo-lightning-news.cjs')
+    .filter(file => fs.readFileSync(path.join(root, file), 'utf8').includes('6a211c110000000000000085'));
+  assert.deepEqual(others, []);
 });
 
 test('Demonic Statue Chains: 20 affliction and 1 stolen chakra each turn for 2 turns, once per enemy', () => {
