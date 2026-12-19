@@ -3,8 +3,9 @@
 // Mangekyou Sasuke (S) rework (December 19), from kito's kit sheet: Dark Genjutsu, Susanoo Unleashed, Amaterasu and
 // Susanoo Flame Control, with Susanoo Squish and Susanoo Arrow as Susanoo Unleashed's alternates, plus a new face
 // picture and bio. Changes from the sheet (kito): Susanoo Squish extends a stun the target already has by 1 turn
-// (instead of stunning their offensive skills) and has a 2-turn cooldown. The battle side is in combat-kits.js
-// ('mangekyou-sasuke-(s)'). His unlock mission is now called The Dark Avenger, with the same goal as before.
+// (instead of stunning their offensive skills) and has no cooldown, and Dark Genjutsu's stun stays on into Sasuke's
+// next turn so Squish can extend it. The battle side is in combat-kits.js ('mangekyou-sasuke-(s)'). His unlock mission
+// is now called The Dark Avenger, with the same goal as before.
 (() => {
   const { roster, art } = globalThis.shinobiRoster;
   const id = '/chars/mangekyou-sasuke-(s)';
@@ -24,8 +25,8 @@
   sasuke.images.push(picture('portrait.jpg'));
   sasuke.skills = [
     skill('dark-genjutsu.jpg', 'Dark Genjutsu',
-      'Deals 20 piercing damage to one enemy and stuns their skills for 1 turn. During this time, affliction damage ' +
-      'deals 5 additional damage to them.',
+      'Deals 20 piercing damage to one enemy and stuns their skills for 1 turn. The stun stays on them into Sasuke\'s ' +
+      'next turn, so Susanoo Squish can extend it. For 1 turn, affliction damage deals 5 additional damage to them.',
       '1', 'Mental, Instant, Ranged.', 'genjutsu'),
     skill('susanoo-unleashed.jpg', 'Susanoo Unleashed',
       'The next time Sasuke uses Dark Genjutsu or Amaterasu, he gains 40 points of destructible defense for 1 turn, ' +
@@ -46,7 +47,7 @@
     skill('susanoo-squish.jpg', 'Susanoo Squish',
       'Makes one enemy unable to reduce damage or become invulnerable for 1 turn and deals 20 damage to them. If they ' +
       'are already stunned, their stun lasts 1 additional turn.',
-      '2', 'Chakra, Instant, Melee.', 'random'),
+      'None', 'Chakra, Instant, Melee.', 'random'),
     skill('susanoo-arrow.jpg', 'Susanoo Arrow',
       'Deals 35 damage to one enemy. If they are affected by Susanoo Flame Control or Amaterasu, this skill deals ' +
       'affliction damage instead. This skill ignores invulnerability.',

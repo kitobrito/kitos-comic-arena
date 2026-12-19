@@ -1,7 +1,7 @@
 'use strict';
 
-// Mangekyou Sasuke (S) rework: kito's kit sheet, with Susanoo Squish extending a stun the target already has and a
-// 2-turn cooldown on it. Dark Genjutsu, Susanoo Unleashed and its alternates, Amaterasu and its spread, Susanoo Flame
+// Mangekyou Sasuke (S) rework: kito's kit sheet, with Susanoo Squish extending a stun the target already has (no
+// cooldown) and Dark Genjutsu's stun lasting into Sasuke's next turn. Dark Genjutsu, Susanoo Unleashed and its alternates, Amaterasu and its spread, Susanoo Flame
 // Control, the renamed unlock mission and the news post.
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -28,7 +28,7 @@ test('the kit has the six skills of the sheet with their costs, cooldowns and cl
   const fighter = globalThis.shinobiRoster.roster.find(entry => entry.id === id);
   assert.deepEqual(fighter.skills.map(skill => skill.name), ['Dark Genjutsu', 'Susanoo Unleashed', 'Amaterasu',
     'Susanoo Flame Control', 'Susanoo Squish', 'Susanoo Arrow']);
-  assert.deepEqual(fighter.skills.map(skill => skill.cooldown), ['1', 'None', '1', '2', '2', 'None']);
+  assert.deepEqual(fighter.skills.map(skill => skill.cooldown), ['1', 'None', '1', '2', 'None', 'None']);
   assert.deepEqual(fighter.skills.map(skill => skill.classes), ['Mental, Instant, Ranged.', 'Chakra, Instant.',
     'Affliction, Instant, Ranged.', 'Chakra, Instant, Affliction.', 'Chakra, Instant, Melee.', 'Chakra, Instant, Ranged.']);
   assert.match(fighter.bio, /^After defeating his older brother, Itachi/);
@@ -56,6 +56,13 @@ test('Dark Genjutsu deals 20 piercing damage, stuns all skills and makes afflict
   assert.deepEqual(engine.effect(game, sasuke, 'stun'), ['all']);
   assert.equal(engine.effect(game, sasuke, 'afflictionFragile'), true);
   assert.equal(engine.cooldownRemaining(game, msasuke, 0), 2, 'cooldown 1 (counted from the turn it was used)');
+  engine.end(game);
+  assert.deepEqual(engine.effect(game, sasuke, 'stun'), ['all'], 'stunned through their turn');
+  engine.end(game);
+  assert.deepEqual(engine.effect(game, sasuke, 'stun'), ['all'], 'and still on into Sasuke\'s next turn');
+  assert.equal(engine.effect(game, sasuke, 'afflictionFragile'), undefined, 'the bonus affliction damage lasts 1 turn');
+  engine.end(game);
+  assert.equal(engine.effect(game, sasuke, 'stun'), undefined, 'gone by their following turn');
 });
 
 test('Susanoo Unleashed is invisible, does not stack, and Dark Genjutsu turns it into Susanoo Squish for one turn', () => {
@@ -104,19 +111,36 @@ test('Susanoo Squish exposes the enemy, deals 20 and makes a stun they already h
   engine.end(game);
   assert.deepEqual(engine.effect(game, sasuke, 'stun'), ['non-mental'], 'still stunned on their next turn');
   assert.equal(engine.effect(game, kiba, 'stun'), undefined);
-  assert.equal(msasuke.cooldown[4] > game.turn, true, 'Susanoo Squish has a 2-turn cooldown');
 });
 
-test('Susanoo Squish adds no stun to an enemy who is not stunned', () => {
+test('right after Dark Genjutsu, Susanoo Squish keeps that enemy stunned through their next turn too', () => {
   const { game, msasuke, sasuke } = battle();
   cast(game, msasuke, 1, msasuke);
   round(game);
   cast(game, msasuke, 0, sasuke);
   round(game);
-  assert.equal(engine.effect(game, sasuke, 'stun'), undefined, 'Dark Genjutsu\'s stun is over by now');
+  assert.deepEqual(engine.effect(game, sasuke, 'stun'), ['all'], 'Dark Genjutsu\'s stun is still on');
   cast(game, msasuke, 1, sasuke);
-  assert.equal(engine.effect(game, sasuke, 'stun'), undefined);
   assert.equal(engine.effect(game, sasuke, 'exposed'), true);
+  engine.end(game);
+  assert.deepEqual(engine.effect(game, sasuke, 'stun'), ['all'], 'stunned on their next turn as well');
+  engine.end(game);
+  engine.end(game);
+  assert.equal(engine.effect(game, sasuke, 'stun'), undefined);
+});
+
+test('Susanoo Squish adds no stun to an enemy who is not stunned, and has no cooldown', () => {
+  const { game, msasuke, sasuke, kiba } = battle();
+  cast(game, msasuke, 1, msasuke);
+  round(game);
+  cast(game, msasuke, 0, sasuke);
+  round(game);
+  cast(game, msasuke, 1, kiba);
+  assert.equal(engine.effect(game, kiba, 'stun'), undefined);
+  assert.equal(engine.effect(game, kiba, 'exposed'), true);
+  // Like any skill with no cooldown: ready again from Sasuke's next turn.
+  round(game);
+  assert.equal(engine.cooldownRemaining(game, msasuke, 1, { catalogIndex: 4, cooldownSlot: 4 }), 0, 'no cooldown');
 });
 
 test('Amaterasu deals 15, then 5 for 3 turns, and cannot be used on an enemy already burning', () => {
@@ -220,5 +244,5 @@ test('the news post shows his reworked kit as the Characters & Skills page does'
   assert.match(post.title, /Sasuke Uchiha \(Mangekyou\) rework/);
   const character = post.blocks.find(block => block.type === 'character');
   assert.deepEqual(character, { type: 'character', id, allSkills: true });
-  assert.ok(post.paragraphs.some(text => /Susanoo Squish/.test(text) && /1 more turn/.test(text) && /2-turn cooldown/.test(text)));
+  assert.ok(post.paragraphs.some(text => /Susanoo Squish/.test(text) && /1 more turn/.test(text) && /no cooldown/.test(text)));
 });

@@ -4635,7 +4635,7 @@ globalThis.buildShinobiKits = ({
         try { apply(g, u, 'susanooUnleashed', 1); } finally { if (before) g.statusContext = before; else delete g.statusContext; }
         g.log.push(`${u.fighter.name}'s Susanoo was unleashed.`);
       };
-      // Susanoo Squish: a stun the enemy already has lasts 1 more turn (kito); 2-turn cooldown (kito).
+      // Susanoo Squish: a stun the enemy already has lasts 1 more turn (kito); no cooldown (kito).
       const squish = enemy((g, u, t) => {
         const reach = available(g, u, t);
         const stunned = Boolean(effect(g, t, 'stun')?.length);
@@ -4654,6 +4654,8 @@ globalThis.buildShinobiKits = ({
         enemy((g, u, t) => {
           if (available(g, u, t)) {
             stun(g, t, 'all', 1);
+            // A turn and a half (kito): the stun stays on into Sasuke's next turn, where Susanoo Squish can extend it.
+            if (t.effects.stun?.value?.includes('all')) t.effects.stun.until = Math.max(t.effects.stun.until, g.turn + 2);
             apply(g, t, 'afflictionFragile', 1, true, true);
           }
           hit(g, u, t, 20, 'piercing');
