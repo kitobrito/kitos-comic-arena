@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- Preview only (not for merge): the page reads a copy of a few characters instead of the server. -->
+  <script>
+    // The site's scripts recognise a Shinobi page by its address, so the page takes its real address (the files
+    // still come from this folder through the base element).
+    document.write('<base href="' + location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '') + '">');
+    history.replaceState(null, '', '/' + location.pathname.split('/').pop().replace(/\.html$/, '') + location.search + location.hash);
+    window.__roster = {"characters":[{"id":"/chars/eight-headed-serpent-(s)","slug":"eight-headed-serpent-(s)","name":"Orochimaru (Eight-Headed Serpent)","bio":"Orochimaru’s eight-headed serpent form. It hides inside an ally and bursts out when they fall, and can bring Orochimaru himself back from the dead.","previousName":"Eight-Headed Serpent (S)","unlock":"Mission: The Eight-Headed Serpent","battleReady":true,"role":"Specialist","portrait":"../.shinobi-arena/art/eight-headed-serpent/portrait.png","missions":["The Eight-Headed Serpent"],"price":250,"rank":"Jinchuuriki","skills":[{"name":"Eight-Headed Serpent Unleashed","description":"The Serpent sacrifices itself into one ally; your team gains 1 extra random chakra each turn. When that ally would die, the bonus ends and they become the Serpent, with the health it had then. Until then this is its only skill; it can’t be revived otherwise. Invisible; can’t be removed. Then becomes Giant Serpent Regeneration.","classes":"Chakra, Instant.","cooldown":"None","chakra":"None","image":"../.shinobi-arena/art/eight-headed-serpent/eight-headed-serpent-unleashed.png","energy":[]},{"name":"Serpent Strangle","description":"Stuns one enemy’s non-mental skills for 2 turns. At the end of the 2nd turn, the Serpent steals 1 random chakra from them. This ends early if the Serpent is stunned or defeated.","classes":"Physical, Control, Ranged.","cooldown":"3","chakra":"","image":"../.shinobi-arena/art/eight-headed-serpent/serpent-strangle.png","energy":["../.shinobi-arena/data:image/gif;base64,R0lGODdhCgAKAPAAAAAAAAzdLCwAAAAACgAKAAACEYSPEMtr3R50agY5MdSx5pQUADs=","../.shinobi-arena/data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAIGNIUk0AAHolAACAgwAA+f8AAIDpAAB1MAAA6mAAADqYAAAXb5JfxUYAAAA/SURBVHjarJBBCgAgCARnov9/2a4lRQbNcR1ZUSCYUIlYIgA6sB3k5UaRuqjWxNt979XfRfPDTwwAAAD//wMA/HcLE9KpriQAAAAASUVORK5CYII="]},{"name":"Giant Serpent Strike","description":"Destroys one enemy’s destructible defense and deals 20 damage to them, plus 5 affliction damage each turn for 3 turns. At the end of the 3rd turn, they lose 1 random chakra.","classes":"Physical, Instant, Ranged.","cooldown":"3","chakra":"","image":"../.shinobi-arena/art/eight-headed-serpent/giant-serpent-strike.png","energy":["../.shinobi-arena/data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAIGNIUk0AAHolAACAgwAA+f8AAIDpAAB1MAAA6mAAADqYAAAXb5JfxUYAAAA/SURBVHjarJBBCgAgCARnov9/2a4lRQbNcR1ZUSCYUIlYIgA6sB3k5UaRuqjWxNt979XfRfPDTwwAAAD//wMA/HcLE9KpriQAAAAASUVORK5CYII=","../.shinobi-arena/data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAIGNIUk0AAHolAACAgwAA+f8AAIDpAAB1MAAA6mAAADqYAAAXb5JfxUYAAAA/SURBVHjarJBBCgAgCARnov9/2a4lRQbNcR1ZUSCYUIlYIgA6sB3k5UaRuqjWxNt979XfRfPDTwwAAAD//wMA/HcLE9KpriQAAAAASUVORK5CYII="]},{"name":"Orochimaru’s Resurrection","description":"Revives one dead ally with 30 health as Orochimaru (S), with his skills. He is invulnerable for 1 turn. Can’t be used while Orochimaru (S) is alive on your team; while he is, this skill becomes Resurrected Kusanagi.","classes":"Chakra, Instant.","cooldown":"None","chakra":"","image":"../.shinobi-arena/art/eight-headed-serpent/orochimarus-resurrection.png","energy":["../.shinobi-arena/data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAIAAAACUFjqAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAfSURBVChTY8APGIH4PpjEBIoM/5mgTBxg6ErjBQwMABPlAhAK8D5kAAAAAElFTkSuQmCC","../.shinobi-arena/data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAIGNIUk0AAHolAACAgwAA+f8AAIDpAAB1MAAA6mAAADqYAAAXb5JfxUYAAAA/SURBVHjarJBBCgAgCARnov9/2a4lRQbNcR1ZUSCYUIlYIgA6sB3k5UaRuqjWxNt979XfRfPDTwwAAAD//wMA/HcLE9KpriQAAAAASUVORK5CYII="]},{"name":"Giant Serpent Regeneration","description":"The Serpent heals 15 health each turn for 3 turns. Any healing above 100 health becomes permanent destructible defense instead. At the end of the 3rd turn, the Serpent gains 1 random chakra.","classes":"Physical, Action.","cooldown":"5","chakra":"","image":"../.shinobi-arena/art/eight-headed-serpent/giant-serpent-regeneration.png","energy":["../.shinobi-arena/data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAIAAAACUFjqAAAAHklEQVQY02NgwAsYGRgYGJbfxy4ZqciEX/fQlSYAACJ1AhA7N7QIAAAAAElFTkSuQmCC","../.shinobi-arena/data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAIGNIUk0AAHolAACAgwAA+f8AAIDpAAB1MAAA6mAAADqYAAAXb5JfxUYAAAA/SURBVHjarJBBCgAgCARnov9/2a4lRQbNcR1ZUSCYUIlYIgA6sB3k5UaRuqjWxNt979XfRfPDTwwAAAD//wMA/HcLE9KpriQAAAAASUVORK5CYII="]},{"name":"Resurrected Kusanagi","description":"Destroys one enemy’s destructible defense, removes 1 random chakra from them and deals 40 damage to them.","classes":"Physical, Melee, Instant.","cooldown":"1","chakra":"","image":"../.shinobi-arena/art/eight-headed-serpent/resurrected-kusanagi.png","energy":["../.shinobi-arena/data:image/gif;base64,R0lGODdhCgAKAPAAAAAAAAzdLCwAAAAACgAKAAACEYSPEMtr3R50agY5MdSx5pQUADs=","../.shinobi-arena/data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAIAAAACUFjqAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAfSURBVChTY8APGIH4PpjEBIoM/5mgTBxg6ErjBQwMABPlAhAK8D5kAAAAAElFTkSuQmCC"]}]}]};
+    window.__missions = {"missions":[]};
+    window.__news = {"posts": [{"_id": "preview", "title": "Orochimaru (Eight-Headed Serpent) update: one skill until it returns, and an Untargetable revive", "paragraphs": ["When Orochimaru (Eight-Headed Serpent) uses Orochimaru’s Resurrection, the ally it brings back as Orochimaru (S) is now Untargetable (invulnerable in Classic terms) for 1 turn. Enemy skills can’t target him during their next turn (only Bypassing skills still reach him), so he gets a turn to act before they can strike.", "In battle, Orochimaru (Eight-Headed Serpent) now shows only Eight-Headed Serpent Unleashed on its skill bar until it bursts back out of the ally it hid in. Once it comes back, its other skills appear: Giant Serpent Regeneration, Serpent Strangle, Giant Serpent Strike and Orochimaru’s Resurrection.", "Everything else stays the same. The revived Orochimaru (S) still comes back with 30 health and his own skills, and Orochimaru’s Resurrection still becomes Resurrected Kusanagi while Orochimaru (S) is alive on your team."], "blocks": [{"type": "paragraph", "text": "When Orochimaru (Eight-Headed Serpent) uses Orochimaru’s Resurrection, the ally it brings back as Orochimaru (S) is now Untargetable (invulnerable in Classic terms) for 1 turn. Enemy skills can’t target him during their next turn (only Bypassing skills still reach him), so he gets a turn to act before they can strike."}, {"type": "paragraph", "text": "In battle, Orochimaru (Eight-Headed Serpent) now shows only Eight-Headed Serpent Unleashed on its skill bar until it bursts back out of the ally it hid in. Once it comes back, its other skills appear: Giant Serpent Regeneration, Serpent Strangle, Giant Serpent Strike and Orochimaru’s Resurrection."}, {"type": "paragraph", "text": "Everything else stays the same. The revived Orochimaru (S) still comes back with 30 health and his own skills, and Orochimaru’s Resurrection still becomes Resurrected Kusanagi while Orochimaru (S) is alive on your team."}, {"type": "character", "id": "/chars/eight-headed-serpent-(s)", "skills": ["Orochimaru’s Resurrection"]}], "changes": [], "updatedAt": "2026-12-19T08:20:35.750Z", "arena": "shinobi", "author": "Arena Team", "createdAt": "2026-12-19T08:20:35.750Z"}]};
+    const reply = value => Promise.resolve(new Response(JSON.stringify(value), { headers: { 'Content-Type': 'application/json' } }));
+    window.fetch = url => String(url).includes('/api/news') ? reply(window.__news) : String(url).includes('/catalog/roster.json') ? reply(window.__roster)
+      : String(url).includes('/catalog/missions.json') ? reply(window.__missions)
+      : Promise.resolve(new Response('{}', { status: 401, headers: { 'Content-Type': 'application/json' } }));
+    // Styles and pictures the page adds with a site-root address come from this copy of the site instead.
+    const local = node => {
+      for (const attr of ['href', 'src']) {
+        const value = node.getAttribute ? node.getAttribute(attr) : null;
+        if (!value || value[0] !== '/' || value[1] === '/') continue;
+        const top = value.split('/')[1];
+        if (top === 'shinobi') node.setAttribute(attr, '../.shinobi-arena' + value.slice('/shinobi'.length));
+        else if (['styles', 'scripts', 'assets'].includes(top)) node.setAttribute(attr, '..' + value);
+      }
+    };
+    // Scripts and styles added from code get their address fixed before they load.
+    for (const proto of [HTMLHeadElement.prototype, HTMLBodyElement.prototype]) {
+      const append = proto.appendChild;
+      proto.appendChild = function (node) { if (node && node.nodeType === 1) local(node); return append.call(this, node); };
+    }
+    new MutationObserver(list => list.forEach(entry => entry.addedNodes.forEach(node => {
+      if (node.nodeType !== 1) return;
+      local(node);
+      node.querySelectorAll?.('[href],[src]').forEach(local);
+    }))).observe(document.documentElement, { childList: true, subtree: true });
+  </script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shinobi Arena News and Updates</title>
+  <meta name="description" content="Shinobi Arena news, new characters, balance changes and fixes." />
+  <meta property="og:title" content="Shinobi Arena News and Updates" />
+  <meta property="og:description" content="Shinobi Arena news, new characters, balance changes and fixes." />
+  <meta property="og:type" content="website" />
+  <link rel="stylesheet" href="/styles/tri-portal.css?v=no-tap-zoom-v1" />
+  <script src="/scripts/tri-portal.js?v=anime-arena-partner-1"></script>
+  <script src="/scripts/shinobi-terms.js?v=untargetable-1"></script>
+  <script src="/scripts/shinobi-site.js?v=anime-arena-partner-1" defer></script>
+</head>
+<body class="shinobi-page" data-page-arena="shinobi" data-shinobi-page="events">
+  <aside class="sidebar" data-shinobi-account aria-label="Account"></aside>
+  <main class="shinobi-main" data-shinobi-content></main>
+  <noscript><p>Shinobi Arena needs JavaScript to show this page.</p></noscript>
+</body>
+</html>
