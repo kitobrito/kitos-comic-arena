@@ -8192,6 +8192,108 @@ globalThis.buildShinobiKits = ({
         },
       });
     })(),
+    // Gedo Mazo (December 19): Titan Statue (Dormant) keeps him invulnerable (combat.js asks `untargetable`) and
+    // lets him use only Phantom Dragons Nine Consuming Seal while an ally lives. Phantom Dragons seals an ally for
+    // stacks (3 if it kills them). Once no ally is left he awakens: Titan Statue (Awakened) gives 1 random chakra and
+    // 5 destructible defense per stack, Phantom Dragons becomes Demonic Statue Chains, and Shockwave Cataclysm (a full
+    // stun of stacks turns, cooldown stacks + 2) and Lightning Apocalypse (5 + 10 per stack) open up.
+    'gedo-mazo': (() => {
+      const sealName = 'Phantom Dragons Nine Consuming Seal';
+      const stacksOf = u => u.gedoStacks ?? 0;
+      const alliesAlive = (g, u) => living(g, u.side).some(ally => ally !== u);
+      const dormant = (g, u) => !u.gedoAwakened && alliesAlive(g, u);
+      // The stack count and Dormant's invulnerability, as status icons beside his portrait.
+      const showStatus = u => {
+        if (!u.effects.gedoSeal) {
+          const entry = { value: true, origin: { side: u.side, slot: u.slot, index: 0, name: sealName, harmful: false } };
+          Object.defineProperty(entry, 'until', { enumerable: true, configurable: true,
+            get: () => (stacksOf(u) > 0 ? Infinity : -1) });
+          Object.defineProperty(entry, 'lines', { enumerable: true, configurable: true,
+            get: () => [`${stacksOf(u)} stack${stacksOf(u) === 1 ? '' : 's'} of ${sealName}.`] });
+          u.effects.gedoSeal = entry;
+        }
+      };
+      const showDormant = u => {
+        if (u.effects.gedoDormant) return;
+        const entry = { value: true, lines: ['Invulnerable while an ally is alive.', `Can only use ${sealName}.`],
+          origin: { side: u.side, slot: u.slot, index: 3, name: 'Titan Statue (Dormant)', harmful: false } };
+        Object.defineProperty(entry, 'until', { enumerable: true, configurable: true,
+          get: () => (!u.gedoAwakened && u.game && alliesAlive(u.game, u) ? Infinity : -1) });
+        u.effects.gedoDormant = entry;
+      };
+      // His allies are dead: Titan Statue (Awakened) activates once.
+      const awaken = (g, u) => {
+        if (u.gedoAwakened || !u.hp || u.gedoSealing || alliesAlive(g, u)) return;
+        u.gedoAwakened = true;
+        g.log.push(`${u.fighter.name} awakened.`);
+        gainChakra(g, u.side);
+        u.shields += 5 * stacksOf(u);
+      };
+      const seal = move('ally', (g, u, t) => {
+        u.gedoSealing = true;
+        try {
+          harm(g, u, t, 15, 'affliction');
+          // Stunned for 1 turn: through the ally's own next turn (a stun from their own side's turn would
+          // otherwise end before they act again).
+          if (t.hp) {
+            stun(g, t, 'all', 1, true);
+            if (t.effects.stun?.value?.includes('all')) t.effects.stun.until = Math.max(t.effects.stun.until, g.turn + 2);
+          }
+          u.gedoStacks = stacksOf(u) + (t.hp ? 1 : 3);
+          showStatus(u);
+        } finally { u.gedoSealing = false; }
+        awaken(g, u);
+      }, { validTarget: (_g, u, t) => t !== u });
+      // Demonic Statue Chains (Control): ends if Gedo Mazo is stunned or the enemy becomes invulnerable.
+      const chainsStunned = (g, u) => {
+        if (!u.hp) return true;
+        if (effect(g, u, 'stunImmune')) return false;
+        const classes = ['affliction', 'control', 'ranged'];
+        return (effect(g, u, 'stun') ?? []).some(type => type === 'all' ||
+          (type.startsWith('non-') ? !classes.includes(type.slice(4)) : classes.includes(type)));
+      };
+      const chains = enemy((g, u, t) => {
+        if (!available(g, u, t)) return;
+        mark(g, t, u, 'gedoChains', 2);
+        const strike = () => {
+          if (!t.hp) return;
+          hit(g, u, t, 20, 'affliction');
+          if (t.hp) {
+            disrupt(g, t, chakraTypes, u, true);
+            return;
+          }
+          // The target died: 3 random chakra are stolen from their team instead.
+          for (let stolen = 0; stolen < 3; stolen++) {
+            const teammate = living(g, t.side)[0];
+            if (!teammate) break;
+            disrupt(g, teammate, chakraTypes, u, true);
+          }
+        };
+        strike();
+        tick(g, u, 2, strike, () => t.hp > 0 && !chainsStunned(g, u) &&
+          !(effect(g, t, 'invulnerable') && !effect(g, t, 'exposed')));
+      }, { catalogIndex: 5, cooldownSlot: 5, validTarget: (g, u, t) => !marked(g, t, u, 'gedoChains') });
+      const awakenedOnly = (g, u) => !dormant(g, u);
+      const locked = self(() => {}, { allow: () => false });
+      return Object.assign([
+        { ...seal, allow: (g, u) => !u.gedoAwakened, replace: (_g, u) => (u.gedoAwakened ? chains : null) },
+        // Shockwave Cataclysm: stacks turns of full stun; cooldown is that duration + 2 (the cooldown text says so).
+        enemies((g, u, targets) => {
+          const rounds = stacksOf(u);
+          if (rounds > 0) targets.forEach(t => stun(g, t, 'all', rounds));
+        }, { allow: awakenedOnly, cooldownTax: (_g, u) => stacksOf(u) + 2 }),
+        // Lightning Apocalypse: ignores invulnerability and cannot be countered or reflected (its text says so).
+        enemies((g, u, targets) => targets.forEach(t => hit(g, u, t, 5 + 10 * stacksOf(u), 'piercing')),
+          { allow: awakenedOnly }),
+        // Titan Statue (Dormant), then (Awakened): passives, never used from the skill bar.
+        { ...locked, replace: (_g, u) => (u.gedoAwakened ? { ...locked, catalogIndex: 4 } : null) },
+      ], {
+        initialize: u => showDormant(u),
+        untargetable: (g, u) => dormant(g, u),
+        onAllyDefeat: (g, u) => awaken(g, u),
+        beforeTurn: (g, u) => awaken(g, u),
+      });
+    })(),
     'the-reaper-of-death': Object.assign([
       // Soul Snatch
       soulSnatch,
