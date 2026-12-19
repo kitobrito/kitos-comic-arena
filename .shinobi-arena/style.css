@@ -597,10 +597,3 @@ html .character-card.knocked-out .character-face .portrait { filter: grayscale(1
   from { transform: scale(1, 1) skewX(-3deg); }
   to { transform: scale(.92, 1.08) skewX(3deg); }
 }
-
-/* A "choose one" skill (Might Guy (8th Gate)'s Evening Elephant Next Steps): the button that picks the enemy team. */
-#move-panel .ingame-target-choice {
-  display: inline-block; margin: 4px 0 0; padding: 3px 10px; border: 1px solid #9b1218; border-radius: 3px;
-  background: #9b1218; color: #fff; font: 700 11px/1.2 Arial, sans-serif; text-transform: uppercase; cursor: pointer;
-}
-#move-panel .ingame-target-choice:hover, #move-panel .ingame-target-choice:focus-visible { background: #c3171f; }

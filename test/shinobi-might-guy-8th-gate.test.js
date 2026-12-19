@@ -220,3 +220,14 @@ test('His Akatsuki mission: 6 wins in a row with each of the other two Might Guy
   assert.match(source, /\/shinobi-missions\?mission=the-eighth-gate-of-death/);
   assert.match(fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8'), /shinobi-might-guy-8th-gate-news\.cjs/);
 });
+
+test('Pressing Next Steps opens a pop-up: the enemy team, one enemy, or cancel', () => {
+  const page = fs.readFileSync(path.join(__dirname, '../.shinobi-arena/index.html'), 'utf8');
+  for (const id of ['target-choice', 'target-choice-team', 'target-choice-one', 'target-choice-cancel']) assert.match(page, new RegExp(`id="${id}"`), id);
+  const match = fs.readFileSync(path.join(__dirname, '../.shinobi-arena/match.js'), 'utf8');
+  assert.match(match, /askTeamChoice\(skillName\);/, 'pressing the skill asks');
+  assert.match(match, /targetChoice\.close\('team'\);\n    choose\('all enemies'\);/, 'THE ENEMY TEAM queues option 1');
+  for (const css of ['classic-battle.css', 'scroll-battle.css']) {
+    assert.match(fs.readFileSync(path.join(__dirname, `../.shinobi-arena/${css}`), 'utf8'), /#surrender-confirm, #target-choice\)/, css);
+  }
+});

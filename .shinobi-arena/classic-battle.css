@@ -320,7 +320,7 @@ html.sh-classic-battle .player-characters .skillqueue { background: #2b2420 url(
 html.sh-classic-battle .player-characters .skillqueue.filled { background: #1a1412 !important; }
 
 /* ------------------------------------------------------------ pop-ups: end of turn, exchange, surrender */
-html.sh-classic-battle dialog:is(#turn-confirmation, #exchange-dialog, #surrender-confirm) {
+html.sh-classic-battle dialog:is(#turn-confirmation, #exchange-dialog, #surrender-confirm, #target-choice) {
   visibility: visible !important;
   position: fixed !important;
   inset: auto !important;
@@ -342,18 +342,18 @@ html.sh-classic-battle dialog:is(#turn-confirmation, #exchange-dialog, #surrende
   font-family: 'Arena Condensed', 'Roboto Condensed', sans-serif;
   z-index: 9000;
 }
-html.sh-classic-battle dialog:is(#turn-confirmation, #exchange-dialog, #surrender-confirm)::before { display: none; }
+html.sh-classic-battle dialog:is(#turn-confirmation, #exchange-dialog, #surrender-confirm, #target-choice)::before { display: none; }
 /* The Comic styles place these pieces absolutely inside their own box; here they simply flow top to bottom. */
-html.sh-classic-battle dialog:is(#turn-confirmation, #exchange-dialog, #surrender-confirm) > *,
+html.sh-classic-battle dialog:is(#turn-confirmation, #exchange-dialog, #surrender-confirm, #target-choice) > *,
 html.sh-classic-battle dialog:is(#turn-confirmation, #exchange-dialog) :is(.chakra-container, .exchange_chakra_container) > * {
   position: static !important; inset: auto !important; transform: none !important; width: auto !important; height: auto !important; margin-left: 0; margin-right: 0;
 }
-html.sh-classic-battle dialog:is(#turn-confirmation, #exchange-dialog, #surrender-confirm) :is(.ok-buttonendturn, .cancel-buttonendturn, .ok-buttonexchange, .cancel-buttonexchange) {
+html.sh-classic-battle dialog:is(#turn-confirmation, #exchange-dialog, #surrender-confirm, #target-choice) :is(.ok-buttonendturn, .cancel-buttonendturn, .ok-buttonexchange, .cancel-buttonexchange) {
   display: inline-block; position: static !important; width: auto !important; min-width: 120px; height: auto !important; margin: 6px 6px 0 !important;
 }
 html.sh-classic-battle #surrender-confirm .surrender-preview { width: 150px !important; height: 120px !important; margin: 4px auto 14px !important; }
-html.sh-classic-battle dialog:is(#turn-confirmation, #exchange-dialog, #surrender-confirm)::backdrop { background: rgba(5, 3, 2, 0.55); }
-html.sh-classic-battle :is(#turn-confirmation .chakrachoose, #surrender-confirm .chakrachoose, #exchange-dialog .exchange_chakra_title) {
+html.sh-classic-battle dialog:is(#turn-confirmation, #exchange-dialog, #surrender-confirm, #target-choice)::backdrop { background: rgba(5, 3, 2, 0.55); }
+html.sh-classic-battle :is(#turn-confirmation .chakrachoose, #surrender-confirm .chakrachoose, #target-choice .chakrachoose, #exchange-dialog .exchange_chakra_title) {
   color: #fff; font: 400 24px/1.1 'Arena Brush', 'Caveat Brush', cursive; letter-spacing: 0.02em;
 }
 html.sh-classic-battle #turn-confirmation .chakrachoosered { color: #ffb15c; }
@@ -364,14 +364,14 @@ html.sh-classic-battle #turn-confirmation .skillpreview { border: 1.5px solid rg
 html.sh-classic-battle #turn-confirmation .end-turn-status,
 html.sh-classic-battle #exchange-dialog [role="status"] { color: #ffc27a; }
 html.sh-classic-battle :is(#exchange-dialog, #turn-confirmation) select { border: 1.5px solid rgba(255, 150, 50, 0.8); border-radius: 6px; background: #1a1412; color: #fff; }
-html.sh-classic-battle :is(#turn-confirmation, #exchange-dialog, #surrender-confirm) :is(.ok-buttonendturn, .cancel-buttonendturn, .ok-buttonexchange, .cancel-buttonexchange) {
+html.sh-classic-battle :is(#turn-confirmation, #exchange-dialog, #surrender-confirm, #target-choice) :is(.ok-buttonendturn, .cancel-buttonendturn, .ok-buttonexchange, .cancel-buttonexchange) {
   border: 1.5px solid rgba(255, 150, 50, 0.85); border-radius: 10px; background: linear-gradient(180deg, #ff9a2e, #c4570b); color: #fff;
   font: 400 22px/1.1 'Arena Brush', 'Caveat Brush', cursive; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6);
 }
-html.sh-classic-battle :is(#turn-confirmation, #exchange-dialog, #surrender-confirm) :is(.cancel-buttonendturn, .cancel-buttonexchange) {
+html.sh-classic-battle :is(#turn-confirmation, #exchange-dialog, #surrender-confirm, #target-choice) :is(.cancel-buttonendturn, .cancel-buttonexchange) {
   background: linear-gradient(180deg, rgba(30, 22, 18, 0.95), rgba(12, 9, 8, 0.95));
 }
-html.sh-classic-battle :is(#turn-confirmation, #exchange-dialog, #surrender-confirm) :is(.ok-buttonendturn, .cancel-buttonendturn, .ok-buttonexchange, .cancel-buttonexchange):not(:disabled):hover {
+html.sh-classic-battle :is(#turn-confirmation, #exchange-dialog, #surrender-confirm, #target-choice) :is(.ok-buttonendturn, .cancel-buttonendturn, .ok-buttonexchange, .cancel-buttonexchange):not(:disabled):hover {
   border-color: #ffd9b0; box-shadow: 0 0 14px rgba(255, 140, 30, 0.8); background: linear-gradient(180deg, #ffad4d, #d8650f); color: #fff;
 }
 html.sh-classic-battle #surrender-confirm .surrender-preview { border: 1.5px solid rgba(255, 150, 50, 0.85); border-radius: 8px; }
@@ -485,8 +485,6 @@ html.sh-classic-battle.battle-portrait #move-panel.opponent-summary .opponent-su
 html.sh-classic-battle.battle-portrait #move-panel.opponent-summary .opponent-summary-stats { width: 312px !important; }
 html.sh-classic-battle.battle-portrait #move-panel .opponent-summary-team { left: 144px; right: auto; top: 118px; }
 html.sh-classic-battle.battle-portrait #move-panel .opponent-summary-face { width: 62px; height: 62px; }
-/* The enemy-team button of a "choose one" skill sits above the target hint. */
-html.sh-classic-battle #move-panel .ingame-target-choice {
-  position: absolute; left: 42%; top: -62px; transform: translateX(-50%); margin: 0; z-index: 5;
-  border-color: rgba(255, 150, 50, 0.8); background: #b5520f; font: 700 12px/1.2 'Arena Condensed', sans-serif; border-radius: 999px;
-}
+/* The "choose one" pop-up (Evening Elephant Next Steps): the skill name under the title, buttons that wrap on a phone. */
+html.sh-classic-battle #target-choice .target-choice-skill { margin: 2px 0 10px; color: #ffc27a; font: 700 14px/1.2 'Arena Condensed', sans-serif; text-transform: uppercase; }
+html.sh-classic-battle #target-choice { text-align: center; }
