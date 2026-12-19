@@ -43,7 +43,7 @@
     ['Unpierceable damage reduction', 'Damage reduction that piercing damage can\'t get past.'],
   ];
 
-  // New terms (Settings > Terms, ../scripts/shinobi-terms.js): the same list with Shield, Armor and Exposed, and the
+  // New terms (Settings > Terms, ../scripts/shinobi-terms.js): the same list with Shield, Armor, Untargetable and Exposed, and the
   // classes that replaced "ignores invulnerability", "cannot be countered" and the rest. Classic terms shows TERMS as is.
   var RENAMED = {
     'Cannot be countered': ['Uncounterable', 'A class. Counter effects can\'t stop this skill.'],
@@ -52,10 +52,11 @@
     'Destructible defense': ['Shield', 'Extra points that soak up damage before health does, until they are destroyed. Affliction damage goes past them. Called destructible defense in classic terms.'],
     'Unpierceable damage reduction': ['Unpierceable Armor', 'Armor that piercing damage can\'t get past.'],
     'Invisible': ['Invisible', 'A class. The enemy team can\'t see this skill or its effects until it is revealed or triggered.'],
+    'Invulnerable': ['Untargetable', 'An Untargetable character can\'t be targeted by new enemy skills (or by the kind of skills named, such as "Untargetable to helpful skills"). Bypassing skills still reach them. Called invulnerable in classic terms.'],
   };
   var ADDED = [
-    ['Bypassing', 'A class. The skill ignores invulnerability, so it still reaches invulnerable characters. "Bypassing damage" in a skill\'s text means only that damage does.'],
-    ['Exposed', 'An Exposed character can\'t reduce damage or become invulnerable. To Expose a character is to make them Exposed.'],
+    ['Bypassing', 'A class. The skill still reaches Untargetable characters. "Bypassing damage" in a skill\'s text means only that damage does.'],
+    ['Exposed', 'An Exposed character can\'t reduce damage or become Untargetable. To Expose a character is to make them Exposed.'],
     ['Soulbound', 'A class for an Instant skill whose lasting effects end when its user dies.'],
     ['Unignorable', 'A class. Effects that let a character ignore skills can\'t ignore this one.'],
   ];
@@ -106,7 +107,7 @@
       backdrop.innerHTML = '<section class="shg-card" role="dialog" aria-modal="true" aria-labelledby="shg-title">'
         + '<header><h2 id="shg-title">Glossary</h2><button type="button" class="shg-close" aria-label="Close">&times;</button></header>'
         + '<p class="shg-sub">What each effect in the skill text means.</p>'
-        + '<label class="shg-terms"><input type="checkbox" class="shg-classic"> Classic terms (destructible defense, damage reduction and the old classes)</label>'
+        + '<label class="shg-terms"><input type="checkbox" class="shg-classic"> Classic terms (destructible defense, damage reduction, invulnerable and the old classes)</label>'
         + '<input class="shg-search" type="search" placeholder="Search terms" aria-label="Search terms">'
         + '<dl class="shg-list"></dl></section>';
       backdrop.addEventListener('click', function (e) {

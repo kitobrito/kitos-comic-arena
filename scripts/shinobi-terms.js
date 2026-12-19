@@ -4,7 +4,8 @@
  * New terms (the default): a skill that ignores invulnerability is classed Bypassing, one that can't be
  * countered, reflected or ignored is classed Uncounterable, Unreflectable or Unignorable, and an invisible skill is
  * classed Invisible, instead of saying so in its text. An Instant skill whose effects end when its user dies is classed Soulbound. Destructible defense is
- * called Shield (Barrier stays Barrier), damage reduction is called Armor, and being unable to reduce damage or
+ * called Shield (Barrier stays Barrier), damage reduction is called Armor, invulnerable is called Untargetable (it is
+ * about which skills can target a character, not about taking no damage), and being unable to reduce damage or
  * become invulnerable is called Exposed.
  *
  * Classic terms (Settings > Terms) shows the text and classes exactly as written. This file only changes what is
@@ -65,6 +66,15 @@
     [/\bdamage reducing effect\b/gi, 'Armor effect'],
     [/\bDamage redu(?:c)?tion\b/g, 'Armor'],
     [/\bdamage redu(?:c)?tion\b/gi, 'Armor'],
+    // Untargetable: invulnerable. Runs after Exposed above, which also reads "invulnerable".
+    // Left-over "ignores invulnerability" (the skill's own is a Bypassing class by now).
+    [/\bIgnores invulnerability\b/g, 'Reaches Untargetable characters'],
+    [/\bignores invulnerability\b/gi, 'reaches Untargetable characters'],
+    [/\bignoring invulnerability\b/gi, 'reaching Untargetable characters'],
+    [/\binvulnerability skill\b/gi, 'Untargetable skill'],
+    [/\b(her|his|their) invulnerability(?! effect)\b/gi, '$1 Untargetable skill'],
+    [/\binvulnerability\b/gi, 'Untargetable'],
+    [new RegExp('\\b' + INVULNERABLE + '\\b', 'gi'), 'Untargetable'],
   ];
   // Text that says "damage reduction" about something else (lowering an enemy's damage) keeps its words.
   var KEEP = [/\bThe damage reduction stacks\b/];
