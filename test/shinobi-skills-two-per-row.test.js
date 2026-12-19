@@ -44,10 +44,10 @@ test('pages load the new files and the news post is published', () => {
   for (const file of fs.readdirSync(root).filter(f => /^shinobi-.*\.html$/.test(f))) {
     const html = read(file);
     if (!html.includes('/scripts/shinobi-site.js')) continue;
-    assert.match(html, /shinobi-site\.js\?v=two-per-row-1/, file);
-    assert.match(html, /tri-portal\.js\?v=two-per-row-1/, file);
+    assert.match(html, /shinobi-site\.js\?v=soul-arena-partner-1/, file);
+    assert.match(html, /tri-portal\.js\?v=soul-arena-partner-1/, file);
   }
-  assert.match(read('scripts/tri-portal.js'), /shinobi-site\.css\?v=two-per-row-1/);
+  assert.match(read('scripts/tri-portal.js'), /shinobi-site\.css\?v=soul-arena-partner-1/);
   const news = read('shinobi-skills-two-per-row-news.cjs');
   assert.match(news, /6a211c11000000000000007f/);
   assert.doesNotMatch(news.match(/const title = '([^']+)'/)[1], /joins|rework|becomes|New character/i);
