@@ -4794,7 +4794,7 @@ globalThis.shinobiEffectTips = {
   },
   "Wire Crucifixion": {
   "enemy": [
-  "Can't reduce damage or become invulnerable.",
+  "Exposed.",
   "Their skills are stunned." ]
   },
   "Kushimaru Sword Parry": {

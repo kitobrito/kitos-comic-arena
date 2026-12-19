@@ -41,6 +41,8 @@ test('Kushimaru: reworked skills, costs, cooldowns, pictures and mission name', 
     ['Wire Strings', 'Passive', []],
   ]);
   assert.match(kushimaru.skills[1].description, /^Deals 15 piercing damage to all enemies/);
+  assert.match(kushimaru.skills[2].description, /fully stunned and Exposed/);
+  assert.ok(globalThis.shinobiEffectTips[id]['Wire Crucifixion'].enemy.includes('Exposed.'));
   for (const skill of kushimaru.skills) assert.ok(fs.existsSync(path.join(arena, art[skill.images[0].asset])), skill.name);
   assert.ok(kushimaru.images.some(ref => ref.kind === 'pageborda' && art[ref.asset] === 'art/kushimaru/portrait.jpg'));
   assert.equal(kushimaru.unlock, 'Mission: The Stitching Needle');
