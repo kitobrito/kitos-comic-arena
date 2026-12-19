@@ -6,21 +6,21 @@ globalThis.shinobiMissions.push({
   category: 'Borders',
   requirements: [],
   unlocks: [],
-  objectives: [
-    'Win 8 battles in a row with Ohnoki (Tsuchikage).',
-    'Win 8 battles in a row with Shinobi War Ohnoki.',
-  ],
+  // Objectives come from the characters' current names (missions.js).
+  objectives: [],
   borderReward: 'art/borders/ohnoki.webp',
   streakGoal: 8,
   streakFighters: ['/chars/tsuchikage-(s)', '/chars/shinobi-alliance-ohnoki-(s)'],
 });
 
-// Each fighter has its own consecutive-win objective.
+// Each fighter has its own consecutive-win objective. A list in a fighter's place is one objective that any of those
+// characters can win (December 19: characters added after the borders), so the border keeps its number of streaks.
 const shinobiBorderMissions = [
   ['kisames-sharks', 'Kisame’s Sharks', 8, 'hoshigaki-kisame-(s)', 'samehada-fusion-kisame-(s)'],
   ['1-tailed', 'One-Tail Kyuubi', 8, 'kyuubi-naruto', 'uzumaki-naruto'],
   ['madaras-susanoo', 'Madara’s Susanoo', 10, 'uchiha-madara', 'edo-tensei-susanoo-madara-(s)'],
-  ['orochimarus-snakes', 'Orochimaru’s Snakes', 8, 'orochimaru', 'orochimaru-(s)'],
+  ['orochimarus-snakes', 'Orochimaru’s Snakes', 8, 'orochimaru',
+    ['orochimaru-(s)', 'white-snake-orochimaru-(s)', 'eight-headed-serpent-(s)']],
   ['4-tailed', 'Four-Tail Cloak', 8, 'kyuubi-naruto', 'four-tail-kyuubi-naruto-(s)'],
   ['mizukage', 'Mizukage', 8, 'mizukage-(s)', 'shinobi-alliance-mei-(s)'],
   ['amaterasu', 'Amaterasu', 8, 'uchiha-itachi-(s)', 'mangekyou-sasuke-(s)'],
@@ -28,22 +28,22 @@ const shinobiBorderMissions = [
   ['gaara', 'Gaara’s Sand', 8, 'gaara-of-the-desert', 'shinobi-alliance-gaara-(s)'],
   ['shinos-bugs', 'Shino’s Bugs', 8, 'aburame-shino', 'shinobi-alliance-shino-(s)'],
   ['six-tailed-3', 'Six-Tail Kyuubi', 9, 'kurama', 'sennin-naruto-(s)'],
-  ['toads', 'Mount Myoboku Toads', 8, 'sennin-jiraiya-(s)', 'sennin-naruto-(s)'],
+  ['toads', 'Mount Myoboku Toads', 8, ['sennin-jiraiya-(s)', 'fukasaku-(s)', 'shima-(s)'], 'sennin-naruto-(s)'],
   ['8th-gate', 'Eighth Gate', 12, 'shinobi-war-might-guy-(s)', 'shinobi-alliance-lee-(s)'],
   ['wood-style', 'Wood Style', 8, 'shodai-hokage', 'yamato-(s)'],
   ['deidara', 'Deidara’s Explosive Art', 8, 'deidara-(s)', 'true-art-deidara-(s)'],
-  ['rasenshuriken', 'Rasenshuriken', 8, 'fuuton-naruto-(s)', 'shinobi-alliance-naruto-(s)'],
+  ['rasenshuriken', 'Rasenshuriken', 8, 'fuuton-naruto-(s)', ['shinobi-alliance-naruto-(s)', 'kurama-chakra-mode-ii-naruto']],
   ['shisuis-susanoo', 'Shisui’s Susanoo', 10, 'uchiha-shisui-(s)', 'uchiha-itachi-(s)'],
   ['6th-gate', 'Sixth Gate', 8, 'maito-gai', 'shinobi-war-might-guy-(s)'],
   ['pain', 'Six Paths of Pain', 10, 'deva-path-pein-(s)', 'nagato-(s)'],
   ['sasukes-susanoo', 'Sasuke’s Susanoo', 10, 'mangekyou-sasuke-(s)', 'susanoo-sasuke-(s)'],
   ['akatsuki', 'Akatsuki', 8, 'uchiha-itachi-(s)', 'hoshigaki-kisame-(s)', 'deidara-(s)'],
-  ['truthseeking-orbs', 'Truth-Seeking Orbs', 12, 'shinobi-alliance-naruto-(s)', 'shinobi-war-tobi-(s)'],
+  ['truthseeking-orbs', 'Truth-Seeking Orbs', 12, 'shinobi-alliance-naruto-(s)', ['shinobi-war-tobi-(s)', 'ten-tailed-obito-(s)']],
   ['chidori', 'Chidori', 8, 'uchiha-sasuke', 'young-kakashi'],
   ['itachis-susanoo', 'Itachi’s Susanoo', 10, 'susanoo-itachi-(s)', 'et-susanoo-itachi-(s)'],
   ['kakashi-susanoo', 'Kakashi’s Susanoo', 10, 'shinobi-alliance-kakashi-(s)', 'uchiha-obito'],
   ['wood-dragon', 'Wood Dragon', 10, 'senju-hashirama', 'et-mokuton-madara-(s)'],
-  ['gedo-mazo', 'Gedo Mazo', 10, 'shinobi-war-tobi-(s)', 'edo-tensei-nagato-(s)'],
+  ['gedo-mazo', 'Gedo Mazo', 10, ['shinobi-war-tobi-(s)', 'gedo-mazo'], 'edo-tensei-nagato-(s)'],
 ];
 globalThis.shinobiMissions.push(...shinobiBorderMissions.map(([key, name, streakGoal, ...fighters]) => ({
   id: `/mission/${key}-border`,
@@ -54,5 +54,6 @@ globalThis.shinobiMissions.push(...shinobiBorderMissions.map(([key, name, streak
   objectives: [],
   borderReward: `art/borders/${key}.webp`,
   streakGoal: Math.min(streakGoal, 9),
-  streakFighters: fighters.map(fighter => `/chars/${fighter}`),
+  streakFighters: fighters.map(fighter => `/chars/${[fighter].flat()[0]}`),
+  streakOptions: fighters.map(fighter => [fighter].flat().map(id => `/chars/${id}`)),
 })));
