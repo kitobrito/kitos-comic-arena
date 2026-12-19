@@ -8283,8 +8283,9 @@ globalThis.buildShinobiKits = ({
           const rounds = stacksOf(u);
           if (rounds > 0) targets.forEach(t => stun(g, t, 'all', rounds));
         }, { allow: awakenedOnly, cooldownTax: (_g, u) => stacksOf(u) + 2 }),
-        // Lightning Apocalypse: ignores invulnerability and cannot be countered or reflected (its text says so).
-        enemies((g, u, targets) => targets.forEach(t => hit(g, u, t, 5 + 10 * stacksOf(u), 'piercingIgnoresGuard')),
+        // Lightning Apocalypse: cannot be countered or reflected (its text says so). Not Bypassing since December 19
+        // (kito): it passes over Untargetable enemies.
+        enemies((g, u, targets) => targets.forEach(t => hit(g, u, t, 5 + 10 * stacksOf(u), 'piercing')),
           { allow: awakenedOnly }),
         // Titan Statue (Dormant), then (Awakened): passives, never used from the skill bar.
         { ...locked, replace: (_g, u) => (u.gedoAwakened ? { ...locked, catalogIndex: 4 } : null) },

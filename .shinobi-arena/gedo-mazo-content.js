@@ -30,7 +30,7 @@
         `All enemies are fully stunned for 0 turns. This skill lasts 1 additional turn for every stack of ${stacks} it has.`,
         'Duration +2 turns', 'shockwave-cataclysm', 'Physical, Ranged, Instant.', 'random', 'random', 'random'),
       skill('Lightning Apocalypse',
-        `Deals 5 piercing damage to the enemy team. This deals 10 additional damage for every stack of ${stacks} it has. This skill ignores invulnerability and cannot be countered or reflected.`,
+        `Deals 5 piercing damage to the enemy team. This deals 10 additional damage for every stack of ${stacks} it has. This skill cannot be countered or reflected.`,
         2, 'lightning-apocalypse', 'Chakra, Instant, Ranged.', 'ninjutsu', 'ninjutsu', 'random'),
       skill('Titan Statue (Dormant)',
         `Gedo Mazo ignores all skills and effects while its allies are alive, and cannot use any skill except for ${stacks}. When its allies are dead, Gedo Mazo awakens and this swaps to Titan Statue (Awakened).`,
