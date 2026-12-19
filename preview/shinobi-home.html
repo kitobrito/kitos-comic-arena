@@ -7,6 +7,11 @@
     (function () {
       const rel = v => v && /^\/(scripts|styles|assets)\//.test(v) ? '..' + v.split('?')[0] : null;
       const fix = node => { if (node.nodeType !== 1) return; for (const key of ['src', 'href']) { const v = rel(node.getAttribute(key)); if (v) node.setAttribute(key, v); } };
+      const deep = node => { fix(node); node && node.querySelectorAll && node.querySelectorAll('[src],[href]').forEach(fix); return node; };
+      for (const [proto, name] of [[Node.prototype, 'appendChild'], [Node.prototype, 'insertBefore'], [Element.prototype, 'append'], [Element.prototype, 'prepend'], [Element.prototype, 'replaceChildren']]) {
+        const real = proto[name];
+        proto[name] = function (...args) { args.forEach(a => a && a.nodeType && deep(a)); return real.apply(this, args); };
+      }
       new MutationObserver(list => list.forEach(m => { if (m.type === 'attributes') fix(m.target); m.addedNodes.forEach(n => { fix(n); n.querySelectorAll && n.querySelectorAll('[src],[href]').forEach(fix); }); }))
         .observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'href'] });
       const news = { posts: [{ id: 'p', author: 'Arena Team', createdAt: '2026-12-19T04:10:00Z', arena: 'shinobi', title: 'New partner: Soul-Arena Remake',
