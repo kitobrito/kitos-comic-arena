@@ -173,17 +173,42 @@
     roleSelect.addEventListener('change', function () { draw(); });
     tools.appendChild(roleSelect);
     // Classic terms: show skill text and classes as they were worded before Shield, Armor, Exposed and the new classes.
+    // The switch sits with the filters and again beside the Skills heading of the open character; both stay in step.
     var shownFighter = null;
-    if (window.ShinobiTerms) {
-      var termsLabel = el('label', 'shinobi-terms-toggle');
-      var termsBox = el('input'); termsBox.type = 'checkbox'; termsBox.checked = window.ShinobiTerms.classic();
-      termsBox.setAttribute('aria-label', 'Classic terms');
-      termsBox.addEventListener('change', function () {
-        window.ShinobiTerms.set(termsBox.checked ? 'classic' : 'new');
-        if (shownFighter && !detail.hidden) show(shownFighter);
+    var termsBoxes = [];
+    function termsSwitch(extraClass) {
+      var label = el('label', 'shinobi-terms-toggle' + (extraClass ? ' ' + extraClass : ''));
+      label.title = 'Show skill text and classes in the old wording';
+      var box = el('input'); box.type = 'checkbox'; box.checked = window.ShinobiTerms.classic();
+      box.setAttribute('aria-label', 'Classic terms');
+      box.addEventListener('change', function () { window.ShinobiTerms.set(box.checked ? 'classic' : 'new'); });
+      label.append(box, el('span', 'shinobi-terms-toggle-text', 'Classic terms'));
+      label.classList.toggle('is-on', box.checked);
+      termsBoxes.push(box);
+      return label;
+    }
+    // Only the open character's skills are redrawn, so the switch that was tapped stays put (and keeps focus),
+    // and any open Kurama box stays open.
+    var shownSkills = null;
+    function redrawSkills() {
+      if (!shownFighter || !shownSkills || !shownSkills.isConnected) return;
+      var open = Array.prototype.map.call(shownSkills.querySelectorAll('details.shinobi-skill-group[open] > summary'), function (s) { return s.firstChild && s.firstChild.textContent; });
+      var fresh = skillList(shownFighter.skills, shownFighter);
+      fresh.querySelectorAll('details.shinobi-skill-group').forEach(function (box) {
+        var name = box.querySelector('summary').firstChild;
+        if (name && open.indexOf(name.textContent) !== -1) box.open = true;
       });
-      termsLabel.append(termsBox, ' Classic terms');
-      tools.appendChild(termsLabel);
+      shownSkills.replaceWith(fresh);
+      shownSkills = fresh;
+    }
+    if (window.ShinobiTerms) {
+      tools.appendChild(termsSwitch());
+      window.addEventListener(window.ShinobiTerms.EVENT, function () {
+        var classic = window.ShinobiTerms.classic();
+        termsBoxes = termsBoxes.filter(function (box) { return box.isConnected; });
+        termsBoxes.forEach(function (box) { box.checked = classic; box.parentNode.classList.toggle('is-on', classic); });
+        if (!detail.hidden) redrawSkills();
+      });
     }
     var search = el('input', 'shinobi-search'); search.type = 'search'; search.placeholder = 'Search characters or skills...'; search.setAttribute('aria-label', 'Search characters or skills');
     var count = el('p', 'shinobi-count'); count.setAttribute('role', 'status');
@@ -251,7 +276,12 @@
         if (isAdmin(user)) copy.appendChild(link(editorHref(fighter.slug), 'Edit this character', 'shinobi-edit-link'));
       });
       var skills = skillList(fighter.skills, fighter);
-      detail.replaceChildren(head, el('h3', 'shinobi-skills-title', 'Skills'), skills);
+      var skillsHead = el('div', 'shinobi-skills-head');
+      skillsHead.appendChild(el('h3', 'shinobi-skills-title', 'Skills'));
+      if (window.ShinobiTerms) skillsHead.appendChild(termsSwitch('is-in-detail'));
+      detail.replaceChildren(head, skillsHead, skills);
+      shownSkills = skills;
+      termsBoxes = termsBoxes.filter(function (box) { return box.isConnected; });
       grid.querySelectorAll('.shinobi-character-card').forEach(function (card) { card.classList.toggle('active', card.getAttribute('href') === characterHref(fighter.slug)); });
       detail.scrollIntoView({ block: 'nearest' });
     }

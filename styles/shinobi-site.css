@@ -63,21 +63,56 @@ html#reference-home.tp-on body[data-page-arena="shinobi"] .reference-inner-conte
 .reference-inner-content .shinobi-detail-tag { margin: 0 0 4px !important; color: #a1620a !important; font-weight: 700 !important; text-transform: uppercase !important; font-size: 10px !important; letter-spacing: .1em; }
 .reference-inner-content .shinobi-detail-unlock { font-weight: 700 !important; }
 .reference-inner-content .shinobi-detail-close { position: absolute; right: 6px; top: 6px; width: 26px; min-height: 26px; padding: 0 !important; font-size: 16px !important; line-height: 1 !important; }
-.shinobi-skill-list { display: grid; gap: 8px; }
-.shinobi-skill { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; padding: 8px; border: 1px solid #e3d9c8; background: #fff; }
-/* Alternate skill sets (Kurama): folded boxes that open with a tap. */
-.shinobi-skill-group { border: 1px solid #d9c9ab; background: #faf5ea; }
+/* Skills sit two to a row, split by thin lines. Each skill draws its own right and bottom line and the list draws
+   the top and left, so a lone last skill (an odd count) keeps a neat box with an empty space beside it. */
+.shinobi-skill-list, .shinobi-skill-group-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch;
+  border-top: 1px solid #d9c9ab; border-left: 1px solid #d9c9ab; }
+.shinobi-skill { display: grid; grid-template-columns: 48px minmax(0, 1fr); grid-template-rows: auto; column-gap: 8px; align-content: start;
+  min-width: 0; padding: 8px; border: 0; border-right: 1px solid #d9c9ab; border-bottom: 1px solid #d9c9ab; background: #fff; }
+/* The picture and the name share the top line; the text and the classes, cooldown and chakra use the full width under them. */
+.shinobi-skill-text { display: contents; }
+.shinobi-skill-art { width: 64px; height: 64px; object-fit: cover; border: 2px solid #1d1726; }
+.shinobi-skill > .shinobi-skill-art { grid-column: 1; grid-row: 1; width: 48px; height: 48px; }
+.reference-inner-content .shinobi-skill h3, .shinobi-skill h3 { grid-column: 2; grid-row: 1; align-self: center; min-width: 0; overflow-wrap: anywhere; }
+.shinobi-skill > .shinobi-skill-text > p { grid-column: 1 / -1; min-width: 0; overflow-wrap: break-word; }
+.shinobi-skill > .shinobi-skill-text > p:first-of-type { margin-top: 6px !important; }
+/* Alternate skill sets (Kurama): folded boxes that open with a tap, each across the whole row. */
+.shinobi-skill-group { grid-column: 1 / -1; border: 0; border-right: 1px solid #d9c9ab; border-bottom: 1px solid #d9c9ab; background: #faf5ea; }
 .shinobi-skill-group > summary { cursor: pointer; padding: 10px 12px; font-weight: 700; color: #6b3d16; list-style-position: inside; }
 .shinobi-skill-group > summary:hover, .shinobi-skill-group > summary:focus-visible { background: #f3e8d2; }
 .shinobi-skill-group-count { margin-left: 8px; font-weight: 400; font-size: .85em; color: #8a7458; }
 .shinobi-skill-group-count::before { content: '(tap to show '; }
 .shinobi-skill-group[open] .shinobi-skill-group-count::before { content: '(tap to hide '; }
 .shinobi-skill-group-count::after { content: ')'; }
-.shinobi-skill-group-list { display: grid; gap: 8px; padding: 0 8px 8px; }
-.shinobi-skill-art { width: 64px; height: 64px; object-fit: cover; border: 2px solid #1d1726; }
-.reference-inner-content .shinobi-skill h3 { margin: 0 0 2px !important; font-size: 16px !important; }
+.shinobi-skill-group-list { margin: 0 8px 8px; }
+.reference-inner-content .shinobi-skill h3 { margin: 0 !important; font-size: 16px !important; line-height: 1.1 !important; }
 .reference-inner-content .shinobi-skill p { margin: 0 0 3px !important; }
 .reference-inner-content .shinobi-skill-meta { color: #5d6878 !important; font-size: 11px !important; text-transform: uppercase !important; }
+/* Phones: slightly smaller text so two skills fit side by side. */
+@media (max-width: 540px) {
+  .shinobi-skill { grid-template-columns: 40px minmax(0, 1fr); column-gap: 6px; padding: 6px; }
+  .shinobi-skill > .shinobi-skill-art { width: 40px; height: 40px; }
+  .reference-inner-content .shinobi-skill h3 { font-size: 14px !important; }
+  .reference-inner-content .shinobi-skill p { font-size: 11.5px !important; line-height: 1.4 !important; }
+  .reference-inner-content .shinobi-skill-meta { font-size: 9.5px !important; }
+  .shinobi-skill-group-list { margin: 0 4px 4px; }
+}
+/* Skills heading of the open character, with the Classic terms switch beside it. */
+.shinobi-skills-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 10px 0 8px; }
+.reference-inner-content .shinobi-skills-head .shinobi-skills-title { margin: 0 !important; }
+/* Classic terms switch: a pill with a sliding knob, easy to tap on a phone. */
+.shinobi-terms-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 12px 4px 6px; border: 1px solid #c9b38f;
+  border-radius: 999px; background: #fff8ec; color: #6b3d16; font: 700 12px/1.2 'Trebuchet MS', Verdana, sans-serif; cursor: pointer; user-select: none;
+  position: relative; -webkit-tap-highlight-color: transparent; }
+.shinobi-terms-toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.shinobi-terms-toggle::before { content: ''; flex: none; width: 34px; height: 20px; border-radius: 999px; background: #cbbda6;
+  box-shadow: inset 0 1px 2px #0003; transition: background .15s; }
+.shinobi-terms-toggle::after { content: ''; position: absolute; left: 9px; top: 50%; width: 14px; height: 14px; margin-top: -7px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 2px #0005; transition: transform .15s; }
+.shinobi-terms-toggle.is-on::before { background: var(--shinobi-orange, #ff8a1f); }
+.shinobi-terms-toggle.is-on::after { transform: translateX(14px); }
+.shinobi-terms-toggle:has(input:focus-visible) { outline: 2px solid var(--shinobi-orange, #ff8a1f); outline-offset: 2px; }
+.shinobi-terms-toggle:hover { border-color: var(--shinobi-orange, #ff8a1f); }
 .shinobi-chakra { width: 11px; height: 11px; margin-left: 2px; vertical-align: -1px; border: 1px solid #000; }
 
 /* ---- Missions. */
