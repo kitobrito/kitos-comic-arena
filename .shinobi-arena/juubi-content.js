@@ -79,9 +79,12 @@
         2, 'spiked-flesh-barrier.jpg', 'Physical, Instant.', 'random', 'random'),
     ],
   };
-  // They sit right after the nine tailed beasts (after Kurama), the beasts the Juubi is made of.
+  // They sit right after the nine tailed beasts (after Kurama), the beasts the Juubi is made of, with Gedo Mazo, the
+  // Ten-Tails' empty husk, moved right before the Juubi (kito, December 20).
+  const gedoAt = roster.findIndex(fighter => fighter.id === '/chars/gedo-mazo');
+  const gedo = gedoAt < 0 ? [] : roster.splice(gedoAt, 1);
   const kurama = roster.findIndex(fighter => fighter.id === '/chars/kurama');
-  roster.splice(kurama < 0 ? roster.length : kurama + 1, 0, juubi, fission);
+  roster.splice(kurama < 0 ? roster.length : kurama + 1, 0, ...gedo, juubi, fission);
   // Akatsuki mission (kito's picture). The goal is a proposal waiting on kito: 6 wins in a row with Gedo Mazo and
   // Ten-Tailed Obito (S) on the same team (`together`, as in Gedo Mazo's mission; missions.js).
   globalThis.shinobiMissions.push({
