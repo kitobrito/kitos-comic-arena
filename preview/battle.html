@@ -51,6 +51,14 @@
       start.click();
     }, 500);
   </script>
+<script>
+    // Preview only: page errors show in a box at the bottom.
+    const showError = text => { const box = document.getElementById('preview-errors') || Object.assign(document.createElement('pre'), { id: 'preview-errors' });
+      box.style.cssText = 'position:fixed;left:0;right:0;bottom:0;max-height:30vh;overflow:auto;background:#300;color:#fff;font:12px monospace;z-index:99999;margin:0;padding:6px;white-space:pre-wrap';
+      box.textContent += text + '\n'; document.body?.append(box); };
+    addEventListener('error', event => showError('error: ' + event.message + ' @ ' + event.filename + ':' + event.lineno));
+    addEventListener('unhandledrejection', event => showError('rejection: ' + (event.reason?.stack || event.reason)));
+  </script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Shinobi Arena</title>
