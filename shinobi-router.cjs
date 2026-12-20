@@ -71,6 +71,7 @@ const fighterContentFiles = [
     'balance-pass-content.js', 'neji-rework-content.js', 'reaper-of-death-content.js', 'drunken-lee-rework-content.js', 'hidan-rework-content.js', 'mangekyou-sasuke-rework-content.js', 'akatsuki-sasuke-content.js',
     'puppeteer-chiyo-content.js', 'ten-puppets-chiyo-content.js', 'kazekage-sasori-content.js',
     'true-form-sasori-content.js', 'shukaku-content.js', 'matatabi-content.js', 'isobu-content.js', 'son-goku-content.js', 'kokuo-content.js', 'saiken-content.js', 'chomei-content.js', 'gyuki-content.js', 'kurama-content.js', 'kurama-chakra-mode-ii-naruto-content.js', 'gedo-mazo-content.js', 'juubi-content.js', 'might-guy-8th-gate-content.js', 'kushimaru-rework-content.js', 'battle-faces-content.js',
+    'ameyuri-ringo-content.js', 'preta-path-rework-content.js', 'retired-fighters.js',
 ];
 
 module.exports = function shinobiRouter(directory, requireSession, getUsers, bots = null, turnDurationMs = durationMs, getMatches = () => null, requirePageSession = requireSession, getCollection = () => null) {
@@ -441,7 +442,8 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
     // ---- Public data for the Shinobi Arena website pages (characters, missions, ladder, profiles).
     // Same information the selection screen shows, without needing a session.
     for (const module of ['mission-art.js', 'missions.js', 'roles.js']) require(path.join(directory, module));
-    const { roster: siteRoster, art: siteArt } = globalThis.shinobiRoster;
+    const { roster, art: siteArt } = globalThis.shinobiRoster;
+    const siteRoster = roster.filter(fighter => !fighter.retired);
     const siteMissions = globalThis.ShinobiMissions.missions;
     // Art numbers shift when pictures are added, so each URL carries a fingerprint of the picture itself:
     // a phone that cached the old picture under that number fetches the new one.
@@ -585,7 +587,9 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         if (field === 'team') {
             // The Juubi's whole team holds two Ten-Tails Fissions; any other squad has three different characters.
             if (!engine.wholeSquad(value) && (!Array.isArray(value) || value.length > 3 || new Set(value).size !== value.length ||
-                !value.every(id => engine.ready.has(id) && !engine.squadOf(id)))) return res.status(400).json({ error: 'Invalid squad.' });
+                !value.every(id => engine.ready.get(id) && !engine.ready.get(id).retired && !engine.squadOf(id)))) {
+                return res.status(400).json({ error: 'Invalid squad.' });
+            }
         } else if (field === 'missions') {
             if (!value || !Array.isArray(value.completed) || !Array.isArray(value.trackedMissions ?? []) ||
                 (value.equippedBorder !== undefined &&

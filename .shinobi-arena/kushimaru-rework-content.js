@@ -42,7 +42,6 @@
   if (mission) {
     mission.name = 'The Stitching Needle';
     // kito: the goal uses the Seven Swordsmen of the Mist (any one of them wins it), not the site's automatic pick.
-    // Only swordsmen everyone owns: the locked Kisame (S) and Kisame (Shark Form) are left out.
     mission.relatedFighters = ['momochi-zabuza', 'edo-tensei-zabuza-(s)', 'hoshigaki-kisame', 'kisame-body-double-(s)',
       'edo-tensei-mangetsu-(s)', 'edo-tensei-jinpachi-(s)', 'edo-tensei-jinin-(s)', 'edo-tensei-ameyuri-(s)',
       'edo-tensei-fuguki-(s)', 'chojuro-(s)'].map(slug => '/chars/' + slug);

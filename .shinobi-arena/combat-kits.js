@@ -5750,25 +5750,46 @@ globalThis.buildShinobiKits = ({
       enemy((g, u, t) => hit(g, u, t, 25, 'piercingIgnoresGuard')),
       block,
     ],
-    'preta-path-pein-(s)': [
-      enemy((g, u, t) => { disrupt(g, t, ['bloodline', 'genjutsu'], u); hit(g, u, t, 25, 'piercing'); }),
-      self((g, u) => {
-        apply(g, u, 'absoluteGuard', 1);
-        trap(g, u, u, 1, (game, source, _target, _classes, { skill }) => {
-          if (!dealsDamage(skill.description)) return false;
-          for (const ref of skill.images.filter(entry => entry.kind === 'page-energy')) {
-            const type = chakraIcons[ref.asset];
-            if (type && type !== 'random') disrupt(game, source, [type], u);
-          }
-          return false;
-        });
+    'preta-path-pein-(s)': Object.assign([
+      enemy((g, u, t) => {
+        const blast = g.context?.pretaBlast ?? {
+          bonus: u.pretaBlastBonus ?? 0,
+          teamDrain: window(g, u, 'pretaTeamDrain'),
+          stealHealth: window(g, u, 'pretaStealHealth'),
+        };
+        const enemyTeam = living(g, 1 - u.side);
+        if (blast.teamDrain && enemyTeam.length) {
+          disrupt(g, t.side === u.side ? enemyTeam[0] : t, chakraTypes, u);
+        }
+        const amount = 5 + blast.bonus;
+        if (blast.stealHealth) heal(g, u, hit(g, u, t, amount, 'affliction'));
+        else hit(g, u, t, amount, 'piercing');
       }),
       enemy((g, u, t) => {
-        if (available(g, u, t)) apply(g, t, 'harmStun', 1, true, true);
-        disrupt(g, t, ['bloodline', 'genjutsu'], u, true);
+        apply(g, t, 'pretaNinjutsuTax', 2, true, true);
+        when(g, u, 'pretaTeamDrain', 1, 1);
       }),
-      block,
-    ],
+      enemy((g, u, t) => {
+        apply(g, t, 'pretaBloodlineTax', 2, true, true);
+        when(g, u, 'pretaStealHealth', 1, 1);
+      }),
+      move('ally', (g, u, t) => {
+        hidden(g, t, 'pretaEnergyReversal', 1, ({ harmful, source }) => {
+          if (harmful && source.side !== t.side && u.hp) u.pretaBlastBonus = (u.pretaBlastBonus ?? 0) + 10;
+        });
+      }),
+    ], { afterCast: (g, u) => {
+      if (g.context.index === 0) {
+        g.context.pretaBlast = {
+          bonus: u.pretaBlastBonus ?? 0,
+          teamDrain: window(g, u, 'pretaTeamDrain'),
+          stealHealth: window(g, u, 'pretaStealHealth'),
+        };
+        u.pretaBlastBonus = 0;
+      } else if (g.context.index === 1 || g.context.index === 2) {
+        u.pretaBlastBonus = (u.pretaBlastBonus ?? 0) + 10;
+      }
+    } }),
     'naraka-path-pein-(s)': [
       enemies((g, u, targets) => targets.forEach(t => {
         mark(g, t, u, 'outerPath', 3);
@@ -6562,29 +6583,58 @@ globalThis.buildShinobiKits = ({
       }),
       block,
     ],
-    'edo-tensei-ameyuri-(s)': [
-      enemy((g, u, t) => {
-        const delayed = effect(g, t, 'cooldownFreeze') || effect(g, t, 'lightningTax');
-        hit(g, u, t, delayed ? 30 : 20, 'piercing');
-        if (available(g, u, t)) apply(g, t, 'cooldownFreeze', 2, true, true);
-      }),
-      enemy((g, u, target) => allEnemies(g, u).forEach(t => {
-        hit(g, u, t, (t === target ? 35 : 15) + (effect(g, t, 'cooldownFreeze') ? 10 : 0), 'piercing');
-        if (available(g, u, t)) apply(g, t, 'lightningTax', 1, 1, true);
-      })),
-      enemies((g, u, targets) => {
-        const duration = (u.flowUses ?? 0) + 1;
-        u.flowUses = duration;
-        for (const t of targets) {
-          if (!available(g, u, t)) continue;
-          apply(g, t, 'lightningTax', duration, 1, true);
-          for (let round = 1; round <= duration; round++) later(g, u, round, () => {
-            if (t.acted !== g.turn - 1) mark(g, t, u, 'flowOpening', 1);
-          });
+    'edo-tensei-ameyuri-(s)': (() => {
+      const key = 'ameyuriElectricity';
+      const electrified = (g, u, t) => count(t, u, key) && marked(g, t, u, key);
+      const chargedEnemies = (g, u) => living(g, 1 - u.side).filter(t => electrified(g, u, t));
+      const asElectricity = (g, u, run) => strikeAs(g, u, 'Electricity', 4, 'chakra, instant', run);
+      const refresh = (g, u, t) => mark(g, t, u, key, count(t, u, key).maxRounds);
+
+      function addElectricity(g, u, t, rounds) {
+        const current = electrified(g, u, t) ? count(t, u, key) : null;
+        const oldExpiry = current ? t.marks.get(u)[key] : g.turn - 1;
+        const expiry = oldExpiry + rounds * 2;
+        const before = g.statusContext;
+        g.statusContext = { source: u, index: 4, name: 'Electricity' };
+        try { mark(g, t, u, key, (expiry - g.turn + 1) / 2); } finally {
+          if (before) g.statusContext = before; else delete g.statusContext;
         }
-      }),
-      block,
-    ],
+        if (t.marks.get(u)?.[key] !== expiry) return;
+        if (current) {
+          current.maxRounds += rounds;
+          return;
+        }
+        const charge = { maxRounds: rounds };
+        setCount(t, u, key, charge);
+        asElectricity(g, u, () => watchCasts(g, u, t, Infinity, game => asElectricity(game, u, () => {
+          refresh(game, u, t);
+          const frozenUntil = t.effects.cooldownFreeze?.until ?? -1;
+          if (frozenUntil < game.turn + 1) apply(game, t, 'cooldownFreeze', 1, true, true);
+          for (const enemy of chargedEnemies(game, u)) hit(game, u, enemy, 5, 'piercingIgnoresGuard');
+        }), () => electrified(g, u, t) && count(t, u, key) === charge));
+      }
+
+      return [
+        enemies((g, u, targets) => targets.forEach(t => addElectricity(g, u, t, 2))),
+        enemy((g, u, t) => {
+          hit(g, u, t, 30, electrified(g, u, t) ? 'affliction' : 'normal');
+          if (g.context?.noEffects || g.context?.convert || effect(g, u, 'ignoreHelpful')) return;
+          apply(g, u, 'ameyuriThunderGate', 1);
+          trap(g, u, u, 1, (game, source) => {
+            if (source.side !== u.side) asElectricity(game, u, () => addElectricity(game, u, source, 1));
+            return false;
+          });
+        }),
+        enemy((g, u, t) => {
+          const charged = chargedEnemies(g, u);
+          hit(g, u, t, 40 + charged.length * 5, 'piercingIgnoresGuard');
+          if (!g.context?.noEffects && !g.context?.convert) asElectricity(g, u, () => {
+            charged.forEach(target => refresh(g, u, target));
+          });
+        }, { ignoresInvulnerability: true }),
+        block,
+      ];
+    })(),
     'edo-tensei-fuguki-(s)': [
       enemy((g, u, t) => {
         hit(g, u, t, 20 + 5 * count(t, u, 'hairSpikes'), 'piercing');

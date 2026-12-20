@@ -118,7 +118,7 @@ globalThis.ShinobiMissions = (() => {
   // bought or unlocked by mission.
   // These ones come only from their mission (the store doesn't sell them).
   const missionOnlyCharacters = new Set(['hatake-kakashi-(s)', 'shinobi-war-might-guy-(s)', 'shinobi-alliance-a-(s)',
-    'twin-dragons-might-guy', 'et-mokuton-madara-(s)', 'shinobi-alliance-ohnoki-(s)',
+    'twin-dragons-might-guy', 'et-mokuton-madara-(s)', 'shinobi-alliance-ohnoki-(s)', 'preta-path-pein-(s)',
     // Kazekage Puppeteer Sasori (S) (December 12 rework of Sasori of the Red Sand (S)): Master of Puppets again.
     'sasori-of-the-red-sand-(s)',
     // True Form Sasori (S) (December 12 rework): Perfection Achieved again.
@@ -134,7 +134,7 @@ globalThis.ShinobiMissions = (() => {
     'mother-and-father-puppeteer-chiyo-(s)', 'shukaku', 'matatabi', 'isobu', 'son-goku', 'kokuo', 'saiken', 'chomei', 'gyuki', 'kurama',
     'kurama-chakra-mode-ii-naruto', 'gedo-mazo', 'might-guy-8th-gate', 'akatsuki-sasuke',
     // Kushimaru Kuriarare (Reanimated) (December 19 rework): kito locked him behind The Stitching Needle.
-    'edo-tensei-kuriarare-(s)',
+    'edo-tensei-kuriarare-(s)', 'edo-tensei-ameyuri-(s)',
     // Juubi - Ten-Tails (December 20): his Akatsuki mission, Rebirth of the Ten-Tails. His Fissions come with him.
     'juubi'].map(slug => '/chars/' + slug).concat([...missionOnlyCharacters]));
   // The lowest mission rank that unlocks each character (characters with no mission are always owned).
@@ -162,6 +162,7 @@ globalThis.ShinobiMissions = (() => {
     const scored = roster
       // A character that can't be picked on its own (the Ten-Tails Fissions come only with the Juubi) can't win a mission.
       .filter(fighter => !fighter.squadOf && !mission.unlocks.includes(fighter.id) &&
+        !fighter.retired &&
         !rewardNames.has(simplify(missionName(fighter))) && (!unlockRank.has(fighter.id) || unlockRank.get(fighter.id) < rank))
       .map(fighter => ({ fighter, score: words(missionName(fighter)).reduce((sum, word) =>
         sum + (rewardWords.has(word) ? 2 : 0) + (missionWords.has(word) ? 1 : 0), 0) }))
@@ -180,7 +181,8 @@ globalThis.ShinobiMissions = (() => {
       text: `Win ${goal} battles${type === 'streak' ? ' in a row' : ''} with ${listNames(fighters)}.` };
   }
 
-  const missions = globalThis.shinobiMissions.map(mission => {
+  const missions = globalThis.shinobiMissions.filter(mission =>
+    !mission.unlocks.length || mission.unlocks.some(id => !rosterById.get(id)?.retired)).map(mission => {
     const displayRewards = mission.rewards?.map(displayText);
     if (mission.borderReward) {
       // One streak per objective; an objective can list more than one character (any of them wins it).
@@ -210,7 +212,8 @@ globalThis.ShinobiMissions = (() => {
     }
     // Missions with their own objectives keep the characters they name (the first three); the rest get
     // related characters and are worked on by tracking them, as before.
-    const named = [...new Set(mission.objectives.map(objective).filter(Boolean).flatMap(rule => rule.fighters))].slice(0, 3);
+    const named = [...new Set(mission.objectives.map(objective).filter(Boolean).flatMap(rule => rule.fighters))]
+      .filter(id => !rosterById.get(id)?.retired).slice(0, 3);
     const custom = !named.length;
     const { rule, text } = unlockGoal(mission, custom ? relatedFighters(mission) : named);
     return { ...mission, displayObjectives: [text], displayRewards, rules: [rule], available: true, ...(custom ? { custom } : {}) };
@@ -259,11 +262,11 @@ globalThis.ShinobiMissions = (() => {
   // Every character is unlocked for everyone except the ones in newCharacters, which still need their mission or the store.
   const progressKey = mission => mission.progressKey ?? mission.id;
   const complete = mission => state.completed.includes(progressKey(mission));
-  const owned = id => !newCharacters.has(id) || !unlocks.has(id) ||
+  const owned = id => !rosterById.get(id)?.retired && (!newCharacters.has(id) || !unlocks.has(id) ||
     (!missionOnlyCharacters.has(id) && globalThis.ShinobiProfile?.account?.purchased?.includes(id)) ||
-    required(id).some(complete);
+    required(id).some(complete));
   // Admins own every character, mission-only ones included.
-  const unlocked = id => owned(id) || globalThis.ShinobiProfile?.account?.unlockAll === true;
+  const unlocked = id => !rosterById.get(id)?.retired && (owned(id) || globalThis.ShinobiProfile?.account?.unlockAll === true);
   const count = (mission, index) => state.progress[progressKey(mission)]?.[index] ?? 0;
 
   const canProgress = mission => !mission.rankGated ||
