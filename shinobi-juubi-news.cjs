@@ -1,9 +1,9 @@
 'use strict';
 
 // News for Juubi - Ten-Tails, his Ten-Tails Fissions and his Akatsuki mission, Rebirth of the Ten-Tails (kito's kit
-// sheets, December 20). The character blocks show both kits the way they look on the Characters & Skills page.
+// sheets, December 20; v2 adds the New Releases fix). The character blocks show both kits the way they look on the Characters & Skills page.
 const title = 'Juubi - Ten-Tails takes the whole team in Shinobi Arena';
-const key = 'shinobi-juubi-news-v1';
+const key = 'shinobi-juubi-news-v2';
 const id = '6a211c110000000000000092';
 const paragraphs = [
     'Juubi - Ten-Tails joins the roster as a special character: picking him fills your whole team. A Ten-Tails Fission takes the top and bottom slots and the Juubi stands in the middle. The Fissions only come with the Juubi, so they can’t be picked on their own.',
@@ -11,6 +11,7 @@ const paragraphs = [
     'The Juubi hits with Juubi Cutting Sprigs, the Ten-Tailed Beast Bomb that lands on all enemies the following turn, and Tailed Beast Bomb Laser. From his 5th turn, Juubi Humanoid Transformation turns him into his second stage: his face changes, he and his Fissions heal 5 health every turn, and Laser becomes Tailed Beast Bomb Artillery.',
     'After 3 turns in that form, Juubi Mature Transformation brings out his third stage: dead Fissions come back with 30 health, the healing stops, and all three deal 5 more damage for the rest of the battle. Artillery becomes the Ultra Massive Tailed Beast Bomb, which deals 5 more to every enemy for each Fission still standing when it lands.',
     'To unlock Juubi - Ten-Tails through Rebirth of the Ten-Tails, reach Akatsuki, then win 6 battles in a row with Gedo Mazo and Ten-Tailed Obito (S) on your team.',
+    'Fixed: Juubi - Ten-Tails and Might Guy (8th Gate) now show as new releases on the New Releases/Reworks page.',
 ];
 
 module.exports = async function publishShinobiJuubi(news, appState, ObjectId) {
