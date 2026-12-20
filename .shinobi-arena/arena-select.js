@@ -80,7 +80,18 @@
       '    <div class="as-feature">',
       '      <div class="as-stage"><div class="as-stage-glow" aria-hidden="true"></div>',
       '        <div class="as-skillbar" role="group" aria-label="Skills" hidden></div>',
-      '        <img id="character-portrait" alt=""><p class="as-stage-name"></p></div>',
+      '        <img id="character-portrait" alt=""><p class="as-stage-name"></p>',
+      '        <section class="as-skill-detail" id="as-skill-detail" aria-labelledby="as-skill-title" hidden>',
+      '          <div class="as-skill-detail-header"><img class="as-skill-detail-icon" alt="">',
+      '            <h3 id="as-skill-title" aria-live="polite"></h3><button type="button" class="as-skill-detail-close" aria-label="Back to character" title="Back to character">&times;</button>',
+      '          </div><dl class="as-skill-meta">',
+      '              <div><dt>Chakra</dt><dd class="as-skill-cost"></dd></div>',
+      '              <div><dt>Cooldown</dt><dd class="as-skill-cooldown"></dd></div>',
+      '              <div class="as-skill-classes"><dt>Classes</dt><dd></dd></div>',
+      '          </dl><div class="as-skill-detail-body" tabindex="0" aria-label="Skill description">',
+      '            <p class="as-skill-description"></p></div>',
+      '        </section>',
+      '      </div>',
       '      <div class="as-info">',
       '        <div class="as-player"><span class="as-avatar"></span><span class="as-player-name"><span class="player-nameselection"></span></span></div>',
       '        <dl class="as-stats"></dl>',
@@ -135,6 +146,16 @@
     var picture = $('#character-portrait', shell);
     var stageName = $('.as-stage-name', shell);
     var skillBar = $('.as-skillbar', shell);
+    var skillDetail = $('.as-skill-detail', stage);
+    var skillTitle = $('#as-skill-title', skillDetail);
+    var skillIcon = $('.as-skill-detail-icon', skillDetail);
+    var skillBody = $('.as-skill-detail-body', skillDetail);
+    var skillDescription = $('.as-skill-description', skillDetail);
+    var skillCost = $('.as-skill-cost', skillDetail);
+    var skillCooldown = $('.as-skill-cooldown', skillDetail);
+    var skillClasses = $('.as-skill-classes dd', skillDetail);
+    var skillClose = $('.as-skill-detail-close', skillDetail);
+    var selectedSkillButton = null;
 
     /* -------------------------------------------- move live elements into it */
     var rosterBox = $('.as-roster-scroll', shell);
@@ -229,19 +250,83 @@
     };
     var featuredId = null;
     var shownImage = '';
-    // A bar of the featured character's skill icons above their picture: tapping one opens the skill scroll on
-    // that skill (worded as Settings > Terms says).
+    var chakraLabels = { 3: 'Random', 5: 'Ninjutsu', 11: 'Taijutsu', 24: 'Bloodline', 40: 'Genjutsu' };
+    function closeSkillDetail(restoreFocus) {
+      if (!selectedSkillButton) return;
+      selectedSkillButton.setAttribute('aria-pressed', 'false');
+      if (restoreFocus) selectedSkillButton.focus();
+      selectedSkillButton = null;
+      skillDetail.hidden = true;
+      picture.hidden = false;
+      stageName.hidden = false;
+      stage.classList.remove('shows-skill');
+      fit();
+    }
+
+    function showSkillDetail(fighter, skill, button, src) {
+      if (selectedSkillButton === button) {
+        closeSkillDetail(false);
+        return;
+      }
+      if (selectedSkillButton) selectedSkillButton.setAttribute('aria-pressed', 'false');
+      selectedSkillButton = button;
+      button.setAttribute('aria-pressed', 'true');
+      var shown = window.ShinobiTerms?.skill(skill, fighter) ?? skill;
+      skillTitle.textContent = skill.name;
+      if (src) skillIcon.src = src;
+      else skillIcon.removeAttribute('src');
+      skillIcon.hidden = !src;
+      skillDescription.textContent = shown.description;
+      skillCooldown.textContent = skill.cooldown || 'Unlisted';
+      skillClasses.textContent = shown.classes || 'Unlisted';
+      var costs = (skill.images || []).filter(function (ref) { return ref.kind === 'page-energy'; });
+      skillCost.textContent = skill.chakra || (costs.length ? '' : 'None listed');
+      costs.forEach(function (ref) {
+        var label = ref.alt || ref.title || chakraLabels[ref.asset] || 'Chakra';
+        var url = art[ref.asset];
+        if (!url) {
+          var text = el('span');
+          text.textContent = label;
+          skillCost.appendChild(text);
+          return;
+        }
+        var icon = el('img');
+        icon.src = url;
+        icon.alt = label;
+        icon.title = label;
+        skillCost.appendChild(icon);
+      });
+      picture.hidden = true;
+      stageName.hidden = true;
+      skillDetail.hidden = false;
+      stage.classList.add('shows-skill');
+      skillBody.scrollTop = 0;
+      fit();
+    }
+
+    skillClose.addEventListener('click', function () { closeSkillDetail(true); });
+    stage.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && selectedSkillButton) {
+        event.preventDefault();
+        event.stopPropagation();
+        closeSkillDetail(true);
+      }
+    });
+
     var skillsShownFor = null;
     var drawSkills = function (fighter) {
       var id = fighter ? fighter.id : null;
       if (id === skillsShownFor) return;
+      closeSkillDetail(false);
       skillsShownFor = id;
       var skills = (fighter && fighter.skills) || [];
-      var buttons = skills.map(function (skill, index) {
+      var buttons = skills.map(function (skill) {
         var button = el('button', 'as-skill');
         button.type = 'button';
         button.title = skill.name;
         button.setAttribute('aria-label', skill.name);
+        button.setAttribute('aria-pressed', 'false');
+        button.setAttribute('aria-controls', 'as-skill-detail');
         var ref = (skill.images || []).find(function (entry) { return entry.kind !== 'page-energy'; });
         var src = ref ? art[ref.asset] : null;
         if (src) {
@@ -255,7 +340,7 @@
         }
         button.addEventListener('click', function (event) {
           event.stopPropagation();
-          if (window.ShinobiSelect) window.ShinobiSelect.openSkills(id, index);
+          showSkillDetail(fighter, skill, button, src);
         });
         return button;
       });
@@ -316,10 +401,10 @@
     // Double-click / double-tap the stage to add the featured character to the team.
     var lastStageTap = 0;
     var addFeatured = function () { if (featuredId && window.ShinobiSelect) window.ShinobiSelect.add(featuredId); };
-    var onSkillBar = function (event) { return Boolean(event.target.closest && event.target.closest('.as-skillbar')); };
-    stage.addEventListener('dblclick', function (event) { if (!onSkillBar(event)) addFeatured(); });
+    var onSkillControl = function (event) { return Boolean(event.target.closest('.as-skillbar, .as-skill-detail')); };
+    stage.addEventListener('dblclick', function (event) { if (!onSkillControl(event)) addFeatured(); });
     stage.addEventListener('pointerup', function (event) {
-      if (event.pointerType !== 'touch' || onSkillBar(event)) return;
+      if (event.pointerType !== 'touch' || onSkillControl(event)) return;
       var now = Date.now();
       if (now - lastStageTap < 350) { addFeatured(); lastStageTap = 0; } else { lastStageTap = now; }
     });
