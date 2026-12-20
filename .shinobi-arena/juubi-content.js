@@ -33,7 +33,7 @@
       picture('portrait-third-form.jpg', 'third-form')],
     skills: [
       skill('Juubi Cutting Sprigs',
-        'Deals 20 piercing damage to one enemy. For 1 turn, whenever a Fission uses Wood Javelin on that enemy, Juubi heals 5 health.',
+        'Deals 25 piercing damage to one enemy. For 1 turn, whenever a Fission uses Wood Javelin on that enemy, Juubi heals 5 health.',
         0, 'cutting-sprigs.jpg', 'Physical, Instant, Ranged.', 'taijutsu'),
       skill('Ten-Tailed Beast Bomb',
         'Juubi begins gathering chakra. The following turn, this skill deals 35 piercing damage to all enemies. While gathering chakra, Juubi gains 15 points of damage reduction.',
