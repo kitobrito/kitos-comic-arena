@@ -8664,10 +8664,9 @@ globalThis.buildShinobiKits = ({
       const finalStep = enemy((g, u, t) => {
         if (!silenced(g) && available(g, u, t)) removeDefense(t);
         hit(g, u, t, 40, 'piercing');
-        if (t.hp && !silenced(g)) stun(g, t, 'non-mental', 1);
       }, { catalogIndex: 5, cooldownSlot: 5 });
       // Night Guy: he dies once it has been used (afterCast below), even if the enemy evaded it.
-      const nightGuy = enemy((g, u, t) => { hit(g, u, t, 1000); }, { catalogIndex: 6, cooldownSlot: 6 });
+      const nightGuy = enemy((g, u, t) => { hit(g, u, t, 300); }, { catalogIndex: 6, cooldownSlot: 6 });
       return Object.assign([
         // Evening Elephant First Step (swaps to Next Steps, then Final Step)
         enemy((g, u, t) => {
