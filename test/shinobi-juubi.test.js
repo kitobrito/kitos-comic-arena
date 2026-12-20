@@ -101,7 +101,7 @@ test('the select screen puts the Juubi\'s whole team in, and has no card for a F
   assert.match(app, /if \(squadFor\(fighter\.id\)\) return \[\.\.\.squadFor\(fighter\.id\)\];/);
   assert.match(app, /'Add the whole team'/);
   const page = fs.readFileSync(path.join(__dirname, '../.shinobi-arena/index.html'), 'utf8');
-  assert.match(page, /juubi-content\.js\?v=1/);
+  assert.match(page, /juubi-content\.js\?v=2/);
   assert.match(page, /app\.js\?v=juubi-1/);
   // The same functions the select screen uses, run on a small stand-in roster.
   const source = app.match(/function partnerOf[\s\S]*?\n}\n\nfunction canDragToTeam/)[0].replace(/\n\nfunction canDragToTeam$/, '');
@@ -122,13 +122,13 @@ test('Wood Javelin: 15 piercing, and the next damaging skill of another Fission 
   cast(game, top, 0, sasuke);
   assert.equal(sasuke.hp, 85, 'piercing gets past damage reduction');
   cast(game, juubi, 0, sasuke);
-  assert.equal(sasuke.hp, 60, 'Cutting Sprigs 20 + 5');
+  assert.equal(sasuke.hp, 55, 'Cutting Sprigs 25 + 5');
   cast(game, bottom, 0, shikamaru);
   assert.equal(shikamaru.hp, 85);
   round(game);
   // The mark is used up: the other Fission's Javelin on Sasuke is 15 again.
   cast(game, bottom, 0, sasuke);
-  assert.equal(sasuke.hp, 45);
+  assert.equal(sasuke.hp, 40);
 });
 
 test('Wood Javelin\'s mark is not used up by the Fission that threw it, and does not stack', () => {
@@ -149,11 +149,11 @@ test('Wood Javelin\'s mark is not used up by the Fission that threw it, and does
   }
 });
 
-test('Juubi Cutting Sprigs: 20 piercing, and the Juubi heals 5 each time a Fission throws Wood Javelin at that enemy', () => {
+test('Juubi Cutting Sprigs: 25 piercing, and the Juubi heals 5 each time a Fission throws Wood Javelin at that enemy', () => {
   const { game, top, juubi, bottom, sasuke, shikamaru } = battle();
   juubi.hp = 50;
   cast(game, juubi, 0, sasuke);
-  assert.equal(sasuke.hp, 80);
+  assert.equal(sasuke.hp, 75);
   cast(game, top, 0, sasuke);
   cast(game, bottom, 0, shikamaru);
   assert.equal(juubi.hp, 55, 'only the Javelin on Sasuke heals');
@@ -268,13 +268,13 @@ test('Juubi Mature Transformation: after 3 turns in the second form; revives Fis
   cast(game, top, 0, shikamaru);
   assert.equal(shikamaru.hp, 80, 'Wood Javelin 15 + 5');
   cast(game, juubi, 0, kiba);
-  assert.equal(kiba.hp, 75, 'Cutting Sprigs 20 + 5');
+  assert.equal(kiba.hp, 70, 'Cutting Sprigs 25 + 5');
   // Ultra Massive Tailed Beast Bomb: next turn, 50 to one and 25 to the others, +5 to all per living Fission, +5 form.
   round(game);
   cast(game, juubi, 2, sasuke);
   assert.equal(sasuke.hp, 100);
   round(game);
-  assert.deepEqual(hps([sasuke, shikamaru, kiba]), [100 - 65, 80 - 40, 75 - 40]);
+  assert.deepEqual(hps([sasuke, shikamaru, kiba]), [100 - 65, 80 - 40, 70 - 40]);
   assert.equal(engine.cooldownRemaining(game, juubi, 2), 3);
 });
 
@@ -297,7 +297,7 @@ test('both teams can be the Juubi\'s team, and each Juubi only answers to his ow
   const [b1, bj] = game.teams[1];
   cast(game, a1, 0, b1);
   cast(game, aj, 0, b1);
-  assert.equal(b1.hp, 100 - 15 - 25);
+  assert.equal(b1.hp, 100 - 15 - 30);
   engine.end(game);
   aj.hp = 50;
   cast(game, bj, 0, a1);
@@ -327,4 +327,15 @@ test('the news post shows both kits, the mission picture and the whole-team rule
   const ids = fs.readdirSync(path.join(__dirname, '..')).filter(file => /^shinobi-.*news\.cjs$/.test(file))
     .map(file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8').match(/const id = '([0-9a-f]+)'/)?.[1]).filter(Boolean);
   assert.equal(ids.filter(id => id === '6a211c110000000000000092').length, 1, 'the post id is its own');
+});
+
+test('the Cutting Sprigs update has its own news post showing the changed skill', () => {
+  const news = fs.readFileSync(path.join(__dirname, '../shinobi-juubi-cutting-sprigs-news.cjs'), 'utf8');
+  assert.match(news, /6a211c110000000000000094/);
+  assert.match(news, /\{ type: 'character', id: '\/chars\/juubi', skills: \['Juubi Cutting Sprigs'\] \}/);
+  assert.match(news, /25 piercing damage/);
+  const server = fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8');
+  assert.match(server, /require\('\.\/shinobi-juubi-cutting-sprigs-news\.cjs'\)\(newsPostsCollection, appStateCollection, ObjectId\)/);
+  const juubi = globalThis.shinobiRoster.roster.find(fighter => fighter.id === '/chars/juubi');
+  assert.match(juubi.skills[0].description, /^Deals 25 piercing damage to one enemy\./);
 });

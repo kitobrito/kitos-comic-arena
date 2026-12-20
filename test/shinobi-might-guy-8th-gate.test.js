@@ -104,7 +104,7 @@ test('Next Steps option 1 hits the enemy team; option 2 hits one enemy every tur
   }
 });
 
-test('Final Step destroys destructible defense, deals 40 piercing and stuns non-mental skills', () => {
+test('Final Step destroys destructible defense and deals 40 piercing, with no stun', () => {
   const { game, guy, sasuke, shikamaru } = battle();
   cast(game, guy, 0, sasuke);
   round(game);
@@ -116,8 +116,8 @@ test('Final Step destroys destructible defense, deals 40 piercing and stuns non-
   assert.equal(shikamaru.shields, 0);
   assert.equal(shikamaru.hp, 80 - 40);
   engine.end(game);
-  assert.deepEqual(engine.options(game, shikamaru, 2), [], 'Shadow Imitation (chakra) is stunned');
-  assert.ok(engine.options(game, shikamaru, 3).length, 'Shikamaru Hide (mental) still works');
+  assert.ok(engine.options(game, shikamaru, 2).length, 'Shadow Imitation is not stunned');
+  assert.ok(engine.options(game, shikamaru, 3).length, 'Shikamaru Hide still works');
   engine.end(game);
   assert.equal(engine.skillFor(game, guy, 0).name, 'Evening Elephant First Step');
 });
@@ -161,15 +161,16 @@ test('Final Stance: 50% unpierceable reduction, ignores non-damage effects, Nigh
   assert.match(match, /'guyFinalStanceFace'\) \) return 'final-stance'|'guyFinalStanceFace'\)\) return 'final-stance'/);
 });
 
-test('Night Guy deals 1000 damage and Guy dies; it can’t target an invulnerable enemy', () => {
+test('Night Guy deals 300 damage and Guy dies; it can’t target an invulnerable enemy', () => {
   const { game, guy, sasuke, shikamaru } = battle();
   cast(game, guy, 2, guy);
   engine.end(game);
   cast(game, sasuke, 3, sasuke); // Swift Block: invulnerable
   engine.end(game);
   assert.ok(!engine.options(game, guy, 2).includes(sasuke), 'no Bypassing');
+  shikamaru.hp = 400; // so the hit can be measured
   cast(game, guy, 2, shikamaru);
-  assert.equal(shikamaru.hp, 0);
+  assert.equal(shikamaru.hp, 100);
   assert.equal(guy.hp, 0, 'Guy dies');
 });
 
@@ -230,4 +231,18 @@ test('Pressing Next Steps opens a pop-up: the enemy team, one enemy, or cancel',
   for (const css of ['classic-battle.css', 'scroll-battle.css']) {
     assert.match(fs.readFileSync(path.join(__dirname, `../.shinobi-arena/${css}`), 'utf8'), /#surrender-confirm, #target-choice\)/, css);
   }
+});
+
+test('News post for Final Step losing its stun and Night Guy dealing 300', async () => {
+  const server = fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8');
+  assert.match(server, /require\('\.\/shinobi-guy-final-step-news\.cjs'\)/);
+  const publish = require('../shinobi-guy-final-step-news.cjs');
+  const saved = {};
+  const news = { updateOne: async (filter, update) => { saved.post = update.$set; saved.id = String(filter._id); } };
+  const appState = { findOne: async () => null, updateOne: async () => {} };
+  await publish(news, appState, function ObjectId(id) { return { toString: () => id }; });
+  assert.equal(saved.id, '6a211c110000000000000096');
+  assert.match(saved.post.paragraphs.join(' '), /no longer stuns/);
+  assert.match(saved.post.paragraphs.join(' '), /300 damage/);
+  assert.deepEqual(saved.post.blocks.at(-1), { type: 'character', id: '/chars/might-guy-8th-gate', skills: ['Evening Elephant Final Step', 'Night Guy'] });
 });

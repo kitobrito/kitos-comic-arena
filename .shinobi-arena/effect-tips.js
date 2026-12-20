@@ -5967,10 +5967,6 @@ globalThis.shinobiEffectTips = {
   "Evening Elephant Next Steps": {
   "enemy": [
   "Harmful skills are stunned." ]
-  },
-  "Evening Elephant Final Step": {
-  "enemy": [
-  "Non-mental skills are stunned." ]
   }
  },
   "/chars/chomei": {
