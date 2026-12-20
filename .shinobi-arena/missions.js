@@ -132,7 +132,9 @@ globalThis.ShinobiMissions = (() => {
     'fukasaku-(s)', 'shima-(s)', 'white-snake-orochimaru-(s)', 'eight-headed-serpent-(s)', 'edo-tensei-rinnegan-madara-(s)',
     'edo-tensei-sharingan-madara-(s)', 'the-reaper-of-death', 'drunken-lee', 'edo-tensei-pakura-(s)',
     'mother-and-father-puppeteer-chiyo-(s)', 'shukaku', 'matatabi', 'isobu', 'son-goku', 'kokuo', 'saiken', 'chomei', 'gyuki', 'kurama',
-    'kurama-chakra-mode-ii-naruto', 'gedo-mazo', 'might-guy-8th-gate', 'akatsuki-sasuke'].map(slug => '/chars/' + slug).concat([...missionOnlyCharacters]));
+    'kurama-chakra-mode-ii-naruto', 'gedo-mazo', 'might-guy-8th-gate', 'akatsuki-sasuke',
+    // Kushimaru Kuriarare (Reanimated) (December 19 rework): kito locked him behind The Stitching Needle.
+    'edo-tensei-kuriarare-(s)'].map(slug => '/chars/' + slug).concat([...missionOnlyCharacters]));
   // The lowest mission rank that unlocks each character (characters with no mission are always owned).
   const unlockRank = new Map();
   for (const mission of globalThis.shinobiMissions) {
