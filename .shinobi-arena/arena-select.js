@@ -77,6 +77,7 @@
       '  </nav>',
       '  <section class="as-panel as-select">',
       '    <h2 class="as-heading"><span>SELECT YOUR CHARACTER</span></h2>',
+      '    <label class="as-terms-toggle" hidden><input type="checkbox"> Classic terminology</label>',
       '    <div class="as-feature">',
       '      <div class="as-stage"><div class="as-stage-glow" aria-hidden="true"></div>',
       '        <div class="as-skillbar" role="group" aria-label="Skills" hidden></div>',
@@ -155,7 +156,7 @@
     var skillCooldown = $('.as-skill-cooldown', skillDetail);
     var skillClasses = $('.as-skill-classes dd', skillDetail);
     var skillClose = $('.as-skill-detail-close', skillDetail);
-    var selectedSkillButton = null;
+    var selectedSkill = null;
 
     /* -------------------------------------------- move live elements into it */
     var rosterBox = $('.as-roster-scroll', shell);
@@ -252,10 +253,10 @@
     var shownImage = '';
     var chakraLabels = { 3: 'Random', 5: 'Ninjutsu', 11: 'Taijutsu', 24: 'Bloodline', 40: 'Genjutsu' };
     function closeSkillDetail(restoreFocus) {
-      if (!selectedSkillButton) return;
-      selectedSkillButton.setAttribute('aria-pressed', 'false');
-      if (restoreFocus) selectedSkillButton.focus();
-      selectedSkillButton = null;
+      if (!selectedSkill) return;
+      selectedSkill.button.setAttribute('aria-pressed', 'false');
+      if (restoreFocus) selectedSkill.button.focus();
+      selectedSkill = null;
       skillDetail.hidden = true;
       picture.hidden = false;
       stageName.hidden = false;
@@ -263,22 +264,28 @@
       fit();
     }
 
+    function renderSkillText() {
+      if (!selectedSkill) return;
+      var skill = selectedSkill.skill;
+      var shown = window.ShinobiTerms?.skill(skill, selectedSkill.fighter) ?? skill;
+      skillDescription.textContent = shown.description;
+      skillClasses.textContent = shown.classes || 'Unlisted';
+      skillBody.scrollTop = 0;
+    }
+
     function showSkillDetail(fighter, skill, button, src) {
-      if (selectedSkillButton === button) {
+      if (selectedSkill?.button === button) {
         closeSkillDetail(false);
         return;
       }
-      if (selectedSkillButton) selectedSkillButton.setAttribute('aria-pressed', 'false');
-      selectedSkillButton = button;
+      if (selectedSkill) selectedSkill.button.setAttribute('aria-pressed', 'false');
+      selectedSkill = { fighter: fighter, skill: skill, button: button };
       button.setAttribute('aria-pressed', 'true');
-      var shown = window.ShinobiTerms?.skill(skill, fighter) ?? skill;
       skillTitle.textContent = skill.name;
       if (src) skillIcon.src = src;
       else skillIcon.removeAttribute('src');
       skillIcon.hidden = !src;
-      skillDescription.textContent = shown.description;
       skillCooldown.textContent = skill.cooldown || 'Unlisted';
-      skillClasses.textContent = shown.classes || 'Unlisted';
       var costs = (skill.images || []).filter(function (ref) { return ref.kind === 'page-energy'; });
       skillCost.textContent = skill.chakra || (costs.length ? '' : 'None listed');
       costs.forEach(function (ref) {
@@ -300,13 +307,13 @@
       stageName.hidden = true;
       skillDetail.hidden = false;
       stage.classList.add('shows-skill');
-      skillBody.scrollTop = 0;
+      renderSkillText();
       fit();
     }
 
     skillClose.addEventListener('click', function () { closeSkillDetail(true); });
     stage.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape' && selectedSkillButton) {
+      if (event.key === 'Escape' && selectedSkill) {
         event.preventDefault();
         event.stopPropagation();
         closeSkillDetail(true);
@@ -441,20 +448,28 @@
     proxy('Glossary', function () { if (window.ShinobiGlossary) window.ShinobiGlossary.open(); });
     // Terms: new (Shield, Armor, Exposed, Bypassing...) or classic wording for skill text and classes. Display only.
     if (window.ShinobiTerms) {
+      var termsToggle = $('.as-terms-toggle', shell);
+      var termsCheckbox = $('input', termsToggle);
       var termsButton = el('button', 'as-set-btn as-set-terms', '');
       termsButton.type = 'button';
-      var termsLabel = function () {
+      var syncTerms = function () {
         var classic = window.ShinobiTerms.classic();
+        termsCheckbox.checked = classic;
         termsButton.textContent = classic ? 'Terms: Classic' : 'Terms: New';
         termsButton.setAttribute('aria-pressed', String(classic));
         termsButton.title = classic ? 'Skills use the old words and classes. Click for the new terms.'
           : 'Skills use Shield, Armor, Exposed and the new classes. Click for the classic terms.';
+        renderSkillText();
       };
+      termsCheckbox.addEventListener('change', function () {
+        window.ShinobiTerms.set(termsCheckbox.checked ? 'classic' : 'new');
+      });
       termsButton.addEventListener('click', function () {
         window.ShinobiTerms.set(window.ShinobiTerms.classic() ? 'new' : 'classic');
-        termsLabel();
       });
-      termsLabel();
+      window.addEventListener(window.ShinobiTerms.EVENT, syncTerms);
+      syncTerms();
+      termsToggle.hidden = false;
       grid.appendChild(termsButton);
     }
     proxy('News', function () { window.location.href = '/shinobi-events'; });

@@ -556,6 +556,11 @@
       }
       else if (block.type === 'image' && /^\/(?:assets|shinobi\/art)\//.test(block.src || '')) {
         var picture = img(block.src, block.alt || '', 'shinobi-news-image');
+        if (block.src === '/shinobi/art/battle-faces/war-bee-hachibi-cloak.jpg' ||
+            block.src === '/shinobi/art/battle-faces/susanoo-madara-perfect-susanoo.jpg') {
+          picture.width = 75;
+          picture.height = 75;
+        }
         var partner = PARTNERS.find(function (entry) { return entry.href === block.href; });
         if (/^\/(?!\/)/.test(block.href || '') || partner) {
           var pictureLink = link(block.href, '', 'shinobi-news-image-link');
