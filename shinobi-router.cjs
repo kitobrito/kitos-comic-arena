@@ -70,7 +70,7 @@ const fighterContentFiles = [
     'monster-kakuzu-content.js', 'kakashi-shippuden-content.js', 'fukasaku-shima-content.js', 'white-snake-orochimaru-content.js', 'eight-headed-serpent-content.js', 'rinnegan-madara-content.js', 'sharingan-madara-content.js', 'pakura-rework-content.js',
     'balance-pass-content.js', 'neji-rework-content.js', 'reaper-of-death-content.js', 'drunken-lee-rework-content.js', 'hidan-rework-content.js', 'mangekyou-sasuke-rework-content.js', 'akatsuki-sasuke-content.js',
     'puppeteer-chiyo-content.js', 'ten-puppets-chiyo-content.js', 'kazekage-sasori-content.js',
-    'true-form-sasori-content.js', 'shukaku-content.js', 'matatabi-content.js', 'isobu-content.js', 'son-goku-content.js', 'kokuo-content.js', 'saiken-content.js', 'chomei-content.js', 'gyuki-content.js', 'kurama-content.js', 'kurama-chakra-mode-ii-naruto-content.js', 'gedo-mazo-content.js', 'might-guy-8th-gate-content.js', 'kushimaru-rework-content.js',
+    'true-form-sasori-content.js', 'shukaku-content.js', 'matatabi-content.js', 'isobu-content.js', 'son-goku-content.js', 'kokuo-content.js', 'saiken-content.js', 'chomei-content.js', 'gyuki-content.js', 'kurama-content.js', 'kurama-chakra-mode-ii-naruto-content.js', 'gedo-mazo-content.js', 'juubi-content.js', 'might-guy-8th-gate-content.js', 'kushimaru-rework-content.js',
 ];
 
 module.exports = function shinobiRouter(directory, requireSession, getUsers, bots = null, turnDurationMs = durationMs, getMatches = () => null, requirePageSession = requireSession, getCollection = () => null) {
@@ -583,8 +583,9 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
     router.put('/api/profile', async (req, res) => {
         const { field, value } = req.body ?? {};
         if (field === 'team') {
-            if (!Array.isArray(value) || value.length > 3 || new Set(value).size !== value.length ||
-                !value.every(id => engine.ready.has(id))) return res.status(400).json({ error: 'Invalid squad.' });
+            // The Juubi's whole team holds two Ten-Tails Fissions; any other squad has three different characters.
+            if (!engine.wholeSquad(value) && (!Array.isArray(value) || value.length > 3 || new Set(value).size !== value.length ||
+                !value.every(id => engine.ready.has(id) && !engine.squadOf(id)))) return res.status(400).json({ error: 'Invalid squad.' });
         } else if (field === 'missions') {
             if (!value || !Array.isArray(value.completed) || !Array.isArray(value.trackedMissions ?? []) ||
                 (value.equippedBorder !== undefined &&
@@ -690,7 +691,9 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
             return res.status(400).json({ error: 'Choose another player’s username for a private game.' });
         }
         if (!checkTeam(team)) return res.status(400).json({ error: Array.isArray(team) && !engine.pairsTogether(team)
-            ? 'Fukasaku (S) and Shima (S) must be in the squad together.' : 'Choose three different fighters.' });
+            ? 'Fukasaku (S) and Shima (S) must be in the squad together.'
+            : Array.isArray(team) && team.some(id => engine.squadOf(id))
+                ? 'Juubi - Ten-Tails takes the whole team, with a Ten-Tails Fission on each side.' : 'Choose three different fighters.' });
         if (!['ranked', 'quick', 'private'].includes(mode) ||
             (code !== undefined && (mode !== 'private' || typeof code !== 'string' || !/^[0-9A-F]{8}$/.test(code)))) {
             return res.status(400).json({ error: 'Invalid game mode or room code.' });

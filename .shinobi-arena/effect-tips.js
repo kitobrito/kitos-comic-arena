@@ -5904,6 +5904,49 @@ globalThis.shinobiEffectTips = {
   "Takes 20 affliction damage and loses 1 random chakra to Gedo Mazo each turn. Ends if Gedo Mazo is stunned." ]
   }
  },
+  "/chars/juubi": {
+  "Juubi Cutting Sprigs": {
+  "enemy": [
+  "Juubi heals 5 health whenever a Fission uses Wood Javelin on them." ]
+  },
+  "Ten-Tailed Beast Bomb": {
+  "self": [
+  "Gathering chakra: 15 points of damage reduction.",
+  "Deals 35 piercing damage to all enemies on Juubi's next turn." ]
+  },
+  "Tailed Beast Bomb Artillery": {
+  "enemy": [
+  "Takes 15 piercing damage on Juubi's next turn." ]
+  },
+  "Juubi Humanoid Transformation": {
+  "self": [
+  "Second stage: heals 5 health each turn." ],
+  "ally": [
+  "Heals 5 health each turn." ]
+  },
+  "Juubi Mature Transformation": {
+  "self": [
+  "Third stage: deals 5 additional damage with skills." ],
+  "ally": [
+  "Deals 5 additional damage with skills." ]
+  },
+  "Ultra Massive Tailed Beast Bomb": {
+  "self": [
+  "Charging: deals 50 piercing damage to one enemy and 25 to all others on Juubi's next turn." ]
+  }
+ },
+  "/chars/ten-tails-fission": {
+  "Wood Javelin": {
+  "enemy": [
+  "The next damaging skill another Fission or the Ten-Tails uses on them deals 5 additional damage." ]
+  },
+  "Spiked Flesh Barrier": {
+  "self": [
+  "15 points of destructible defense. Wood Javelin deals 5 additional piercing damage while it holds." ],
+  "ally": [
+  "15 points of destructible defense." ]
+  }
+ },
   "/chars/might-guy-8th-gate": {
   "Evening Elephant First Step": {
   "enemy": [

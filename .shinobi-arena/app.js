@@ -189,13 +189,24 @@ let suppressRosterClick;
 // Paired fighters (Fukasaku (S) and Shima (S)) always join and leave the squad together, taking two slots.
 // (Function declarations, so the saved squad can be loaded with them at the top of the file.)
 function partnerOf(id) { return byId.get(id)?.pair ?? null; }
-function withPartner(id) { return [id, partnerOf(id)].filter(Boolean); }
+// A character that takes the whole team (Juubi - Ten-Tails): the team it brings, slot by slot, for it or one of its
+// members (the Ten-Tails Fissions, which can't be picked on their own).
+function squadFor(id) { return byId.get(id)?.squad ?? byId.get(byId.get(id)?.squadOf)?.squad ?? null; }
+function withPartner(id) { return squadFor(id) ?? [id, partnerOf(id)].filter(Boolean); }
 function pairedName(fighter) { return withPartner(fighter.id).map(id => byId.get(id).name).join(' and '); }
 // Drops paired fighters whose partner is missing (for example a squad saved before the pair existed).
-function pairedTeam(members) { return members.filter(id => !partnerOf(id) || members.includes(partnerOf(id))); }
+// The Juubi always brings his whole team, and a Fission never stays without him.
+function pairedTeam(members) {
+  const leader = members.find(id => byId.get(id)?.squad);
+  if (leader) return [...byId.get(leader).squad];
+  return members.filter(id => !squadFor(id) && (!partnerOf(id) || members.includes(partnerOf(id))));
+}
 // The squad after putting `fighter` in slot `index` (replacing whoever is there, with their partner), or null when
 // there is no room. Dropping the Sages on a full squad also replaces the fighter after (or before) that slot.
 function placeInTeam(members, fighter, index = members.length) {
+  // The Juubi replaces the whole squad; anyone placed on the Juubi's team replaces all three.
+  if (squadFor(fighter.id)) return [...squadFor(fighter.id)];
+  if (members.some(squadFor)) return [fighter.id, partnerOf(fighter.id)].filter(Boolean);
   let next = [...members];
   const replacing = index < next.length;
   if (replacing) {
@@ -220,7 +231,9 @@ function canDragToTeam(fighter) {
 }
 
 function canAddToTeam(fighter) {
-  return canDragToTeam(fighter) && team.length + withPartner(fighter.id).length <= teamLimit;
+  // The Juubi can always be added: he takes the whole team, replacing the squad.
+  if (byId.get(fighter.id)?.squad) return canDragToTeam(fighter);
+  return canDragToTeam(fighter) && !byId.get(fighter.id)?.squadOf && team.length + withPartner(fighter.id).length <= teamLimit;
 }
 
 function finishRosterDrag() {
@@ -288,7 +301,9 @@ function dropRosterFighter(target) {
   }
 }
 
-const cards = roster.map(fighter => {
+// A Ten-Tails Fission only comes with the Juubi, so it has no card of its own here (the Characters & Skills page
+// still lists it).
+const cards = roster.filter(fighter => !fighter.squadOf).map(fighter => {
   const card = element('button', '', 'fighter');
   card.type = 'button';
   card.title = fighter.name;
@@ -435,6 +450,9 @@ function readyLine() {
   }
   else if (fighter && partnerOf(fighter.id) && !team.includes(fighter.id) && !canAddToTeam(fighter)) {
     text = `${pairedName(fighter)} fight together and need two free team slots.`;
+  }
+  else if (fighter && squadFor(fighter.id) && byId.get(fighter.id).squad && !team.includes(fighter.id) && canAddToTeam(fighter)) {
+    text = `DOUBLE-CLICK TO ADD ${fighter.name}. THEY TAKE YOUR WHOLE TEAM WITH TWO TEN-TAILS FISSIONS.`;
   }
   else if (fighter && canAddToTeam(fighter)) text = partnerOf(fighter.id)
     ? `DOUBLE-CLICK TO ADD ${pairedName(fighter)} TO YOUR TEAM.` : `DOUBLE-CLICK ${fighter.name} TO ADD THEM TO YOUR TEAM.`;
@@ -861,7 +879,7 @@ function refreshScrollTeamAction() {
   const locked = !ShinobiMissions.unlocked(fighter.id);
   const alreadyAdded = team.includes(fighter.id);
   addFighterButton.textContent = locked ? 'View unlock mission' : alreadyAdded ? 'In your squad'
-    : partnerOf(fighter.id) ? 'Add both to squad' : 'Add to squad';
+    : byId.get(fighter.id)?.squad ? 'Add the whole team' : partnerOf(fighter.id) ? 'Add both to squad' : 'Add to squad';
   addFighterButton.disabled = !locked && (alreadyAdded || !canAddToTeam(fighter));
   const account = ShinobiProfile.account;
   const offer = account?.offers?.[fighter.id];

@@ -2184,6 +2184,136 @@ globalThis.buildShinobiKits = ({
       if (!reaperDrain(g, u, t, [type])) reaperDrain(g, u, t, chakraTypes);
     }
   });
+  // Juubi - Ten-Tails and his two Ten-Tails Fissions (kito's kit sheets, December 20). The three always fight as one
+  // team (a Fission on top and at the bottom, the Juubi in the middle: juubi-content.js and validTeam in combat.js).
+  // The Juubi's form is u.juubiStage (1, 2 after Juubi Humanoid Transformation, 3 after Juubi Mature
+  // Transformation); the Fissions read it from him, and the two forms' perks stay even if he falls.
+  const juubiKits = (() => {
+    const juubiId = '/chars/juubi';
+    const fissionId = '/chars/ten-tails-fission';
+    const silenced = g => Boolean(g.context?.noEffects);
+    const juubiOf = (g, u) => g.teams[u.side].find(ally => ally.fighter.id === juubiId) ?? null;
+    const stageOf = (g, u) => juubiOf(g, u)?.juubiStage ?? 1;
+    const fissionsOf = (g, u) => g.teams[u.side].filter(ally => ally.fighter.id === fissionId);
+    const family = (g, u) => g.teams[u.side].filter(ally => [juubiId, fissionId].includes(ally.fighter.id));
+    // Damage the Juubi or a Fission deals with its own skills (delayed hits included): 5 more in the third form, and
+    // 5 more once on an enemy another Fission hit with Wood Javelin (the next damaging skill used on them, this turn
+    // or the enemy's; a skill landing a turn later doesn't use it up).
+    const damageBonus = (g, u, t) => {
+      if (u === t || t.side === u.side || g.context?.source !== u) return 0;
+      let bonus = stageOf(g, u) >= 3 ? 5 : 0;
+      const javelin = effect(g, t, 'juubiJavelin');
+      if (javelin?.owner && javelin.owner !== u && javelin.owner.side === u.side && !g.context.delayed) {
+        delete t.effects.juubiJavelin;
+        bonus += 5;
+      }
+      return bonus;
+    };
+    // The second form: the Juubi and his Fissions heal 5 health at the start of each of their turns.
+    const beforeTurn = (g, u) => { if (u.hp && stageOf(g, u) === 2) heal(g, u, 5); };
+    // A shown Barrier layer of 15 destructible defense for 2 turns (Spiked Flesh Barrier).
+    const fleshBarrier = (g, t) => {
+      barrier(g, t, 15, 2);
+      const layer = t.barriers.at(-1);
+      layer.shown = true;
+      apply(g, t, 'juubiSpikes', 2);
+      return layer;
+    };
+
+    // ---- Ten-Tails Fission
+    // Wood Javelin: 15 piercing (20 while this Fission's own Spiked Flesh Barrier still holds), heals the Juubi 5 if
+    // he used Juubi Cutting Sprigs on that enemy, then marks the enemy for the next Fission or the Juubi.
+    const woodJavelin = enemy((g, u, t) => {
+      const spiked = u.juubiSpikes?.points > 0 && u.juubiSpikes.until >= g.turn;
+      hit(g, u, t, spiked ? 20 : 15, 'piercing');
+      const sprigs = effect(g, t, 'juubiSprigs');
+      if (sprigs?.hp && sprigs.side === u.side) heal(g, sprigs, 5);
+      if (!silenced(g) && t.hp) apply(g, t, 'juubiJavelin', 1, { owner: u }, true);
+    });
+    const spikedFleshBarrier = self((g, u) => {
+      if (silenced(g)) return;
+      u.juubiSpikes = fleshBarrier(g, u);
+      const juubi = juubiOf(g, u);
+      if (juubi?.hp) fleshBarrier(g, juubi);
+    });
+    const fission = Object.assign([woodJavelin, spikedFleshBarrier], { damageBonus, beforeTurn });
+
+    // ---- Juubi - Ten-Tails
+    const cuttingSprigs = enemy((g, u, t) => {
+      hit(g, u, t, 20, 'piercing');
+      if (!silenced(g) && t.hp) apply(g, t, 'juubiSprigs', 1, u, true);
+    });
+    // Ten-Tailed Beast Bomb (Action): 15 damage reduction (pierceable) until his next turn, when the bomb hits.
+    const tenTailedBeastBomb = enemies((g, u) => {
+      if (!silenced(g)) {
+        u.modifiers.push({ until: g.turn + 1, reduction: 15 });
+        apply(g, u, 'juubiGathering', 1);
+      }
+      later(g, u, 1, () => allEnemies(g, u).forEach(t => hit(g, u, t, 35, 'piercing')));
+    });
+    const laser = enemy((g, u, t) => {
+      hit(g, u, t, 30, 'piercing');
+      allEnemies(g, u).filter(other => other !== t).forEach(other => hit(g, u, other, 10, 'piercing'));
+    });
+    // Tailed Beast Bomb Artillery (Action): 30 piercing now, 15 more to the same enemy on his next turn.
+    const artillery = enemy((g, u, t) => {
+      hit(g, u, t, 30, 'piercing');
+      if (!silenced(g) && t.hp) apply(g, t, 'juubiArtillery', 1, true, true);
+      later(g, u, 1, () => { if (t.hp) hit(g, u, t, 15, 'piercing'); });
+    }, { catalogIndex: 4, cooldownSlot: 4 });
+    // Ultra Massive Tailed Beast Bomb (Action): lands on his next turn, 5 more to every enemy for each Fission
+    // alive then.
+    const ultraMassive = enemy((g, u, t) => {
+      if (!silenced(g)) apply(g, u, 'juubiCharging', 1);
+      later(g, u, 1, () => {
+        const bonus = 5 * living(g, u.side).filter(ally => ally.fighter.id === fissionId).length;
+        if (t.hp) hit(g, u, t, 50 + bonus, 'piercing');
+        allEnemies(g, u).filter(other => other !== t).forEach(other => hit(g, u, other, 25 + bonus, 'piercing'));
+      });
+    }, { catalogIndex: 6, cooldownSlot: 6 });
+    // Juubi Mature Transformation: the third form. Dead Fissions come back with 30 health (fresh, with nothing left
+    // on them), the regeneration ends, and the Juubi and his Fissions deal 5 more damage for the rest of the battle.
+    // Disabled once used (it stays in its slot, greyed out).
+    const mature = self((g, u) => {
+      u.juubiStage = 3;
+      u.portraitKind = 'third-form';
+      for (const fallen of fissionsOf(g, u).filter(ally => !ally.hp && !ally.noRevive)) {
+        fallen.effects = {};
+        fallen.marks = new Map();
+        fallen.barriers = [];
+        fallen.shields = 0;
+        fallen.hp = 30;
+        g.log.push(`${fallen.fighter.name} was revived.`);
+      }
+      for (const ally of family(g, u)) {
+        delete ally.effects.juubiRegeneration;
+        if (ally.hp) apply(g, ally, 'juubiMaturePower', Infinity);
+      }
+      g.log.push(`${u.fighter.name} reached its third stage.`);
+    }, { catalogIndex: 5, cooldownSlot: 5,
+      allow: (g, u) => u.juubiStage === 2 && g.turn >= u.juubiSecondFormTurn + 6 });
+    // Juubi Humanoid Transformation: the second form, from his 5th turn on (after 4 of his turns have passed).
+    const humanoid = self((g, u) => {
+      u.juubiStage = 2;
+      u.juubiSecondFormTurn = g.turn;
+      u.portraitKind = 'second-form';
+      heal(g, u, 25);
+      for (const ally of family(g, u)) if (ally.hp) apply(g, ally, 'juubiRegeneration', Infinity);
+      g.log.push(`${u.fighter.name} reached its second stage.`);
+    }, { allow: (g, u) => g.turn >= u.side + 8, replace: (_g, u) => (u.juubiStage ?? 1) >= 2 ? mature : null });
+    const juubi = Object.assign([
+      cuttingSprigs,
+      tenTailedBeastBomb,
+      { ...laser, replace: (_g, u) => (u.juubiStage ?? 1) >= 3 ? ultraMassive : (u.juubiStage ?? 1) >= 2 ? artillery : null },
+      humanoid,
+    ], {
+      initialize: u => { u.juubiStage = 1; },
+      damageBonus,
+      beforeTurn,
+    });
+    return { juubi, fission };
+  })();
+
   const kits = {
     'akimichi-chouji': [
       enemy((g, u, t) => hit(g, u, t, 20 + 20 * (u.pills ?? 0))),
@@ -8579,6 +8709,8 @@ globalThis.buildShinobiKits = ({
         },
       });
     })(),
+    'juubi': juubiKits.juubi,
+    'ten-tails-fission': juubiKits.fission,
     'the-reaper-of-death': Object.assign([
       // Soul Snatch
       soulSnatch,
