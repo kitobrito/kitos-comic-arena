@@ -49,6 +49,8 @@ test('Kushimaru: reworked skills, costs, cooldowns, pictures and mission name', 
   const mission = globalThis.ShinobiMissions.missions.find(entry => entry.unlocks.includes(id));
   assert.equal(mission.name, 'The Stitching Needle');
   assert.equal(mission.id, '/mission/the-anbu-of-the-mists-past', 'same mission, so progress is kept');
+  const { newCharacters, owned } = globalThis.ShinobiMissions;
+  assert.ok(newCharacters.has(id) && !owned(id), 'locked behind The Stitching Needle (kito)');
 });
 
 test('Kushimaru: Needle Sewing marks through his next turn, blocks the target and refreshes all marks', () => {
@@ -144,6 +146,8 @@ test('Kushimaru news post shows his whole new kit', async () => {
   await require('../shinobi-kushimaru-rework-news.cjs')(news, appState, function ObjectId(value) { this.id = value; });
   assert.deepEqual(saved[0].blocks.find(block => block.type === 'character'),
     { type: 'character', id, allSkills: true });
+  assert.ok(saved[0].paragraphs.some(text => text.includes('finish the mission The Stitching Needle')));
+  assert.equal(saved[0].blocks.at(-1).href, '/shinobi-missions?mission=the-anbu-of-the-mists-past');
   assert.ok(saved[0].paragraphs.some(text => text.includes('Wire Strings')));
   assert.ok(fs.readFileSync(path.join(repo, 'server.js'), 'utf8').includes("require('./shinobi-kushimaru-rework-news.cjs')"));
 });
