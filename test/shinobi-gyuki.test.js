@@ -51,7 +51,7 @@ test('Gyuki follows Chomei and comes before Kurama at the end of the roster and 
   assert.equal(rankOf(mission), 7);
   assert.deepEqual(mission.unlocks, [id]);
   assert.deepEqual(mission.rules, [{ type: 'streak', goal: 6,
-    fighters: ['/chars/killer-bee-(s)', '/chars/hachibi-bee-(s)', '/chars/shinobi-alliance-bee-(s)'] }]);
+    fighters: ['/chars/killer-bee-(s)', '/chars/shinobi-alliance-bee-(s)'] }]);
   assert.equal(owned(id), false);
 });
 

@@ -303,7 +303,7 @@ function dropRosterFighter(target) {
 
 // A Ten-Tails Fission only comes with the Juubi, so it has no card of its own here (the Characters & Skills page
 // still lists it).
-const cards = roster.filter(fighter => !fighter.squadOf).map(fighter => {
+const cards = roster.filter(fighter => !fighter.squadOf && !fighter.retired).map(fighter => {
   const card = element('button', '', 'fighter');
   card.type = 'button';
   card.title = fighter.name;

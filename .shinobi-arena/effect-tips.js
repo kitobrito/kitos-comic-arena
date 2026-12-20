@@ -3805,20 +3805,13 @@ globalThis.shinobiEffectTips = {
   }
  },
   "/chars/preta-path-pein-(s)": {
-  "Rinnegan Absorption": {
-  "self": [
-  "Ignores all damage.",
-  "Enemies who use a new damaging skill on him lose chakra equal to its cost (not random)." ]
+    "Rinnegan Absorption": {
+      "enemy": ["Their skills cost 1 extra ninjutsu chakra."]
+    },
+    "Chakra Pin": {
+      "enemy": ["Their skills cost 1 extra bloodline chakra."]
+    }
   },
-  "Chakra Pin": {
-  "enemy": [
-  "Their harmful skills are stunned." ]
-  },
-  "Agile Dodge": {
-  "self": [
-  "Invulnerable." ]
-  }
- },
   "/chars/naraka-path-pein-(s)": {
   "Outer Path": {
   "enemy": [
@@ -4741,24 +4734,16 @@ globalThis.shinobiEffectTips = {
   }
  },
   "/chars/edo-tensei-ameyuri-(s)": {
-  "Silent Dual Sword Rampage": {
-  "enemy": [
-  "Their cooldowns are paused." ]
+    "Thunder Gate": {
+      "self": ["Enemies who use a new skill on Ameyuri gain Electricity."]
+    },
+    "Dual-Wield Parry": {
+      "self": ["Invulnerable."]
+    },
+    "Electricity": {
+      "enemy": ["Using a skill refreshes Electricity, paralyzes this fighter’s cooldowns for 1 turn, and deals 5 piercing damage to every electrified enemy."]
+    }
   },
-  "Lightning Rain": {
-  "enemy": [
-  "Their skills' cooldowns are 1 longer." ]
-  },
-  "Lightning Flow Trap": {
-  "enemy": [
-  "Their skills' cooldowns are 1 longer.",
-  "Takes 10 more damage from Ameyuri's skills for 1 turn if they don't use a new skill." ]
-  },
-  "Ameyuri Block": {
-  "self": [
-  "Invulnerable." ]
-  }
- },
   "/chars/edo-tensei-fuguki-(s)": {
   "Hair Needle Senbon": {
   "enemy": [

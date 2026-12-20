@@ -51,12 +51,14 @@ test('Kushimaru: reworked skills, costs, cooldowns, pictures and mission name', 
   assert.equal(mission.id, '/mission/the-anbu-of-the-mists-past', 'same mission, so progress is kept');
   const { newCharacters, owned } = globalThis.ShinobiMissions;
   assert.ok(newCharacters.has(id) && !owned(id), 'locked behind The Stitching Needle (kito)');
-  // kito: the goal uses the Seven Swordsmen of the Mist that everyone owns, 8 wins at Jounin.
+  // The goal keeps the same choices, including Ameyuri for players who have unlocked her.
   assert.equal(globalThis.ShinobiMissions.rankOf(mission), 5, 'Jounin');
   assert.deepEqual(mission.rules, [{ type: 'wins', goal: 8, fighters: ['momochi-zabuza', 'edo-tensei-zabuza-(s)',
     'hoshigaki-kisame', 'kisame-body-double-(s)', 'edo-tensei-mangetsu-(s)', 'edo-tensei-jinpachi-(s)', 'edo-tensei-jinin-(s)',
     'edo-tensei-ameyuri-(s)', 'edo-tensei-fuguki-(s)', 'chojuro-(s)'].map(slug => '/chars/' + slug) }]);
-  for (const fighter of mission.rules[0].fighters) assert.ok(owned(fighter), fighter);
+  for (const fighter of mission.rules[0].fighters) {
+    if (fighter !== '/chars/edo-tensei-ameyuri-(s)') assert.ok(owned(fighter), fighter);
+  }
 });
 
 test('Kushimaru: Needle Sewing marks through his next turn, blocks the target and refreshes all marks', () => {

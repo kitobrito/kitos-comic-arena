@@ -59,12 +59,13 @@ globalThis.ShinobiCombat = (() => {
   const squadOf = id => catalog.get(id)?.squad ?? catalog.get(catalog.get(id)?.squadOf)?.squad ?? null;
   const wholeSquad = team => Array.isArray(team) && team.length === 3 && Boolean(squadOf(team[0])) &&
     squadOf(team[0]).every((id, slot) => team[slot] === id) && team.every(id => ready.has(id));
-  const validTeam = team => wholeSquad(team) || (Array.isArray(team) && team.length === 3 && new Set(team).size === 3 &&
+  const validBattleTeam = team => wholeSquad(team) || (Array.isArray(team) && team.length === 3 && new Set(team).size === 3 &&
     team.every(id => ready.has(id) && !squadOf(id)) && pairsTogether(team));
+  const validTeam = team => validBattleTeam(team) && team.every(id => !catalog.get(id)?.retired);
   // A random battle-ready squad that keeps pairs together (and the Juubi's whole team, when it comes up first).
   function randomTeam(random = Math.random, pool = [...ready.keys()]) {
     const team = [];
-    const left = [...pool];
+    const left = [...pool].filter(id => !catalog.get(id)?.retired);
     while (team.length < 3 && left.length) {
       const id = left.splice(Math.floor(random() * left.length), 1)[0];
       const partner = pairOf(id);
@@ -84,7 +85,7 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function create(teams, random = Math.random) {
-    if (teams.length !== 2 || teams.some(team => !validTeam(team))) {
+    if (teams.length !== 2 || teams.some(team => !validBattleTeam(team))) {
       throw new Error('Each team needs three different battle-ready fighters (paired fighters together), or the Juubi\'s whole team.');
     }
     const game = {
@@ -112,6 +113,9 @@ globalThis.ShinobiCombat = (() => {
   // loss or instant kill from anyone else reaches it, Bypassing and Unignorable ones included.
   const ignoresAll = (game, unit) => Boolean(unit?.hp > 0 && extra[unit.fighter?.id]?.ignoresAll?.(game, unit));
   const ignoredBy = (game, unit, source = game.context?.source) => ignoresAll(game, unit) && source !== unit;
+  const reversedEffect = (game, unit, source = game.context?.source) =>
+    effect(game, unit, 'pretaEnergyReversal') && source === game.context?.source &&
+    game.context?.classes && !game.context.classes.split(/[^a-z-]+/).includes('physical');
 
   // Which skill put an effect or mark on a character, for the status icons beside each portrait.
   // Display only: nothing in the rules reads it.
@@ -177,7 +181,7 @@ globalThis.ShinobiCombat = (() => {
 
   function apply(game, unit, key, rounds, value = true, harmful = false) {
     const source = game.context?.source;
-    if (ignoredBy(game, unit)) return;
+    if (ignoredBy(game, unit) || reversedEffect(game, unit, source)) return;
     if (game.context?.noEffects || kamuiTransportBlocks(game, source, unit) || monsterTauntBlocks(game, source, unit)) return;
     if (game.context?.source && game.context.source.side !== unit.side && effect(game, unit, 'tenTailsShield')) return;
     if (game.context?.convert && unit.side !== game.context.source.side) return;
@@ -212,7 +216,7 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function mark(game, unit, source, name, rounds) {
-    if (ignoredBy(game, unit, source)) return;
+    if (ignoredBy(game, unit, source) || reversedEffect(game, unit, source)) return;
     if (game.context?.noEffects || kamuiTransportBlocks(game, source, unit) || monsterTauntBlocks(game, source, unit)) return;
     if (game.context?.source && game.context.source.side !== unit.side && effect(game, unit, 'tenTailsShield')) return;
     if (game.context?.convert && unit.side !== source.side) return;
@@ -250,7 +254,7 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function heal(game, unit, value) {
-    if (!Number.isFinite(value) || ignoredBy(game, unit)) return;
+    if (!Number.isFinite(value) || ignoredBy(game, unit) || reversedEffect(game, unit)) return;
     if (toxic(game) || kamuiTransportBlocks(game, game.context?.source, unit)) return;
     value = edited(game, game.context?.source, 'heal', value);
     if (extra[unit.fighter.id]?.ethereal && game.context?.source !== unit) return;
@@ -447,7 +451,7 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function harm(game, source, target, value, type = 'normal') {
-    if (ignoredBy(game, target, source)) return 0;
+    if (ignoredBy(game, target, source) || reversedEffect(game, target, source)) return 0;
     if (!target.hp || kamuiTransportBlocks(game, source, target) || monsterTauntBlocks(game, source, target)) return 0;
     // The Reaper of Death's Ethereal Being: all damage to him is normal damage that can't be increased, and only his
     // own damage reduction (Reaper's Hand) and destructible defense (Soul Snatch) reduce it.
@@ -517,7 +521,6 @@ globalThis.ShinobiCombat = (() => {
     if (marked(game, target, source, 'mayhem')) value += 15;
     if (classes.includes('physical') && effect(game, target, 'wolfExposure')) value += 5;
     if (marked(game, target, source, 'thirdMoon')) value += 5;
-    if (marked(game, target, source, 'flowOpening')) value += 10;
     if (marked(game, target, source, 'wireDamage')) value += 5;
     if (marked(game, target, source, 'majesticSting')) value += 10;
     if (target.counters.get(source)?.darkUnseal) value += 5;
@@ -797,7 +800,7 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function disrupt(game, unit, allowed, source, transfer = false) {
-    if (ignoredBy(game, unit, source)) return;
+    if (ignoredBy(game, unit, source) || reversedEffect(game, unit, source)) return;
     if (game.context?.noEffects || kamuiTransportBlocks(game, source, unit) || monsterTauntBlocks(game, source, unit)) return;
     if (effect(game, source, 'drainSuppressed')) return;
     if (effect(game, unit, 'chakraShelter') || effect(game, unit, 'madaraWoodClones') ||
@@ -821,7 +824,7 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function stun(game, unit, type, rounds, ignoreGuard = false) {
-    if (ignoredBy(game, unit)) return;
+    if (ignoredBy(game, unit) || reversedEffect(game, unit)) return;
     const requested = rounds;
     if (effect(game, unit, 'longerStun')) rounds++;
     rounds -= effect(game, game.context?.source ?? unit, 'stunShortened') || 0;
@@ -1015,6 +1018,8 @@ globalThis.ShinobiCombat = (() => {
     const lizardTax = effect(game, unit, 'goofyLizardTax');
     if (lizardTax && isHarmful(move)) costs.push(lizardTax);
     if (effect(game, unit, 'bloodlineTax') && isHarmful(move)) costs.push('bloodline');
+    if (effect(game, unit, 'pretaNinjutsuTax')) costs.push('ninjutsu');
+    if (effect(game, unit, 'pretaBloodlineTax')) costs.push('bloodline');
     if (effect(game, unit, 'mindShatter')) {
       const types = { physical: 'taijutsu', chakra: 'ninjutsu', mental: 'genjutsu', affliction: 'bloodline' };
       const classes = skillFor(game, unit, index).classes.toLowerCase().split(/[^a-z]+/);
@@ -1260,9 +1265,17 @@ globalThis.ShinobiCombat = (() => {
         }
         return true;
       },
-      accepts: recipient => !blockedOutgoing && (!harmful || recipient.side === unit.side ||
-        (!triggerTraps(game, unit, recipient, classes, counterable, false, { harmful, skill, index }) &&
-          !game.context.nullify?.has(recipient))),
+      accepts: recipient => {
+        if (blockedOutgoing) return false;
+        const reversal = effect(game, recipient, 'pretaEnergyReversal');
+        if (reversal && !trappedOutgoing && !skillClasses.includes('physical')) {
+          reversal({ harmful, source: unit });
+          return false;
+        }
+        return !harmful || recipient.side === unit.side ||
+          (!triggerTraps(game, unit, recipient, classes, counterable, false, { harmful, skill, index }) &&
+            !game.context.nullify?.has(recipient));
+      },
       beforeRedirect(targets) {
         if (move.target === 'two enemies') acceptedPositions = targets.map(target => actual.indexOf(target));
         if (!Array.isArray(recipients) && targets.length && game.context.redirectTarget?.hp) {
