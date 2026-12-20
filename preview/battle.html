@@ -28,7 +28,7 @@
       team: (params.get('team') || '/chars/ten-tails-fission,/chars/juubi,/chars/ten-tails-fission').split(','),
       missions: { progress: {}, completed: [] } };
     const realFetch = window.fetch;
-    window.fetch = url => /api\//.test(String(url)) ? Promise.resolve(new Response(null, { status: 204 })) : realFetch(url);
+    window.fetch = url => /api\//.test(String(url)) ? Promise.resolve(new Response('null', { status: 200, headers: { 'Content-Type': 'application/json' } })) : realFetch(url);
     // ?fill=1: both teams start every turn with 9 of each chakra, to try every skill quickly.
     // ?late=4 (preview only): the battle starts 4 turns in, so Juubi Humanoid Transformation can be tried at once.
     if (params.get('fill') || params.get('late')) {
