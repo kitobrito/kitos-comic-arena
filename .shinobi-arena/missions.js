@@ -160,8 +160,9 @@ globalThis.ShinobiMissions = (() => {
     const missionWords = new Set(words(mission.name));
     const rewardNames = new Set(rewards.map(fighter => simplify(missionName(fighter))));
     const scored = roster
-      .filter(fighter => !mission.unlocks.includes(fighter.id) && !rewardNames.has(simplify(missionName(fighter))) &&
-        (!unlockRank.has(fighter.id) || unlockRank.get(fighter.id) < rank))
+      // A character that can't be picked on its own (the Ten-Tails Fissions come only with the Juubi) can't win a mission.
+      .filter(fighter => !fighter.squadOf && !mission.unlocks.includes(fighter.id) &&
+        !rewardNames.has(simplify(missionName(fighter))) && (!unlockRank.has(fighter.id) || unlockRank.get(fighter.id) < rank))
       .map(fighter => ({ fighter, score: words(missionName(fighter)).reduce((sum, word) =>
         sum + (rewardWords.has(word) ? 2 : 0) + (missionWords.has(word) ? 1 : 0), 0) }))
       .filter(entry => entry.score > 0)
