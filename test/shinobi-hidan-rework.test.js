@@ -140,7 +140,23 @@ test('the ritual face shows while the ritual is active and the news post shows t
   assert.ok(!/ [-–—] /.test(saved[0][1].paragraphs.join(' ') + saved[0][1].title), 'no dashes');
   const root = path.join(__dirname, '..');
   assert.ok(fs.readFileSync(path.join(root, 'server.js'), 'utf8').includes("require('./shinobi-hidan-rework-news.cjs')"));
-  for (const file of ['portrait.jpg', 'ritual-portrait.jpg', 'blood-symbol.jpg', 'bloodletting.jpg', 'self-mutilate.jpg',
+  for (const file of ['portrait.jpg', 'ritual-portrait-v2.jpg', 'blood-symbol.jpg', 'bloodletting.jpg', 'self-mutilate.jpg',
     'prayer.jpg', 'blood-curse-ritual.jpg', 'jashins-sacrifice.jpg', 'gift-of-immortality.jpg'])
     assert.ok(fs.existsSync(path.join(root, '.shinobi-arena/art/hidan-s', file)), file);
+});
+
+test('the new ritual face (December 20) is used and has its own news post', async () => {
+  const root = path.join(__dirname, '..');
+  const content = fs.readFileSync(path.join(root, '.shinobi-arena/hidan-rework-content.js'), 'utf8');
+  assert.match(content, /picture\('ritual-portrait-v2\.jpg', 'blood-curse-ritual'\)/);
+  assert.ok(fs.readFileSync(path.join(root, 'server.js'), 'utf8').includes("require('./shinobi-hidan-ritual-face-news.cjs')"));
+  const saved = [];
+  const news = { updateOne: async (query, update) => saved.push([query, update.$set]) };
+  const appState = { findOne: async () => null, updateOne: async () => {} };
+  await require('../shinobi-hidan-ritual-face-news.cjs')(news, appState, function ObjectId(value) { this.id = value; });
+  assert.equal(saved[0][0]._id.id, '6a211c110000000000000095');
+  const image = saved[0][1].blocks.find(block => block.type === 'image');
+  assert.equal(image.src, '/shinobi/art/hidan-s/ritual-portrait-v2.jpg');
+  assert.ok(fs.existsSync(path.join(root, '.shinobi-arena/art/hidan-s/ritual-portrait-v2.jpg')));
+  assert.ok(!/ [-–—] /.test(saved[0][1].paragraphs.join(' ') + saved[0][1].title), 'no dashes');
 });

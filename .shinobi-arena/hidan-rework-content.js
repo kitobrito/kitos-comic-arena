@@ -2,7 +2,7 @@
 
 // Hidan (S) rework (December 17): Blood Symbol, Bloodletting, Self-Mutilate and Prayer, with Blood Curse Ritual and
 // Jashin's Sacrifice as Blood Symbol's alternates and Passive: Gift of Immortality, plus a new face picture and the
-// skull face he wears while Blood Curse Ritual is active. The battle side is in combat-kits.js (and the ritual's
+// skull face he wears while Blood Curse Ritual is active (new picture December 20). The battle side is in combat-kits.js (and the ritual's
 // sharing and the immortality stacks in combat.js). His unlock mission stays the same.
 (() => {
   const { roster, art } = globalThis.shinobiRoster;
@@ -15,7 +15,7 @@
   const hidan = roster.find(entry => entry.id === '/chars/hidan-(s)');
   if (!hidan) return;
   hidan.images = hidan.images.filter(ref => ref.kind !== 'pageborda');
-  hidan.images.push(picture('portrait.jpg'), picture('ritual-portrait.jpg', 'blood-curse-ritual'));
+  hidan.images.push(picture('portrait.jpg'), picture('ritual-portrait-v2.jpg', 'blood-curse-ritual'));
   hidan.skills = [
     skill('blood-symbol.jpg', 'Blood Symbol',
       'Hidan gains 1 random chakra and heals 15 health. This skill becomes Blood Curse Ritual. Jashin is pleased.',

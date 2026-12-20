@@ -2240,7 +2240,7 @@ globalThis.buildShinobiKits = ({
 
     // ---- Juubi - Ten-Tails
     const cuttingSprigs = enemy((g, u, t) => {
-      hit(g, u, t, 20, 'piercing');
+      hit(g, u, t, 25, 'piercing');
       if (!silenced(g) && t.hp) apply(g, t, 'juubiSprigs', 1, u, true);
     });
     // Ten-Tailed Beast Bomb (Action): 15 damage reduction (pierceable) until his next turn, when the bomb hits.
@@ -8664,10 +8664,9 @@ globalThis.buildShinobiKits = ({
       const finalStep = enemy((g, u, t) => {
         if (!silenced(g) && available(g, u, t)) removeDefense(t);
         hit(g, u, t, 40, 'piercing');
-        if (t.hp && !silenced(g)) stun(g, t, 'non-mental', 1);
       }, { catalogIndex: 5, cooldownSlot: 5 });
       // Night Guy: he dies once it has been used (afterCast below), even if the enemy evaded it.
-      const nightGuy = enemy((g, u, t) => { hit(g, u, t, 1000); }, { catalogIndex: 6, cooldownSlot: 6 });
+      const nightGuy = enemy((g, u, t) => { hit(g, u, t, 300); }, { catalogIndex: 6, cooldownSlot: 6 });
       return Object.assign([
         // Evening Elephant First Step (swaps to Next Steps, then Final Step)
         enemy((g, u, t) => {
