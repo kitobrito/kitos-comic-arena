@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en" class="ss-shinobi">
+<head>
+  <base href="../.shinobi-arena/">
+  <!-- Preview only (not for merge). -->
+  <script>
+    const params = new URLSearchParams(location.search);
+    // Files the page adds with a site-root address come from this copy of the site (relative to the base above).
+    const local = node => {
+      for (const attr of ['href', 'src']) {
+        const value = node.getAttribute ? node.getAttribute(attr) : null;
+        if (!value || value[0] !== '/' || value[1] === '/') continue;
+        const top = value.split('/')[1];
+        if (top === 'shinobi') node.setAttribute(attr, value.slice('/shinobi/'.length));
+        else if (['styles', 'scripts', 'assets'].includes(top)) node.setAttribute(attr, '..' + value);
+      }
+    };
+    for (const proto of [HTMLHeadElement.prototype, HTMLBodyElement.prototype, Element.prototype]) {
+      const append = proto.appendChild;
+      proto.appendChild = function (node) { if (node && node.nodeType === 1) local(node); return append.call(this, node); };
+    }
+    new MutationObserver(list => list.forEach(entry => entry.addedNodes.forEach(node => {
+      if (node.nodeType !== 1) return;
+      local(node);
+      node.querySelectorAll?.('[href],[src]').forEach(local);
+    }))).observe(document.documentElement, { childList: true, subtree: true });
+    window.shinobiAccount = { username: 'Preview', unlockAll: true, level: 60, purchased: [],
+      team: (params.get('team') || '/chars/ten-tails-fission,/chars/juubi,/chars/ten-tails-fission').split(','),
+      missions: { progress: {}, completed: [] } };
+    const realFetch = window.fetch;
+    window.fetch = url => /api\//.test(String(url)) ? Promise.resolve(new Response(null, { status: 204 })) : realFetch(url);
+    // ?fill=1: both teams start every turn with 9 of each chakra, to try every skill quickly.
+    // ?late=4 (preview only): the battle starts 4 turns in, so Juubi Humanoid Transformation can be tried at once.
+    if (params.get('fill') || params.get('late')) {
+      let combat;
+      Object.defineProperty(window, 'ShinobiCombat', { configurable: true, get: () => combat, set(engine) {
+        combat = engine;
+        const fill = game => { if (params.get('fill')) game.chakra = game.chakra.map(() => Object.fromEntries(engine.chakraTypes.map(type => [type, 9]))); };
+        const setup = game => { if (params.get('late')) game.turn += Number(params.get('late')) * 2; };
+        const create = engine.create;
+        engine.create = (...args) => { const game = create(...args); fill(game); setup(game); return game; };
+        const end = engine.end;
+        engine.end = game => { end(game); fill(game); };
+      } });
+    }
+    // Starts a local game as soon as the Local Game button is ready.
+    const startTimer = setInterval(() => {
+      const start = document.querySelector('#start-match');
+      if (!start || start.disabled) return;
+      clearInterval(startTimer);
+      start.click();
+    }, 500);
+  </script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shinobi Arena</title>
+  <link rel="stylesheet" href="style.css?v=kurama-1">
+  <link rel="stylesheet" href="../styles/energy-fx.css?v=energy-fx-v1">
+  <link rel="stylesheet" href="../styles/battle-fx.css">
+  <link rel="stylesheet" href="../styles/ingame-scroll.css?v=shinobi-naruto-arena-v1">
+  <link rel="stylesheet" href="dashboard.css?v=border-bar-v1">
+  <link rel="stylesheet" href="scroll-select.css?v=art-75-v1">
+  <link rel="stylesheet" href="scroll-battle.css?v=might-guy-8th-gate-1">
+  <link rel="stylesheet" href="classic-select.css?v=shinobi-classic-1">
+  <script src="ui-layout.js?v=skill-bar-1"></script>
+  <script src="scroll-stage.js?v=arena-select-1"></script>
+  <script src="classic-select.js?v=shinobi-classic-1"></script>
+  <script src="arena-select.js?v=skill-bar-1"></script>
+  <script src="ui-layout-settings.js?v=arena-select-1"></script>
+  <script src="../scripts/shinobi-terms.js?v=untargetable-1"></script>
+  <script src="glossary.js?v=untargetable-1"></script>
+  <script defer src="roster-data.js?v=clean-text-1"></script>
+  <script defer src="skill-range.js"></script>
+  <script defer src="mission-data.js?v=border-options-2"></script>
+  <script defer src="mission-art.js?v=forest-reborn-v1"></script>
+  <script defer src="madara-content.js?v=wood-style-1"></script>
+  <script defer src="darui-content.js?v=shinobi-war-1"></script>
+  <script defer src="kage-content.js?v=shinobi-war-1"></script>
+  <script defer src="torune-content.js?v=no-unique-1"></script>
+  <script defer src="gate-lee-content.js?v=bandage-mark-v1"></script>
+  <script defer src="guy-content.js?v=sannin-mission-v1"></script>
+  <script defer src="twin-dragons-guy-content.js?v=claws-twice-v1"></script>
+  <script defer src="obito-content.js?v=blast-wave-15"></script>
+  <script defer src="rehabilitated-obito-content.js?v=obito-balance-2"></script>
+  <script defer src="goofy-tobi-content.js?v=serious-tobi-1"></script>
+  <script defer src="chiriku-content.js?v=fighter-portrait-4"></script>
+  <script defer src="anbu-captains-content.js?v=shinobi-war-1"></script>
+  <script defer src="ten-tailed-obito-content.js?v=shield-bloodline-1"></script>
+  <script defer src="monster-kakuzu-content.js?v=1"></script>
+  <script defer src="kakashi-shippuden-content.js?v=shadow-clone-targets-1"></script>
+  <script defer src="fukasaku-shima-content.js?v=2"></script>
+  <script defer src="white-snake-orochimaru-content.js?v=new-face-1"></script>
+  <script defer src="eight-headed-serpent-content.js?v=9"></script>
+  <script defer src="rinnegan-madara-content.js?v=wood-style-1"></script>
+  <script defer src="sharingan-madara-content.js?v=wood-style-1"></script>
+  <script defer src="pakura-rework-content.js?v=short-text-1"></script>
+  <script defer src="balance-pass-content.js?v=dec11-9"></script>
+  <script defer src="neji-rework-content.js?v=short-text-1"></script>
+  <script defer src="reaper-of-death-content.js?v=short-text-1"></script>
+  <script defer src="drunken-lee-rework-content.js?v=audit-1"></script>
+  <script defer src="hidan-rework-content.js?v=1"></script>
+  <script defer src="mangekyou-sasuke-rework-content.js?v=3"></script>
+  <script defer src="akatsuki-sasuke-content.js?v=1"></script>
+  <script defer src="puppeteer-chiyo-content.js?v=hug-1"></script>
+  <script defer src="ten-puppets-chiyo-content.js?v=1"></script>
+  <script defer src="kazekage-sasori-content.js?v=short-text-1"></script>
+  <script defer src="true-form-sasori-content.js?v=short-text-1"></script>
+  <script defer src="shukaku-content.js?v=beast-rules-1"></script>
+  <script defer src="matatabi-content.js?v=beast-rules-1"></script>
+  <script defer src="isobu-content.js?v=3"></script>
+  <script defer src="son-goku-content.js?v=2"></script>
+  <script defer src="kokuo-content.js?v=5"></script>
+  <script defer src="saiken-content.js?v=2"></script>
+  <script defer src="chomei-content.js?v=2"></script>
+  <script defer src="gyuki-content.js?v=3"></script>
+  <script defer src="kurama-content.js?v=beast-rules-1"></script>
+  <script defer src="kurama-chakra-mode-ii-naruto-content.js?v=2"></script>
+  <script defer src="gedo-mazo-content.js?v=3"></script>
+  <script defer src="juubi-content.js?v=1"></script>
+  <script defer src="might-guy-8th-gate-content.js?v=1"></script>
+  <script defer src="kushimaru-rework-content.js?v=3"></script>
+  <script defer src="character-names.js?v=1"></script>
+  <script defer src="character-edits.js?v=role-edits-1"></script>
+  <script defer src="roles.js?v=juubi-1"></script>
+  <script defer src="account.js"></script>
+  <script defer src="profile.js"></script>
+  <script defer src="missions.js?v=juubi-1"></script>
+  <script defer src="combat-kits.js?v=juubi-1"></script>
+  <script defer src="../scripts/battle-resolution.js"></script>
+  <script defer src="combat.js?v=juubi-1"></script>
+  <script defer src="app.js?v=juubi-1"></script>
+  <script defer src="../scripts/battle-chakra.js"></script>
+  <script defer src="../scripts/battle-board.js"></script>
+  <script defer src="../scripts/battle-clock.js"></script>
+  <script defer src="../scripts/battle-recovery.js"></script>
+  <script defer src="match-protocol.js?v=audit-2"></script>
+  <script defer src="matchmaking.js"></script>
+  <script defer src="../scripts/battle-fx.js" data-asset-root="../"></script>
+  <script defer src="../scripts/battle-scroll-panel.js"></script>
+  <script defer src="../scripts/energy-fx.js?v=shinobi-v1"></script>
+  <script defer src="effect-tips.js?v=juubi-1"></script>
+  <script defer src="match.js?v=kurama-12"></script>
+</head>
+<body>
+  <main id="selection">
+    <div class="ss-panel" aria-hidden="true"><i class="ss-panel-paper"></i></div>
+    <div class="ss-rod" aria-hidden="true"></div>
+    <header class="arena-header ss-topbar">
+      <h1 class="visually-hidden">Shinobi Arena</h1>
+      <button type="button" class="ss-menu-btn" id="arena-menu-button" aria-label="Menu" aria-expanded="false" aria-controls="arena-menu"><i></i><i></i><i></i></button>
+      <a class="ss-pill ss-news" href="news.html">NEWS</a>
+      <nav class="ss-pill ss-arena" aria-label="Arena">
+        <a class="ss-arena-btn" href="/selection.html?arena=comic"><i class="ss-flag ss-flag-comic"></i>COMIC</a>
+        <a class="ss-arena-btn" href="/selection.html?arena=pokemon"><i class="ss-flag ss-flag-pokemon"></i>POKÉMON</a>
+        <span class="ss-arena-btn on" aria-current="page"><i class="ss-flag ss-flag-shinobi"></i>SHINOBI</span>
+      </nav>
+      <nav id="arena-menu" class="ss-menu" aria-label="Shinobi Arena menu" hidden>
+        <a class="ss-menu-item arena-home-link" href="home.html">Home</a>
+        <a class="ss-menu-item" href="news.html">News</a>
+        <button type="button" class="ss-menu-item" id="browse-roster">Roster</button>
+        <button type="button" class="ss-menu-item" id="browse-missions">Missions</button>
+        <button type="button" class="ss-menu-item" id="start-match" disabled>Local Game</button>
+        <button type="button" class="ss-menu-item" id="reset-rank" hidden>Reset rank</button>
+        <button type="button" class="ss-menu-item" id="fullscreen-toggle">Fullscreen</button>
+        <a class="ss-menu-item" href="/selection.html?arena=comic">Comic Arena</a>
+        <a class="ss-menu-item" href="/selection.html?arena=pokemon">Pokémon Arena</a>
+        <button type="button" class="ss-menu-item" id="menu-logout">Log out</button>
+        <p id="match-status" class="ss-menu-note"></p>
+      </nav>
+      <div class="ss-volume">
+        <input data-shinobi-volume type="range" min="0" max="100" value="25" aria-label="Volume">
+        <button type="button" class="ss-speaker" data-shinobi-music aria-pressed="true">Unmute music</button>
+      </div>
+    </header>
+    <div id="match-options" class="match-buttons">
+      <button type="button" class="game-button logout-button" id="logout-button">
+        <span class="ss-plaque"><b>LOGOUT</b><i class="ss-emblem" aria-hidden="true"></i></span>
+      </button>
+      <button type="button" class="game-button ladder-button" data-match-mode="ranked" disabled>
+        <span class="ss-plaque"><b>START LADDER GAME</b><i class="ss-emblem" aria-hidden="true"></i></span>
+      </button>
+      <button type="button" class="game-button quick-button" data-match-mode="quick" disabled>
+        <span class="ss-plaque"><b>START QUICK GAME</b><i class="ss-emblem" aria-hidden="true"></i></span>
+      </button>
+      <button type="button" class="game-button private-button" data-match-mode="private" disabled>
+        <span class="ss-plaque"><b>START PRIVATE GAME</b><i class="ss-emblem" aria-hidden="true"></i></span>
+      </button>
+    </div>
+    <p id="profile-save-status" role="status"></p>
+    <section class="picker" aria-labelledby="roster-heading">
+      <h2 id="roster-heading" class="visually-hidden">Characters</h2>
+      <div class="roster-tools">
+        <input id="search" type="search" autocomplete="off" aria-label="Search by fighter, move, or class" placeholder="Search fighters or skills">
+        <label class="filter"><input id="playable" type="checkbox"> <span id="ready-filter">Battle-ready only</span></label>
+      </div>
+      <div id="fighters" class="fighters"></div>
+      <button id="previous-roster-page" class="ss-page ss-page-back" type="button" aria-label="Previous roster page"><img src="art/nextpage.png" alt=""></button>
+      <button id="next-roster-page" class="ss-page ss-page-next" type="button" aria-label="Next roster page"><img src="art/nextpage.png" alt=""></button>
+      <p id="matches" class="visually-hidden" role="status"></p>
+    </section>
+    <section class="player-card" aria-label="Your profile">
+      <div id="profile"></div>
+    </section>
+    <section class="squad" aria-labelledby="team-heading">
+      <h2 id="team-heading" class="visually-hidden">Your team</h2>
+      <ol id="team"></ol>
+      <p id="team-count" class="ss-ready" role="status"></p>
+    </section>
+    <button id="tray-filter" class="ss-foot ss-filter" type="button" aria-expanded="false"><i aria-hidden="true">◆</i>FILTER</button>
+    <button id="tray-missions" class="ss-foot ss-missions" type="button"><i aria-hidden="true">◆</i>MISSIONS</button>
+    <button id="tray-styles" class="ss-foot ss-styles" type="button"><i aria-hidden="true">◆</i>STYLES</button>
+    <button id="unlock-characters" class="ss-teambtn" type="button" hidden>STORE</button>
+  </main>
+  <dialog id="character-shop" aria-labelledby="character-shop-title">
+    <div class="mission-heading"><h2 id="character-shop-title">Unlock Characters</h2><form method="dialog"><button>Close</button></form></div>
+    <p id="shop-points"></p>
+    <label for="shop-search">Find a character</label>
+    <input id="shop-search" type="search" autocomplete="off">
+    <p id="shop-status" role="status"></p>
+    <ul id="shop-list"></ul>
+  </dialog>
+  <dialog id="mission-dialog" aria-labelledby="mission-title">
+    <div class="mission-heading"><h2 id="mission-title">Missions</h2><form method="dialog"><button>Close</button></form></div>
+    <p>Catalog objectives progress automatically. Track any custom missions you want to work on.</p>
+    <p id="mission-points" hidden></p>
+    <p id="mission-purchase-status" role="status"></p>
+    <label for="mission-search">Search missions or fighters</label>
+    <input id="mission-search" type="search">
+    <p id="mission-count" role="status"></p>
+    <details id="border-missions">
+      <summary>Borders</summary>
+      <div id="border-mission-list"></div>
+    </details>
+    <div id="mission-list"></div>
+  </dialog>
+  <dialog id="skill-scroll" aria-labelledby="skill-scroll-title">
+    <div class="mission-heading"><h2 id="skill-scroll-title"></h2><p id="scroll-role"></p><form method="dialog"><button class="scroll-close" aria-label="Close skills">×</button></form></div>
+    <div class="scroll-art-row">
+      <div id="scroll-portrait"></div>
+      <div id="scroll-skills" role="group" aria-label="Skill icons"></div>
+    </div>
+    <section id="scroll-skill-details" aria-live="polite"></section>
+    <div id="scroll-actions"></div>
+  </dialog>
+  <dialog id="queue-dialog" aria-labelledby="queue-title">
+    <h2 id="queue-title">Matchmaking</h2>
+    <p id="queue-status" role="status"></p>
+    <label class="arena-volume">Volume <input data-shinobi-volume type="range" min="0" max="100" value="25"></label>
+    <form id="private-game-form" hidden>
+      <label>Opponent username <input name="targetUsername" maxlength="64" autocomplete="off" required></label>
+      <button type="submit">Search</button>
+    </form>
+    <button id="cancel-queue" type="button">Cancel search</button>
+  </dialog>
+  <main id="battle" class="backgroundingame" hidden aria-label="Battle">
+    <section class="board ingame-stage">
+      <!-- shared-battle-hud:start -->
+      <!-- shared-battle-hud:end -->
+      <div id="sides"></div>
+      <div class="bs-gear">
+        <button type="button" id="battle-menu-button" class="bs-gear-btn" aria-label="Battle options" aria-expanded="false" aria-controls="battle-menu"><i></i><i></i><i></i></button>
+        <div class="battle-menu bs-gear-menu" id="battle-menu" hidden>
+          <details class="log-panel"><summary>Battle log</summary><ol id="battle-log"></ol></details>
+        </div>
+      </div>
+      <div class="bs-scrolls">
+        <div class="bs-scroll bs-s1"><i class="bs-srod"></i><div class="bs-slot"><button id="leave-match" type="button" class="bs-scroll-button">SURRENDER</button></div></div>
+        <div class="bs-scroll bs-s2"><i class="bs-srod"></i><div class="bs-slot">
+          <details id="shinobi-match-chat" hidden>
+            <summary>OPEN CHAT<span id="chat-unread" hidden></span></summary>
+            <section class="shinobi-chat-panel" aria-label="Match chat">
+              <ol id="chat-messages" role="log" aria-label="Messages"></ol>
+              <form id="chat-form">
+                <input id="chat-input" type="text" maxlength="240" autocomplete="off" required
+                       placeholder="Message opponent" aria-label="Message opponent">
+                <button type="submit">Send</button>
+              </form>
+              <p id="chat-status" role="status"></p>
+            </section>
+          </details>
+          <span class="bs-chat-closed" aria-hidden="true">OPEN CHAT</span>
+        </div></div>
+        <div class="bs-scroll bs-s3"><i class="bs-srod"></i><div class="bs-slot bs-vol">
+          <span class="bs-minus" aria-hidden="true">&minus;</span>
+          <input data-shinobi-volume type="range" min="0" max="100" value="25" aria-label="Volume">
+          <span class="bs-plus" aria-hidden="true">+</span>
+          <button type="button" class="bs-speaker" data-shinobi-music aria-pressed="true">Unmute music</button>
+        </div></div>
+      </div>
+      <!-- battle-skill -->
+      <section id="battle-opponent" aria-label="Opponent"></section>
+      <div class="battle-end-overlay" id="battle-end" hidden>
+        <div class="battle-end-panel" role="dialog" aria-labelledby="battle-end-title">
+          <img class="battle-end-portrait" alt="">
+          <div class="battle-end-copy">
+            <p class="battle-end-title" id="battle-end-title"></p>
+            <p class="battle-end-message" id="battle-end-message"></p>
+            <button type="button" class="battle-end-continue" id="battle-end-continue">CONTINUE</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <dialog id="surrender-confirm" class="ChakraChooseEndTurn surrender-confirm" aria-labelledby="surrender-title">
+    <p class="chakrachoose" id="surrender-title">ARE YOU SURE YOU WISH TO SURRENDER?</p>
+    <img class="surrender-preview" alt="">
+    <button type="button" class="ok-buttonendturn" id="surrender-confirm-ok">OK</button>
+    <button type="button" class="cancel-buttonendturn" id="surrender-confirm-cancel">CANCEL</button>
+  </dialog>
+  <!-- A "choose one" skill (Might Guy (8th Gate)'s Evening Elephant Next Steps): hit the enemy team, or pick one enemy. -->
+  <dialog id="target-choice" class="ChakraChooseEndTurn target-choice" aria-labelledby="target-choice-title">
+    <p class="chakrachoose" id="target-choice-title">CHOOSE ONE</p>
+    <p class="target-choice-skill"></p>
+    <button type="button" class="ok-buttonendturn" id="target-choice-team">THE ENEMY TEAM</button>
+    <button type="button" class="ok-buttonendturn" id="target-choice-one">ONE ENEMY</button>
+    <button type="button" class="cancel-buttonendturn" id="target-choice-cancel">CANCEL</button>
+  </dialog>
+  <dialog id="battle-icon-details" aria-labelledby="battle-icon-title" aria-describedby="battle-icon-description">
+    <h2 id="battle-icon-title"></h2>
+    <p id="battle-icon-context"></p>
+    <p id="battle-icon-description"></p>
+    <form method="dialog"><button autofocus>Close</button></form>
+  </dialog>
+  <!-- battle-confirm -->
+  <!-- battle-exchange -->
+</body>
+</html>
