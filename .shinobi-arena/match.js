@@ -787,6 +787,12 @@
     if (unit.bloodCurse?.owner && engine.effect(game, unit, 'bloodCurse')) return 'blood-curse-ritual';
     // Might Guy (8th Gate) wears his Final Stance face while Final Stance is up.
     if (engine.effect(game, unit, 'guyFinalStanceFace')) return 'final-stance';
+    // Killer Bee (Shinobi War) wears his Hachibi cloak face while Hachibi Chakra Cloak's defense lasts, and Madara
+    // (Reanimated Susanoo) his Perfect Susanoo face while his passive is active (battle-faces-content.js).
+    if (unit.fighter.id === '/chars/shinobi-alliance-bee-(s)' && unit.beeCloak?.points > 0) return 'hachibi-cloak';
+    if (unit.fighter.id === '/chars/edo-tensei-susanoo-madara-(s)' && engine.effect(game, unit, 'perfectSusanoo')) {
+      return 'perfect-susanoo';
+    }
     return engine.effect(game, unit, 'guySeventhGate') ? 'seventh-gate'
       : engine.effect(game, unit, 'guySixthGate') ? 'sixth-gate'
       : engine.effect(game, unit, 'livingCorpseReanimation') ? 'reanimation' : undefined;
