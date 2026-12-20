@@ -54,7 +54,7 @@
   // Arena select: Comic and Pokémon Arena's select screen styles, with Shinobi's colours on top.
   if (select === 'match') {
     root.classList.add('sh-arena-select', 'selection-mockup');
-    ['/styles/arena-select.css?v=game-tabs-1', 'arena-select-shinobi.css?v=inline-skill-1'].forEach(function (href) {
+    ['/styles/arena-select.css?v=game-tabs-1', 'arena-select-shinobi.css?v=classic-terms-toggle-1'].forEach(function (href) {
       var link = document.createElement('link');
       link.rel = 'stylesheet';
       link.href = href;

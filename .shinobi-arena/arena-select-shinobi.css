@@ -366,6 +366,28 @@ html.sh-arena-select #skill-scroll.selection-skill-scroll[open] {
     font-size: 15px;
 }
 
+.as-shell.is-shinobi .as-terms-toggle {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    width: fit-content;
+    min-height: 32px;
+    margin: 0 12px;
+    color: #fff4e5;
+    font: 650 14px/1 system-ui, sans-serif;
+    cursor: pointer;
+}
+.as-shell.is-shinobi .as-terms-toggle[hidden] { display: none; }
+.as-shell.is-shinobi .as-terms-toggle input {
+    width: 17px;
+    height: 17px;
+    margin: 0;
+    accent-color: #ffae3d;
+    cursor: pointer;
+}
+.as-shell.is-shinobi .as-terms-toggle input:focus-visible { outline: 2px solid #ffd27a; outline-offset: 2px; }
+html.selection-mockup.as-landscape .as-shell.is-shinobi .as-terms-toggle:not([hidden]) + .as-feature { height: 434px; }
+
 /* ------------------------------------- featured character: skill bar + 75x75 face */
 /* The stage keeps clear of the player's stats column (it used to run under it in landscape), and stacks the
    skill bar, the 75x75 face and the name in the middle of the space that is left. */

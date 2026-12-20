@@ -58,8 +58,8 @@ test('the featured picture is 75x75 and the stage stays clear of the stats in la
 test('the page loads the new files and the news post is published', () => {
   const page = read('.shinobi-arena/index.html');
   // app.js has been cache-busted again since (Juubi - Ten-Tails's whole-team pick).
-  for (const file of ['arena-select.js', 'ui-layout.js']) assert.match(page, new RegExp(`${file.replace('.', '\\.')}\\?v=inline-skill-1`));
-  assert.match(read('.shinobi-arena/ui-layout.js'), /'arena-select-shinobi\.css\?v=inline-skill-1'/);
+  for (const file of ['arena-select.js', 'ui-layout.js']) assert.match(page, new RegExp(`${file.replace('.', '\\.')}\\?v=classic-terms-toggle-1`));
+  assert.match(read('.shinobi-arena/ui-layout.js'), /'arena-select-shinobi\.css\?v=classic-terms-toggle-1'/);
   const news = read('shinobi-select-skill-bar-news.cjs');
   assert.match(news, /6a211c11000000000000007e/);
   assert.doesNotMatch(news.match(/const title = '([^']+)'/)[1], /joins|rework|becomes/i);

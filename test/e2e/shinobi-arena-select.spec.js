@@ -75,6 +75,15 @@ test('the Shinobi character select matches Comic and Pokémon Arena and keeps ev
             await expect(detail.locator('h3')).toHaveText(await skills.nth(1).getAttribute('aria-label'));
             await expect(detail.locator('.as-skill-cost')).toHaveText('None');
             await expect(initialSkill).toHaveAttribute('aria-pressed', 'false');
+            await page.getByRole('button', { name: 'Bug Wall', exact: true }).click();
+            const classicTerms = page.getByRole('checkbox', { name: 'Classic terminology' });
+            const description = detail.locator('.as-skill-description');
+            await expect(description).toContainText('Shield');
+            await classicTerms.check();
+            await expect(description).toContainText('destructible defense');
+            await expect(detail.locator('h3')).toHaveText('Bug Wall');
+            await classicTerms.uncheck();
+            await expect(description).toContainText('Shield');
             await detail.getByRole('button', { name: 'Back to character' }).click();
             await expect(detail).toBeHidden();
             await expect(page.locator('#character-portrait')).toBeVisible();
