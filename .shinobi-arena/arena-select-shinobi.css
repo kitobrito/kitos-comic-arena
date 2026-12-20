@@ -465,3 +465,113 @@ html.selection-mockup.as-portrait .as-shell.is-shinobi .as-stage-name { font-siz
 html.selection-mockup .as-shell.is-shinobi .as-skillbar.is-many .as-skill { width: 34px; height: 34px; border-radius: 6px; }
 html.selection-mockup.as-portrait .as-shell.is-shinobi .as-skillbar.is-many { gap: 3px; }
 html.selection-mockup.as-portrait .as-shell.is-shinobi .as-skillbar.is-many .as-skill { width: 26px; height: 26px; border-radius: 5px; }
+
+/* The skill card takes the picture’s place inside the featured character stage. */
+html.selection-mockup .as-shell.is-shinobi .as-stage.shows-skill { cursor: default; }
+html.selection-mockup.as-landscape .as-shell.is-shinobi .as-stage.shows-skill { padding: 14px 12px 94px; }
+.as-shell.is-shinobi .shows-skill #character-portrait,
+.as-shell.is-shinobi .shows-skill .as-stage-name,
+.as-shell.is-shinobi .as-skill-detail[hidden],
+.as-shell.is-shinobi .as-skill-detail-icon[hidden] { display: none !important; }
+.as-shell.is-shinobi .as-skillbar { flex: none; }
+html.selection-mockup .as-shell.is-shinobi .as-skill[aria-pressed="true"] {
+    border-color: #ffd27a;
+    box-shadow: 0 0 0 1px #ffd27a, 0 0 12px rgba(240, 122, 18, 0.7);
+}
+.as-shell.is-shinobi .as-skill-detail {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    min-height: 0;
+    width: min(100%, 330px);
+    border: 1px solid rgba(255, 190, 115, 0.72);
+    border-radius: 12px;
+    background: linear-gradient(150deg, #2a1a12, #15100d 65%);
+    color: #fff4e5;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.46);
+}
+.as-shell.is-shinobi .as-skill-detail-header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 9px;
+    padding: 9px;
+    border-bottom: 1px solid rgba(255, 190, 115, 0.26);
+}
+.as-shell.is-shinobi .as-skill-detail-icon {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border: 1px solid rgba(255, 214, 170, 0.65);
+    border-radius: 6px;
+    object-fit: cover;
+}
+.as-shell.is-shinobi .as-skill-detail-header h3 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    color: #ffd699;
+    overflow-wrap: anywhere;
+    font: 750 16px/1.1 system-ui, sans-serif;
+}
+.as-shell.is-shinobi .as-skill-detail-close {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid rgba(255, 214, 170, 0.46);
+    border-radius: 7px;
+    background: #35241a;
+    color: #fff4e5;
+    font: 22px/1 system-ui, sans-serif;
+    cursor: pointer;
+}
+.as-shell.is-shinobi .as-skill-detail-close:hover { background: #52341f; }
+.as-shell.is-shinobi .as-skill-detail :focus-visible { outline: 2px solid #ffd27a; outline-offset: -2px; }
+.as-shell.is-shinobi .as-skill-detail-body {
+    min-height: 0;
+    padding: 9px 10px 10px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    font: 14px/1.4 system-ui, sans-serif;
+}
+.as-shell.is-shinobi .as-skill-description { margin: 0; overflow-wrap: anywhere; }
+.as-shell.is-shinobi .as-skill-meta {
+    display: grid;
+    flex: none;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    gap: 6px;
+    margin: 8px 9px 0;
+}
+.as-shell.is-shinobi .as-skill-meta > div {
+    min-width: 0;
+    padding: 5px 7px;
+    border-radius: 5px;
+    background: rgba(255, 214, 170, 0.08);
+}
+.as-shell.is-shinobi .as-skill-meta .as-skill-classes { grid-column: 1 / -1; }
+.as-shell.is-shinobi .as-skill-meta dt {
+    color: #e6c49f;
+    font-size: 10px;
+    font-weight: 750;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+.as-shell.is-shinobi .as-skill-meta dd { margin: 2px 0 0; font-size: 12px; overflow-wrap: anywhere; }
+.as-shell.is-shinobi .as-skill-cost { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.as-shell.is-shinobi .as-skill-cost img { width: 13px; height: 13px; object-fit: contain; }
+
+html.selection-mockup.as-portrait .as-shell.is-shinobi .as-feature:has(.shows-skill) { height: 366px; }
+html.selection-mockup.as-portrait .as-shell.is-shinobi .as-stage.shows-skill { gap: 7px; }
+html.selection-mockup.as-portrait .as-shell.is-shinobi .as-skill-detail-header { gap: 5px; padding: 6px; }
+html.selection-mockup.as-portrait .as-shell.is-shinobi .as-skill-detail-header h3 { font-size: 13px; }
+html.selection-mockup.as-portrait .as-shell.is-shinobi .as-skill-detail-icon { width: 25px; height: 25px; }
+html.selection-mockup.as-portrait .as-shell.is-shinobi .as-skill-detail-close { width: 28px; height: 28px; }
+html.selection-mockup.as-portrait .as-shell.is-shinobi .as-skill-detail-body { padding: 7px; font-size: 13px; }
+html.selection-mockup.as-portrait .as-shell.is-shinobi .as-skill-meta { margin: 6px 6px 0; }
+html.selection-mockup.as-portrait .as-shell.is-shinobi .as-skill-meta > div { padding: 4px 5px; }

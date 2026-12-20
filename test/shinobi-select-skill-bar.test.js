@@ -24,14 +24,14 @@ test('the stage holds a skill bar above the featured picture', () => {
   // One button per skill, its icon from the roster art, and a tap opens that skill.
   assert.match(script, /var skills = \(fighter && fighter\.skills\) \|\| \[\];/);
   assert.match(script, /entry\.kind !== 'page-energy'/);
-  assert.match(script, /window\.ShinobiSelect\.openSkills\(id, index\)/);
+  assert.match(script, /showSkillDetail\(fighter, skill, button, src\);/);
   assert.match(script, /drawSkills\(fighter\);/);
   // Tapping skills never counts as a double tap on the stage (which adds the character to the team).
-  assert.match(script, /stage\.addEventListener\('dblclick', function \(event\) \{ if \(!onSkillBar\(event\)\) addFeatured\(\); \}\);/);
-  assert.match(script, /event\.pointerType !== 'touch' \|\| onSkillBar\(event\)/);
+  assert.match(script, /stage\.addEventListener\('dblclick', function \(event\) \{ if \(!onSkillControl\(event\)\) addFeatured\(\); \}\);/);
+  assert.match(script, /event\.pointerType !== 'touch' \|\| onSkillControl\(event\)/);
 });
 
-test('a tapped skill opens the skill scroll on that skill, not the bio', () => {
+test('the character info button still opens the skill scroll', () => {
   const app = read('.shinobi-arena/app.js');
   assert.match(app, /openSkills\(id, index\) \{[\s\S]*?openSkillScroll\(fighter, \{ selection: true, skill: index \}\)/);
   assert.match(app, /function openSkillScroll\(fighter, \{ selection = false, activeSkills = fighter\.skills, portraitKind, skill: openOn \} = \{\}\)/);
@@ -58,8 +58,8 @@ test('the featured picture is 75x75 and the stage stays clear of the stats in la
 test('the page loads the new files and the news post is published', () => {
   const page = read('.shinobi-arena/index.html');
   // app.js has been cache-busted again since (Juubi - Ten-Tails's whole-team pick).
-  for (const file of ['arena-select.js', 'app.js', 'ui-layout.js']) assert.match(page, new RegExp(`${file.replace('.', '\\.')}\\?v=(skill-bar|juubi)-1`));
-  assert.match(read('.shinobi-arena/ui-layout.js'), /'arena-select-shinobi\.css\?v=skill-bar-1'/);
+  for (const file of ['arena-select.js', 'ui-layout.js']) assert.match(page, new RegExp(`${file.replace('.', '\\.')}\\?v=inline-skill-1`));
+  assert.match(read('.shinobi-arena/ui-layout.js'), /'arena-select-shinobi\.css\?v=inline-skill-1'/);
   const news = read('shinobi-select-skill-bar-news.cjs');
   assert.match(news, /6a211c11000000000000007e/);
   assert.doesNotMatch(news.match(/const title = '([^']+)'/)[1], /joins|rework|becomes/i);
