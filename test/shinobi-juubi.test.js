@@ -35,7 +35,8 @@ test('the Juubi and the Fissions have the skills of the two sheets, with their c
   const juubi = roster.find(fighter => fighter.id === J);
   const fission = roster.find(fighter => fighter.id === F);
   const at = roster.findIndex(fighter => fighter.id === J);
-  assert.equal(roster[at - 1].id, '/chars/kurama', 'right after the nine tailed beasts');
+  assert.equal(roster[at - 2].id, '/chars/kurama', 'after the nine tailed beasts');
+  assert.equal(roster[at - 1].id, '/chars/gedo-mazo', 'Gedo Mazo right before the Juubi (kito)');
   assert.equal(roster[at + 1].id, F);
   assert.equal(juubi.name, 'Juubi - Ten-Tails');
   assert.equal(fission.name, 'Ten-Tails Fission');

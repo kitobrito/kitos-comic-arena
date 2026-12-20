@@ -35,7 +35,9 @@ test('Gyuki follows Chomei and comes before Kurama at the end of the roster and 
   const index = roster.findIndex(fighter => fighter.id === id);
   assert.equal(roster[index - 1].id, '/chars/chomei');
   assert.equal(roster[index + 1].id, '/chars/kurama');
-  assert.equal(index, roster.length - 2);
+  // Gedo Mazo, Juubi - Ten-Tails and the Ten-Tails Fission follow Kurama (December 20).
+  assert.equal(roster.at(-4).id, '/chars/kurama');
+  assert.equal(index, roster.length - 5);
   assert.deepEqual(roster[index].skills.slice(2).map(skill => skill.name),
     ['Black Chakra Mass', 'Tailed Beast Lariat', 'Gyuki Tailed Beast Bomb', 'Gyuki Eight Tails']);
   assert.deepEqual(roster[index].skills.slice(2).map(skill => skill.cooldown), ['2', 'None', '1', '4']);

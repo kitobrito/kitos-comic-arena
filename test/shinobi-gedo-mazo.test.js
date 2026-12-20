@@ -30,11 +30,13 @@ function awakened(stacks = 3) {
   return b;
 }
 
-test('Gedo Mazo has the six skills of the sheet with their costs, and sits just before the tailed beasts', () => {
+test('Gedo Mazo has the six skills of the sheet with their costs, and sits right before Juubi - Ten-Tails', () => {
   const roster = globalThis.shinobiRoster.roster;
   const index = roster.findIndex(fighter => fighter.id === id);
   const fighter = roster[index];
-  assert.equal(roster[index + 1].id, '/chars/shukaku');
+  // kito (December 20): Gedo Mazo comes right before the Ten-Tails, after the nine tailed beasts.
+  assert.equal(roster[index - 1].id, '/chars/kurama');
+  assert.equal(roster[index + 1].id, '/chars/juubi');
   assert.equal(fighter.unlock, 'Mission: The Demonic Statue of the Outer Path');
   assert.deepEqual(fighter.skills.map(skill => skill.name), ['Phantom Dragons Nine Consuming Seal', 'Shockwave Cataclysm',
     'Lightning Apocalypse', 'Titan Statue (Dormant)', 'Titan Statue (Awakened)', 'Demonic Statue Chains']);

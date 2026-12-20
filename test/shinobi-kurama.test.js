@@ -25,7 +25,8 @@ test('Kurama follows Gyuki, unlocks by his Jinchuuriki mission, and keeps his al
   const { roster } = globalThis.shinobiRoster;
   const index = roster.findIndex(fighter => fighter.id === id);
   assert.equal(roster[index - 1].id, '/chars/gyuki');
-  assert.equal(index, roster.length - 1);
+  // The last of the nine tailed beasts: Gedo Mazo and Juubi - Ten-Tails come after him (December 20).
+  assert.deepEqual(roster.slice(index + 1, index + 3).map(fighter => fighter.id), ['/chars/gedo-mazo', '/chars/juubi']);
   const fighter = roster[index];
   assert.equal(fighter.unlock, 'Mission: The Nine-Tailed Fox');
   const { missions, rankOf, owned } = globalThis.ShinobiMissions;
