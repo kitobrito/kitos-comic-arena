@@ -2240,7 +2240,7 @@ globalThis.buildShinobiKits = ({
 
     // ---- Juubi - Ten-Tails
     const cuttingSprigs = enemy((g, u, t) => {
-      hit(g, u, t, 20, 'piercing');
+      hit(g, u, t, 25, 'piercing');
       if (!silenced(g) && t.hp) apply(g, t, 'juubiSprigs', 1, u, true);
     });
     // Ten-Tailed Beast Bomb (Action): 15 damage reduction (pierceable) until his next turn, when the bomb hits.
