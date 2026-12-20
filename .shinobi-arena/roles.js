@@ -367,6 +367,9 @@
     '/chars/kurama-chakra-mode-ii-naruto': 'Support',
     '/chars/gedo-mazo': 'Scaler',
     '/chars/might-guy-8th-gate': 'Assassin',
+    // Juubi - Ten-Tails takes the whole team; his Fissions back him up.
+    '/chars/juubi': 'Specialist',
+    '/chars/ten-tails-fission': 'Support',
   };
 
   const cache = new WeakMap();

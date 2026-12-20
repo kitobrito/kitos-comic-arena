@@ -53,9 +53,15 @@ globalThis.ShinobiCombat = (() => {
   // Paired fighters (Fukasaku (S) and Shima (S)) always share a squad: a team with one needs the other too.
   const pairOf = id => catalog.get(id)?.pair ?? null;
   const pairsTogether = team => team.every(id => !pairOf(id) || team.includes(pairOf(id)));
-  const validTeam = team => Array.isArray(team) && team.length === 3 && new Set(team).size === 3 &&
-    team.every(id => ready.has(id)) && pairsTogether(team);
-  // A random battle-ready squad that keeps pairs together.
+  // A character that takes the whole team (Juubi - Ten-Tails): `squad` is the team it brings, slot by slot (a
+  // Ten-Tails Fission on top and at the bottom, the Juubi in the middle). Its members (`squadOf`) can't be picked
+  // on their own.
+  const squadOf = id => catalog.get(id)?.squad ?? catalog.get(catalog.get(id)?.squadOf)?.squad ?? null;
+  const wholeSquad = team => Array.isArray(team) && team.length === 3 && Boolean(squadOf(team[0])) &&
+    squadOf(team[0]).every((id, slot) => team[slot] === id) && team.every(id => ready.has(id));
+  const validTeam = team => wholeSquad(team) || (Array.isArray(team) && team.length === 3 && new Set(team).size === 3 &&
+    team.every(id => ready.has(id) && !squadOf(id)) && pairsTogether(team));
+  // A random battle-ready squad that keeps pairs together (and the Juubi's whole team, when it comes up first).
   function randomTeam(random = Math.random, pool = [...ready.keys()]) {
     const team = [];
     const left = [...pool];
@@ -63,6 +69,11 @@ globalThis.ShinobiCombat = (() => {
       const id = left.splice(Math.floor(random() * left.length), 1)[0];
       const partner = pairOf(id);
       if (team.includes(id)) continue;
+      const squad = squadOf(id);
+      if (squad) {
+        if (team.length || !catalog.get(id)?.squad || !squad.every(member => ready.has(member))) continue;
+        return [...squad];
+      }
       if (partner) {
         if (team.length > 1 || !ready.has(partner)) continue;
         team.push(id, partner);
@@ -74,7 +85,7 @@ globalThis.ShinobiCombat = (() => {
 
   function create(teams, random = Math.random) {
     if (teams.length !== 2 || teams.some(team => !validTeam(team))) {
-      throw new Error('Each team needs three different battle-ready fighters (paired fighters together).');
+      throw new Error('Each team needs three different battle-ready fighters (paired fighters together), or the Juubi\'s whole team.');
     }
     const game = {
       turn: 0, winner: null, random, log: [], ticks: [], recurring: [],
@@ -1662,5 +1673,5 @@ globalThis.ShinobiCombat = (() => {
   }
 
   return { create, active, cast, end, turnEnd, options, matchesTarget, skillName, skillFor, skillCosts, cooldownRemaining, ready, chakraTypes, effect, statuses, evasionChance, slotCount,
-    pairOf, pairsTogether, validTeam, randomTeam };
+    pairOf, pairsTogether, squadOf, wholeSquad, validTeam, randomTeam };
 })();
