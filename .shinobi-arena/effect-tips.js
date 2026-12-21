@@ -91,6 +91,8 @@ globalThis.shinobiEffectTips = {
   },
   "Bug Wall": {
   "self": [
+  "Destructible defense." ],
+  "ally": [
   "Destructible defense." ]
   },
   "Bug Clone": {
@@ -533,7 +535,10 @@ globalThis.shinobiEffectTips = {
   "self": [
   "5 damage reduction.",
   "Enemies who use a new skill on Shigure or his allies take 5 piercing damage (once per enemy a turn).",
-  "'Sprinkling Needles' can be used.",
+  "Sprinkling Needles becomes available after 3 turns.",
+  "Ends if Shigure dies." ],
+  "ally": [
+  "Enemies who use a new skill on Shigure or his allies take 5 piercing damage (once per enemy a turn).",
   "Ends if Shigure dies." ]
   },
   "Sprinkling Needles": {
@@ -4746,8 +4751,10 @@ globalThis.shinobiEffectTips = {
   },
   "/chars/edo-tensei-fuguki-(s)": {
   "Hair Needle Senbon": {
-  "enemy": [
-  "Gains a 'Hair Spikes' stack if they use a new skill on Fuguki's team (once per turn)." ]
+  "self": [
+  "Enemies who use a new skill on Fuguki or his allies gain a Hair Spikes stack (once per enemy a turn)." ],
+  "ally": [
+  "Enemies who use a new skill on Fuguki or his allies gain a Hair Spikes stack (once per enemy a turn)." ]
   },
   "Hardened Spikes": {
   "self": [

@@ -441,7 +441,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
 
     // ---- Public data for the Shinobi Arena website pages (characters, missions, ladder, profiles).
     // Same information the selection screen shows, without needing a session.
-    for (const module of ['mission-art.js', 'missions.js', 'roles.js']) require(path.join(directory, module));
+    for (const module of ['mission-art.js', 'missions.js', 'roles.js', 'effect-tips.js']) require(path.join(directory, module));
     const { roster, art: siteArt } = globalThis.shinobiRoster;
     const siteRoster = roster.filter(fighter => !fighter.retired);
     const siteMissions = globalThis.ShinobiMissions.missions;

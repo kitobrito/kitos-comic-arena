@@ -280,11 +280,18 @@ globalThis.buildShinobiKits = ({
     return targets ? enemies.filter(enemy => targets.has(enemy)) : enemies;
   };
   const repeat = (g, u, rounds, action, canContinue, removable) => {
-    action();
-    tick(g, u, rounds, action, canContinue, removable);
+    const context = g.context;
+    const targets = new Set();
+    if (context) {
+      const before = context.repeatingTargets;
+      context.repeatingTargets = targets;
+      try { action(); } finally { context.repeatingTargets = before; }
+    } else action();
+    tick(g, u, rounds, action, canContinue, removable, targets);
   };
   const when = (g, u, name, offset, length, value = true) => {
-    u.effects[name] = { from: g.turn + offset * 2, until: g.turn + (offset + length) * 2 - 1, value };
+    u.effects[name] = { from: g.turn + offset * 2, until: g.turn + (offset + length) * 2 - 1,
+      value, displayOrigin: skillOrigin(g) };
   };
   const window = (g, u, name) => g.turn >= (u.effects[name]?.from ?? Infinity) && effect(g, u, name);
   const minusRandom = costs => {
@@ -294,8 +301,12 @@ globalThis.buildShinobiKits = ({
   const count = (t, u, key) => t.counters.get(u)?.[key] ?? 0;
   const setCount = (t, u, key, value) => t.counters.set(u, { ...t.counters.get(u), [key]: value });
   // The skill `owner` is casting right now, for status icons of effects that fire later (traps, cast watchers).
-  const skillOrigin = (g, owner) => g.context?.source === owner && Number.isInteger(g.context.index) ?
+  const skillOrigin = (g, owner = g.context?.source) => owner && g.context?.source === owner && Number.isInteger(g.context.index) ?
     { source: owner, index: g.context.index, name: g.context.name } : null;
+  const displayWhile = (g, owner, target, active) => {
+    const origin = skillOrigin(g, owner);
+    if (origin) (target.displayEffects ??= new Map()).set(`${owner.side}:${owner.slot}:${origin.index}`, { origin, active });
+  };
   const trap = (g, owner, target, rounds, run, rules = {}) => {
     if (rules.counter && effect(g, owner, 'shortCounters')) rounds--;
     if (rounds <= 0) return;
@@ -677,7 +688,7 @@ globalThis.buildShinobiKits = ({
   };
   const changedDamage = (g, unit, rounds, reduction) =>
     unit.modifiers.push({ until: g.turn + rounds * 2 - 1,
-      reduction: Math.max(0, reduction - (effect(g, unit, 'surveillance') ? 15 : 0)) });
+      reduction: Math.max(0, reduction - (effect(g, unit, 'surveillance') ? 15 : 0)), origin: skillOrigin(g) });
   const afflictionOverTime = (g, u, t, rounds, damage, steal = false) => {
     const recurring = { target: t, type: 'affliction', transferable: true };
     repeat(g, u, rounds, () => {
@@ -792,7 +803,7 @@ globalThis.buildShinobiKits = ({
   });
   const barrier = (g, t, points, rounds) => {
     (t.barriers ??= []).push({ points: Math.max(0, points - (effect(g, t, 'surveillance') ? 15 : 0)),
-      until: g.turn + rounds * 2 - 1 });
+      until: g.turn + rounds * 2 - 1, origin: skillOrigin(g) });
   };
   const stickyAcid = enemies((g, u, targets) => {
     targets.forEach(t => hit(g, u, t, 15, 'affliction'));
@@ -826,7 +837,7 @@ globalThis.buildShinobiKits = ({
     tick(g, u, 3, () => { if (!effect(g, t, 'absoluteGuard')) hit(g, u, t, 55, 'ignoresGuard'); },
       () => !effect(g, t, 'absoluteGuard'));
   }, { catalogIndex: 4, overrideCooldown: true });
-  const recurring = (g, u, isActive, run) => g.recurring.push({ source: u, active: isActive, run });
+  const recurring = (g, u, isActive, run, status) => g.recurring.push({ source: u, active: isActive, run, status });
   const sandPrison = (g, u, t) => {
     const prison = { active: true };
     hit(g, u, t, 10);
@@ -1840,7 +1851,7 @@ globalThis.buildShinobiKits = ({
     hit(g, u, t, 15, 'piercing');
   };
   const explosionCharge = (key, detonate) => self((g, u) => {
-    const armor = { points: 10, until: Infinity, onBreak: source => {
+    const armor = { points: 10, until: Infinity, origin: skillOrigin(g, u), onBreak: source => {
       if (u[key] === armor) { u[key] = null; detonate(g, u, source); }
     } };
     (u.barriers ??= []).push(armor);
@@ -1854,7 +1865,8 @@ globalThis.buildShinobiKits = ({
   const hairSpikes = (g, u, t) => {
     if (!t.hp) return;
     setCount(t, u, 'hairSpikes', count(t, u, 'hairSpikes') + 1);
-    recurring(g, u, () => t.hp, () => hit(g, u, t, 2, 'piercing'));
+    recurring(g, u, () => t.hp, () => hit(g, u, t, 2, 'piercing'),
+      u.fighter.id === '/chars/edo-tensei-fuguki-(s)' ? { target: t, index: 4, name: 'Hair Spikes' } : undefined);
   };
   const wireString = (g, u, t) => {
     if (available(g, u, t)) {
@@ -2325,6 +2337,7 @@ globalThis.buildShinobiKits = ({
         const pills = u.pills ?? 0;
         hit(g, u, u, 15 + 5 * pills, 'affliction');
         u.pills = pills + 1;
+        displayWhile(g, u, u, () => u.pills > 0);
         if (u.hp && u.pills === 3) g.log.push('Chouji activated Butterfly Mode.');
       }, {
         allow: (_g, u) => (u.pills ?? 0) < 3,
@@ -2720,6 +2733,9 @@ globalThis.buildShinobiKits = ({
       enemy((g, u, t) => hit(g, u, t, 40)),
       enemy((g, u, t) => {
         u.parasite = t;
+        const active = () => u.hp > 0 && u.parasite === t && t.hp > 0;
+        displayWhile(g, u, u, active);
+        displayWhile(g, u, t, active);
         hit(g, u, t, 15, 'affliction');
         heal(g, u, 5);
       }, { validTarget: (_g, u, t) => u.parasite !== t }),
@@ -3004,6 +3020,7 @@ globalThis.buildShinobiKits = ({
       enemy((g, u, t) => {
         hit(g, u, t, 20, 'piercing');
         u.crescentBoost = (u.crescentBoost ?? 0) + 10;
+        displayWhile(g, u, u, () => u.crescentBoost > 0);
       }),
       enemy((g, u, t) => { guard(g, u); hit(g, u, t, 35 + (u.crescentBoost ?? 0)); }),
       self((g, u) => trap(g, u, u, 1, () => { u.crescentBoost = (u.crescentBoost ?? 0) + 10; },
@@ -3026,7 +3043,11 @@ globalThis.buildShinobiKits = ({
         if (targetable) disrupt(g, t, ['bloodline', 'genjutsu'], u);
       }),
       move('any', (g, u, t) => { hit(g, u, t, 15, 'affliction'); if (t.hp) gainChakra(g, t.side); }),
-      enemy((g, u, t) => { hit(g, u, t, 45); u.manda = true; },
+      enemy((g, u, t) => {
+        hit(g, u, t, 45);
+        u.manda = true;
+        displayWhile(g, u, u, () => u.manda);
+      },
         { replace: (_g, u) => u.manda ? constrict : null }),
       block,
     ],
@@ -3039,6 +3060,8 @@ globalThis.buildShinobiKits = ({
       enemies((g, u, targets) => {
         targets.forEach(t => hit(g, u, t, 25, 'affliction'));
         u.gamabunta = true;
+        displayWhile(g, u, u, () => u.gamabunta);
+        targets.forEach(target => displayWhile(g, u, target, () => u.hp > 0 && u.gamabunta));
       }, { replace: (_g, u) => u.gamabunta ? flameBullet : null }),
       block,
     ],
@@ -3056,7 +3079,10 @@ globalThis.buildShinobiKits = ({
       }),
       enemies((g, u, targets) => {
         targets.forEach(t => hit(g, u, t, 20, 'affliction'));
-        living(g, u.side).forEach(ally => heal(g, ally, 20));
+        living(g, u.side).forEach(ally => {
+          heal(g, ally, 20);
+          displayWhile(g, u, ally, () => u.hp > 0 && u.katsuyu);
+        });
         u.katsuyu = true;
       }, { replace: (_g, u) => u.katsuyu ? stickyAcid : null }),
       block,
@@ -3735,6 +3761,9 @@ globalThis.buildShinobiKits = ({
     'morino-ibiki-(s)': [
       enemy((g, u, t) => {
         u.payback = t;
+        const active = () => u.hp > 0 && u.payback === t && t.hp > 0;
+        displayWhile(g, u, u, active);
+        displayWhile(g, u, t, active);
         hit(g, u, t, 5, 'affliction');
         recurring(g, u, () => u.payback === t && t.hp, () => hit(g, u, t, 5, 'affliction'));
       }, { allow: (_g, u) => !u.payback?.hp }),
@@ -3919,9 +3948,10 @@ globalThis.buildShinobiKits = ({
       block,
     ],
     'shimura-danzo-(s)': [
-      self((_g, u) => {
+      self((g, u) => {
         u.sharinganStock = (u.sharinganStock ?? 10) - 2;
         u.izanagi = 2;
+        displayWhile(g, u, u, () => u.izanagi > 0);
       }, { replace: (g, u) => effect(g, u, 'kotoCopy') || (u.izanagi ? borrowedKoto : u.sharinganStock === 0 ? reverseSeal : null) }),
       enemy((g, u, t) => repeat(g, u, 5, () => hit(g, u, t, 10, 'affliction'), undefined,
         { target: t, type: 'affliction', onRemove: () => apply(g, t, 'harmStun', 1, true, true) })),
@@ -3992,6 +4022,7 @@ globalThis.buildShinobiKits = ({
       }),
       self((g, u) => {
         u.sandSummons = (u.sandSummons ?? 0) + 1;
+        displayWhile(g, u, u, () => u.sandSummons > 0);
         const start = g.turn;
         recurring(g, u, () => true, () => {
           if ((g.turn - start) % 6 === 0) living(g, u.side).forEach(t => { t.shields += 5; });
@@ -4195,7 +4226,10 @@ globalThis.buildShinobiKits = ({
       block,
     ],
     'shinobi-alliance-a-(s)': Object.assign([
-      self((_g, u) => { u.allianceLightningCloak = true; },
+      self((g, u) => {
+        u.allianceLightningCloak = true;
+        displayWhile(g, u, u, () => u.allianceLightningCloak);
+      },
         { replace: (g, u) => lightningCloakActive(g, u) ? lightningStraight : null }),
       enemy((g, u, t) => {
         stun(g, t, 'non-affliction', 1);
@@ -6363,7 +6397,7 @@ globalThis.buildShinobiKits = ({
         heal(g, u, hit(g, u, t, 15, 'affliction'));
       }), { allow: (g, u) => allEnemies(g, u).some(t => marked(g, t, u, 'stingPierce')) }),
       self((g, u) => {
-        const cloak = { points: 20, until: Infinity, onBreak: () => living(g, u.side).forEach(t => {
+        const cloak = { points: 20, until: Infinity, origin: skillOrigin(g, u), onBreak: () => living(g, u.side).forEach(t => {
           t.effects.manAnimalPower = { value: 5, until: g.turn + 1 };
         }) };
         (u.barriers ??= []).push(cloak);
@@ -6530,11 +6564,13 @@ globalThis.buildShinobiKits = ({
       }),
       self((g, u) => {
         u.impureRegen = (u.impureRegen ?? 0) + 1;
+        displayWhile(g, u, u, () => u.impureRegen > 0);
         if (u.impureRegen === 1) recurring(g, u, () => true, () => heal(g, u, 2 * u.impureRegen));
       }, { allow: (_g, u) => (u.impureRegen ?? 0) < 5 }),
       self((g, u) => {
         const roll = () => { u.mistSword = Math.floor(g.random() * 7); };
         roll();
+        displayWhile(g, u, u, () => u.mistSword !== undefined);
         recurring(g, u, () => true, roll);
       }, { allow: (_g, u) => u.mistSword === undefined }),
       block,
@@ -6647,7 +6683,7 @@ globalThis.buildShinobiKits = ({
       enemies((g, u, targets) => {
         targets.forEach(t => hairSpikes(g, u, t));
         living(g, u.side).forEach(t => (t.barriers ??= []).push({
-          points: 15, until: g.turn + 3, onBreak: source => hairSpikes(g, u, source),
+          points: 15, until: g.turn + 3, origin: skillOrigin(g, u), onBreak: source => hairSpikes(g, u, source),
         }));
       }),
       enemy((g, u, target) => {
@@ -7162,8 +7198,8 @@ globalThis.buildShinobiKits = ({
         hit(g, u, t, 25, 'affliction');
         apply(g, t, 'harmStun', 1, true, true);
       }, { replace: (_g, u) => u.akatsukiArmor?.points ? edoTotsuka : null }),
-      self((_g, u) => {
-        u.akatsukiArmor = { points: 50, until: Infinity };
+      self((g, u) => {
+        u.akatsukiArmor = { points: 50, until: Infinity, origin: skillOrigin(g, u) };
         (u.barriers ??= []).push(u.akatsukiArmor);
         u.snakeCoil = null;
       }, { replace: (_g, u) => u.akatsukiArmor?.points ? flameMask : null }),
@@ -7549,6 +7585,7 @@ globalThis.buildShinobiKits = ({
       // One Shinobi Army (then Battlefield Assassinate for the rest of the game)
       enemies((g, u) => {
         u.oneShinobiArmy = true;
+        displayWhile(g, u, u, () => u.oneShinobiArmy);
         armyStrike(g, u);
         g.recurring.push({ source: u, active: () => true, run: () => armyStrike(g, u) });
       }, { replace: (g, u) => u.oneShinobiArmy ? battlefieldAssassinate : null }),

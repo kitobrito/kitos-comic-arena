@@ -33,6 +33,8 @@ globalThis.ShinobiCombat = (() => {
       set: next => { hpCap = next; if (next != null && hp > next) hp = next; },
     });
     let shields = 0;
+    const shieldLayers = [];
+    Object.defineProperty(unit, 'shieldLayers', { value: shieldLayers });
     Object.defineProperty(unit, 'game', { value: null, writable: true, enumerable: false, configurable: true });
     Object.defineProperty(unit, 'shields', {
       enumerable: true, configurable: true,
@@ -43,6 +45,19 @@ globalThis.ShinobiCombat = (() => {
         // The Reaper of Death's Ethereal Being: only he can give himself destructible defense.
         if (gained > 0 && extra[unit.fighter?.id]?.ethereal && game?.context?.source !== unit) return;
         if (gained > 0 && game?.context?.source) next = shields + edited(game, game.context.source, 'defense', gained);
+        if (next > shields) {
+          const context = game?.context;
+          const origin = context && { source: context.source, index: context.index, name: context.name };
+          shieldLayers.push({ points: next - shields, origin });
+        }
+        let spent = shields - next;
+        while (spent > 0 && shieldLayers.length) {
+          const layer = shieldLayers[0];
+          const absorbed = Math.min(layer.points, spent);
+          layer.points -= absorbed;
+          spent -= absorbed;
+          if (layer.points <= 0) shieldLayers.shift();
+        }
         shields = next;
       },
     });
@@ -260,6 +275,7 @@ globalThis.ShinobiCombat = (() => {
     if (extra[unit.fighter.id]?.ethereal && game.context?.source !== unit) return;
     if (!unit.hp || unit.mangekyo || effect(game, unit, 'friendlyGuard') || effect(game, unit, 'healBlock') ||
         effect(game, unit, 'guySixthGate')) return;
+    game.context?.repeatingTargets?.add(unit);
     const received = (target, amount) => {
       const reduction = effect(game, target, 'healingReduction');
       return reduction ? Math.round(amount * (1 - reduction)) : amount;
@@ -453,6 +469,7 @@ globalThis.ShinobiCombat = (() => {
   function harm(game, source, target, value, type = 'normal') {
     if (ignoredBy(game, target, source) || reversedEffect(game, target, source)) return 0;
     if (!target.hp || kamuiTransportBlocks(game, source, target) || monsterTauntBlocks(game, source, target)) return 0;
+    if (game.context?.source === source) game.context?.repeatingTargets?.add(target);
     // The Reaper of Death's Ethereal Being: all damage to him is normal damage that can't be increased, and only his
     // own damage reduction (Reaper's Hand) and destructible defense (Soul Snatch) reduce it.
     const ethereal = Boolean(extra[target.fighter.id]?.ethereal);
@@ -855,10 +872,10 @@ globalThis.ShinobiCombat = (() => {
     if (living(game, unit.side).some(ally => effect(game, ally, 'adaptivePainting'))) guard(game, unit);
   }
 
-  function tick(game, source, rounds, action, shouldContinue = () => true, removable = null) {
+  function tick(game, source, rounds, action, shouldContinue = () => true, removable = null, displayTargets = null) {
     rounds -= game.context?.shorter ?? 0;
     for (let round = 1; round < rounds; round++) {
-      game.ticks.push({ turn: game.turn + round * 2, source, action, shouldContinue, context: game.context, removable });
+      game.ticks.push({ turn: game.turn + round * 2, source, action, shouldContinue, context: game.context, removable, displayTargets });
     }
   }
 
@@ -1649,12 +1666,56 @@ globalThis.ShinobiCombat = (() => {
         if (lines?.length) entry.lines = [...(entry.lines ?? []), ...lines];
       }
     }
+    // Some effects are carried by a trap, defense layer or scheduled hit rather than a status or mark.
+    // Only expose effects documented for this recipient, and keep invisible casts concealed.
+    function documented(origin) {
+      const source = origin?.source;
+      if (!source || !Number.isInteger(origin.index)) return;
+      const skill = source.fighter.skills.find(entry => entry.name === origin.name);
+      if (!skill || /\binvisible\b/i.test(skill.description) || /\binvisible\b/i.test(skill.classes)) return;
+      const harmful = source.side !== unit.side;
+      const group = harmful ? 'enemy' : source === unit ? 'self' : 'ally';
+      if (!globalThis.shinobiEffectTips?.[source.fighter.id]?.[origin.name]?.[group]?.length) return;
+      return { side: source.side, slot: source.slot, index: origin.index, name: origin.name, harmful };
+    }
+    function addDocumented(origin, until) {
+      const visible = until >= game.turn && documented(origin);
+      if (visible) add(visible, until);
+    }
     for (const entry of Object.values(unit.effects)) {
       if (entry?.origin && entry.until >= game.turn && (entry.from ?? -1) <= game.turn + 1) add(entry.origin, entry.until, entry.lines);
+      if (entry?.displayOrigin && (entry.from ?? -1) <= game.turn) addDocumented(entry.displayOrigin, entry.until);
     }
     for (const { origin, source, name } of unit.statusMarks?.values() ?? []) {
       const until = unit.marks.get(source)?.[name] ?? -1;
       if (until >= game.turn) add(origin, until);
+    }
+    for (const trap of unit.traps) if (trap.owner.hp && !trap.spent) addDocumented(trap.origin, trap.until);
+    for (const watcher of unit.castWatchers ?? []) if (watcher.active()) addDocumented(watcher.origin, watcher.until);
+    for (const display of unit.displayEffects?.values() ?? []) if (display.active()) addDocumented(display.origin, Infinity);
+    for (const modifier of unit.modifiers) if (modifier.reduction > 0) addDocumented(modifier.origin, modifier.until);
+    for (const layer of unit.barriers ?? []) if (layer.points > 0) addDocumented(layer.origin, layer.until);
+    for (const tick of game.ticks) {
+      const target = tick.removable?.target;
+      if ((target ? target === unit : tick.displayTargets?.has(unit)) && (tick.source.hp || tick.resolveWhileDefeated)) {
+        addDocumented(tick.context, tick.turn);
+      }
+    }
+    const stacks = new Map();
+    for (const effect of game.recurring) {
+      const { source, status } = effect;
+      if (status?.target !== unit || !source.hp || !effect.active()) continue;
+      const key = `${source.side}:${source.slot}:${status.index}`;
+      const entry = stacks.get(key) ?? { side: source.side, slot: source.slot, index: status.index,
+        name: status.name, harmful: source.side !== unit.side, count: 0 };
+      entry.count++;
+      stacks.set(key, entry);
+    }
+    for (const { count, ...origin } of stacks.values()) add(origin, Infinity, [`${origin.name} stacks: ${count}.`]);
+    for (const layer of unit.shieldLayers) {
+      const origin = documented(layer.origin);
+      if (!origin || found.has(`${origin.side}:${origin.slot}:${origin.index}`)) continue;
+      add({ ...origin, onlyLines: true }, Infinity, ['Grants destructible defense while its shield remains.']);
     }
     return [...found.values()];
   }

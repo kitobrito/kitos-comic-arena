@@ -48,6 +48,7 @@
   tip.id = 'battle-tip';
   tip.hidden = true;
   document.body.append(tip);
+  const tipDetails = new WeakMap();
   let tipState = null; // { key, title, context, description, pinned }
   function placeTip(anchor) {
     const box = anchor.getBoundingClientRect();
@@ -88,10 +89,11 @@
   function syncTip() {
     if (!tipState) return;
     const anchor = tipAnchor();
-    if (anchor) placeTip(anchor);
+    if (anchor) showTip(anchor, tipDetails.get(anchor)(), tipState.pinned);
     else hideTip();
   }
   function withTip(node, key, details) {
+    tipDetails.set(node, details);
     node.dataset.tipKey = key;
     node.setAttribute('aria-describedby', 'battle-tip');
     node.addEventListener('pointerenter', event => {
@@ -966,7 +968,7 @@
       icon.type = 'button';
       const turnsText = turns === null ? 'PERMANENT' : `${turns} TURN${turns === 1 ? '' : 'S'} LEFT`;
       const toggle = withTip(icon, `status:${unit.side}:${unit.slot}:${status.side}:${status.slot}:${name}`,
-        () => ({ title: name, lines: status.lines ? [...status.lines, ...(effectLines(source, unit, name, status.harmful) ?? [])]
+        () => ({ title: name, lines: status.onlyLines ? status.lines : status.lines ? [...status.lines, ...(effectLines(source, unit, name, status.harmful) ?? [])]
           : effectLines(source, unit, name, status.harmful), description: skill ? shownDescription(skill, source.fighter) : '',
           context: turnsText }));
       icon.addEventListener('click', toggle);
