@@ -730,6 +730,7 @@ globalThis.shinobiEffectTips = {
  },
   "/chars/tsurugi-misumi": {
   "Flexible Twisting Joints": {
+  "self": ["15 damage reduction."],
   "ally": [
   "15 damage reduction." ]
   },
