@@ -30,14 +30,15 @@ const ranks = [
     ['Academy Student', 1], ['Genin', 6], ['Chuunin', 11], ['Missing-Nin', 16], ['ANBU', 21],
     ['Jounin', 26], ['Sannin', 31], ['Jinchuuriki', 36], ['Akatsuki', 41], ['Kage', 46],
 ];
-// Ladder experience: same level curve and win/loss experience as Comic and Pokémon Arena.
+// Shinobi needs half as much XP per level. Keep the ladder XP cap separate so existing scores
+// are preserved and level-50 players can keep competing for ladder placement.
 const maxLevel = 50;
 const levelCosts = [
-    [3, 500], [5, 750], [11, 1000], [15, 2000], [20, 2500], [25, 3000],
-    [30, 3500], [35, 4000], [40, 4500], [45, 5000], [49, 5500],
+    [3, 250], [5, 375], [11, 500], [15, 1000], [20, 1250], [25, 1500],
+    [30, 1750], [35, 2000], [40, 2250], [45, 2500], [49, 2750],
 ];
 const costOfLevel = level => level >= maxLevel ? 0 : levelCosts.find(([last]) => level <= last)[1];
-const maxExperience = Array.from({ length: maxLevel - 1 }, (_, index) => costOfLevel(index + 1)).reduce((a, b) => a + b, 0);
+const maxExperience = 151_500;
 function levelFor(experience) {
     let level = 1;
     let spent = 0;
