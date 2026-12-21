@@ -132,7 +132,7 @@ globalThis.ShinobiMissions = (() => {
     'fukasaku-(s)', 'shima-(s)', 'white-snake-orochimaru-(s)', 'eight-headed-serpent-(s)', 'edo-tensei-rinnegan-madara-(s)',
     'edo-tensei-sharingan-madara-(s)', 'the-reaper-of-death', 'drunken-lee', 'edo-tensei-pakura-(s)',
     'mother-and-father-puppeteer-chiyo-(s)', 'shukaku', 'matatabi', 'isobu', 'son-goku', 'kokuo', 'saiken', 'chomei', 'gyuki', 'kurama',
-    'kurama-chakra-mode-ii-naruto', 'gedo-mazo', 'might-guy-8th-gate', 'akatsuki-sasuke',
+    'kurama-chakra-mode-ii-naruto', 'gedo-mazo', 'might-guy-8th-gate', 'akatsuki-sasuke', 'war-chouza',
     // Kushimaru Kuriarare (Reanimated) (December 19 rework): kito locked him behind The Stitching Needle.
     'edo-tensei-kuriarare-(s)', 'edo-tensei-ameyuri-(s)',
     // Juubi - Ten-Tails (December 20): his Akatsuki mission, Rebirth of the Ten-Tails. His Fissions come with him.

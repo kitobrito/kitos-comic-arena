@@ -909,6 +909,8 @@ globalThis.buildShinobiKits = ({
     disrupt(g, t, chakraTypes, u, true);
     if (marked(g, t, u, 'swarmInk')) hit(g, u, t, 5, 'affliction');
   }, { catalogIndex: 4, overrideCooldown: true, validTarget: (g, u, t) => marked(g, t, u, 'swarmInk') });
+  const chouzaBarrier = enemy((g, u, t) => apply(g, t, 'chouzaBarrier', 3, u, true),
+    { catalogIndex: 4, cooldownSlot: 4 });
   const sewing = (g, u, t, damage) => {
     if (available(g, u, t)) {
       stun(g, t, 'non-mental', 1);
@@ -3814,6 +3816,37 @@ globalThis.buildShinobiKits = ({
         u.shields += 20;
       }),
       block,
+    ],
+    'war-chouza': [
+      self((g, u) => {
+        apply(g, u, 'chouzaGiant', 4);
+        changedDamage(g, u, 4, 15);
+      }),
+      enemy((g, u, t) => {
+        const giant = effect(g, u, 'chouzaGiant');
+        hit(g, u, t, giant ? 35 : 25);
+        apply(g, t, 'chouzaGrapple', 1, true, true);
+        if (giant) {
+          stun(g, t, ['physical', 'chakra'], 1);
+          if (t.effects.stun?.origin?.name === 'Titan Grapple') {
+            t.effects.stun.lines = ['Physical and Chakra skills are stunned.'];
+          }
+        }
+      }),
+      enemies((g, u, targets) => {
+        const giant = effect(g, u, 'chouzaGiant');
+        for (const t of targets) {
+          hit(g, u, t, giant ? 25 : 20);
+          if (giant) apply(g, t, 'chouzaSweep', 1, 10, true);
+        }
+      }),
+      move('ally', (g, u, t) => {
+        apply(g, t, 'chouzaCover', 1, u);
+        apply(g, u, 'chouzaGuard', 1);
+      }, {
+        validTarget: (_g, u, t) => u !== t,
+        replace: (g, u) => effect(g, u, 'chouzaGiant') ? chouzaBarrier : null,
+      }),
     ],
     'akimichi-chouza-(s)': [
       enemy((g, u, t) => {

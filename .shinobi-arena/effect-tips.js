@@ -1975,6 +1975,24 @@ globalThis.shinobiEffectTips = {
   "Ends if the caster dies first." ]
   }
  },
+  "/chars/war-chouza": {
+    "Chouza Giant Multi-Size": {
+      "self": ["15 damage reduction. Titan Grapple and Gigantic Staff Sweep are stronger.", "Barrier Guard replaces Chouza Guard."]
+    },
+    "Titan Grapple": {
+      "enemy": ["Cannot use helpful skills on teammates."]
+    },
+    "Gigantic Staff Sweep": {
+      "enemy": ["Deals 10 less non-affliction damage."]
+    },
+    "Chouza Guard": {
+      "self": ["50% unpierceable damage reduction."],
+      "ally": ["Chouza takes harmful skills that individually target this ally."]
+    },
+    "Barrier Guard": {
+      "enemy": ["Cannot target Chouza’s teammates with harmful skills.", "Each new harmful skill used on Chouza shortens this effect by 1 turn."]
+    }
+  },
   "/chars/akimichi-chouza-(s)": {
   "Chain Bind": {
   "enemy": [

@@ -573,6 +573,7 @@ globalThis.ShinobiCombat = (() => {
       const weakened = [...source.marks.keys()].some(unit => marked(game, source, unit, 'female'));
       if (weakened) value -= 5;
       value -= effect(game, source, 'weakness') || 0;
+      value -= effect(game, source, 'chouzaSweep') ?? 0;
       value -= (effect(game, source, 'windShear') ? 5 : 0) + (effect(game, source, 'windGuillotineWeakness') ?? 0);
       value -= (source.tailFatigue ?? 0) * 5;
       if (!fixed) value += effect(game, source, 'manAnimalPower') || 0;
@@ -642,6 +643,7 @@ globalThis.ShinobiCombat = (() => {
         if (effect(game, target, 'kcm2Share')) value *= .7;
         // Might Guy (8th Gate)'s Final Stance: 50% unpierceable damage reduction.
         if (effect(game, target, 'guyFinalStance')) value *= .5;
+        if (effect(game, target, 'chouzaGuard')) value *= .5;
         if (effect(game, target, 'killerImpulse')) value *= .25;
         if ((target.susanoo?.points && target.susanooMangekyo) || target.katsuyuHealth > 0) value *= .75;
         if (target.hachibi === 1) value -= 5;
@@ -1074,12 +1076,26 @@ globalThis.ShinobiCombat = (() => {
     return move?.harmful ?? ['enemy', 'all enemies', 'two enemies', 'enemy or all enemies'].includes(move?.target);
   }
 
+  function chouzaBlocksTarget(game, actor, target, harmful) {
+    if (target === actor) return false;
+    if (!harmful) return target.side === actor.side && Boolean(effect(game, actor, 'chouzaGrapple'));
+    const chouza = effect(game, actor, 'chouzaBarrier');
+    return Boolean(chouza && target.side === chouza.side && target !== chouza);
+  }
+
   // Targets a skill can be used on now. A character that ignores everything (Gedo Mazo while Dormant) is never one,
   // except for its own skills on itself.
   function options(game, unit, index, settings) {
-    const open = target => target === unit || !ignoresAll(game, target);
-    return optionsIncludingIgnoring(game, unit, index, settings).filter(choice =>
-      typeof choice === 'string' || (Array.isArray(choice) ? choice.every(open) : open(choice)));
+    const choices = optionsIncludingIgnoring(game, unit, index, settings);
+    if (!choices.length) return choices;
+    const move = moveFor(game, unit, index);
+    const open = target => (target === unit || !ignoresAll(game, target)) &&
+      !chouzaBlocksTarget(game, unit, target, move.target === 'any' ? target.side !== unit.side : isHarmful(move));
+    return choices.filter(choice => {
+      if (typeof choice !== 'string') return Array.isArray(choice) ? choice.every(open) : open(choice);
+      const chouza = effect(game, unit, 'chouzaBarrier');
+      return choice !== 'all enemies' || !chouza || living(game, 1 - unit.side).includes(chouza);
+    });
   }
 
   function optionsIncludingIgnoring(game, unit, index, { ignoreCost = false, targetAs } = {}) {
@@ -1223,6 +1239,10 @@ globalThis.ShinobiCombat = (() => {
       const pool = open.length ? open : choices;
       recipients = pool[Math.floor(game.random() * pool.length)];
     }
+    if (harmful && recipients && !Array.isArray(recipients) && recipients.side !== unit.side) {
+      const guard = effect(game, recipients, 'chouzaCover');
+      if (guard?.hp && !effect(game, recipients, 'ignoreHelpful')) recipients = guard;
+    }
     const actual = Array.isArray(recipients) ? recipients : [recipients];
     const skillClasses = classes.split(/[^a-z-]+/);
     const { counterable, reflectable } = resolution.skillInterruptionRules({
@@ -1251,6 +1271,7 @@ globalThis.ShinobiCombat = (() => {
     let acceptedPositions;
     const resolved = resolution.resolveCastRecipients(actual, {
       eligible: recipient => {
+        if (chouzaBlocksTarget(game, unit, recipient, harmful)) return false;
         if (ignoredBy(game, recipient, unit)) return false;
         if (kamuiTransportBlocks(game, unit, recipient)) return false;
         if (recipient.side !== unit.side && effect(game, recipient, 'tenTailsShield') && !move.tenTailsRod) return false;
@@ -1358,6 +1379,8 @@ globalThis.ShinobiCombat = (() => {
         return redirected;
       } : undefined,
     });
+    const barrier = unit.effects.chouzaBarrier;
+    if (harmful && barrier?.until >= game.turn && actual.includes(barrier.value)) barrier.until -= 2;
     const allowed = resolved.filter(recipient => !kamuiTransportBlocks(game, unit, recipient));
     // Leave a blocked target’s position empty so the other hit keeps its original effect.
     const ordered = acceptedPositions && actual.map((_, position) => {
@@ -1789,5 +1812,5 @@ globalThis.ShinobiCombat = (() => {
   }
 
   return { create, active, cast, end, turnEnd, options, matchesTarget, skillName, skillFor, skillCosts, cooldownRemaining, ready, chakraTypes, effect, statuses, evasionChance, slotCount,
-    pairOf, pairsTogether, squadOf, wholeSquad, validTeam, randomTeam };
+    pairOf, pairsTogether, squadOf, wholeSquad, validTeam, randomTeam, chouzaBlocksTarget };
 })();
