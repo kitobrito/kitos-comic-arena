@@ -1001,7 +1001,7 @@
       (source.kyuubi ? globalThis.shinobiEffectLines?.(source.kyuubi.fighter.id, name, how) : null) ?? null;
   }
 
-  function statusIcons(unit, card) {
+  function statusIcons(unit, container) {
     if (!unit.hp) return;
     const box = element('div', '', 'status-icons');
     for (const status of engine.statuses(game, unit)) {
@@ -1051,7 +1051,7 @@
         box.append(marker);
       }
     }
-    if (box.children.length) card.append(box);
+    if (box.children.length) container.append(box);
   }
 
   function fighterCard(unit, legal, own) {
@@ -1137,10 +1137,11 @@
       shield.title = `${defense} destructible defense`;
       card.append(shield);
     }
-    statusIcons(unit, card);
+    const skills = own ? skillScroll(unit) : null;
+    statusIcons(unit, skills ?? card);
     card.classList.toggle('area-target', typeof target === 'string');
     card.dataset.team = unit.side === pending?.unit.side ? 'allies' : 'enemies';
-    if (own) card.append(skillScroll(unit));
+    if (skills) card.append(skills);
     BattleBoard.setFighterTarget(card, { selecting: Boolean(pending), legal: target !== undefined || pending?.firstTarget === unit });
     return card;
   }

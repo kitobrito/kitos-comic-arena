@@ -239,13 +239,17 @@ html.sh-classic-battle .character-card .defense-badge {
   display: grid; place-items: center; border: 2px solid #ffd2a0; border-radius: 50% 50% 45% 45%; background: #2a1d14; color: #fff;
   font: 700 12px/1 'Arena Condensed', sans-serif; pointer-events: none;
 }
-/* Status icons: the skills affecting a character (and your queued skill), in a small row over the top of the face. */
+/* Enemy effects stay beside their portraits. Your team's effects line up above the skill rows. */
 html.sh-classic-battle .character-card .status-icons {
   position: absolute; left: calc(100% + 4px); top: -4px; z-index: 13; display: flex; flex-wrap: wrap; gap: 2px; width: 104px; pointer-events: none;
 }
 html.sh-classic-battle .enemy-characters .character-card .status-icons { flex-direction: row-reverse; }
 html.sh-classic-battle:not(.battle-portrait) .enemy-characters .character-card .status-icons { top: 1px; }
-html.sh-classic-battle .player-characters .character-card .status-icons { left: 4px; top: auto; bottom: 28px; width: 104px; }
+html.sh-classic-battle .player-characters .skillholder > .status-icons {
+  left: 6px; top: auto; bottom: 3px; width: 290px;
+}
+html.sh-classic-battle.battle-portrait .player-characters .skillholder > .status-icons { width: 220px; }
+html.sh-classic-battle:not(.battle-portrait) body .player-characters .skillholder { top: 28px; }
 html.sh-classic-battle .status-icon {
   width: 22px; height: 22px; padding: 0; margin: 0; box-sizing: border-box; overflow: hidden; border: 1.5px solid #ffd2a0; border-radius: 4px;
   background: #1a1412; cursor: help; box-shadow: 0 1px 3px #000a;
