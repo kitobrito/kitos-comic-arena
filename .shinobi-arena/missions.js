@@ -134,7 +134,7 @@ globalThis.ShinobiMissions = (() => {
     'mother-and-father-puppeteer-chiyo-(s)', 'shukaku', 'matatabi', 'isobu', 'son-goku', 'kokuo', 'saiken', 'chomei', 'gyuki', 'kurama',
     'kurama-chakra-mode-ii-naruto', 'gedo-mazo', 'might-guy-8th-gate', 'akatsuki-sasuke', 'war-chouza',
     // Kushimaru Kuriarare (Reanimated) (December 19 rework): kito locked him behind The Stitching Needle.
-    'edo-tensei-kuriarare-(s)', 'edo-tensei-ameyuri-(s)',
+    'edo-tensei-kuriarare-(s)', 'edo-tensei-ameyuri-(s)', 'hyuuga-hiashi-(s)',
     // Juubi - Ten-Tails (December 20): his Akatsuki mission, Rebirth of the Ten-Tails. His Fissions come with him.
     'juubi'].map(slug => '/chars/' + slug).concat([...missionOnlyCharacters]));
   // The lowest mission rank that unlocks each character (characters with no mission are always owned).

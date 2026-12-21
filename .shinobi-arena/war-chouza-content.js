@@ -41,7 +41,7 @@
   });
   globalThis.shinobiMissions.push({
     id: '/mission/stand-with-the-alliance', name: mission, category: 'Tales Missions',
-    requirements: ['Rank: At least Jounin'], rankGated: true,
+    requirements: ['Rank: At least ANBU'], rankGated: true,
     objectives: ['Win 8 battles with Akimichi Chouza (S).'],
     rewards: [name], unlocks: [id], image: picture('mission.jpg', 'mission'),
   });

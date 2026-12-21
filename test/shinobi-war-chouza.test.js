@@ -37,12 +37,12 @@ test('War Chouza is a separate fighter with the requested costs, cooldowns and e
   assert.ok(!statuses(g, chouza).includes('Chouza Giant Multi-Size'));
 });
 
-test('Stand with the Alliance unlocks War Chouza at Jounin with eight wins using the original Chouza', () => {
+test('Stand with the Alliance unlocks War Chouza at ANBU with eight wins using the original Chouza', () => {
   const { owned, required, rankOf } = globalThis.ShinobiMissions;
   const id = '/chars/war-chouza';
   const [mission] = required(id);
   assert.equal(mission.id, '/mission/stand-with-the-alliance');
-  assert.equal(rankOf(mission), 5);
+  assert.equal(rankOf(mission), 4);
   assert.deepEqual(mission.rules, [{ type: 'wins', goal: 8, fighters: ['/chars/akimichi-chouza-(s)'] }]);
   assert.equal(owned(id), false);
   globalThis.ShinobiProfile.account.missions.completed.push(mission.id);

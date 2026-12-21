@@ -148,7 +148,7 @@ globalThis.shinobiMissionArt = {
   "/mission/the-third-tsuchikage": "art/missions/the-third-tsuchikage.png",
   "/mission/the-raving-lunatic": "art/missions/the-raving-lunatic.png",
   "/mission/curse-of-the-uchiha": "art/missions/curse-of-the-uchiha.png",
-  "/mission/the-master-hyuuga": "art/missions/the-master-hyuuga.png",
+  "/mission/the-master-hyuuga": "art/hiashi-rework/mission.jpg",
   "/mission/intellect-and-shadows": "art/missions/intellect-and-shadows.png",
   "/mission/the-rains-angel": "art/missions/the-rains-angel.png",
   "/mission/the-shrewd-kunoichi": "art/missions/the-shrewd-kunoichi.png",
