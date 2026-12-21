@@ -875,7 +875,7 @@ globalThis.ShinobiCombat = (() => {
   function tick(game, source, rounds, action, shouldContinue = () => true, removable = null, displayTargets = null) {
     rounds -= game.context?.shorter ?? 0;
     for (let round = 1; round < rounds; round++) {
-      game.ticks.push({ turn: game.turn + round * 2, source, action, shouldContinue, context: game.context, removable, displayTargets });
+      game.ticks.push({ turn: game.turn + round * 2, source, action, shouldContinue, context: game.context, displayOrigin: game.statusContext, removable, displayTargets });
     }
   }
 
@@ -887,8 +887,8 @@ globalThis.ShinobiCombat = (() => {
     if (!unit.hp) defeat(game, unit);
   }
 
-  function later(game, source, rounds, action) {
-    const entry = { turn: game.turn + rounds * 2, source, action, shouldContinue: () => true, context: game.context };
+  function later(game, source, rounds, action, displayTargets) {
+    const entry = { turn: game.turn + rounds * 2, source, action, shouldContinue: () => true, context: game.context, displayTargets: displayTargets && new Set(displayTargets) };
     game.ticks.push(entry);
     return entry;
   }
@@ -967,7 +967,11 @@ globalThis.ShinobiCombat = (() => {
     if (!unit.hp || !Number.isInteger(index) || index < 0 || index >= slots) return;
     unit.rifts ??= new Map();
     if (unit.rifts.has(index) || unit.rifts.size >= slots - 1 || [...unit.rifts.values()].some(entry => !entry.permanent)) return;
-    unit.rifts.set(index, { owner, skill, from: game.turn, unused: 0, extra: 0, permanent: false });
+    const origin = game.statusContext ?? game.context;
+    const leftEye = origin?.source === owner && origin.name === 'Left-Eye Kamui';
+    unit.rifts.set(index, { owner, skill, from: game.turn, unused: 0, extra: 0, permanent: false,
+      origin: { side: owner.side, slot: owner.slot, index: leftEye ? origin.index : 5,
+        name: leftEye ? origin.name : skill.name, harmful: true } });
     game.log.push(`${nameOf(unit)}'s ${unit.fighter.skills[index]?.name ?? 'skill'} was sent into a Space-Time Rift.`);
   }
   function stepRift(game, unit, index, entry) {
@@ -1656,9 +1660,10 @@ globalThis.ShinobiCombat = (() => {
   // longest effect ends on (Infinity for permanent ones).
   function statuses(game, unit) {
     const found = new Map();
+    const statusKey = origin => `${origin.side}:${origin.slot}:${origin.index}:${origin.name}`;
     // An effect can carry its own tip lines (e.g. which of Tenten's weapons hit this turn), shown above the usual ones.
     function add(origin, until, lines) {
-      const key = `${origin.side}:${origin.slot}:${origin.index}`;
+      const key = statusKey(origin);
       const entry = found.get(key);
       if (!entry) found.set(key, { ...origin, until, ...(lines?.length ? { lines: [...lines] } : {}) });
       else {
@@ -1692,20 +1697,57 @@ globalThis.ShinobiCombat = (() => {
     }
     for (const trap of unit.traps) if (trap.owner.hp && !trap.spent) addDocumented(trap.origin, trap.until);
     for (const watcher of unit.castWatchers ?? []) if (watcher.active()) addDocumented(watcher.origin, watcher.until);
-    for (const display of unit.displayEffects?.values() ?? []) if (display.active()) addDocumented(display.origin, Infinity);
+    for (const display of unit.displayEffects?.values() ?? []) {
+      if (display.from <= game.turn && display.until >= game.turn && display.active()) addDocumented(display.origin, display.until);
+    }
     for (const modifier of unit.modifiers) if (modifier.reduction > 0) addDocumented(modifier.origin, modifier.until);
-    for (const layer of unit.barriers ?? []) if (layer.points > 0) addDocumented(layer.origin, layer.until);
+    for (const layer of unit.barriers ?? []) {
+      if (layer.points <= 0) continue;
+      addDocumented(layer.origin, layer.until);
+      if (!layer.contributions) continue;
+      let absorbed = layer.contributions.reduce((sum, entry) => sum + entry.points, 0) - layer.points;
+      const remaining = new Map();
+      for (const entry of layer.contributions) {
+        const points = Math.max(0, entry.points - absorbed);
+        absorbed = Math.max(0, absorbed - entry.points);
+        const origin = points > 0 && documented(entry.origin);
+        if (!origin) continue;
+        const key = statusKey(origin);
+        const existing = remaining.get(key) ?? { origin, points: 0 };
+        existing.points += points;
+        remaining.set(key, existing);
+      }
+      for (const { origin, points } of remaining.values()) {
+        const key = statusKey(origin);
+        if (!found.has(key)) add({ ...origin, onlyLines: true }, layer.until,
+          [`Destructible defense remaining: ${points}.`]);
+      }
+    }
     for (const tick of game.ticks) {
       const target = tick.removable?.target;
       if ((target ? target === unit : tick.displayTargets?.has(unit)) && (tick.source.hp || tick.resolveWhileDefeated)) {
-        addDocumented(tick.context, tick.turn);
+        addDocumented(tick.displayOrigin ?? tick.context, tick.turn);
       }
+    }
+    for (const [index, rift] of unit.rifts ?? []) {
+      const name = unit.fighter.skills[index]?.name ?? 'Skill';
+      add(rift.origin, rift.permanent ? Infinity : game.turn + (3 - rift.unused) * 2 - 1,
+        [rift.permanent ? `${name} is lost to the Rift.` : `${name} is replaced by Space-Time Rift.`]);
+    }
+    for (const [source, infections] of unit.nanoInfections ?? []) {
+      if (!infections.length) continue;
+      const counts = [0, 0, 0, 0];
+      for (const stack of infections) counts[stack.tier]++;
+      const tiers = ['Primary', 'Lesser', 'Minor', 'Trace'];
+      add({ side: source.side, slot: source.slot, index: 0, name: 'Nano Beetles Cloud', harmful: true },
+        game.turn + Math.max(...infections.map(stack => stack.remaining)) * 2 - 1,
+        [counts.flatMap((count, tier) => count ? [`${tiers[tier]}: ${count}`] : []).join(', ') + '.']);
     }
     const stacks = new Map();
     for (const effect of game.recurring) {
       const { source, status } = effect;
       if (status?.target !== unit || !source.hp || !effect.active()) continue;
-      const key = `${source.side}:${source.slot}:${status.index}`;
+      const key = `${source.side}:${source.slot}:${status.index}:${status.name}`;
       const entry = stacks.get(key) ?? { side: source.side, slot: source.slot, index: status.index,
         name: status.name, harmful: source.side !== unit.side, count: 0 };
       entry.count++;
@@ -1714,7 +1756,7 @@ globalThis.ShinobiCombat = (() => {
     for (const { count, ...origin } of stacks.values()) add(origin, Infinity, [`${origin.name} stacks: ${count}.`]);
     for (const layer of unit.shieldLayers) {
       const origin = documented(layer.origin);
-      if (!origin || found.has(`${origin.side}:${origin.slot}:${origin.index}`)) continue;
+      if (!origin || found.has(statusKey(origin))) continue;
       add({ ...origin, onlyLines: true }, Infinity, ['Grants destructible defense while its shield remains.']);
     }
     return [...found.values()];

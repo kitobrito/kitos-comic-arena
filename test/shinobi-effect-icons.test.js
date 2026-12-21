@@ -70,3 +70,79 @@ test('ongoing damage shows on its targets and concealed protection remains hidde
   assert.ok(engine.cast(game, preta, 3, fuguki, { prepaid: true }));
   assert.equal(status(game, fuguki, 'Energy Reversal'), undefined);
 });
+
+const withFighter = id => engine.create([
+  ['/chars/' + id, '/chars/shigure', '/chars/haruno-sakura'],
+  ['/chars/uchiha-sasuke', '/chars/hyuuga-hinata', '/chars/inuzuka-kiba'],
+], () => .75);
+const cast = (game, unit, index, target, randomPayment) =>
+  assert.ok(engine.cast(game, unit, index, target, { prepaid: true, randomPayment }));
+const round = game => { engine.end(game); engine.end(game); };
+
+test('Tayuya and Jinin show the stun only when their combo requirements are met', () => {
+  const tayuyaGame = withFighter('tayuya');
+  const [tayuya] = tayuyaGame.teams[0];
+  const [, enemy] = tayuyaGame.teams[1];
+  cast(tayuyaGame, tayuya, 2, 'all enemies');
+  round(tayuyaGame);
+  cast(tayuyaGame, tayuya, 1, enemy);
+  assert.ok(status(tayuyaGame, enemy, 'Doki Ghosts'));
+  round(tayuyaGame);
+  assert.equal(status(tayuyaGame, enemy, 'Doki Ghosts'), undefined);
+
+  const jininGame = withFighter('edo-tensei-jinin-(s)');
+  const [jinin] = jininGame.teams[0];
+  const [, target] = jininGame.teams[1];
+  target.marks.set(jinin, { jininAxe: 1, jininHammer: 1 });
+  cast(jininGame, jinin, 2, target);
+  assert.ok(status(jininGame, target, 'Axe & Hammer Smash'));
+  round(jininGame);
+  assert.equal(status(jininGame, target, 'Axe & Hammer Smash'), undefined);
+});
+
+test('Frilled-Neck Lizard shows the cost penalty for the selected chakra color', () => {
+  const game = withFighter('goofy-tobi-(s)');
+  const [tobi] = game.teams[0];
+  const [, target] = game.teams[1];
+  cast(game, tobi, 2, target, ['ninjutsu']);
+  assert.ok(status(game, target, 'Frilled-Neck Lizard'));
+  assert.equal(engine.effect(game, target, 'goofyLizardTax'), 'ninjutsu');
+  round(game);
+  assert.equal(status(game, target, 'Frilled-Neck Lizard'), undefined);
+});
+
+test('Planetary Rasengan shows its two-turn buff after defeating the target', () => {
+  const game = withFighter('shinobi-alliance-naruto-(s)');
+  const [naruto] = game.teams[0];
+  const [, target] = game.teams[1];
+  cast(game, naruto, 0, target);
+  round(game);
+  target.hp = 25;
+  cast(game, naruto, 0, target);
+  assert.equal(target.hp, 0);
+  assert.equal(status(game, naruto, 'Planetary Rasengan').until, 5);
+  round(game);
+  round(game);
+  assert.equal(status(game, naruto, 'Planetary Rasengan'), undefined);
+});
+
+test('the concealed part of Raging Fist stays hidden', () => {
+  const game = withFighter('chiriku-(s)');
+  const [chiriku] = game.teams[0];
+  const [, target] = game.teams[1];
+  cast(game, chiriku, 0, target);
+  assert.ok(status(game, chiriku, 'Face of Rage'));
+  assert.equal(status(game, target, 'Raging Fist'), undefined);
+});
+
+test('a next-turn bonus has its own icon and expires even if the caster skips the combo', () => {
+  const game = withFighter('tsuchi-kin');
+  const [kin] = game.teams[0];
+  const [, target] = game.teams[1];
+  cast(game, kin, 2, target);
+  assert.equal(status(game, kin, 'Unnerving Bells'), undefined);
+  round(game);
+  assert.ok(status(game, kin, 'Unnerving Bells'));
+  round(game);
+  assert.equal(status(game, kin, 'Unnerving Bells'), undefined);
+});
