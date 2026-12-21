@@ -353,9 +353,10 @@
   confirmation.querySelector('.cancel-buttonendturn').addEventListener('click', () => confirmation.close());
 
   const exchangeChoices = exchangeDialog.querySelector('.exchange_chakra_choices');
+  const applyExchange = exchangeDialog.querySelector('#apply-exchange');
   const exchangeFrom = element('select');
   const exchangeTo = element('select');
-  const exchangeLabels = ['Spend', 'Receive'].map((text, index) => {
+  const exchangeLabels = ['Spend 2', 'Receive 1'].map((text, index) => {
     const label = element('label');
     label.append(text, index === 0 ? exchangeFrom : exchangeTo);
     return label;
@@ -374,18 +375,17 @@
       row.querySelectorAll('.exchange_symbol').forEach(symbol => symbol.remove());
     });
   }
-  exchangeDialog.querySelector('.exchange_chakra_title').textContent = 'Trade two chakra for one';
+  exchangeDialog.querySelector('.exchange_chakra_title').textContent = 'Chakra exchange';
   exchangeDialog.querySelector('.exchange_chakra_subtitle')?.remove();
   const exchangeStatus = element('p');
   exchangeStatus.setAttribute('role', 'status');
-  exchangeDialog.querySelector('#apply-exchange').before(exchangeStatus);
+  applyExchange.before(exchangeStatus);
   exchangeDialog.querySelector('.cancel-buttonexchange').addEventListener('click', () => exchangeDialog.close());
   for (const select of [exchangeFrom, exchangeTo]) for (const type of engine.chakraTypes) {
     const option = element('option', type);
     option.value = type;
     select.append(option);
   }
-  exchangeTo.selectedIndex = 1;
 
   // ---- Surrender and the end of the battle.
   const surrender = document.querySelector('#surrender-confirm');
@@ -1701,19 +1701,30 @@
   submitTurn.addEventListener('click', submitDraft);
   function renderExchangePreview() {
     const planned = protocol.plan(game, queued, exchanges);
+    for (const option of exchangeFrom.options) option.disabled = (planned?.pool[option.value] ?? 0) < 2;
+    if (exchangeFrom.selectedOptions[0]?.disabled || !exchangeFrom.value) {
+      exchangeFrom.value = [...exchangeFrom.options].find(option => !option.disabled)?.value ?? '';
+    }
+    exchangeFrom.disabled = !exchangeFrom.value;
+    for (const option of exchangeTo.options) option.disabled = option.value === exchangeFrom.value;
+    if (exchangeTo.selectedOptions[0]?.disabled || !exchangeTo.value) {
+      exchangeTo.value = [...exchangeTo.options].find(option => !option.disabled).value;
+    }
+    exchangeTo.disabled = exchangeFrom.disabled;
     const next = protocol.plan(game, queued, [...exchanges, { from: exchangeFrom.value, to: exchangeTo.value }]);
     BattleChakra.renderRandomAssignments(exchangeAmounts, planned?.pool ?? {}, next?.pool ?? {});
     exchangeColumns[1].hidden = !next;
-    exchangeDialog.querySelector('#apply-exchange').disabled = !next;
+    applyExchange.disabled = !next;
+    exchangeStatus.textContent = !exchangeFrom.value ? 'You need 2 available chakra of the same color.'
+      : !next ? 'Leave enough chakra for the skills you’ve queued.' : '';
   }
   exchangeFrom.addEventListener('change', renderExchangePreview);
   exchangeTo.addEventListener('change', renderExchangePreview);
   exchangeButton.addEventListener('click', () => {
-    exchangeStatus.textContent = '';
     renderExchangePreview();
     exchangeDialog.showModal();
   });
-  document.querySelector('#apply-exchange').addEventListener('click', () => {
+  applyExchange.addEventListener('click', () => {
     const from = exchangeFrom.value;
     const to = exchangeTo.value;
     const planned = protocol.plan(game, queued, exchanges);
@@ -1726,7 +1737,7 @@
     random = {};
     render();
     renderExchangePreview();
-    exchangeStatus.textContent = `Exchanged two ${from} chakra for one ${to}.`;
+    exchangeStatus.textContent = `Exchanged 2 ${from} chakra for 1 ${to}.${exchangeFrom.disabled ? ' You need another pair to trade again.' : ''}`;
   });
 
   // Escape or a double click on empty battlefield: cancel the skill you are aiming, or take back the
