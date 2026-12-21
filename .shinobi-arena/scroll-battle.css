@@ -19,7 +19,7 @@ html.battle-scroll body.bs-shinobi #sides { display: contents; }
 html.battle-scroll body.bs-shinobi #battle button { font-family: 'BS Condensed', 'Arial Narrow', sans-serif; color: var(--bs-text); }
 
 /* ---- Top bar. */
-html.battle-scroll body.bs-shinobi .battle-heading { display: block !important; border: 0; padding: 0 !important; }
+html.battle-scroll body.bs-shinobi .battle-heading { display: block !important; border: 0; padding: 0 !important; pointer-events: none; }
 html.battle-scroll body.bs-shinobi .player-avatar-left, html.battle-scroll body.bs-shinobi .player-avatar-right { cursor: default; }
 html.battle-scroll body.bs-shinobi .player-avatar-right { cursor: pointer; }
 html.battle-scroll body.bs-shinobi .game-hud .player-name { color: var(--bs-name) !important; text-shadow: 0 0 4px #000, 0 1px 0 #000 !important; }
