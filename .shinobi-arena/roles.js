@@ -190,7 +190,7 @@
     '/chars/morino-ibiki-(s)': 'Assassin',
     '/chars/akimichi-chouza-(s)': 'Protector',
     '/chars/war-chouza': 'Protector',
-    '/chars/hyuuga-hiashi-(s)': 'AoE',
+    '/chars/hyuuga-hiashi-(s)': 'Disruptor',
     '/chars/nara-shikaku-(s)': 'Controller',
     '/chars/shizune-(s)': 'Healer',
     '/chars/aburame-torune-(s)': 'Remover',

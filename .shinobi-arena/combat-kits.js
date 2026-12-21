@@ -127,7 +127,7 @@ globalThis.buildShinobiStarterKits = ({
 
 globalThis.buildShinobiKits = ({
   transform, dealsDamage, apply, bodyMoves, chakraTypes, chakraIcons, copyMoves, damageFlags, defeat, disrupt, effect, effectAction, gainChakra, guard, harm,
-  delayedDamage, heal, later, living, mark, marked, rift, accelerateRift, stun, tick,
+  delayedDamage, heal, later, living, mark, marked, rift, accelerateRift, stun, tick, putReadySkillsOnCooldown,
 }) => {
   const move = (target, action, rules = {}) => ({ target, action, ...rules });
   const enemy = (action, rules) => move('enemy', action, rules);
@@ -275,6 +275,9 @@ globalThis.buildShinobiKits = ({
   const hit = (g, u, t, damage, type) => harm(g, u, t, damage, type);
   const available = (g, u, t) => t.hp && !damageFlags(g, u, t).blocked && !effect(g, t, 'immunity');
   const allEnemies = (g, u) => {
+    if (g.context?.source === u && g.context.hiashiReflectedTargets) {
+      return g.context.hiashiReflectedTargets.filter(target => target.hp);
+    }
     const enemies = living(g, 1 - u.side);
     const targets = g.context?.source === u ? g.context.tauntTargets : null;
     return targets ? enemies.filter(enemy => targets.has(enemy)) : enemies;
@@ -3865,25 +3868,32 @@ globalThis.buildShinobiKits = ({
       }, { counter: true, outgoing: t.side !== u.side })),
       block,
     ],
-    'hyuuga-hiashi-(s)': [
+    'hyuuga-hiashi-(s)': Object.assign([
       enemy((g, u, t) => {
-        hit(g, u, t, 25);
-        disrupt(g, t, chakraTypes, u);
-        later(g, u, 1, () => {
-          const others = allEnemies(g, u).filter(other => other !== t);
-          if (!others.length) return;
-          const other = others[Math.floor(g.random() * others.length)];
-          hit(g, u, other, 20);
-          disrupt(g, other, ['taijutsu', 'ninjutsu'], u);
-        });
+        const cloaked = u.hiashiCloak > 0;
+        hit(g, u, t, cloaked ? 25 : 20, cloaked ? 'piercing' : 'normal');
+        const frozenUntil = t.effects.cooldownFreeze?.until ?? -1;
+        const rounds = cloaked ? 2 : 1;
+        if (frozenUntil < g.turn + 2 * rounds) apply(g, t, 'cooldownFreeze', rounds, true, true);
       }),
-      enemy((g, u, target) => {
-        apply(g, u, 'invulnerable', 2);
-        repeat(g, u, 2, () => allEnemies(g, u).forEach(t => hit(g, u, t, t === target ? 15 : 10)));
+      enemy((g, u, t) => hidden(g, t, 'hiashiPalmWall', 1, { owner: u, origin: skillOrigin(g, u) }, true)),
+      enemy((g, u, t) => {
+        hit(g, u, t, 30, 'piercing');
+        if (available(g, u, t) && !g.context?.noEffects) putReadySkillsOnCooldown(g, t, 2);
+      }, { allow: (_g, u) => u.hiashiCloak > 0 }),
+      self((g, u) => {
+        guard(g, u);
+        if (u.hiashiCloak > 0) {
+          heal(g, u, 10);
+          later(g, u, 1, () => heal(g, u, 10), [u]);
+        }
       }),
-      move('ally', (g, u, t) => when(g, t, 'vacuumReflect', 1, 1, u)),
-      block,
-    ],
+    ], {
+      initialize: u => { u.hiashiCloak = 3; },
+      afterCast: (g, u) => {
+        if (g.context.name === 'Kyuubi-Enhanced Air Vacuum Palm' && u.hiashiCloak > 0) u.hiashiCloak--;
+      },
+    }),
     'nara-shikaku-(s)': [
       enemy((g, u, t) => {
         if (available(g, u, t)) {

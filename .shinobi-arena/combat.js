@@ -482,6 +482,7 @@ globalThis.ShinobiCombat = (() => {
         (effect(game, source, 'spaceTimeDefense') || effect(game, source, 'hugWithSwords')?.active?.(game)) &&
         game.context?.source === source && game.context.harmful !== false) return 0;
     value = edited(game, source, 'damage', value);
+    if (game.context?.source === source && game.context.hiashiReflectedTargets?.includes(target)) value *= .5;
     // A skill used without the charge-up it counts on (a copied or mirrored skill) can hand over no number at all:
     // that deals no damage instead of breaking the target's health or defenses.
     if (!Number.isFinite(value)) value = 0;
@@ -644,6 +645,7 @@ globalThis.ShinobiCombat = (() => {
         // Might Guy (8th Gate)'s Final Stance: 50% unpierceable damage reduction.
         if (effect(game, target, 'guyFinalStance')) value *= .5;
         if (effect(game, target, 'chouzaGuard')) value *= .5;
+        if (target.hiashiCloak > 0) value *= .8;
         if (effect(game, target, 'killerImpulse')) value *= .25;
         if ((target.susanoo?.points && target.susanooMangekyo) || target.katsuyuHealth > 0) value *= .75;
         if (target.hachibi === 1) value -= 5;
@@ -823,6 +825,7 @@ globalThis.ShinobiCombat = (() => {
     if (game.context?.noEffects || kamuiTransportBlocks(game, source, unit) || monsterTauntBlocks(game, source, unit)) return;
     if (effect(game, source, 'drainSuppressed')) return;
     if (effect(game, unit, 'chakraShelter') || effect(game, unit, 'madaraWoodClones') ||
+        (source.side !== unit.side && unit.hiashiCloak > 0) ||
         (source.side !== unit.side && extra[unit.fighter.id]?.chakraShelter) ||
         (source.side !== unit.side && effect(game, unit, 'kuramaShare')) ||
         (source.side !== unit.side && effect(game, unit, 'perfectSusanoo'))) return;
@@ -917,7 +920,7 @@ globalThis.ShinobiCombat = (() => {
   const extra = globalThis.buildShinobiKits({
     transform, dealsDamage,
     apply, chakraTypes, chakraIcons, damageFlags, defeat, disrupt, effect, effectAction, gainChakra, guard, harm,
-    delayedDamage, heal, later, living, mark, marked, rift, accelerateRift, stun, tick,
+    delayedDamage, heal, later, living, mark, marked, rift, accelerateRift, stun, tick, putReadySkillsOnCooldown,
     copyMoves: (g, u) => u.fighter.skills.slice(0, slotCount(g, u)).flatMap((_skill, index) => {
       const move = moveFor(g, u, index);
       return move?.target === 'enemy' && !move.allow ? [{ ...move, copiedSkill: skillFor(g, u, index) }] : [];
@@ -1203,6 +1206,7 @@ globalThis.ShinobiCombat = (() => {
         + (effect(game, unit, 'lightningTax') || 0) + (unit.fusionTax ?? 0)
         // Chomei Tailed Beast Bomb: permanent stacking cooldown increase.
         + (effect(game, unit, 'chomeiBomb') || 0)
+        + (effect(game, unit, 'hiashiPalmTax') || 0)
         // Thousand Hands (Kazekage Puppeteer Sasori (S)): +1 cooldown while its Barrier is on this fighter.
         + (unit.outgoingBarriers?.some(layer => layer.cooldownTax && layer.points > 0 && layer.until >= game.turn) ? 1 : 0);
       const cooldown = (Number(skill.cooldown) || 0) + spiderTax + moveTax - (effect(game, unit, 'teamTactics') ? 1 : 0);
@@ -1267,9 +1271,21 @@ globalThis.ShinobiCombat = (() => {
       if (guardSource.hp) harm(game, guardSource, unit, 30, 'ignoresGuard');
       game.log.push(`${nameOf(unit)} was countered.`);
     }
+    const wall = harmful && reflectable && !trappedOutgoing && !blockedOutgoing && effect(game, unit, 'hiashiPalmWall');
+    if (wall?.owner?.hp) {
+      delete unit.effects.hiashiPalmWall;
+      const pool = living(game, unit.side).filter(target => !ignoresAll(game, target));
+      const targets = [];
+      for (let i = 0; pool.length && i < (wall.owner.hiashiCloak > 0 ? 2 : 1); i++) {
+        targets.push(pool.splice(Math.floor(game.random() * pool.length), 1)[0]);
+      }
+      game.context.hiashiReflectedTargets = targets;
+      game.log.push(`${nameOf(wall.owner)} reflected ${name} with Air Vacuum Palm Wall.`);
+    }
     let activeIzanagi = [];
     let acceptedPositions;
-    const resolved = resolution.resolveCastRecipients(actual, {
+    const reflected = game.context.hiashiReflectedTargets;
+    const resolved = resolution.resolveCastRecipients(reflected ?? actual, {
       eligible: recipient => {
         if (chouzaBlocksTarget(game, unit, recipient, harmful)) return false;
         if (ignoredBy(game, recipient, unit)) return false;
@@ -1319,8 +1335,8 @@ globalThis.ShinobiCombat = (() => {
             !game.context.nullify?.has(recipient));
       },
       beforeRedirect(targets) {
-        if (move.target === 'two enemies') acceptedPositions = targets.map(target => actual.indexOf(target));
-        if (!Array.isArray(recipients) && targets.length && game.context.redirectTarget?.hp) {
+        if (move.target === 'two enemies' && !reflected) acceptedPositions = targets.map(target => actual.indexOf(target));
+        if (!reflected && !Array.isArray(recipients) && targets.length && game.context.redirectTarget?.hp) {
           targets[0] = game.context.redirectTarget;
         }
         for (const recipient of targets) {
@@ -1336,7 +1352,7 @@ globalThis.ShinobiCombat = (() => {
         }
         if (harmful) activeIzanagi = targets.filter(recipient => recipient.izanagi);
       },
-      redirect: harmful && reflectable ? recipient => {
+      redirect: harmful && reflectable && !reflected ? recipient => {
         let redirected = recipient;
         const linked = effect(game, recipient, 'reflectTo');
         if (linked?.hp && !effect(game, recipient, 'ignoreHelpful')) redirected = linked;
@@ -1382,6 +1398,7 @@ globalThis.ShinobiCombat = (() => {
     const barrier = unit.effects.chouzaBarrier;
     if (harmful && barrier?.until >= game.turn && actual.includes(barrier.value)) barrier.until -= 2;
     const allowed = resolved.filter(recipient => !kamuiTransportBlocks(game, unit, recipient));
+    if (reflected) game.context.hiashiReflectedTargets = allowed;
     // Leave a blocked target’s position empty so the other hit keeps its original effect.
     const ordered = acceptedPositions && actual.map((_, position) => {
       const recipient = resolved[acceptedPositions.indexOf(position)];
@@ -1410,6 +1427,15 @@ globalThis.ShinobiCombat = (() => {
             }).delayedCast = true;
           } : undefined,
           beforeEffects() {
+            if (reflected) {
+              for (const recipient of eligible) {
+                const stacks = (effect(game, recipient, 'hiashiPalmTax') ?? 0) + 1;
+                withStatusContext(game, wall.origin, () => apply(game, recipient, 'hiashiPalmTax', Infinity, stacks, true));
+                if (recipient.effects.hiashiPalmTax?.value === stacks) {
+                  recipient.effects.hiashiPalmTax.lines = [`Skill cooldowns permanently increased by ${stacks} turn${stacks === 1 ? '' : 's'}.`];
+                }
+              }
+            }
             if (game.context.tauntTargets) {
               for (const target of eligible) game.context.tauntTargets.add(target);
             }
@@ -1432,7 +1458,14 @@ globalThis.ShinobiCombat = (() => {
             }
           },
           apply: effect => safely(game, `${unit.fighter.name}'s ${name}`,
-            () => effect.action(game, unit, ordered ?? (Array.isArray(recipients) ? eligible : eligible[0]))),
+            () => {
+              if (reflected && !Array.isArray(recipients)) {
+                for (const recipient of eligible) effect.action(game, unit, recipient);
+              } else {
+                const targets = reflected && move.target === 'two enemies' ? [eligible[0], eligible[1]] : eligible;
+                effect.action(game, unit, ordered ?? (Array.isArray(recipients) ? targets : eligible[0]));
+              }
+            }),
           afterEffects() {
             if (harmful) for (const recipient of eligible) {
               if (recipient.side === unit.side) continue;
@@ -1509,6 +1542,11 @@ globalThis.ShinobiCombat = (() => {
       if (!recipient.izanagi) recipient.cooldown[0] = Math.max(recipient.cooldown[0], game.turn + 4);
     }
     for (const after of game.context.afterAction ?? []) after();
+    if (harmful && !trappedOutgoing && !blockedOutgoing) {
+      for (const recipient of new Set(allowed)) {
+        if (recipient.side !== unit.side && recipient.hiashiCloak > 0) recipient.hiashiCloak--;
+      }
+    }
     extra[unit.fighter.id]?.afterCast?.(game, unit, { harmful, targets: allowed });
     // The Son Goku sealed: the host's new harmful skills burn their target once.
     if (unit.beastHost) extra[unit.beastHost]?.hostAfterCast?.(game, unit, { harmful, targets: allowed });
@@ -1564,7 +1602,11 @@ globalThis.ShinobiCombat = (() => {
       if (unit.acted !== game.turn) effect(game, unit, 'sonGokuFlowerFruit')?.(game);
       const chamber = effect(game, unit, 'tortureChamber');
       if (chamber?.hp && unit.acted !== game.turn) harm(game, chamber, unit, 20, 'piercing');
-      if (effect(game, unit, 'cooldownFreeze')) unit.cooldown = unit.cooldown.map(until => until > game.turn ? until + 2 : until);
+      if (effect(game, unit, 'cooldownFreeze')) {
+        const freeze = until => until > game.turn ? until + 2 : until;
+        unit.cooldown = unit.cooldown.map(freeze);
+        if (unit.hiashiCooldownLocks) unit.hiashiCooldownLocks = unit.hiashiCooldownLocks.map(freeze);
+      }
     }
     for (const roshi of game.teams.flat().filter(unit => unit.hp && effect(game, unit, 'magmaField'))) {
       living(game, 1 - roshi.side).forEach(enemy => harm(game, roshi, enemy, roshi.fieryBody ?? 1, 'affliction'));
@@ -1675,8 +1717,18 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function cooldownRemaining(game, unit, index, move = moveFor(game, unit, index)) {
-    if (move?.overrideCooldown) return 0;
-    return resolution.tickCooldown(Math.ceil(((unit.cooldown[move?.cooldownSlot ?? index] ?? 0) - game.turn) / 2), 0);
+    const slot = move?.cooldownSlot ?? index;
+    const expires = move?.overrideCooldown ? unit.hiashiCooldownLocks?.[slot] : unit.cooldown[slot];
+    return resolution.tickCooldown(Math.ceil(((expires ?? 0) - game.turn) / 2), 0);
+  }
+
+  function putReadySkillsOnCooldown(game, unit, turns) {
+    for (let index = 0; index < slotCount(game, unit); index++) {
+      const move = moveFor(game, unit, index);
+      if (!move || cooldownRemaining(game, unit, index, move)) continue;
+      const cooldowns = move.overrideCooldown ? (unit.hiashiCooldownLocks ??= []) : unit.cooldown;
+      cooldowns[move.cooldownSlot ?? index] = game.turn + turns * 2;
+    }
   }
 
   // The skills currently affecting a character, newest last: one entry per skill, with the turn its
@@ -1709,6 +1761,12 @@ globalThis.ShinobiCombat = (() => {
     function addDocumented(origin, until) {
       const visible = until >= game.turn && documented(origin);
       if (visible) add(visible, until);
+    }
+    if (unit.hiashiCloak > 0) {
+      const name = 'Passive: Hiashi Kyuubi Cloak';
+      const index = unit.fighter.skills.findIndex(skill => skill.name === name);
+      if (index >= 0) add({ side: unit.side, slot: unit.slot, index, name, harmful: false }, Infinity,
+        [`Cloak stacks: ${unit.hiashiCloak}.`]);
     }
     for (const entry of Object.values(unit.effects)) {
       if (entry?.origin && entry.until >= game.turn && (entry.from ?? -1) <= game.turn + 1) add(entry.origin, entry.until, entry.lines);

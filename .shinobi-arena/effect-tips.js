@@ -2024,27 +2024,10 @@ globalThis.shinobiEffectTips = {
   }
  },
   "/chars/hyuuga-hiashi-(s)": {
-  "Master Gentle Fist": {
-  "enemy": [
-  "Takes 20 damage and loses 1 taijutsu or ninjutsu chakra next turn." ]
+    "Hiashi Air Vacuum Palm": { "enemy": ["Skill cooldowns are frozen."] },
+    "Hiashi Defense": { "self": ["Invulnerable on the first turn. If cast while cloaked, heals 10 health each turn for 2 turns."] },
+    "Passive: Hiashi Kyuubi Cloak": { "self": ["20% unpierceable damage reduction and protection from enemy chakra drains and removals.", "Enables Kyuubi-Enhanced Air Vacuum Palm."] }
   },
-  "Master Revolving Heaven": {
-  "self": [
-  "Invulnerable." ],
-  "enemy": [
-  "Takes damage each turn (15 to the target, 10 to the rest)." ]
-  },
-  "Eight Trigrams Vacuum Wall Palm": {
-  "self": [
-  "The first new harmful skill used on him or an ally is reflected to a random enemy." ],
-  "ally": [
-  "The first new harmful skill used on them is reflected to a random enemy." ]
-  },
-  "Hiashi Byakugan": {
-  "self": [
-  "Invulnerable." ]
-  }
- },
   "/chars/nara-shikaku-(s)": {
   "Master Shadow Imitation": {
   "enemy": [
