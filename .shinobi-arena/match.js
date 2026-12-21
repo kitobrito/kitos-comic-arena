@@ -611,6 +611,7 @@
         (pending?.firstTarget ? target[0] === pending.firstTarget && target[1] === unit : target[0] === unit))) return unit;
     if (!unit.hp || !pending) return undefined;
     const ally = unit.side === pending.unit.side;
+    if (engine.chouzaBlocksTarget(game, pending.unit, unit, !ally)) return undefined;
     if (ally && legal.includes('all allies')) return 'all allies';
     if (!ally && legal.includes('all enemies')) return 'all enemies';
     return undefined;

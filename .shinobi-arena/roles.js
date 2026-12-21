@@ -189,6 +189,7 @@
     '/chars/yamanaka-inoichi-(s)': 'Disruptor',
     '/chars/morino-ibiki-(s)': 'Assassin',
     '/chars/akimichi-chouza-(s)': 'Protector',
+    '/chars/war-chouza': 'Protector',
     '/chars/hyuuga-hiashi-(s)': 'AoE',
     '/chars/nara-shikaku-(s)': 'Controller',
     '/chars/shizune-(s)': 'Healer',
