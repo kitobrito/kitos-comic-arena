@@ -17,6 +17,7 @@
   const battle = document.querySelector('#battle');
   const stage = battle.querySelector('.ingame-stage');
   const sides = document.querySelector('#sides');
+  const battleAnnouncement = document.querySelector('#battle-announcement');
   const dedicatedBattlePage = document.body.hasAttribute('data-shinobi-battle-page');
   const connectionStatus = document.querySelector('#battle-connection-status');
   const chakraColors = { taijutsu: 'green', bloodline: 'red', ninjutsu: 'blue', genjutsu: 'white' };
@@ -320,6 +321,7 @@
   const randomPrompt = confirmation.querySelector('.chakrachoose');
   const randomCount = randomPrompt.querySelector('.chakrachoosered');
   const skillOrder = confirmation.querySelector('.skillorder');
+  const turnSummary = confirmation.querySelector('#turn-skill-summary');
   const skillPayments = element('div', '', 'skill-payments');
   randomStatus.before(skillPayments);
   const availableRows = [...confirmation.querySelectorAll('.chakra-column .chakra-row')];
@@ -405,6 +407,8 @@
   let onlineError = '';
   let trackedMissions = [];
   let shownBattle;
+  const healthChanges = new Map();
+  const healthFeedbackDuration = 1800;
   let lastEnergyTurn;
   let seenChakraLosses;
   let orderPick = null;
@@ -470,16 +474,16 @@
 
   function showBattleFeedback() {
     const fx = globalThis.BattleFX;
-    if (!fx) return;
-    const faces = game.teams.map((_, side) => BattleBoard.fighterCards(columnFor(side)).map(BattleBoard.fighterPortrait));
+    const cards = game.teams.map((_, side) => BattleBoard.fighterCards(columnFor(side)));
+    const faces = cards.map(team => team.map(BattleBoard.fighterPortrait));
     const hp = game.teams.map(units => units.map(unit => unit.hp));
     const previous = shownBattle;
     shownBattle = { hp, casts: game.battleCasts.length, winner: game.winner };
     if (!previous) {
-      void fx.enter(faces.flat());
+      void fx?.enter(faces.flat());
       return;
     }
-    for (const cast of game.battleCasts.slice(previous.casts)) {
+    for (const cast of fx ? game.battleCasts.slice(previous.casts) : []) {
       const actor = faces[cast.side][cast.slot];
       const targets = cast.targets.map(({ side, slot }) => faces[side][slot]);
       const self = targets.length === 1 && targets[0] === actor;
@@ -489,14 +493,44 @@
         impact: self ? 'type/buffApply' : 'impacts/directional_impact_002',
       } });
     }
+    const now = performance.now();
+    const changes = [];
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     hp.forEach((units, side) => units.forEach((health, slot) => {
       const change = BattleBoard.healthChange({ hp: previous.hp[side][slot] }, { hp: health });
-      if (!change.delta) return;
       const face = faces[side][slot];
-      if (change.died) void fx.death(face);
-      else fx.recoil(face, change.delta);
+      const key = face.dataset.unitKey;
+      if (change.delta) {
+        healthChanges.set(key, { delta: change.delta, from: previous.hp[side][slot], at: now });
+        const name = game.teams[side][slot].fighter.name;
+        changes.push(`${name} ${change.delta > 0 ? 'gained' : 'lost'} ${Math.abs(change.delta)} health`);
+        if (change.died) void fx?.death(face);
+        else fx?.recoil(face, change.delta);
+      }
+      const recent = healthChanges.get(key);
+      if (!recent) return;
+      const elapsed = now - recent.at;
+      if (elapsed >= healthFeedbackDuration) {
+        healthChanges.delete(key);
+        return;
+      }
+      if (!reduceMotion && elapsed < 360) {
+        const { displayMaxHp } = BattleBoard.healthMetrics(game.teams[side][slot]);
+        const from = Math.min(100, 100 * recent.from / displayMaxHp);
+        const bar = cards[side][slot].querySelector('.health-bar');
+        bar.animate([{ width: `${from}%` }, { width: bar.style.width }],
+          { duration: 360, delay: -elapsed, easing: 'ease-out' });
+      }
+      const gained = recent.delta > 0;
+      const badge = element('span', `${gained ? '+' : '−'}${Math.abs(recent.delta)}`,
+        `battle-health-change ${gained ? 'health-gain' : 'health-loss'}`);
+      badge.setAttribute('aria-hidden', 'true');
+      badge.style.animationDuration = `${healthFeedbackDuration}ms`;
+      badge.style.animationDelay = `-${elapsed}ms`;
+      face.append(badge);
     }));
-    if (previous.winner === null && (game.winner === 0 || game.winner === 1)) {
+    if (changes.length) battleAnnouncement.textContent = changes.join('. ') + '.';
+    if (fx && previous.winner === null && (game.winner === 0 || game.winner === 1)) {
       fx.victory(faces[game.winner].filter((_, slot) => hp[game.winner][slot] > 0));
       fx.defeat(faces[1 - game.winner]);
     }
@@ -592,10 +626,16 @@
   }
 
   function renderSkillOrder() {
+    const summary = [];
     skillOrder.replaceChildren(...queued.map((move, index) => {
       const unit = game.teams[engine.active(game)][move.slot];
       const skill = engine.skillFor(game, unit, move.skill);
       const name = engine.skillName(unit, move.skill, game, skill);
+      const target = protocol.targetFor(game, move.target);
+      const targetName = Array.isArray(target) ? target.map(fighter => fighter.fighter.name).join(', then ')
+        : typeof target === 'string' ? target : target?.fighter.name;
+      const label = targetName ? `${name} → ${targetName}` : name;
+      summary.push(element('li', label));
       const preview = button('', () => {
         if (orderPick === null) orderPick = index;
         else if (orderPick === index) orderPick = null;
@@ -608,7 +648,7 @@
         renderSkillOrder();
       }, 'skillpreview');
       preview.title = `${name}. Click two skills to swap their order; double-click to remove.`;
-      preview.setAttribute('aria-label', `${index + 1}. ${name}`);
+      preview.setAttribute('aria-label', `${index + 1}. ${label}`);
       preview.setAttribute('aria-pressed', String(orderPick === index));
       preview.addEventListener('dblclick', () => {
         orderPick = null;
@@ -620,6 +660,8 @@
       else preview.textContent = name;
       return preview;
     }));
+    turnSummary.replaceChildren(...summary);
+    turnSummary.hidden = !summary.length;
   }
 
   function renderSkillPayments(planned) {
@@ -853,7 +895,24 @@
       element('p', rank, 'ingamecharacterrole'), stats, team];
   }
 
-  function renderSkillPanel() {
+  function targetInstruction(legal) {
+    if (legal.some(Array.isArray)) {
+      return pending.firstTarget ? 'Choose the second enemy to stun helpful skills.' : 'Choose the first enemy to stun harmful skills.';
+    }
+    if (legal.includes('all enemies') && legal.includes('all allies')) return 'Choose a highlighted portrait to target its whole team.';
+    if (offersTeamChoice(legal)) return 'Choose one enemy.';
+    if (legal.includes('all enemies')) return 'Choose any highlighted enemy to target the whole enemy team.';
+    if (legal.includes('all allies')) return 'Choose any highlighted teammate to target your whole team.';
+    const allies = legal.some(target => target.side === pending.unit.side);
+    const enemies = legal.some(target => target.side !== pending.unit.side);
+    if (allies && enemies) return 'Choose a highlighted teammate or enemy.';
+    if (enemies) return 'Choose a highlighted enemy.';
+    if (legal.length === 1 && legal[0] === pending.unit) return 'Choose your own portrait.';
+    if (allies) return 'Choose a highlighted teammate.';
+    return 'No targets available.';
+  }
+
+  function renderSkillPanel(legal) {
     const skillError = element('p', onlineError, 'match-error');
     skillError.hidden = !onlineError;
     const shown = pending ? { unit: pending.unit, index: pending.index } :
@@ -917,17 +976,7 @@
         element('p', shownDescription(skill, unit.fighter), 'ingameskilldescription'),
         element('p', `CLASSES: ${shownClasses(skill, unit.fighter) || 'UNLISTED'}`, 'ingameclasses'),
         element('p', `COOLDOWN: ${skill.cooldown || 0}${cooldown ? ` (${cooldown} LEFT)` : ''}`, 'ingamecooldown'));
-      if (pending) {
-        const legal = legalTargets(pending.unit, pending.index);
-        const pair = legal.some(Array.isArray);
-        // A "choose one" skill after ONE ENEMY was picked in its pop-up (Might Guy (8th Gate)'s Evening Elephant Next Steps).
-        const teamChoice = !pair && offersTeamChoice(legal);
-        const instruction = pair
-          ? pending.firstTarget ? 'CHOOSE THE SECOND ENEMY TO STUN HELPFUL SKILLS.' : 'CHOOSE THE FIRST ENEMY TO STUN HARMFUL SKILLS.'
-          : teamChoice ? 'CHOOSE ONE ENEMY. CLICK THE SKILL AGAIN OR PRESS ESC TO CANCEL.'
-          : 'CHOOSE A HIGHLIGHTED CHARACTER. CLICK THE SKILL AGAIN OR PRESS ESC TO CANCEL.';
-        nodes.push(element('p', instruction, 'ingame-target-hint'));
-      }
+      if (pending) nodes.push(element('p', targetInstruction(legal ?? legalTargets(unit, pending.index)), 'ingame-target-hint'));
     } else {
       const { hp, hpCap, displayMaxHp } = BattleBoard.healthMetrics(unit);
       const defense = unit.shields + (unit.barriers?.find(barrier => barrier.perfectSusanoo)?.points ?? 0) +
@@ -1340,7 +1389,7 @@
       column.setAttribute('aria-label', `${playerName(side)} characters`);
       column.replaceChildren(...units.map(unit => fighterCard(unit, legal, own && !done)));
     });
-    renderSkillPanel();
+    renderSkillPanel(legal);
     renderOpponent();
     document.querySelector('#battle-log').replaceChildren(...game.log.slice(-12).reverse().map(text => element('li', text)));
     showBattleFeedback();
@@ -1559,6 +1608,8 @@
     const scroll = document.querySelector('#skill-scroll');
     if (scroll.open) scroll.close();
     shownBattle = null;
+    healthChanges.clear();
+    battleAnnouncement.textContent = '';
     shownEnd = null;
     surrendered = false;
     endOverlay.hidden = true;
