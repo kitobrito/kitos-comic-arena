@@ -121,7 +121,11 @@ test('the Classic layout works for the Shinobi character select and is the defau
         const page = pages[side];
         await page.locator('#sides .player-characters .skillimage:not(.skill-unusable)').first().click();
         const target = page.locator('#sides .character-card.targetable .character-face').first();
-        if (await target.count()) await target.click();
+        if (await target.count()) {
+            await expect(page.locator('.ingame-target-hint')).toBeVisible();
+            await target.click();
+            await expect(page.locator('.ingame-target-hint')).toBeHidden();
+        }
         const marker = page.locator('#sides .queued-marker').first();
         if (page === mobile) await marker.tap();
         else await marker.click();
@@ -133,6 +137,7 @@ test('the Classic layout works for the Shinobi character select and is the defau
         await expect(queuedTip).toBeHidden();
         await page.locator('#end-turn').click();
         await expect(page.locator('#turn-confirmation')).toBeVisible();
+        await expect(page.locator('#turn-skill-summary li')).toHaveText(/.+ → .+/);
         const dialog = await page.locator('#turn-confirmation').boundingBox();
         const viewport = page.viewportSize();
         assert.ok(dialog.x >= 0 && dialog.x + dialog.width <= viewport.width && dialog.height < viewport.height, JSON.stringify(dialog));

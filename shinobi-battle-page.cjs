@@ -32,6 +32,7 @@ async function buildShinobiBattlePage(directory, dedicated = false) {
     }
 
     const confirm = nativeDialog(sharedSection('confirm'), 'turn-confirmation', 'Confirm turn')
+        .replace('<p class="end-turn-status"', '<ol id="turn-skill-summary" aria-label="Queued skills in order" hidden></ol>\n        <p class="end-turn-status"')
         .replace('class="end-turn-status"', 'class="end-turn-status" id="random-remaining" role="status"')
         .replace('class="ok-buttonendturn">OK', 'class="ok-buttonendturn" id="submit-turn">Confirm turn')
         .replace('class="cancel-buttonendturn">CANCEL', 'class="cancel-buttonendturn">Keep editing');

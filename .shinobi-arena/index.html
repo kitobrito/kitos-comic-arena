@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Shinobi Arena</title>
-  <link rel="stylesheet" href="style.css?v=kurama-1">
+  <link rel="stylesheet" href="style.css?v=kurama-1&battle-feedback=1">
   <link rel="stylesheet" href="../styles/energy-fx.css?v=energy-fx-v1">
   <link rel="stylesheet" href="../styles/battle-fx.css">
   <link rel="stylesheet" href="../styles/ingame-scroll.css?v=shinobi-naruto-arena-v1">
@@ -93,7 +93,7 @@
   <script defer src="../scripts/battle-scroll-panel.js"></script>
   <script defer src="../scripts/energy-fx.js?v=shinobi-v1"></script>
   <script defer src="effect-tips.js?v=guy-final-step-1&ringo-preta=1&effect-icons=2"></script>
-  <script defer src="match.js?v=kurama-13&effect-icons=1"></script>
+  <script defer src="match.js?v=kurama-13&effect-icons=1&battle-feedback=1"></script>
 </head>
 <body>
   <main id="selection">
@@ -211,6 +211,7 @@
       <!-- shared-battle-hud:start -->
       <!-- shared-battle-hud:end -->
       <div id="sides"></div>
+      <p id="battle-announcement" class="visually-hidden" role="status"></p>
       <div class="bs-gear">
         <button type="button" id="battle-menu-button" class="bs-gear-btn" aria-label="Battle options" aria-expanded="false" aria-controls="battle-menu"><i></i><i></i><i></i></button>
         <div class="battle-menu bs-gear-menu" id="battle-menu" hidden>
