@@ -75,7 +75,7 @@ test('the news post shows both new faces', async () => {
   await require('../shinobi-battle-faces-news.cjs')(news, appState, function ObjectId(value) { this.id = value; });
   assert.equal(saved[0][0]._id.id, '6a211c110000000000000097');
   assert.deepEqual(saved[0][1].blocks.filter(block => block.type === 'character'), [
-    { type: 'character', id: bee, skills: ['Hachibi Chakra Cloak'] },
+    { type: 'character', id: bee, skills: ['Hachibi Chakra Cloak Version 2'] },
     { type: 'character', id: madara, skills: ['Passive: Perfect Susanoo'] }]);
   for (const block of saved[0][1].blocks.filter(item => item.type === 'image'))
     assert.ok(fs.existsSync(path.join(root, '.shinobi-arena', block.src.replace('/shinobi/', ''))), block.src);
