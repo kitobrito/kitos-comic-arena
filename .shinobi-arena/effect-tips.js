@@ -535,7 +535,7 @@ globalThis.shinobiEffectTips = {
   "self": [
   "5 damage reduction.",
   "Enemies who use a new skill on Shigure or his allies take 5 piercing damage (once per enemy a turn).",
-  "Sprinkling Needles becomes available after 3 turns.",
+  "'Sprinkling Needles' can be used.",
   "Ends if Shigure dies." ],
   "ally": [
   "Enemies who use a new skill on Shigure or his allies take 5 piercing damage (once per enemy a turn).",
