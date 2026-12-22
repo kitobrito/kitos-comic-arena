@@ -2781,7 +2781,7 @@ globalThis.shinobiEffectTips = {
   "Snake Horde": {
   "enemy": [
   "Their stuns last 1 turn less.",
-  "If they use a new harmful skill, 'Wave of Swords' is applied to them." ]
+  "If they use a new skill, 'Wave of Swords' is applied to them." ]
   },
   "Fast Skin Replacement": {
   "self": [
@@ -2802,7 +2802,7 @@ globalThis.shinobiEffectTips = {
   "Non-mental skills stunned the first turn.",
   "Loses 10 health to Orochimaru each turn.",
   "Their stuns last 1 turn less.",
-  "If they use a new harmful skill, 'Wave of Swords' is applied to them." ],
+  "If they use a new skill, 'Wave of Swords' is applied to them." ],
   "self": [
   "Triple Rashoumon: 20 destructible defense.",
   "Ignores stuns until the defense ends." ]

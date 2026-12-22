@@ -920,7 +920,7 @@ globalThis.ShinobiCombat = (() => {
   const extra = globalThis.buildShinobiKits({
     transform, dealsDamage,
     apply, chakraTypes, chakraIcons, damageFlags, defeat, disrupt, effect, effectAction, gainChakra, guard, harm,
-    delayedDamage, heal, later, living, mark, marked, rift, accelerateRift, stun, tick, putReadySkillsOnCooldown,
+    delayedDamage, heal, later, living, mark, marked, rift, accelerateRift, stun, tick, putReadySkillsOnCooldown, withStatusContext,
     copyMoves: (g, u) => u.fighter.skills.slice(0, slotCount(g, u)).flatMap((_skill, index) => {
       const move = moveFor(g, u, index);
       return move?.target === 'enemy' && !move.allow ? [{ ...move, copiedSkill: skillFor(g, u, index) }] : [];
