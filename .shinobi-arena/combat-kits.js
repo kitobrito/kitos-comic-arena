@@ -1839,6 +1839,9 @@ globalThis.buildShinobiKits = ({
     if (available(g, u, t)) apply(g, t, 'damageCap', 1, 10, true);
     hit(g, u, t, marked(g, t, u, 'stingPierce') ? 40 : 25, 'piercing');
   }, { catalogIndex: 4, overrideCooldown: true });
+  const versionOneLariat = enemy((g, u, t) => {
+    hit(g, u, t, marked(g, t, u, 'stingPierce') ? 35 : 25, 'piercing');
+  }, { catalogIndex: 5, cooldownSlot: 5, cannotReflect: true });
   const mainClasses = ['physical', 'chakra', 'mental', 'affliction'];
   // Sleeping Forest Pollen: hits every enemy not already affected.
   const pollenOne = (g, u, t) => {
@@ -6516,10 +6519,11 @@ globalThis.buildShinobiKits = ({
         recurring(g, u, () => cloak.points > 0, () => heal(g, u, 10));
       }, { replace: (_g, u) => u.beeCloak?.points ? fatalSting : null }),
       self((g, u) => {
+        apply(g, u, 'beeVersionOne', 3);
         apply(g, u, 'hardGuard', 3, 15);
         apply(g, u, 'stunImmune', 3);
         apply(g, u, 'stunIgnore', 3);
-      }),
+      }, { replace: (g, u) => effect(g, u, 'beeVersionOne') ? versionOneLariat : null }),
     ],
     'shinobi-alliance-tsunade-(s)': [
       enemy((g, u, t) => {

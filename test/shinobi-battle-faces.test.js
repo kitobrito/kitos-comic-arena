@@ -117,3 +117,47 @@ test('the news post shows both new faces', async () => {
   assert.ok(!/ [-–—] /.test(saved[0][1].paragraphs.join(' ') + saved[0][1].title), 'no dashes');
   assert.ok(fs.readFileSync(path.join(root, 'server.js'), 'utf8').includes("require('./shinobi-battle-faces-news.cjs')"));
 });
+
+test('Version 1 Lariat replaces the fourth skill while its cloak is active and bypasses counters and reflects', () => {
+  const game = engine.create([
+    [bee, '/chars/uzumaki-naruto', '/chars/aburame-shino'],
+    ['/chars/killer-bee-(s)', '/chars/haruno-sakura', '/chars/uchiha-sasuke'],
+  ], () => 0);
+  const [unit] = game.teams[0];
+  const [killerBee] = game.teams[1];
+  assert.ok(engine.cast(game, unit, 3, unit, { prepaid: true }));
+  engine.end(game);
+  assert.ok(engine.cast(game, killerBee, 2, killerBee, { prepaid: true }));
+  killerBee.effects.reflectAll = { value: true, until: 2 };
+  killerBee.modifiers.push({ reduction: 15, until: 2 });
+  engine.end(game);
+  const lariat = engine.skillFor(game, unit, 3);
+  assert.equal(lariat.name, 'Version 1 Lariat');
+  assert.equal(lariat.cooldown, '1');
+  assert.deepEqual(engine.skillCosts(game, unit, 3), ['taijutsu']);
+  assert.ok(fs.existsSync(path.join(root, '.shinobi-arena', globalThis.shinobiRoster.art[lariat.images[0].asset])));
+  assert.equal(engine.cooldownRemaining(game, unit, 3), 0);
+  assert.ok(engine.cast(game, unit, 3, killerBee, { prepaid: true }));
+  assert.equal(killerBee.hp, 75);
+  assert.equal(unit.hp, 100);
+  assert.ok(killerBee.traps.some(trap => trap.counter && !trap.spent));
+  round(game);
+  assert.equal(engine.cooldownRemaining(game, unit, 3), 1);
+  assert.equal(engine.skillFor(game, unit, 3).name, lariat.name);
+  round(game);
+  assert.equal(engine.skillFor(game, unit, 3).name, 'Hachibi Cloak Version 1');
+  assert.equal(engine.cooldownRemaining(game, unit, 3), 2);
+});
+
+test('Version 1 Lariat hits for 35 piercing damage on an enemy marked by Lightning-Infused Pencil', () => {
+  const game = battle(bee);
+  const [unit] = game.teams[0];
+  const [sasuke] = game.teams[1];
+  assert.ok(engine.cast(game, unit, 0, sasuke, { prepaid: true }));
+  assert.equal(sasuke.hp, 85);
+  round(game);
+  assert.ok(engine.cast(game, unit, 3, unit, { prepaid: true }));
+  round(game);
+  assert.ok(engine.cast(game, unit, 3, sasuke, { prepaid: true }));
+  assert.equal(sasuke.hp, 50);
+});

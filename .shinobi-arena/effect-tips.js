@@ -4523,7 +4523,8 @@ globalThis.shinobiEffectTips = {
   "Hachibi Cloak Version 1": {
   "self": [
   "15 unpierceable damage reduction.",
-  "Ignores stun effects." ]
+  "Ignores stun effects.",
+  "The fourth skill becomes Version 1 Lariat." ]
   },
   "Fatal Sting": {
   "enemy": [
