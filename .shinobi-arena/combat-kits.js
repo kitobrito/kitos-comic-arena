@@ -2693,7 +2693,8 @@ globalThis.buildShinobiKits = ({
     shigure: [
       self((g, u) => {
         changedDamage(g, u, 3, 5);
-        when(g, u, 'needles', 3, 3);
+        // Sprinkling Needles can be used from Shigure's next turn until Umbrella Toss ends (kito, Dec 22).
+        when(g, u, 'needles', 1, 2);
         const lastTrigger = new Map();
         for (const ally of living(g, u.side)) trap(g, u, ally, 3, (game, source) => {
           if (lastTrigger.get(source) === game.turn) return false;
