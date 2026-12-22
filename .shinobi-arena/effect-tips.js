@@ -4520,9 +4520,10 @@ globalThis.shinobiEffectTips = {
   "ally": [
   "Deals 5 more non-affliction damage." ]
   },
-  "Bee Block": {
+  "Hachibi Cloak Version 1": {
   "self": [
-  "Invulnerable." ]
+  "15 unpierceable damage reduction.",
+  "Ignores stun effects." ]
   },
   "Fatal Sting": {
   "enemy": [
