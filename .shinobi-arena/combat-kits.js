@@ -127,7 +127,7 @@ globalThis.buildShinobiStarterKits = ({
 
 globalThis.buildShinobiKits = ({
   transform, dealsDamage, apply, bodyMoves, chakraTypes, chakraIcons, copyMoves, damageFlags, defeat, disrupt, effect, effectAction, gainChakra, guard, harm,
-  delayedDamage, heal, later, living, mark, marked, rift, accelerateRift, stun, tick, putReadySkillsOnCooldown,
+  delayedDamage, heal, later, living, mark, marked, rift, accelerateRift, stun, tick, putReadySkillsOnCooldown, withStatusContext,
 }) => {
   const move = (target, action, rules = {}) => ({ target, action, ...rules });
   const enemy = (action, rules) => move('enemy', action, rules);
@@ -1430,10 +1430,18 @@ globalThis.buildShinobiKits = ({
   const snakeHorde = (g, u, t) => {
     if (available(g, u, t)) apply(g, t, 'stunShortened', 1, 1, true);
     hit(g, u, t, 20, 'affliction');
-    if (t.hp) trap(g, u, t, 1, (game, _source, target, _classes, { harmful }) => {
-      if (!harmful) return false;
-      apply(game, target, 'healBlock', 3, true, true);
-      afflictionOverTime(game, u, target, 3, 5);
+    if (t.hp) trap(g, u, t, 1, (game, _source, target) => {
+      const name = 'Wave of Swords';
+      const classes = 'affliction, instant, ranged.';
+      const catalogIndex = u.fighter.skills.findIndex(skill => skill.name === name);
+      const index = catalogIndex >= 0 ? catalogIndex : game.statusContext?.index ?? 1;
+      const origin = { source: u, index, name };
+      withStatusContext(game, origin, () => strikeAs(game, u, name, index, classes, () => {
+        game.log.push(`${u.fighter.name} used ${name} on ${target.fighter.name}.`);
+        game.battleCasts.push({ side: u.side, slot: u.slot, classes, targets: [{ side: target.side, slot: target.slot }] });
+        apply(game, target, 'healBlock', 3, true, true);
+        afflictionOverTime(game, u, target, 3, 5);
+      }));
       return true;
     }, { outgoing: true });
   };
