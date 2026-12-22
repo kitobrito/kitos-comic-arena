@@ -68,6 +68,41 @@ test('Madara (Reanimated Susanoo): the Perfect Susanoo face lasts while his pass
   assert.ok(!engine.effect(game, unit, 'perfectSusanoo'), 'and ends after his next 3 turns');
 });
 
+test('Hachibi Cloak Version 1 reduces normal and piercing damage and ignores stuns for three turns', () => {
+  const game = engine.create([
+    [bee, '/chars/uzumaki-naruto', '/chars/aburame-shino'],
+    ['/chars/killer-bee-(s)', '/chars/haruno-sakura', '/chars/uchiha-sasuke'],
+  ], () => 0);
+  const [unit] = game.teams[0];
+  const [killerBee, sakura] = game.teams[1];
+  const skill = engine.skillFor(game, unit, 3);
+  assert.equal(skill.name, 'Hachibi Cloak Version 1');
+  assert.equal(skill.cooldown, '4');
+  assert.deepEqual(engine.skillCosts(game, unit, 3), ['random']);
+  assert.ok(engine.cast(game, unit, 3, unit, { prepaid: true }));
+  assert.equal(engine.effect(game, unit, 'invulnerable'), undefined);
+  assert.ok(engine.statuses(game, unit).some(status => status.name === skill.name && status.until === 5));
+  engine.end(game);
+  assert.ok(engine.cast(game, killerBee, 1, unit, { prepaid: true }));
+  assert.equal(unit.hp, 95);
+  assert.ok(engine.cast(game, sakura, 0, unit, { prepaid: true }));
+  assert.equal(unit.hp, 90);
+  assert.equal(engine.effect(game, unit, 'stun'), undefined);
+  engine.end(game);
+  unit.effects.harmStun = { until: 9, value: true };
+  assert.ok(engine.options(game, unit, 0, { ignoreCost: true }).length, 'the cloak ignores harmful-skill stuns');
+  round(game);
+  assert.equal(engine.effect(game, unit, 'hardGuard'), 15);
+  round(game);
+  assert.equal(engine.effect(game, unit, 'hardGuard'), undefined);
+  assert.equal(engine.effect(game, unit, 'stunImmune'), undefined);
+  assert.deepEqual(engine.options(game, unit, 0, { ignoreCost: true }), []);
+  engine.end(game);
+  assert.ok(engine.cast(game, sakura, 0, unit, { prepaid: true }));
+  assert.equal(unit.hp, 70);
+  assert.ok(engine.effect(game, unit, 'stun'));
+});
+
 test('the news post shows both new faces', async () => {
   const saved = [];
   const news = { updateOne: async (query, update) => saved.push([query, update.$set]) };

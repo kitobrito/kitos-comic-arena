@@ -6515,7 +6515,11 @@ globalThis.buildShinobiKits = ({
         heal(g, u, 10);
         recurring(g, u, () => cloak.points > 0, () => heal(g, u, 10));
       }, { replace: (_g, u) => u.beeCloak?.points ? fatalSting : null }),
-      block,
+      self((g, u) => {
+        apply(g, u, 'hardGuard', 3, 15);
+        apply(g, u, 'stunImmune', 3);
+        apply(g, u, 'stunIgnore', 3);
+      }),
     ],
     'shinobi-alliance-tsunade-(s)': [
       enemy((g, u, t) => {
