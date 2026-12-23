@@ -6498,12 +6498,9 @@ globalThis.buildShinobiKits = ({
     } }),
     'shinobi-alliance-bee-(s)': [
       enemy((g, u, t) => {
+        if (available(g, u, t)) apply(g, t, 'damageCap', 1, 25, true);
         hit(g, u, t, 15, 'piercing');
         mark(g, t, u, 'stingPierce', 3);
-        trap(g, u, u, 1, (game, _source, target, classes) => {
-          if (!classes.includes('physical') && !classes.includes('chakra')) return false;
-          (game.context.nullify ??= new Set()).add(target);
-        });
       }, { validTarget: (g, u, t) => !marked(g, t, u, 'stingPierce') }),
       enemies((g, u, targets) => targets.filter(t => marked(g, t, u, 'stingPierce')).forEach(t => {
         disrupt(g, t, ['bloodline', 'ninjutsu'], u, true);
