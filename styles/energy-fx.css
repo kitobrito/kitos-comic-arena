@@ -32,3 +32,7 @@
 
 /* Settings > Options: the experimental battlefield switch stands out at the top of the list. */
 .ui-options-panel label.scene-view-option { color:#ffe39a; font-weight:700; border-bottom:1px solid #ffffff22; padding-bottom:8px; margin-bottom:4px; }
+/* Final Fantasy Arena: white menu lettering with a blue glow, crystal-bright orbs. */
+.efx-ff .efx-caption b { font-family:'Cinzel','Palatino Linotype',Georgia,serif; font-size:30px; letter-spacing:3px; color:#fff; text-shadow:2px 2px 0 #000,0 0 16px #4fd2dc; }
+.efx-ff .efx-caption span { color:#ff9db8; font-size:13px; letter-spacing:1px; text-shadow:2px 2px 0 #000; }
+.efx-ff .efx-orb { border-radius:30%; transform-origin:center; box-shadow:0 0 0 2px #eef1fa,0 0 0 4px #0b1145,0 0 18px var(--c); }
