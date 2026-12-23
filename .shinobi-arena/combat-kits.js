@@ -127,15 +127,109 @@ globalThis.buildShinobiStarterKits = ({
 
 globalThis.buildShinobiKits = ({
   transform, dealsDamage, apply, bodyMoves, chakraTypes, chakraIcons, copyMoves, damageFlags, defeat, disrupt, effect, effectAction, gainChakra, guard, harm,
-  delayedDamage, heal, later, living, mark, marked, rift, accelerateRift, stun, tick,
+  delayedDamage, heal, later, living, mark, marked, rift, accelerateRift, stun, tick, putReadySkillsOnCooldown, withStatusContext,
 }) => {
   const move = (target, action, rules = {}) => ({ target, action, ...rules });
   const enemy = (action, rules) => move('enemy', action, rules);
   const enemies = (action, rules) => move('all enemies', action, rules);
   const self = (action, rules) => move('self', action, rules);
   const block = self(guard);
-  // A character can hold only one tailed beast per match (The Fox, Shukaku or Matatabi Sealed).
-  const holdsTailedBeast = t => Boolean(t.kyuubi || t.shukakuHost || t.matatabiHost);
+  // A character can hold only one tailed beast per match (The Fox, Shukaku, Matatabi or any other beast Sealed).
+  const holdsTailedBeast = t => Boolean(t.kyuubi || t.shukakuHost || t.matatabiHost || t.beastHost);
+  // The tailed beasts themselves can't become jinchuuriki: no beast is ever sealed inside another beast.
+  const tailedBeasts = new Set(['shukaku', 'matatabi', 'isobu', 'son-goku', 'kokuo', 'saiken', 'chomei', 'gyuki', 'kurama']
+    .map(slug => '/chars/' + slug));
+  const canHostBeast = (u, t) => t !== u && t.hp > 0 && !holdsTailedBeast(t) && !tailedBeasts.has(t.fighter?.id);
+  // Isobu, Son Goku, Kokuo, Saiken, Chomei and Gyuki: like Shukaku and Matatabi, each starts with only The X Unleashed
+  // (free) and The X Sealed (1 random). Unleashed brings out the beast's own four skills (catalog 2 to 5, so each is
+  // shifted by 2) and a lasting perk, and stun effects on it last 1 less turn. Sealed kills the beast for good and
+  // seals it in an ally (one beast per character), who gets destructible defense, 1 extra random chakra every turn and
+  // a lasting perk (combat.js reads the host's rules through `beastHost`). Each perk set can hold damageReduction
+  // (unpierceable), dodgeChance (Evasion), beforeTurn and afterCast.
+  // Son Goku: a new harmful skill deals 5 affliction damage to its target, once per skill.
+  const sonGokuBurn = name => (g, u, { harmful, targets } = {}) => {
+    if (!harmful || !u.hp) return;
+    const target = (targets ?? []).find(t => t?.hp && t.side !== u.side);
+    if (target) strikeAs(g, u, name, 0, 'affliction, instant', () => hit(g, u, target, 5, 'affliction'));
+  };
+  const beastPerks = {
+    '/chars/isobu': { name: 'Isobu', defense: 70, sealed: {}, unleashed: { damageReduction: 15 },
+      sealedLines: [], unleashedLines: ['15 points of unpierceable damage reduction.'] },
+    '/chars/son-goku': { name: 'Son Goku', defense: 50,
+      sealed: { afterCast: sonGokuBurn('The Son Goku Sealed') }, unleashed: { afterCast: sonGokuBurn('The Son Goku Unleashed') },
+      sealedLines: ['New harmful skills deal 5 affliction damage to their target once.'],
+      unleashedLines: ['New harmful skills deal 5 affliction damage to their target once.'] },
+    '/chars/kokuo': { name: 'Kokuo', defense: 50,
+      sealed: { beforeTurn: (g, u) => heal(g, u, 5) }, unleashed: { beforeTurn: (g, u) => heal(g, u, 5) },
+      sealedLines: ['Heals 5 health every turn.'], unleashedLines: ['Heals 5 health every turn.'] },
+    '/chars/saiken': { name: 'Saiken', defense: 50, sealed: { damageReduction: 10 }, unleashed: { damageReduction: 10 },
+      sealedLines: ['10 points of unpierceable damage reduction.'], unleashedLines: ['10 points of unpierceable damage reduction.'] },
+    '/chars/chomei': { name: 'Chomei', defense: 40, sealed: { dodgeChance: .15 }, unleashed: { dodgeChance: .2 },
+      sealedLines: ['15% Evasion.'], unleashedLines: ['20% Evasion.'] },
+    '/chars/gyuki': { name: 'Gyuki', defense: 55,
+      sealed: { beforeTurn: (_g, u) => { u.shields += 5; } }, unleashed: { damageReduction: 10 },
+      sealedLines: ['Gains 5 points of destructible defense every turn.'], unleashedLines: ['10 points of unpierceable damage reduction.'] },
+  };
+  function beastForms(id, kit) {
+    const { name, defense, sealed: hostPerk, unleashed: ownPerk, sealedLines, unleashedLines } = beastPerks[id];
+    const silenced = g => Boolean(g.context?.noEffects);
+    const out = u => Boolean(u.beastFormUnleashed);
+    // The Unleashed perk is its own note, so a test can check the beast's skills without it.
+    const perk = u => Boolean(u.beastFormPerk);
+    // The beast's own skills keep their slot and point 2 further along the catalog (so do their own replacements).
+    const shift = (m, slot) => m && { ...m, catalogIndex: (m.catalogIndex ?? slot) + 2,
+      ...(m.replace ? { replace: (g, u) => shift(m.replace(g, u), slot) ?? null } : {}) };
+    const swap = (base, alternate) => ({ ...base, replace: (g, u) => out(u) ? (alternate.replace?.(g, u) ?? alternate) : null });
+    const locked = self(() => {}, { allow: () => false });
+    const sealed = move('ally', (g, u, t) => {
+      if (silenced(g)) return;
+      t.beastHost = id;
+      t.shields += defense;
+      apply(g, t, 'beastSealed', Infinity);
+      if (t.effects.beastSealed) t.effects.beastSealed.lines =
+        [`${name} is sealed in this character.`, '1 extra random chakra every turn.', ...sealedLines];
+      u.noRevive = true;
+      g.log.push(`${u.fighter.name} was sealed inside ${t.fighter.name}.`);
+      defeat(g, u);
+    }, { validTarget: (_g, u, t) => canHostBeast(u, t) });
+    const unleash = self((g, u) => {
+      if (silenced(g)) return;
+      u.beastFormUnleashed = true;
+      u.beastFormPerk = true;
+      u.beastUnleashed = true;
+      apply(g, u, 'beastFormUnleashed', Infinity);
+      if (u.effects.beastFormUnleashed) u.effects.beastFormUnleashed.lines = ['Stun effects last 1 less turn.', ...unleashedLines];
+      g.log.push(`${u.fighter.name} joined the battlefield.`);
+    });
+    const own = Object.fromEntries(Object.keys(kit).filter(key => !/^\d+$/.test(key)).map(key => [key, kit[key]]));
+    const either = (a, b) => 1 - (1 - a) * (1 - b);
+    return Object.assign([
+      swap(unleash, shift(kit[0], 0)),
+      swap(sealed, shift(kit[1], 1)),
+      swap(locked, shift(kit[2], 2)),
+      swap(locked, shift(kit[3], 3)),
+    ], own, {
+      slots: (_g, u) => out(u) ? 4 : 2,
+      damageReduction: (g, u) => (own.damageReduction?.(g, u) ?? 0) + (perk(u) ? ownPerk.damageReduction ?? 0 : 0),
+      dodgeChance: (g, u) => either(own.dodgeChance?.(g, u) ?? 0, perk(u) ? ownPerk.dodgeChance ?? 0 : 0),
+      beforeTurn(g, u) {
+        own.beforeTurn?.(g, u);
+        if (perk(u) && u.hp) ownPerk.beforeTurn?.(g, u);
+      },
+      afterCast(g, u, info) {
+        own.afterCast?.(g, u, info);
+        if (perk(u)) ownPerk.afterCast?.(g, u, info);
+      },
+      // The X Sealed, on the host (combat.js calls these for a character whose `beastHost` is this beast).
+      hostBeforeTurn(g, host) {
+        gainChakra(g, host.side);
+        if (host.hp) hostPerk.beforeTurn?.(g, host);
+      },
+      hostDamageReduction: () => hostPerk.damageReduction ?? 0,
+      hostDodgeChance: () => hostPerk.dodgeChance ?? 0,
+      hostAfterCast: (g, host, info) => hostPerk.afterCast?.(g, host, info),
+    });
+  }
   // Edo Tensei Pakura's scorch orbs: orb n heals 5n, and for 1 turn enemies who use a new non-mental skill on
   // her take that much affliction damage. Costs are on the skills (Orb (1) is free).
   const scorchBurn = (g, u, amount) => trap(g, u, u, 1, (game, source, _t, classes) => {
@@ -175,20 +269,32 @@ globalThis.buildShinobiKits = ({
   const activateSeventhGate = effectAction([
     { type: 'status', scope: 'self', status: 'guySeventhGate', rounds: 3 },
   ]);
-  const last = (g, u, index) => u.history.some(entry => entry.turn === g.turn - 2 && entry.index === index);
+  // The Isobu/Kokuo (etc.) Unleashed shares slot 0 with the beast's first own skill, so it doesn't count as using it.
+  const last = (g, u, index) => u.history.some(entry => entry.turn === g.turn - 2 && entry.index === index &&
+    !(u.beastFormPerk && /^The .+ Unleashed$/.test(entry.name ?? '')));
   const hit = (g, u, t, damage, type) => harm(g, u, t, damage, type);
   const available = (g, u, t) => t.hp && !damageFlags(g, u, t).blocked && !effect(g, t, 'immunity');
   const allEnemies = (g, u) => {
+    if (g.context?.source === u && g.context.hiashiReflectedTargets) {
+      return g.context.hiashiReflectedTargets.filter(target => target.hp);
+    }
     const enemies = living(g, 1 - u.side);
     const targets = g.context?.source === u ? g.context.tauntTargets : null;
     return targets ? enemies.filter(enemy => targets.has(enemy)) : enemies;
   };
   const repeat = (g, u, rounds, action, canContinue, removable) => {
-    action();
-    tick(g, u, rounds, action, canContinue, removable);
+    const context = g.context;
+    const targets = new Set();
+    if (context) {
+      const before = context.repeatingTargets;
+      context.repeatingTargets = targets;
+      try { action(); } finally { context.repeatingTargets = before; }
+    } else action();
+    tick(g, u, rounds, action, canContinue, removable, targets);
   };
   const when = (g, u, name, offset, length, value = true) => {
-    u.effects[name] = { from: g.turn + offset * 2, until: g.turn + (offset + length) * 2 - 1, value };
+    u.effects[name] = { from: g.turn + offset * 2, until: g.turn + (offset + length) * 2 - 1,
+      value, displayOrigin: skillOrigin(g) };
   };
   const window = (g, u, name) => g.turn >= (u.effects[name]?.from ?? Infinity) && effect(g, u, name);
   const minusRandom = costs => {
@@ -198,8 +304,16 @@ globalThis.buildShinobiKits = ({
   const count = (t, u, key) => t.counters.get(u)?.[key] ?? 0;
   const setCount = (t, u, key, value) => t.counters.set(u, { ...t.counters.get(u), [key]: value });
   // The skill `owner` is casting right now, for status icons of effects that fire later (traps, cast watchers).
-  const skillOrigin = (g, owner) => g.context?.source === owner && Number.isInteger(g.context.index) ?
-    { source: owner, index: g.context.index, name: g.context.name } : null;
+  const skillOrigin = (g, owner = g.context?.source) => {
+    const context = g.statusContext?.source === owner ? g.statusContext : g.context;
+    if (!owner || context?.source !== owner || !Number.isInteger(context.index)) return null;
+    return { source: owner, index: context.index, name: context.name };
+  };
+  const displayWhile = (g, owner, target, active, until = Infinity, from = g.turn) => {
+    const origin = skillOrigin(g, owner);
+    if (origin) (target.displayEffects ??= new Map()).set(`${owner.side}:${owner.slot}:${origin.index}`, { origin, active, until, from });
+  };
+  const displayNextTurn = (g, unit) => displayWhile(g, unit, unit, () => true, g.turn + 3, g.turn + 2);
   const trap = (g, owner, target, rounds, run, rules = {}) => {
     if (rules.counter && effect(g, owner, 'shortCounters')) rounds--;
     if (rounds <= 0) return;
@@ -581,7 +695,7 @@ globalThis.buildShinobiKits = ({
   };
   const changedDamage = (g, unit, rounds, reduction) =>
     unit.modifiers.push({ until: g.turn + rounds * 2 - 1,
-      reduction: Math.max(0, reduction - (effect(g, unit, 'surveillance') ? 15 : 0)) });
+      reduction: Math.max(0, reduction - (effect(g, unit, 'surveillance') ? 15 : 0)), origin: skillOrigin(g) });
   const afflictionOverTime = (g, u, t, rounds, damage, steal = false) => {
     const recurring = { target: t, type: 'affliction', transferable: true };
     repeat(g, u, rounds, () => {
@@ -696,7 +810,7 @@ globalThis.buildShinobiKits = ({
   });
   const barrier = (g, t, points, rounds) => {
     (t.barriers ??= []).push({ points: Math.max(0, points - (effect(g, t, 'surveillance') ? 15 : 0)),
-      until: g.turn + rounds * 2 - 1 });
+      until: g.turn + rounds * 2 - 1, origin: skillOrigin(g) });
   };
   const stickyAcid = enemies((g, u, targets) => {
     targets.forEach(t => hit(g, u, t, 15, 'affliction'));
@@ -730,7 +844,7 @@ globalThis.buildShinobiKits = ({
     tick(g, u, 3, () => { if (!effect(g, t, 'absoluteGuard')) hit(g, u, t, 55, 'ignoresGuard'); },
       () => !effect(g, t, 'absoluteGuard'));
   }, { catalogIndex: 4, overrideCooldown: true });
-  const recurring = (g, u, isActive, run) => g.recurring.push({ source: u, active: isActive, run });
+  const recurring = (g, u, isActive, run, status) => g.recurring.push({ source: u, active: isActive, run, status });
   const sandPrison = (g, u, t) => {
     const prison = { active: true };
     hit(g, u, t, 10);
@@ -798,6 +912,8 @@ globalThis.buildShinobiKits = ({
     disrupt(g, t, chakraTypes, u, true);
     if (marked(g, t, u, 'swarmInk')) hit(g, u, t, 5, 'affliction');
   }, { catalogIndex: 4, overrideCooldown: true, validTarget: (g, u, t) => marked(g, t, u, 'swarmInk') });
+  const chouzaBarrier = enemy((g, u, t) => apply(g, t, 'chouzaBarrier', 3, u, true),
+    { catalogIndex: 4, cooldownSlot: 4 });
   const sewing = (g, u, t, damage) => {
     if (available(g, u, t)) {
       stun(g, t, 'non-mental', 1);
@@ -828,7 +944,7 @@ globalThis.buildShinobiKits = ({
   const explosiveWave = enemies((g, u, targets) => {
     targets.forEach(t => {
       hit(g, u, t, 10, 'affliction');
-      for (let round = 1; round <= 3; round++) later(g, u, round, () => hit(g, u, t, 5, 'affliction'));
+      for (let round = 1; round <= 3; round++) later(g, u, round, () => hit(g, u, t, 5, 'affliction'), [t]);
     });
   }, { catalogIndex: 4, overrideCooldown: true });
   const finalPunch = enemy((g, u, t) => {
@@ -925,6 +1041,7 @@ globalThis.buildShinobiKits = ({
   const lifeReincarnation = move('ally', (g, u, t) => {
     t.hp = Math.min(100, (t.hp || 0) + u.hp);
     t.reincarnated = true;
+    displayWhile(g, u, t, () => t.reincarnated);
     defeat(g, u);
   }, { catalogIndex: 4, overrideCooldown: true, allowDefeated: true, validTarget: (_g, u, t) => u !== t });
   const finishingKnife = enemy((g, u, t) => hit(g, u, t, 20, 'piercing'),
@@ -1049,6 +1166,7 @@ globalThis.buildShinobiKits = ({
     if (stacked.get(target) === g.turn) return;
     stacked.set(target, g.turn);
     setCount(target, u, 'dragons', count(target, u, 'dragons') + 1);
+    displayWhile(g, u, target, () => u.hp > 0 && count(target, u, 'dragons') > 0);
     showTrapStacks(target, u);
   };
   const weaponVolley = (g, u, amount = 2) => {
@@ -1214,14 +1332,15 @@ globalThis.buildShinobiKits = ({
     const barriers = u.barriers ??= [];
     let armor = barriers.find(barrier => barrier.perfectSusanoo);
     if (!armor) {
-      armor = { points: 0, until: Infinity, perfectSusanoo: true };
+      armor = { points: 0, until: Infinity, perfectSusanoo: true, contributions: [] };
       barriers.push(armor);
     }
     const crossesThreshold = armor.points < 50 && armor.points + amount >= 50;
+    armor.contributions.push({ points: amount, origin: skillOrigin(g, u) });
     armor.points += amount;
     if (crossesThreshold && !effect(g, u, 'perfectSusanoo')) {
       cleanseHarmful(g, u);
-      apply(g, u, 'perfectSusanoo', 4);
+      credited(g, { source: u, index: 4, name: 'Passive: Perfect Susanoo' }, () => apply(g, u, 'perfectSusanoo', 4));
     }
   }
   const replaceWithMountainCutter = { replace: (g, u) => effect(g, u, 'perfectSusanoo') ? mountainCutter : null };
@@ -1262,7 +1381,7 @@ globalThis.buildShinobiKits = ({
   });
   const cinders = (g, u, t) => {
     if (t.hp > 60 || !t.hp) return;
-    for (let round = 1; round <= 2; round++) later(g, u, round, () => hit(g, u, t, 5, 'affliction'));
+    for (let round = 1; round <= 2; round++) later(g, u, round, () => hit(g, u, t, 5, 'affliction'), [t]);
   };
   const aoSeal = (g, u) => trap(g, u, u, 1, (_game, _source, _target, classes) => !classes.includes('mental'), { counter: true });
   const strider = (g, u, t, damage) => {
@@ -1282,9 +1401,10 @@ globalThis.buildShinobiKits = ({
       later(g, u, 1, () => hit(g, u, enemy, 10 * count, 'piercing'));
     }
   });
-  const gatherKyuubi = self((_g, u) => {
+  const gatherKyuubi = self((g, u) => {
     u.shields += 10;
     u.bombGathers = (u.bombGathers ?? 0) + 1;
+    displayWhile(g, u, u, () => u.bombGathers > 0);
   }, { catalogIndex: 4, overrideCooldown: true, allow: (_g, u) => (u.bombGathers ?? 0) < 3 });
   const katon = enemy((g, u, t) => {
     hit(g, u, t, 20 + (t.oilOwners?.has(u) ? 10 : 0), 'affliction');
@@ -1310,10 +1430,18 @@ globalThis.buildShinobiKits = ({
   const snakeHorde = (g, u, t) => {
     if (available(g, u, t)) apply(g, t, 'stunShortened', 1, 1, true);
     hit(g, u, t, 20, 'affliction');
-    if (t.hp) trap(g, u, t, 1, (game, _source, target, _classes, { harmful }) => {
-      if (!harmful) return false;
-      apply(game, target, 'healBlock', 3, true, true);
-      afflictionOverTime(game, u, target, 3, 5);
+    if (t.hp) trap(g, u, t, 1, (game, _source, target) => {
+      const name = 'Wave of Swords';
+      const classes = 'affliction, instant, ranged.';
+      const catalogIndex = u.fighter.skills.findIndex(skill => skill.name === name);
+      const index = catalogIndex >= 0 ? catalogIndex : game.statusContext?.index ?? 1;
+      const origin = { source: u, index, name };
+      withStatusContext(game, origin, () => strikeAs(game, u, name, index, classes, () => {
+        game.log.push(`${u.fighter.name} used ${name} on ${target.fighter.name}.`);
+        game.battleCasts.push({ side: u.side, slot: u.slot, classes, targets: [{ side: target.side, slot: target.slot }] });
+        apply(game, target, 'healBlock', 3, true, true);
+        afflictionOverTime(game, u, target, 3, 5);
+      }));
       return true;
     }, { outgoing: true });
   };
@@ -1345,7 +1473,10 @@ globalThis.buildShinobiKits = ({
     t.modifiers = [];
     for (const key of ['hardGuard', 'halfGuard', 'clones', 'inner', 'visionGuard']) delete t.effects[key];
   };
-  const susanooSharingan = self((_g, u) => { u.susanooMangekyo = true; u.cooldown[2] = 0; },
+  const susanooSharingan = self((g, u) => {
+    u.susanooMangekyo = true; u.cooldown[2] = 0;
+    displayWhile(g, u, u, () => u.susanooMangekyo && u.susanoo?.points > 0);
+  },
     { catalogIndex: 4, overrideCooldown: true, allow: (_g, u) => !u.susanooMangekyo });
   const dustImplode = enemy((g, u, t) => {
     stripGuards(t);
@@ -1400,7 +1531,7 @@ globalThis.buildShinobiKits = ({
   const venomStack = (g, u, t) => {
     if (!t.hp) return;
     setCount(t, u, 'tailVenom', count(t, u, 'tailVenom') + 1);
-    for (const round of [1, 2]) later(g, u, round, () => hit(g, u, t, 5, 'affliction'));
+    for (const round of [1, 2]) later(g, u, round, () => hit(g, u, t, 5, 'affliction'), [t]);
   };
   const needleWaves = enemies((g, u, targets) => targets.forEach(t => {
     mark(g, t, u, 'needleUntil', 2);
@@ -1609,7 +1740,7 @@ globalThis.buildShinobiKits = ({
   const selectRhino = selectAnimal('rhino', { catalogIndex: 4 });
   const crownShockwave = enemies((g, u, targets) => {
     targets.forEach(t => hit(g, u, t, 20));
-    later(g, u, 1, () => targets.forEach(t => hit(g, u, t, 5, 'affliction')));
+    later(g, u, 1, () => targets.forEach(t => hit(g, u, t, 5, 'affliction')), targets);
     u.crownReady = false;
   }, { catalogIndex: 4, overrideCooldown: true });
   const soulSteal = enemy((g, u, t) => {
@@ -1708,6 +1839,9 @@ globalThis.buildShinobiKits = ({
     if (available(g, u, t)) apply(g, t, 'damageCap', 1, 10, true);
     hit(g, u, t, marked(g, t, u, 'stingPierce') ? 40 : 25, 'piercing');
   }, { catalogIndex: 4, overrideCooldown: true });
+  const versionOneLariat = enemy((g, u, t) => {
+    hit(g, u, t, marked(g, t, u, 'stingPierce') ? 35 : 25, 'piercing');
+  }, { catalogIndex: 5, cooldownSlot: 5, cannotReflect: true });
   const mainClasses = ['physical', 'chakra', 'mental', 'affliction'];
   // Sleeping Forest Pollen: hits every enemy not already affected.
   const pollenOne = (g, u, t) => {
@@ -1744,7 +1878,7 @@ globalThis.buildShinobiKits = ({
     hit(g, u, t, 15, 'piercing');
   };
   const explosionCharge = (key, detonate) => self((g, u) => {
-    const armor = { points: 10, until: Infinity, onBreak: source => {
+    const armor = { points: 10, until: Infinity, origin: skillOrigin(g, u), onBreak: source => {
       if (u[key] === armor) { u[key] = null; detonate(g, u, source); }
     } };
     (u.barriers ??= []).push(armor);
@@ -1758,7 +1892,8 @@ globalThis.buildShinobiKits = ({
   const hairSpikes = (g, u, t) => {
     if (!t.hp) return;
     setCount(t, u, 'hairSpikes', count(t, u, 'hairSpikes') + 1);
-    recurring(g, u, () => t.hp, () => hit(g, u, t, 2, 'piercing'));
+    recurring(g, u, () => t.hp, () => hit(g, u, t, 2, 'piercing'),
+      u.fighter.id === '/chars/edo-tensei-fuguki-(s)' ? { target: t, index: 4, name: 'Hair Spikes' } : undefined);
   };
   const wireString = (g, u, t) => {
     if (available(g, u, t)) {
@@ -1987,7 +2122,10 @@ globalThis.buildShinobiKits = ({
 
   const tenTailsRod = enemy((g, u, target) => {
     const damage = hit(g, u, target, 15 + 10 * (u.tenTailsRodUses ?? 0), 'unignorableAffliction');
-    if (damage && target.hp && !g.context?.noEffects) target.hpCap = Math.min(target.hpCap ?? 100, target.hp);
+    if (damage && target.hp && !g.context?.noEffects) {
+      target.hpCap = Math.min(target.hpCap ?? 100, target.hp);
+      displayWhile(g, u, target, () => target.hpCap < 100);
+    }
   }, {
     tenTailsRod: true,
     cost: (_g, u, costs) => {
@@ -2088,6 +2226,136 @@ globalThis.buildShinobiKits = ({
       if (!reaperDrain(g, u, t, [type])) reaperDrain(g, u, t, chakraTypes);
     }
   });
+  // Juubi - Ten-Tails and his two Ten-Tails Fissions (kito's kit sheets, December 20). The three always fight as one
+  // team (a Fission on top and at the bottom, the Juubi in the middle: juubi-content.js and validTeam in combat.js).
+  // The Juubi's form is u.juubiStage (1, 2 after Juubi Humanoid Transformation, 3 after Juubi Mature
+  // Transformation); the Fissions read it from him, and the two forms' perks stay even if he falls.
+  const juubiKits = (() => {
+    const juubiId = '/chars/juubi';
+    const fissionId = '/chars/ten-tails-fission';
+    const silenced = g => Boolean(g.context?.noEffects);
+    const juubiOf = (g, u) => g.teams[u.side].find(ally => ally.fighter.id === juubiId) ?? null;
+    const stageOf = (g, u) => juubiOf(g, u)?.juubiStage ?? 1;
+    const fissionsOf = (g, u) => g.teams[u.side].filter(ally => ally.fighter.id === fissionId);
+    const family = (g, u) => g.teams[u.side].filter(ally => [juubiId, fissionId].includes(ally.fighter.id));
+    // Damage the Juubi or a Fission deals with its own skills (delayed hits included): 5 more in the third form, and
+    // 5 more once on an enemy another Fission hit with Wood Javelin (the next damaging skill used on them, this turn
+    // or the enemy's; a skill landing a turn later doesn't use it up).
+    const damageBonus = (g, u, t) => {
+      if (u === t || t.side === u.side || g.context?.source !== u) return 0;
+      let bonus = stageOf(g, u) >= 3 ? 5 : 0;
+      const javelin = effect(g, t, 'juubiJavelin');
+      if (javelin?.owner && javelin.owner !== u && javelin.owner.side === u.side && !g.context.delayed) {
+        delete t.effects.juubiJavelin;
+        bonus += 5;
+      }
+      return bonus;
+    };
+    // The second form: the Juubi and his Fissions heal 5 health at the start of each of their turns.
+    const beforeTurn = (g, u) => { if (u.hp && stageOf(g, u) === 2) heal(g, u, 5); };
+    // A shown Barrier layer of 15 destructible defense for 2 turns (Spiked Flesh Barrier).
+    const fleshBarrier = (g, t) => {
+      barrier(g, t, 15, 2);
+      const layer = t.barriers.at(-1);
+      layer.shown = true;
+      apply(g, t, 'juubiSpikes', 2);
+      return layer;
+    };
+
+    // ---- Ten-Tails Fission
+    // Wood Javelin: 15 piercing (20 while this Fission's own Spiked Flesh Barrier still holds), heals the Juubi 5 if
+    // he used Juubi Cutting Sprigs on that enemy, then marks the enemy for the next Fission or the Juubi.
+    const woodJavelin = enemy((g, u, t) => {
+      const spiked = u.juubiSpikes?.points > 0 && u.juubiSpikes.until >= g.turn;
+      hit(g, u, t, spiked ? 20 : 15, 'piercing');
+      const sprigs = effect(g, t, 'juubiSprigs');
+      if (sprigs?.hp && sprigs.side === u.side) heal(g, sprigs, 5);
+      if (!silenced(g) && t.hp) apply(g, t, 'juubiJavelin', 1, { owner: u }, true);
+    });
+    const spikedFleshBarrier = self((g, u) => {
+      if (silenced(g)) return;
+      u.juubiSpikes = fleshBarrier(g, u);
+      const juubi = juubiOf(g, u);
+      if (juubi?.hp) fleshBarrier(g, juubi);
+    });
+    const fission = Object.assign([woodJavelin, spikedFleshBarrier], { damageBonus, beforeTurn });
+
+    // ---- Juubi - Ten-Tails
+    const cuttingSprigs = enemy((g, u, t) => {
+      hit(g, u, t, 25, 'piercing');
+      if (!silenced(g) && t.hp) apply(g, t, 'juubiSprigs', 1, u, true);
+    });
+    // Ten-Tailed Beast Bomb (Action): 15 damage reduction (pierceable) until his next turn, when the bomb hits.
+    const tenTailedBeastBomb = enemies((g, u) => {
+      if (!silenced(g)) {
+        u.modifiers.push({ until: g.turn + 1, reduction: 15 });
+        apply(g, u, 'juubiGathering', 1);
+      }
+      later(g, u, 1, () => allEnemies(g, u).forEach(t => hit(g, u, t, 35, 'piercing')));
+    });
+    const laser = enemy((g, u, t) => {
+      hit(g, u, t, 30, 'piercing');
+      allEnemies(g, u).filter(other => other !== t).forEach(other => hit(g, u, other, 10, 'piercing'));
+    });
+    // Tailed Beast Bomb Artillery (Action): 30 piercing now, 15 more to the same enemy on his next turn.
+    const artillery = enemy((g, u, t) => {
+      hit(g, u, t, 30, 'piercing');
+      if (!silenced(g) && t.hp) apply(g, t, 'juubiArtillery', 1, true, true);
+      later(g, u, 1, () => { if (t.hp) hit(g, u, t, 15, 'piercing'); });
+    }, { catalogIndex: 4, cooldownSlot: 4 });
+    // Ultra Massive Tailed Beast Bomb (Action): lands on his next turn, 5 more to every enemy for each Fission
+    // alive then.
+    const ultraMassive = enemy((g, u, t) => {
+      if (!silenced(g)) apply(g, u, 'juubiCharging', 1);
+      later(g, u, 1, () => {
+        const bonus = 5 * living(g, u.side).filter(ally => ally.fighter.id === fissionId).length;
+        if (t.hp) hit(g, u, t, 50 + bonus, 'piercing');
+        allEnemies(g, u).filter(other => other !== t).forEach(other => hit(g, u, other, 25 + bonus, 'piercing'));
+      });
+    }, { catalogIndex: 6, cooldownSlot: 6 });
+    // Juubi Mature Transformation: the third form. Dead Fissions come back with 30 health (fresh, with nothing left
+    // on them), the regeneration ends, and the Juubi and his Fissions deal 5 more damage for the rest of the battle.
+    // Disabled once used (it stays in its slot, greyed out).
+    const mature = self((g, u) => {
+      u.juubiStage = 3;
+      u.portraitKind = 'third-form';
+      for (const fallen of fissionsOf(g, u).filter(ally => !ally.hp && !ally.noRevive)) {
+        fallen.effects = {};
+        fallen.marks = new Map();
+        fallen.barriers = [];
+        fallen.shields = 0;
+        fallen.hp = 30;
+        g.log.push(`${fallen.fighter.name} was revived.`);
+      }
+      for (const ally of family(g, u)) {
+        delete ally.effects.juubiRegeneration;
+        if (ally.hp) apply(g, ally, 'juubiMaturePower', Infinity);
+      }
+      g.log.push(`${u.fighter.name} reached its third stage.`);
+    }, { catalogIndex: 5, cooldownSlot: 5,
+      allow: (g, u) => u.juubiStage === 2 && g.turn >= u.juubiSecondFormTurn + 6 });
+    // Juubi Humanoid Transformation: the second form, from his 5th turn on (after 4 of his turns have passed).
+    const humanoid = self((g, u) => {
+      u.juubiStage = 2;
+      u.juubiSecondFormTurn = g.turn;
+      u.portraitKind = 'second-form';
+      heal(g, u, 25);
+      for (const ally of family(g, u)) if (ally.hp) apply(g, ally, 'juubiRegeneration', Infinity);
+      g.log.push(`${u.fighter.name} reached its second stage.`);
+    }, { allow: (g, u) => g.turn >= u.side + 8, replace: (_g, u) => (u.juubiStage ?? 1) >= 2 ? mature : null });
+    const juubi = Object.assign([
+      cuttingSprigs,
+      tenTailedBeastBomb,
+      { ...laser, replace: (_g, u) => (u.juubiStage ?? 1) >= 3 ? ultraMassive : (u.juubiStage ?? 1) >= 2 ? artillery : null },
+      humanoid,
+    ], {
+      initialize: u => { u.juubiStage = 1; },
+      damageBonus,
+      beforeTurn,
+    });
+    return { juubi, fission };
+  })();
+
   const kits = {
     'akimichi-chouji': [
       enemy((g, u, t) => hit(g, u, t, 20 + 20 * (u.pills ?? 0))),
@@ -2099,6 +2367,7 @@ globalThis.buildShinobiKits = ({
         const pills = u.pills ?? 0;
         hit(g, u, u, 15 + 5 * pills, 'affliction');
         u.pills = pills + 1;
+        displayWhile(g, u, u, () => u.pills > 0);
         if (u.hp && u.pills === 3) g.log.push('Chouji activated Butterfly Mode.');
       }, {
         allow: (_g, u) => (u.pills ?? 0) < 3,
@@ -2253,7 +2522,10 @@ globalThis.buildShinobiKits = ({
       block,
     ],
     'tsuchi-kin': [
-      enemy((g, u, t) => hit(g, u, t, last(g, u, 1) ? 30 : last(g, u, 2) ? 40 : 15)),
+      enemy((g, u, t) => {
+        hit(g, u, t, last(g, u, 1) ? 30 : last(g, u, 2) ? 40 : 15);
+        displayNextTurn(g, u);
+      }),
       enemy((g, u, t) => {
         if (!available(g, u, t)) return;
         stun(g, t, 'all', 1);
@@ -2263,6 +2535,7 @@ globalThis.buildShinobiKits = ({
         if (!available(g, u, t)) return;
         disrupt(g, t, chakraTypes, u);
         if (last(g, u, 0)) mark(g, t, u, 'bell', Infinity);
+        displayNextTurn(g, u);
       }),
       block,
     ],
@@ -2465,8 +2738,11 @@ globalThis.buildShinobiKits = ({
       block,
     ],
     jiroubou: [
-      enemy((g, u, t) => hit(g, u, t, last(g, u, 1) ? 45 : 35)),
-      enemies((g, u, targets) => targets.forEach(t => hit(g, u, t, last(g, u, 0) ? 20 : 15))),
+      enemy((g, u, t) => { hit(g, u, t, last(g, u, 1) ? 45 : 35); displayNextTurn(g, u); }),
+      enemies((g, u, targets) => {
+        targets.forEach(t => hit(g, u, t, last(g, u, 0) ? 20 : 15));
+        displayNextTurn(g, u);
+      }),
       enemies((g, u, targets) => {
         if (targets.length) {
           disrupt(g, targets[0], chakraTypes, u, true);
@@ -2494,6 +2770,9 @@ globalThis.buildShinobiKits = ({
       enemy((g, u, t) => hit(g, u, t, 40)),
       enemy((g, u, t) => {
         u.parasite = t;
+        const active = () => u.hp > 0 && u.parasite === t && t.hp > 0;
+        displayWhile(g, u, u, active);
+        displayWhile(g, u, t, active);
         hit(g, u, t, 15, 'affliction');
         heal(g, u, 5);
       }, { validTarget: (_g, u, t) => u.parasite !== t }),
@@ -2607,7 +2886,12 @@ globalThis.buildShinobiKits = ({
     'mitarashi-anko': [
       enemy((g, u, t) => {
         hit(g, u, t, 5, 'affliction');
-        if (t.hp) u.pinned = t;
+        if (t.hp) {
+          u.pinned = t;
+          const active = () => u.hp > 0 && t.hp > 0 && u.pinned === t;
+          displayWhile(g, u, t, active);
+          displayWhile(g, u, u, active);
+        }
       }, { replace: (_g, u) => u.pinned?.hp ? dragonFire : null }),
       self((g, u) => {
         const targets = allEnemies(g, u);
@@ -2778,6 +3062,7 @@ globalThis.buildShinobiKits = ({
       enemy((g, u, t) => {
         hit(g, u, t, 20, 'piercing');
         u.crescentBoost = (u.crescentBoost ?? 0) + 10;
+        displayWhile(g, u, u, () => u.crescentBoost > 0);
       }),
       enemy((g, u, t) => { guard(g, u); hit(g, u, t, 35 + (u.crescentBoost ?? 0)); }),
       self((g, u) => trap(g, u, u, 1, () => { u.crescentBoost = (u.crescentBoost ?? 0) + 10; },
@@ -2800,7 +3085,11 @@ globalThis.buildShinobiKits = ({
         if (targetable) disrupt(g, t, ['bloodline', 'genjutsu'], u);
       }),
       move('any', (g, u, t) => { hit(g, u, t, 15, 'affliction'); if (t.hp) gainChakra(g, t.side); }),
-      enemy((g, u, t) => { hit(g, u, t, 45); u.manda = true; },
+      enemy((g, u, t) => {
+        hit(g, u, t, 45);
+        u.manda = true;
+        displayWhile(g, u, u, () => u.manda);
+      },
         { replace: (_g, u) => u.manda ? constrict : null }),
       block,
     ],
@@ -2813,6 +3102,8 @@ globalThis.buildShinobiKits = ({
       enemies((g, u, targets) => {
         targets.forEach(t => hit(g, u, t, 25, 'affliction'));
         u.gamabunta = true;
+        displayWhile(g, u, u, () => u.gamabunta);
+        targets.forEach(target => displayWhile(g, u, target, () => u.hp > 0 && u.gamabunta));
       }, { replace: (_g, u) => u.gamabunta ? flameBullet : null }),
       block,
     ],
@@ -2830,7 +3121,10 @@ globalThis.buildShinobiKits = ({
       }),
       enemies((g, u, targets) => {
         targets.forEach(t => hit(g, u, t, 20, 'affliction'));
-        living(g, u.side).forEach(ally => heal(g, ally, 20));
+        living(g, u.side).forEach(ally => {
+          heal(g, ally, 20);
+          displayWhile(g, u, ally, () => u.hp > 0 && u.katsuyu);
+        });
         u.katsuyu = true;
       }, { replace: (_g, u) => u.katsuyu ? stickyAcid : null }),
       block,
@@ -2897,10 +3191,15 @@ globalThis.buildShinobiKits = ({
       block,
     ],
     'yondaime-hokage': [
-      enemy((g, u, t) => hit(g, u, t, last(g, u, 0) ? 35 : 40, 'ignoresGuard'), {
+      enemy((g, u, t) => {
+        hit(g, u, t, last(g, u, 0) ? 35 : 40, 'ignoresGuard');
+        displayNextTurn(g, u);
+      }, {
         cost: (g, u, costs) => last(g, u, 0) ? ['ninjutsu'] : costs,
-        replace: (g, u) => last(g, u, 0) ? enemy((game, source, target) => hit(game, source, target, 35, 'ignoresGuard'),
-          { overrideCooldown: true, cost: () => ['ninjutsu'] }) : null,
+        replace: (g, u) => last(g, u, 0) ? enemy((game, source, target) => {
+          hit(game, source, target, 35, 'ignoresGuard');
+          displayNextTurn(game, source);
+        }, { overrideCooldown: true, cost: () => ['ninjutsu'] }) : null,
       }),
       move('ally', (g, _u, t) => apply(g, t, 'reflectNonMental', 1)),
       enemy((g, u, t) => {
@@ -3217,6 +3516,7 @@ globalThis.buildShinobiKits = ({
         const targetable = available(g, u, t);
         hit(g, u, t, 30, 'piercing');
         if (targetable) disrupt(g, t, ['taijutsu', 'ninjutsu'], u);
+        displayNextTurn(g, u);
       }),
       enemy((g, u, t) => {
         if (available(g, u, t)) stun(g, t, 'non-mental', 1);
@@ -3413,7 +3713,7 @@ globalThis.buildShinobiKits = ({
     ],
     'sarutobi-asuma-(s)': [
       enemy((g, u, t) => {
-        const defense = { points: 50, until: Infinity };
+        const defense = { points: 50, until: Infinity, origin: skillOrigin(g, u) };
         (u.barriers ??= []).push(defense);
         u.murderBarrier = defense;
         hit(g, u, t, 25);
@@ -3471,9 +3771,10 @@ globalThis.buildShinobiKits = ({
         return false;
       }, { outgoing: true }))),
       enemy(takedown('devastate', 'annihilate'), { replace: (_g, u) => u.kotetsu ? annihilate : null }),
-      self((_g, u) => {
+      self((g, u) => {
         [u.hp, u.reserveHealth] = [u.reserveHealth, u.hp];
         u.kotetsu = !u.kotetsu;
+        displayWhile(g, u, u, () => u.reserveHealth > 0 && u.kotetsu);
       }, { allow: (_g, u) => u.reserveHealth > 0 }),
     ], { initialize: u => { u.reserveHealth = 100; } }),
     'inuzuka-tsume-(s)': [
@@ -3509,6 +3810,9 @@ globalThis.buildShinobiKits = ({
     'morino-ibiki-(s)': [
       enemy((g, u, t) => {
         u.payback = t;
+        const active = () => u.hp > 0 && u.payback === t && t.hp > 0;
+        displayWhile(g, u, u, active);
+        displayWhile(g, u, t, active);
         hit(g, u, t, 5, 'affliction');
         recurring(g, u, () => u.payback === t && t.hp, () => hit(g, u, t, 5, 'affliction'));
       }, { allow: (_g, u) => !u.payback?.hp }),
@@ -3527,6 +3831,37 @@ globalThis.buildShinobiKits = ({
       }),
       block,
     ],
+    'war-chouza': [
+      self((g, u) => {
+        apply(g, u, 'chouzaGiant', 4);
+        changedDamage(g, u, 4, 15);
+      }),
+      enemy((g, u, t) => {
+        const giant = effect(g, u, 'chouzaGiant');
+        hit(g, u, t, giant ? 35 : 25);
+        apply(g, t, 'chouzaGrapple', 1, true, true);
+        if (giant) {
+          stun(g, t, ['physical', 'chakra'], 1);
+          if (t.effects.stun?.origin?.name === 'Titan Grapple') {
+            t.effects.stun.lines = ['Physical and Chakra skills are stunned.'];
+          }
+        }
+      }),
+      enemies((g, u, targets) => {
+        const giant = effect(g, u, 'chouzaGiant');
+        for (const t of targets) {
+          hit(g, u, t, giant ? 25 : 20);
+          if (giant) apply(g, t, 'chouzaSweep', 1, 10, true);
+        }
+      }),
+      move('ally', (g, u, t) => {
+        apply(g, t, 'chouzaCover', 1, u);
+        apply(g, u, 'chouzaGuard', 1);
+      }, {
+        validTarget: (_g, u, t) => u !== t,
+        replace: (g, u) => effect(g, u, 'chouzaGiant') ? chouzaBarrier : null,
+      }),
+    ],
     'akimichi-chouza-(s)': [
       enemy((g, u, t) => {
         if (available(g, u, t)) apply(g, t, 'classWeakness', 1, { classes: ['physical', 'chakra'], amount: 10 }, true);
@@ -3544,25 +3879,32 @@ globalThis.buildShinobiKits = ({
       }, { counter: true, outgoing: t.side !== u.side })),
       block,
     ],
-    'hyuuga-hiashi-(s)': [
+    'hyuuga-hiashi-(s)': Object.assign([
       enemy((g, u, t) => {
-        hit(g, u, t, 25);
-        disrupt(g, t, chakraTypes, u);
-        later(g, u, 1, () => {
-          const others = allEnemies(g, u).filter(other => other !== t);
-          if (!others.length) return;
-          const other = others[Math.floor(g.random() * others.length)];
-          hit(g, u, other, 20);
-          disrupt(g, other, ['taijutsu', 'ninjutsu'], u);
-        });
+        const cloaked = u.hiashiCloak > 0;
+        hit(g, u, t, cloaked ? 25 : 20, cloaked ? 'piercing' : 'normal');
+        const frozenUntil = t.effects.cooldownFreeze?.until ?? -1;
+        const rounds = cloaked ? 2 : 1;
+        if (frozenUntil < g.turn + 2 * rounds) apply(g, t, 'cooldownFreeze', rounds, true, true);
       }),
-      enemy((g, u, target) => {
-        apply(g, u, 'invulnerable', 2);
-        repeat(g, u, 2, () => allEnemies(g, u).forEach(t => hit(g, u, t, t === target ? 15 : 10)));
+      enemy((g, u, t) => hidden(g, t, 'hiashiPalmWall', 1, { owner: u, origin: skillOrigin(g, u) }, true)),
+      enemy((g, u, t) => {
+        hit(g, u, t, 30, 'piercing');
+        if (available(g, u, t) && !g.context?.noEffects) putReadySkillsOnCooldown(g, t, 2);
+      }, { allow: (_g, u) => u.hiashiCloak > 0 }),
+      self((g, u) => {
+        guard(g, u);
+        if (u.hiashiCloak > 0) {
+          heal(g, u, 10);
+          later(g, u, 1, () => heal(g, u, 10), [u]);
+        }
       }),
-      move('ally', (g, u, t) => when(g, t, 'vacuumReflect', 1, 1, u)),
-      block,
-    ],
+    ], {
+      initialize: u => { u.hiashiCloak = 3; },
+      afterCast: (g, u) => {
+        if (g.context.name === 'Kyuubi-Enhanced Air Vacuum Palm' && u.hiashiCloak > 0) u.hiashiCloak--;
+      },
+    }),
     'nara-shikaku-(s)': [
       enemy((g, u, t) => {
         if (available(g, u, t)) {
@@ -3610,12 +3952,12 @@ globalThis.buildShinobiKits = ({
         }
       }),
       self((g, u) => {
-        const armor = { points: 25, until: Infinity, onBreak: () => gainChakra(g, u.side) };
+        const armor = { points: 25, until: Infinity, origin: skillOrigin(g, u), onBreak: () => gainChakra(g, u.side) };
         u.barriers = [...(u.barriers ?? []).filter(barrier => barrier !== u.edoBeetleArmor), armor];
         u.edoBeetleArmor = armor;
         // The damage reduction stacks up to 2 times.
         if (u.modifiers.filter(entry => entry.edoBeetleArmor).length < 2) {
-          u.modifiers.push({ until: Infinity, reduction: 5, edoBeetleArmor: true });
+          u.modifiers.push({ until: Infinity, reduction: 5, edoBeetleArmor: true, origin: skillOrigin(g, u) });
         }
       }),
       move('any', (g, u, t) => {
@@ -3693,9 +4035,10 @@ globalThis.buildShinobiKits = ({
       block,
     ],
     'shimura-danzo-(s)': [
-      self((_g, u) => {
+      self((g, u) => {
         u.sharinganStock = (u.sharinganStock ?? 10) - 2;
         u.izanagi = 2;
+        displayWhile(g, u, u, () => u.izanagi > 0);
       }, { replace: (g, u) => effect(g, u, 'kotoCopy') || (u.izanagi ? borrowedKoto : u.sharinganStock === 0 ? reverseSeal : null) }),
       enemy((g, u, t) => repeat(g, u, 5, () => hit(g, u, t, 10, 'affliction'), undefined,
         { target: t, type: 'affliction', onRemove: () => apply(g, t, 'harmStun', 1, true, true) })),
@@ -3766,6 +4109,7 @@ globalThis.buildShinobiKits = ({
       }),
       self((g, u) => {
         u.sandSummons = (u.sandSummons ?? 0) + 1;
+        displayWhile(g, u, u, () => u.sandSummons > 0);
         const start = g.turn;
         recurring(g, u, () => true, () => {
           if ((g.turn - start) % 6 === 0) living(g, u.side).forEach(t => { t.shields += 5; });
@@ -3969,7 +4313,10 @@ globalThis.buildShinobiKits = ({
       block,
     ],
     'shinobi-alliance-a-(s)': Object.assign([
-      self((_g, u) => { u.allianceLightningCloak = true; },
+      self((g, u) => {
+        u.allianceLightningCloak = true;
+        displayWhile(g, u, u, () => u.allianceLightningCloak);
+      },
         { replace: (g, u) => lightningCloakActive(g, u) ? lightningStraight : null }),
       enemy((g, u, t) => {
         stun(g, t, 'non-affliction', 1);
@@ -4252,9 +4599,14 @@ globalThis.buildShinobiKits = ({
         u.shields += 20;
         apply(g, u, 'stunImmune', Infinity);
       }, { replace: (_g, u) => u.fourTails ? gatherKyuubi : null }),
-      enemies((g, u, targets) => targets.forEach(t => hit(g, u, t, last(g, u, 2) ? 20 : 15, 'piercing')),
-        { allow: (_g, u) => Boolean(u.fourTails) }),
-      enemy((g, u, t) => hit(g, u, t, 50 + 5 * (u.bombGathers ?? 0), 'piercing'), {
+      enemies((g, u, targets) => {
+        targets.forEach(t => hit(g, u, t, last(g, u, 2) ? 20 : 15, 'piercing'));
+        displayNextTurn(g, u);
+      }, { allow: (_g, u) => Boolean(u.fourTails) }),
+      enemy((g, u, t) => {
+        hit(g, u, t, 50 + 5 * (u.bombGathers ?? 0), 'piercing');
+        displayNextTurn(g, u);
+      }, {
         allow: (_g, u) => Boolean(u.fourTails),
         cost: (g, u, costs) => last(g, u, 1) ? minusRandom(costs) : costs,
       }),
@@ -4265,6 +4617,7 @@ globalThis.buildShinobiKits = ({
         for (const t of targets) {
           hit(g, u, t, 10, 'affliction');
           (t.oilOwners ??= new Set()).add(u);
+          displayWhile(g, u, t, () => t.oilOwners?.has(u));
           if (marked(g, t, u, 'lionMane')) {
             g.ticks = g.ticks.filter(entry => entry.source !== t || !/action|control/.test(entry.context?.classes ?? ''));
           }
@@ -4377,7 +4730,10 @@ globalThis.buildShinobiKits = ({
       block,
     ],
     'uchiha-sasuke-(s)': Object.assign([
-      self((_g, u) => { u.lightningStarted = true; u.lightningStacks = 1; }, { allow: (_g, u) => !u.lightningStarted }),
+      self((g, u) => {
+        u.lightningStarted = true; u.lightningStacks = 1;
+        displayWhile(g, u, u, () => u.lightningStarted);
+      }, { allow: (_g, u) => !u.lightningStarted }),
       enemy(lightningWave(15, 5), { replace: (g, u) => effect(g, u, 'sasukeCurse')
         ? enemy(lightningWave(25, 15, 'affliction'), { catalogIndex: 5 }) : null }),
       enemy(lightningBlade(20, 10), { replace: (g, u) => effect(g, u, 'sasukeCurse')
@@ -4475,34 +4831,164 @@ globalThis.buildShinobiKits = ({
       execution(35, 15),
       block,
     ],
-    'mangekyou-sasuke-(s)': [
-      enemies((g, u, targets) => targets.forEach(t => {
-        if (marked(g, t, u, 'flameWave')) return;
-        hit(g, u, t, 12, 'affliction');
-        mark(g, t, u, 'flameWave', Infinity);
-        let remaining = 1;
-        recurring(g, u, () => t.hp && remaining > 0, () => {
-          hit(g, u, t, 12, 'affliction');
-          if (t.acted === g.turn - 1) remaining--;
-          if (!remaining) delete t.marks.get(u)?.flameWave;
+    // Mangekyou Sasuke (S) rework (December 19, kito's kit sheet; text in mangekyou-sasuke-rework-content.js).
+    'akatsuki-sasuke': (() => {
+      const mastered = (g, u) => effect(g, u, 'akatsukiAmaterasuMastery');
+      const burnout = (g, u, target) => strikeAs(g, u, 'Amaterasu Burnout', 4, 'affliction, instant', () => {
+        if (available(g, u, target)) apply(g, target, 'healingReduction', 2, .75, true);
+        afflictionOverTime(g, u, target, 2, 5);
+      });
+      return [
+        enemy((g, u, target) => {
+          const damage = 10 + (u.wildAmaterasuBonus ?? 0);
+          hit(g, u, target, damage, 'affliction');
+          u.wildAmaterasuBonus = damage;
+          if (target.hp && mastered(g, u) && !g.context.noEffects && !g.context.convert) burnout(g, u, target);
+        }, { randomTarget: (g, u) => !mastered(g, u) }),
+        enemy((g, u, target) => {
+          if (!available(g, u, target)) return;
+          stun(g, target, 'all', 1);
+          apply(g, target, 'cooldownFreeze', 1, true, true);
+          apply(g, target, 'akatsukiAfflictionExposure', 2, 5, true);
+        }),
+        self((g, u) => {
+          if (g.context.noEffects) return;
+          barrier(g, u, 25, Infinity);
+          apply(g, u, 'akatsukiAmaterasuMastery', 3);
+          if (u.effects.akatsukiAmaterasuMastery) u.effects.akatsukiAmaterasuMastery.from = g.turn + 2;
+        }),
+        self((g, u) => {
+          if (g.context.noEffects) return;
+          trap(g, u, u, 1, (game, attacker) => {
+            strikeAs(game, u, 'Channeled Chidori', 3, 'chakra, instant', () => hit(game, u, attacker, 15, 'piercing'));
+            u.cooldown = u.cooldown.map(until => until > game.turn ? Math.max(game.turn, until - 2) : until);
+            return true;
+          }, { counter: true, repeatCounter: true });
+        }),
+      ];
+    })(),
+    'mangekyou-sasuke-(s)': (() => {
+      // Amaterasu stacks on one enemy share one status ('sasukeAmaterasu'); each stack burns 5 a turn on Sasuke's turns
+      // (they keep burning if he dies: Amaterasu is Instant). Only the stacks Sasuke puts on with the skill spread.
+      const amaterasu = (g, t) => effect(g, t, 'sasukeAmaterasu');
+      const burning = (g, t) => Boolean(amaterasu(g, t)?.stacks.size);
+      const flameBurned = t => (t.sasukeFlameBurns ?? 0) > 0;
+      const spreading = (g, t, value) => amaterasu(g, t) === value && [...value.stacks].some(stack => stack.spreads);
+      const addAmaterasu = (g, u, t, spreads) => {
+        const rounds = 3;
+        const previous = amaterasu(g, t);
+        const value = previous ?? { stacks: new Set() };
+        const before = previous ? t.effects.sasukeAmaterasu.until : -1;
+        apply(g, t, 'sasukeAmaterasu', rounds, value, true);
+        if (t.effects.sasukeAmaterasu?.value !== value) return;
+        // Burns on Sasuke's next 3 turns; the status lasts until the last of them.
+        const first = g.turn % 2 === u.side ? g.turn + 2 : g.turn + 1;
+        const last = first + (rounds - 1) * 2;
+        const entry = t.effects.sasukeAmaterasu;
+        entry.until = Math.max(before, last);
+        Object.defineProperty(entry, 'lines', { enumerable: true, configurable: true,
+          get: () => (value.stacks.size > 1 ? [`${value.stacks.size} stacks of Amaterasu.`] : []) });
+        const stack = { spreads };
+        value.stacks.add(stack);
+        let left = rounds;
+        g.recurring.push({
+          source: u, persistsAfterDefeat: true,
+          active: () => left > 0 && t.hp > 0 && amaterasu(g, t) === value && value.stacks.has(stack),
+          run: () => {
+            left--;
+            if (!left) value.stacks.delete(stack);
+            hit(g, u, t, 5, 'affliction');
+          },
         });
-      })),
-      self((g, u) => {
-        barrier(g, u, 15, 3);
-        trap(g, u, u, 3, (game, source, _target, classes) => {
-          if (classes.includes('mental')) return false;
-          hit(game, u, source, 5, 'affliction');
-          recurring(game, u, () => source.hp, () => hit(game, u, source, 5, 'affliction'));
-          return false;
+        if (!spreads || value.watching) return;
+        // A new helpful skill the enemy uses on their allies gives each of those allies a stack of Amaterasu.
+        value.watching = true;
+        (t.castWatchers ??= []).push({
+          origin: skillOrigin(g, u),
+          until: Infinity,
+          active: () => t.hp > 0 && spreading(g, t, value),
+          run(game, caster, { harmful, target } = {}) {
+            if (harmful) return;
+            const chosen = target === 'all allies' ? living(game, caster.side) : Array.isArray(target) ? target : [target];
+            const allies = chosen.filter(ally => ally && ally !== caster && ally.side === caster.side && ally.hp > 0);
+            for (const ally of allies) {
+              strikeAs(game, u, 'Amaterasu', 2, 'affliction, instant, ranged.', () => addAmaterasu(game, u, ally, false));
+              game.log.push(`Amaterasu spread to ${ally.fighter.name}.`);
+            }
+          },
         });
-      }),
-      enemy((g, u, t) => { if (available(g, u, t)) stun(g, t, 'non-mental', 1); hit(g, u, t, 25, 'piercing'); }),
-      block,
-    ],
+      };
+      // Susanoo Unleashed (invisible until triggered): Dark Genjutsu or Amaterasu gives 40 destructible defense for
+      // 1 turn, and Sasuke's next turn swaps Susanoo Unleashed for Susanoo Squish or Susanoo Arrow.
+      const unleash = (g, u, kind) => {
+        if (!effect(g, u, 'susanooUnleashedReady')) return;
+        delete u.effects.susanooUnleashedReady;
+        barrier(g, u, 40, 1);
+        u.susanooAlternate = { kind, turn: g.turn };
+        const before = g.statusContext;
+        g.statusContext = { source: u, index: 1, name: 'Susanoo Unleashed' };
+        try { apply(g, u, 'susanooUnleashed', 1); } finally { if (before) g.statusContext = before; else delete g.statusContext; }
+        g.log.push(`${u.fighter.name}'s Susanoo was unleashed.`);
+      };
+      // Susanoo Squish: a stun the enemy already has lasts 1 more turn (kito); no cooldown (kito).
+      const squish = enemy((g, u, t) => {
+        const reach = available(g, u, t);
+        const stunned = Boolean(effect(g, t, 'stun')?.length);
+        if (reach && !g.context?.noEffects) {
+          apply(g, t, 'exposed', 1, true, true);
+          if (stunned && t.effects.stun) t.effects.stun.until += 2;
+        }
+        hit(g, u, t, 20);
+      }, { catalogIndex: 4, cooldownSlot: 4 });
+      // Susanoo Arrow: Bypassing; affliction damage against an enemy burning from Amaterasu or Susanoo Flame Control.
+      const arrow = enemy((g, u, t) => {
+        hit(g, u, t, 35, burning(g, t) || flameBurned(t) ? 'affliction' : 'ignoresGuard');
+      }, { catalogIndex: 5, cooldownSlot: 5, ignoresInvulnerability: true });
+      return [
+        // Dark Genjutsu
+        enemy((g, u, t) => {
+          if (available(g, u, t)) {
+            stun(g, t, 'all', 1);
+            // A turn and a half (kito): the stun stays on into Sasuke's next turn, where Susanoo Squish can extend it.
+            if (t.effects.stun?.value?.includes('all')) t.effects.stun.until = Math.max(t.effects.stun.until, g.turn + 2);
+            apply(g, t, 'afflictionFragile', 1, true, true);
+          }
+          hit(g, u, t, 20, 'piercing');
+          unleash(g, u, 'squish');
+        }),
+        // Susanoo Unleashed, then Susanoo Squish or Susanoo Arrow for the turn after it triggers.
+        self((g, u) => hidden(g, u, 'susanooUnleashedReady', Infinity), {
+          allow: (g, u) => !effect(g, u, 'susanooUnleashedReady'),
+          replace: (g, u) => u.susanooAlternate?.turn === g.turn - 2 ? (u.susanooAlternate.kind === 'squish' ? squish : arrow) : null,
+        }),
+        // Amaterasu: not on an enemy already burning from it, unless Susanoo Flame Control burns them too.
+        enemy((g, u, t) => {
+          const reach = available(g, u, t);
+          hit(g, u, t, 15, 'affliction');
+          if (reach && t.hp && !g.context?.noEffects) addAmaterasu(g, u, t, true);
+          unleash(g, u, 'arrow');
+        }, { validTarget: (g, _u, t) => !burning(g, t) || flameBurned(t) }),
+        // Susanoo Flame Control: 20 damage reduction for 1 turn; enemies who use a new non-mental skill on Sasuke
+        // meanwhile take 5 affliction damage each turn for the rest of the game (stacks).
+        self((g, u) => {
+          changedDamage(g, u, 1, 20);
+          apply(g, u, 'sasukeFlameControl', 1);
+          trap(g, u, u, 1, (game, source, _target, classes) => {
+            if (source.side === u.side || classes.includes('mental')) return false;
+            source.sasukeFlameBurns = (source.sasukeFlameBurns ?? 0) + 1;
+            apply(game, source, 'sasukeFlameBurn', Infinity, source.sasukeFlameBurns, true);
+            hit(game, u, source, 5, 'affliction');
+            game.recurring.push({ source: u, persistsAfterDefeat: true, active: () => source.hp > 0,
+              run: () => hit(game, u, source, 5, 'affliction') });
+            return false;
+          });
+        }),
+      ];
+    })(),
     'susanoo-sasuke-(s)': [
       self((g, u) => {
         u.susanooMangekyo = false;
-        u.susanoo = { points: 50, until: Infinity, onBreak: () => {
+        u.susanoo = { points: 50, until: Infinity, origin: skillOrigin(g, u), onBreak: () => {
           u.susanooMangekyo = false;
           stun(g, u, 'all', 2, true);
         } };
@@ -4525,9 +5011,10 @@ globalThis.buildShinobiKits = ({
       block,
     ],
     'raikage-(s)': [
-      self((_g, u) => {
+      self((g, u) => {
         u.raikageUses = (u.raikageUses ?? 0) + 1;
         u.raikageCharge = u.raikageUses;
+        displayWhile(g, u, u, () => u.raikageCharge > 0);
       }, { cost: (_g, u, costs) => [...costs, ...Array(u.raikageUses ?? 0).fill('random')] }),
       enemy((g, u, t) => {
         hit(g, u, t, 30);
@@ -4781,6 +5268,7 @@ globalThis.buildShinobiKits = ({
       enemy((g, u, t) => {
         let damage = 3;
         hit(g, u, t, damage, 'affliction');
+        displayWhile(g, u, t, () => u.hp > 0 && t.hp > 0);
         recurring(g, u, () => t.hp, () => { damage = Math.min(100, damage * 2); hit(g, u, t, damage, 'affliction'); });
       }),
       self(guard, { replace: (_g, u) => u.history.length >= 5 ? finalArt : null }),
@@ -4837,7 +5325,7 @@ globalThis.buildShinobiKits = ({
       self((g, u) => apply(g, u, 'reversal', 2)),
       enemy((g, u, t) => {
         hit(g, u, t, 20, 'affliction');
-        later(g, u, 1, () => allEnemies(g, u).forEach(target => hit(g, u, target, 10, 'affliction')));
+        later(g, u, 1, () => allEnemies(g, u).forEach(target => hit(g, u, target, 10, 'affliction')), allEnemies(g, u));
       }),
       block,
     ],
@@ -4929,21 +5417,119 @@ globalThis.buildShinobiKits = ({
         u.sasoriDamageLog.push({ turn: g.turn, damage });
       },
     }),
-    'hidan-(s)': [
-      enemy((g, u, t) => {
-        hit(g, u, t, 20);
-        u.shields += 10;
-        apply(g, u, 'stunImmune', 1);
-        mark(g, t, u, 'reapingScythe', 2);
-      }, { validTarget: (g, u, t) => effect(g, u, 'reflectTo') !== t }),
-      enemy((g, u, t) => apply(g, u, 'reflectTo', 2, t),
-        { validTarget: (g, u, t) => marked(g, t, u, 'reapingScythe') }),
-      enemy((g, u, t) => {
-        hit(g, u, t, 40, 'piercingIgnoresGuard');
-        disrupt(g, t, ['bloodline', 'ninjutsu'], u);
-      }, { validTarget: (g, u, t) => effect(g, u, 'reflectTo') === t }),
-      block,
-    ],
+    // Hidan (S) (December 17 rework). His first box cycles: Blood Symbol, then Blood Curse Ritual, then (while the
+    // ritual lasts) Jashin's Sacrifice, then Blood Symbol again. Most of his skills please Jashin; every 2 pleasings
+    // (in one turn, or on his own turns in a row) give an immortality stack (Passive: Gift of Immortality), used up in
+    // combat.js's defeat. The ritual's sharing of damage, healing, stuns and other effects is in combat.js too.
+    'hidan-(s)': (() => {
+      const silenced = g => Boolean(g.context?.noEffects);
+      const cursed = (g, u) => {
+        const link = u.bloodCurse;
+        return link?.owner && link.until >= g.turn && u.hp > 0 && link.partner.hp > 0 ? link.partner : null;
+      };
+      const showGift = u => {
+        if (u.effects.jashinGift) return;
+        const entry = { value: true,
+          origin: { side: u.side, slot: u.slot, index: 6, name: 'Passive: Gift of Immortality', harmful: false } };
+        Object.defineProperty(entry, 'until', { enumerable: true, configurable: true,
+          get: () => (u.immortality > 0 ? Infinity : -1) });
+        Object.defineProperty(entry, 'lines', { enumerable: true, configurable: true,
+          get: () => [`${u.immortality} immortality stack${u.immortality === 1 ? '' : 's'}.`] });
+        u.effects.jashinGift = entry;
+      };
+      // Jashin is pleased `times` times. The count carries over only from Hidan's own previous turn.
+      const please = (g, u, times = 1) => {
+        if (u.jashinTurn !== g.turn) {
+          if (u.jashinTurn !== g.turn - 2) u.jashinCount = 0;
+          u.jashinTurn = g.turn;
+        }
+        u.jashinCount = (u.jashinCount ?? 0) + times;
+        while (u.jashinCount >= 2) {
+          u.jashinCount -= 2;
+          u.immortality = (u.immortality ?? 0) + 1;
+          g.log.push(`Jashin is pleased: ${u.fighter.name} gained an immortality stack.`);
+        }
+        showGift(u);
+      };
+      // Prayer removes these enemy effects even when they carry no record of who put them there.
+      const enemyEffectKeys = ['stun', 'weakness', 'exposed', 'ignoreHelpful', 'friendlyGuard', 'harmStun', 'supportStun',
+        'nonMentalHarmStun', 'stunSkillBlock', 'halfPower', 'harmTax', 'skillTax', 'genjutsuTax', 'forcedTarget', 'blind',
+        'delayCast', 'classWeakness', 'classTax', 'supportTax', 'stunShortened', 'granite', 'daruiSoulNullification',
+        'gyukiSilence', 'rangedExposure', 'poisonFragile'];
+      const bloodSymbol = self((g, u) => {
+        if (silenced(g)) return;
+        gainChakra(g, u.side);
+        heal(g, u, 15);
+        u.hidanSymbol = true;
+        please(g, u);
+      });
+      const ritual = enemy((g, u, t) => {
+        if (silenced(g)) return;
+        const until = g.turn + 3 * 2 - 1;
+        u.bloodCurse = { partner: t, until, owner: true };
+        t.bloodCurse = { partner: u, until };
+        u.hidanSymbol = false;
+        for (const [unit, harmful] of [[u, false], [t, true]]) {
+          const link = unit.bloodCurse;
+          const entry = { value: true,
+            origin: { side: u.side, slot: u.slot, index: 4, name: 'Blood Curse Ritual', harmful } };
+          Object.defineProperty(entry, 'until', { enumerable: true, configurable: true,
+            get: () => (unit.bloodCurse === link && u.hp > 0 && t.hp > 0 ? until : -1) });
+          unit.effects.bloodCurse = entry;
+        }
+        g.log.push(`${u.fighter.name} linked himself to ${t.fighter.name}.`);
+        please(g, u);
+      }, { catalogIndex: 4, cooldownSlot: 4, cannotReflect: true,
+        validTarget: (g, u, t) => marked(g, t, u, 'hidanBleed') });
+      const sacrifice = self((g, u) => {
+        const partner = cursed(g, u);
+        hit(g, u, u, 45, 'piercing');
+        if (silenced(g)) return;
+        please(g, u, 2);
+        if (partner && !partner.hp) {
+          please(g, u, 2);
+          gainChakra(g, u.side);
+        }
+      }, { catalogIndex: 5, cooldownSlot: 5 });
+      return [
+        // Blood Symbol, then Blood Curse Ritual, then Jashin's Sacrifice while the ritual lasts.
+        { ...bloodSymbol, replace: (g, u) => (cursed(g, u) ? sacrifice : u.hidanSymbol ? ritual : null) },
+        // Bloodletting: the bleed is 10 affliction damage now and on the next turn.
+        enemy((g, u, t) => {
+          const canApply = available(g, u, t);
+          hit(g, u, t, 10, 'piercing');
+          if (canApply) mark(g, t, u, 'hidanBleed', 2);
+          const bleed = () => hit(g, u, t, 10, 'affliction');
+          bleed();
+          tick(g, u, 2, bleed);
+        }),
+        // Self-Mutilate: during Blood Curse Ritual the stun is also received by the cursed enemy.
+        self((g, u) => {
+          hit(g, u, u, 30, 'piercing');
+          if (silenced(g) || !u.hp) return;
+          stun(g, u, 'non-mental', 1, true);
+          please(g, u);
+        }),
+        // Prayer: what it removes from Hidan is also removed from the cursed enemy.
+        self((g, u) => {
+          if (silenced(g)) return;
+          const partner = cursed(g, u);
+          const removed = [];
+          for (const [key, entry] of Object.entries(u.effects)) {
+            const fromEnemy = entry?.origin ? entry.origin.side !== u.side && entry.origin.harmful : enemyEffectKeys.includes(key);
+            if (fromEnemy || (key === 'stun' && entry)) {
+              removed.push(key);
+              delete u.effects[key];
+            }
+          }
+          u.traps = u.traps.filter(entry => entry.owner.side === u.side);
+          for (const [source] of u.marks) if (source.side !== u.side) u.marks.delete(source);
+          if (partner) for (const key of removed) delete partner.effects[key];
+          heal(g, u, 15);
+          please(g, u);
+        }, { usableWhileStunned: true }),
+      ];
+    })(),
     'monster-form-kakuzu-(s)': Object.assign([
       enemies((g, u, targets) => {
         if (g.context?.noEffects) return;
@@ -5228,25 +5814,30 @@ globalThis.buildShinobiKits = ({
         for (const key of u.selectedAnimals ?? []) {
           u.animalLocks.set(key, g.turn + 8);
           u.shields += 5;
-          if (key === 'buffalo') {
-            u.preferRhino = true;
-            const summoned = g.turn;
-            repeat(g, u, 3, () => allEnemies(g, u).forEach(t =>
-              hit(g, u, t, g.turn > summoned && t.acted !== g.turn - 1 ? 20 : 10)));
-          } else if (key === 'rhino') {
-            u.preferRhino = false;
-            repeat(g, u, 3, () => {
-              const targets = allEnemies(g, u);
-              const target = targets[Math.floor(g.random() * targets.length)];
-              if (!target) return;
-              stun(g, target, 'non-mental', 1);
-              hit(g, u, target, 20);
-            });
-          } else if (key === 'centipede') {
-            living(g, u.side).forEach(t => (t.barriers ??= []).push({
-              points: 15, until: g.turn + 5, onBreak: source => hit(g, u, source, 5, 'affliction'),
-            }));
-          } else if (key === 'crab') living(g, u.side).forEach(t => guard(g, t));
+          const index = { buffalo: 1, centipede: 2, crab: 3, rhino: 4 }[key];
+          credited(g, { source: u, index, name: u.fighter.skills[index]?.name }, () => {
+            if (key === 'buffalo') {
+              u.preferRhino = true;
+              const summoned = g.turn;
+              repeat(g, u, 3, () => allEnemies(g, u).forEach(t =>
+                hit(g, u, t, g.turn > summoned && t.acted !== g.turn - 1 ? 20 : 10)));
+            } else if (key === 'rhino') {
+              u.preferRhino = false;
+              for (const t of allEnemies(g, u)) displayWhile(g, u, t, () => u.hp > 0, g.turn + 4);
+              repeat(g, u, 3, () => {
+                const targets = allEnemies(g, u);
+                const target = targets[Math.floor(g.random() * targets.length)];
+                if (!target) return;
+                stun(g, target, 'non-mental', 1);
+                hit(g, u, target, 20);
+              });
+            } else if (key === 'centipede') {
+              living(g, u.side).forEach(t => (t.barriers ??= []).push({
+                points: 15, until: g.turn + 5, origin: skillOrigin(g, u),
+                onBreak: source => hit(g, u, source, 5, 'affliction'),
+              }));
+            } else if (key === 'crab') living(g, u.side).forEach(t => guard(g, t));
+          });
         }
         u.selectedAnimals?.clear();
       }, { harmful: true, allow: (_g, u) => Boolean(u.selectedAnimals?.size),
@@ -5296,25 +5887,46 @@ globalThis.buildShinobiKits = ({
       enemy((g, u, t) => hit(g, u, t, 25, 'piercingIgnoresGuard')),
       block,
     ],
-    'preta-path-pein-(s)': [
-      enemy((g, u, t) => { disrupt(g, t, ['bloodline', 'genjutsu'], u); hit(g, u, t, 25, 'piercing'); }),
-      self((g, u) => {
-        apply(g, u, 'absoluteGuard', 1);
-        trap(g, u, u, 1, (game, source, _target, _classes, { skill }) => {
-          if (!dealsDamage(skill.description)) return false;
-          for (const ref of skill.images.filter(entry => entry.kind === 'page-energy')) {
-            const type = chakraIcons[ref.asset];
-            if (type && type !== 'random') disrupt(game, source, [type], u);
-          }
-          return false;
-        });
+    'preta-path-pein-(s)': Object.assign([
+      enemy((g, u, t) => {
+        const blast = g.context?.pretaBlast ?? {
+          bonus: u.pretaBlastBonus ?? 0,
+          teamDrain: window(g, u, 'pretaTeamDrain'),
+          stealHealth: window(g, u, 'pretaStealHealth'),
+        };
+        const enemyTeam = living(g, 1 - u.side);
+        if (blast.teamDrain && enemyTeam.length) {
+          disrupt(g, t.side === u.side ? enemyTeam[0] : t, chakraTypes, u);
+        }
+        const amount = 5 + blast.bonus;
+        if (blast.stealHealth) heal(g, u, hit(g, u, t, amount, 'affliction'));
+        else hit(g, u, t, amount, 'piercing');
       }),
       enemy((g, u, t) => {
-        if (available(g, u, t)) apply(g, t, 'harmStun', 1, true, true);
-        disrupt(g, t, ['bloodline', 'genjutsu'], u, true);
+        apply(g, t, 'pretaNinjutsuTax', 2, true, true);
+        when(g, u, 'pretaTeamDrain', 1, 1);
       }),
-      block,
-    ],
+      enemy((g, u, t) => {
+        apply(g, t, 'pretaBloodlineTax', 2, true, true);
+        when(g, u, 'pretaStealHealth', 1, 1);
+      }),
+      move('ally', (g, u, t) => {
+        hidden(g, t, 'pretaEnergyReversal', 1, ({ harmful, source }) => {
+          if (harmful && source.side !== t.side && u.hp) u.pretaBlastBonus = (u.pretaBlastBonus ?? 0) + 10;
+        });
+      }),
+    ], { afterCast: (g, u) => {
+      if (g.context.index === 0) {
+        g.context.pretaBlast = {
+          bonus: u.pretaBlastBonus ?? 0,
+          teamDrain: window(g, u, 'pretaTeamDrain'),
+          stealHealth: window(g, u, 'pretaStealHealth'),
+        };
+        u.pretaBlastBonus = 0;
+      } else if (g.context.index === 1 || g.context.index === 2) {
+        u.pretaBlastBonus = (u.pretaBlastBonus ?? 0) + 10;
+      }
+    } }),
     'naraka-path-pein-(s)': [
       enemies((g, u, targets) => targets.forEach(t => {
         mark(g, t, u, 'outerPath', 3);
@@ -5574,7 +6186,10 @@ globalThis.buildShinobiKits = ({
         hit(g, u, t, t === target ? (u.hundredSeals ? 35 : 20) : (u.hundredSeals ? 15 : 10)))),
       move('ally', superiorHealing, { replace: (_g, u) => u.hundredSeals ? move('ally', superiorHealing,
         { overrideCooldown: true, cost: () => ['random'] }) : null }),
-      self((_g, u) => { u.hundredSeals = 3; },
+      self((g, u) => {
+        u.hundredSeals = 3;
+        displayWhile(g, u, u, () => u.hundredSeals > 0);
+      },
         { preserveSeals: true, replace: (_g, u) => u.hundredSeals ? hundredHeal : null }),
       block,
     ],
@@ -5603,7 +6218,7 @@ globalThis.buildShinobiKits = ({
       }, { cost: (g, u, base) => effect(g, u, 'birdDiscount') ? [] : base }),
       move('ally', (g, u, t) => {
         for (const recipient of [u, t]) {
-          (recipient.barriers ??= []).push({ points: 20, until: Infinity, onBreak: () => {
+          (recipient.barriers ??= []).push({ points: 20, until: Infinity, origin: skillOrigin(g, u), onBreak: () => {
             u.effects[recipient === u ? 'tigerDiscount' : 'birdDiscount'] = { until: g.turn + 2, value: true };
           } });
         }
@@ -5616,6 +6231,7 @@ globalThis.buildShinobiKits = ({
         hit(g, u, t, 15, 'piercing');
         heal(g, u, hit(g, u, t, 5, 'affliction'));
         cableLeech(g, u, t);
+        displayNextTurn(g, u);
       }),
       enemy((g, u, t) => {
         hit(g, u, t, effect(g, u, 'lightningReset') ? 50 : 40, 'piercing');
@@ -5671,7 +6287,10 @@ globalThis.buildShinobiKits = ({
         trap(g, u, u, 2, (_g, _source, _t, classes) => classes.includes('physical') || classes.includes('chakra'),
           { counter: true, repeatCounter: true });
       }),
-      self((_g, u) => { u.butterflyControl = true; },
+      self((g, u) => {
+        u.butterflyControl = true;
+        displayWhile(g, u, u, () => u.butterflyControl);
+      },
         { replace: (_g, u) => u.butterflyControl ? superPunch : null }),
       block,
     ],
@@ -5774,7 +6393,7 @@ globalThis.buildShinobiKits = ({
       enemies((g, u, targets) => targets.forEach(t => {
         hit(g, u, t, 15);
         hit(g, u, t, 15, 'affliction');
-        for (const turn of [1, 2, 3]) later(g, u, turn, () => hit(g, u, t, 5, 'affliction'));
+        for (const turn of [1, 2, 3]) later(g, u, turn, () => hit(g, u, t, 5, 'affliction'), [t]);
       })),
       self((g, u) => living(g, u.side).forEach(t => when(g, t, 'reflectNonMental', 1, 1))),
       move('any', (g, u, t) => {
@@ -5865,7 +6484,10 @@ globalThis.buildShinobiKits = ({
       block,
     ],
     'shinobi-alliance-kankuro-(s)': Object.assign([
-      self((_g, u) => { u.puppetMastery = 25; }),
+      self((g, u) => {
+        u.puppetMastery = 25;
+        displayWhile(g, u, u, () => u.puppetMastery !== undefined);
+      }),
       enemies((g, u, targets) => targets.forEach(t => hit(g, u, t, 5 + (u.puppetMastery ?? 0))),
         { cost: (_g, u, costs) => (u.puppetMastery ?? 0) <= 15 ? minusRandom(costs) : costs }),
       move('ally', (_g, u, t) => { t.shields += 2 * (u.puppetMastery ?? 0); },
@@ -5888,7 +6510,7 @@ globalThis.buildShinobiKits = ({
         heal(g, u, hit(g, u, t, 15, 'affliction'));
       }), { allow: (g, u) => allEnemies(g, u).some(t => marked(g, t, u, 'stingPierce')) }),
       self((g, u) => {
-        const cloak = { points: 20, until: Infinity, onBreak: () => living(g, u.side).forEach(t => {
+        const cloak = { points: 20, until: Infinity, origin: skillOrigin(g, u), onBreak: () => living(g, u.side).forEach(t => {
           t.effects.manAnimalPower = { value: 5, until: g.turn + 1 };
         }) };
         (u.barriers ??= []).push(cloak);
@@ -5896,7 +6518,12 @@ globalThis.buildShinobiKits = ({
         heal(g, u, 10);
         recurring(g, u, () => cloak.points > 0, () => heal(g, u, 10));
       }, { replace: (_g, u) => u.beeCloak?.points ? fatalSting : null }),
-      block,
+      self((g, u) => {
+        apply(g, u, 'beeVersionOne', 3);
+        apply(g, u, 'hardGuard', 3, 15);
+        apply(g, u, 'stunImmune', 3);
+        apply(g, u, 'stunIgnore', 3);
+      }, { replace: (g, u) => effect(g, u, 'beeVersionOne') ? versionOneLariat : null }),
     ],
     'shinobi-alliance-tsunade-(s)': [
       enemy((g, u, t) => {
@@ -5906,7 +6533,7 @@ globalThis.buildShinobiKits = ({
       }),
       move('ally', (g, u, t) => {
         heal(g, t, u.tsunadeEmpowered ? 40 : 30);
-        for (let round = 1; round <= (u.tsunadeEmpowered ? 3 : 2); round++) later(g, u, round, () => heal(g, t, 10));
+        for (let round = 1; round <= (u.tsunadeEmpowered ? 3 : 2); round++) later(g, u, round, () => heal(g, t, 10), [t]);
       }),
       self((g, u) => {
         if (u.tsunadeEmpowered) {
@@ -6003,7 +6630,7 @@ globalThis.buildShinobiKits = ({
       enemy((g, u, t) => {
         disrupt(g, t, ['bloodline', 'ninjutsu'], u);
         hit(g, u, t, 20, 'piercing');
-        later(g, u, 1, () => hit(g, u, t, 10, 'piercing'));
+        later(g, u, 1, () => hit(g, u, t, 10, 'piercing'), [t]);
       }),
       enemy((g, u, t) => {
         hit(g, u, t, 20);
@@ -6055,11 +6682,13 @@ globalThis.buildShinobiKits = ({
       }),
       self((g, u) => {
         u.impureRegen = (u.impureRegen ?? 0) + 1;
+        displayWhile(g, u, u, () => u.impureRegen > 0);
         if (u.impureRegen === 1) recurring(g, u, () => true, () => heal(g, u, 2 * u.impureRegen));
       }, { allow: (_g, u) => (u.impureRegen ?? 0) < 5 }),
       self((g, u) => {
         const roll = () => { u.mistSword = Math.floor(g.random() * 7); };
         roll();
+        displayWhile(g, u, u, () => u.mistSword !== undefined);
         recurring(g, u, () => true, roll);
       }, { allow: (_g, u) => u.mistSword === undefined }),
       block,
@@ -6108,29 +6737,58 @@ globalThis.buildShinobiKits = ({
       }),
       block,
     ],
-    'edo-tensei-ameyuri-(s)': [
-      enemy((g, u, t) => {
-        const delayed = effect(g, t, 'cooldownFreeze') || effect(g, t, 'lightningTax');
-        hit(g, u, t, delayed ? 30 : 20, 'piercing');
-        if (available(g, u, t)) apply(g, t, 'cooldownFreeze', 2, true, true);
-      }),
-      enemy((g, u, target) => allEnemies(g, u).forEach(t => {
-        hit(g, u, t, (t === target ? 35 : 15) + (effect(g, t, 'cooldownFreeze') ? 10 : 0), 'piercing');
-        if (available(g, u, t)) apply(g, t, 'lightningTax', 1, 1, true);
-      })),
-      enemies((g, u, targets) => {
-        const duration = (u.flowUses ?? 0) + 1;
-        u.flowUses = duration;
-        for (const t of targets) {
-          if (!available(g, u, t)) continue;
-          apply(g, t, 'lightningTax', duration, 1, true);
-          for (let round = 1; round <= duration; round++) later(g, u, round, () => {
-            if (t.acted !== g.turn - 1) mark(g, t, u, 'flowOpening', 1);
-          });
+    'edo-tensei-ameyuri-(s)': (() => {
+      const key = 'ameyuriElectricity';
+      const electrified = (g, u, t) => count(t, u, key) && marked(g, t, u, key);
+      const chargedEnemies = (g, u) => living(g, 1 - u.side).filter(t => electrified(g, u, t));
+      const asElectricity = (g, u, run) => strikeAs(g, u, 'Electricity', 4, 'chakra, instant', run);
+      const refresh = (g, u, t) => mark(g, t, u, key, count(t, u, key).maxRounds);
+
+      function addElectricity(g, u, t, rounds) {
+        const current = electrified(g, u, t) ? count(t, u, key) : null;
+        const oldExpiry = current ? t.marks.get(u)[key] : g.turn - 1;
+        const expiry = oldExpiry + rounds * 2;
+        const before = g.statusContext;
+        g.statusContext = { source: u, index: 4, name: 'Electricity' };
+        try { mark(g, t, u, key, (expiry - g.turn + 1) / 2); } finally {
+          if (before) g.statusContext = before; else delete g.statusContext;
         }
-      }),
-      block,
-    ],
+        if (t.marks.get(u)?.[key] !== expiry) return;
+        if (current) {
+          current.maxRounds += rounds;
+          return;
+        }
+        const charge = { maxRounds: rounds };
+        setCount(t, u, key, charge);
+        asElectricity(g, u, () => watchCasts(g, u, t, Infinity, game => asElectricity(game, u, () => {
+          refresh(game, u, t);
+          const frozenUntil = t.effects.cooldownFreeze?.until ?? -1;
+          if (frozenUntil < game.turn + 1) apply(game, t, 'cooldownFreeze', 1, true, true);
+          for (const enemy of chargedEnemies(game, u)) hit(game, u, enemy, 5, 'piercingIgnoresGuard');
+        }), () => electrified(g, u, t) && count(t, u, key) === charge));
+      }
+
+      return [
+        enemies((g, u, targets) => targets.forEach(t => addElectricity(g, u, t, 2))),
+        enemy((g, u, t) => {
+          hit(g, u, t, 30, electrified(g, u, t) ? 'affliction' : 'normal');
+          if (g.context?.noEffects || g.context?.convert || effect(g, u, 'ignoreHelpful')) return;
+          apply(g, u, 'ameyuriThunderGate', 1);
+          trap(g, u, u, 1, (game, source) => {
+            if (source.side !== u.side) asElectricity(game, u, () => addElectricity(game, u, source, 1));
+            return false;
+          });
+        }),
+        enemy((g, u, t) => {
+          const charged = chargedEnemies(g, u);
+          hit(g, u, t, 40 + charged.length * 5, 'piercingIgnoresGuard');
+          if (!g.context?.noEffects && !g.context?.convert) asElectricity(g, u, () => {
+            charged.forEach(target => refresh(g, u, target));
+          });
+        }, { ignoresInvulnerability: true }),
+        block,
+      ];
+    })(),
     'edo-tensei-fuguki-(s)': [
       enemy((g, u, t) => {
         hit(g, u, t, 20 + 5 * count(t, u, 'hairSpikes'), 'piercing');
@@ -6143,7 +6801,7 @@ globalThis.buildShinobiKits = ({
       enemies((g, u, targets) => {
         targets.forEach(t => hairSpikes(g, u, t));
         living(g, u.side).forEach(t => (t.barriers ??= []).push({
-          points: 15, until: g.turn + 3, onBreak: source => hairSpikes(g, u, source),
+          points: 15, until: g.turn + 3, origin: skillOrigin(g, u), onBreak: source => hairSpikes(g, u, source),
         }));
       }),
       enemy((g, u, target) => {
@@ -6158,22 +6816,81 @@ globalThis.buildShinobiKits = ({
       }),
       block,
     ],
-    'edo-tensei-kuriarare-(s)': [
-      enemies((g, u, targets) => targets.forEach(t => {
-        wireString(g, u, t);
-        if (available(g, u, t)) apply(g, t, 'weakness', 1, count(t, u, 'wireString') >= 3 ? 10 : 5, true);
-      })),
-      enemy((g, u, t) => {
-        const damage = hit(g, u, t, 20, 'piercing');
-        if (damage && t.hp && t.hp <= 15 && count(t, u, 'wireString') >= 3 && !effect(g, t, 'survival')) defeat(g, t);
-        allEnemies(g, u).filter(other => other !== t).forEach(other => wireString(g, u, other));
-      }),
-      enemy((g, u, t) => {
-        if (available(g, u, t)) stun(g, t, count(t, u, 'wireString') >= 3 ? 'all' : 'non-mental', 1);
-        hit(g, u, t, 15, 'affliction');
-      }),
-      block,
-    ],
+    // Kushimaru Kuriarare (Reanimated) (December 19 rework, kito's kit sheet). His "1 turn" marks and Wire Crucifixion's
+    // effects last through his own next turn, so his other skills can still find them then (the sheet's combos:
+    // Wire Crucifixion on Needle Sewing targets, Stitching Spider extending both by 1 turn). Each enemy a combination
+    // reaches gains a Wire Strings stack: 5 more damage from his skills per stack, no cap (kito).
+    'edo-tensei-kuriarare-(s)': (() => {
+      const throughNextTurn = g => g.turn + 2;
+      const sewn = (g, u, t) => marked(g, t, u, 'needleSewing');
+      const crucified = (g, u, t) => count(t, u, 'crucifiedUntil') >= g.turn;
+      const wireStrings = (g, u, t) => {
+        if (!t.hp) return;
+        setCount(t, u, 'wireStrings', count(t, u, 'wireStrings') + 1);
+        // The stack's icon goes under the passive (slot 4), not the skill that made it.
+        const before = g.statusContext;
+        g.statusContext = { source: u, index: 4, name: 'Wire Strings' };
+        try { mark(g, t, u, 'wireStrings', Infinity); } finally {
+          if (before) g.statusContext = before; else delete g.statusContext;
+        }
+      };
+      const stretch = (t, key, until) => {
+        if (t.effects[key]?.until >= 0) t.effects[key].until = Math.max(t.effects[key].until, until);
+      };
+      const needleSewing = enemy((g, u, t) => {
+        const othersMarked = allEnemies(g, u).some(other => other !== t && sewn(g, u, other));
+        const canMark = available(g, u, t);
+        hit(g, u, t, 20, 'piercing');
+        if (!canMark || !t.hp) return;
+        mark(g, t, u, 'needleSewing', 1);
+        const marks = t.marks.get(u);
+        if (!marks?.needleSewing) return;
+        marks.needleSewing = throughNextTurn(g);
+        if (!t.kushimaruSewnBy?.has(u)) {
+          (t.kushimaruSewnBy ??= new Set()).add(u);
+          (t.cannotTarget ??= []).push({ target: u, active: game => u.hp > 0 && sewn(game, u, t) });
+        }
+        // A new mark while another enemy is marked refreshes every mark of Needle Sewing for 1 turn.
+        if (othersMarked) {
+          for (const other of allEnemies(g, u)) {
+            const entry = other.marks.get(u);
+            if (other !== t && entry?.needleSewing >= g.turn) entry.needleSewing = throughNextTurn(g);
+          }
+        }
+      }, { validTarget: (g, u, t) => !sewn(g, u, t) });
+      const stitchingSpider = enemies((g, u, targets) => targets.forEach(t => {
+        const reachable = available(g, u, t);
+        const wasSewn = sewn(g, u, t);
+        const wasCrucified = crucified(g, u, t);
+        hit(g, u, t, 15, 'piercing');
+        if (!reachable || !t.hp || (!wasSewn && !wasCrucified)) return;
+        if (wasSewn) t.marks.get(u).needleSewing += 2;
+        if (wasCrucified) {
+          const until = count(t, u, 'crucifiedUntil') + 2;
+          setCount(t, u, 'crucifiedUntil', until);
+          if (effect(g, t, 'stun')?.includes?.('all')) stretch(t, 'stun', until);
+          if (effect(g, t, 'exposed')) stretch(t, 'exposed', until);
+        }
+        wireStrings(g, u, t);
+      }));
+      const wireCrucifixion = enemies((g, u, targets) => targets.filter(t => sewn(g, u, t)).forEach(t => {
+        if (!available(g, u, t)) return;
+        const until = throughNextTurn(g);
+        apply(g, t, 'exposed', 1, true, true);
+        stretch(t, 'exposed', until);
+        stun(g, t, 'all', 1);
+        if (effect(g, t, 'stun')?.includes?.('all')) stretch(t, 'stun', until);
+        setCount(t, u, 'crucifiedUntil', until);
+        hit(g, u, t, 15);
+        wireStrings(g, u, t);
+      }), {
+        allow: (g, u) => allEnemies(g, u).some(t => sewn(g, u, t)),
+        cost: (g, u) => allEnemies(g, u).filter(t => sewn(g, u, t)).map(() => 'random'),
+      });
+      return Object.assign([needleSewing, stitchingSpider, wireCrucifixion, block], {
+        damageBonus: (g, u, t) => (u !== t && g.context?.source === u ? 5 * count(t, u, 'wireStrings') : 0),
+      });
+    })(),
     'edo-tensei-chiyo-(s)': [
       enemy((g, u, t) => {
         if (available(g, u, t)) stun(g, t, ['physical', 'chakra'], 1);
@@ -6599,8 +7316,8 @@ globalThis.buildShinobiKits = ({
         hit(g, u, t, 25, 'affliction');
         apply(g, t, 'harmStun', 1, true, true);
       }, { replace: (_g, u) => u.akatsukiArmor?.points ? edoTotsuka : null }),
-      self((_g, u) => {
-        u.akatsukiArmor = { points: 50, until: Infinity };
+      self((g, u) => {
+        u.akatsukiArmor = { points: 50, until: Infinity, origin: skillOrigin(g, u) };
         (u.barriers ??= []).push(u.akatsukiArmor);
         u.snakeCoil = null;
       }, { replace: (_g, u) => u.akatsukiArmor?.points ? flameMask : null }),
@@ -6715,7 +7432,10 @@ globalThis.buildShinobiKits = ({
       }),
     ],
     'sennin-kabuto-(s)': Object.assign([
-      self((_g, u) => { u.assimilation = true; }, { replace: (_g, u) => u.assimilatedMove ?? null }),
+      self((g, u) => {
+        u.assimilation = true;
+        displayWhile(g, u, u, () => u.assimilation);
+      }, { replace: (_g, u) => u.assimilatedMove ?? null }),
       enemies((g, u, targets) => targets.forEach(t => {
         hit(g, u, t, 15, 'piercing');
         const before = g.ticks.length;
@@ -6781,6 +7501,7 @@ globalThis.buildShinobiKits = ({
       }, { validTarget: (_g, u, t) => u !== t }),
       enemy((g, u, t) => {
         hit(g, u, t, last(g, u, 2) ? 30 : 20);
+        displayNextTurn(g, u);
         protectHabanero(g, u);
       }),
       enemy((g, u, t) => {
@@ -6799,6 +7520,7 @@ globalThis.buildShinobiKits = ({
       enemy((g, u, t) => {
         disrupt(g, t, ['taijutsu', 'bloodline'], u);
         hit(g, u, t, 20, 'piercing');
+        displayNextTurn(g, u);
       }),
       block,
     ],
@@ -6845,9 +7567,12 @@ globalThis.buildShinobiKits = ({
         const burn = () => targets.forEach(t => hit(g, u, t, 5, 'fixed'));
         burn();
         const stacks = g.recurring.filter(entry => entry.source === u && entry.greatForestFire).length;
-        if (effect(g, u, 'deepForest') && stacks < 3) g.recurring.push({
-          source: u, active: () => targets.some(t => t.hp), run: burn, persistsAfterDefeat: true, greatForestFire: true,
-        });
+        if (effect(g, u, 'deepForest') && stacks < 3) {
+          for (const t of targets) displayWhile(g, u, t, () => t.hp > 0);
+          g.recurring.push({
+            source: u, active: () => targets.some(t => t.hp), run: burn, persistsAfterDefeat: true, greatForestFire: true,
+          });
+        }
       }),
       enemy((g, u, t) => {
         madaraEntangle(g, u, t);
@@ -6922,6 +7647,8 @@ globalThis.buildShinobiKits = ({
           hit(g, u, t, 15 + 5 * Math.floor((g.turn - start) / 4), 'affliction')) };
         u.ibuse = ibuse;
         const venom = () => allEnemies(g, u).forEach(t => hit(g, u, t, 5, 'affliction'));
+        const active = () => u.hp > 0 && ibuse.health > 0;
+        for (const t of [u, ...allEnemies(g, u)]) displayWhile(g, u, t, active);
         venom();
         recurring(g, u, () => ibuse.health > 0, venom);
       }, { allow: (_g, u) => !(u.ibuse?.health > 0) }),
@@ -6986,6 +7713,7 @@ globalThis.buildShinobiKits = ({
       // One Shinobi Army (then Battlefield Assassinate for the rest of the game)
       enemies((g, u) => {
         u.oneShinobiArmy = true;
+        displayWhile(g, u, u, () => u.oneShinobiArmy);
         armyStrike(g, u);
         g.recurring.push({ source: u, active: () => true, run: () => armyStrike(g, u) });
       }, { replace: (g, u) => u.oneShinobiArmy ? battlefieldAssassinate : null }),
@@ -7033,7 +7761,8 @@ globalThis.buildShinobiKits = ({
         apply(g, u, 'rinneganGuard', 2);
       }),
     ], { afterCast: secondMeteor }),
-    'eight-headed-serpent-(s)': [
+    // Until the Serpent comes back out of the ally it hid in, its skill bar shows only its first skill (kito).
+    'eight-headed-serpent-(s)': Object.assign([
       // Eight-Headed Serpent Unleashed (after the Serpent is back: Giant Serpent Regeneration)
       move('ally', (g, u, t) => {
         // Invisible and unremovable: it is a note on the ally, not a status.
@@ -7074,6 +7803,8 @@ globalThis.buildShinobiKits = ({
       move('ally', (g, u, t) => {
         if (t.hp || t.noRevive) return;
         transform(g, t, orochimaruSId, 30, { portraitKind: 'serpent-resurrection' });
+        // kito: the revived Orochimaru (S) is invulnerable (Untargetable) for 1 turn, through the enemy's next turn.
+        apply(g, t, 'invulnerable', 1);
         g.log.push(`${u.fighter.name} brought back Orochimaru (S).`);
       }, {
         allowDefeated: true,
@@ -7081,7 +7812,7 @@ globalThis.buildShinobiKits = ({
         validTarget: (_g, _u, t) => !t.hp && !t.noRevive,
         replace: (g, u) => (orochimaruSAlive(g, u) ? resurrectedKusanagi : null),
       }),
-    ],
+    ], { slots: (g, u) => (serpentBack(g, u) ? 4 : 1) }),
     'white-snake-orochimaru-(s)': Object.assign([
       // White Snake Bite
       enemy((g, u, t) => {
@@ -7169,7 +7900,7 @@ globalThis.buildShinobiKits = ({
         u.noRevive = true;
         g.log.push(`${u.fighter.name} was sealed inside ${t.fighter.name}.`);
         defeat(g, u);
-      }, { validTarget: (_g, u, t) => t !== u && t.hp > 0 && !holdsTailedBeast(t) });
+      }, { validTarget: (_g, u, t) => canHostBeast(u, t) });
       // The Shukaku Unleashed
       const unleash = self((g, u) => {
         if (silenced(g)) return;
@@ -7274,7 +8005,7 @@ globalThis.buildShinobiKits = ({
         u.noRevive = true;
         g.log.push(`${u.fighter.name} was sealed inside ${t.fighter.name}.`);
         defeat(g, u);
-      }, { validTarget: (_g, u, t) => t !== u && t.hp > 0 && !holdsTailedBeast(t) });
+      }, { validTarget: (_g, u, t) => canHostBeast(u, t) });
       // The Matatabi Unleashed: the first use unleashes her; after that it gives 1 ninjutsu or bloodline chakra.
       const unleash = self((g, u) => {
         if (u.matatabiUnleashed) {
@@ -7334,7 +8065,7 @@ globalThis.buildShinobiKits = ({
         },
       });
     })(),
-    'isobu': Object.assign([
+    'isobu': beastForms('/chars/isobu', Object.assign([
       enemy((g, u, target) => {
         const rounds = last(g, u, 1) ? 3 : 2;
         apply(g, u, 'isobuRazorShell', rounds, 20);
@@ -7388,8 +8119,8 @@ globalThis.buildShinobiKits = ({
           strikeAs(g, u, 'Spinning Razor Shell', 0, 'physical, melee, action', () => hit(g, u, attacker, 20));
         }
       },
-    }),
-    'son-goku': (() => {
+    })),
+    'son-goku': beastForms('/chars/son-goku', (() => {
       const flowerFruit = enemy((g, u, target) => {
         const canMark = available(g, u, target);
         afflictionOverTime(g, u, target, 2, 10);
@@ -7442,10 +8173,10 @@ globalThis.buildShinobiKits = ({
           });
         },
       });
-    })(),
+    })()),
     // Kokuo: Breaking Horns and Steam Headbutt grow stronger when used two turns in a row; the Tailed Beast Bomb
     // has a cheap area follow-up the next turn; each Five Tails adds 4 affliction to every enemy per new skill.
-    'kokuo': (() => {
+    'kokuo': beastForms('/chars/kokuo', (() => {
       const bombFollowUp = enemies((g, u, targets) => {
         for (const target of targets) hit(g, u, target, 15, 'affliction');
       }, { catalogIndex: 2, cost: () => ['ninjutsu'] });
@@ -7499,11 +8230,11 @@ globalThis.buildShinobiKits = ({
           });
         },
       });
-    })(),
+    })()),
     // Saiken: Slug Goo weakens the enemy team's physical and affliction skills and makes affliction-only skills hit
     // them harder; Wisdom Wolf Decay drains enemies in Slug Goo; the Tailed Beast Bomb adds permanent stacking
     // affliction weakness; Six Tails (Control) heals and gives damage reduction until Saiken is stunned.
-    'saiken': (() => {
+    'saiken': beastForms('/chars/saiken', (() => {
       // Is Saiken stunned in a way that stops Six Tails (a Chakra, Control skill)?
       const sixTailsStunned = (g, u) => {
         if (!u.hp) return true;
@@ -7556,12 +8287,12 @@ globalThis.buildShinobiKits = ({
         // Saiken Six Tails: 10 damage reduction that piercing damage doesn't get past.
         damageReduction: (g, u) => sixTailsActive(g, u) ? 10 : 0,
       });
-    })(),
+    })()),
     // Chomei: Spear Attack Shining Horn makes its target ignore helpful effects and paralyzes their cooldowns;
     // Cocoon stuns Chomei to heal and gain chakra while ignoring physical, affliction and mental skills, until an
     // enemy chakra skill breaks it; the Tailed Beast Bomb adds permanent stacking cooldown; Seven Tails (Control)
     // makes Chomei invulnerable to enemy ranged skills and repeats the Spear every 2 turns until he is stunned.
-    'chomei': (() => {
+    'chomei': beastForms('/chars/chomei', (() => {
       const cocoonGuard = ['physical', 'affliction', 'mental'];
       const shiningHorn = (g, u, target) => {
         const canApply = available(g, u, target);
@@ -7676,10 +8407,10 @@ globalThis.buildShinobiKits = ({
           sevenTailsStrike(g, u);
         },
       });
-    })(),
+    })()),
     // Gyuki: Black Chakra Mass makes his next Tailed Beast Bomb free with no cooldown; the Bomb silences an enemy's
     // harmful skills; Tailed Beast Lariat finishes silenced enemies (any enemy during Eight Tails), executing at 10.
-    'gyuki': (() => {
+    'gyuki': beastForms('/chars/gyuki', (() => {
       // A silenced enemy: one whose skills (or harmful skills) are silenced right now.
       const silenced = (g, t) => ['gyukiSilence', 'windShear', 'granite', 'daruiSoulNullification']
         .some(key => effect(g, t, key));
@@ -7709,7 +8440,7 @@ globalThis.buildShinobiKits = ({
           repeat(g, u, 3, () => heal(g, u, 10));
         }),
       ];
-    })(),
+    })()),
     // Kurama: only two skills until he picks a form. The Fox Unleashed turns his four boxes into The Kyuubi
     // Unleashed; The Fox Sealed kills him (he can't be revived) and seals him into an ally, whose skill slots 3 and
     // 4 become The Kyuubi sealed skills (moveFor in combat.js reads `host.kyuubi.slots` through hostMove below).
@@ -7744,8 +8475,9 @@ globalThis.buildShinobiKits = ({
       const devastation = unleashed('all enemies', 3, (g, u, targets) => {
         targets.forEach(t => devastate(g, u, t));
         if (silenced(g)) return;
-        // Each use adds one more re-cast every turn on a random enemy (it stacks). It is an Action skill, so it
-        // ends when Kurama dies (The Fox Sealed included).
+        // Each use adds one more re-cast every turn on a random enemy (it stacks).
+        for (const target of living(g, 1 - u.side)) displayWhile(g, u, target, () => u.hp > 0);
+        // It ends when Kurama dies (The Fox Sealed included).
         g.recurring.push({
           source: u,
           active: () => u.hp > 0,
@@ -7855,7 +8587,7 @@ globalThis.buildShinobiKits = ({
           u.noRevive = true;
           g.log.push(`${u.fighter.name} was sealed inside ${t.fighter.name}.`);
           defeat(g, u);
-        }, { validTarget: (_g, u, t) => t !== u && t.hp > 0 && !holdsTailedBeast(t) }), devastation),
+        }, { validTarget: (_g, u, t) => canHostBeast(u, t) }), devastation),
         swap(locked, stockpile),
         swap(locked, nineTails),
       ], {
@@ -7998,6 +8730,202 @@ globalThis.buildShinobiKits = ({
         },
       });
     })(),
+    // Gedo Mazo (December 19): Titan Statue (Dormant) makes him ignore every skill and effect (combat.js asks
+    // `ignoresAll`; kito: "invincible means he ignores everything", Bypassing and Unignorable included) and
+    // lets him use only Phantom Dragons Nine Consuming Seal while an ally lives. Phantom Dragons seals an ally for
+    // stacks (3 if it kills them). Once no ally is left he awakens: Titan Statue (Awakened) gives 1 random chakra and
+    // 5 destructible defense per stack, Phantom Dragons becomes Demonic Statue Chains, and Shockwave Cataclysm (a full
+    // stun of stacks turns, cooldown stacks + 2) and Lightning Apocalypse (5 + 10 per stack) open up.
+    'gedo-mazo': (() => {
+      const sealName = 'Phantom Dragons Nine Consuming Seal';
+      const stacksOf = u => u.gedoStacks ?? 0;
+      const alliesAlive = (g, u) => living(g, u.side).some(ally => ally !== u);
+      const dormant = (g, u) => !u.gedoAwakened && alliesAlive(g, u);
+      // The stack count and Dormant's invulnerability, as status icons beside his portrait.
+      const showStatus = u => {
+        if (!u.effects.gedoSeal) {
+          const entry = { value: true, origin: { side: u.side, slot: u.slot, index: 0, name: sealName, harmful: false } };
+          Object.defineProperty(entry, 'until', { enumerable: true, configurable: true,
+            get: () => (stacksOf(u) > 0 ? Infinity : -1) });
+          Object.defineProperty(entry, 'lines', { enumerable: true, configurable: true,
+            get: () => [`${stacksOf(u)} stack${stacksOf(u) === 1 ? '' : 's'} of ${sealName}.`] });
+          u.effects.gedoSeal = entry;
+        }
+      };
+      const showDormant = u => {
+        if (u.effects.gedoDormant) return;
+        const entry = { value: true, lines: ['Ignores all skills and effects while an ally is alive.', `Can only use ${sealName}.`],
+          origin: { side: u.side, slot: u.slot, index: 3, name: 'Titan Statue (Dormant)', harmful: false } };
+        Object.defineProperty(entry, 'until', { enumerable: true, configurable: true,
+          get: () => (!u.gedoAwakened && u.game && alliesAlive(u.game, u) ? Infinity : -1) });
+        u.effects.gedoDormant = entry;
+      };
+      // His allies are dead: Titan Statue (Awakened) activates once.
+      const awaken = (g, u) => {
+        if (u.gedoAwakened || !u.hp || u.gedoSealing || alliesAlive(g, u)) return;
+        u.gedoAwakened = true;
+        g.log.push(`${u.fighter.name} awakened.`);
+        gainChakra(g, u.side);
+        u.shields += 5 * stacksOf(u);
+      };
+      const seal = move('ally', (g, u, t) => {
+        u.gedoSealing = true;
+        try {
+          harm(g, u, t, 15, 'affliction');
+          // Stunned for 1 turn: through the ally's own next turn (a stun from their own side's turn would
+          // otherwise end before they act again).
+          if (t.hp) {
+            stun(g, t, 'all', 1, true);
+            if (t.effects.stun?.value?.includes('all')) t.effects.stun.until = Math.max(t.effects.stun.until, g.turn + 2);
+          }
+          u.gedoStacks = stacksOf(u) + (t.hp ? 1 : 3);
+          showStatus(u);
+        } finally { u.gedoSealing = false; }
+        awaken(g, u);
+      }, { validTarget: (_g, u, t) => t !== u });
+      // Demonic Statue Chains (Control): ends if Gedo Mazo is stunned or the enemy becomes invulnerable.
+      const chainsStunned = (g, u) => {
+        if (!u.hp) return true;
+        if (effect(g, u, 'stunImmune')) return false;
+        const classes = ['affliction', 'control', 'ranged'];
+        return (effect(g, u, 'stun') ?? []).some(type => type === 'all' ||
+          (type.startsWith('non-') ? !classes.includes(type.slice(4)) : classes.includes(type)));
+      };
+      const chains = enemy((g, u, t) => {
+        if (!available(g, u, t)) return;
+        mark(g, t, u, 'gedoChains', 2);
+        const strike = () => {
+          if (!t.hp) return;
+          hit(g, u, t, 20, 'affliction');
+          if (t.hp) {
+            disrupt(g, t, chakraTypes, u, true);
+            return;
+          }
+          // The target died: 3 random chakra are stolen from their team instead.
+          for (let stolen = 0; stolen < 3; stolen++) {
+            const teammate = living(g, t.side)[0];
+            if (!teammate) break;
+            disrupt(g, teammate, chakraTypes, u, true);
+          }
+        };
+        strike();
+        tick(g, u, 2, strike, () => t.hp > 0 && !chainsStunned(g, u) &&
+          !(effect(g, t, 'invulnerable') && !effect(g, t, 'exposed')));
+      }, { catalogIndex: 5, cooldownSlot: 5, validTarget: (g, u, t) => !marked(g, t, u, 'gedoChains') });
+      const awakenedOnly = (g, u) => !dormant(g, u);
+      const locked = self(() => {}, { allow: () => false });
+      return Object.assign([
+        { ...seal, allow: (g, u) => !u.gedoAwakened, replace: (_g, u) => (u.gedoAwakened ? chains : null) },
+        // Shockwave Cataclysm: stacks turns of full stun; cooldown is that duration + 2 (the cooldown text says so).
+        enemies((g, u, targets) => {
+          const rounds = stacksOf(u);
+          if (rounds > 0) targets.forEach(t => stun(g, t, 'all', rounds));
+        }, { allow: awakenedOnly, cooldownTax: (_g, u) => stacksOf(u) + 2 }),
+        // Lightning Apocalypse: cannot be countered or reflected (its text says so). Not Bypassing since December 19
+        // (kito): it passes over Untargetable enemies.
+        enemies((g, u, targets) => targets.forEach(t => hit(g, u, t, 5 + 10 * stacksOf(u), 'piercing')),
+          { allow: awakenedOnly }),
+        // Titan Statue (Dormant), then (Awakened): passives, never used from the skill bar.
+        { ...locked, replace: (_g, u) => (u.gedoAwakened ? { ...locked, catalogIndex: 4 } : null) },
+      ], {
+        initialize: u => showDormant(u),
+        ignoresAll: (g, u) => dormant(g, u),
+        onAllyDefeat: (g, u) => awaken(g, u),
+        beforeTurn: (g, u) => awaken(g, u),
+      });
+    })(),
+    // Might Guy (8th Gate) (kito's kit sheet, December 19). A swap "for 1 turn" is his next turn: Evening Elephant
+    // First Step swaps to Next Steps, Next Steps to Final Step, and Final Stance to Night Guy. While Final Stance is up
+    // (through his next turn) he wears its face picture (match.js reads 'guyFinalStanceFace'). Air Running can be used
+    // 3 times per match, and Passive: Burn Out kills him at the start of his 9th turn, whatever protects him.
+    'might-guy-8th-gate': (() => {
+      const silenced = g => Boolean(g.context?.noEffects);
+      const airRunningUses = 3;
+      // Burn Out: his 9th turn (side 0 acts on even turns, side 1 on odd ones).
+      const burnOutTurn = u => u.side + 16;
+      const showBurnOut = u => {
+        if (u.effects.guyBurnOut) return;
+        const entry = { value: true, lines: ['Guy dies when this ends. This cannot be reduced, prevented, or ignored.'],
+          origin: { side: u.side, slot: u.slot, index: 7, name: 'Passive: Burn Out', harmful: false } };
+        Object.defineProperty(entry, 'until', { enumerable: true, configurable: true,
+          get: () => (u.hp > 0 ? burnOutTurn(u) - 1 : -1) });
+        u.effects.guyBurnOut = entry;
+      };
+      // Nothing keeps him alive: revives, last stands and survival effects on him are dropped first.
+      const burnOut = (g, u) => {
+        if (!u.hp) return;
+        for (const key of ['edoKoto', 'cellsTakeover', 'survival']) delete u.effects[key];
+        u.immortality = 0;
+        u.jionguHearts = 0;
+        u.reserveHealth = 0;
+        delete u.revivesAs;
+        g.log.push(`${u.fighter.name} burned out.`);
+        u.hp = 0;
+        defeat(g, u);
+      };
+      const harmfulStun = (g, u, t) => {
+        if (!silenced(g) && t.hp && available(g, u, t)) apply(g, t, 'harmStun', 1, true, true);
+      };
+      // Evening Elephant Next Steps: the enemy team (option 1), or one enemy every turn for 3 turns (option 2).
+      const nextSteps = move('enemy or all enemies', (g, u, target) => {
+        const strike = t => {
+          if (!t?.hp) return;
+          hit(g, u, t, 20, 'piercing');
+          harmfulStun(g, u, t);
+        };
+        if (Array.isArray(target)) target.forEach(strike);
+        else if (target) repeat(g, u, 3, () => strike(target), () => target.hp > 0);
+        when(g, u, 'guyFinalStep', 1, 1);
+      }, { catalogIndex: 4, cooldownSlot: 4 });
+      const finalStep = enemy((g, u, t) => {
+        if (!silenced(g) && available(g, u, t)) removeDefense(t);
+        hit(g, u, t, 40, 'piercing');
+      }, { catalogIndex: 5, cooldownSlot: 5 });
+      // Night Guy: he dies once it has been used (afterCast below), even if the enemy evaded it.
+      const nightGuy = enemy((g, u, t) => { hit(g, u, t, 300); }, { catalogIndex: 6, cooldownSlot: 6 });
+      return Object.assign([
+        // Evening Elephant First Step (swaps to Next Steps, then Final Step)
+        enemy((g, u, t) => {
+          hit(g, u, t, 20 + (effect(g, u, 'guyRageBonus') ? 20 : 0), 'piercing');
+          harmfulStun(g, u, t);
+          when(g, u, 'guyNextSteps', 1, 1);
+        }, { replace: (g, u) => effect(g, u, 'guyFinalStep') ? finalStep : effect(g, u, 'guyNextSteps') ? nextSteps : null }),
+        // Death Gate Rage: can't die to enemy damage (cannotDieTo below) through the enemy's turn, and First Step
+        // deals 20 more on his next turn.
+        self((g, u) => {
+          apply(g, u, 'guyDeathGate', 1);
+          when(g, u, 'guyRageBonus', 1, 1);
+        }),
+        // Final Stance (swaps to Night Guy)
+        self((g, u) => {
+          apply(g, u, 'guyFinalStance', 1);
+          apply(g, u, 'immunity', 1);
+          when(g, u, 'guyNightGuy', 1, 1);
+          u.effects.guyFinalStanceFace = { until: g.turn + 2, value: true };
+        }, { replace: (g, u) => effect(g, u, 'guyNightGuy') ? nightGuy : null }),
+        // Air Running: 3 uses per match.
+        self((g, u) => {
+          u.guyAirRunning = (u.guyAirRunning ?? 0) + 1;
+          guard(g, u);
+          const left = airRunningUses - u.guyAirRunning;
+          if (u.effects.invulnerable?.until >= g.turn) {
+            u.effects.invulnerable.lines = [`Air Running can be used ${left} more time${left === 1 ? '' : 's'}.`];
+          }
+        }, { allow: (_g, u) => (u.guyAirRunning ?? 0) < airRunningUses }),
+      ], {
+        initialize: u => showBurnOut(u),
+        cannotDieTo: (g, u) => Boolean(effect(g, u, 'guyDeathGate')),
+        beforeTurn: (g, u) => { if (g.turn >= burnOutTurn(u)) burnOut(g, u); },
+        afterCast: (g, u) => {
+          if (u.hp && g.context?.source === u && g.context.name === 'Night Guy') {
+            g.log.push(`${u.fighter.name} died after Night Guy.`);
+            defeat(g, u);
+          }
+        },
+      });
+    })(),
+    'juubi': juubiKits.juubi,
+    'ten-tails-fission': juubiKits.fission,
     'the-reaper-of-death': Object.assign([
       // Soul Snatch
       soulSnatch,
@@ -8040,9 +8968,35 @@ globalThis.buildShinobiKits = ({
         g.context = { source: u, classes: String(skill?.classes ?? '').toLowerCase(), name: skill?.name, index, delayed: true };
         try { action(); } finally { g.context = context; }
       };
+      // Destroys up to `amount` of the target's destructible defense, in the order damage uses it up.
+      const destroyDefense = (g, u, t, amount) => {
+        if (!available(g, u, t) || g.context?.noEffects) return;
+        let left = amount;
+        const jacket = effect(g, t, 'jacket');
+        if (jacket?.points) {
+          const taken = Math.min(left, jacket.points);
+          jacket.points -= taken;
+          left -= taken;
+          if (!jacket.points) delete t.effects.immunity;
+        }
+        for (const layer of t.barriers ?? []) {
+          if (!left || layer.until < g.turn || !layer.points) continue;
+          const taken = Math.min(left, layer.points);
+          layer.points -= taken;
+          left -= taken;
+          if (!layer.points) layer.onBreak?.(u);
+        }
+        const taken = Math.min(left, t.shields || 0);
+        t.shields -= taken;
+      };
+      // Razor Cutting Wire, each turn: destroys 10 destructible defense, then 20 piercing damage.
+      const wireCut = (g, u, t) => {
+        destroyDefense(g, u, t, 10);
+        hit(g, u, t, 20, 'piercing');
+      };
       const razorWire = (g, u, t) => {
         apply(g, t, 'razorWire', 2, true, true);
-        repeat(g, u, 2, () => hit(g, u, t, 20, 'piercing'));
+        repeat(g, u, 2, () => wireCut(g, u, t));
       };
       // For 1 turn, an enemy that uses a new skill on anyone on Chiyo's team takes 15 piercing (once per turn each).
       const spikeStrip = (g, u, targets) => {
@@ -8059,14 +9013,41 @@ globalThis.buildShinobiKits = ({
           });
         });
       };
-      const hugWithSwords = (g, u, t) => trap(g, u, t, 1, (game, source, _target, _classes, context) => {
-        if (source.side === t.side || context?.harmful === false) return false;
-        strike(game, u, 2, () => {
-          const dealt = hit(game, u, source, 40, 'piercing');
-          if (dealt && source.hp && source.hp <= 10 && !effect(game, source, 'survival')) defeat(game, source);
-        });
-        return true;
-      }, { counter: true });
+      // Hug With Swords (Control, invisible): for 1 turn the enemy's new harmful skills deal 0 damage (combat.js reads
+      // `hugWithSwords`), and when it ends they take 40 piercing damage, executed at 10 health or less. It ends early,
+      // without the damage, if that enemy becomes invulnerable or Chiyo is stunned (Physical, Control).
+      const controlStunned = (g, u) => {
+        if (!u.hp) return true;
+        if (effect(g, u, 'stunImmune')) return false;
+        const classes = ['physical', 'control'];
+        return (effect(g, u, 'stun') ?? []).some(type => type === 'all' ||
+          (type.startsWith('non-') ? !classes.includes(type.slice(4)) : classes.includes(type)));
+      };
+      const hugWithSwords = (g, u, t) => {
+        if (g.context?.noEffects || !available(g, u, t)) return;
+        const hug = { ended: false };
+        hug.active = game => {
+          if (hug.ended) return false;
+          if (!t.hp || controlStunned(game, u) || effect(game, t, 'invulnerable')) {
+            hug.ended = true;
+            if (t.effects.hugWithSwords?.value === hug) delete t.effects.hugWithSwords;
+            game.log.push('Hug With Swords ended.');
+            return false;
+          }
+          return true;
+        };
+        hidden(g, t, 'hugWithSwords', 1, hug, true);
+        if (t.effects.hugWithSwords?.value !== hug) return;
+        later(g, u, 1, () => {
+          if (!hug.active(g)) return;
+          hug.ended = true;
+          delete t.effects.hugWithSwords;
+          strike(g, u, 2, () => {
+            const dealt = hit(g, u, t, 40, 'piercing');
+            if (dealt && t.hp && t.hp <= 10 && !effect(g, t, 'survival')) defeat(g, t);
+          });
+        }).ignoresStun = true;
+      };
       const parentalProtection = (g, u, targets) => targets.forEach(t => {
         barrier(g, t, 15, 1);
         apply(g, t, 'parentalProtection', 1);
@@ -8077,7 +9058,7 @@ globalThis.buildShinobiKits = ({
         if (!last) return;
         if (last.index === 0 && last.target?.hp) {
           apply(g, last.target, 'razorWire', 2, true, true);
-          later(g, u, 1, () => hit(g, u, last.target, 20, 'piercing'));
+          later(g, u, 1, () => wireCut(g, u, last.target));
         } else if (last.index === 1) {
           spikeStrip(g, u, allEnemies(g, u));
           const line = 'Enemies that use a new skill on Chiyo\'s team take 15 piercing damage (once per turn).';
@@ -8102,7 +9083,7 @@ globalThis.buildShinobiKits = ({
       return [
         enemy((g, u, t) => { razorWire(g, u, t); used(g, u, 0, t); }, swaps(0)),
         enemies((g, u, targets) => { spikeStrip(g, u, targets); used(g, u, 1); }, swaps(1)),
-        move('ally', (g, u, t) => { hugWithSwords(g, u, t); used(g, u, 2, t); }, swaps(2)),
+        enemy((g, u, t) => { hugWithSwords(g, u, t); used(g, u, 2, t); }, swaps(2)),
         move('all allies', (g, u, targets) => { parentalProtection(g, u, targets); used(g, u, 3); }, swaps(3)),
       ];
     })(),

@@ -33,14 +33,15 @@ const ranks = [
     ['Academy Student', 1], ['Genin', 6], ['Chuunin', 11], ['Missing-Nin', 16], ['ANBU', 21],
     ['Jounin', 26], ['Sannin', 31], ['Jinchuuriki', 36], ['Akatsuki', 41], ['Kage', 46],
 ];
-// Ladder experience: same level curve and win/loss experience as Comic and Pokémon Arena.
+// Shinobi needs half as much XP per level. Keep the ladder XP cap separate so existing scores
+// are preserved and level-50 players can keep competing for ladder placement.
 const maxLevel = 50;
 const levelCosts = [
-    [3, 500], [5, 750], [11, 1000], [15, 2000], [20, 2500], [25, 3000],
-    [30, 3500], [35, 4000], [40, 4500], [45, 5000], [49, 5500],
+    [3, 250], [5, 375], [11, 500], [15, 1000], [20, 1250], [25, 1500],
+    [30, 1750], [35, 2000], [40, 2250], [45, 2500], [49, 2750],
 ];
 const costOfLevel = level => level >= maxLevel ? 0 : levelCosts.find(([last]) => level <= last)[1];
-const maxExperience = Array.from({ length: maxLevel - 1 }, (_, index) => costOfLevel(index + 1)).reduce((a, b) => a + b, 0);
+const maxExperience = 151_500;
 function levelFor(experience) {
     let level = 1;
     let spent = 0;
@@ -71,9 +72,11 @@ const fighterContentFiles = [
     'torune-content.js', 'gate-lee-content.js', 'obito-content.js', 'rehabilitated-obito-content.js',
     'goofy-tobi-content.js', 'chiriku-content.js', 'anbu-captains-content.js', 'ten-tailed-obito-content.js',
     'monster-kakuzu-content.js', 'kakashi-shippuden-content.js', 'fukasaku-shima-content.js', 'white-snake-orochimaru-content.js', 'eight-headed-serpent-content.js', 'rinnegan-madara-content.js', 'sharingan-madara-content.js', 'pakura-rework-content.js',
-    'balance-pass-content.js', 'neji-rework-content.js', 'reaper-of-death-content.js', 'drunken-lee-rework-content.js',
+    'balance-pass-content.js', 'neji-rework-content.js', 'reaper-of-death-content.js', 'drunken-lee-rework-content.js', 'hidan-rework-content.js', 'mangekyou-sasuke-rework-content.js', 'akatsuki-sasuke-content.js',
     'puppeteer-chiyo-content.js', 'ten-puppets-chiyo-content.js', 'kazekage-sasori-content.js',
-    'true-form-sasori-content.js', 'shukaku-content.js', 'matatabi-content.js', 'isobu-content.js', 'son-goku-content.js', 'kokuo-content.js', 'saiken-content.js', 'chomei-content.js', 'gyuki-content.js', 'kurama-content.js', 'kurama-chakra-mode-ii-naruto-content.js',
+    'true-form-sasori-content.js', 'shukaku-content.js', 'matatabi-content.js', 'isobu-content.js', 'son-goku-content.js', 'kokuo-content.js', 'saiken-content.js', 'chomei-content.js', 'gyuki-content.js', 'kurama-content.js', 'kurama-chakra-mode-ii-naruto-content.js', 'gedo-mazo-content.js', 'juubi-content.js', 'might-guy-8th-gate-content.js', 'kushimaru-rework-content.js', 'battle-faces-content.js',
+    'ameyuri-ringo-content.js', 'preta-path-rework-content.js', 'war-chouza-content.js', 'hiashi-rework-content.js',
+    'orochimaru-horde-content.js', 'hachibi-bee-defense-content.js', 'retired-fighters.js',
 ];
 
 module.exports = function shinobiRouter(directory, requireSession, getUsers, bots = null, turnDurationMs = durationMs, getMatches = () => null, requirePageSession = requireSession, getCollection = () => null) {
@@ -312,8 +315,20 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         if (!bots || entry.mode === 'private' || Date.now() - entry.queuedAt < bots.queueDelay) return;
         const id = randomUUID();
         const team = engine.randomTeam();
+        // The computer opponent plays as one of the stand-in players, with that player's rank.
+        const level = botProfile(id)?.level;
+        const rank = level ? ranks[rankIndexFor(level)][0] : ranks[0][0];
         Object.assign(entry, { match: await createMatch([username, `${bots.name(id)} (Bot)`],
-            [entry.rank, ranks[0][0]], [entry.team, team], entry.mode, true, id), side: 0 });
+            [entry.rank, rank], [entry.team, team], entry.mode, true, id), side: 0 });
+    }
+    // The stand-in player behind a computer opponent: level and record (the same every time for a match). The
+    // stand-ins' avatars are Comic Arena pictures, so Shinobi keeps the ANBU mask for them.
+    function botProfile(id) {
+        const profile = bots?.profile?.(id);
+        if (!profile) return undefined;
+        const count = value => Math.max(0, Math.floor(Number(value) || 0));
+        return { level: Math.min(maxLevel, Math.max(1, count(profile.level))),
+            ranked: { wins: count(profile.wins), losses: count(profile.losses) } };
     }
 
     function playBotTurn(match) {
@@ -449,8 +464,9 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
 
     // ---- Public data for the Shinobi Arena website pages (characters, missions, ladder, profiles).
     // Same information the selection screen shows, without needing a session.
-    for (const module of ['mission-art.js', 'missions.js', 'roles.js']) require(path.join(directory, module));
-    const { roster: siteRoster, art: siteArt } = globalThis.shinobiRoster;
+    for (const module of ['mission-art.js', 'missions.js', 'roles.js', 'effect-tips.js']) require(path.join(directory, module));
+    const { roster, art: siteArt } = globalThis.shinobiRoster;
+    const siteRoster = roster.filter(fighter => !fighter.retired);
     const siteMissions = globalThis.ShinobiMissions.missions;
     // Art numbers shift when pictures are added, so each URL carries a fingerprint of the picture itself:
     // a phone that cached the old picture under that number fetches the new one.
@@ -592,8 +608,11 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
     router.put('/api/profile', async (req, res) => {
         const { field, value } = req.body ?? {};
         if (field === 'team') {
-            if (!Array.isArray(value) || value.length > 3 || new Set(value).size !== value.length ||
-                !value.every(id => engine.ready.has(id))) return res.status(400).json({ error: 'Invalid squad.' });
+            // The Juubi's whole team holds two Ten-Tails Fissions; any other squad has three different characters.
+            if (!engine.wholeSquad(value) && (!Array.isArray(value) || value.length > 3 || new Set(value).size !== value.length ||
+                !value.every(id => engine.ready.get(id) && !engine.ready.get(id).retired && !engine.squadOf(id)))) {
+                return res.status(400).json({ error: 'Invalid squad.' });
+            }
         } else if (field === 'missions') {
             if (!value || !Array.isArray(value.completed) || !Array.isArray(value.trackedMissions ?? []) ||
                 (value.equippedBorder !== undefined &&
@@ -699,7 +718,9 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
             return res.status(400).json({ error: 'Choose another player’s username for a private game.' });
         }
         if (!checkTeam(team)) return res.status(400).json({ error: Array.isArray(team) && !engine.pairsTogether(team)
-            ? 'Fukasaku (S) and Shima (S) must be in the squad together.' : 'Choose three different fighters.' });
+            ? 'Fukasaku (S) and Shima (S) must be in the squad together.'
+            : Array.isArray(team) && team.some(id => engine.squadOf(id))
+                ? 'Juubi - Ten-Tails takes the whole team, with a Ten-Tails Fission on each side.' : 'Choose three different fighters.' });
         if (!['ranked', 'quick', 'private'].includes(mode) ||
             (code !== undefined && (mode !== 'private' || typeof code !== 'string' || !/^[0-9A-F]{8}$/.test(code)))) {
             return res.status(400).json({ error: 'Invalid game mode or room code.' });
@@ -761,7 +782,9 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         const match = entry?.match && games.get(entry.match);
         if (!match) return res.sendStatus(204);
         const players = await Promise.all(match.players.map(async (username, side) => {
-            if (match.bot && side === 1) return { username: displayedPlayerName(match, side), rank: match.playerRanks?.[side], bot: true };
+            if (match.bot && side === 1) {
+                return { username: displayedPlayerName(match, side), rank: match.playerRanks?.[side], bot: true, ...botProfile(entry.match) };
+            }
             const user = await getUsers().findOne({ username }, { projection: { username: 1, shinobiArena: 1, 'profile.avatarUrl': 1, 'profile.clan': 1 } });
             if (!user) return { username, rank: match.playerRanks?.[side] };
             const economy = await playerEconomy(user);

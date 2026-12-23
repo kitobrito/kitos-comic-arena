@@ -74,6 +74,7 @@ const { syncCyndaquilWarmingUpNews } = require('./sync_cyndaquil_warming_up_news
 const { syncNeganBattleFramesNews } = require('./sync_negan_battle_frames_news');
 const { syncComicBattleAuditNews } = require('./sync_comic_battle_audit_news');
 const { syncPokemonBattleAuditNews } = require('./sync_pokemon_battle_audit_news');
+const { syncNewsSkillPicturesNews } = require('./sync_news_skill_pictures_news');
 const { syncPokemonArenaClassicKitsNews } = require('./sync_pokemon_arena_classic_kits_news');
 const { syncPatchNotes } = require('./sync_patch_notes');
 const {
@@ -9364,6 +9365,8 @@ const normalizeNewsChanges = (value) =>
 
 // Links in news posts may only point inside the site ("/missions.html", "/pokemon-missions").
 const NEWS_LINK_HREF_RE = /^\/(?!\/)[A-Za-z0-9\-._~/?=&#%]*$/;
+// Outside sites a news picture may link to: our partners only (the site opens them in a new tab).
+const NEWS_PARTNER_HREFS = new Set(['https://soul-arena.online/', 'https://anime-arena.live/']);
 // Pictures in news posts may only be the site's own images.
 const NEWS_CHARACTER_ID_RE = /^\/chars\/[A-Za-z0-9\-_.()&!']{1,80}$/;
 const NEWS_IMAGE_SRC_RE = /^\/(?:assets|shinobi\/art)\/[A-Za-z0-9\-._~/%]+\.(?:png|jpe?g|webp|gif)$/i;
@@ -9374,7 +9377,7 @@ const normalizeNewsBlocks = (value) =>
             const block = { type, text: typeof entry?.text === 'string' ? entry.text.trim() : '' };
             if (type === 'link' || type === 'image') {
                 const href = typeof entry?.href === 'string' ? entry.href.trim() : '';
-                block.href = NEWS_LINK_HREF_RE.test(href) ? href : '';
+                block.href = NEWS_LINK_HREF_RE.test(href) || (type === 'image' && NEWS_PARTNER_HREFS.has(href)) ? href : '';
             }
             if (type === 'image') {
                 const src = typeof entry?.src === 'string' ? entry.src.trim() : '';
@@ -10274,6 +10277,7 @@ const PUBLIC_SCRIPTS_FILES = new Set([
     '/scripts/reference-home.js',
     '/scripts/reference-site.js',
     '/scripts/shinobi-site.js',
+    '/scripts/shinobi-terms.js',
     '/scripts/shinobi-releases.js',
     '/scripts/arena-select-ui.js',
     '/scripts/script.js',
@@ -10669,6 +10673,7 @@ if (shinobiEnabled) {
             minTurnDelay: BATTLE_BOT_ACTION_DELAY_MIN_MS,
             maxTurnDelay: BATTLE_BOT_ACTION_DELAY_MAX_MS,
             name: id => getFakeBattlePlayerAccount(id, DEFAULT_ARENA_MODE).username,
+            profile: id => getFakeBattlePlayerAccount(id, DEFAULT_ARENA_MODE),
         } : null, undefined, () => shinobiMatchesCollection, requireShinobiPageSession,
         // The character editor's saved changes and uploaded pictures.
         (name) => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null)));
@@ -14763,6 +14768,49 @@ async function initDb() {
         await require('./shinobi-beast-rules-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-invulnerable-counters-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-match-points-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-hidan-rework-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-new-terms-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-opponent-info-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-kyuubi-borders-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-beast-forms-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-chiyo-hug-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-beast-hosts-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-clean-text-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-select-skill-bar-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-skills-two-per-row-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-untargetable-terms-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-gedo-mazo-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-soul-arena-partner-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-anime-arena-partner-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-border-missions-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-might-guy-8th-gate-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-gedo-lightning-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-border-missions-2-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-orochimaru-revive-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-kushimaru-rework-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-mangekyou-sasuke-rework-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-akatsuki-sasuke-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-juubi-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-mission-goals-fission-fix-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-juubi-cutting-sprigs-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-guy-final-step-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-hidan-ritual-face-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-battle-faces-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-inline-skill-details-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-ameyuri-ringo-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-preta-path-rework-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-hachibi-cloak-version-two-retirement-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-battle-effect-icons-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-effect-timing-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-battle-feedback-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-ally-effect-placement-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-war-chouza-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-hiashi-rework-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-ranked-progression-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-chakra-exchange-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-orochimaru-horde-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-hachibi-bee-defense-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-version-one-lariat-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-surrender-points-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         // Retire Chiriku's two balance posts while keeping the launch announcement public.
         await newsPostsCollection.updateMany(
@@ -14868,6 +14916,8 @@ async function initDb() {
     await syncComicBattleAuditNews(db);
     await syncPokemonBattleAuditNews(db);
     console.log('Synced the Comic Arena and Pokemon Arena battle bug fixes news posts.');
+    await syncNewsSkillPicturesNews(db);
+    console.log('Synced the news skill pictures news posts.');
     const compensationSync = await syncPokemonCompensationGrant(db);
     if (compensationSync.migrated) {
         console.log(

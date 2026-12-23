@@ -32,11 +32,18 @@ async function publishedPosts() {
 test('the newest releases and reworks come from the news, newest first, with balance tweaks left out', async () => {
   const list = recent(await publishedPosts());
   const kind = Object.fromEntries(list.map(entry => [entry.id, entry.kind]));
-  assert.deepEqual(list.slice(0, 8), [
+  assert.deepEqual(list.slice(0, 15), [
+    { id: '/chars/juubi', kind: 'new' },
+    { id: '/chars/akatsuki-sasuke', kind: 'new' },
+    { id: '/chars/mangekyou-sasuke-(s)', kind: 'rework' },
+    { id: '/chars/edo-tensei-kuriarare-(s)', kind: 'rework' },
+    { id: '/chars/might-guy-8th-gate', kind: 'new' },
+    { id: '/chars/gedo-mazo', kind: 'new' }, { id: '/chars/hidan-(s)', kind: 'rework' },
     { id: '/chars/kurama-chakra-mode-ii-naruto', kind: 'new' }, { id: '/chars/kurama', kind: 'new' }, { id: '/chars/gyuki', kind: 'new' },
     { id: '/chars/chomei', kind: 'new' }, { id: '/chars/saiken', kind: 'new' }, { id: '/chars/kokuo', kind: 'new' },
     { id: '/chars/son-goku', kind: 'new' }, { id: '/chars/isobu', kind: 'new' },
   ]);
+  assert.equal(kind['/chars/ten-tails-fission'], undefined, 'the Fissions only come with the Juubi, so only he is listed');
   assert.equal(kind['/chars/true-form-sasori'], 'rework');
   assert.equal(kind['/chars/sasori-of-the-red-sand-(s)'], 'rework');
   assert.equal(kind['/chars/hyuuga-neji'], 'rework');
@@ -55,16 +62,16 @@ test('the newest releases and reworks come from the news, newest first, with bal
   const roster = globalThis.shinobiRoster.roster;
   const ready = globalThis.ShinobiCombat.ready;
   const shown = list.filter(entry => roster.some(fighter => fighter.id === entry.id) && ready.has(entry.id));
-  assert.deepEqual(shown.slice(0, 3).map(entry => entry.id),
-    ['/chars/kurama-chakra-mode-ii-naruto', '/chars/kurama', '/chars/gyuki']);
-  assert.equal(shown[35]?.id, '/chars/5th-gate-rock-lee');
-  assert.deepEqual(shown.slice(36, 40), [
+  assert.deepEqual(shown.slice(0, 4).map(entry => entry.id),
+    ['/chars/juubi', '/chars/akatsuki-sasuke', '/chars/mangekyou-sasuke-(s)', '/chars/edo-tensei-kuriarare-(s)']);
+  assert.equal(shown.at(-11)?.id, '/chars/5th-gate-rock-lee');
+  assert.deepEqual(shown.slice(-10, -6), [
     { id: '/chars/rock-lee', kind: 'rework' },
     { id: '/chars/hoshigaki-kisame-(s)', kind: 'rework' },
     { id: '/chars/samehada-fusion-kisame-(s)', kind: 'rework' },
     { id: '/chars/uchiha-itachi', kind: 'rework' },
   ]);
-  assert.deepEqual(shown.slice(40, 46), [
+  assert.deepEqual(shown.slice(-6), [
     { id: '/chars/edo-tensei-torune-aburame-(s)', kind: 'new' },
     { id: '/chars/shinobi-alliance-darui-(s)', kind: 'new' },
     { id: '/chars/shinobi-alliance-ohnoki-(s)', kind: 'new' },
@@ -73,7 +80,7 @@ test('the newest releases and reworks come from the news, newest first, with bal
     { id: '/chars/et-mokuton-madara-(s)', kind: 'new' },
   ]);
   assert.equal(kind['/chars/5th-gate-rock-lee'], 'new');
-  assert.equal(shown.length, 46, 'every release and rework fits on the page');
+  assert.equal(shown.length, 53, 'every release and rework fits on the page');
 });
 
 test('a character keeps its newest entry, and posts that are not releases or reworks are skipped', () => {
@@ -87,6 +94,20 @@ test('a character keeps its newest entry, and posts that are not releases or rew
     { id: '/chars/hatake-kakashi-(s)', kind: 'rework' }, { id: '/chars/someone', kind: 'new' },
   ]);
   assert.deepEqual(recent(undefined), []);
+});
+
+test('a character marked newDrop is a release even when the title does not say joins', () => {
+  assert.deepEqual(recent([
+    { title: 'Juubi - Ten-Tails takes the whole team in Shinobi Arena', blocks: [
+      { type: 'paragraph', text: 'Juubi - Ten-Tails joins the roster as a special character.' },
+      { type: 'character', id: '/chars/juubi', newDrop: true },
+      { type: 'character', id: '/chars/ten-tails-fission' },
+    ] },
+    { title: 'Might Guy (8th Gate) opens the Gate of Death in Shinobi Arena', blocks: [
+      { type: 'character', id: '/chars/might-guy-8th-gate', newDrop: true },
+    ] },
+    { title: 'Isobu update: a balance change', blocks: [{ type: 'character', id: '/chars/isobu' }] },
+  ]), [{ id: '/chars/juubi', kind: 'new' }, { id: '/chars/might-guy-8th-gate', kind: 'new' }]);
 });
 
 test('the two original Madaras stay at the end even after another announcement', () => {
@@ -140,7 +161,7 @@ test('the Shinobi menu has Characters and New Releases/Reworks on the homepage a
   assert.ok(shell.includes("link('/shinobi-newreleases','New Releases/Reworks'"));
   const portal = read('scripts/tri-portal.js');
   assert.ok(portal.includes('reference-site.js?v=shinobi-nav-1'));
-  assert.ok(portal.includes('shinobi-site.css?v=kurama-1'));
+  assert.ok(portal.includes('shinobi-site.css?v=anime-arena-partner-1'));
   const css = read('styles/shinobi-site.css');
   assert.ok(css.includes('grid-template-rows: 285px'), 'the masthead is tall enough for eight buttons');
   assert.ok(css.includes('.nav-link.shinobi-nav-releases'));

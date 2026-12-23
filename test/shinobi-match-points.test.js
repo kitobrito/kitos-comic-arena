@@ -188,7 +188,7 @@ test('the Manual, Missions and Store explain the points, and the news post cover
     const news = { updateOne: async (query, update) => { queries.push(query); saved.push(update.$set); } };
     const appState = { findOne: async () => null, updateOne: async () => {} };
     await require('../shinobi-surrender-points-news.cjs')(news, appState, function ObjectId(value) { this.id = value; });
-    assert.equal(queries[0]._id.id, '6a211c110000000000000076');
+    assert.equal(queries[0]._id.id, '6a211c1100000000000000a7');
     const text = saved[0].paragraphs.join(' ');
     for (const part of ['15 points', '5 points', '10 and 3', 'last game against each other', 'whichever of them surrendered', 'Quick and private'])
         assert.ok(text.includes(part), part);
@@ -198,6 +198,6 @@ test('the Manual, Missions and Store explain the points, and the news post cover
     assert.ok(server.indexOf("require('./shinobi-surrender-points-news.cjs')") > server.indexOf("require('./shinobi-match-points-news.cjs')"),
         'published after the first points post, so it shows above it');
     const others = fs.readdirSync(root).filter(file => file.endsWith('.cjs') && file !== 'shinobi-surrender-points-news.cjs')
-        .filter(file => fs.readFileSync(path.join(root, file), 'utf8').includes('6a211c110000000000000076'));
+        .filter(file => fs.readFileSync(path.join(root, file), 'utf8').includes('6a211c1100000000000000a7'));
     assert.deepEqual(others, []);
 });

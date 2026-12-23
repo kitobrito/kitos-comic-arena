@@ -7,7 +7,8 @@
   const chakra = { taijutsu: 11, bloodline: 24, ninjutsu: 5, random: 3 };
   const picture = (file, kind) => ({ asset: art.push('art/isobu/' + file) - 1, kind, alt: '', title: '' });
   const skill = (name, description, cooldown, file, classes, ...costs) => ({
-    name, description, cooldown: String(cooldown), classes, chakra: '',
+    name, description, cooldown: cooldown ? String(cooldown) : 'None', classes, chakra: costs.length || !name.endsWith(' Unleashed') ? '' : 'None',
+    ...(name.startsWith('The Isobu ') ? {} : { group: 'The Isobu Unleashed' }),
     images: [picture(file, 'skill'), ...costs.map(type => ({ asset: chakra[type], kind: 'page-energy', alt: type, title: type }))],
   });
   const isobu = {
@@ -16,6 +17,14 @@
     unlock: 'Mission: ' + mission,
     images: [picture('portrait.jpg', 'pageborda')],
     skills: [
+      // Isobu's own two skills (the only boxes in battle until one of them is used).
+      skill('The Isobu Unleashed',
+        'Isobu joins the battlefield and swaps to Isobu\'s own skills. From then on, stun effects on Isobu last 1 less turn and Isobu has 15 points of unpierceable damage reduction.',
+        0, 'the-isobu-unleashed.jpg', 'Chakra, Instant.'),
+      skill('The Isobu Sealed',
+        'Isobu is sealed within one ally permanently. Isobu dies and cannot be revived by other characters. The ally is granted 70 points of destructible defense and 1 extra random chakra every turn.',
+        0, 'the-isobu-sealed.jpg', 'Chakra, Instant.', 'random'),
+      // Isobu's alternates, The Isobu Unleashed (after The Isobu Unleashed is used).
       skill('Spinning Razor Shell',
         'For 2 turns, Isobu gains 20 damage reduction and deals 20 damage per turn to one enemy. Enemies take 20 damage each time they use a new harmful skill on Isobu. Great Water Mass Bullet costs 1 less random chakra next turn.',
         2, 'spinning-razor-shell.jpg', 'Physical, Melee, Action.', 'taijutsu', 'random'),

@@ -19,7 +19,7 @@ html.battle-scroll body.bs-shinobi #sides { display: contents; }
 html.battle-scroll body.bs-shinobi #battle button { font-family: 'BS Condensed', 'Arial Narrow', sans-serif; color: var(--bs-text); }
 
 /* ---- Top bar. */
-html.battle-scroll body.bs-shinobi .battle-heading { display: block !important; border: 0; padding: 0 !important; }
+html.battle-scroll body.bs-shinobi .battle-heading { display: block !important; border: 0; padding: 0 !important; pointer-events: none; }
 html.battle-scroll body.bs-shinobi .player-avatar-left, html.battle-scroll body.bs-shinobi .player-avatar-right { cursor: default; }
 html.battle-scroll body.bs-shinobi .player-avatar-right { cursor: pointer; }
 html.battle-scroll body.bs-shinobi .game-hud .player-name { color: var(--bs-name) !important; text-shadow: 0 0 4px #000, 0 1px 0 #000 !important; }
@@ -56,8 +56,9 @@ html.battle-scroll body.bs-shinobi .enemy-characters :is(.health-text, .status-i
 html.battle-scroll body.bs-shinobi .character-card.knocked-out .character-face { filter: grayscale(1) brightness(0.45); }
 html.battle-scroll body.bs-shinobi .character-card .defense-badge { position: absolute; left: 70px; top: 70px; z-index: 6; min-width: 24px; height: 24px; padding: 0 3px; box-sizing: border-box; display: grid; place-items: center;
   border: 2px solid var(--bs-ink); border-radius: 50% 50% 45% 45%; background: #d9e2ee; color: var(--bs-ink); font: 700 12px/1 'BS Condensed', sans-serif; pointer-events: none; }
-/* Status icons beside each portrait: the skills affecting that character, and your queued skill. */
+/* Enemy effects stay beside their portraits. Your team's effects line up above the skill rows. */
 html.battle-scroll body.bs-shinobi .character-card .status-icons { position: absolute; left: 101px; top: 0; z-index: 6; display: flex; flex-wrap: wrap; gap: 2px; width: 120px; pointer-events: none; }
+html.battle-scroll body.bs-shinobi .player-characters .skillholder > .status-icons { left: 3px; top: auto; bottom: calc(100% + 3px); width: calc(100% - 3px); }
 html.battle-scroll body.bs-shinobi .enemy-characters .character-card .status-icons { flex-direction: row-reverse; }
 html.battle-scroll body.bs-shinobi .status-icon { width: 24px; height: 24px; padding: 0; margin: 0; box-sizing: border-box; overflow: hidden; border: 2px solid var(--bs-ink); border-radius: 0; background: #e2d6b4; cursor: help; }
 html.battle-scroll body.bs-shinobi .status-icon.harmful { border-color: #9b1218; }
@@ -179,16 +180,16 @@ html.battle-scroll body.bs-shinobi .battle-end-continue { padding: 4px 22px; bor
 html.battle-scroll body.bs-shinobi .battle-end-continue:hover { background: var(--bs-ink); color: #fff !important; }
 
 /* ---- Dialogs over the battle (end of turn, exchange, surrender): the speech-bubble scroll, scaled with the stage. */
-html.ss-shinobi :is(#turn-confirmation, #exchange-dialog, #surrender-confirm) {
+html.ss-shinobi :is(#turn-confirmation, #exchange-dialog, #surrender-confirm, #target-choice) {
   --bs-ink: #17131f; --bs-paper: #fbfbf8; --bs-frame: #c2272d; --bs-text: #15110d;
   box-sizing: border-box; width: 472px; max-width: none; padding: 20px 26px 18px 78px; margin: auto; border: 3px solid var(--bs-ink); border-radius: 4px; overflow: visible;
   color: var(--bs-text); background: radial-gradient(#e2dccd 1px, transparent 1.4px) 0 0 / 9px 9px, var(--bs-paper); box-shadow: 0 0 0 9px #262431, 6px 8px 0 9px #0009;
   font-family: 'BS Condensed', 'Arial Narrow', sans-serif; text-transform: uppercase; transform: scale(var(--bs-k, 1)); }
-html.ss-shinobi.battle-scroll dialog:is(#turn-confirmation, #exchange-dialog, #surrender-confirm) { position: fixed !important; inset: 0 !important; left: 0 !important; top: 0 !important; height: fit-content; }
-html.ss-shinobi :is(#turn-confirmation, #exchange-dialog, #surrender-confirm)::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 52px; background: url('art/shinobi-skill-rod.png') center / 100% 100% no-repeat; }
-html.ss-shinobi :is(#turn-confirmation, #exchange-dialog, #surrender-confirm)::backdrop { background: #0a071070; }
-html.ss-shinobi :is(#turn-confirmation, #exchange-dialog, #surrender-confirm) p { margin: 4px 0 8px; }
-html.ss-shinobi #turn-confirmation .chakrachoose, html.ss-shinobi #surrender-confirm .chakrachoose, html.ss-shinobi #exchange-dialog .exchange_chakra_title { margin: 0 0 10px; text-align: center; font: 700 19px/1.2 'BS Condensed', sans-serif; }
+html.ss-shinobi.battle-scroll dialog:is(#turn-confirmation, #exchange-dialog, #surrender-confirm, #target-choice) { position: fixed !important; inset: 0 !important; left: 0 !important; top: 0 !important; height: fit-content; }
+html.ss-shinobi :is(#turn-confirmation, #exchange-dialog, #surrender-confirm, #target-choice)::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 52px; background: url('art/shinobi-skill-rod.png') center / 100% 100% no-repeat; }
+html.ss-shinobi :is(#turn-confirmation, #exchange-dialog, #surrender-confirm, #target-choice)::backdrop { background: #0a071070; }
+html.ss-shinobi :is(#turn-confirmation, #exchange-dialog, #surrender-confirm, #target-choice) p { margin: 4px 0 8px; }
+html.ss-shinobi #turn-confirmation .chakrachoose, html.ss-shinobi #surrender-confirm .chakrachoose, html.ss-shinobi #target-choice .chakrachoose, #target-choice .chakrachoose, html.ss-shinobi #exchange-dialog .exchange_chakra_title { margin: 0 0 10px; text-align: center; font: 700 19px/1.2 'BS Condensed', sans-serif; }
 html.ss-shinobi #turn-confirmation .chakrachoosered { color: var(--bs-frame); }
 html.ss-shinobi #turn-confirmation .chakra-container, html.ss-shinobi #exchange-dialog .exchange_chakra_container { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; margin: 0 0 8px; }
 html.ss-shinobi #turn-confirmation .chakra-container[hidden] { display: none; }
@@ -206,11 +207,11 @@ html.ss-shinobi #turn-confirmation .skillpreview .portrait { display: block; wid
 html.ss-shinobi #turn-confirmation .skillpreview[aria-pressed="true"] { border-color: #ffd23f; box-shadow: 0 0 8px #ffd23f; }
 html.ss-shinobi #turn-confirmation .skill-payments label { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
 html.ss-shinobi #turn-confirmation .end-turn-status { margin: 4px 0 10px; color: #9a6a1c; font: 700 12px/1.25 'BS Condensed', sans-serif; text-align: center; }
-html.ss-shinobi :is(#turn-confirmation, #exchange-dialog, #surrender-confirm) :is(.ok-buttonendturn, .cancel-buttonendturn, .ok-buttonexchange, .cancel-buttonexchange) {
+html.ss-shinobi :is(#turn-confirmation, #exchange-dialog, #surrender-confirm, #target-choice) :is(.ok-buttonendturn, .cancel-buttonendturn, .ok-buttonexchange, .cancel-buttonexchange) {
   min-width: 108px; margin: 0 6px; padding: 3px 14px; border: 3px solid var(--bs-ink); border-radius: 3px; background: #fff; color: var(--bs-ink); font: 700 21px/1.05 'BS Condensed', sans-serif; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
-html.ss-shinobi :is(#turn-confirmation, #exchange-dialog, #surrender-confirm) :is(.ok-buttonendturn, .cancel-buttonendturn, .ok-buttonexchange, .cancel-buttonexchange):not(:disabled):hover { background: var(--bs-ink); color: #fff; }
-html.ss-shinobi :is(#turn-confirmation, #exchange-dialog, #surrender-confirm) :is(.ok-buttonendturn, .ok-buttonexchange):disabled { opacity: 0.45; cursor: default; }
-html.ss-shinobi :is(#turn-confirmation, #exchange-dialog, #surrender-confirm) { text-align: center; }
+html.ss-shinobi :is(#turn-confirmation, #exchange-dialog, #surrender-confirm, #target-choice) :is(.ok-buttonendturn, .cancel-buttonendturn, .ok-buttonexchange, .cancel-buttonexchange):not(:disabled):hover { background: var(--bs-ink); color: #fff; }
+html.ss-shinobi :is(#turn-confirmation, #exchange-dialog, #surrender-confirm, #target-choice) :is(.ok-buttonendturn, .ok-buttonexchange):disabled { opacity: 0.45; cursor: default; }
+html.ss-shinobi :is(#turn-confirmation, #exchange-dialog, #surrender-confirm, #target-choice) { text-align: center; }
 html.ss-shinobi :is(#turn-confirmation, #exchange-dialog) :is(.chakra-container, .exchange_chakra_container, .skillorder) { text-align: left; }
 html.ss-shinobi #exchange-dialog label { display: flex; justify-content: space-between; align-items: center; margin: 4px 0; font: 700 14px 'BS Condensed', sans-serif; }
 html.ss-shinobi :is(#exchange-dialog, #turn-confirmation) select { padding: 2px 6px; border: 2px solid var(--bs-ink); background: #fff; color: var(--bs-ink); font: 700 14px 'BS Condensed', sans-serif; text-transform: uppercase; }
@@ -246,3 +247,6 @@ html.battle-scroll body.bs-shinobi .battle-end-panel:has(.battle-end-scene) .bat
 /* Kurama has only two skills until The Fox Unleashed, so his scroll holds just two boxes. */
 html.battle-scroll .player-characters .skillholder:has(.two-skill-row),
 html.battle-scroll .player-characters .skillscrollingame.two-skill-row { width: 322px !important; }
+/* The "choose one" pop-up (Evening Elephant Next Steps): the skill name under the title. */
+html.ss-shinobi #target-choice .target-choice-skill { margin: 0 0 12px; color: var(--bs-frame); font: 700 14px/1.2 'BS Condensed', sans-serif; }
+html.ss-shinobi #target-choice :is(.ok-buttonendturn, .cancel-buttonendturn) { margin: 4px 4px; }

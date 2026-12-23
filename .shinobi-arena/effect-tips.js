@@ -53,7 +53,7 @@ globalThis.shinobiEffectTips = {
   "'Chidori' can be used." ],
   "enemy": [
   "Takes 15 more damage from 'Lion Combo' and 'Chidori'.",
-  "After 'Cursed Seal Awakening': can't reduce damage or become invulnerable." ]
+  "Exposed after Cursed Seal Awakening." ]
   },
   "Swift Block": {
   "self": [
@@ -91,6 +91,8 @@ globalThis.shinobiEffectTips = {
   },
   "Bug Wall": {
   "self": [
+  "Destructible defense." ],
+  "ally": [
   "Destructible defense." ]
   },
   "Bug Clone": {
@@ -533,7 +535,10 @@ globalThis.shinobiEffectTips = {
   "self": [
   "5 damage reduction.",
   "Enemies who use a new skill on Shigure or his allies take 5 piercing damage (once per enemy a turn).",
-  "'Sprinkling Needles' can be used.",
+  "Sprinkling Needles becomes available after 3 turns.",
+  "Ends if Shigure dies." ],
+  "ally": [
+  "Enemies who use a new skill on Shigure or his allies take 5 piercing damage (once per enemy a turn).",
   "Ends if Shigure dies." ]
   },
   "Sprinkling Needles": {
@@ -725,6 +730,7 @@ globalThis.shinobiEffectTips = {
  },
   "/chars/tsurugi-misumi": {
   "Flexible Twisting Joints": {
+  "self": ["15 damage reduction."],
   "ally": [
   "15 damage reduction." ]
   },
@@ -1969,6 +1975,24 @@ globalThis.shinobiEffectTips = {
   "Ends if the caster dies first." ]
   }
  },
+  "/chars/war-chouza": {
+    "Chouza Giant Multi-Size": {
+      "self": ["15 damage reduction. Titan Grapple and Gigantic Staff Sweep are stronger.", "Barrier Guard replaces Chouza Guard."]
+    },
+    "Titan Grapple": {
+      "enemy": ["Cannot use helpful skills on teammates."]
+    },
+    "Gigantic Staff Sweep": {
+      "enemy": ["Deals 10 less non-affliction damage."]
+    },
+    "Chouza Guard": {
+      "self": ["50% unpierceable damage reduction."],
+      "ally": ["Chouza takes harmful skills that individually target this ally."]
+    },
+    "Barrier Guard": {
+      "enemy": ["Cannot target Chouza’s teammates with harmful skills.", "Each new harmful skill used on Chouza shortens this effect by 1 turn."]
+    }
+  },
   "/chars/akimichi-chouza-(s)": {
   "Chain Bind": {
   "enemy": [
@@ -2000,27 +2024,10 @@ globalThis.shinobiEffectTips = {
   }
  },
   "/chars/hyuuga-hiashi-(s)": {
-  "Master Gentle Fist": {
-  "enemy": [
-  "Takes 20 damage and loses 1 taijutsu or ninjutsu chakra next turn." ]
+    "Hiashi Air Vacuum Palm": { "enemy": ["Skill cooldowns are frozen."] },
+    "Hiashi Defense": { "self": ["Invulnerable on the first turn. If cast while cloaked, heals 10 health each turn for 2 turns."] },
+    "Passive: Hiashi Kyuubi Cloak": { "self": ["20% unpierceable damage reduction and protection from enemy chakra drains and removals.", "Enables Kyuubi-Enhanced Air Vacuum Palm."] }
   },
-  "Master Revolving Heaven": {
-  "self": [
-  "Invulnerable." ],
-  "enemy": [
-  "Takes damage each turn (15 to the target, 10 to the rest)." ]
-  },
-  "Eight Trigrams Vacuum Wall Palm": {
-  "self": [
-  "The first new harmful skill used on him or an ally is reflected to a random enemy." ],
-  "ally": [
-  "The first new harmful skill used on them is reflected to a random enemy." ]
-  },
-  "Hiashi Byakugan": {
-  "self": [
-  "Invulnerable." ]
-  }
- },
   "/chars/nara-shikaku-(s)": {
   "Master Shadow Imitation": {
   "enemy": [
@@ -2143,7 +2150,7 @@ globalThis.shinobiEffectTips = {
   "/chars/mother-and-father-puppeteer-chiyo-(s)": {
   "Razor Cutting Wire": {
   "enemy": [
-  "Takes 20 piercing damage each turn." ]
+  "Loses 10 destructible defense, then takes 20 piercing damage each turn." ]
   },
   "Wooden Spike Strip": {
   "self": [
@@ -2161,7 +2168,7 @@ globalThis.shinobiEffectTips = {
   "self": [
   "10 unpierceable damage reduction." ],
   "enemy": [
-  "Takes 20 piercing damage next turn from 'Razor Cutting Wire'." ],
+  "Loses 10 destructible defense, then takes 20 piercing damage next turn from 'Razor Cutting Wire'." ],
   "ally": [
   "15 destructible defense." ]
   }
@@ -2774,7 +2781,7 @@ globalThis.shinobiEffectTips = {
   "Snake Horde": {
   "enemy": [
   "Their stuns last 1 turn less.",
-  "If they use a new harmful skill, 'Wave of Swords' is applied to them." ]
+  "If they use a new skill, 'Wave of Swords' is applied to them." ]
   },
   "Fast Skin Replacement": {
   "self": [
@@ -2795,7 +2802,7 @@ globalThis.shinobiEffectTips = {
   "Non-mental skills stunned the first turn.",
   "Loses 10 health to Orochimaru each turn.",
   "Their stuns last 1 turn less.",
-  "If they use a new harmful skill, 'Wave of Swords' is applied to them." ],
+  "If they use a new skill, 'Wave of Swords' is applied to them." ],
   "self": [
   "Triple Rashoumon: 20 destructible defense.",
   "Ignores stuns until the defense ends." ]
@@ -2851,6 +2858,10 @@ globalThis.shinobiEffectTips = {
   "self": [
   "Heals 15 health each turn (above 100 becomes destructible defense).",
   "Gains 1 random chakra at the end of the 3rd turn." ]
+  },
+  "Orochimaru’s Resurrection": {
+  "ally": [
+  "Invulnerable." ]
   }
  },
   "/chars/yakushi-kabuto-(s)": {
@@ -2997,26 +3008,33 @@ globalThis.shinobiEffectTips = {
   }
  },
   "/chars/mangekyou-sasuke-(s)": {
-  "Amaterasu Wave": {
-  "enemy": [
-  "Takes 12 affliction damage each turn.",
-  "Lasts 1 more turn each turn they don't use a new skill.",
-  "Can't be removed." ]
-  },
-  "Enton Amaterasu": {
-  "self": [
-  "15 destructible defense.",
-  "Enemies who use a new non-mental skill on Sasuke take 5 affliction damage each turn permanently (stacks)." ],
-  "enemy": [
-  "Takes 5 affliction damage each turn (stacks)." ]
-  },
   "Dark Genjutsu": {
   "enemy": [
-  "Their non-mental skills are stunned." ]
+  "All their skills are stunned.",
+  "Affliction damage deals 5 additional damage to them." ]
   },
-  "Hawk Summoning": {
+  "Susanoo Unleashed": {
   "self": [
-  "Invulnerable." ]
+  "40 destructible defense.",
+  "Next turn, 'Susanoo Unleashed' is replaced by 'Susanoo Squish' (after 'Dark Genjutsu') or 'Susanoo Arrow' (after 'Amaterasu')." ]
+  },
+  "Amaterasu": {
+  "enemy": [
+  "Takes 5 affliction damage each turn.",
+  "A new helpful skill they use on an ally gives that ally a stack of 'Amaterasu' (5 affliction damage each turn for 3 turns)." ]
+  },
+  "Susanoo Flame Control": {
+  "self": [
+  "20 points of damage reduction.",
+  "Enemies who use a new non-mental skill on Sasuke take 5 affliction damage each turn for the rest of the game (stacks)." ],
+  "enemy": [
+  "Takes 5 affliction damage each turn for the rest of the game (stacks).",
+  "'Amaterasu' can be stacked on them." ]
+  },
+  "Susanoo Squish": {
+  "enemy": [
+  "Exposed.",
+  "A stun they already had lasts 1 more turn." ]
   }
  },
   "/chars/susanoo-sasuke-(s)": {
@@ -3462,24 +3480,30 @@ globalThis.shinobiEffectTips = {
   }
  },
   "/chars/hidan-(s)": {
-  "Reaping Scythe": {
-  "self": [
-  "Ignores stuns.",
-  "Destructible defense." ],
+  "Bloodletting": {
   "enemy": [
-  "'Curse of Jashin' can target them next turn." ]
+  "Bleeding: takes 10 affliction damage.",
+  "'Blood Curse Ritual' can target them." ],
+  "self": [
+  "Bleeding: takes 10 affliction damage." ]
   },
-  "Curse of Jashin": {
+  "Self-Mutilate": {
+  "self": [
+  "Non-mental skills are stunned." ],
   "enemy": [
-  "Harmful skills used on Hidan are reflected onto them.",
-  "'Impale' can target them." ],
-  "self": [
-  "Harmful skills used on Hidan are reflected onto the cursed enemy.",
-  "'Impale' can be used." ]
+  "Non-mental skills are stunned." ]
   },
-  "Immortality": {
+  "Blood Curse Ritual": {
+  "enemy": [
+  "Damage, healing, stuns and other effects they receive are also received by Hidan, and his by them." ],
   "self": [
-  "Invulnerable." ]
+  "Damage, healing, stuns and other effects he receives are also received by the cursed enemy, and theirs by him.",
+  "Damage he deals to himself heals him instead.",
+  "'Blood Symbol' is replaced by 'Jashin's Sacrifice'." ]
+  },
+  "Passive: Gift of Immortality": {
+  "self": [
+  "The next time a skill would kill him, a stack is used and he stays at 1 health." ]
   }
  },
   "/chars/kakuzu-(s)": {
@@ -3788,20 +3812,13 @@ globalThis.shinobiEffectTips = {
   }
  },
   "/chars/preta-path-pein-(s)": {
-  "Rinnegan Absorption": {
-  "self": [
-  "Ignores all damage.",
-  "Enemies who use a new damaging skill on him lose chakra equal to its cost (not random)." ]
+    "Rinnegan Absorption": {
+      "enemy": ["Their skills cost 1 extra ninjutsu chakra."]
+    },
+    "Chakra Pin": {
+      "enemy": ["Their skills cost 1 extra bloodline chakra."]
+    }
   },
-  "Chakra Pin": {
-  "enemy": [
-  "Their harmful skills are stunned." ]
-  },
-  "Agile Dodge": {
-  "self": [
-  "Invulnerable." ]
-  }
- },
   "/chars/naraka-path-pein-(s)": {
   "Outer Path": {
   "enemy": [
@@ -4503,9 +4520,11 @@ globalThis.shinobiEffectTips = {
   "ally": [
   "Deals 5 more non-affliction damage." ]
   },
-  "Bee Block": {
+  "Hachibi Cloak Version 1": {
   "self": [
-  "Invulnerable." ]
+  "15 unpierceable damage reduction.",
+  "Ignores stun effects.",
+  "The fourth skill becomes Version 1 Lariat." ]
   },
   "Fatal Sting": {
   "enemy": [
@@ -4724,28 +4743,22 @@ globalThis.shinobiEffectTips = {
   }
  },
   "/chars/edo-tensei-ameyuri-(s)": {
-  "Silent Dual Sword Rampage": {
-  "enemy": [
-  "Their cooldowns are paused." ]
+    "Thunder Gate": {
+      "self": ["Enemies who use a new skill on Ameyuri gain Electricity."]
+    },
+    "Dual-Wield Parry": {
+      "self": ["Invulnerable."]
+    },
+    "Electricity": {
+      "enemy": ["Using a skill refreshes Electricity, paralyzes this fighter’s cooldowns for 1 turn, and deals 5 piercing damage to every electrified enemy."]
+    }
   },
-  "Lightning Rain": {
-  "enemy": [
-  "Their skills' cooldowns are 1 longer." ]
-  },
-  "Lightning Flow Trap": {
-  "enemy": [
-  "Their skills' cooldowns are 1 longer.",
-  "Takes 10 more damage from Ameyuri's skills for 1 turn if they don't use a new skill." ]
-  },
-  "Ameyuri Block": {
-  "self": [
-  "Invulnerable." ]
-  }
- },
   "/chars/edo-tensei-fuguki-(s)": {
   "Hair Needle Senbon": {
-  "enemy": [
-  "Gains a 'Hair Spikes' stack if they use a new skill on Fuguki's team (once per turn)." ]
+  "self": [
+  "Enemies who use a new skill on Fuguki or his allies gain a Hair Spikes stack (once per enemy a turn)." ],
+  "ally": [
+  "Enemies who use a new skill on Fuguki or his allies gain a Hair Spikes stack (once per enemy a turn)." ]
   },
   "Hardened Spikes": {
   "self": [
@@ -4770,27 +4783,23 @@ globalThis.shinobiEffectTips = {
   }
  },
   "/chars/edo-tensei-kuriarare-(s)": {
-  "Spider Sewing": {
+  "Needle Sewing": {
   "enemy": [
-  "Deals 5 less non-affliction damage (10 at 3+ 'Wire String' stacks)." ]
+  "Can't use new skills on Kushimaru.",
+  "Kushimaru can't use 'Needle Sewing' on them." ]
   },
   "Wire Crucifixion": {
   "enemy": [
-  "Their non-mental skills are stunned (fully stunned at 3+ 'Wire String' stacks)." ]
+  "Exposed.",
+  "Their skills are stunned." ]
   },
-  "Senbon Block": {
+  "Kushimaru Sword Parry": {
   "self": [
   "Invulnerable." ]
   },
-  "Wire String": {
+  "Wire Strings": {
   "enemy": [
-  "Takes 5 more damage from Kuriarare's skills per stack.",
-  "3+ stacks: 'Silent Stiching' kills them at 15 health or less." ]
-  },
-  "Silent Stiching": {
-  "enemy": [
-  "Wire String: takes 5 more damage from Kuriarare's skills per stack.",
-  "3+ stacks: 'Silent Stiching' kills them at 15 health or less." ]
+  "Takes 5 more damage from Kushimaru's skills per stack." ]
   }
  },
   "/chars/edo-tensei-chiyo-(s)": {
@@ -5877,6 +5886,85 @@ globalThis.shinobiEffectTips = {
   "Heals 25% of missing health per turn. 10 unpierceable damage reduction. Ends if Saiken is stunned." ]
   }
  },
+  "/chars/gedo-mazo": {
+  "Phantom Dragons Nine Consuming Seal": {
+  "ally": [
+  "Their skills are stunned." ]
+  },
+  "Shockwave Cataclysm": {
+  "enemy": [
+  "Fully stunned." ]
+  },
+  "Demonic Statue Chains": {
+  "enemy": [
+  "Takes 20 affliction damage and loses 1 random chakra to Gedo Mazo each turn. Ends if Gedo Mazo is stunned." ]
+  }
+ },
+  "/chars/juubi": {
+  "Juubi Cutting Sprigs": {
+  "enemy": [
+  "Juubi heals 5 health whenever a Fission uses Wood Javelin on them." ]
+  },
+  "Ten-Tailed Beast Bomb": {
+  "self": [
+  "Gathering chakra: 15 points of damage reduction.",
+  "Deals 35 piercing damage to all enemies on Juubi's next turn." ]
+  },
+  "Tailed Beast Bomb Artillery": {
+  "enemy": [
+  "Takes 15 piercing damage on Juubi's next turn." ]
+  },
+  "Juubi Humanoid Transformation": {
+  "self": [
+  "Second stage: heals 5 health each turn." ],
+  "ally": [
+  "Heals 5 health each turn." ]
+  },
+  "Juubi Mature Transformation": {
+  "self": [
+  "Third stage: deals 5 additional damage with skills." ],
+  "ally": [
+  "Deals 5 additional damage with skills." ]
+  },
+  "Ultra Massive Tailed Beast Bomb": {
+  "self": [
+  "Charging: deals 50 piercing damage to one enemy and 25 to all others on Juubi's next turn." ]
+  }
+ },
+  "/chars/ten-tails-fission": {
+  "Wood Javelin": {
+  "enemy": [
+  "The next damaging skill another Fission or the Ten-Tails uses on them deals 5 additional damage." ]
+  },
+  "Spiked Flesh Barrier": {
+  "self": [
+  "15 points of destructible defense. Wood Javelin deals 5 additional piercing damage while it holds." ],
+  "ally": [
+  "15 points of destructible defense." ]
+  }
+ },
+  "/chars/might-guy-8th-gate": {
+  "Evening Elephant First Step": {
+  "enemy": [
+  "Harmful skills are stunned." ]
+  },
+  "Death Gate Rage": {
+  "self": [
+  "Cannot die to enemy damage." ]
+  },
+  "Final Stance": {
+  "self": [
+  "50% unpierceable damage reduction. Ignores enemy non-damage effects." ]
+  },
+  "Air Running": {
+  "self": [
+  "Invulnerable." ]
+  },
+  "Evening Elephant Next Steps": {
+  "enemy": [
+  "Harmful skills are stunned." ]
+  }
+ },
   "/chars/chomei": {
   "Spear Attack Shining Horn": {
   "enemy": [
@@ -5991,6 +6079,17 @@ globalThis.shinobiEffectTips = {
   "Using Kurama Chakra Mode again removes enemy damaging skills on Naruto and heals him 20 health." ]
   }
  },
+  "/chars/akatsuki-sasuke": {
+    "Mangekyou Genjutsu": {
+      "enemy": ["Fully stunned and cooldowns paused for 1 turn.", "Takes 5 more affliction damage for 2 turns."]
+    },
+    "Amaterasu Mastery": {
+      "self": ["Sasuke can aim Wild Amaterasu and apply Amaterasu Burnout on his next 2 turns."]
+    },
+    "Amaterasu Burnout": {
+      "enemy": ["Takes 5 affliction damage per turn and receives 75% less healing for 2 turns."]
+    }
+  },
   "/chars/the-reaper-of-death": {
   "Soul Snatch": {
   "enemy": [

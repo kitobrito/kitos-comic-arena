@@ -5,10 +5,19 @@ const path = require('node:path');
 const test = require('node:test');
 require('../shinobi-router.cjs')(path.resolve(__dirname, '../.shinobi-arena'), (_req, _res, next) => next(), () => null);
 const engine = globalThis.ShinobiCombat;
+// These tests cover the beasts' own skills, so every tailed beast starts the match with them (as after The X Unleashed, without
+// its shorter stuns and lasting perk, which shinobi-beast-forms.test.js covers).
+const create = (...args) => {
+  const game = engine.create(...args);
+  for (const unit of game.teams.flat()) {
+    if (/^\/chars\/(isobu|son-goku|kokuo|saiken|chomei|gyuki)$/.test(unit.fighter.id)) unit.beastFormUnleashed = true;
+  }
+  return game;
+};
 const id = '/chars/saiken';
 
 function battle(enemies = ['/chars/uchiha-sasuke', '/chars/haruno-sakura', '/chars/aburame-shino']) {
-  const game = engine.create([[id, '/chars/uzumaki-naruto', '/chars/inuzuka-kiba'], enemies], () => 0);
+  const game = create([[id, '/chars/uzumaki-naruto', '/chars/inuzuka-kiba'], enemies], () => 0);
   game.chakra = game.teams.map(() => Object.fromEntries(engine.chakraTypes.map(type => [type, 20])));
   const [[saiken, naruto, kiba], [first, second, third]] = game.teams;
   return { game, saiken, naruto, kiba, first, second, third };
@@ -23,7 +32,7 @@ test('Saiken follows Kokuo and has a Jinchuuriki unlock mission with Utakata (S)
   const { roster } = globalThis.shinobiRoster;
   const index = roster.findIndex(fighter => fighter.id === id);
   assert.equal(roster[index - 1].id, '/chars/kokuo');
-  assert.deepEqual(roster[index].skills.map(skill => skill.cooldown), ['3', 'None', '3', '5']);
+  assert.deepEqual(roster[index].skills.slice(2).map(skill => skill.cooldown), ['3', 'None', '3', '5']);
   assert.equal(engine.ready.has(id), true);
   const { game, saiken } = battle();
   assert.deepEqual([0, 1, 2, 3].map(skill => engine.skillCosts(game, saiken, skill)),
@@ -114,7 +123,7 @@ test('Saiken Six Tails heals 25% of missing health each turn with 10 unpierceabl
 });
 
 test('Saiken Six Tails reduction also works against piercing damage', () => {
-  const game = engine.create([[id, '/chars/uzumaki-naruto', '/chars/inuzuka-kiba'], ['/chars/kokuo', '/chars/haruno-sakura', '/chars/aburame-shino']], () => 0);
+  const game = create([[id, '/chars/uzumaki-naruto', '/chars/inuzuka-kiba'], ['/chars/kokuo', '/chars/haruno-sakura', '/chars/aburame-shino']], () => 0);
   game.chakra = game.teams.map(() => Object.fromEntries(engine.chakraTypes.map(type => [type, 20])));
   const [[saiken], [kokuo]] = game.teams;
   cast(game, saiken, 3, saiken);

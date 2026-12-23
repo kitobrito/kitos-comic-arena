@@ -52,14 +52,16 @@
   }
   function characterHref(slug) { return '/shinobi-charactersandskills?characterId=' + encodeURIComponent(slug); }
   // One skill as it appears on the Characters & Skills page (also used by character changes in the news).
-  function skillRow(skill) {
+  // Text and classes are worded as the game's Settings > Terms says (shinobi-terms.js, saved on this device).
+  function skillRow(skill, fighter) {
+    var shown = window.ShinobiTerms ? window.ShinobiTerms.skill(skill, fighter) : skill;
     var row = el('article', 'shinobi-skill');
     row.appendChild(img(skill.image, skill.name, 'shinobi-skill-art'));
     var text = el('div', 'shinobi-skill-text');
     text.appendChild(el('h3', '', skill.name));
-    text.appendChild(el('p', '', skill.description));
+    text.appendChild(el('p', '', shown.description));
     var meta = el('p', 'shinobi-skill-meta');
-    meta.append('Classes: ' + (skill.classes || 'None') + ' · Cooldown: ' + (skill.cooldown || '0') + ' · Chakra: ');
+    meta.append('Classes: ' + (shown.classes || 'None') + ' · Cooldown: ' + (skill.cooldown || '0') + ' · Chakra: ');
     if (skill.energy && skill.energy.length) skill.energy.forEach(function (src) { meta.appendChild(img(src, 'chakra', 'shinobi-chakra')); });
     else meta.append(skill.chakra || 'None');
     text.appendChild(meta);
@@ -67,11 +69,11 @@
     return row;
   }
   // A list of skills. A character with alternate skill sets (Kurama) keeps each set in its own folded box, opened with a tap.
-  function skillList(skills) {
+  function skillList(skills, fighter) {
     var list = el('div', 'shinobi-skill-list');
     var boxes = {};
     skills.forEach(function (skill) {
-      if (!skill.group) { list.appendChild(skillRow(skill)); return; }
+      if (!skill.group) { list.appendChild(skillRow(skill, fighter)); return; }
       if (!boxes[skill.group]) {
         var box = el('details', 'shinobi-skill-group');
         var label = el('summary', 'shinobi-skill-group-name', skill.group);
@@ -80,7 +82,7 @@
         box.appendChild(boxes[skill.group]);
         list.appendChild(box);
       }
-      boxes[skill.group].appendChild(skillRow(skill));
+      boxes[skill.group].appendChild(skillRow(skill, fighter));
     });
     Object.keys(boxes).forEach(function (group) {
       var count = boxes[group].children.length;
@@ -170,6 +172,44 @@
       'Disruptor', 'Healer', 'Protector', 'Support', 'Bruiser', 'Tank', 'Hybrid', 'Specialist'].forEach(function (role) { roleSelect.appendChild(new Option(role, role)); });
     roleSelect.addEventListener('change', function () { draw(); });
     tools.appendChild(roleSelect);
+    // Classic terms: show skill text and classes as they were worded before Shield, Armor, Exposed and the new classes.
+    // The switch sits with the filters and again beside the Skills heading of the open character; both stay in step.
+    var shownFighter = null;
+    var termsBoxes = [];
+    function termsSwitch(extraClass) {
+      var label = el('label', 'shinobi-terms-toggle' + (extraClass ? ' ' + extraClass : ''));
+      label.title = 'Show skill text and classes in the old wording';
+      var box = el('input'); box.type = 'checkbox'; box.checked = window.ShinobiTerms.classic();
+      box.setAttribute('aria-label', 'Classic terms');
+      box.addEventListener('change', function () { window.ShinobiTerms.set(box.checked ? 'classic' : 'new'); });
+      label.append(box, el('span', 'shinobi-terms-toggle-text', 'Classic terms'));
+      label.classList.toggle('is-on', box.checked);
+      termsBoxes.push(box);
+      return label;
+    }
+    // Only the open character's skills are redrawn, so the switch that was tapped stays put (and keeps focus),
+    // and any open Kurama box stays open.
+    var shownSkills = null;
+    function redrawSkills() {
+      if (!shownFighter || !shownSkills || !shownSkills.isConnected) return;
+      var open = Array.prototype.map.call(shownSkills.querySelectorAll('details.shinobi-skill-group[open] > summary'), function (s) { return s.firstChild && s.firstChild.textContent; });
+      var fresh = skillList(shownFighter.skills, shownFighter);
+      fresh.querySelectorAll('details.shinobi-skill-group').forEach(function (box) {
+        var name = box.querySelector('summary').firstChild;
+        if (name && open.indexOf(name.textContent) !== -1) box.open = true;
+      });
+      shownSkills.replaceWith(fresh);
+      shownSkills = fresh;
+    }
+    if (window.ShinobiTerms) {
+      tools.appendChild(termsSwitch());
+      window.addEventListener(window.ShinobiTerms.EVENT, function () {
+        var classic = window.ShinobiTerms.classic();
+        termsBoxes = termsBoxes.filter(function (box) { return box.isConnected; });
+        termsBoxes.forEach(function (box) { box.checked = classic; box.parentNode.classList.toggle('is-on', classic); });
+        if (!detail.hidden) redrawSkills();
+      });
+    }
     var search = el('input', 'shinobi-search'); search.type = 'search'; search.placeholder = 'Search characters or skills...'; search.setAttribute('aria-label', 'Search characters or skills');
     var count = el('p', 'shinobi-count'); count.setAttribute('role', 'status');
     var grid = el('div', 'shinobi-character-grid');
@@ -182,7 +222,9 @@
       if (current === 'unlock' && !fighter.missions.length && fighter.price == null) return false;
       var q = search.value.trim().toLowerCase();
       if (!q) return true;
-      return [fighter.name, fighter.previousName, ...fighter.skills.map(function (s) { return s.name + ' ' + s.classes; })]
+      return [fighter.name, fighter.previousName, ...fighter.skills.map(function (s) {
+        return s.name + ' ' + s.classes + (window.ShinobiTerms ? ' ' + window.ShinobiTerms.newSkill(s, fighter).classes : '');
+      })]
         .join(' ').toLowerCase().indexOf(q) !== -1;
     }
     function draw() {
@@ -205,6 +247,7 @@
       }));
     }
     function show(fighter) {
+      shownFighter = fighter;
       detail.hidden = false;
       var head = el('div', 'shinobi-detail-head');
       head.appendChild(img(fighter.portrait, fighter.name, 'shinobi-detail-portrait'));
@@ -232,8 +275,13 @@
       me().then(function (user) {
         if (isAdmin(user)) copy.appendChild(link(editorHref(fighter.slug), 'Edit this character', 'shinobi-edit-link'));
       });
-      var skills = skillList(fighter.skills);
-      detail.replaceChildren(head, el('h3', 'shinobi-skills-title', 'Skills'), skills);
+      var skills = skillList(fighter.skills, fighter);
+      var skillsHead = el('div', 'shinobi-skills-head');
+      skillsHead.appendChild(el('h3', 'shinobi-skills-title', 'Skills'));
+      if (window.ShinobiTerms) skillsHead.appendChild(termsSwitch('is-in-detail'));
+      detail.replaceChildren(head, skillsHead, skills);
+      shownSkills = skills;
+      termsBoxes = termsBoxes.filter(function (box) { return box.isConnected; });
       grid.querySelectorAll('.shinobi-character-card').forEach(function (card) { card.classList.toggle('active', card.getAttribute('href') === characterHref(fighter.slug)); });
       detail.scrollIntoView({ block: 'nearest' });
     }
@@ -489,7 +537,7 @@
       var wanted = block.skills || [];
       var shown = block.allSkills ? fighter.skills : fighter.skills.filter(function (skill) { return wanted.indexOf(skill.name) !== -1; });
       if (shown.length) {
-        box.appendChild(skillList(shown));
+        box.appendChild(skillList(shown, fighter));
       }
     }).catch(function () { /* the summary paragraph above still describes the change */ });
     return box;
@@ -508,8 +556,16 @@
       }
       else if (block.type === 'image' && /^\/(?:assets|shinobi\/art)\//.test(block.src || '')) {
         var picture = img(block.src, block.alt || '', 'shinobi-news-image');
-        if (/^\/(?!\/)/.test(block.href || '')) {
+        if (block.src === '/shinobi/art/battle-faces/war-bee-hachibi-cloak.jpg' ||
+            block.src === '/shinobi/art/battle-faces/susanoo-madara-perfect-susanoo.jpg') {
+          picture.width = 75;
+          picture.height = 75;
+        }
+        var partner = PARTNERS.find(function (entry) { return entry.href === block.href; });
+        if (/^\/(?!\/)/.test(block.href || '') || partner) {
           var pictureLink = link(block.href, '', 'shinobi-news-image-link');
+          // Only our listed partner sites may leave the arena, and they open in a new tab.
+          if (partner) { pictureLink.target = '_blank'; pictureLink.rel = 'noopener'; pictureLink.title = 'Visit ' + partner.name + ' (opens in a new tab)'; }
           pictureLink.appendChild(picture);
           article.appendChild(pictureLink);
         } else article.appendChild(picture);
@@ -588,7 +644,7 @@
         'Every other effect (banish, delay, paralyze, fear, stun, drain, blind, taunt and more) is explained in the game under Settings > Glossary.']],
       ['Winning', ['Defeat all three enemy characters to win. Surrender ends the match as a loss. Ranked wins move you up the ladder, and every finished game earns points.']],
       ['Roles', ['Every character has a role worked out from what their skills do. Damage dealers: Assassin (finishes off low-health enemies), Spiker (one skill deals 50+ damage), AoE (mostly hits all enemies), Afflicter (affliction damage), Piercer (piercing damage), Scaler (grows stronger with stacks or repeated use) and Damage (straightforward damage). Utility: Drainer (steals chakra through multiple denial skills or a kit built around improving a steal), Remover (specializes in removing chakra), Controller (stuns), Counter (counters or reflects skills), Disruptor (has multiple skills that interfere with opponents through effects besides damage, such as cost increases, redirects, delays, or blocking defenses), Healer, Protector (shields allies), Support, Bruiser (hits hard and toughens up), Tank (mostly toughens up), Hybrid (an even mix) and Specialist (built around one unusual mechanic that changes how the team plays, like the Eight-Headed Serpent (S) coming back in an ally’s place).']],
-      ['Ranks', ['Ladder games earn experience, and experience raises your level from 1 to 50. Beating a higher-level player earns more; losing to a lower-level one costs more. Every 5 levels is a new rank: Academy Student (levels 1-5), Genin (6-10), Chuunin (11-15), Missing-Nin (16-20), ANBU (21-25), Jounin (26-30), Sannin (31-35), Jinchuuriki (36-40), Akatsuki (41-45) and Kage (46-50). The six Kage with the most experience get their own titles and hats: #1 Ten-Tails Jinchuuriki, #2 Hokage, #3 Tsuchikage, #4 Raikage, #5 Mizukage and #6 Kazekage; every other Kage wears the Kage hat. Your rank hat frames your characters in battle.']],
+      ['Ranks', ['Ladder games earn experience, which raises your level from 1 to 50. Level 2 takes 250 XP and ANBU takes 14,750 XP. Beating a higher-level player earns more XP. Losing to a lower-level player costs more XP. Every 5 levels is a new rank: Academy Student (levels 1-5), Genin (6-10), Chuunin (11-15), Missing-Nin (16-20), ANBU (21-25), Jounin (26-30), Sannin (31-35), Jinchuuriki (36-40), Akatsuki (41-45) and Kage (46-50). The six Kage with the most experience get their own titles and hats: #1 Ten-Tails Jinchuuriki, #2 Hokage, #3 Tsuchikage, #4 Raikage, #5 Mizukage and #6 Kazekage; every other Kage wears the Kage hat. Your rank hat frames your characters in battle.']],
       ['Points and Unlocks', ['Every account starts with 1,000 points. A ranked win earns 15 points and a ranked loss earns 5. A quick or private game earns 5 points for a win and 1 for a loss. If you surrender a game right after surrendering your last one, both players only get 1 point for it; finishing a game without surrendering starts the count over. The same goes when two players' last game against each other also ended in a surrender, whoever surrendered it, so taking turns surrendering to each other only earns 1 point each. Characters can be unlocked by completing their mission, or bought in the Store once you reach the rank they require. Academy Student and Genin characters cost 100 points, and every rank above Genin adds 25 (Kage characters cost 300).',
         'Missions progress automatically as you play. Border missions reward avatar borders, which you equip from STYLES on the character select.']],
     ];
@@ -600,7 +656,7 @@
       toc.appendChild(link('#' + id, section[0]));
       var box = el('section', 'manual-section'); box.id = id;
       box.appendChild(el('h2', '', section[0]));
-      section[1].forEach(function (text) { box.appendChild(el('p', '', text)); });
+      section[1].forEach(function (text) { box.appendChild(el('p', '', window.ShinobiTerms ? window.ShinobiTerms.text(text) : text)); });
       main.appendChild(box);
     });
     var chakra = el('div', 'shinobi-chakra-key');
@@ -726,10 +782,13 @@
         var newest = pick(ids).filter(function (fighter) { return fighter.battleReady; });
         drops.replaceChildren.apply(drops, cards(newest));
       }
-      // The latest reworked characters (newest first). Update this list with each rework.
       if (reworks) {
-        var reworked = pick(['/chars/true-form-sasori', '/chars/sasori-of-the-red-sand-(s)', '/chars/drunken-lee', '/chars/hyuuga-neji', '/chars/fukasaku-(s)', '/chars/shima-(s)', '/chars/hatake-kakashi-(s)',
-          '/chars/uchiha-itachi', '/chars/samehada-fusion-kisame-(s)', '/chars/hoshigaki-kisame-(s)']);
+        var history = globalThis.ShinobiReleases?.recent(posts) ?? [];
+        var reworkIds = history.filter(function (entry) { return entry.kind === 'rework'; })
+          .map(function (entry) { return entry.id; });
+        var reworked = pick(reworkIds.length ? reworkIds : [
+          '/chars/mangekyou-sasuke-(s)', '/chars/edo-tensei-kuriarare-(s)', '/chars/hidan-(s)',
+        ]).filter(function (fighter) { return fighter.battleReady; });
         reworks.replaceChildren.apply(reworks, cards(reworked));
         reworks.closest('section').hidden = !reworked.length;
       }
@@ -1142,10 +1201,39 @@
     }
   }
 
+  // ---- Partner sites: clickable banners at the bottom of the left sidebar on every Shinobi page.
+  var PARTNERS = [
+    { name: 'Soul-Arena Remake', href: 'https://soul-arena.online/', src: '/assets/images/ShinobiArena/partners/soul-arena-sidebar.webp', width: 480, height: 160 },
+    // The same Anime Arena banner as the Comic and Pokémon home page, at its new address.
+    { name: 'Anime Arena', href: 'https://anime-arena.live/', src: '/assets/images/animearenalogo.png', width: 531, height: 225 },
+  ];
+  function partnersPanel() {
+    var sidebar = doc.querySelector('aside.sidebar');
+    if (!sidebar || sidebar.querySelector('.shinobi-partners')) return;
+    var box = el('section', 'group shinobi-partners');
+    box.appendChild(el('h2', 'group-title', 'Partners'));
+    PARTNERS.forEach(function (partner) {
+      var banner = link(partner.href, '', 'shinobi-partner-link');
+      banner.target = '_blank';
+      banner.rel = 'noopener';
+      banner.title = 'Visit ' + partner.name + ' (opens in a new tab)';
+      var picture = el('img', 'shinobi-partner-banner');
+      picture.src = partner.src;
+      picture.alt = partner.name;
+      picture.width = partner.width;
+      picture.height = partner.height;
+      picture.decoding = 'async';
+      banner.appendChild(picture);
+      box.appendChild(banner);
+    });
+    sidebar.appendChild(box);
+  }
+
   function start() {
     var main = doc.querySelector('[data-shinobi-content]');
     var sidebar = doc.querySelector('[data-shinobi-account]');
     accountPanel(sidebar);
+    partnersPanel();
     if (page === 'home') { renderHome(); return; }
     if (!main) return;
     ({ characters: renderCharacters, missions: renderMissions, community: renderCommunity, events: renderEvents,

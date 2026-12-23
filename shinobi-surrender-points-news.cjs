@@ -2,7 +2,7 @@
 
 const title = 'Points update: ranked pays more, and trading surrenders pays less';
 const key = 'shinobi-surrender-points-news-v1';
-const id = '6a211c110000000000000076';
+const id = '6a211c1100000000000000a7';
 const paragraphs = [
     'Ranked games now pay more: a win earns 15 points and a loss earns 5 points (up from 10 and 3).',
     'Quick and private games still pay 5 points for a win and 1 point for a loss.',

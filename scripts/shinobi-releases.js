@@ -6,7 +6,8 @@
  * ("rework", "becomes"). Each character block in it is a release when it is marked newDrop, and a
  * rework otherwise. A post that only reworks a character (for example "Edo Tensei Pakura is reworked")
  * counts its characters as reworks even when they carry newDrop. Small balance updates, shorter skill
- * text and roster moves are not releases or reworks, so they are left out. Roundup posts can also
+ * text and roster moves are not releases or reworks, so they are left out. A character block marked newDrop is a release
+ * whatever the post's title says, unless the title announces a rework. Roundup posts can also
  * announce releases and reworks in the paragraph that introduces a character block.
  */
 (function (root) {
@@ -62,7 +63,9 @@
         }
         if (block.type !== 'character' || typeof block.id !== 'string') return;
         var kind;
-        if (!joins && !reworks) kind = announcement;
+        // A post whose title doesn't say "joins" (like "Juubi - Ten-Tails takes the whole team") still releases the
+        // character it marks newDrop.
+        if (!joins && !reworks) kind = block.newDrop ? 'new' : announcement;
         else if (block.newDrop) kind = reworks && !joins ? 'rework' : 'new';
         else if (reworks) kind = 'rework';
         else if (!hasNewDrop) kind = 'new';

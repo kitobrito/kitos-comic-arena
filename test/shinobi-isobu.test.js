@@ -5,11 +5,20 @@ const path = require('node:path');
 const test = require('node:test');
 require('../shinobi-router.cjs')(path.resolve(__dirname, '../.shinobi-arena'), (_req, _res, next) => next(), () => null);
 const engine = globalThis.ShinobiCombat;
+// These tests cover the beasts' own skills, so every tailed beast starts the match with them (as after The X Unleashed, without
+// its shorter stuns and lasting perk, which shinobi-beast-forms.test.js covers).
+const create = (...args) => {
+  const game = engine.create(...args);
+  for (const unit of game.teams.flat()) {
+    if (/^\/chars\/(isobu|son-goku|kokuo|saiken|chomei|gyuki)$/.test(unit.fighter.id)) unit.beastFormUnleashed = true;
+  }
+  return game;
+};
 const protocol = globalThis.ShinobiMatchProtocol;
 const id = '/chars/isobu';
 
 function battle() {
-  const game = engine.create([
+  const game = create([
     [id, '/chars/uzumaki-naruto', '/chars/inuzuka-kiba'],
     ['/chars/uchiha-sasuke', '/chars/haruno-sakura', '/chars/aburame-shino'],
   ], () => 0);
@@ -26,7 +35,7 @@ test('Isobu joins after Matatabi and unlocks by completing a Jinchuuriki mission
   const index = roster.findIndex(fighter => fighter.id === id);
   assert.equal(roster[index - 1].id, '/chars/matatabi');
   assert.ok(engine.ready.has(id));
-  assert.deepEqual(roster[index].skills.map(skill => Number(skill.cooldown)), [2, 2, 3, 2]);
+  assert.deepEqual(roster[index].skills.slice(2).map(skill => Number(skill.cooldown)), [2, 2, 3, 2]);
   const mission = missions.find(entry => entry.id === '/mission/the-three-tailed-turtle');
   assert.deepEqual(mission.unlocks, [id]);
   assert.equal(rankOf(mission), 7);
