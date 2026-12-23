@@ -181,7 +181,7 @@ test('the Manual, Missions and Store explain the points, and the news post cover
     assert.ok(!/earns 10\b|10 for a win|loss earns 3\b|loss earns 1\./.test(site), 'no old amounts left');
     for (const part of ['A ranked win earns 15 points and a ranked loss earns 5', 'a ranked game earns 15 for a win and 5 for a loss',
         'A quick or private game earns 5 points for a win and 1 for a loss', 'both players only get 1 point',
-        "two players' last game against each other also ended in a surrender"])
+        "two players\\' last game against each other also ended in a surrender"])
         assert.ok(site.includes(part), part);
     const saved = [];
     const queries = [];

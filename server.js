@@ -14885,6 +14885,7 @@ async function initDb() {
         await require('./shinobi-hachibi-bee-defense-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-version-one-lariat-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-surrender-points-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-site-pages-fix-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-exposed-text-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-select-classic-terms-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         // Retire Chiriku's two balance posts while keeping the launch announcement public.
