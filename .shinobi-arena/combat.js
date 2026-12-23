@@ -33,6 +33,8 @@ globalThis.ShinobiCombat = (() => {
       set: next => { hpCap = next; if (next != null && hp > next) hp = next; },
     });
     let shields = 0;
+    const shieldLayers = [];
+    Object.defineProperty(unit, 'shieldLayers', { value: shieldLayers });
     Object.defineProperty(unit, 'game', { value: null, writable: true, enumerable: false, configurable: true });
     Object.defineProperty(unit, 'shields', {
       enumerable: true, configurable: true,
@@ -43,6 +45,19 @@ globalThis.ShinobiCombat = (() => {
         // The Reaper of Death's Ethereal Being: only he can give himself destructible defense.
         if (gained > 0 && extra[unit.fighter?.id]?.ethereal && game?.context?.source !== unit) return;
         if (gained > 0 && game?.context?.source) next = shields + edited(game, game.context.source, 'defense', gained);
+        if (next > shields) {
+          const context = game?.context;
+          const origin = context && { source: context.source, index: context.index, name: context.name };
+          shieldLayers.push({ points: next - shields, origin });
+        }
+        let spent = shields - next;
+        while (spent > 0 && shieldLayers.length) {
+          const layer = shieldLayers[0];
+          const absorbed = Math.min(layer.points, spent);
+          layer.points -= absorbed;
+          spent -= absorbed;
+          if (layer.points <= 0) shieldLayers.shift();
+        }
         shields = next;
       },
     });
@@ -53,16 +68,28 @@ globalThis.ShinobiCombat = (() => {
   // Paired fighters (Fukasaku (S) and Shima (S)) always share a squad: a team with one needs the other too.
   const pairOf = id => catalog.get(id)?.pair ?? null;
   const pairsTogether = team => team.every(id => !pairOf(id) || team.includes(pairOf(id)));
-  const validTeam = team => Array.isArray(team) && team.length === 3 && new Set(team).size === 3 &&
-    team.every(id => ready.has(id)) && pairsTogether(team);
-  // A random battle-ready squad that keeps pairs together.
+  // A character that takes the whole team (Juubi - Ten-Tails): `squad` is the team it brings, slot by slot (a
+  // Ten-Tails Fission on top and at the bottom, the Juubi in the middle). Its members (`squadOf`) can't be picked
+  // on their own.
+  const squadOf = id => catalog.get(id)?.squad ?? catalog.get(catalog.get(id)?.squadOf)?.squad ?? null;
+  const wholeSquad = team => Array.isArray(team) && team.length === 3 && Boolean(squadOf(team[0])) &&
+    squadOf(team[0]).every((id, slot) => team[slot] === id) && team.every(id => ready.has(id));
+  const validBattleTeam = team => wholeSquad(team) || (Array.isArray(team) && team.length === 3 && new Set(team).size === 3 &&
+    team.every(id => ready.has(id) && !squadOf(id)) && pairsTogether(team));
+  const validTeam = team => validBattleTeam(team) && team.every(id => !catalog.get(id)?.retired);
+  // A random battle-ready squad that keeps pairs together (and the Juubi's whole team, when it comes up first).
   function randomTeam(random = Math.random, pool = [...ready.keys()]) {
     const team = [];
-    const left = [...pool];
+    const left = [...pool].filter(id => !catalog.get(id)?.retired);
     while (team.length < 3 && left.length) {
       const id = left.splice(Math.floor(random() * left.length), 1)[0];
       const partner = pairOf(id);
       if (team.includes(id)) continue;
+      const squad = squadOf(id);
+      if (squad) {
+        if (team.length || !catalog.get(id)?.squad || !squad.every(member => ready.has(member))) continue;
+        return [...squad];
+      }
       if (partner) {
         if (team.length > 1 || !ready.has(partner)) continue;
         team.push(id, partner);
@@ -73,8 +100,8 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function create(teams, random = Math.random) {
-    if (teams.length !== 2 || teams.some(team => !validTeam(team))) {
-      throw new Error('Each team needs three different battle-ready fighters (paired fighters together).');
+    if (teams.length !== 2 || teams.some(team => !validBattleTeam(team))) {
+      throw new Error('Each team needs three different battle-ready fighters (paired fighters together), or the Juubi\'s whole team.');
     }
     const game = {
       turn: 0, winner: null, random, log: [], ticks: [], recurring: [],
@@ -95,6 +122,15 @@ globalThis.ShinobiCombat = (() => {
     const entry = unit.effects[key];
     return entry?.until >= game.turn && (entry.from ?? -1) <= game.turn ? entry.value : undefined;
   };
+
+  // A character that ignores every skill and effect but its own for as long as its kit says (Gedo Mazo's Titan Statue
+  // (Dormant)): nothing can target it, area skills pass over it, and no damage, healing, effect, mark, stun, chakra
+  // loss or instant kill from anyone else reaches it, Bypassing and Unignorable ones included.
+  const ignoresAll = (game, unit) => Boolean(unit?.hp > 0 && extra[unit.fighter?.id]?.ignoresAll?.(game, unit));
+  const ignoredBy = (game, unit, source = game.context?.source) => ignoresAll(game, unit) && source !== unit;
+  const reversedEffect = (game, unit, source = game.context?.source) =>
+    effect(game, unit, 'pretaEnergyReversal') && source === game.context?.source &&
+    game.context?.classes && !game.context.classes.split(/[^a-z-]+/).includes('physical');
 
   // Which skill put an effect or mark on a character, for the status icons beside each portrait.
   // Display only: nothing in the rules reads it.
@@ -132,8 +168,35 @@ globalThis.ShinobiCombat = (() => {
     return Boolean(unit.cannotTarget?.some(entry => entry.target === target && entry.active(game)));
   }
 
+  // Hidan (S)'s Blood Curse Ritual: the character `unit` is linked to while it lasts (Hidan's cursed enemy, or Hidan
+  // for that enemy). Everything either of them receives is also received by the other, in full; what is passed on
+  // this way is not passed back again (game.bloodCurseSharing).
+  function bloodCursePartner(game, unit) {
+    const link = unit?.bloodCurse;
+    return link && link.until >= game.turn && unit.hp > 0 && link.partner.hp > 0 ? link.partner : null;
+  }
+
+  function shareBloodCurse(game, unit, run) {
+    const partner = !game.bloodCurseSharing && bloodCursePartner(game, unit);
+    if (!partner) return;
+    game.bloodCurseSharing = true;
+    try { run(partner); } finally { game.bloodCurseSharing = false; }
+  }
+
+  // Damage passed on by Blood Curse Ritual: the amount the other one actually took, straight to health (in full).
+  function bloodCurseDamage(game, unit, amount) {
+    if (!unit.hp || amount <= 0) return;
+    const partner = bloodCursePartner(game, unit);
+    const minimum = effect(game, unit, 'survival') ||
+      (partner && partner.side !== unit.side && extra[unit.fighter.id]?.cannotDieTo?.(game, unit, partner)) ? 1 : 0;
+    const { hpLost } = resolution.applyResolvedDamage(unit, Math.round(amount), minimum);
+    game.log.push(`${nameOf(unit)} took ${hpLost} damage through Blood Curse Ritual.`);
+    if (!unit.hp) defeat(game, unit);
+  }
+
   function apply(game, unit, key, rounds, value = true, harmful = false) {
     const source = game.context?.source;
+    if (ignoredBy(game, unit) || reversedEffect(game, unit, source)) return;
     if (game.context?.noEffects || kamuiTransportBlocks(game, source, unit) || monsterTauntBlocks(game, source, unit)) return;
     if (game.context?.source && game.context.source.side !== unit.side && effect(game, unit, 'tenTailsShield')) return;
     if (game.context?.convert && unit.side !== game.context.source.side) return;
@@ -149,6 +212,7 @@ globalThis.ShinobiCombat = (() => {
     unit.effects[key] = { until: game.turn + rounds * 2 - 1, value };
     const origin = statusOrigin(game, harmful);
     if (origin) unit.effects[key].origin = origin;
+    if (key !== 'stun') shareBloodCurse(game, unit, partner => apply(game, partner, key, rounds, value, harmful));
     if (key === 'invulnerable' && !game.sharingGuard) {
       const partner = effect(game, unit, 'sixPathsPartner');
       if (partner?.hp) {
@@ -167,6 +231,7 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function mark(game, unit, source, name, rounds) {
+    if (ignoredBy(game, unit, source) || reversedEffect(game, unit, source)) return;
     if (game.context?.noEffects || kamuiTransportBlocks(game, source, unit) || monsterTauntBlocks(game, source, unit)) return;
     if (game.context?.source && game.context.source.side !== unit.side && effect(game, unit, 'tenTailsShield')) return;
     if (game.context?.convert && unit.side !== source.side) return;
@@ -177,6 +242,7 @@ globalThis.ShinobiCombat = (() => {
     unit.marks.set(source, entries);
     const origin = statusOrigin(game, source.side !== unit.side);
     if (origin) (unit.statusMarks ??= new Map()).set(`${source.side}:${source.slot}:${name}`, { origin, source, name });
+    shareBloodCurse(game, unit, partner => mark(game, partner, source, name, rounds));
   }
 
   const marked = (game, unit, source, name) => (unit.marks.get(source)?.[name] ?? -1) >= game.turn;
@@ -203,14 +269,26 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function heal(game, unit, value) {
-    if (!Number.isFinite(value)) return;
+    if (!Number.isFinite(value) || ignoredBy(game, unit) || reversedEffect(game, unit)) return;
     if (toxic(game) || kamuiTransportBlocks(game, game.context?.source, unit)) return;
     value = edited(game, game.context?.source, 'heal', value);
     if (extra[unit.fighter.id]?.ethereal && game.context?.source !== unit) return;
     if (!unit.hp || unit.mangekyo || effect(game, unit, 'friendlyGuard') || effect(game, unit, 'healBlock') ||
         effect(game, unit, 'guySixthGate')) return;
-    const healing = resolution.applyResolvedHealing(unit, value, unit.hpCap ?? 100);
+    game.context?.repeatingTargets?.add(unit);
+    const received = (target, amount) => {
+      const reduction = effect(game, target, 'healingReduction');
+      return reduction ? Math.round(amount * (1 - reduction)) : amount;
+    };
+    const healing = resolution.applyResolvedHealing(unit, received(unit, value), unit.hpCap ?? 100);
     if (healing) game.log.push(`${nameOf(unit)} recovered ${healing} health.`);
+    // Blood Curse Ritual: the other one recovers the same amount (unless they can't be healed).
+    if (healing) shareBloodCurse(game, unit, partner => {
+      if (partner.mangekyo || effect(game, partner, 'friendlyGuard') || effect(game, partner, 'healBlock') ||
+          effect(game, partner, 'guySixthGate')) return;
+      const shared = resolution.applyResolvedHealing(partner, received(partner, healing), partner.hpCap ?? 100);
+      if (shared) game.log.push(`${nameOf(partner)} recovered ${shared} health through Blood Curse Ritual.`);
+    });
   }
 
   // Classes of skills a fighter's own kit ignores right now (Chomei's Cocoon and Seven Tails).
@@ -276,8 +354,16 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function defeat(game, unit) {
+    if (unit.hp > 0 && ignoredBy(game, unit)) return;
     if (unit.hp > 0 && extra[unit.fighter.id]?.ethereal) {
       game.log.push(`${nameOf(unit)} can't be killed instantly.`);
+      return;
+    }
+    // Hidan (S)'s Passive: Gift of Immortality: a stack is used and he stays alive (at 1 health if he was at 0).
+    if (unit.immortality > 0) {
+      unit.immortality--;
+      unit.hp = Math.max(1, unit.hp);
+      game.log.push(`${nameOf(unit)} refused to die.`);
       return;
     }
     if (unit.jionguHearts > 0) {
@@ -349,6 +435,8 @@ globalThis.ShinobiCombat = (() => {
       game.log.push(`${nameOf(linked)} fell to Life Link.`);
       defeat(game, linked);
     }
+    // Kits that answer an ally's death (Gedo Mazo awakens once his allies are dead).
+    for (const ally of living(game, unit.side)) extra[ally.fighter.id]?.onAllyDefeat?.(game, ally, unit);
   }
 
   // Swaps everything about `unit` for `replacement`'s, keeping `unit`'s health, defense and maximum-health
@@ -379,7 +467,9 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function harm(game, source, target, value, type = 'normal') {
+    if (ignoredBy(game, target, source) || reversedEffect(game, target, source)) return 0;
     if (!target.hp || kamuiTransportBlocks(game, source, target) || monsterTauntBlocks(game, source, target)) return 0;
+    if (game.context?.source === source) game.context?.repeatingTargets?.add(target);
     // The Reaper of Death's Ethereal Being: all damage to him is normal damage that can't be increased, and only his
     // own damage reduction (Reaper's Hand) and destructible defense (Soul Snatch) reduce it.
     const ethereal = Boolean(extra[target.fighter.id]?.ethereal);
@@ -389,8 +479,10 @@ globalThis.ShinobiCombat = (() => {
     if (unignorable || afflictionIgnoresGuard) type = 'affliction';
     if (!unignorable && source.side !== target.side && effect(game, target, 'tenTailsShield')) return 0;
     if (!unignorable && !type.startsWith('irreducible') && source.side !== target.side &&
-        effect(game, source, 'spaceTimeDefense') && game.context?.source === source && game.context.harmful !== false) return 0;
+        (effect(game, source, 'spaceTimeDefense') || effect(game, source, 'hugWithSwords')?.active?.(game)) &&
+        game.context?.source === source && game.context.harmful !== false) return 0;
     value = edited(game, source, 'damage', value);
+    if (game.context?.source === source && game.context.hiashiReflectedTargets?.includes(target)) value *= .5;
     // A skill used without the charge-up it counts on (a copied or mirrored skill) can hand over no number at all:
     // that deals no damage instead of breaking the target's health or defenses.
     if (!Number.isFinite(value)) value = 0;
@@ -447,7 +539,6 @@ globalThis.ShinobiCombat = (() => {
     if (marked(game, target, source, 'mayhem')) value += 15;
     if (classes.includes('physical') && effect(game, target, 'wolfExposure')) value += 5;
     if (marked(game, target, source, 'thirdMoon')) value += 5;
-    if (marked(game, target, source, 'flowOpening')) value += 10;
     if (marked(game, target, source, 'wireDamage')) value += 5;
     if (marked(game, target, source, 'majesticSting')) value += 10;
     if (target.counters.get(source)?.darkUnseal) value += 5;
@@ -461,6 +552,7 @@ globalThis.ShinobiCombat = (() => {
     if (classes.includes('ranged') && effect(game, target, 'rangedExposure')) value *= 1.5;
     if (classes.includes('mental') && effect(game, target, 'crowOpen')) value += 5;
     if (type === 'affliction' && effect(game, target, 'afflictionFragile') && game.context?.name !== 'Dragon Fire') value += 5;
+    if (type === 'affliction') value += effect(game, target, 'akatsukiAfflictionExposure') ?? 0;
     if (type === 'affliction' && living(game, 1 - target.side).some(unit => unit.gamabunta)) value += 5;
     if (classes.includes('mental') && effect(game, target, 'mentalFragile')) value *= 2;
     // Saiken: affliction-only skills (affliction damage from an Affliction skill) deal 5 more to enemies in Slug Goo
@@ -482,6 +574,7 @@ globalThis.ShinobiCombat = (() => {
       const weakened = [...source.marks.keys()].some(unit => marked(game, source, unit, 'female'));
       if (weakened) value -= 5;
       value -= effect(game, source, 'weakness') || 0;
+      value -= effect(game, source, 'chouzaSweep') ?? 0;
       value -= (effect(game, source, 'windShear') ? 5 : 0) + (effect(game, source, 'windGuillotineWeakness') ?? 0);
       value -= (source.tailFatigue ?? 0) * 5;
       if (!fixed) value += effect(game, source, 'manAnimalPower') || 0;
@@ -530,7 +623,9 @@ globalThis.ShinobiCombat = (() => {
           // The Kyuubi sealed: Three-Tailed Kyuubi and Kurama Chakra Share (unpierceable).
           (target.kyuubi ? kurama?.hostDamageReduction(game, target) ?? 0 : 0) + (effect(game, target, 'kuramaShare') || 0) +
           // The Matatabi sealed: 15 unpierceable damage reduction.
-          (target.matatabiHost ? 15 : 0);
+          (target.matatabiHost ? 15 : 0) +
+          // The Saiken (and other beast) sealed: the host's unpierceable damage reduction.
+          (target.beastHost ? extra[target.beastHost]?.hostDamageReduction?.(game, target) ?? 0 : 0);
         value -= reduction;
         value -= target.puppetMastery ?? 0;
         if (target.pills === 3) value *= .25;
@@ -547,6 +642,10 @@ globalThis.ShinobiCombat = (() => {
         if (target.kyuubiUnleashed) value *= .85;
         // Kurama Chakra Mode II Naruto's Kurama Chakra Share: 30% unpierceable damage reduction.
         if (effect(game, target, 'kcm2Share')) value *= .7;
+        // Might Guy (8th Gate)'s Final Stance: 50% unpierceable damage reduction.
+        if (effect(game, target, 'guyFinalStance')) value *= .5;
+        if (effect(game, target, 'chouzaGuard')) value *= .5;
+        if (target.hiashiCloak > 0) value *= .8;
         if (effect(game, target, 'killerImpulse')) value *= .25;
         if ((target.susanoo?.points && target.susanooMangekyo) || target.katsuyuHealth > 0) value *= .75;
         if (target.hachibi === 1) value -= 5;
@@ -615,7 +714,9 @@ globalThis.ShinobiCombat = (() => {
       value -= shared;
       if (!target.ibuse.health) target.ibuse.explode();
     }
-    const minimum = effect(game, target, 'survival') ? 1 : 0;
+    // Might Guy (8th Gate)'s Death Gate Rage: enemy damage can't kill him (kit hook).
+    const minimum = effect(game, target, 'survival') ||
+      (source.side !== target.side && extra[target.fighter.id]?.cannotDieTo?.(game, target, source)) ? 1 : 0;
     // Kurama Chakra Mode II Naruto's Kurama Chakra Mode: damage dealt to him lands in thirds over 3 turns.
     const spread = extra[target.fighter.id]?.spreadDamage;
     if (spread && Math.round(value) > 0) value = spread(game, target, source, Math.round(value));
@@ -631,7 +732,17 @@ globalThis.ShinobiCombat = (() => {
         if (!target.hp) defeat(game, target);
       }).ignoresStun = true;
     }
+    // Blood Curse Ritual: damage Hidan deals to himself heals him instead, and the cursed enemy takes it.
+    if (source === target && !game.bloodCurseSharing && target.bloodCurse?.owner && bloodCursePartner(game, target)) {
+      const amount = Math.max(0, Math.round(value));
+      const partner = bloodCursePartner(game, target);
+      game.bloodCurseSharing = true;
+      try { heal(game, target, amount); } finally { game.bloodCurseSharing = false; }
+      shareBloodCurse(game, target, () => bloodCurseDamage(game, partner, amount));
+      return 0;
+    }
     const { hpLost: damage } = resolution.applyResolvedDamage(target, Math.max(0, Math.round(value)), minimum);
+    if (damage) shareBloodCurse(game, target, partner => bloodCurseDamage(game, partner, damage));
     if (damage && source.side !== target.side) {
       (source.lastHit ??= new Map()).set(target, game.turn);
     }
@@ -710,9 +821,11 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function disrupt(game, unit, allowed, source, transfer = false) {
+    if (ignoredBy(game, unit, source) || reversedEffect(game, unit, source)) return;
     if (game.context?.noEffects || kamuiTransportBlocks(game, source, unit) || monsterTauntBlocks(game, source, unit)) return;
     if (effect(game, source, 'drainSuppressed')) return;
     if (effect(game, unit, 'chakraShelter') || effect(game, unit, 'madaraWoodClones') ||
+        (source.side !== unit.side && unit.hiashiCloak > 0) ||
         (source.side !== unit.side && extra[unit.fighter.id]?.chakraShelter) ||
         (source.side !== unit.side && effect(game, unit, 'kuramaShare')) ||
         (source.side !== unit.side && effect(game, unit, 'perfectSusanoo'))) return;
@@ -733,6 +846,8 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function stun(game, unit, type, rounds, ignoreGuard = false) {
+    if (ignoredBy(game, unit) || reversedEffect(game, unit)) return;
+    const requested = rounds;
     if (effect(game, unit, 'longerStun')) rounds++;
     rounds -= effect(game, game.context?.source ?? unit, 'stunShortened') || 0;
     if (rounds <= 0) return;
@@ -752,6 +867,8 @@ globalThis.ShinobiCombat = (() => {
     // Kurama's The Fox Unleashed and Shukaku's The Shukaku Unleashed: stuns on him last 1 less turn.
     if ((unit.kyuubiUnleashed || unit.beastUnleashed) && --rounds <= 0) return;
     apply(game, unit, 'stun', rounds, (effect(game, unit, 'stun') ?? []).concat(type), true);
+    // Blood Curse Ritual: the stun Hidan or his cursed enemy receives is also received by the other.
+    shareBloodCurse(game, unit, partner => stun(game, partner, type, requested, true));
     // Shinobi War A (S): being stunned resets Version 2 Lightning Cloak's dodge chance.
     if (unit.allianceDodgeStacks && effect(game, unit, 'stun')) {
       unit.allianceDodgeStacks = 0;
@@ -760,10 +877,10 @@ globalThis.ShinobiCombat = (() => {
     if (living(game, unit.side).some(ally => effect(game, ally, 'adaptivePainting'))) guard(game, unit);
   }
 
-  function tick(game, source, rounds, action, shouldContinue = () => true, removable = null) {
+  function tick(game, source, rounds, action, shouldContinue = () => true, removable = null, displayTargets = null) {
     rounds -= game.context?.shorter ?? 0;
     for (let round = 1; round < rounds; round++) {
-      game.ticks.push({ turn: game.turn + round * 2, source, action, shouldContinue, context: game.context, removable });
+      game.ticks.push({ turn: game.turn + round * 2, source, action, shouldContinue, context: game.context, displayOrigin: game.statusContext, removable, displayTargets });
     }
   }
 
@@ -775,8 +892,8 @@ globalThis.ShinobiCombat = (() => {
     if (!unit.hp) defeat(game, unit);
   }
 
-  function later(game, source, rounds, action) {
-    const entry = { turn: game.turn + rounds * 2, source, action, shouldContinue: () => true, context: game.context };
+  function later(game, source, rounds, action, displayTargets) {
+    const entry = { turn: game.turn + rounds * 2, source, action, shouldContinue: () => true, context: game.context, displayTargets: displayTargets && new Set(displayTargets) };
     game.ticks.push(entry);
     return entry;
   }
@@ -803,7 +920,7 @@ globalThis.ShinobiCombat = (() => {
   const extra = globalThis.buildShinobiKits({
     transform, dealsDamage,
     apply, chakraTypes, chakraIcons, damageFlags, defeat, disrupt, effect, effectAction, gainChakra, guard, harm,
-    delayedDamage, heal, later, living, mark, marked, rift, accelerateRift, stun, tick,
+    delayedDamage, heal, later, living, mark, marked, rift, accelerateRift, stun, tick, putReadySkillsOnCooldown, withStatusContext,
     copyMoves: (g, u) => u.fighter.skills.slice(0, slotCount(g, u)).flatMap((_skill, index) => {
       const move = moveFor(g, u, index);
       return move?.target === 'enemy' && !move.allow ? [{ ...move, copiedSkill: skillFor(g, u, index) }] : [];
@@ -855,7 +972,11 @@ globalThis.ShinobiCombat = (() => {
     if (!unit.hp || !Number.isInteger(index) || index < 0 || index >= slots) return;
     unit.rifts ??= new Map();
     if (unit.rifts.has(index) || unit.rifts.size >= slots - 1 || [...unit.rifts.values()].some(entry => !entry.permanent)) return;
-    unit.rifts.set(index, { owner, skill, from: game.turn, unused: 0, extra: 0, permanent: false });
+    const origin = game.statusContext ?? game.context;
+    const leftEye = origin?.source === owner && origin.name === 'Left-Eye Kamui';
+    unit.rifts.set(index, { owner, skill, from: game.turn, unused: 0, extra: 0, permanent: false,
+      origin: { side: owner.side, slot: owner.slot, index: leftEye ? origin.index : 5,
+        name: leftEye ? origin.name : skill.name, harmful: true } });
     game.log.push(`${nameOf(unit)}'s ${unit.fighter.skills[index]?.name ?? 'skill'} was sent into a Space-Time Rift.`);
   }
   function stepRift(game, unit, index, entry) {
@@ -923,6 +1044,8 @@ globalThis.ShinobiCombat = (() => {
     const lizardTax = effect(game, unit, 'goofyLizardTax');
     if (lizardTax && isHarmful(move)) costs.push(lizardTax);
     if (effect(game, unit, 'bloodlineTax') && isHarmful(move)) costs.push('bloodline');
+    if (effect(game, unit, 'pretaNinjutsuTax')) costs.push('ninjutsu');
+    if (effect(game, unit, 'pretaBloodlineTax')) costs.push('bloodline');
     if (effect(game, unit, 'mindShatter')) {
       const types = { physical: 'taijutsu', chakra: 'ninjutsu', mental: 'genjutsu', affliction: 'bloodline' };
       const classes = skillFor(game, unit, index).classes.toLowerCase().split(/[^a-z]+/);
@@ -953,10 +1076,32 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function isHarmful(move) {
-    return move?.harmful ?? ['enemy', 'all enemies', 'two enemies'].includes(move?.target);
+    return move?.harmful ?? ['enemy', 'all enemies', 'two enemies', 'enemy or all enemies'].includes(move?.target);
   }
 
-  function options(game, unit, index, { ignoreCost = false } = {}) {
+  function chouzaBlocksTarget(game, actor, target, harmful) {
+    if (target === actor) return false;
+    if (!harmful) return target.side === actor.side && Boolean(effect(game, actor, 'chouzaGrapple'));
+    const chouza = effect(game, actor, 'chouzaBarrier');
+    return Boolean(chouza && target.side === chouza.side && target !== chouza);
+  }
+
+  // Targets a skill can be used on now. A character that ignores everything (Gedo Mazo while Dormant) is never one,
+  // except for its own skills on itself.
+  function options(game, unit, index, settings) {
+    const choices = optionsIncludingIgnoring(game, unit, index, settings);
+    if (!choices.length) return choices;
+    const move = moveFor(game, unit, index);
+    const open = target => (target === unit || !ignoresAll(game, target)) &&
+      !chouzaBlocksTarget(game, unit, target, move.target === 'any' ? target.side !== unit.side : isHarmful(move));
+    return choices.filter(choice => {
+      if (typeof choice !== 'string') return Array.isArray(choice) ? choice.every(open) : open(choice);
+      const chouza = effect(game, unit, 'chouzaBarrier');
+      return choice !== 'all enemies' || !chouza || living(game, 1 - unit.side).includes(chouza);
+    });
+  }
+
+  function optionsIncludingIgnoring(game, unit, index, { ignoreCost = false, targetAs } = {}) {
     if (game.winner !== null || unit.side !== active(game) || !unit.hp || unit.acted === game.turn ||
         unit.effects.forgotten?.until >= game.turn) return [];
     if ((unit.izanamiLocks?.[index] ?? -1) >= game.turn) return [];
@@ -981,7 +1126,12 @@ globalThis.ShinobiCombat = (() => {
     if (!rage && effect(game, unit, 'nonMentalHarmStun') && isHarmful(move) && !classes.includes('mental')) return [];
     if (resolution.skillClassIsBlocked(classes.split(/[^a-z-]+/), stunTypes, { allowNegation: true })) return [];
     if (starter?.allowsSkill?.(game, unit, index) === false) return [];
-    const type = move.target;
+    // A choice between the enemy team and one enemy (Might Guy (8th Gate)'s Evening Elephant Next Steps): 'all enemies'
+    // picks the first option, and any enemy the skill could target on its own picks the second.
+    if (move.target === 'enemy or all enemies' && !targetAs) {
+      return ['all enemies', ...optionsIncludingIgnoring(game, unit, index, { ignoreCost, targetAs: 'enemy' })];
+    }
+    const type = targetAs ?? move.target;
     // Enemies this skill can reach: a harmful skill can't be used on an invulnerable enemy.
     const reachable = target => (type !== 'any' && !isHarmful(move)) || !unreachable(game, unit, index, move, target, classes);
     if (type === 'self') return resolution.selectSkillTargets({
@@ -1056,6 +1206,7 @@ globalThis.ShinobiCombat = (() => {
         + (effect(game, unit, 'lightningTax') || 0) + (unit.fusionTax ?? 0)
         // Chomei Tailed Beast Bomb: permanent stacking cooldown increase.
         + (effect(game, unit, 'chomeiBomb') || 0)
+        + (effect(game, unit, 'hiashiPalmTax') || 0)
         // Thousand Hands (Kazekage Puppeteer Sasori (S)): +1 cooldown while its Barrier is on this fighter.
         + (unit.outgoingBarriers?.some(layer => layer.cooldownTax && layer.points > 0 && layer.until >= game.turn) ? 1 : 0);
       const cooldown = (Number(skill.cooldown) || 0) + spiderTax + moveTax - (effect(game, unit, 'teamTactics') ? 1 : 0);
@@ -1092,6 +1243,10 @@ globalThis.ShinobiCombat = (() => {
       const pool = open.length ? open : choices;
       recipients = pool[Math.floor(game.random() * pool.length)];
     }
+    if (harmful && recipients && !Array.isArray(recipients) && recipients.side !== unit.side) {
+      const guard = effect(game, recipients, 'chouzaCover');
+      if (guard?.hp && !effect(game, recipients, 'ignoreHelpful')) recipients = guard;
+    }
     const actual = Array.isArray(recipients) ? recipients : [recipients];
     const skillClasses = classes.split(/[^a-z-]+/);
     const { counterable, reflectable } = resolution.skillInterruptionRules({
@@ -1116,10 +1271,24 @@ globalThis.ShinobiCombat = (() => {
       if (guardSource.hp) harm(game, guardSource, unit, 30, 'ignoresGuard');
       game.log.push(`${nameOf(unit)} was countered.`);
     }
+    const wall = harmful && reflectable && !trappedOutgoing && !blockedOutgoing && effect(game, unit, 'hiashiPalmWall');
+    if (wall?.owner?.hp) {
+      delete unit.effects.hiashiPalmWall;
+      const pool = living(game, unit.side).filter(target => !ignoresAll(game, target));
+      const targets = [];
+      for (let i = 0; pool.length && i < (wall.owner.hiashiCloak > 0 ? 2 : 1); i++) {
+        targets.push(pool.splice(Math.floor(game.random() * pool.length), 1)[0]);
+      }
+      game.context.hiashiReflectedTargets = targets;
+      game.log.push(`${nameOf(wall.owner)} reflected ${name} with Air Vacuum Palm Wall.`);
+    }
     let activeIzanagi = [];
     let acceptedPositions;
-    const resolved = resolution.resolveCastRecipients(actual, {
+    const reflected = game.context.hiashiReflectedTargets;
+    const resolved = resolution.resolveCastRecipients(reflected ?? actual, {
       eligible: recipient => {
+        if (chouzaBlocksTarget(game, unit, recipient, harmful)) return false;
+        if (ignoredBy(game, recipient, unit)) return false;
         if (kamuiTransportBlocks(game, unit, recipient)) return false;
         if (recipient.side !== unit.side && effect(game, recipient, 'tenTailsShield') && !move.tenTailsRod) return false;
         // An area skill passes over an invulnerable enemy: it has no effect on them, and their counters stay up
@@ -1154,12 +1323,20 @@ globalThis.ShinobiCombat = (() => {
         }
         return true;
       },
-      accepts: recipient => !blockedOutgoing && (!harmful || recipient.side === unit.side ||
-        (!triggerTraps(game, unit, recipient, classes, counterable, false, { harmful, skill, index }) &&
-          !game.context.nullify?.has(recipient))),
+      accepts: recipient => {
+        if (blockedOutgoing) return false;
+        const reversal = effect(game, recipient, 'pretaEnergyReversal');
+        if (reversal && !trappedOutgoing && !skillClasses.includes('physical')) {
+          reversal({ harmful, source: unit });
+          return false;
+        }
+        return !harmful || recipient.side === unit.side ||
+          (!triggerTraps(game, unit, recipient, classes, counterable, false, { harmful, skill, index }) &&
+            !game.context.nullify?.has(recipient));
+      },
       beforeRedirect(targets) {
-        if (move.target === 'two enemies') acceptedPositions = targets.map(target => actual.indexOf(target));
-        if (!Array.isArray(recipients) && targets.length && game.context.redirectTarget?.hp) {
+        if (move.target === 'two enemies' && !reflected) acceptedPositions = targets.map(target => actual.indexOf(target));
+        if (!reflected && !Array.isArray(recipients) && targets.length && game.context.redirectTarget?.hp) {
           targets[0] = game.context.redirectTarget;
         }
         for (const recipient of targets) {
@@ -1175,7 +1352,7 @@ globalThis.ShinobiCombat = (() => {
         }
         if (harmful) activeIzanagi = targets.filter(recipient => recipient.izanagi);
       },
-      redirect: harmful && reflectable ? recipient => {
+      redirect: harmful && reflectable && !reflected ? recipient => {
         let redirected = recipient;
         const linked = effect(game, recipient, 'reflectTo');
         if (linked?.hp && !effect(game, recipient, 'ignoreHelpful')) redirected = linked;
@@ -1218,14 +1395,18 @@ globalThis.ShinobiCombat = (() => {
         return redirected;
       } : undefined,
     });
+    const barrier = unit.effects.chouzaBarrier;
+    if (harmful && barrier?.until >= game.turn && actual.includes(barrier.value)) barrier.until -= 2;
     const allowed = resolved.filter(recipient => !kamuiTransportBlocks(game, unit, recipient));
+    if (reflected) game.context.hiashiReflectedTargets = allowed;
     // Leave a blocked target’s position empty so the other hit keeps its original effect.
     const ordered = acceptedPositions && actual.map((_, position) => {
       const recipient = resolved[acceptedPositions.indexOf(position)];
       return recipient && allowed.includes(recipient) ? recipient : null;
     });
     if (effect(game, unit, 'leeStrain')) unit.hp = Math.max(1, unit.hp - 10);
-    if (unit.hp && !trappedOutgoing && !blockedOutgoing && (allowed.length || move.target === 'all enemies')) {
+    if (unit.hp && !trappedOutgoing && !blockedOutgoing && (allowed.length || move.target === 'all enemies' ||
+        (move.target === 'enemy or all enemies' && target === 'all enemies'))) {
       const eligible = harmful || move.target === 'self' ? allowed
         : allowed.filter(recipient => !effect(game, recipient, 'friendlyGuard') || recipient === unit);
       if (eligible.length || Array.isArray(recipients)) {
@@ -1246,6 +1427,15 @@ globalThis.ShinobiCombat = (() => {
             }).delayedCast = true;
           } : undefined,
           beforeEffects() {
+            if (reflected) {
+              for (const recipient of eligible) {
+                const stacks = (effect(game, recipient, 'hiashiPalmTax') ?? 0) + 1;
+                withStatusContext(game, wall.origin, () => apply(game, recipient, 'hiashiPalmTax', Infinity, stacks, true));
+                if (recipient.effects.hiashiPalmTax?.value === stacks) {
+                  recipient.effects.hiashiPalmTax.lines = [`Skill cooldowns permanently increased by ${stacks} turn${stacks === 1 ? '' : 's'}.`];
+                }
+              }
+            }
             if (game.context.tauntTargets) {
               for (const target of eligible) game.context.tauntTargets.add(target);
             }
@@ -1268,7 +1458,14 @@ globalThis.ShinobiCombat = (() => {
             }
           },
           apply: effect => safely(game, `${unit.fighter.name}'s ${name}`,
-            () => effect.action(game, unit, ordered ?? (Array.isArray(recipients) ? eligible : eligible[0]))),
+            () => {
+              if (reflected && !Array.isArray(recipients)) {
+                for (const recipient of eligible) effect.action(game, unit, recipient);
+              } else {
+                const targets = reflected && move.target === 'two enemies' ? [eligible[0], eligible[1]] : eligible;
+                effect.action(game, unit, ordered ?? (Array.isArray(recipients) ? targets : eligible[0]));
+              }
+            }),
           afterEffects() {
             if (harmful) for (const recipient of eligible) {
               if (recipient.side === unit.side) continue;
@@ -1345,7 +1542,14 @@ globalThis.ShinobiCombat = (() => {
       if (!recipient.izanagi) recipient.cooldown[0] = Math.max(recipient.cooldown[0], game.turn + 4);
     }
     for (const after of game.context.afterAction ?? []) after();
-    extra[unit.fighter.id]?.afterCast?.(game, unit, { harmful });
+    if (harmful && !trappedOutgoing && !blockedOutgoing) {
+      for (const recipient of new Set(allowed)) {
+        if (recipient.side !== unit.side && recipient.hiashiCloak > 0) recipient.hiashiCloak--;
+      }
+    }
+    extra[unit.fighter.id]?.afterCast?.(game, unit, { harmful, targets: allowed });
+    // The Son Goku sealed: the host's new harmful skills burn their target once.
+    if (unit.beastHost) extra[unit.beastHost]?.hostAfterCast?.(game, unit, { harmful, targets: allowed });
     if (unit.kyuubi) kurama?.hostAfterCast(game, unit);
     if (unit.clearDrainAfterAct) {
       if (unit.effects.weakness === unit.clearDrainAfterAct) delete unit.effects.weakness;
@@ -1398,7 +1602,11 @@ globalThis.ShinobiCombat = (() => {
       if (unit.acted !== game.turn) effect(game, unit, 'sonGokuFlowerFruit')?.(game);
       const chamber = effect(game, unit, 'tortureChamber');
       if (chamber?.hp && unit.acted !== game.turn) harm(game, chamber, unit, 20, 'piercing');
-      if (effect(game, unit, 'cooldownFreeze')) unit.cooldown = unit.cooldown.map(until => until > game.turn ? until + 2 : until);
+      if (effect(game, unit, 'cooldownFreeze')) {
+        const freeze = until => until > game.turn ? until + 2 : until;
+        unit.cooldown = unit.cooldown.map(freeze);
+        if (unit.hiashiCooldownLocks) unit.hiashiCooldownLocks = unit.hiashiCooldownLocks.map(freeze);
+      }
     }
     for (const roshi of game.teams.flat().filter(unit => unit.hp && effect(game, unit, 'magmaField'))) {
       living(game, 1 - roshi.side).forEach(enemy => harm(game, roshi, enemy, roshi.fieryBody ?? 1, 'affliction'));
@@ -1467,6 +1675,8 @@ globalThis.ShinobiCombat = (() => {
       if (unit.shukakuHost) extra['/chars/shukaku']?.hostBeforeTurn(game, unit);
       // The Matatabi sealed: 1 extra random chakra every turn.
       if (unit.matatabiHost) extra['/chars/matatabi']?.hostBeforeTurn(game, unit);
+      // Isobu, Son Goku, Kokuo, Saiken, Chomei or Gyuki sealed: 1 extra random chakra every turn and the beast's perk.
+      if (unit.beastHost) extra[unit.beastHost]?.hostBeforeTurn?.(game, unit);
       if (unit.butterflyControl) unit.extraRandomCost = Math.max(0, (unit.extraRandomCost ?? 0) - 1);
       if (unit.pinned?.hp) harm(game, unit, unit.pinned, 5, 'affliction');
       if (effect(game, unit, 'copying')) {
@@ -1507,17 +1717,28 @@ globalThis.ShinobiCombat = (() => {
   }
 
   function cooldownRemaining(game, unit, index, move = moveFor(game, unit, index)) {
-    if (move?.overrideCooldown) return 0;
-    return resolution.tickCooldown(Math.ceil(((unit.cooldown[move?.cooldownSlot ?? index] ?? 0) - game.turn) / 2), 0);
+    const slot = move?.cooldownSlot ?? index;
+    const expires = move?.overrideCooldown ? unit.hiashiCooldownLocks?.[slot] : unit.cooldown[slot];
+    return resolution.tickCooldown(Math.ceil(((expires ?? 0) - game.turn) / 2), 0);
+  }
+
+  function putReadySkillsOnCooldown(game, unit, turns) {
+    for (let index = 0; index < slotCount(game, unit); index++) {
+      const move = moveFor(game, unit, index);
+      if (!move || cooldownRemaining(game, unit, index, move)) continue;
+      const cooldowns = move.overrideCooldown ? (unit.hiashiCooldownLocks ??= []) : unit.cooldown;
+      cooldowns[move.cooldownSlot ?? index] = game.turn + turns * 2;
+    }
   }
 
   // The skills currently affecting a character, newest last: one entry per skill, with the turn its
   // longest effect ends on (Infinity for permanent ones).
   function statuses(game, unit) {
     const found = new Map();
+    const statusKey = origin => `${origin.side}:${origin.slot}:${origin.index}:${origin.name}`;
     // An effect can carry its own tip lines (e.g. which of Tenten's weapons hit this turn), shown above the usual ones.
     function add(origin, until, lines) {
-      const key = `${origin.side}:${origin.slot}:${origin.index}`;
+      const key = statusKey(origin);
       const entry = found.get(key);
       if (!entry) found.set(key, { ...origin, until, ...(lines?.length ? { lines: [...lines] } : {}) });
       else {
@@ -1525,12 +1746,99 @@ globalThis.ShinobiCombat = (() => {
         if (lines?.length) entry.lines = [...(entry.lines ?? []), ...lines];
       }
     }
+    // Some effects are carried by a trap, defense layer or scheduled hit rather than a status or mark.
+    // Only expose effects documented for this recipient, and keep invisible casts concealed.
+    function documented(origin) {
+      const source = origin?.source;
+      if (!source || !Number.isInteger(origin.index)) return;
+      const skill = source.fighter.skills.find(entry => entry.name === origin.name);
+      if (!skill || /\binvisible\b/i.test(skill.description) || /\binvisible\b/i.test(skill.classes)) return;
+      const harmful = source.side !== unit.side;
+      const group = harmful ? 'enemy' : source === unit ? 'self' : 'ally';
+      if (!globalThis.shinobiEffectTips?.[source.fighter.id]?.[origin.name]?.[group]?.length) return;
+      return { side: source.side, slot: source.slot, index: origin.index, name: origin.name, harmful };
+    }
+    function addDocumented(origin, until) {
+      const visible = until >= game.turn && documented(origin);
+      if (visible) add(visible, until);
+    }
+    if (unit.hiashiCloak > 0) {
+      const name = 'Passive: Hiashi Kyuubi Cloak';
+      const index = unit.fighter.skills.findIndex(skill => skill.name === name);
+      if (index >= 0) add({ side: unit.side, slot: unit.slot, index, name, harmful: false }, Infinity,
+        [`Cloak stacks: ${unit.hiashiCloak}.`]);
+    }
     for (const entry of Object.values(unit.effects)) {
       if (entry?.origin && entry.until >= game.turn && (entry.from ?? -1) <= game.turn + 1) add(entry.origin, entry.until, entry.lines);
+      if (entry?.displayOrigin && (entry.from ?? -1) <= game.turn) addDocumented(entry.displayOrigin, entry.until);
     }
     for (const { origin, source, name } of unit.statusMarks?.values() ?? []) {
       const until = unit.marks.get(source)?.[name] ?? -1;
       if (until >= game.turn) add(origin, until);
+    }
+    for (const trap of unit.traps) if (trap.owner.hp && !trap.spent) addDocumented(trap.origin, trap.until);
+    for (const watcher of unit.castWatchers ?? []) if (watcher.active()) addDocumented(watcher.origin, watcher.until);
+    for (const display of unit.displayEffects?.values() ?? []) {
+      if (display.from <= game.turn && display.until >= game.turn && display.active()) addDocumented(display.origin, display.until);
+    }
+    for (const modifier of unit.modifiers) if (modifier.reduction > 0) addDocumented(modifier.origin, modifier.until);
+    for (const layer of unit.barriers ?? []) {
+      if (layer.points <= 0) continue;
+      addDocumented(layer.origin, layer.until);
+      if (!layer.contributions) continue;
+      let absorbed = layer.contributions.reduce((sum, entry) => sum + entry.points, 0) - layer.points;
+      const remaining = new Map();
+      for (const entry of layer.contributions) {
+        const points = Math.max(0, entry.points - absorbed);
+        absorbed = Math.max(0, absorbed - entry.points);
+        const origin = points > 0 && documented(entry.origin);
+        if (!origin) continue;
+        const key = statusKey(origin);
+        const existing = remaining.get(key) ?? { origin, points: 0 };
+        existing.points += points;
+        remaining.set(key, existing);
+      }
+      for (const { origin, points } of remaining.values()) {
+        const key = statusKey(origin);
+        if (!found.has(key)) add({ ...origin, onlyLines: true }, layer.until,
+          [`Destructible defense remaining: ${points}.`]);
+      }
+    }
+    for (const tick of game.ticks) {
+      const target = tick.removable?.target;
+      if ((target ? target === unit : tick.displayTargets?.has(unit)) && (tick.source.hp || tick.resolveWhileDefeated)) {
+        addDocumented(tick.displayOrigin ?? tick.context, tick.turn);
+      }
+    }
+    for (const [index, rift] of unit.rifts ?? []) {
+      const name = unit.fighter.skills[index]?.name ?? 'Skill';
+      add(rift.origin, rift.permanent ? Infinity : game.turn + (3 - rift.unused) * 2 - 1,
+        [rift.permanent ? `${name} is lost to the Rift.` : `${name} is replaced by Space-Time Rift.`]);
+    }
+    for (const [source, infections] of unit.nanoInfections ?? []) {
+      if (!infections.length) continue;
+      const counts = [0, 0, 0, 0];
+      for (const stack of infections) counts[stack.tier]++;
+      const tiers = ['Primary', 'Lesser', 'Minor', 'Trace'];
+      add({ side: source.side, slot: source.slot, index: 0, name: 'Nano Beetles Cloud', harmful: true },
+        game.turn + Math.max(...infections.map(stack => stack.remaining)) * 2 - 1,
+        [counts.flatMap((count, tier) => count ? [`${tiers[tier]}: ${count}`] : []).join(', ') + '.']);
+    }
+    const stacks = new Map();
+    for (const effect of game.recurring) {
+      const { source, status } = effect;
+      if (status?.target !== unit || !source.hp || !effect.active()) continue;
+      const key = `${source.side}:${source.slot}:${status.index}:${status.name}`;
+      const entry = stacks.get(key) ?? { side: source.side, slot: source.slot, index: status.index,
+        name: status.name, harmful: source.side !== unit.side, count: 0 };
+      entry.count++;
+      stacks.set(key, entry);
+    }
+    for (const { count, ...origin } of stacks.values()) add(origin, Infinity, [`${origin.name} stacks: ${count}.`]);
+    for (const layer of unit.shieldLayers) {
+      const origin = documented(layer.origin);
+      if (!origin || found.has(statusKey(origin))) continue;
+      add({ ...origin, onlyLines: true }, Infinity, ['Grants destructible defense while its shield remains.']);
     }
     return [...found.values()];
   }
@@ -1543,7 +1851,9 @@ globalThis.ShinobiCombat = (() => {
   function lastingEvasion(game, unit) {
     const own = extra[unit.fighter.id]?.dodgeChance?.(game, unit) ?? 0;
     const sealed = unit.kyuubi ? kurama?.hostEvasion(game, unit) ?? 0 : 0;
-    return 1 - (1 - own) * (1 - sealed);
+    // The Chomei sealed: the host's Evasion.
+    const beast = unit.beastHost ? extra[unit.beastHost]?.hostDodgeChance?.(game, unit) ?? 0 : 0;
+    return 1 - (1 - own) * (1 - sealed) * (1 - beast);
   }
 
   function evasionChance(game, unit) {
@@ -1560,5 +1870,5 @@ globalThis.ShinobiCombat = (() => {
   }
 
   return { create, active, cast, end, turnEnd, options, matchesTarget, skillName, skillFor, skillCosts, cooldownRemaining, ready, chakraTypes, effect, statuses, evasionChance, slotCount,
-    pairOf, pairsTogether, validTeam, randomTeam };
+    pairOf, pairsTogether, squadOf, wholeSquad, validTeam, randomTeam, chouzaBlocksTarget };
 })();

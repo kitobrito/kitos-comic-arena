@@ -1,7 +1,8 @@
 'use strict';
 
-// Points for every finished Shinobi match: ranked pays 10 for a win and 3 for a loss, quick and private games
-// 5 and 1. Surrendering again right after surrendering your last match pays both players only 1.
+// Points for every finished Shinobi match: ranked pays 15 for a win and 5 for a loss, quick and private games
+// 5 and 1. A surrender pays both players only 1 when the surrendering player also surrendered their last match,
+// or when the same two players' last game against each other also ended in a surrender.
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const fs = require('node:fs');
@@ -96,44 +97,68 @@ async function setup(t, names, bots = null) {
         await request(other, 'api/queue', { method: 'DELETE', status: 204 });
         return match.id;
     }
-    return { request, points, stored, play, writes };
+    // Stands in for history that is slow to build through the API (a game played out to the end).
+    const seed = (username, fields) => users.updateOne({ username }, {
+        $set: Object.fromEntries(Object.entries(fields).map(([key, value]) => [`shinobiArena.${key}`, value])),
+    });
+    return { request, points, stored, play, writes, seed };
 }
 
 test('quick, private and ranked games pay their points, and repeated surrenders pay both players 1', async t => {
-    const { points, stored, play } = await setup(t, ['Ann', 'Ben']);
-    const total = async () => [await points('Ann'), await points('Ben')];
+    const names = ['Ann', 'Ben', 'Cal', 'Dee'];
+    const { points, stored, play, seed } = await setup(t, names);
+    const total = async () => Promise.all(names.map(points));
 
     // Ann's first surrender: the usual quick-game points.
     await play('quick', ['Ann', 'Ben'], 'Ann');
-    assert.deepEqual(await total(), [1, 5]);
+    assert.deepEqual(await total(), [1, 5, 0, 0]);
     assert.equal((await stored('Ann')).surrenderStreak, 1);
     assert.equal((await stored('Ben')).surrenderStreak, 0);
+    assert.deepEqual((await stored('Ann')).opponents, [{ username: 'Ben', surrendered: true }]);
 
-    // She surrenders the next one too: both players get 1.
+    // She surrenders her next game too: both players get 1.
     await play('quick', ['Ann', 'Ben'], 'Ann');
-    assert.deepEqual(await total(), [2, 6]);
-    // And a third time, in ranked: still 1 each, but the ranked result itself counts as usual.
-    await play('ranked', ['Ann', 'Ben'], 'Ann');
-    assert.deepEqual(await total(), [3, 7]);
+    assert.deepEqual(await total(), [2, 6, 0, 0]);
+    // And a third time, in ranked against someone new: still 1 each, but the ranked result itself counts.
+    await play('ranked', ['Ann', 'Cal'], 'Ann');
+    assert.deepEqual(await total(), [3, 6, 1, 0]);
     assert.equal((await stored('Ann')).surrenderStreak, 3);
     assert.equal((await stored('Ann')).ranked.losses, 1);
+    assert.equal((await stored('Cal')).ranked.wins, 1);
+
+    // Ben surrenders a private game to Cal: his first, and they have never played, so the usual private points.
+    await play('private', ['Ben', 'Cal'], 'Ben');
+    assert.deepEqual(await total(), [3, 7, 6, 0]);
+    // Cal surrenders the rematch. It's Cal's first surrender, but the two are taking turns surrendering to each
+    // other, so both get 1.
+    await play('ranked', ['Ben', 'Cal'], 'Cal');
+    assert.deepEqual(await total(), [3, 8, 7, 0]);
     assert.equal((await stored('Ben')).ranked.wins, 1);
+    // Ben hasn't surrendered since, but his last game against Ann ended in a surrender: 1 each again.
+    await play('ranked', ['Ann', 'Ben'], 'Ben');
+    assert.deepEqual(await total(), [4, 9, 7, 0]);
 
-    // Ben surrenders a private game: his first, so the usual private points. Ann didn't surrender, so her count
-    // starts over.
-    await play('private', ['Ann', 'Ben'], 'Ben');
-    assert.deepEqual(await total(), [8, 8]);
+    // A first surrender between two players who have never played: a ranked win pays 15 and a loss 5.
+    await play('ranked', ['Ann', 'Dee'], 'Dee');
+    assert.deepEqual(await total(), [19, 9, 7, 5]);
     assert.equal((await stored('Ann')).surrenderStreak, 0);
-    assert.equal((await stored('Ben')).surrenderStreak, 1);
 
-    // Ann surrenders again: her first in a row now, so the full points.
-    await play('ranked', ['Ann', 'Ben'], 'Ann');
-    assert.deepEqual(await total(), [11, 18]);
-    assert.equal((await stored('Ben')).surrenderStreak, 0);
+    // Once two players' last game against each other was played out (no surrender), a surrender pays in full.
+    await seed('Ben', { surrenderStreak: 0, opponents: [{ username: 'Cal', surrendered: false }] });
+    await seed('Cal', { surrenderStreak: 0, opponents: [{ username: 'Ben', surrendered: false }] });
+    await play('quick', ['Ben', 'Cal'], 'Cal');
+    assert.deepEqual(await total(), [19, 14, 8, 5]);
+
+    // Each player remembers only their 20 most recent opponents, newest last.
+    await seed('Dee', { opponents: Array.from({ length: 20 }, (_, index) => ({ username: `Old${index}`, surrendered: true })) });
+    await play('quick', ['Dee', 'Cal'], 'Cal');
+    const remembered = (await stored('Dee')).opponents;
+    assert.equal(remembered.length, 20);
+    assert.deepEqual(remembered.at(-1), { username: 'Cal', surrendered: true });
+    assert.equal(remembered[0].username, 'Old1');
 
     // Only the most recent quick and private games are remembered (enough to never pay one twice).
-    assert.ok((await stored('Ann')).casualMatches.length <= 50);
-    assert.equal((await stored('Ann')).casualMatches.length, 3);
+    assert.equal((await stored('Ann')).casualMatches.length, 2);
 });
 
 test('a quick game against a bot pays only the player, and a settled match is never paid twice', async t => {
@@ -146,29 +171,33 @@ test('a quick game against a bot pays only the player, and a settled match is ne
     assert.equal(await points('Cal'), 1);
     assert.deepEqual(writes, process.env.SHINOBI_TEST_MONGODB_URI ? [] : ['Cal'], 'the bot has no account to pay');
     assert.equal((await stored('Cal')).surrenderStreak, 1);
+    assert.equal((await stored('Cal')).opponents, undefined, 'bot games keep no opponent list');
     await request('Cal', 'api/resume', { status: 204 });
     assert.equal(await points('Cal'), 1);
 });
 
-test('the Manual, Missions and Store explain the new points, and the news post covers them', async () => {
+test('the Manual, Missions and Store explain the points, and the news post covers the latest change', async () => {
     const site = fs.readFileSync(path.join(__dirname, '../scripts/shinobi-site.js'), 'utf8');
-    assert.ok(!site.includes('a loss earns 1.') && !site.includes('ranked loss earns 1.'), 'no old amounts left');
-    for (const part of ['A ranked win earns 10 points and a ranked loss earns 3', 'A quick or private game earns 5 points for a win and 1 for a loss',
-        'both players only get 1 point'])
+    assert.ok(!/earns 10\b|10 for a win|loss earns 3\b|loss earns 1\./.test(site), 'no old amounts left');
+    for (const part of ['A ranked win earns 15 points and a ranked loss earns 5', 'a ranked game earns 15 for a win and 5 for a loss',
+        'A quick or private game earns 5 points for a win and 1 for a loss', 'both players only get 1 point',
+        "two players' last game against each other also ended in a surrender"])
         assert.ok(site.includes(part), part);
     const saved = [];
     const queries = [];
     const news = { updateOne: async (query, update) => { queries.push(query); saved.push(update.$set); } };
     const appState = { findOne: async () => null, updateOne: async () => {} };
-    await require('../shinobi-match-points-news.cjs')(news, appState, function ObjectId(value) { this.id = value; });
-    assert.equal(queries[0]._id.id, '6a211c110000000000000075');
+    await require('../shinobi-surrender-points-news.cjs')(news, appState, function ObjectId(value) { this.id = value; });
+    assert.equal(queries[0]._id.id, '6a211c1100000000000000a7');
     const text = saved[0].paragraphs.join(' ');
-    for (const part of ['10 points', '3 points', '5 points', '1 point', 'surrender', 'Quick', 'Private'])
+    for (const part of ['15 points', '5 points', '10 and 3', 'last game against each other', 'whichever of them surrendered', 'Quick and private'])
         assert.ok(text.includes(part), part);
     assert.ok(!/ [-–—] /.test(text + ' ' + saved[0].title), 'no dashes');
     const root = path.join(__dirname, '..');
-    assert.ok(fs.readFileSync(path.join(root, 'server.js'), 'utf8').includes("require('./shinobi-match-points-news.cjs')"));
-    const others = fs.readdirSync(root).filter(file => file.endsWith('.cjs') && file !== 'shinobi-match-points-news.cjs')
-        .filter(file => fs.readFileSync(path.join(root, file), 'utf8').includes('6a211c110000000000000075'));
+    const server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
+    assert.ok(server.indexOf("require('./shinobi-surrender-points-news.cjs')") > server.indexOf("require('./shinobi-match-points-news.cjs')"),
+        'published after the first points post, so it shows above it');
+    const others = fs.readdirSync(root).filter(file => file.endsWith('.cjs') && file !== 'shinobi-surrender-points-news.cjs')
+        .filter(file => fs.readFileSync(path.join(root, file), 'utf8').includes('6a211c1100000000000000a7'));
     assert.deepEqual(others, []);
 });

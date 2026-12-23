@@ -1319,9 +1319,13 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
       object-fit: cover;
     }
 
+    .news-change-list {
+      container: news-changes / inline-size;
+    }
+
     .news-change-item {
       display: grid;
-      grid-template-columns: minmax(120px, 176px) minmax(0, 1fr);
+      grid-template-columns: auto minmax(0, 1fr);
       gap: 12px;
       align-items: start;
       padding: 12px;
@@ -1330,6 +1334,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     }
 
     .news-change-art-frame {
+      width: max-content;
       overflow: hidden;
       border: 3px solid var(--line);
       background:
@@ -1340,9 +1345,33 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 
     .news-change-art {
       display: block;
-      width: 100%;
-      aspect-ratio: 1 / 1;
+      width: 75px;
+      height: 75px;
       object-fit: cover;
+    }
+
+    /* Skill pictures are 75x75, the same size as on Characters & Skills.
+       When the news column is narrow (the classic home and phones), the
+       character face and name share one row and the skill changes use the
+       full width below them, so the text keeps room. */
+    @container news-changes (max-width: 520px) {
+      .news-change-group {
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        gap: 10px 12px;
+      }
+
+      .news-change-group-list {
+        display: contents;
+      }
+
+      .news-change-group-list > :not(.news-change-character-name) {
+        grid-column: 1 / -1;
+      }
+
+      .news-change-item {
+        padding: 10px;
+      }
     }
 
     .news-change-header {
@@ -1730,17 +1759,9 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
         align-items: flex-start;
       }
 
-      .news-change-group {
-        grid-template-columns: 1fr;
-      }
-
       .news-change-character {
         width: 84px;
         height: 84px;
-      }
-
-      .news-change-item {
-        grid-template-columns: 1fr;
       }
     }
   </style>
@@ -2698,7 +2719,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             <a class="hero-link" href="charactersandskills.html" data-home-arena="comic">Comic Characters</a>
             <a class="hero-link" href="pokemon-charactersandskills.html" data-home-arena="pokemon"><img class="pokemon-link-art" src="assets/images/PokemonArena/chooseyourstarter/bulbasaurball.jpg" alt="">Pokemon Characters</a>
             <a class="hero-link" href="community.html">Meet The Community</a>
-            <a class="hero-link is-partner" href="https://anime-arena.itch.io/game" target="_blank" rel="noopener noreferrer" aria-label="Try our partnered game Anime-Arena">
+            <a class="hero-link is-partner" href="https://anime-arena.live/" target="_blank" rel="noopener noreferrer" aria-label="Try our partnered game Anime-Arena">
               <img class="hero-partner-logo" src="assets/images/animearenalogo.png" alt="Try our partnered game Anime-Arena">
             </a>
           </div>

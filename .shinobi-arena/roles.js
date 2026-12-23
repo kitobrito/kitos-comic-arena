@@ -189,7 +189,8 @@
     '/chars/yamanaka-inoichi-(s)': 'Disruptor',
     '/chars/morino-ibiki-(s)': 'Assassin',
     '/chars/akimichi-chouza-(s)': 'Protector',
-    '/chars/hyuuga-hiashi-(s)': 'AoE',
+    '/chars/war-chouza': 'Protector',
+    '/chars/hyuuga-hiashi-(s)': 'Disruptor',
     '/chars/nara-shikaku-(s)': 'Controller',
     '/chars/shizune-(s)': 'Healer',
     '/chars/aburame-torune-(s)': 'Remover',
@@ -362,8 +363,14 @@
     '/chars/saiken': 'Afflicter',
     '/chars/chomei': 'Disruptor',
     '/chars/gyuki': 'Afflicter',
+    '/chars/akatsuki-sasuke': 'Afflicter',
     '/chars/kurama': 'Specialist',
     '/chars/kurama-chakra-mode-ii-naruto': 'Support',
+    '/chars/gedo-mazo': 'Scaler',
+    '/chars/might-guy-8th-gate': 'Assassin',
+    // Juubi - Ten-Tails takes the whole team; his Fissions back him up.
+    '/chars/juubi': 'Specialist',
+    '/chars/ten-tails-fission': 'Support',
   };
 
   const cache = new WeakMap();

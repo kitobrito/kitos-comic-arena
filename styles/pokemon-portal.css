@@ -739,8 +739,9 @@ body.pp-body {
   flex: 0 0 auto;
 }
 #news-feed-content .news-change-art {
-  width: 100px;
-  height: 100px;
+  display: block;
+  width: 75px;
+  height: 75px;
   object-fit: cover;
   border-radius: var(--pp-radius);
   border: 1px solid var(--pp-line-strong);

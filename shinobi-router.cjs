@@ -17,7 +17,7 @@ const rankGapSurcharge = 75;
 const startingPoints = 1000;
 // Points for every finished match. Ranked pays the most; quick and private games pay the same.
 const matchPoints = {
-    ranked: { win: 10, loss: 3 },
+    ranked: { win: 15, loss: 5 },
     quick: { win: 5, loss: 1 },
     private: { win: 5, loss: 1 },
 };
@@ -25,19 +25,23 @@ const matchPoints = {
 const repeatSurrenderPoints = 1;
 // Quick and private results are only kept long enough to never pay the same match twice.
 const casualMatchMemory = 50;
+// How each player's last game against their most recent opponents ended, so two players taking turns
+// surrendering to each other only get 1 point each. Older opponents drop off the list.
+const opponentMemory = 20;
 // Ten ranks, one every 5 levels; the six Kage with the most experience get their own titles.
 const ranks = [
     ['Academy Student', 1], ['Genin', 6], ['Chuunin', 11], ['Missing-Nin', 16], ['ANBU', 21],
     ['Jounin', 26], ['Sannin', 31], ['Jinchuuriki', 36], ['Akatsuki', 41], ['Kage', 46],
 ];
-// Ladder experience: same level curve and win/loss experience as Comic and Pokémon Arena.
+// Shinobi needs half as much XP per level. Keep the ladder XP cap separate so existing scores
+// are preserved and level-50 players can keep competing for ladder placement.
 const maxLevel = 50;
 const levelCosts = [
-    [3, 500], [5, 750], [11, 1000], [15, 2000], [20, 2500], [25, 3000],
-    [30, 3500], [35, 4000], [40, 4500], [45, 5000], [49, 5500],
+    [3, 250], [5, 375], [11, 500], [15, 1000], [20, 1250], [25, 1500],
+    [30, 1750], [35, 2000], [40, 2250], [45, 2500], [49, 2750],
 ];
 const costOfLevel = level => level >= maxLevel ? 0 : levelCosts.find(([last]) => level <= last)[1];
-const maxExperience = Array.from({ length: maxLevel - 1 }, (_, index) => costOfLevel(index + 1)).reduce((a, b) => a + b, 0);
+const maxExperience = 151_500;
 function levelFor(experience) {
     let level = 1;
     let spent = 0;
@@ -68,9 +72,11 @@ const fighterContentFiles = [
     'torune-content.js', 'gate-lee-content.js', 'obito-content.js', 'rehabilitated-obito-content.js',
     'goofy-tobi-content.js', 'chiriku-content.js', 'anbu-captains-content.js', 'ten-tailed-obito-content.js',
     'monster-kakuzu-content.js', 'kakashi-shippuden-content.js', 'fukasaku-shima-content.js', 'white-snake-orochimaru-content.js', 'eight-headed-serpent-content.js', 'rinnegan-madara-content.js', 'sharingan-madara-content.js', 'pakura-rework-content.js',
-    'balance-pass-content.js', 'neji-rework-content.js', 'reaper-of-death-content.js', 'drunken-lee-rework-content.js',
+    'balance-pass-content.js', 'neji-rework-content.js', 'reaper-of-death-content.js', 'drunken-lee-rework-content.js', 'hidan-rework-content.js', 'mangekyou-sasuke-rework-content.js', 'akatsuki-sasuke-content.js',
     'puppeteer-chiyo-content.js', 'ten-puppets-chiyo-content.js', 'kazekage-sasori-content.js',
-    'true-form-sasori-content.js', 'shukaku-content.js', 'matatabi-content.js', 'isobu-content.js', 'son-goku-content.js', 'kokuo-content.js', 'saiken-content.js', 'chomei-content.js', 'gyuki-content.js', 'kurama-content.js', 'kurama-chakra-mode-ii-naruto-content.js',
+    'true-form-sasori-content.js', 'shukaku-content.js', 'matatabi-content.js', 'isobu-content.js', 'son-goku-content.js', 'kokuo-content.js', 'saiken-content.js', 'chomei-content.js', 'gyuki-content.js', 'kurama-content.js', 'kurama-chakra-mode-ii-naruto-content.js', 'gedo-mazo-content.js', 'juubi-content.js', 'might-guy-8th-gate-content.js', 'kushimaru-rework-content.js', 'battle-faces-content.js',
+    'ameyuri-ringo-content.js', 'preta-path-rework-content.js', 'war-chouza-content.js', 'hiashi-rework-content.js',
+    'orochimaru-horde-content.js', 'hachibi-bee-defense-content.js', 'retired-fighters.js',
 ];
 
 module.exports = function shinobiRouter(directory, requireSession, getUsers, bots = null, turnDurationMs = durationMs, getMatches = () => null, requirePageSession = requireSession, getCollection = () => null) {
@@ -309,8 +315,20 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         if (!bots || entry.mode === 'private' || Date.now() - entry.queuedAt < bots.queueDelay) return;
         const id = randomUUID();
         const team = engine.randomTeam();
+        // The computer opponent plays as one of the stand-in players, with that player's rank.
+        const level = botProfile(id)?.level;
+        const rank = level ? ranks[rankIndexFor(level)][0] : ranks[0][0];
         Object.assign(entry, { match: await createMatch([username, `${bots.name(id)} (Bot)`],
-            [entry.rank, ranks[0][0]], [entry.team, team], entry.mode, true, id), side: 0 });
+            [entry.rank, rank], [entry.team, team], entry.mode, true, id), side: 0 });
+    }
+    // The stand-in player behind a computer opponent: level and record (the same every time for a match). The
+    // stand-ins' avatars are Comic Arena pictures, so Shinobi keeps the ANBU mask for them.
+    function botProfile(id) {
+        const profile = bots?.profile?.(id);
+        if (!profile) return undefined;
+        const count = value => Math.max(0, Math.floor(Number(value) || 0));
+        return { level: Math.min(maxLevel, Math.max(1, count(profile.level))),
+            ranked: { wins: count(profile.wins), losses: count(profile.losses) } };
     }
 
     function playBotTurn(match) {
@@ -371,14 +389,27 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
 
     // What a finished match pays each side, and each side's surrender streak afterwards. A player's streak
     // counts the matches in a row they ended by surrendering; any match they don't surrender resets it.
-    // Surrendering again while already on a streak pays both players only 1 point.
-    function matchReward(match, streaks) {
+    // A surrender pays both players only 1 point when the surrendering player is already on a streak, or when
+    // the same two players' last game against each other also ended in a surrender (whoever surrendered it),
+    // so taking turns surrendering to each other doesn't pay either.
+    function matchReward(match, arenas) {
         const table = matchPoints[match.mode];
-        const repeated = match.forfeit !== null && (streaks[match.forfeit] ?? 0) >= 1;
+        const surrendered = match.forfeit !== null;
+        const streaks = [0, 1].map(side => arenas[side]?.surrenderStreak ?? 0);
+        const people = match.bot ? [] : match.players;
+        const lastAgainst = people.map((_, side) =>
+            (arenas[side]?.opponents ?? []).find(entry => entry.username === people[1 - side]));
+        const streakRepeated = surrendered && streaks[match.forfeit] >= 1;
+        const pairRepeated = surrendered && lastAgainst.some(entry => entry?.surrendered);
+        const repeated = streakRepeated || pairRepeated;
         return {
             points: [0, 1].map(side => repeated ? repeatSurrenderPoints : side === match.game.winner ? table.win : table.loss),
-            streaks: [0, 1].map(side => side === match.forfeit ? (streaks[side] ?? 0) + 1 : 0),
-            repeatedSurrender: repeated,
+            streaks: [0, 1].map(side => side === match.forfeit ? streaks[side] + 1 : 0),
+            opponents: people.map((_, side) => [
+                ...(arenas[side]?.opponents ?? []).filter(entry => entry.username !== people[1 - side]),
+                { username: people[1 - side], surrendered },
+            ].slice(-opponentMemory)),
+            repeatedSurrender: repeated ? (streakRepeated ? 'streak' : 'pair') : null,
         };
     }
 
@@ -389,10 +420,15 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
             (await getUsers().findOne({ username }, { projection: { shinobiArena: 1 } }))?.shinobiArena));
         // Worked out once and kept with the match, so a settlement that is retried pays exactly the same.
         if (!match.reward) {
-            match.reward = matchReward(match, arenas.map(arena => arena?.surrenderStreak ?? 0));
+            match.reward = matchReward(match, arenas);
             await persistMatch(id, match, true);
         }
-        const { points, streaks } = match.reward;
+        const { points, streaks, opponents = [] } = match.reward;
+        // Bot matches keep no opponent list: the bot never surrenders and has no account.
+        const results = side => ({
+            'shinobiArena.surrenderStreak': streaks[side],
+            ...(opponents[side] ? { 'shinobiArena.opponents': opponents[side] } : {}),
+        });
         // Experience depends on both players' levels before the match; against a bot it counts as an even match.
         const before = arenas.map(arena => getEconomy(arena));
         await Promise.all(players.map((username, side) => {
@@ -402,7 +438,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
                     { username, 'shinobiArena.casualMatches': { $ne: id } },
                     {
                         $push: { 'shinobiArena.casualMatches': { $each: [id], $slice: -casualMatchMemory } },
-                        $set: { 'shinobiArena.surrenderStreak': streaks[side] },
+                        $set: results(side),
                         $inc: { 'shinobiArena.earnedPoints': points[side] },
                     },
                 );
@@ -414,7 +450,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
                 { username, 'shinobiArena.ranked.matches': { $ne: id } },
                 {
                     $addToSet: { 'shinobiArena.ranked.matches': id },
-                    $set: { 'shinobiArena.ranked.experience': experience, 'shinobiArena.surrenderStreak': streaks[side] },
+                    $set: { 'shinobiArena.ranked.experience': experience, ...results(side) },
                     $inc: {
                         [won ? 'shinobiArena.ranked.wins' : 'shinobiArena.ranked.losses']: 1,
                         'shinobiArena.earnedPoints': points[side],
@@ -428,8 +464,9 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
 
     // ---- Public data for the Shinobi Arena website pages (characters, missions, ladder, profiles).
     // Same information the selection screen shows, without needing a session.
-    for (const module of ['mission-art.js', 'missions.js', 'roles.js']) require(path.join(directory, module));
-    const { roster: siteRoster, art: siteArt } = globalThis.shinobiRoster;
+    for (const module of ['mission-art.js', 'missions.js', 'roles.js', 'effect-tips.js']) require(path.join(directory, module));
+    const { roster, art: siteArt } = globalThis.shinobiRoster;
+    const siteRoster = roster.filter(fighter => !fighter.retired);
     const siteMissions = globalThis.ShinobiMissions.missions;
     // Art numbers shift when pictures are added, so each URL carries a fingerprint of the picture itself:
     // a phone that cached the old picture under that number fetches the new one.
@@ -571,8 +608,11 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
     router.put('/api/profile', async (req, res) => {
         const { field, value } = req.body ?? {};
         if (field === 'team') {
-            if (!Array.isArray(value) || value.length > 3 || new Set(value).size !== value.length ||
-                !value.every(id => engine.ready.has(id))) return res.status(400).json({ error: 'Invalid squad.' });
+            // The Juubi's whole team holds two Ten-Tails Fissions; any other squad has three different characters.
+            if (!engine.wholeSquad(value) && (!Array.isArray(value) || value.length > 3 || new Set(value).size !== value.length ||
+                !value.every(id => engine.ready.get(id) && !engine.ready.get(id).retired && !engine.squadOf(id)))) {
+                return res.status(400).json({ error: 'Invalid squad.' });
+            }
         } else if (field === 'missions') {
             if (!value || !Array.isArray(value.completed) || !Array.isArray(value.trackedMissions ?? []) ||
                 (value.equippedBorder !== undefined &&
@@ -678,7 +718,9 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
             return res.status(400).json({ error: 'Choose another player’s username for a private game.' });
         }
         if (!checkTeam(team)) return res.status(400).json({ error: Array.isArray(team) && !engine.pairsTogether(team)
-            ? 'Fukasaku (S) and Shima (S) must be in the squad together.' : 'Choose three different fighters.' });
+            ? 'Fukasaku (S) and Shima (S) must be in the squad together.'
+            : Array.isArray(team) && team.some(id => engine.squadOf(id))
+                ? 'Juubi - Ten-Tails takes the whole team, with a Ten-Tails Fission on each side.' : 'Choose three different fighters.' });
         if (!['ranked', 'quick', 'private'].includes(mode) ||
             (code !== undefined && (mode !== 'private' || typeof code !== 'string' || !/^[0-9A-F]{8}$/.test(code)))) {
             return res.status(400).json({ error: 'Invalid game mode or room code.' });
@@ -740,7 +782,9 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         const match = entry?.match && games.get(entry.match);
         if (!match) return res.sendStatus(204);
         const players = await Promise.all(match.players.map(async (username, side) => {
-            if (match.bot && side === 1) return { username: displayedPlayerName(match, side), rank: match.playerRanks?.[side], bot: true };
+            if (match.bot && side === 1) {
+                return { username: displayedPlayerName(match, side), rank: match.playerRanks?.[side], bot: true, ...botProfile(entry.match) };
+            }
             const user = await getUsers().findOne({ username }, { projection: { username: 1, shinobiArena: 1, 'profile.avatarUrl': 1, 'profile.clan': 1 } });
             if (!user) return { username, rank: match.playerRanks?.[side] };
             const economy = await playerEconomy(user);

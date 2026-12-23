@@ -22,8 +22,10 @@ test('Chomei news post shows all his skills and his mission', async () => {
   ]);
   const text = paragraphs.join(' ');
   const fighter = globalThis.shinobiRoster.roster.find(entry => entry.id === '/chars/chomei');
-  assert.equal(fighter.skills.length, 4);
-  for (const skill of fighter.skills) assert.ok(text.includes(skill.name), skill.name);
+  // The launch post covers the beast's own four skills (The X Unleashed and The X Sealed came later, in their own post).
+  const own = fighter.skills.filter(skill => skill.group);
+  assert.equal(own.length, 4);
+  for (const skill of own) assert.ok(text.includes(skill.name), skill.name);
   assert.ok(text.includes('win 6 battles in a row with Edo Tensei Fuu (S)'));
   assert.ok(blocks.some(block => block.href === '/shinobi-missions?mission=the-seven-tailed-beetle'));
   assert.ok(fs.existsSync(path.join(__dirname, '../.shinobi-arena/art/chomei/mission.jpg')));

@@ -133,7 +133,7 @@ test('battle portraits get the afterimages and the % for Evasion', () => {
   assert.match(css, /prefers-reduced-motion/);
   const page = read('.shinobi-arena/index.html');
   // Each file is cache-busted (by the Kurama update or a later one).
-  for (const file of ['style.css', 'match.js', 'combat.js']) assert.match(page, new RegExp(`${file.replace('.', '\\.')}\\?v=(kurama|audit)-\\d`), file);
+  for (const file of ['style.css', 'match.js', 'combat.js']) assert.match(page, new RegExp(`${file.replace('.', '\\.')}\\?v=(kurama|audit|gedo-mazo|might-guy-8th-gate)-\\d`), file);
 });
 
 test('Settings > Glossary explains every effect, and opens from Settings and the battle menu', () => {
@@ -148,7 +148,7 @@ test('Settings > Glossary explains every effect, and opens from Settings and the
   assert.deepEqual(terms, [...terms].sort((x, y) => x.localeCompare(y)), 'alphabetical');
   assert.equal(typeof window.ShinobiGlossary.open, 'function');
   assert.match(read('.shinobi-arena/arena-select.js'), /proxy\('Glossary', function \(\) \{ if \(window\.ShinobiGlossary\) window\.ShinobiGlossary\.open\(\); \}\);/);
-  assert.ok(read('.shinobi-arena/index.html').match(/<script src="glossary\.js\?v=(skill-terms|beasts)-\d+"><\/script>/));
+  assert.ok(read('.shinobi-arena/index.html').match(/<script src="glossary\.js\?v=(skill-terms|beasts|untargetable)-\d+"><\/script>/));
   assert.ok(read('shinobi-router.cjs').includes("'glossary.js'"), 'the server sends the file');
 });
 

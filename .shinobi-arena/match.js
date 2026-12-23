@@ -8,10 +8,16 @@
 (() => {
   const engine = ShinobiCombat;
   const protocol = ShinobiMatchProtocol;
+  // Skill text, classes and effect notes as Settings > Terms words them (../scripts/shinobi-terms.js). Display only:
+  // the engine reads the text and classes as written.
+  const shownDescription = (skill, fighter) => globalThis.ShinobiTerms?.description(skill, fighter) ?? skill?.description ?? '';
+  const shownClasses = (skill, fighter) => globalThis.ShinobiTerms?.classes(skill, fighter) ?? skill?.classes ?? '';
+  const shownText = text => globalThis.ShinobiTerms?.text(text) ?? text;
   const selection = document.querySelector('#selection');
   const battle = document.querySelector('#battle');
   const stage = battle.querySelector('.ingame-stage');
   const sides = document.querySelector('#sides');
+  const battleAnnouncement = document.querySelector('#battle-announcement');
   const dedicatedBattlePage = document.body.hasAttribute('data-shinobi-battle-page');
   const connectionStatus = document.querySelector('#battle-connection-status');
   const chakraColors = { taijutsu: 'green', bloodline: 'red', ninjutsu: 'blue', genjutsu: 'white' };
@@ -43,6 +49,7 @@
   tip.id = 'battle-tip';
   tip.hidden = true;
   document.body.append(tip);
+  const tipDetails = new WeakMap();
   let tipState = null; // { key, title, context, description, pinned }
   function placeTip(anchor) {
     const box = anchor.getBoundingClientRect();
@@ -73,7 +80,7 @@
     tipState = { ...details, key: anchor.dataset.tipKey, pinned };
     tip.replaceChildren(element('strong', details.title, 'battle-tip-title'));
     if (details.lines?.length) {
-      for (const line of details.lines) tip.append(element('p', `- ${line}`, 'battle-tip-line'));
+      for (const line of details.lines) tip.append(element('p', `- ${shownText(line)}`, 'battle-tip-line'));
     } else if (details.description) tip.append(element('p', details.description, 'battle-tip-text'));
     if (details.context) tip.append(element('p', details.context, 'battle-tip-context'));
     tip.hidden = false;
@@ -83,10 +90,11 @@
   function syncTip() {
     if (!tipState) return;
     const anchor = tipAnchor();
-    if (anchor) placeTip(anchor);
+    if (anchor) showTip(anchor, tipDetails.get(anchor)(), tipState.pinned);
     else hideTip();
   }
   function withTip(node, key, details) {
+    tipDetails.set(node, details);
     node.dataset.tipKey = key;
     node.setAttribute('aria-describedby', 'battle-tip');
     node.addEventListener('pointerenter', event => {
@@ -229,7 +237,13 @@
       banner.append(avatar);
       banners.push({ name: banner.querySelector('.player-name'), status: banner.querySelector('.player-status'), avatar });
     }
-    banners[1].avatar.addEventListener('click', () => scrollPanel.select('opp'));
+    // The opponent's avatar brings their details back to the info box.
+    banners[1].avatar.addEventListener('click', () => {
+      scrollPanel.select('opp');
+      if (pending || !inspected) return;
+      inspected = null;
+      renderSkillPanel();
+    });
     const controls = hudRoot.querySelector('[data-battle-turn-controls]');
     controls.classList.add('turn-controls');
     for (const [role, id, label] of [
@@ -307,6 +321,7 @@
   const randomPrompt = confirmation.querySelector('.chakrachoose');
   const randomCount = randomPrompt.querySelector('.chakrachoosered');
   const skillOrder = confirmation.querySelector('.skillorder');
+  const turnSummary = confirmation.querySelector('#turn-skill-summary');
   const skillPayments = element('div', '', 'skill-payments');
   randomStatus.before(skillPayments);
   const availableRows = [...confirmation.querySelectorAll('.chakra-column .chakra-row')];
@@ -338,9 +353,10 @@
   confirmation.querySelector('.cancel-buttonendturn').addEventListener('click', () => confirmation.close());
 
   const exchangeChoices = exchangeDialog.querySelector('.exchange_chakra_choices');
+  const applyExchange = exchangeDialog.querySelector('#apply-exchange');
   const exchangeFrom = element('select');
   const exchangeTo = element('select');
-  const exchangeLabels = ['Spend', 'Receive'].map((text, index) => {
+  const exchangeLabels = ['Spend 2', 'Receive 1'].map((text, index) => {
     const label = element('label');
     label.append(text, index === 0 ? exchangeFrom : exchangeTo);
     return label;
@@ -359,21 +375,22 @@
       row.querySelectorAll('.exchange_symbol').forEach(symbol => symbol.remove());
     });
   }
-  exchangeDialog.querySelector('.exchange_chakra_title').textContent = 'Trade two chakra for one';
+  exchangeDialog.querySelector('.exchange_chakra_title').textContent = 'Chakra exchange';
   exchangeDialog.querySelector('.exchange_chakra_subtitle')?.remove();
   const exchangeStatus = element('p');
   exchangeStatus.setAttribute('role', 'status');
-  exchangeDialog.querySelector('#apply-exchange').before(exchangeStatus);
+  applyExchange.before(exchangeStatus);
   exchangeDialog.querySelector('.cancel-buttonexchange').addEventListener('click', () => exchangeDialog.close());
   for (const select of [exchangeFrom, exchangeTo]) for (const type of engine.chakraTypes) {
     const option = element('option', type);
     option.value = type;
     select.append(option);
   }
-  exchangeTo.selectedIndex = 1;
 
   // ---- Surrender and the end of the battle.
   const surrender = document.querySelector('#surrender-confirm');
+  // A "choose one" skill (Might Guy (8th Gate)'s Evening Elephant Next Steps) asks first: the enemy team, or one enemy.
+  const targetChoice = document.querySelector('#target-choice');
   const leaveButton = document.querySelector('#leave-match');
   const endOverlay = document.querySelector('#battle-end');
   const endContinue = document.querySelector('#battle-end-continue');
@@ -390,6 +407,8 @@
   let onlineError = '';
   let trackedMissions = [];
   let shownBattle;
+  const healthChanges = new Map();
+  const healthFeedbackDuration = 1800;
   let lastEnergyTurn;
   let seenChakraLosses;
   let orderPick = null;
@@ -455,16 +474,16 @@
 
   function showBattleFeedback() {
     const fx = globalThis.BattleFX;
-    if (!fx) return;
-    const faces = game.teams.map((_, side) => BattleBoard.fighterCards(columnFor(side)).map(BattleBoard.fighterPortrait));
+    const cards = game.teams.map((_, side) => BattleBoard.fighterCards(columnFor(side)));
+    const faces = cards.map(team => team.map(BattleBoard.fighterPortrait));
     const hp = game.teams.map(units => units.map(unit => unit.hp));
     const previous = shownBattle;
     shownBattle = { hp, casts: game.battleCasts.length, winner: game.winner };
     if (!previous) {
-      void fx.enter(faces.flat());
+      void fx?.enter(faces.flat());
       return;
     }
-    for (const cast of game.battleCasts.slice(previous.casts)) {
+    for (const cast of fx ? game.battleCasts.slice(previous.casts) : []) {
       const actor = faces[cast.side][cast.slot];
       const targets = cast.targets.map(({ side, slot }) => faces[side][slot]);
       const self = targets.length === 1 && targets[0] === actor;
@@ -474,14 +493,44 @@
         impact: self ? 'type/buffApply' : 'impacts/directional_impact_002',
       } });
     }
+    const now = performance.now();
+    const changes = [];
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     hp.forEach((units, side) => units.forEach((health, slot) => {
       const change = BattleBoard.healthChange({ hp: previous.hp[side][slot] }, { hp: health });
-      if (!change.delta) return;
       const face = faces[side][slot];
-      if (change.died) void fx.death(face);
-      else fx.recoil(face, change.delta);
+      const key = face.dataset.unitKey;
+      if (change.delta) {
+        healthChanges.set(key, { delta: change.delta, from: previous.hp[side][slot], at: now });
+        const name = game.teams[side][slot].fighter.name;
+        changes.push(`${name} ${change.delta > 0 ? 'gained' : 'lost'} ${Math.abs(change.delta)} health`);
+        if (change.died) void fx?.death(face);
+        else fx?.recoil(face, change.delta);
+      }
+      const recent = healthChanges.get(key);
+      if (!recent) return;
+      const elapsed = now - recent.at;
+      if (elapsed >= healthFeedbackDuration) {
+        healthChanges.delete(key);
+        return;
+      }
+      if (!reduceMotion && elapsed < 360) {
+        const { displayMaxHp } = BattleBoard.healthMetrics(game.teams[side][slot]);
+        const from = Math.min(100, 100 * recent.from / displayMaxHp);
+        const bar = cards[side][slot].querySelector('.health-bar');
+        bar.animate([{ width: `${from}%` }, { width: bar.style.width }],
+          { duration: 360, delay: -elapsed, easing: 'ease-out' });
+      }
+      const gained = recent.delta > 0;
+      const badge = element('span', `${gained ? '+' : '−'}${Math.abs(recent.delta)}`,
+        `battle-health-change ${gained ? 'health-gain' : 'health-loss'}`);
+      badge.setAttribute('aria-hidden', 'true');
+      badge.style.animationDuration = `${healthFeedbackDuration}ms`;
+      badge.style.animationDelay = `-${elapsed}ms`;
+      face.append(badge);
     }));
-    if (previous.winner === null && (game.winner === 0 || game.winner === 1)) {
+    if (changes.length) battleAnnouncement.textContent = changes.join('. ') + '.';
+    if (fx && previous.winner === null && (game.winner === 0 || game.winner === 1)) {
       fx.victory(faces[game.winner].filter((_, slot) => hp[game.winner][slot] > 0));
       fx.defeat(faces[1 - game.winner]);
     }
@@ -562,6 +611,7 @@
         (pending?.firstTarget ? target[0] === pending.firstTarget && target[1] === unit : target[0] === unit))) return unit;
     if (!unit.hp || !pending) return undefined;
     const ally = unit.side === pending.unit.side;
+    if (engine.chouzaBlocksTarget(game, pending.unit, unit, !ally)) return undefined;
     if (ally && legal.includes('all allies')) return 'all allies';
     if (!ally && legal.includes('all enemies')) return 'all enemies';
     return undefined;
@@ -577,10 +627,16 @@
   }
 
   function renderSkillOrder() {
+    const summary = [];
     skillOrder.replaceChildren(...queued.map((move, index) => {
       const unit = game.teams[engine.active(game)][move.slot];
       const skill = engine.skillFor(game, unit, move.skill);
       const name = engine.skillName(unit, move.skill, game, skill);
+      const target = protocol.targetFor(game, move.target);
+      const targetName = Array.isArray(target) ? target.map(fighter => fighter.fighter.name).join(', then ')
+        : typeof target === 'string' ? target : target?.fighter.name;
+      const label = targetName ? `${name} → ${targetName}` : name;
+      summary.push(element('li', label));
       const preview = button('', () => {
         if (orderPick === null) orderPick = index;
         else if (orderPick === index) orderPick = null;
@@ -593,7 +649,7 @@
         renderSkillOrder();
       }, 'skillpreview');
       preview.title = `${name}. Click two skills to swap their order; double-click to remove.`;
-      preview.setAttribute('aria-label', `${index + 1}. ${name}`);
+      preview.setAttribute('aria-label', `${index + 1}. ${label}`);
       preview.setAttribute('aria-pressed', String(orderPick === index));
       preview.addEventListener('dblclick', () => {
         orderPick = null;
@@ -605,6 +661,8 @@
       else preview.textContent = name;
       return preview;
     }));
+    turnSummary.replaceChildren(...summary);
+    turnSummary.hidden = !summary.length;
   }
 
   function renderSkillPayments(planned) {
@@ -714,6 +772,30 @@
     return true;
   }
 
+  // A skill that can hit the enemy team or one enemy (Might Guy (8th Gate)'s Evening Elephant Next Steps): its targets
+  // hold 'all enemies' and the single enemies it could pick instead.
+  function offersTeamChoice(legal) {
+    return legal.includes('all enemies') && legal.some(target => target && typeof target === 'object' && !Array.isArray(target));
+  }
+  // Pressing such a skill opens a pop-up: THE ENEMY TEAM queues it on the team, ONE ENEMY lets you click the enemy.
+  function askTeamChoice(skillName) {
+    if (!pending || !offersTeamChoice(legalTargets(pending.unit, pending.index))) return;
+    targetChoice.querySelector('.target-choice-skill').textContent = skillName;
+    if (!targetChoice.open) targetChoice.showModal();
+    targetChoice.querySelector('#target-choice-one').focus();
+  }
+  targetChoice.querySelector('#target-choice-team').addEventListener('click', () => {
+    targetChoice.close('team');
+    choose('all enemies');
+  });
+  targetChoice.querySelector('#target-choice-one').addEventListener('click', () => targetChoice.close('one'));
+  targetChoice.querySelector('#target-choice-cancel').addEventListener('click', () => targetChoice.close('cancel'));
+  // Escape (or CANCEL) closes it and lets go of the skill, as Escape does while aiming.
+  targetChoice.addEventListener('close', () => {
+    if (!['team', 'one'].includes(targetChoice.returnValue)) cancelTargeting();
+    targetChoice.returnValue = '';
+  });
+
   function currentSkills(unit) {
     const active = Array.from({ length: engine.slotCount?.(game, unit) ?? 4 }, (_, index) => {
       const skill = engine.skillFor(game, unit, index);
@@ -722,7 +804,9 @@
     const extras = unit.fighter.skills.slice(4).filter(skill => /^Passive:/i.test(skill.name) ||
       (skill.name === '7th Gate' && engine.effect(game, unit, 'guySeventhGate')) ||
       (skill.name === '6th Gate' && engine.effect(game, unit, 'guySixthGate')) ||
-      (skill.name === 'Drunken Frenzy' && engine.effect(game, unit, 'drunkenFrenzy')));
+      (skill.name === 'Drunken Frenzy' && engine.effect(game, unit, 'drunkenFrenzy')) ||
+      // Kushimaru Kuriarare (Reanimated)'s passive (kito named it Wire Strings, without "Passive:").
+      (skill.name === 'Wire Strings' && unit.fighter.id === '/chars/edo-tensei-kuriarare-(s)'));
     return [...active, ...extras.map(skill => ({ skill, title: skill.name }))];
   }
 
@@ -744,6 +828,16 @@
 
   function portraitKindFor(unit) {
     if (unit.portraitKind) return unit.portraitKind;
+    // Hidan (S) wears his skull face while his Blood Curse Ritual is active.
+    if (unit.bloodCurse?.owner && engine.effect(game, unit, 'bloodCurse')) return 'blood-curse-ritual';
+    // Might Guy (8th Gate) wears his Final Stance face while Final Stance is up.
+    if (engine.effect(game, unit, 'guyFinalStanceFace')) return 'final-stance';
+    // Killer Bee (Shinobi War) wears his Hachibi cloak face while Hachibi Chakra Cloak's defense lasts, and Madara
+    // (Reanimated Susanoo) his Perfect Susanoo face while his passive is active (battle-faces-content.js).
+    if (unit.fighter.id === '/chars/shinobi-alliance-bee-(s)' && unit.beeCloak?.points > 0) return 'hachibi-cloak';
+    if (unit.fighter.id === '/chars/edo-tensei-susanoo-madara-(s)' && engine.effect(game, unit, 'perfectSusanoo')) {
+      return 'perfect-susanoo';
+    }
     return engine.effect(game, unit, 'guySeventhGate') ? 'seventh-gate'
       : engine.effect(game, unit, 'guySixthGate') ? 'sixth-gate'
       : engine.effect(game, unit, 'livingCorpseReanimation') ? 'reanimation' : undefined;
@@ -756,13 +850,77 @@
     renderSkillPanel();
   }
 
-  function renderSkillPanel() {
+  // With nothing picked, the skill box shows who you are fighting: their avatar, name, rank and level, clan,
+  // ladder place, ranked record and team (as Naruto-Arena does). Click one of their characters to read about it.
+  function opponentSummary() {
+    const other = 1 - viewSide();
+    const info = playerInfo[other] ?? {};
+    const avatar = element('img', '', 'skillviewimage opponent-summary-avatar');
+    avatar.alt = `${playerName(other)} avatar`;
+    avatar.src = playerAvatarFor(other);
+    avatar.addEventListener('error', () => { avatar.src = defaultAvatar; }, { once: true });
+    const rank = info.level ? `${playerRank(other)} · LEVEL ${info.level}` : playerRank(other);
+    const stats = element('div', '', 'ingameskilldescription opponent-summary-stats');
+    const stat = (label, value) => {
+      const line = element('p', '', 'opponent-summary-stat');
+      line.append(element('span', `${label}: `, 'opponent-summary-label'), element('strong', value));
+      stats.append(line);
+    };
+    if (!online) stat('MATCH', 'LOCAL GAME');
+    else {
+      stat('CLAN', info.clan ?? 'NONE');
+      if (!info.bot) stat('LADDER', info.ladderRank ? `#${info.ladderRank}` : 'UNRANKED');
+      if (info.ranked) stat('RECORD', `${info.ranked.wins} W · ${info.ranked.losses} L`);
+    }
+    const team = element('div', '', 'opponent-summary-team');
+    team.setAttribute('role', 'group');
+    team.setAttribute('aria-label', `${playerName(other)} team`);
+    for (const unit of game.teams[other]) {
+      const face = button('', () => {
+        if (pending) {
+          const target = targetForUnit(unit, legalTargets(pending.unit, pending.index));
+          if (target !== undefined) choose(target);
+          return;
+        }
+        inspect(unit);
+      }, 'opponent-summary-face');
+      face.title = unit.fighter.name;
+      face.setAttribute('aria-label', `Read about ${unit.fighter.name}`);
+      face.classList.toggle('knocked-out', unit.hp === 0);
+      const photo = portrait(unit.fighter);
+      if (photo) face.append(photo);
+      else face.textContent = unit.fighter.name;
+      team.append(face);
+    }
+    return [avatar, element('p', 'YOUR OPPONENT', 'opponent-summary-tag'), element('p', playerName(other), 'ingameskillname'),
+      element('p', rank, 'ingamecharacterrole'), stats, team];
+  }
+
+  function targetInstruction(legal) {
+    if (legal.some(Array.isArray)) {
+      return pending.firstTarget ? 'Choose the second enemy to stun helpful skills.' : 'Choose the first enemy to stun harmful skills.';
+    }
+    if (legal.includes('all enemies') && legal.includes('all allies')) return 'Choose a highlighted portrait to target its whole team.';
+    if (offersTeamChoice(legal)) return 'Choose one enemy.';
+    if (legal.includes('all enemies')) return 'Choose any highlighted enemy to target the whole enemy team.';
+    if (legal.includes('all allies')) return 'Choose any highlighted teammate to target your whole team.';
+    const allies = legal.some(target => target.side === pending.unit.side);
+    const enemies = legal.some(target => target.side !== pending.unit.side);
+    if (allies && enemies) return 'Choose a highlighted teammate or enemy.';
+    if (enemies) return 'Choose a highlighted enemy.';
+    if (legal.length === 1 && legal[0] === pending.unit) return 'Choose your own portrait.';
+    if (allies) return 'Choose a highlighted teammate.';
+    return 'No targets available.';
+  }
+
+  function renderSkillPanel(legal) {
     const skillError = element('p', onlineError, 'match-error');
     skillError.hidden = !onlineError;
     const shown = pending ? { unit: pending.unit, index: pending.index } :
       inspected ? { unit: game.teams[inspected.side][inspected.slot], index: inspected.index } : null;
+    panel.classList.toggle('opponent-summary', !shown);
     if (!shown) {
-      panel.replaceChildren(element('p', 'Click a character or a skill to read about it here.', 'ingameskilldescription'), skillError);
+      panel.replaceChildren(...opponentSummary(), skillError);
       return;
     }
     const { unit } = shown;
@@ -778,7 +936,7 @@
       icon.type = 'button';
       // Phones: a tap opens the small info tab beside the icon. Mouse: a click shows the skill in the viewer.
       const toggle = withTip(icon, `skill:${unit.side}:${unit.slot}:${position}`,
-        () => ({ title, description: skill.description, context: unit.fighter.name }));
+        () => ({ title, description: shownDescription(skill, unit.fighter), context: unit.fighter.name }));
       icon.addEventListener('click', event => {
         if (touchIcons.matches) {
           toggle(event);
@@ -816,16 +974,10 @@
       if (energy.children.length === 1) energy.append(element('span', skill.chakra || 'NONE'));
       const cooldown = Number.isInteger(entry.index) && entry.index < 4 ? engine.cooldownRemaining(game, unit, entry.index) : 0;
       nodes.push(element('p', title, 'ingameskillname'), energy,
-        element('p', skill.description, 'ingameskilldescription'),
-        element('p', `CLASSES: ${skill.classes || 'UNLISTED'}`, 'ingameclasses'),
+        element('p', shownDescription(skill, unit.fighter), 'ingameskilldescription'),
+        element('p', `CLASSES: ${shownClasses(skill, unit.fighter) || 'UNLISTED'}`, 'ingameclasses'),
         element('p', `COOLDOWN: ${skill.cooldown || 0}${cooldown ? ` (${cooldown} LEFT)` : ''}`, 'ingamecooldown'));
-      if (pending) {
-        const pair = legalTargets(pending.unit, pending.index).some(Array.isArray);
-        const instruction = pair
-          ? pending.firstTarget ? 'CHOOSE THE SECOND ENEMY TO STUN HELPFUL SKILLS.' : 'CHOOSE THE FIRST ENEMY TO STUN HARMFUL SKILLS.'
-          : 'CHOOSE A HIGHLIGHTED CHARACTER. CLICK THE SKILL AGAIN OR PRESS ESC TO CANCEL.';
-        nodes.push(element('p', instruction, 'ingame-target-hint'));
-      }
+      if (pending) nodes.push(element('p', targetInstruction(legal ?? legalTargets(unit, pending.index)), 'ingame-target-hint'));
     } else {
       const { hp, hpCap, displayMaxHp } = BattleBoard.healthMetrics(unit);
       const defense = unit.shields + (unit.barriers?.find(barrier => barrier.perfectSusanoo)?.points ?? 0) +
@@ -850,7 +1002,7 @@
       (source.kyuubi ? globalThis.shinobiEffectLines?.(source.kyuubi.fighter.id, name, how) : null) ?? null;
   }
 
-  function statusIcons(unit, card) {
+  function statusIcons(unit, container) {
     if (!unit.hp) return;
     const box = element('div', '', 'status-icons');
     for (const status of engine.statuses(game, unit)) {
@@ -866,8 +1018,8 @@
       icon.type = 'button';
       const turnsText = turns === null ? 'PERMANENT' : `${turns} TURN${turns === 1 ? '' : 'S'} LEFT`;
       const toggle = withTip(icon, `status:${unit.side}:${unit.slot}:${status.side}:${status.slot}:${name}`,
-        () => ({ title: name, lines: status.lines ? [...status.lines, ...(effectLines(source, unit, name, status.harmful) ?? [])]
-          : effectLines(source, unit, name, status.harmful), description: skill?.description ?? '',
+        () => ({ title: name, lines: status.onlyLines ? status.lines : status.lines ? [...status.lines, ...(effectLines(source, unit, name, status.harmful) ?? [])]
+          : effectLines(source, unit, name, status.harmful), description: skill ? shownDescription(skill, source.fighter) : '',
           context: turnsText }));
       icon.addEventListener('click', toggle);
       icon.classList.toggle('harmful', status.harmful);
@@ -892,7 +1044,7 @@
         const marker = element('button', '', 'status-icon queued-marker');
         marker.type = 'button';
         marker.addEventListener('click', withTip(marker, `queued:${unit.side}:${unit.slot}:${move.slot}`,
-          () => ({ title, description: skill.description, context: `${actor.fighter.name} · this turn` })));
+          () => ({ title, description: shownDescription(skill, actor.fighter), context: `${actor.fighter.name} · this turn` })));
         marker.setAttribute('aria-label', title);
         const art = image(skillArt(skill), 'portrait');
         if (art) marker.append(art);
@@ -900,7 +1052,7 @@
         box.append(marker);
       }
     }
-    if (box.children.length) card.append(box);
+    if (box.children.length) container.append(box);
   }
 
   function fighterCard(unit, legal, own) {
@@ -986,10 +1138,11 @@
       shield.title = `${defense} destructible defense`;
       card.append(shield);
     }
-    statusIcons(unit, card);
+    const skills = own ? skillScroll(unit) : null;
+    statusIcons(unit, skills ?? card);
     card.classList.toggle('area-target', typeof target === 'string');
     card.dataset.team = unit.side === pending?.unit.side ? 'allies' : 'enemies';
-    if (own) card.append(skillScroll(unit));
+    if (skills) card.append(skills);
     BattleBoard.setFighterTarget(card, { selecting: Boolean(pending), legal: target !== undefined || pending?.firstTarget === unit });
     return card;
   }
@@ -1052,8 +1205,9 @@
         inspected = { side: unit.side, slot: unit.slot, index };
         scrollPanel.select('skill');
         render();
+        askTeamChoice(skillName);
       }, 'skillimage');
-      pick.title = `${skillName}: ${skill.description}`;
+      pick.title = `${skillName}: ${shownDescription(skill, unit.fighter)}`;
       pick.setAttribute('aria-label', skillName);
       pick.setAttribute('aria-pressed', String(pending?.unit === unit && pending?.index === index));
       pick.classList.toggle('skill-unusable', !usable);
@@ -1237,7 +1391,7 @@
       column.setAttribute('aria-label', `${playerName(side)} characters`);
       column.replaceChildren(...units.map(unit => fighterCard(unit, legal, own && !done)));
     });
-    renderSkillPanel();
+    renderSkillPanel(legal);
     renderOpponent();
     document.querySelector('#battle-log').replaceChildren(...game.log.slice(-12).reverse().map(text => element('li', text)));
     showBattleFeedback();
@@ -1456,6 +1610,8 @@
     const scroll = document.querySelector('#skill-scroll');
     if (scroll.open) scroll.close();
     shownBattle = null;
+    healthChanges.clear();
+    battleAnnouncement.textContent = '';
     shownEnd = null;
     surrendered = false;
     endOverlay.hidden = true;
@@ -1545,19 +1701,30 @@
   submitTurn.addEventListener('click', submitDraft);
   function renderExchangePreview() {
     const planned = protocol.plan(game, queued, exchanges);
+    for (const option of exchangeFrom.options) option.disabled = (planned?.pool[option.value] ?? 0) < 2;
+    if (exchangeFrom.selectedOptions[0]?.disabled || !exchangeFrom.value) {
+      exchangeFrom.value = [...exchangeFrom.options].find(option => !option.disabled)?.value ?? '';
+    }
+    exchangeFrom.disabled = !exchangeFrom.value;
+    for (const option of exchangeTo.options) option.disabled = option.value === exchangeFrom.value;
+    if (exchangeTo.selectedOptions[0]?.disabled || !exchangeTo.value) {
+      exchangeTo.value = [...exchangeTo.options].find(option => !option.disabled).value;
+    }
+    exchangeTo.disabled = exchangeFrom.disabled;
     const next = protocol.plan(game, queued, [...exchanges, { from: exchangeFrom.value, to: exchangeTo.value }]);
     BattleChakra.renderRandomAssignments(exchangeAmounts, planned?.pool ?? {}, next?.pool ?? {});
     exchangeColumns[1].hidden = !next;
-    exchangeDialog.querySelector('#apply-exchange').disabled = !next;
+    applyExchange.disabled = !next;
+    exchangeStatus.textContent = !exchangeFrom.value ? 'You need 2 available chakra of the same color.'
+      : !next ? 'Leave enough chakra for the skills you’ve queued.' : '';
   }
   exchangeFrom.addEventListener('change', renderExchangePreview);
   exchangeTo.addEventListener('change', renderExchangePreview);
   exchangeButton.addEventListener('click', () => {
-    exchangeStatus.textContent = '';
     renderExchangePreview();
     exchangeDialog.showModal();
   });
-  document.querySelector('#apply-exchange').addEventListener('click', () => {
+  applyExchange.addEventListener('click', () => {
     const from = exchangeFrom.value;
     const to = exchangeTo.value;
     const planned = protocol.plan(game, queued, exchanges);
@@ -1570,7 +1737,7 @@
     random = {};
     render();
     renderExchangePreview();
-    exchangeStatus.textContent = `Exchanged two ${from} chakra for one ${to}.`;
+    exchangeStatus.textContent = `Exchanged 2 ${from} chakra for 1 ${to}.${exchangeFrom.disabled ? ' You need another pair to trade again.' : ''}`;
   });
 
   // Escape or a double click on empty battlefield: cancel the skill you are aiming, or take back the

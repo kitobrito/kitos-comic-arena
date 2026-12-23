@@ -123,6 +123,37 @@ button:focus-visible, input:focus-visible, summary:focus-visible {
 .chakra.random { background: #d7cadf; }
 
 #sides { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; margin-top: 12px; }
+#battle .battle-health-change {
+  position: absolute;
+  z-index: 8;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 2px 5px;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  background: #130e15;
+  color: #ffbcb1;
+  font: 800 18px/1.15 system-ui, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: battle-health-change linear both;
+}
+#battle .battle-health-change.health-gain { color: #bcf7aa; }
+html:is(.sh-classic-battle, .battle-scroll) #battle .enemy-characters .battle-health-change {
+  transform: translate(-50%, -50%) scaleX(-1);
+}
+@keyframes battle-health-change {
+  0%, 80% { opacity: 1; }
+  100% { opacity: 0; visibility: hidden; }
+}
+#turn-skill-summary {
+  margin: 6px 0;
+  padding-inline-start: 1.5em;
+  text-align: start;
+  font-size: 13px;
+  line-height: 1.35;
+}
 .side.right-side { grid-column: 2; grid-row: 1; }
 .side:not(.right-side) { grid-column: 1; grid-row: 1; }
 .fighter-row {

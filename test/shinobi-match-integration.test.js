@@ -365,6 +365,28 @@ test('A Shinobi skill whose target falls earlier in the queue refunds its reserv
     assert.deepEqual(game.chakra[0], expected.pool);
 });
 
+test('Shinobi exchanges two chakra of a single color for one of another color', () => {
+    const engine = globalThis.ShinobiCombat;
+    const protocol = globalThis.ShinobiMatchProtocol;
+    const team = (...ids) => ids.map(id => '/chars/' + id);
+    const game = engine.create([
+        team('uzumaki-naruto', 'uchiha-sasuke', 'haruno-sakura'),
+        team('aburame-shino', 'hyuuga-hinata', 'inuzuka-kiba'),
+    ], () => 0.5);
+    const initial = { taijutsu: 1, bloodline: 1, ninjutsu: 2, genjutsu: 0 };
+    game.chakra[0] = { ...initial };
+    const trade = { from: 'ninjutsu', to: 'genjutsu' };
+    const cure = { slot: 2, skill: 1, target: { side: 0, slot: 0 } };
+    assert.equal(protocol.plan(game, [], [{ from: 'taijutsu', to: 'genjutsu' }]), null);
+    assert.equal(protocol.plan(game, [], [{ from: 'ninjutsu', to: 'ninjutsu' }]), null);
+    assert.equal(protocol.plan(game, [cure], [trade]), null);
+    assert.deepEqual(game.chakra[0], initial);
+    const expected = { taijutsu: 1, bloodline: 1, ninjutsu: 0, genjutsu: 1 };
+    assert.deepEqual(protocol.plan(game, [], [trade]).pool, expected);
+    assert.ok(protocol.apply(game, { type: 'turn', moves: [], exchanges: [trade], random: {} }));
+    assert.deepEqual(game.chakra[0], expected);
+});
+
 test('Shinobi distinguishes gained, stolen, and destroyed chakra for the battle animation', () => {
     const engine = globalThis.ShinobiCombat;
     const team = names => names.map(name => '/chars/' + name);

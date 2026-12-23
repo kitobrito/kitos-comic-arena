@@ -14,7 +14,8 @@ function battle(beasts) {
   game.chakra = game.teams.map(() => Object.fromEntries(engine.chakraTypes.map(type => [type, 20])));
   return game;
 }
-const sealed = { '/chars/kurama': 1, '/chars/shukaku': 1, '/chars/matatabi': 1 };
+const six = ['/chars/isobu', '/chars/son-goku', '/chars/kokuo', '/chars/saiken', '/chars/chomei', '/chars/gyuki'];
+const sealed = { '/chars/kurama': 1, '/chars/shukaku': 1, '/chars/matatabi': 1, ...Object.fromEntries(six.map(id => [id, 1])) };
 const index = unit => sealed[unit.fighter.id];
 const allies = (game, unit) => engine.options(game, unit, index(unit)).map(target => target.fighter.id);
 
@@ -31,6 +32,21 @@ test('Unleashed is always the first skill and free; Sealed is the second and cos
   }
   game.chakra[0] = Object.fromEntries(engine.chakraTypes.map(type => [type, 0]));
   for (const unit of game.teams[0]) assert.ok(engine.cast(game, unit, 0, unit), `${unit.fighter.name} unleashes with no chakra`);
+});
+
+test('the other six beasts also start with Unleashed (free) and Sealed (1 random), and nothing else', () => {
+  for (const ids of [six.slice(0, 3), six.slice(3)]) {
+    const game = battle(ids);
+    game.chakra[0] = Object.fromEntries(engine.chakraTypes.map(type => [type, 0]));
+    for (const unit of game.teams[0]) {
+      const name = unit.fighter.name;
+      assert.deepEqual([0, 1].map(index => engine.skillFor(game, unit, index).name), [`The ${name} Unleashed`, `The ${name} Sealed`]);
+      assert.equal(engine.slotCount(game, unit), 2, `${name} has two boxes before using one`);
+      assert.deepEqual(engine.skillCosts(game, unit, 0), []);
+      assert.deepEqual(engine.skillCosts(game, unit, 1), ['random']);
+      assert.ok(engine.cast(game, unit, 0, unit), `${name} unleashes with no chakra`);
+    }
+  }
 });
 
 test('each Sealed skill can still pick any living ally with no tailed beast', () => {

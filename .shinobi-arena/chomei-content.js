@@ -7,7 +7,8 @@
   const chakra = { taijutsu: 11, bloodline: 24, ninjutsu: 5, genjutsu: 40, random: 3 };
   const picture = (file, kind) => ({ asset: art.push('art/chomei/' + file + '.jpg') - 1, kind, alt: '', title: '' });
   const skill = (name, description, cooldown, file, classes, ...costs) => ({
-    name, description, cooldown: cooldown ? String(cooldown) : 'None', classes, chakra: '',
+    name, description, cooldown: cooldown ? String(cooldown) : 'None', classes, chakra: costs.length || !name.endsWith(' Unleashed') ? '' : 'None',
+    ...(name.startsWith('The Chomei ') ? {} : { group: 'The Chomei Unleashed' }),
     images: [picture(file, 'skill'), ...costs.map(type => ({ asset: chakra[type], kind: 'page-energy', alt: type, title: type }))],
   });
   const chomei = {
@@ -16,6 +17,14 @@
     unlock: 'Mission: ' + mission,
     images: [picture('portrait', 'pageborda')],
     skills: [
+      // Chomei's own two skills (the only boxes in battle until one of them is used).
+      skill('The Chomei Unleashed',
+        'Chomei joins the battlefield and swaps to Chomei\'s own skills. From then on, stun effects on Chomei last 1 less turn and Chomei has 20% Evasion.',
+        0, 'the-chomei-unleashed', 'Chakra, Instant.'),
+      skill('The Chomei Sealed',
+        'Chomei is sealed within one ally permanently. Chomei dies and cannot be revived by other characters. The ally is granted 40 points of destructible defense and 1 extra random chakra every turn, and gains 15% Evasion.',
+        0, 'the-chomei-sealed', 'Chakra, Instant.', 'random'),
+      // Chomei's alternates, The Chomei Unleashed (after The Chomei Unleashed is used).
       skill('Spear Attack Shining Horn',
         'Deals 25 damage to one enemy, makes them ignore helpful effects, and paralyzes their cooldowns for 1 turn.',
         1, 'spear-attack-shining-horn', 'Physical, Melee, Instant.', 'genjutsu'),

@@ -54,7 +54,7 @@
   // Arena select: Comic and Pokémon Arena's select screen styles, with Shinobi's colours on top.
   if (select === 'match') {
     root.classList.add('sh-arena-select', 'selection-mockup');
-    ['/styles/arena-select.css?v=game-tabs-1', 'arena-select-shinobi.css?v=1'].forEach(function (href) {
+    ['/styles/arena-select.css?v=game-tabs-1', 'arena-select-shinobi.css?v=classic-terms-toggle-1'].forEach(function (href) {
       var link = document.createElement('link');
       link.rel = 'stylesheet';
       link.href = href;
@@ -66,7 +66,7 @@
   // The classic battle borrows Comic and Pokémon Arena's battle styles. They are only switched on while a battle
   // is showing (scroll-stage.js), so they never touch the character select.
   var BATTLE_STYLES = ['/styles/style.css?v=shinobi-classic-1', '/styles/ingame-experimental.css?v=shinobi-classic-1',
-    '/styles/ingame-arena-skin.css?v=shinobi-classic-1', 'classic-battle.css?v=kurama-1'];
+    '/styles/ingame-arena-skin.css?v=shinobi-classic-1', 'classic-battle.css?v=kurama-3&effect-icons=1&ally-effects=1'];
   var links = [];
   function battleStyles(on) {
     if (on && !links.length) {
