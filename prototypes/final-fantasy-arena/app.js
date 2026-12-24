@@ -639,6 +639,48 @@
       actors.set(key(fighterUnit), actor);
       return node;
     }
+    // Where an actor stands inside the battlefield, in pixels, and how tall its sprite is drawn.
+    const spot = actor => ({ x: actor.node.offsetLeft, y: actor.node.offsetTop,
+      size: actor.node.querySelector('.pb-sheet, .pb-still')?.getBoundingClientRect().height || 60 });
+    /** Slides an actor to stand just in front of another (or back home with null). */
+    function dash(actor, other) {
+      const node = actor.node;
+      if (!other) {
+        node.style.transition = 'translate 220ms ease-in';
+        node.style.translate = '0px 0px';
+        return wait(230).then(() => { node.style.zIndex = ''; node.style.transition = ''; });
+      }
+      const from = spot(actor);
+      const to = spot(other);
+      const gap = Math.max(18, from.size * 0.42) * (to.x >= from.x ? 1 : -1);
+      node.style.zIndex = '5';
+      node.style.transition = 'translate 240ms ease-out';
+      node.style.translate = `${Math.round(to.x - from.x - gap)}px ${Math.round(to.y - from.y)}px`;
+      return wait(250);
+    }
+    const BOLT_COLOURS = { fire: '#ff7a3d', frost: '#8fdcff', lightning: '#ffe14a' };
+    /** A glowing spell that flies from the caster's hands to the target. */
+    function bolt(actor, other, skill) {
+      const scene = actor.node.closest('.pb-scene');
+      if (!scene) return Promise.resolve();
+      const from = spot(actor);
+      const to = spot(other);
+      const colour = BOLT_COLOURS[skill.affinity] || '#d9b8ff';
+      const node = el('span', { class: 'pb-bolt', style: `--bolt:${colour}` });
+      scene.append(node);
+      const lift = size => size * 0.55;
+      const frames = [
+        { transform: `translate(${from.x}px, ${from.y - lift(from.size)}px) scale(.6)`, opacity: 0.2 },
+        { transform: `translate(${from.x}px, ${from.y - lift(from.size)}px) scale(1)`, opacity: 1, offset: 0.12 },
+        { transform: `translate(${to.x}px, ${to.y - lift(to.size)}px) scale(1.2)`, opacity: 1, offset: 0.88 },
+        { transform: `translate(${to.x}px, ${to.y - lift(to.size)}px) scale(2)`, opacity: 0 },
+      ];
+      const run = node.animate ? node.animate(frames, { duration: 420, easing: 'ease-in' }) : null;
+      return new Promise(resolve => {
+        const done = () => { node.remove(); resolve(); };
+        if (run && run.finished) run.finished.then(done, done); else setTimeout(done, 420);
+      });
+    }
     return {
       reset() { actors.clear(); game = null; },
       update(me, them) {
@@ -673,9 +715,27 @@
           actor.next = 0;
         });
       },
-      async cast(fighterUnit, skill) {
+      /**
+       * Uses a skill on the battlefield. Fighters who hit up close (Warrior, Monk, Thief) dash to their target,
+       * strike there and come back; the Black Mage's spells fly across to whoever they're aimed at.
+       */
+      async cast(fighterUnit, skill, targets = []) {
+        const actor = actors.get(key(fighterUnit));
+        const aimed = targets.map(ref => actors.get(key(ref))).filter(other => other && other !== actor);
         if (fighterUnit.fighter.sprite?.frames.spellbook && E.affinityMatch(fighterUnit, skill)) await this.play(fighterUnit, 'spellbook');
-        if (skill.anim) await this.play(fighterUnit, skill.anim);
+        const delivery = skill.fx?.delivery;
+        if (actor && delivery === 'melee' && aimed.length === 1) {
+          await dash(actor, aimed[0]);
+          if (skill.anim) await this.play(fighterUnit, skill.anim);
+          await dash(actor, null);
+          return;
+        }
+        const anim = skill.anim ? this.play(fighterUnit, skill.anim) : Promise.resolve();
+        if (actor && (delivery === 'projectile' || delivery === 'area') && aimed.length) {
+          await wait(240);
+          await Promise.all(aimed.map(other => bolt(actor, other, skill)));
+        }
+        await anim;
       },
     };
   })();
@@ -883,12 +943,12 @@
           info(el('h3', {}, event.chained ? `${skill.name} chains to another enemy` : `${actor.fighter.name} uses ${skill.name}`),
             el('p', { class: 'ff-rich' }, rich(skill.description)));
           $('#announce').textContent = `${actor.fighter.name} uses ${skill.name}.`;
-          const moves = fx(() => Scene.cast(actor, skill));
+          const moves = fx(() => Scene.cast(actor, skill, event.targets));
           await within(fx(() => window.BattleFX?.cast({
             actor: cardOf(event.actor), targets: event.targets.map(cardOf), characterId: event.characterId,
             skillId: event.skillId, fallbackProfile: fxProfile(skill),
           })), 1600);
-          await within(moves, 1400);
+          await within(moves, 2600);
           break;
         }
         case 'damage':

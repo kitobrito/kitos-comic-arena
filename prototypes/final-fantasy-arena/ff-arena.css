@@ -913,3 +913,12 @@ body:has(#select:not([hidden]))::before { display: none; }
   .pb-move-body .pb-opp-stat { padding: calc(.15 * var(--u)) 0; font-size: calc(1.7 * var(--u)); }
   .pb-move-body.is-opp > h3 { margin-bottom: calc(.4 * var(--u)); font-size: calc(2.5 * var(--u)); }
 }
+
+/* Spells flying across the battlefield to their target. */
+.pb-bolt {
+  position: absolute; left: 0; top: 0; z-index: 6; pointer-events: none;
+  width: calc(var(--sprite-h) * .24); height: calc(var(--sprite-h) * .24); margin: calc(var(--sprite-h) * -.12) 0 0 calc(var(--sprite-h) * -.12);
+  border-radius: 50%; background: radial-gradient(circle, #fff 0 22%, var(--bolt) 45%, transparent 72%);
+  box-shadow: 0 0 calc(var(--sprite-h) * .12) var(--bolt);
+}
+.pb-actor { transition: none; }
