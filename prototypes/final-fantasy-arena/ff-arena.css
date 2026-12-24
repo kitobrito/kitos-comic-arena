@@ -655,7 +655,7 @@ body:has(#battle:not([hidden])) {
     grid-template-columns: 1fr; grid-template-rows: auto calc(54 * var(--u)) minmax(calc(22 * var(--u)), 1fr) auto auto; grid-template-areas: none;
   }
   .pb-top { display: grid; grid-template-columns: 1fr calc(38 * var(--u)) 1fr; gap: calc(1.6 * var(--u)); align-items: stretch; }
-  .pb-mid { display: grid; grid-template-columns: calc(26 * var(--u)) minmax(0, 1fr) calc(26 * var(--u)); gap: calc(1.2 * var(--u)); min-height: 0; }
+  .pb-mid { display: grid; grid-template-columns: calc(18 * var(--u)) minmax(0, 1fr) calc(18 * var(--u)); gap: calc(1 * var(--u)); min-height: 0; }
   #pb > *, #pb .pb-top > *, #pb .pb-mid > * { grid-area: auto; }
   .pb-who { min-height: 0; padding: calc(1 * var(--u)) calc(1.6 * var(--u)); }
   .pb-who h2 { font-size: calc(3.2 * var(--u)); }
