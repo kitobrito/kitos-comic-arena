@@ -621,6 +621,7 @@ body:has(#battle:not([hidden])) {
   .pb-who { min-height: calc(11 * var(--u)); }
   .pb-scene { --sprite-h: 34cqh; --row0: 36%; --row1: 64%; --row2: 92%; --ally-x: 25%; --enemy-x: 75%; }
   .pb-actions { grid-template-columns: minmax(0, 1fr) calc(26 * var(--u)); }
+}
 
 /* ---- Character select in the style of kito's mockups -------------------------------------------- */
 /* Pixel font, flat Final Fantasy menu boxes, a title bar, the full body framed beside the details,
