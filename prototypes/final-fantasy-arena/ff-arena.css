@@ -520,6 +520,7 @@ body:has(#battle:not([hidden])) {
 .pb-slot img { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
 .pb-slot.is-queued { border-color: #ffd34d; box-shadow: 0 0 calc(.8 * var(--u)) rgba(255, 211, 77, .8); cursor: pointer; }
 .pb-slot.harmful { border-color: #ff9db8; }
+.pb-slot.pb-more { display: grid; place-items: center; color: #ffd34d; font-size: calc(1.5 * var(--u)); line-height: 1; cursor: pointer; }
 .pb-slot b { position: absolute; right: 0; bottom: 0; font-size: calc(1.4 * var(--u)); line-height: 1; padding: 0 calc(.2 * var(--u)); background: rgba(0, 0, 0, .75); }
 .pb .ff-card.pb-card.is-dead::after { width: calc(9 * var(--u)); height: calc(9 * var(--u)); left: calc(.6 * var(--u)); top: 50%; transform: translateY(-50%); font-size: calc(3.6 * var(--u)); }
 .pb .ff-card.pb-card.is-targetable .character-face { border-color: var(--ff-pink); }

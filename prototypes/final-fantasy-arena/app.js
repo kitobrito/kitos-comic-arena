@@ -373,6 +373,13 @@
       slots.push(el('button', { type: 'button', class: `pb-slot${status.harmful ? ' harmful' : ''}`, 'aria-label': `${status.skill}: ${status.kind}`,
         onclick: event => { event.stopPropagation(); showStatus(status, left); } }, el('img', { src: status.icon, alt: '' }), el('b', {}, String(left))));
     }
+    // Five boxes: with more than five things on a character, the last box shows how many more,
+    // and pressing it lists every effect in the Selected Move box.
+    if (slots.length > 5) {
+      const extra = slots.length - 4;
+      slots.splice(4, slots.length, el('button', { type: 'button', class: 'pb-slot pb-more', 'aria-label': `${extra} more effects`,
+        onclick: event => { event.stopPropagation(); showAllEffects(fighterUnit); } }, `+${extra}`));
+    }
     while (slots.length < 5) slots.push(el('span', { class: 'pb-slot', 'aria-hidden': 'true' }));
     const open = () => phoneCardClick(fighterUnit);
     return el('div', {
@@ -384,6 +391,15 @@
     }, el('img', { class: 'character-face', src: fighterUnit.fighter.portrait, alt: '' }),
     el('span', { class: 'ff-card-name' }, fighterUnit.fighter.name), passiveBadge(fighterUnit),
     el('span', { class: 'pb-slots' }, slots.slice(0, 5)), hpBox(fighterUnit));
+  }
+
+  function showAllEffects(fighterUnit) {
+    const game = battle.game;
+    const lines = E.statusesOf(game, fighterUnit).map(status => {
+      const left = Math.max(1, Math.ceil((status.until - game.turn) / 2));
+      return el('p', {}, `${status.skill}: ${STATUS_TEXT[status.kind]?.(status) || status.kind} (${left} turn${left === 1 ? '' : 's'} left)`);
+    });
+    phoneMove({ title: `${fighterUnit.fighter.name}'s effects`, tag: `${lines.length} active`, lines });
   }
 
   function phoneCardClick(fighterUnit) {
