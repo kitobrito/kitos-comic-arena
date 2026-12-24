@@ -87,8 +87,8 @@
     job: 'Job',
     description: 'A job focused on powerful melee attacks and survivability, the Warrior is a fierce combatant capable of wielding two blades to overwhelm enemies.',
     unlock: 'None',
-    portrait: 'art/warrior-face.jpg',
-    render: 'art/warrior-render.jpg',
+    portrait: 'art/warrior-face-pixel.png',
+    render: 'art/warrior-render-pixel.png',
     skills: [
       {
         id: 'warrior-sword-slash', name: 'Sword Slash', icon: 'art/warrior-sword-slash-pixel.png',
@@ -128,8 +128,8 @@
     job: 'Job',
     description: 'A master of unarmed combat, the Monk overwhelms enemies with consecutive strikes, building momentum before unleashing powerful finishing attacks.',
     unlock: 'None',
-    portrait: 'art/monk-face.jpg',
-    render: 'art/monk-render.jpg',
+    portrait: 'art/monk-face-pixel.png',
+    render: 'art/monk-render-pixel.png',
     passive: {
       name: 'Combo', icon: 'art/monk-combo-pixel.png', comboMax: 5,
       description: 'The Monk generates combo points through Punch and Flurry of Punches. The Monk can store a maximum of 5 combo points.',
@@ -172,8 +172,8 @@
     name: 'Black Mage',
     job: 'Job',
     description: 'A master of the black arts. Full description coming soon.',
-    portrait: 'art/black-mage-face.jpg',
-    render: 'art/black-mage-render.jpg',
+    portrait: 'art/black-mage-face-pixel.png',
+    render: 'art/black-mage-render-pixel.png',
     passive: {
       name: 'Mage\'s Spellbook', icon: 'art/black-mage-spellbook-pixel.png',
       affinities: ['fire', 'frost', 'lightning'], affinityBonus: 5,
