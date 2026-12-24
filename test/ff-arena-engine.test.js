@@ -38,7 +38,7 @@ test('the roster has Warrior, Monk and Black Mage kits and three blank starters'
   }
   const names = id => byId(id).skills.map(s => `${s.name}|${s.cost.join('+')}|${s.cooldown}|${s.classes.join(',')}`);
   assert.deepEqual(names('warrior'), [
-    'Sword Slash|strength|0|Physical,Instant', 'Sword Stab|strength+strength|0|Physical,Instant',
+    'Sword Slash|strength|0|Physical,Instant', 'Sword Stab|strength+strength|1|Physical,Instant',
     'Dual Wield Mode|random+random|4|Tactical,Instant', 'Sword Parry|random|4|Tactical,Instant']);
   assert.deepEqual(names('monk'), [
     'Punch|random|0|Physical,Instant', 'Strong Uppercut|intelligence+random|2|Physical,Instant',
@@ -102,7 +102,10 @@ test('Warrior: Sword Slash, Sword Stab, Dual Wield Mode and Sword Parry', () => 
   use(game, 0, 'Sword Stab', enemy(0));
   assert.equal(game.teams[1][0].hp, 40);
   assert.equal(game.aether[0].strength, strength - 2);
+  assert.equal(engine.usable(game, game.teams[0][0], skill('warrior', 'Sword Stab')).ok, false, '1 turn cooldown');
   fullRound(game);
+  // A 1 turn cooldown skips the Warrior's next turn: still waiting here, ready the turn after.
+  assert.match(engine.usable(game, game.teams[0][0], skill('warrior', 'Sword Stab')).reason, /cooldown for 1 more/);
   game.aether[0] = { strength: 0, intelligence: 2, vitality: 0, wisdom: 0 };
   use(game, 0, 'Dual Wield Mode', { side: 0, slot: 0 }, ['intelligence', 'intelligence']);
   const warrior = game.teams[0][0];

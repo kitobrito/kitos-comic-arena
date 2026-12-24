@@ -105,7 +105,7 @@
       {
         id: 'warrior-sword-stab', anim: 'stab', name: 'Sword Stab', icon: 'art/warrior-sword-stab-px36.png',
         description: 'The Warrior thrusts his sword into one enemy, dealing 40 damage.',
-        cost: ['strength', 'strength'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemy',
+        cost: ['strength', 'strength'], cooldown: 1, classes: ['Physical', 'Instant'], target: 'enemy',
         effects: [{ type: 'damage', amount: 40 }],
         modes: { 'dual-wield': { cost: ['strength', 'random'], hits: 2, scale: 0.5 } },
         fx: { delivery: 'melee', impact: 'impacts/directional_impact_004' },
