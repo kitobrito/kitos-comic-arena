@@ -13,6 +13,7 @@ const TYPES = {
     '.svg': 'image/svg+xml',
     '.jpg': 'image/jpeg',
     '.png': 'image/png',
+    '.woff2': 'font/woff2',
     '.webp': 'image/webp',
 };
 
