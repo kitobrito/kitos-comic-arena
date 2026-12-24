@@ -195,29 +195,30 @@ test('Black Mage: Fire, Ice, Thunder and Sleep, with the Spellbook\'s affinity',
   const cast = (affinity, name, target) => { mage.readyAt = [0, 0, 0, 0]; mage.affinity = affinity; return use(game, 0, name, target); };
   cast('frost', 'Fire', null);
   assert.deepEqual(game.teams[1].map(u => u.hp), [95, 95, 95], '5 affliction to all enemies');
-  assert.equal(game.aether[0].strength, 8, 'no refund without the Fire affinity');
+  assert.equal(game.aether[0].strength, 8, 'Fire costs 1 Strength');
   fullRound(game);
   assert.deepEqual(game.teams[1].map(u => u.hp), [90, 90, 90]);
   fullRound(game);
   assert.deepEqual(game.teams[1].map(u => u.hp), [85, 85, 85], 'two more turns of 5');
   fullRound(game);
   assert.deepEqual(game.teams[1].map(u => u.hp), [85, 85, 85], 'then it ends');
-  // Matching affinity: 5 more damage that turn and the aether back.
+  // Matching affinity: 10 more damage that turn, and the aether is still spent.
   const strength = game.aether[0].strength;
   const fire = cast('fire', 'Fire', null);
-  assert.deepEqual(game.teams[1].map(u => u.hp), [75, 75, 75], '10 on the first hit');
-  assert.equal(game.aether[0].strength, strength, 'refunded');
+  assert.deepEqual(game.teams[1].map(u => u.hp), [70, 70, 70], '15 on the first hit');
+  assert.equal(game.aether[0].strength, strength - 1, 'no refund');
+  assert.ok(!fire.some(e => e.type === 'refund'));
   assert.ok(fire.some(e => e.type === 'cast' && e.boosted));
   fullRound(game);
-  assert.deepEqual(game.teams[1].map(u => u.hp), [70, 70, 70], 'later hits stay at 5');
+  assert.deepEqual(game.teams[1].map(u => u.hp), [65, 65, 65], 'later hits stay at 5');
   fullRound(game); fullRound(game);
-  // Ice: 15 and a 1 turn stun (20 with the Frost affinity).
+  // Ice: 15 and a 1 turn stun (25 with the Frost affinity).
   cast('lightning', 'Ice', enemy(0));
-  assert.equal(game.teams[1][0].hp, 50);
+  assert.equal(game.teams[1][0].hp, 45);
   assert.equal(engine.stunned(game, game.teams[1][0]), true);
   fullRound(game);
   cast('frost', 'Ice', enemy(1));
-  assert.equal(game.teams[1][1].hp, 45);
+  assert.equal(game.teams[1][1].hp, 35);
   fullRound(game);
   // Thunder: 15 piercing, then the other two enemies on the next two turns, each once.
   game.teams[1].forEach(u => { u.hp = 100; u.statuses = []; });

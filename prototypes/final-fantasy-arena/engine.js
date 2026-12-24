@@ -308,11 +308,8 @@
         return;
       }
       if (boosted) {
-        // Mage's Spellbook: a spell that matches the affinity gives its aether back.
-        const refund = skill.cost.filter(cost => cost !== 'random');
-        refund.forEach(type => { pool[type] += 1; });
-        events.push({ type: 'refund', side, types: refund, actor: ref(unit) });
-        game.log.push(`${unit.fighter.name}'s ${skill.name} matches his affinity: +${unit.fighter.passive.affinityBonus} damage and its aether back.`);
+        // Mage's Spellbook: a spell that matches the affinity hits harder (the bonus is added below).
+        game.log.push(`${unit.fighter.name}'s ${skill.name} matches his affinity: +${unit.fighter.passive.affinityBonus} damage.`);
       }
       const ctx = {
         scale: skill.scale || 1,

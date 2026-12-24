@@ -177,8 +177,8 @@
     render: 'art/black-mage-chibi-pixel.png',
     passive: {
       name: 'Mage\'s Spellbook', icon: 'art/black-mage-spellbook-px36.png',
-      affinities: ['fire', 'frost', 'lightning'], affinityBonus: 5,
-      description: 'At the start of each turn, the Black Mage randomly gains one of three magical affinities: Fire, Frost, or Lightning. When the Black Mage uses a spell that matches his current affinity, it deals 5 additional damage that turn and refunds its aether cost.',
+      affinities: ['fire', 'frost', 'lightning'], affinityBonus: 10,
+      description: 'At the start of each turn, the Black Mage randomly gains one of three magical affinities: Fire, Frost, or Lightning. When the Black Mage uses a spell that matches his current affinity, it deals 10 additional damage that turn.',
     },
     skills: [
       {
