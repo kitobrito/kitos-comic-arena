@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Final Fantasy Arena (prototype)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&display=swap">
+  <link rel="stylesheet" href="../styles/battle-fx.css">
+  <link rel="stylesheet" href="../styles/energy-fx.css?v=energy-fx-ff-1">
+  <link rel="stylesheet" href="ff-arena.css?v=1">
+  <script defer src="roster.js?v=1"></script>
+  <script defer src="engine.js?v=1"></script>
+  <script defer src="news.js?v=1"></script>
+  <script defer src="../scripts/battle-fx.js" data-asset-root="../"></script>
+  <script defer src="../scripts/energy-fx.js?v=energy-fx-ff-1"></script>
+  <script defer src="app.js?v=1"></script>
+</head>
+<body class="arena-mode-ff" data-energy-word="AETHER">
+  <main id="select" class="ff-screen ff-select" aria-label="Character select">
+    <header class="ff-topbar">
+      <a class="ff-logo" href="./" aria-label="Final Fantasy Arena"><span>FINAL FANTASY</span><b>ARENA</b></a>
+      <nav class="ff-arenas" aria-label="Arenas">
+        <a href="/selection.html?arena=comic">COMIC</a>
+        <a href="/selection.html?arena=pokemon">POKÉMON</a>
+        <a href="/shinobi">SHINOBI</a>
+        <span class="on" aria-current="page">FINAL FANTASY</span>
+      </nav>
+      <div class="ff-topbtns">
+        <button type="button" id="open-news">NEWS</button>
+        <a href="/">HOME</a>
+      </div>
+    </header>
+    <p class="ff-prototype">Prototype build · practice and local games only</p>
+
+    <section class="ff-panel ff-detail" aria-labelledby="detail-title">
+      <h2 class="ff-heading" id="detail-title">Select your character</h2>
+      <div id="detail" class="ff-detail-body"></div>
+    </section>
+
+    <section class="ff-panel ff-roster" aria-labelledby="roster-title">
+      <h2 class="ff-heading" id="roster-title">Your characters</h2>
+      <div id="roster" class="ff-roster-grid" role="listbox" aria-label="Characters"></div>
+      <div class="ff-legend" id="aether-legend" aria-label="Aether"></div>
+    </section>
+
+    <section class="ff-panel ff-team" aria-labelledby="team-title">
+      <h2 class="ff-heading" id="team-title">Your team</h2>
+      <ol id="team" class="ff-team-slots"></ol>
+      <p id="team-status" class="ff-team-status" role="status"></p>
+    </section>
+
+    <section class="ff-panel ff-options" aria-labelledby="options-title">
+      <h2 class="ff-heading" id="options-title">Match options</h2>
+      <ul class="ff-menu" id="modes">
+        <li><button type="button" data-mode="bot" aria-pressed="true">Practice vs Computer</button></li>
+        <li><button type="button" data-mode="local" aria-pressed="false">Local Game (2 players)</button></li>
+      </ul>
+    </section>
+
+    <button type="button" id="start" class="ff-start" disabled>START<br>MATCH</button>
+  </main>
+
+  <main id="battle" class="ff-screen ff-battle" hidden aria-label="Battle">
+    <header class="ff-battle-top">
+      <div class="ff-panel ff-player" id="player-left"></div>
+      <div class="ff-center">
+        <button type="button" id="ready" class="ff-ready">PRESS WHEN READY</button>
+        <div class="ff-gauge ff-timer" aria-hidden="true"><i id="timer-fill"></i></div>
+        <div class="ff-aether-bar chakra-display" id="aether-bar" aria-label="Your aether"></div>
+      </div>
+      <div class="ff-panel ff-player ff-player-right" id="player-right"></div>
+    </header>
+    <section class="ff-field" id="field">
+      <div class="ff-side player-characters" id="side-left"></div>
+      <div class="ff-side enemy-characters" id="side-right" data-side="enemy"></div>
+    </section>
+    <footer class="ff-battle-foot">
+      <ul class="ff-panel ff-menu ff-commands">
+        <li><button type="button" id="open-exchange">Exchange</button></li>
+        <li><button type="button" id="open-log">Battle log</button></li>
+        <li><button type="button" id="surrender">Surrender</button></li>
+      </ul>
+      <section class="ff-panel ff-info" id="info" aria-live="polite"></section>
+    </footer>
+    <p id="announce" class="visually-hidden" role="status"></p>
+    <div class="ff-end" id="battle-end" hidden>
+      <div class="ff-panel ff-end-panel" role="dialog" aria-labelledby="end-title">
+        <p class="ff-end-title" id="end-title"></p>
+        <p class="ff-end-message" id="end-message"></p>
+        <button type="button" class="ff-button" id="end-continue">CONTINUE</button>
+      </div>
+    </div>
+  </main>
+
+  <dialog id="turn-confirmation" class="ff-panel ff-dialog" aria-labelledby="pay-title">
+    <h2 class="ff-heading" id="pay-title">Choose aether</h2>
+    <p id="pay-note"></p>
+    <div id="pay-rows" class="ff-pay-rows"></div>
+    <div class="ff-dialog-buttons">
+      <button type="button" class="ff-button" id="pay-ok">OK</button>
+      <button type="button" class="ff-button" id="pay-cancel">CANCEL</button>
+    </div>
+  </dialog>
+
+  <dialog id="exchange-dialog" class="ff-panel ff-dialog" aria-labelledby="exchange-title">
+    <h2 class="ff-heading" id="exchange-title">Exchange aether</h2>
+    <p>Trade 2 of one aether for 1 of another.</p>
+    <div class="ff-exchange">
+      <label>Give 2 <select id="exchange-from"></select></label>
+      <label>Get 1 <select id="exchange-to"></select></label>
+    </div>
+    <p id="exchange-status" role="status"></p>
+    <div class="ff-dialog-buttons">
+      <button type="button" class="ff-button" id="exchange-ok">EXCHANGE</button>
+      <button type="button" class="ff-button" id="exchange-close">CLOSE</button>
+    </div>
+  </dialog>
+
+  <dialog id="surrender-confirm" class="ff-panel ff-dialog" aria-labelledby="surrender-title">
+    <h2 class="ff-heading" id="surrender-title">Surrender?</h2>
+    <p>Are you sure you wish to surrender?</p>
+    <div class="ff-dialog-buttons">
+      <button type="button" class="ff-button" id="surrender-ok">OK</button>
+      <button type="button" class="ff-button" id="surrender-cancel">CANCEL</button>
+    </div>
+  </dialog>
+
+  <dialog id="log-dialog" class="ff-panel ff-dialog" aria-labelledby="log-title">
+    <h2 class="ff-heading" id="log-title">Battle log</h2>
+    <ol id="battle-log" class="ff-log"></ol>
+    <div class="ff-dialog-buttons"><button type="button" class="ff-button" data-close>CLOSE</button></div>
+  </dialog>
+
+  <dialog id="handoff" class="ff-panel ff-dialog" aria-labelledby="handoff-title">
+    <h2 class="ff-heading" id="handoff-title"></h2>
+    <p>Pass the device, then press OK.</p>
+    <div class="ff-dialog-buttons"><button type="button" class="ff-button" id="handoff-ok">OK</button></div>
+  </dialog>
+
+  <dialog id="news-dialog" class="ff-panel ff-dialog ff-news" aria-labelledby="news-title">
+    <h2 class="ff-heading" id="news-title">News</h2>
+    <div id="news-body"></div>
+    <div class="ff-dialog-buttons"><button type="button" class="ff-button" data-close>CLOSE</button></div>
+  </dialog>
+</body>
+</html>

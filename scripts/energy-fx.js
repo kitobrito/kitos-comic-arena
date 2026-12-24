@@ -28,7 +28,10 @@
     };
     const centre = (r) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
     const arenaClass = () => (document.documentElement.classList.contains('arena-scene-preview') ? 'efx-preview'
+        : document.body.classList.contains('arena-mode-ff') ? 'efx-ff'
         : document.body.classList.contains('arena-mode-pokemon') ? 'efx-pokemon' : 'efx-comic');
+    // Final Fantasy Arena calls its energy aether.
+    const energyWord = () => document.body.dataset.energyWord || 'ENERGY';
 
     /** Where the orbs appear: the middle of the battlefield. */
     function origin() {
@@ -76,7 +79,7 @@
         const o = origin();
         const destroyed = losses.filter((l) => l.kind !== 'stolen').length, stolen = losses.length - destroyed;
         const caption = document.createElement('div'); caption.className = 'efx-caption';
-        caption.innerHTML = `<b>+${gains.length} ENERGY</b>${losses.length ? `<span>${[destroyed && `${destroyed} destroyed`, stolen && `${stolen} stolen`].filter(Boolean).join(' · ')}</span>` : ''}`;
+        caption.innerHTML = `<b>+${gains.length} ${energyWord()}</b>${losses.length ? `<span>${[destroyed && `${destroyed} destroyed`, stolen && `${stolen} stolen`].filter(Boolean).join(' · ')}</span>` : ''}`;
         caption.style.left = `${o.x}px`; caption.style.top = `${o.y - 64}px`;
         layer.append(caption);
 

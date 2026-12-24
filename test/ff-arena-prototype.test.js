@@ -1,0 +1,92 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.join(__dirname, '..');
+const folder = path.join(root, 'prototypes/final-fantasy-arena');
+const access = require('../prototypes/final-fantasy-arena/access.cjs');
+
+// A tiny stand-in for Express's request and response.
+async function visit(user, url, originalUrl = `/final-fantasy-arena${url}`, method = 'GET') {
+  const handler = access({ resolveUser: async () => user, repositoryRoot: root });
+  const res = { statusCode: 200, headers: {}, body: null, setHeader(k, v) { this.headers[k.toLowerCase()] = v; }, end(body) { this.body = body; } };
+  await handler({ url, originalUrl, method }, res);
+  return res;
+}
+
+test('only administrators can open the private Final Fantasy Arena', async () => {
+  const signedOut = await visit(null, '/');
+  assert.equal(signedOut.statusCode, 401);
+  assert.doesNotMatch(String(signedOut.body), /Final Fantasy/);
+  const player = await visit({ username: 'someone', role: 'player' }, '/');
+  assert.equal(player.statusCode, 403);
+  const admin = await visit({ username: 'kito', role: 'admin' }, '/');
+  assert.equal(admin.statusCode, 200);
+  assert.match(String(admin.body), /Final Fantasy Arena/);
+  assert.equal(admin.headers['x-robots-tag'], 'noindex, nofollow, noarchive');
+  assert.equal(admin.headers['cache-control'], 'private, no-store');
+  assert.equal((await visit({ role: 'admin' }, '/app.js')).headers['content-type'], 'text/javascript; charset=utf-8');
+  assert.equal((await visit({ role: 'admin' }, '/art/character-select-background.jpg')).statusCode, 200);
+});
+
+test('the private page adds its trailing slash and serves nothing outside its folder', async () => {
+  const bare = await visit({ role: 'admin' }, '/', '/final-fantasy-arena');
+  assert.equal(bare.statusCode, 302);
+  assert.equal(bare.headers.location, '/final-fantasy-arena/');
+  for (const url of ['/../../server.js', '/%2e%2e/%2e%2e/.env', '/publish-news.cjs', '/access.cjs', '/nope.html']) {
+    assert.equal((await visit({ role: 'admin' }, url)).statusCode, 404, url);
+  }
+  assert.equal((await visit({ role: 'admin' }, '/', '/final-fantasy-arena/', 'POST')).statusCode, 405);
+});
+
+test('the prototype files are never served straight from /prototypes', () => {
+  assert.equal(access.isFinalFantasySourcePath('/prototypes/final-fantasy-arena/app.js'), true);
+  assert.equal(access.isFinalFantasySourcePath('/Prototypes/Final-Fantasy-Arena/news.js'), true);
+  assert.equal(access.isFinalFantasySourcePath('/prototypes/%66inal-fantasy-arena/index.html'), true);
+  assert.equal(access.isFinalFantasySourcePath('/shinobi'), false);
+  const server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
+  assert.ok(server.includes('isFinalFantasySourcePath(requestPath)'));
+  assert.ok(server.includes("app.use('/final-fantasy-arena', require('./prototypes/final-fantasy-arena/access.cjs')"));
+  assert.ok(!fs.existsSync(path.join(root, 'final-fantasy-arena')), 'no public copy');
+});
+
+test('the announcement is ready but held back while the arena is private', async () => {
+  assert.ok(!fs.readFileSync(path.join(root, 'server.js'), 'utf8').includes('publish-news.cjs'));
+  const saved = [];
+  const news = { updateOne: async (query, update) => saved.push({ query, update }) };
+  const appState = { findOne: async () => null, updateOne: async () => {} };
+  await require('../prototypes/final-fantasy-arena/publish-news.cjs')(news, appState, function ObjectId(value) { this.id = value; });
+  const { query, update: { $set: { title, paragraphs, blocks }, $setOnInsert: { arena } } } = saved[0];
+  assert.equal(query._id.id, '6a211c1100000000000000f1');
+  assert.equal(arena, 'shinobi');
+  assert.match(title, /Final Fantasy Arena/);
+  const text = paragraphs.join(' ');
+  for (const word of ['aether', 'Strength is red', 'Intelligence is blue', 'Vitality is green', 'Wisdom is white',
+    'Warrior', 'Black Belt', 'Thief', 'Red Mage', 'White Mage', 'Black Mage']) assert.match(text, new RegExp(word));
+  assert.ok(blocks.some(block => block.type === 'link' && block.href === '/final-fantasy-arena/'));
+  assert.ok(!/ [-–—] /.test(text), 'no dashes');
+  const others = fs.readdirSync(root).filter(file => /\.(c?js)$/.test(file))
+    .filter(file => fs.readFileSync(path.join(root, file), 'utf8').includes('6a211c1100000000000000f1'));
+  assert.deepEqual(others, []);
+});
+
+test('the arena page loads its own files and the shared battle effects', () => {
+  const html = fs.readFileSync(path.join(folder, 'index.html'), 'utf8');
+  for (const [, ref] of html.matchAll(/(?:src|href)="([^"?#]+)[^"]*"/g)) {
+    if (/^https?:|^\.\/$|^\//.test(ref)) continue;
+    const target = ref.startsWith('../') ? path.join(root, ref.slice(3)) : path.join(folder, ref);
+    assert.ok(fs.existsSync(target), `missing ${ref}`);
+  }
+  assert.match(html, /\.\.\/scripts\/battle-fx\.js/);
+  assert.match(html, /\.\.\/scripts\/energy-fx\.js/);
+  const css = fs.readFileSync(path.join(folder, 'ff-arena.css'), 'utf8');
+  for (const [, ref] of css.matchAll(/url\('([^']+)'\)/g)) assert.ok(fs.existsSync(path.join(folder, ref)), `missing ${ref}`);
+  const { roster } = require('../prototypes/final-fantasy-arena/roster.js');
+  for (const fighter of roster) {
+    assert.ok(fs.existsSync(path.join(folder, fighter.portrait)));
+    for (const skill of fighter.skills) assert.ok(fs.existsSync(path.join(folder, skill.icon)));
+  }
+});
