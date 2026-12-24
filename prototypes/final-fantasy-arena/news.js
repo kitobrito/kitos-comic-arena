@@ -1,7 +1,8 @@
 'use strict';
 
 /* Final Fantasy Arena news, shown in the arena's own News window. Newest first.
-   The arena is private for now. ff-arena-prototype-news.cjs holds the same post for the site's news feed:
+   `characters` lists the fighters whose full kits the post shows, the way the character select shows them.
+   The arena is private for now. publish-news.cjs holds these posts for the site's news feed:
    add it to server.js's startup news list when the arena is announced. */
 (function (root, factory) {
   const news = factory();
@@ -9,7 +10,21 @@
   else root.FFArenaNews = news;
 }(typeof globalThis !== 'undefined' ? globalThis : this, () => [
   {
+    key: 'ff-arena-starter-kits-v1',
+    id: '6a211c1100000000000000f2',
+    date: '2026-12-24',
+    title: 'Final Fantasy Arena: Warrior, Monk and Black Mage',
+    paragraphs: [
+      'Three of the six starters now have their full kits: the Warrior, the Monk and the Black Mage. All three are unlocked from the start.',
+      'The Warrior swings between big single hits and Dual Wield Mode, which makes Sword Slash and Sword Stab strike twice and cheaper for 3 turns. The Monk builds up to 5 combo points with Punch and Flurry of Punches and cashes them in with Strong Uppercut. The Black Mage rolls a new affinity every turn, Fire, Frost or Lightning, and a matching spell hits 5 harder and gives its aether back.',
+      'The Monk takes the Black Belt\'s place. The Thief, Red Mage and White Mage are still blank while their kits are made.',
+    ],
+    characters: ['warrior', 'monk', 'black-mage'],
+    link: { text: 'Play Final Fantasy Arena', href: '/final-fantasy-arena/' },
+  },
+  {
     key: 'ff-arena-prototype-v1',
+    id: '6a211c1100000000000000f1',
     date: '2026-12-23',
     title: 'New prototype: Final Fantasy Arena',
     image: { src: 'art/character-select-background.jpg', alt: 'The castle town behind Final Fantasy Arena\'s character select', href: '/final-fantasy-arena/' },

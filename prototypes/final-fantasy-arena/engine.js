@@ -8,6 +8,7 @@
  * the player presses ready (random costs are paid with aether the player picks), then used in order.
  * Effects last a number of turns counted the way the other arenas count them: "1 turn" lasts until
  * the caster's next turn starts. Exchange trades 2 of one aether for 1 of another.
+ * The effect types a kit can use are listed at the top of roster.js.
  *
  * Pure logic with no page code, so it runs in the browser (window.FFArenaEngine) and in Node tests.
  */
@@ -18,13 +19,15 @@
 }(typeof globalThis !== 'undefined' ? globalThis : this, () => {
   const AETHER = ['strength', 'intelligence', 'vitality', 'wisdom'];
   const COST_TYPES = [...AETHER, 'random'];
-  const HARMFUL = new Set(['damage', 'afflict', 'stun']);
+  const HARMFUL = new Set(['damage', 'afflict', 'stun', 'comboStrike', 'channel', 'chain', 'sleep']);
   const MAX_HP = 100;
   const EXCHANGE_COST = 2;
 
   const emptyPool = () => Object.fromEntries(AETHER.map(type => [type, 0]));
-  const isHarmful = skill => (skill?.effects || []).some(effect => HARMFUL.has(effect.type));
+  const isHarmful = skill => (skill?.effects || []).some(effect => effect.on !== 'self' && HARMFUL.has(effect.type));
   const other = side => 1 - side;
+  const ref = unit => ({ side: unit.side, slot: unit.slot });
+  const pickOne = (game, list) => list[Math.floor(game.random() * list.length) % list.length];
 
   function create({ teams, roster, random = Math.random, firstSide = 0 } = {}) {
     const catalog = new Map((roster || []).map(fighter => [fighter.id, fighter]));
@@ -37,18 +40,39 @@
       aether: [emptyPool(), emptyPool()], lastGain: [[], []], log: [],
       teams: teams.map((team, side) => team.map((id, slot) => ({
         id, side, slot, fighter: catalog.get(id), hp: MAX_HP, alive: true, statuses: [], readyAt: [0, 0, 0, 0],
+        combo: 0, affinity: null,
       }))),
     };
+    for (const team of game.teams) for (const unit of team) rollAffinity(game, unit);
     gain(game, game.firstSide, 1);
     return game;
   }
 
   const active = game => (game.firstSide + game.turn) % 2;
-  const unitAt = (game, ref) => game.teams[ref?.side]?.[ref?.slot] || null;
+  const unitAt = (game, at) => game.teams[at?.side]?.[at?.slot] || null;
   const living = (game, side) => game.teams[side].filter(unit => unit.alive);
   const statusesOf = (game, unit, kind) => unit.statuses.filter(status => status.until > game.turn && (!kind || status.kind === kind));
   const has = (game, unit, kind) => statusesOf(game, unit, kind).length > 0;
+  const stunned = (game, unit) => has(game, unit, 'stun') || has(game, unit, 'sleep');
+  const modeStacks = (game, unit, mode) => statusesOf(game, unit, 'mode').filter(status => status.mode === mode).length;
   const total = pool => AETHER.reduce((sum, type) => sum + (pool[type] || 0), 0);
+
+  // Black Mage's Spellbook: a new affinity at the start of each of his turns.
+  function rollAffinity(game, unit) {
+    const choices = unit.fighter.passive?.affinities;
+    if (!choices || !unit.alive) return;
+    unit.affinity = pickOne(game, choices);
+  }
+
+  /** The skill as it works right now: a mode the user is in can change its cost or make it hit twice. */
+  function effectiveSkill(game, unit, index) {
+    const skill = unit?.fighter.skills[index];
+    if (!skill?.modes) return skill;
+    let result = skill;
+    for (const [mode, change] of Object.entries(skill.modes)) if (modeStacks(game, unit, mode)) result = { ...result, ...change };
+    return result;
+  }
+  const affinityMatch = (unit, skill) => Boolean(skill?.affinity && unit.affinity === skill.affinity);
 
   function gain(game, side, count) {
     const gained = [];
@@ -89,7 +113,8 @@
   function targets(game, unit, index) {
     const skill = unit?.fighter.skills[index];
     if (!skill || skill.empty) return { mode: 'one', candidates: [] };
-    const enemies = living(game, other(unit.side)).filter(enemy => !isHarmful(skill) || !has(game, enemy, 'invulnerable'));
+    const enemies = living(game, other(unit.side))
+      .filter(enemy => !isHarmful(skill) || skill.ignoresInvulnerable || !has(game, enemy, 'invulnerable'));
     const allies = living(game, unit.side);
     switch (skill.target) {
       case 'enemy': return { mode: 'one', candidates: enemies };
@@ -102,21 +127,24 @@
 
   /** Whether a skill can be picked now, and why not. */
   function usable(game, unit, index, pool = game.aether[unit?.side]) {
-    const skill = unit?.fighter.skills[index];
+    const skill = effectiveSkill(game, unit, index);
     if (game.winner !== null) return { ok: false, reason: 'The battle is over.' };
     if (!skill) return { ok: false, reason: 'No skill.' };
     if (skill.empty) return { ok: false, reason: 'This skill slot is still empty.' };
     if (unit.side !== active(game)) return { ok: false, reason: 'Not your turn.' };
     if (!unit.alive) return { ok: false, reason: `${unit.fighter.name} is down.` };
-    if (has(game, unit, 'stun')) return { ok: false, reason: `${unit.fighter.name} is stunned.` };
+    if (stunned(game, unit)) return { ok: false, reason: `${unit.fighter.name} is stunned.` };
     if (unit.readyAt[index] > game.turn) return { ok: false, reason: `On cooldown for ${cooldownLeft(game, unit, index)} more turn(s).` };
+    if (skill.requires?.combo && unit.combo < skill.requires.combo) {
+      return { ok: false, reason: `Needs at least ${skill.requires.combo} combo point${skill.requires.combo === 1 ? '' : 's'}.` };
+    }
     if (!affordable(pool, skill.cost)) return { ok: false, reason: 'Not enough aether.' };
     if (!targets(game, unit, index).candidates.length) return { ok: false, reason: 'No one to use it on.' };
     return { ok: true };
   }
 
   const cooldownLeft = (game, unit, index) => Math.max(0, Math.ceil((unit.readyAt[index] - game.turn) / 2));
-  const planCosts = (game, side, plan) => plan.flatMap(entry => game.teams[side][entry.slot].fighter.skills[entry.skill].cost);
+  const planCosts = (game, side, plan) => plan.flatMap(entry => effectiveSkill(game, game.teams[side][entry.slot], entry.skill).cost);
 
   /** A turn's plan: [{ slot, skill, target: { side, slot } }], one skill per character, all paid together. */
   function checkPlan(game, side, plan) {
@@ -143,22 +171,36 @@
     return affordable(game.aether[side], [...costs.filter(cost => cost !== 'random'), ...payment]);
   }
 
-  function addStatus(game, source, target, effect, skill, events) {
+  function addStatus(game, source, target, effect, skill, events, extra = {}) {
     const status = {
-      kind: effect.type, amount: effect.amount || 0, left: effect.amount || 0,
+      kind: effect.type, amount: effect.amount || 0, left: effect.amount || 0, mode: effect.mode, label: effect.label,
+      bonus: effect.bonus || 0, combo: effect.combo || 0, piercing: Boolean(effect.piercing),
       until: game.turn + 2 * Math.max(1, effect.turns || 1), casterSide: source.side, casterSlot: source.slot, skillId: skill.id,
-      skill: skill.name, icon: skill.icon, source: source.fighter.name, harmful: HARMFUL.has(effect.type),
+      skill: skill.name, icon: skill.icon, source: source.fighter.name, harmful: HARMFUL.has(effect.type), ...extra,
     };
     target.statuses.push(status);
     events.push({ type: 'status', target: ref(target), kind: status.kind, harmful: status.harmful, skill: skill.name });
     return status;
   }
 
-  const ref = unit => ({ side: unit.side, slot: unit.slot });
+  function addCombo(source, amount, events) {
+    const max = source.fighter.passive?.comboMax;
+    if (!max || !source.alive || !amount) return;
+    const before = source.combo;
+    source.combo = Math.min(max, source.combo + amount);
+    if (source.combo !== before) events.push({ type: 'combo', target: ref(source), combo: source.combo });
+  }
 
-  function hurt(game, source, target, amount, skill, events, { piercing = false, affliction = false } = {}) {
-    if (!target.alive) return;
+  function hurt(game, source, target, amount, skill, events, { piercing = false, affliction = false, fromSkill = false } = {}) {
+    if (!target.alive) return 0;
     let damage = Math.max(0, amount);
+    // Sleep: the next skill that damages them hits harder, and any damage wakes them.
+    const sleep = statusesOf(game, target, 'sleep')[0];
+    if (sleep && fromSkill) damage += sleep.bonus;
+    if (sleep && damage > 0) {
+      target.statuses.filter(status => status.kind === 'sleep').forEach(status => { status.until = game.turn; });
+      events.push({ type: 'wake', target: ref(target) });
+    }
     if (!affliction && !piercing) {
       const reduction = statusesOf(game, target, 'reduce').reduce((sum, status) => sum + status.amount, 0);
       damage = Math.max(0, damage - reduction);
@@ -180,19 +222,41 @@
     if (target.hp <= 0) {
       target.alive = false;
       target.statuses = [];
+      target.combo = 0;
       events.push({ type: 'death', target: ref(target), killer: ref(source), killerId: source.id, skillId: skill.id });
       game.log.push(`${target.fighter.name} is defeated.`);
     }
+    return before - target.hp;
   }
 
-  function apply(game, source, target, effect, skill, events) {
+  /** One effect on one target. ctx: { bonus, scale } for this cast (Spellbook, Flurry, Dual Wield). */
+  function apply(game, source, target, effect, skill, events, ctx) {
     if (!target.alive) return;
+    const strike = amount => Math.round(amount * ctx.scale) + ctx.bonus;
     switch (effect.type) {
-      case 'damage': hurt(game, source, target, effect.amount, skill, events, { piercing: effect.piercing }); break;
+      case 'damage': hurt(game, source, target, strike(effect.amount), skill, events, { piercing: effect.piercing, fromSkill: true }); break;
       case 'afflict':
         addStatus(game, source, target, effect, skill, events);
-        hurt(game, source, target, effect.amount, skill, events, { affliction: true });
+        hurt(game, source, target, strike(effect.amount), skill, events, { affliction: true, fromSkill: true });
         break;
+      case 'channel':
+        addStatus(game, source, target, effect, skill, events);
+        hurt(game, source, target, strike(effect.amount), skill, events, { piercing: effect.piercing, fromSkill: true });
+        addCombo(source, effect.combo || 0, events);
+        break;
+      case 'chain':
+        hurt(game, source, target, strike(effect.amount), skill, events, { piercing: effect.piercing, fromSkill: true });
+        addStatus(game, source, source, { ...effect, turns: game.teams[target.side].length }, skill, events,
+          { struck: [target.slot], enemySide: target.side, harmful: false });
+        break;
+      case 'comboStrike': {
+        const points = source.combo;
+        source.combo = 0;
+        events.push({ type: 'combo', target: ref(source), combo: 0 });
+        hurt(game, source, target, strike(points * effect.perPoint), skill, events, { piercing: effect.piercing, fromSkill: true });
+        break;
+      }
+      case 'combo': addCombo(target, effect.amount, events); break;
       case 'heal': {
         const before = target.hp;
         target.hp = Math.min(MAX_HP, target.hp + Math.max(0, effect.amount));
@@ -200,7 +264,7 @@
         game.log.push(`${source.fighter.name}'s ${skill.name} heals ${target.fighter.name} for ${target.hp - before}.`);
         break;
       }
-      case 'defense': case 'reduce': case 'invulnerable': case 'stun':
+      case 'defense': case 'reduce': case 'invulnerable': case 'stun': case 'mode': case 'sleep':
         addStatus(game, source, target, effect, skill, events);
         game.log.push(`${source.fighter.name}'s ${skill.name} affects ${target.fighter.name}.`);
         break;
@@ -223,47 +287,85 @@
     if (problem) throw new Error(problem);
     if (!checkPayment(game, side, plan, payment)) throw new Error('Pick aether for every random cost.');
     const pool = game.aether[side];
+    const skills = plan.map(entry => effectiveSkill(game, game.teams[side][entry.slot], entry.skill));
     planCosts(game, side, plan).filter(cost => cost !== 'random').forEach(cost => { pool[cost] -= 1; });
     payment.forEach(type => { pool[type] -= 1; });
     const events = [];
-    for (const entry of plan) {
-      if (game.winner !== null) break;
+    plan.forEach((entry, order) => {
+      if (game.winner !== null) return;
       const unit = game.teams[side][entry.slot];
-      const skill = unit.fighter.skills[entry.skill];
+      const skill = skills[order];
       unit.readyAt[entry.skill] = game.turn + 2 * (skill.cooldown + 1);
-      if (!unit.alive || has(game, unit, 'stun')) continue;
+      if (!unit.alive || stunned(game, unit)) return;
       const { mode, candidates } = targets(game, unit, entry.skill);
       const hit = mode === 'one' ? candidates.filter(candidate => candidate === unitAt(game, entry.target)) : candidates;
+      const boosted = affinityMatch(unit, skill);
       events.push({ type: 'cast', actor: ref(unit), skill: entry.skill, skillId: skill.id, characterId: unit.id,
-        name: skill.name, harmful: isHarmful(skill), targets: hit.map(ref) });
+        name: skill.name, harmful: isHarmful(skill), targets: hit.map(ref), boosted });
       if (!hit.length) {
         events.push({ type: 'fizzle', actor: ref(unit), name: skill.name });
         game.log.push(`${unit.fighter.name}'s ${skill.name} has no target left.`);
-        continue;
+        return;
       }
-      for (const target of hit) for (const effect of skill.effects) apply(game, unit, target, effect, skill, events);
-      checkWinner(game);
-    }
+      if (boosted) {
+        // Mage's Spellbook: a spell that matches the affinity gives its aether back.
+        const refund = skill.cost.filter(cost => cost !== 'random');
+        refund.forEach(type => { pool[type] += 1; });
+        events.push({ type: 'refund', side, types: refund, actor: ref(unit) });
+        game.log.push(`${unit.fighter.name}'s ${skill.name} matches his affinity: +${unit.fighter.passive.affinityBonus} damage and its aether back.`);
+      }
+      const ctx = {
+        scale: skill.scale || 1,
+        bonus: (boosted ? unit.fighter.passive.affinityBonus : 0) + (skill.bonus ? skill.bonus.damage * modeStacks(game, unit, skill.bonus.mode) : 0),
+      };
+      for (let cast = 0; cast < (skill.hits || 1); cast++) {
+        for (const target of hit) for (const effect of skill.effects) if (effect.on !== 'self') apply(game, unit, target, effect, skill, events, ctx);
+        for (const effect of skill.effects) if (effect.on === 'self') apply(game, unit, unit, effect, skill, events, ctx);
+        checkWinner(game);
+        if (game.winner !== null) break;
+      }
+    });
     return events;
   }
 
-  /** Pass the turn: effects that ran out end, afflictions tick, and the new side gains aether. */
+  /** Effects that act at the start of their caster's turn: afflictions, Flurry, Thunder's chain. */
+  function tick(game, side, events) {
+    for (const team of game.teams) for (const unit of team) {
+      for (const status of unit.statuses.slice()) {
+        if (status.casterSide !== side || status.until <= game.turn || !unit.alive) continue;
+        const source = game.teams[status.casterSide][status.casterSlot] || unit;
+        const skill = { name: status.skill, id: status.skillId };
+        if (status.kind === 'afflict') hurt(game, source, unit, status.amount, skill, events, { affliction: true });
+        if (status.kind === 'channel' && source.alive && !has(game, unit, 'invulnerable')) {
+          hurt(game, source, unit, status.amount, skill, events, { piercing: status.piercing, fromSkill: true });
+          addCombo(source, status.combo, events);
+        }
+        if (status.kind === 'chain') {
+          const unstruck = living(game, status.enemySide).filter(enemy => !status.struck.includes(enemy.slot));
+          if (!unstruck.length) { status.until = game.turn; continue; }
+          const open = unstruck.filter(enemy => !has(game, enemy, 'invulnerable'));
+          if (!open.length) continue;
+          const next = pickOne(game, open);
+          status.struck.push(next.slot);
+          events.push({ type: 'cast', actor: ref(unit), skillId: status.skillId, characterId: unit.id, name: status.skill,
+            harmful: true, targets: [ref(next)], chained: true });
+          hurt(game, unit, next, status.amount, skill, events, { piercing: status.piercing, fromSkill: true });
+        }
+      }
+    }
+  }
+
+  /** Pass the turn: effects that ran out end, ongoing effects act, and the new side gains aether. */
   function endTurn(game) {
     const events = [];
     if (game.winner !== null) return events;
     game.turn += 1;
     const side = active(game);
-    for (const team of game.teams) for (const unit of team) {
-      for (const status of unit.statuses) {
-        if (status.kind === 'afflict' && status.casterSide === side && status.until > game.turn && unit.alive) {
-          const source = game.teams[status.casterSide][status.casterSlot] || unit;
-          hurt(game, source, unit, status.amount, { name: status.skill, id: status.skillId }, events, { affliction: true });
-        }
-      }
-      unit.statuses = unit.statuses.filter(status => status.until > game.turn);
-    }
+    tick(game, side, events);
+    for (const team of game.teams) for (const unit of team) unit.statuses = unit.statuses.filter(status => status.until > game.turn);
     checkWinner(game);
     if (game.winner === null) {
+      for (const unit of living(game, side)) rollAffinity(game, unit);
       const gained = gain(game, side, living(game, side).length);
       events.push({ type: 'gain', side, types: gained });
     }
@@ -282,23 +384,39 @@
     if (game.winner === null) game.winner = other(side);
   }
 
-  /** The practice opponent: guards when hurt, otherwise hits the weakest enemy it can. */
+  // Roughly how hard a skill hits, for the practice opponent's choices.
+  function threat(game, unit, skill) {
+    let score = 0;
+    for (const effect of skill.effects) {
+      if (effect.on === 'self') continue;
+      if (effect.type === 'damage') score += effect.amount * (skill.scale || 1) * (skill.hits || 1);
+      if (effect.type === 'afflict' || effect.type === 'channel') score += effect.amount * (effect.turns || 1);
+      if (effect.type === 'chain') score += effect.amount * 2;
+      if (effect.type === 'comboStrike') score += effect.perPoint * unit.combo;
+      if (effect.type === 'stun' || effect.type === 'sleep') score += 12;
+    }
+    if (skill.target === 'enemies') score *= 1.5;
+    if (skill.bonus) score += skill.bonus.damage * modeStacks(game, unit, skill.bonus.mode);
+    if (affinityMatch(unit, skill)) score += 20;
+    return score;
+  }
+
+  /** The practice opponent: guards when hurt, otherwise uses its hardest-hitting skill it can afford. */
   function botPlan(game, side = active(game)) {
     const plan = [];
-    const pool = { ...game.aether[side] };
     const costs = [];
     const tryAdd = (unit, index, target) => {
-      const skill = unit.fighter.skills[index];
-      if (!usable(game, unit, index, pool).ok || !affordable(game.aether[side], [...costs, ...skill.cost])) return false;
+      const skill = effectiveSkill(game, unit, index);
+      if (!usable(game, unit, index).ok || !affordable(game.aether[side], [...costs, ...skill.cost])) return false;
       costs.push(...skill.cost);
       plan.push({ slot: unit.slot, skill: index, target: target ? ref(target) : ref(unit) });
       return true;
     };
     for (const unit of living(game, side)) {
-      const skills = unit.fighter.skills.map((skill, index) => ({ skill, index })).filter(({ skill }) => !skill.empty);
+      const skills = unit.fighter.skills.map((skill, index) => ({ skill: effectiveSkill(game, unit, index), index })).filter(({ skill }) => !skill.empty);
       const guard = skills.find(({ skill }) => !isHarmful(skill) && skill.effects.some(effect => effect.type === 'invulnerable'));
       if (unit.hp <= 40 && guard && tryAdd(unit, guard.index)) continue;
-      const attacks = skills.filter(({ skill }) => isHarmful(skill));
+      const attacks = skills.filter(({ skill }) => isHarmful(skill)).sort((a, b) => threat(game, unit, b.skill) - threat(game, unit, a.skill));
       for (const { index } of attacks) {
         const { mode, candidates } = targets(game, unit, index);
         if (!candidates.length) continue;
@@ -311,7 +429,8 @@
 
   return {
     AETHER, COST_TYPES, MAX_HP, EXCHANGE_COST,
-    create, active, unitAt, living, statusesOf, has, total, affordable, autoPayment, targets, usable, cooldownLeft,
-    planCosts, checkPlan, checkPayment, execute, endTurn, exchange, surrender, botPlan, isHarmful,
+    create, active, unitAt, living, statusesOf, has, stunned, modeStacks, total, affordable, autoPayment, targets, usable,
+    cooldownLeft, effectiveSkill, affinityMatch, planCosts, checkPlan, checkPayment, execute, endTurn, exchange, surrender,
+    botPlan, isHarmful,
   };
 }));

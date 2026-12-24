@@ -5,7 +5,7 @@
  * using the site's shared battle animations (scripts/battle-fx.js) and the aether orbs at the start
  * of each turn (scripts/energy-fx.js). */
 (() => {
-  const { roster, aether: AETHER_INFO } = window.FFArenaRoster;
+  const { roster, aether: AETHER_INFO, affinities: AFFINITY_INFO = {} } = window.FFArenaRoster;
   const E = window.FFArenaEngine;
   const NEWS = window.FFArenaNews || [];
   const byId = new Map(roster.map(fighter => [fighter.id, fighter]));
@@ -45,6 +45,7 @@
 
   function skillMeta(skill) {
     if (skill.empty) return el('div', { class: 'ff-skill-meta' }, el('span', {}, 'Waiting for its real skill.'));
+    if (skill.passive) return el('div', { class: 'ff-skill-meta' }, el('span', {}, el('b', {}, 'Passive '), 'Always on'));
     return el('div', { class: 'ff-skill-meta' },
       el('span', {}, el('b', {}, 'Cost '), costCrystals(skill.cost)),
       el('span', {}, el('b', {}, 'Cooldown '), skill.cooldown ? String(skill.cooldown) : 'None'),
@@ -57,12 +58,16 @@
   function renderSelect() {
     const fighter = byId.get(pick.selected);
     const inTeam = pick.team.includes(fighter.id);
-    const skill = fighter.skills[pick.skill];
+    const passive = fighter.passive && { ...fighter.passive, passive: true };
+    const skill = pick.skill === 'passive' && passive ? passive : fighter.skills[pick.skill] || fighter.skills[0];
+    $('#detail').classList.toggle('has-render', Boolean(fighter.render));
     $('#detail').replaceChildren(
-      el('img', { class: 'ff-detail-face', src: fighter.portrait, alt: fighter.name }),
+      fighter.render ? el('img', { class: 'ff-detail-render', src: fighter.render, alt: fighter.name })
+        : el('img', { class: 'ff-detail-face', src: fighter.portrait, alt: fighter.name }),
       el('div', {},
         el('h3', { class: 'ff-detail-name' }, fighter.name),
-        el('p', { class: 'ff-detail-job' }, `MAIN AETHER: ${AETHER_INFO[fighter.mainAether].name.toUpperCase()}`),
+        el('p', { class: 'ff-detail-job' }, fighter.blank ? `MAIN AETHER: ${AETHER_INFO[fighter.mainAether].name.toUpperCase()}`
+          : `JOB · MAX HEALTH ${E.MAX_HP}${fighter.unlock ? ` · UNLOCK: ${fighter.unlock.toUpperCase()}` : ''}`),
         el('p', { class: 'ff-detail-text' }, fighter.description),
         fighter.blank ? el('span', { class: 'ff-tag' }, 'BLANK STARTER') : null,
         el('div', { class: 'ff-detail-actions' },
@@ -72,9 +77,13 @@
         fighter.skills.map((entry, index) => el('button', {
           type: 'button', class: 'ff-skill-thumb', 'aria-pressed': String(index === pick.skill), 'aria-label': entry.name,
           onclick: () => { pick.skill = index; renderSelect(); },
-        }, el('img', { src: entry.icon, alt: '' })))),
+        }, el('img', { src: entry.icon, alt: '' }))),
+        passive ? el('button', {
+          type: 'button', class: 'ff-skill-thumb ff-passive-thumb', 'aria-pressed': String(pick.skill === 'passive'),
+          'aria-label': `Passive: ${passive.name}`, onclick: () => { pick.skill = 'passive'; renderSelect(); },
+        }, el('img', { src: passive.icon, alt: '' }), el('b', {}, 'P')) : null),
       el('div', { class: 'ff-skill-text' },
-        el('h3', {}, skill.name), el('p', {}, skill.description), skillMeta(skill)));
+        el('h3', {}, skill.passive ? `Passive: ${skill.name}` : skill.name), el('p', {}, skill.description), skillMeta(skill)));
 
     $('#roster').replaceChildren(...roster.map(entry => el('button', {
       type: 'button', role: 'option', class: `ff-roster-item${pick.team.includes(entry.id) ? ' in-team' : ''}`,
@@ -114,7 +123,7 @@
   const unit = ref => E.unitAt(battle.game, ref);
   const cardOf = ref => document.querySelector(`.ff-card[data-side-index="${ref.side}"][data-slot="${ref.slot}"]`);
   const queuedCosts = (exceptSlot = -1) => battle.queue.filter(entry => entry.slot !== exceptSlot)
-    .flatMap(entry => battle.game.teams[E.active(battle.game)][entry.slot].fighter.skills[entry.skill].cost);
+    .flatMap(entry => E.effectiveSkill(battle.game, battle.game.teams[E.active(battle.game)][entry.slot], entry.skill).cost);
 
   function startMatch() {
     const others = [...roster].sort(() => Math.random() - 0.5).slice(0, 3).map(fighter => fighter.id);
@@ -167,7 +176,22 @@
       'aria-label': `${fighterUnit.fighter.name}, ${fighterUnit.hp} health${targetable ? ', can be targeted' : ''}`,
       onclick: () => clickCard(fighterUnit),
     }, el('img', { class: 'character-face', src: fighterUnit.fighter.portrait, alt: '' }),
-    el('span', { class: 'ff-card-name' }, fighterUnit.fighter.name), hpBox(fighterUnit));
+    el('span', { class: 'ff-card-name' }, fighterUnit.fighter.name), passiveBadge(fighterUnit), hpBox(fighterUnit));
+  }
+
+  // Combo points and the Black Mage's affinity, shown under the name.
+  function passiveBadge(fighterUnit) {
+    const passive = fighterUnit.fighter.passive;
+    if (!passive || !fighterUnit.alive) return null;
+    if (passive.comboMax) {
+      return el('span', { class: 'ff-badge ff-combo', dataset: { combo: String(fighterUnit.combo) }, title: passive.name },
+        'COMBO ', ...Array.from({ length: passive.comboMax }, (_, i) => el('i', { class: i < fighterUnit.combo ? 'on' : '' })));
+    }
+    if (fighterUnit.affinity) {
+      const affinity = AFFINITY_INFO[fighterUnit.affinity] || { name: fighterUnit.affinity, colour: '#fff' };
+      return el('span', { class: 'ff-badge ff-affinity', style: `--affinity:${affinity.colour}`, title: passive.name }, affinity.name.toUpperCase());
+    }
+    return null;
   }
 
   const STATUS_TEXT = {
@@ -176,6 +200,10 @@
     defense: status => `Has ${status.left} destructible defense.`,
     reduce: status => `Takes ${status.amount} less damage.`,
     afflict: status => `Takes ${status.amount} affliction damage each turn.`,
+    mode: status => `${status.label || status.skill} is active.`,
+    channel: status => `Takes ${status.amount} damage each turn from ${status.source}.`,
+    chain: status => `The lightning will chain to an enemy it hasn't struck yet each turn.`,
+    sleep: status => `Asleep: stunned, and the next skill that damages them deals ${status.bonus} more. Any damage wakes them.`,
   };
   function effects(fighterUnit) {
     const game = battle.game;
@@ -232,10 +260,11 @@
         el('div', { class: 'ff-skills' }, fighterUnit.fighter.skills.map((skill, index) => {
           const pool2 = game.aether[me];
           const check = mine ? E.usable(game, fighterUnit, index) : { ok: false };
-          const affordableNow = check.ok && E.affordable(pool2, [...queuedCosts(fighterUnit.slot), ...skill.cost]);
+          const live = E.effectiveSkill(game, fighterUnit, index);
+          const affordableNow = check.ok && E.affordable(pool2, [...queuedCosts(fighterUnit.slot), ...live.cost]);
           const cooldown = E.cooldownLeft(game, fighterUnit, index);
           return el('button', {
-            type: 'button', class: `ff-skill${affordableNow ? '' : ' is-off'}`, 'aria-label': skill.name,
+            type: 'button', class: `ff-skill${affordableNow ? '' : ' is-off'}${E.affinityMatch(fighterUnit, skill) ? ' is-boosted' : ''}${live !== skill ? ' is-changed' : ''}`, 'aria-label': skill.name,
             'aria-pressed': String(Boolean(battle.picking && battle.picking.slot === fighterUnit.slot && battle.picking.skill === index)),
             onclick: () => clickSkill(fighterUnit, index), onmouseenter: () => showSkill(fighterUnit, index),
           }, el('img', { src: skill.icon, alt: '' }), cooldown && fighterUnit.alive ? el('span', { class: 'ff-cd' }, String(cooldown)) : null);
@@ -258,7 +287,21 @@
   }
   function showSkill(fighterUnit, index) {
     const skill = fighterUnit.fighter.skills[index];
-    info(el('h3', {}, `${fighterUnit.fighter.name}: ${skill.name}`), el('p', {}, skill.description), skillMeta(skill));
+    const live = battle.game ? E.effectiveSkill(battle.game, fighterUnit, index) : skill;
+    const notes = [];
+    if (live !== skill) notes.push(`Right now it costs ${live.cost.length ? live.cost.map(cost => AETHER_INFO[cost].name).join(' + ') : 'nothing'}${live.hits > 1 ? ` and casts ${live.hits} times` : ''}.`);
+    if (battle.game && E.affinityMatch(fighterUnit, skill)) {
+      notes.push(`It matches the ${AFFINITY_INFO[fighterUnit.affinity]?.name || fighterUnit.affinity} affinity: ${fighterUnit.fighter.passive.affinityBonus} more damage this turn and its aether back.`);
+    }
+    info(el('h3', {}, `${fighterUnit.fighter.name}: ${skill.name}`), el('p', {}, skill.description), skillMeta(live),
+      ...notes.map(note => el('p', { class: 'ff-hint ff-now' }, note)));
+  }
+  function showPassive(fighterUnit) {
+    const passive = fighterUnit.fighter.passive;
+    if (!passive) return;
+    const now = passive.comboMax ? `${fighterUnit.combo} of ${passive.comboMax} combo points stored.`
+      : fighterUnit.affinity ? `Current affinity: ${AFFINITY_INFO[fighterUnit.affinity]?.name || fighterUnit.affinity}.` : '';
+    info(el('h3', {}, `${fighterUnit.fighter.name}: Passive: ${passive.name}`), el('p', {}, passive.description), now ? el('p', { class: 'ff-hint ff-now' }, now) : null);
   }
 
   // ---- Picking skills and targets ----------------------------------------------------------------
@@ -270,7 +313,7 @@
       battle.picking = null;
       return renderBattle();
     }
-    const skill = fighterUnit.fighter.skills[index];
+    const skill = E.effectiveSkill(game, fighterUnit, index);
     const check = E.usable(game, fighterUnit, index);
     if (!check.ok || !E.affordable(game.aether[fighterUnit.side], [...queuedCosts(fighterUnit.slot), ...skill.cost])) {
       $('#info').append(el('p', { class: 'ff-hint' }, check.ok ? 'Not enough aether left this turn.' : check.reason));
@@ -296,6 +339,7 @@
         return;
       }
     }
+    if (fighterUnit.fighter.passive && fighterUnit.alive) return showPassive(fighterUnit);
     info(el('h3', {}, fighterUnit.fighter.name), el('p', {}, fighterUnit.fighter.description),
       el('p', { class: 'ff-hint' }, `${fighterUnit.hp}/${E.MAX_HP} health${fighterUnit.alive ? '' : ' · defeated'}`));
   }
@@ -453,8 +497,9 @@
       switch (event.type) {
         case 'cast': {
           const actor = unit(event.actor);
-          const skill = actor.fighter.skills[event.skill];
-          info(el('h3', {}, `${actor.fighter.name} uses ${skill.name}`), el('p', {}, skill.description));
+          const skill = actor.fighter.skills.find(entry => entry.id === event.skillId) || actor.fighter.skills[event.skill];
+          info(el('h3', {}, event.chained ? `${skill.name} chains to another enemy` : `${actor.fighter.name} uses ${skill.name}`),
+            el('p', {}, skill.description));
           $('#announce').textContent = `${actor.fighter.name} uses ${skill.name}.`;
           await within(fx(() => window.BattleFX?.cast({
             actor: cardOf(event.actor), targets: event.targets.map(cardOf), characterId: event.characterId,
@@ -477,6 +522,19 @@
         case 'status':
           fx(() => window.BattleFX?.status(cardOf(event.target), event.harmful));
           await wait(180);
+          break;
+        case 'combo': {
+          const badge = cardOf(event.target)?.querySelector('.ff-combo');
+          badge?.querySelectorAll('i').forEach((dot, i) => dot.classList.toggle('on', i < event.combo));
+          if (badge) badge.dataset.combo = String(event.combo);
+          break;
+        }
+        case 'refund':
+          number(event.actor, 'AETHER BACK', 'small');
+          await wait(250);
+          break;
+        case 'wake':
+          number(event.target, 'AWAKE', 'small');
           break;
         case 'fizzle':
           number(event.actor, 'MISS', 'small');
@@ -543,11 +601,25 @@
     $('#exchange-dialog').showModal();
   }
 
+  // A character's kit in a news post, laid out like the character select shows it.
+  function kitCard(id) {
+    const fighter = byId.get(id);
+    if (!fighter) return null;
+    const entries = [...(fighter.passive ? [{ ...fighter.passive, passive: true }] : []), ...fighter.skills];
+    return el('section', { class: 'ff-news-kit' },
+      fighter.render ? el('img', { class: 'ff-news-render', src: fighter.render, alt: fighter.name }) : null,
+      el('div', { class: 'ff-news-kit-head' }, el('img', { src: fighter.portrait, alt: '' }),
+        el('div', {}, el('h4', {}, fighter.name), el('p', {}, fighter.description))),
+      entries.map(skill => el('div', { class: 'ff-news-skill' }, el('img', { src: skill.icon, alt: '' }),
+        el('div', {}, el('h5', {}, skill.passive ? `Passive: ${skill.name}` : skill.name), el('p', {}, skill.description), skillMeta(skill)))));
+  }
+
   function renderNews() {
     $('#news-body').replaceChildren(...NEWS.map(post => el('article', {},
       el('h3', {}, post.title), el('time', { datetime: post.date }, new Date(`${post.date}T12:00:00`).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })),
       post.image ? el('img', { src: post.image.src, alt: post.image.alt }) : null,
-      post.paragraphs.map(text => el('p', {}, text)))));
+      post.paragraphs.map(text => el('p', {}, text)),
+      (post.characters || []).map(kitCard))));
   }
 
   // ---- Wiring ----------------------------------------------------------------------------------
