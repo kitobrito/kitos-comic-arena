@@ -3,10 +3,11 @@
 // Kinkaku (Edo Tensei Kyuubi) (December 24): built from kito's kit sheet, with kito's pictures. Passive: Kyuubi Rage
 // fills a rage meter (0 to 100) under his health bar; Blazing Tail Swipe, Fire Whip and Wide-Area Taunt consume it.
 // At 100 rage his portrait shows bubbling red chakra tails (match.js). The battle side is in combat-kits.js
-// ('kinkaku-edo-tensei-kyuubi'). No requirements to unlock: everyone has him.
+// ('kinkaku-edo-tensei-kyuubi'). kito asked for a Jinchuuriki-rank mission: The Nine-Tailed Gold Horn.
 (() => {
   const { roster, art } = globalThis.shinobiRoster;
   const id = '/chars/kinkaku-edo-tensei-kyuubi';
+  const mission = 'The Nine-Tailed Gold Horn';
   const chakra = { taijutsu: 11, bloodline: 24, ninjutsu: 5, genjutsu: 40, random: 3 };
   const picture = (file, kind) => ({ asset: art.push('art/kinkaku-kyuubi/' + file) - 1, kind, alt: '', title: '' });
   const skill = (name, description, cooldown, file, classes, ...costs) => ({
@@ -17,7 +18,7 @@
     id, name: 'Kinkaku (Edo Tensei Kyuubi)',
     bio: 'Swallowed by the Kyuubi long ago, Kinkaku came out carrying its chakra. Reanimated by Edo Tensei, he lets ' +
       'the fox take over: every wound feeds his rage, and his rage turns into burning tails, claws and whips of chakra.',
-    unlock: 'No requirements',
+    unlock: 'Mission: ' + mission,
     images: [picture('portrait.jpg', 'pageborda')],
     skills: [
       skill('Blazing Tail Swipe',
@@ -52,4 +53,10 @@
   const kinkakuS = roster.findIndex(fighter => fighter.id === '/chars/edo-tensei-kinkaku-(s)');
   const after = ginkaku >= 0 ? ginkaku : kinkakuS;
   roster.splice(after < 0 ? roster.length : after + 1, 0, kinkaku);
+  globalThis.shinobiMissions.push({
+    id: '/mission/the-nine-tailed-gold-horn', name: mission, category: 'Tales Missions',
+    requirements: ['Rank: At least Jinchuuriki'], rankGated: true,
+    objectives: ['Win 6 battles in a row with Edo Tensei Kinkaku (S) or Edo Tensei Ginkaku (S).'],
+    rewards: ['Kinkaku (Edo Tensei Kyuubi)'], unlocks: [id], image: picture('mission.jpg', 'mission'),
+  });
 })();

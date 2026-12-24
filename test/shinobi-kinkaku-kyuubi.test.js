@@ -28,7 +28,7 @@ test('Kinkaku has the five skills of the sheet, with their costs, cooldowns, cla
   const fighter = roster[index];
   assert.equal(roster[index - 1].id, '/chars/edo-tensei-ginkaku-(s)', 'right after the Gold and Silver Brothers');
   assert.equal(fighter.name, 'Kinkaku (Edo Tensei Kyuubi)');
-  assert.equal(fighter.unlock, 'No requirements');
+  assert.equal(fighter.unlock, 'Mission: The Nine-Tailed Gold Horn');
   assert.deepEqual(fighter.skills.map(skill => skill.name),
     ['Blazing Tail Swipe', 'Burning Chakra Claw', 'Fire Whip', 'Wide-Area Taunt', 'Passive: Kyuubi Rage']);
   assert.deepEqual(fighter.skills.map(skill => skill.cooldown), ['None', 'None', '1', '3', 'None']);
@@ -39,8 +39,15 @@ test('Kinkaku has the five skills of the sheet, with their costs, cooldowns, cla
     [['taijutsu', 'random'], ['bloodline'], ['bloodline', 'random'], ['random', 'random']]);
   assert.equal(kinkaku.hp, 100);
   assert.equal(rage(kinkaku), 0);
-  assert.equal(globalThis.ShinobiMissions.owned(id), true, 'no requirements: everyone has him');
-  for (const file of ['portrait.jpg', 'blazing-tail-swipe.png', 'burning-chakra-claw.png', 'fire-whip.png',
+  const { missions, rankOf, owned } = globalThis.ShinobiMissions;
+  const mission = missions.find(entry => entry.id === '/mission/the-nine-tailed-gold-horn');
+  assert.equal(rankOf(mission), 7, 'Jinchuuriki rank');
+  assert.equal(mission.category, 'Tales Missions');
+  assert.deepEqual(mission.unlocks, [id]);
+  assert.deepEqual(mission.rules, [{ type: 'streak', goal: 6,
+    fighters: ['/chars/edo-tensei-kinkaku-(s)', '/chars/edo-tensei-ginkaku-(s)'] }]);
+  assert.equal(owned(id), false, 'locked until his mission is done');
+  for (const file of ['portrait.jpg', 'mission.jpg', 'blazing-tail-swipe.png', 'burning-chakra-claw.png', 'fire-whip.png',
     'wide-area-taunt.png', 'kyuubi-rage.png']) {
     assert.ok(fs.existsSync(path.join(__dirname, `../.shinobi-arena/art/kinkaku-kyuubi/${file}`)), file);
   }
