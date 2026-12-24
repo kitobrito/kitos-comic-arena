@@ -8958,12 +8958,6 @@ globalThis.buildShinobiKits = ({
         if (rage) g.log.push(`${u.fighter.name} consumed ${rage} rage.`);
         return rage;
       };
-      // Helpful effects of his own run under his own name (so heals aren't credited to the enemy who hit him).
-      const asOwnSkill = (g, u, index, run) => {
-        const saved = g.context;
-        g.context = { source: u, classes: '', name: u.fighter.skills[index].name, index };
-        try { run(); } finally { g.context = saved; }
-      };
       // Removes every harmful effect on him: enemy statuses, marks, counters, stuns and enemy damage over time.
       const removeAllHarmful = (g, u) => {
         cleanseHarmful(g, u);
@@ -9007,31 +9001,25 @@ globalThis.buildShinobiKits = ({
           hit(g, u, t, 20 + 5 * Math.floor(consumed / 25), 'piercing');
           if (consumed >= 100 && t.hp && !g.context?.noEffects) stun(g, t, 'all', 1);
         }),
-        // Wide-Area Taunt: the taunt lasts through the enemy's next turn (2 turns at 100 rage); the healing only on
-        // that first enemy turn.
+        // Wide-Area Taunt: the taunt lasts through the enemy's next turn (2 turns at 100 rage). kito: he heals 5 health
+        // for each enemy it hits, 10 for each at 100 rage, right away.
         enemies((g, u, targets) => {
           const full = rageOf(u) >= 100;
           if (full) consume(g, u);
           if (g.context?.noEffects) return;
+          let hits = 0;
           for (const target of targets) {
-            if (available(g, u, target)) apply(g, target, 'monsterTaunt', full ? 2 : 1, u, true);
+            if (!available(g, u, target)) continue;
+            apply(g, target, 'monsterTaunt', full ? 2 : 1, u, true);
+            hits += 1;
           }
-          const amount = full ? 10 : 5;
-          u.kinkakuTauntHeal = { turn: g.turn + 1, amount, healed: new Set() };
-          u.effects.kinkakuTauntHeal = { until: g.turn + 1, value: true, origin: { side: u.side, slot: u.slot, index: 3,
-            name: 'Wide-Area Taunt', harmful: false }, lines: [`Heals ${amount} health the first time each enemy damages him this turn.`] };
+          if (hits) heal(g, u, (full ? 10 : 5) * hits);
         }),
       ], {
         initialize: u => { u.kinkakuRage = 0; showRage(u); },
         // Damage his Shield soaks up counts too: he was still hit (combat.js's onHitTaken).
-        onHitTaken(g, u, source, { damage }) {
+        onHitTaken(g, u, source) {
           gainFromDamage(g, u, source);
-          const taunt = u.kinkakuTauntHeal;
-          if (!damage) return;
-          if (taunt && taunt.turn === g.turn && source && source.side !== u.side && !taunt.healed.has(source)) {
-            taunt.healed.add(source);
-            asOwnSkill(g, u, 3, () => heal(g, u, taunt.amount));
-          }
         },
         // 10 rage for each enemy the new skill reached, after its own consumption.
         afterCast(g, u, { harmful, targets }) {

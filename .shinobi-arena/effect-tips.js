@@ -5972,9 +5972,7 @@ globalThis.shinobiEffectTips = {
   },
   "Wide-Area Taunt": {
   "enemy": [
-  "Their new harmful skills can only target Kinkaku." ],
-  "self": [
-  "Heals the first time each enemy damages him this turn." ]
+  "Their new harmful skills can only target Kinkaku." ]
   },
   "Passive: Kyuubi Rage": {
   "self": [
