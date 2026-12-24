@@ -652,7 +652,7 @@ body:has(#battle:not([hidden])) {
   .ff-battle { display: block; --u: 1vw; }
   .pb {
     width: 100%; height: 100%; padding: calc(2 * var(--u)); gap: calc(1.6 * var(--u));
-    grid-template-columns: 1fr; grid-template-rows: auto minmax(calc(42 * var(--u)), calc(64 * var(--u))) minmax(calc(22 * var(--u)), 1fr) auto auto; grid-template-areas: none;
+    grid-template-columns: 1fr; grid-template-rows: auto calc(54 * var(--u)) minmax(calc(22 * var(--u)), 1fr) auto auto; grid-template-areas: none;
   }
   .pb-top { display: grid; grid-template-columns: 1fr calc(38 * var(--u)) 1fr; gap: calc(1.6 * var(--u)); align-items: stretch; }
   .pb-mid { display: grid; grid-template-columns: calc(26 * var(--u)) minmax(0, 1fr) calc(26 * var(--u)); gap: calc(1.2 * var(--u)); min-height: 0; }
@@ -667,24 +667,25 @@ body:has(#battle:not([hidden])) {
   .pb-aether { font-size: calc(2.4 * var(--u)); gap: calc(.3 * var(--u)) calc(1.4 * var(--u)); }
   .pb-aether .chakra-box { width: calc(2.4 * var(--u)); height: calc(2.8 * var(--u)); }
   .pb-aether-total { flex-basis: auto; font-size: calc(1.8 * var(--u)); }
-  .pb-team { justify-content: space-around; gap: calc(.4 * var(--u)); padding: calc(.6 * var(--u)); border-width: calc(.4 * var(--u)); }
+  .pb-team { justify-content: space-around; gap: calc(.4 * var(--u)); padding: calc(.5 * var(--u)); border-width: calc(.4 * var(--u)); }
+  /* Slim cards: face and the six effect boxes side by side, the name and health under them. */
   .pb .ff-card.pb-card {
-    grid-template-columns: calc(6.6 * var(--u)) minmax(0, 1fr) auto; grid-template-rows: auto auto;
-    gap: calc(.3 * var(--u)) calc(.6 * var(--u)); padding: calc(.3 * var(--u)); border-width: calc(.25 * var(--u));
+    grid-template-columns: calc(7 * var(--u)) minmax(0, 1fr); grid-template-rows: auto auto auto;
+    gap: calc(.4 * var(--u)) calc(.5 * var(--u)); padding: calc(.3 * var(--u)); border-width: calc(.25 * var(--u));
   }
-  .pb .pb-card .character-face { grid-row: 1 / 3; width: calc(6.6 * var(--u)); height: calc(6.6 * var(--u)); border-width: calc(.3 * var(--u)); }
-  .pb .ff-card.pb-card.is-dead::after { width: calc(6.6 * var(--u)); height: calc(6.6 * var(--u)); left: calc(.3 * var(--u)); font-size: calc(2.6 * var(--u)); }
-  .pb .pb-card .ff-card-name { grid-column: 2; grid-row: 1; font-size: calc(1.8 * var(--u)); letter-spacing: 0; }
-  .pb .pb-card .ff-hp { grid-column: 2; grid-row: 2; font-size: calc(1.4 * var(--u)); letter-spacing: 0; }
+  .pb .pb-card .character-face { grid-column: 1; grid-row: 1; width: calc(7 * var(--u)); height: calc(7 * var(--u)); border-width: calc(.3 * var(--u)); }
+  .pb .ff-card.pb-card.is-dead::after { width: calc(7 * var(--u)); height: calc(7 * var(--u)); left: calc(.3 * var(--u)); top: calc(.3 * var(--u)); transform: none; font-size: calc(2.6 * var(--u)); }
+  .pb .pb-card .ff-card-name { grid-column: 1 / -1; grid-row: 2; font-size: calc(1.9 * var(--u)); letter-spacing: 0; }
+  .pb .pb-card .ff-hp { grid-column: 1 / -1; grid-row: 3; font-size: calc(1.4 * var(--u)); letter-spacing: 0; }
   .pb .pb-card .ff-hp .ff-gauge { height: calc(.9 * var(--u)); }
-  .pb .pb-card .pb-slots { grid-column: 3; grid-row: 1 / 3; align-self: center; grid-template-columns: repeat(3, calc(2.2 * var(--u))); gap: calc(.25 * var(--u)); }
+  .pb .pb-card .pb-slots { grid-column: 2; grid-row: 1; justify-self: end; align-self: center; grid-template-columns: repeat(3, calc(2.2 * var(--u))); gap: calc(.25 * var(--u)); }
   .pb-slot { width: calc(2.2 * var(--u)); height: calc(2.2 * var(--u)); border-width: calc(.18 * var(--u)); border-radius: calc(.35 * var(--u)); }
   .pb-slot.pb-more { font-size: calc(1.3 * var(--u)); }
   /* Sprites sized by the battlefield's width so the two columns never overlap, one row per panel. */
-  .pb-scene { --sprite-h: min(30cqh, 34cqw); --row0: 34%; --row1: 65%; --row2: 95%; --ally-x: 26%; --enemy-x: 74%; }
+  .pb-scene { --sprite-h: min(31cqh, 40cqw); --row0: 34%; --row1: 65%; --row2: 95%; --ally-x: 24%; --enemy-x: 76%; }
   .pb-move { min-height: calc(22 * var(--u)); align-content: start; }
-  .pb-skill { grid-template-columns: calc(11 * var(--u)) minmax(0, 1fr); padding: calc(1.2 * var(--u)); }
-  .pb-skill img { width: calc(11 * var(--u)); height: calc(11 * var(--u)); }
+  .pb-skill { grid-template-columns: calc(13 * var(--u)) minmax(0, 1fr); padding: calc(1.2 * var(--u)); }
+  .pb-skill img { width: calc(13 * var(--u)); height: calc(13 * var(--u)); }
   .pb-skill-name { font-size: calc(3 * var(--u)); }
   .pb-skill-cost { font-size: calc(2.4 * var(--u)); }
   .pb-actions { grid-template-columns: minmax(0, 1fr) calc(26 * var(--u)); }
