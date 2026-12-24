@@ -370,3 +370,65 @@ body:has(#battle:not([hidden])) {
 .ff-skill img, .ff-skill-thumb img, .ff-queued img, .ff-effect img, .ff-news .ff-news-skill img,
 .ff-roster-item img, .ff-team-slot img, .ff-card .character-face, .ff-detail-face, .ff-detail-render,
 .ff-news .ff-news-render, .ff-news .ff-news-kit-head img { image-rendering: pixelated; }
+
+/* ---- Tall screens: battle fits one screen with the teams facing each other ------------------------ */
+/* Same switch as character select. Sized in vw so the whole battle is about 1.5 screen widths tall,
+   shorter than a phone screen; the battlefield takes whatever height is left, so nothing scrolls. */
+@media (max-aspect-ratio: 3/4) {
+  .ff-battle {
+    max-width: none; height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; box-sizing: border-box;
+    padding: 2vw; gap: 1.4vw; grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .ff-battle .ff-panel { border-radius: 1.4vw; }
+
+  /* Top: you on the left, the opponent on the right, Ready, timer and aether between them. */
+  .ff-battle-top { grid-template-columns: 1fr 44vw 1fr; gap: 1.4vw; }
+  .ff-center { grid-column: 2; grid-row: 1; gap: 1vw; }
+  .ff-player { padding: 1.4vw; gap: 1.4vw; min-width: 0; }
+  .ff-player-badge { width: 5.4vw; height: 5.4vw; font-size: 3vw; border-radius: 1vw; flex: none; }
+  .ff-player h2 { font-size: 2.8vw; }
+  .ff-player p { font-size: 1.6vw; letter-spacing: .1vw; }
+  .ff-ready { font-size: 3vw; padding: 1.4vw; border-radius: 1.2vw; }
+  .ff-gauge { height: 1.6vw; }
+  .ff-aether-bar { flex-wrap: wrap; gap: .6vw 2vw; padding: 1vw 1.4vw; font-size: 2.8vw; border-radius: 1.2vw; }
+  .ff-aether-count { min-width: 0; gap: .6vw; }
+  .ff-aether-count .chakra-box { width: 3vw; height: 3.4vw; }
+  .ff-aether-total { font-size: 1.9vw; }
+
+  /* Battlefield: your team in the left column, the enemy team facing them in the right column. */
+  .ff-field { grid-template-columns: 1fr 1fr; gap: 1.6vw; align-content: stretch; min-height: 0; }
+  .ff-side { grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 1.4vw; min-height: 0; }
+  .ff-row { gap: 1vw 1.4vw; padding: 1.2vw; align-content: center; min-height: 0; }
+  .ff-side.player-characters .ff-row { grid-template-columns: 16vw 1fr; grid-template-areas: "card skills" "queued effects"; }
+  .ff-side.enemy-characters .ff-row { grid-template-columns: 1fr 16vw; grid-template-areas: "effects card"; }
+  .ff-card .character-face, .ff-card.is-dead::after { width: 16vw; height: 16vw; border-width: .5vw; border-radius: 1vw; box-sizing: border-box; }
+  .ff-card.is-dead::after { font-size: 5vw; }
+  .ff-card-name { font-size: 2vw; margin-top: .5vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ff-hp { font-size: 1.8vw; gap: .3vw 1vw; }
+  .ff-hp .ff-gauge { height: 1.2vw; }
+  .ff-badge { font-size: 1.5vw; padding: .2vw 1vw; gap: .5vw; }
+  .ff-combo i { width: 1.2vw; height: 1.2vw; }
+  .ff-skills { display: grid; grid-template-columns: repeat(2, 10.5vw); gap: 1.1vw; align-self: center; }
+  .ff-skill { width: 10.5vw; height: 10.5vw; border-radius: 1vw; }
+  .ff-skill .ff-cd { font-size: 5vw; }
+  .ff-skill.is-changed::after { font-size: 1.8vw; }
+  .ff-queued { width: 5vw; height: 5vw; border-radius: 1vw; justify-self: center; }
+  .ff-effects { gap: .8vw; min-height: 4.2vw; align-content: center; }
+  .ff-effect { width: 4.2vw; height: 4.2vw; border-radius: .8vw; }
+  .ff-effect b { font-size: 1.5vw; }
+  .ff-side.enemy-characters .ff-effects { align-self: center; }
+  .ff-card.is-targetable::before { top: 6vw; width: 5vw; height: 3.4vw; }
+  .ff-side.player-characters .ff-card.is-targetable::before, .ff-side.enemy-characters .ff-card.is-targetable::before { left: -4vw; }
+
+  /* Bottom: the three commands in one row over the information panel. */
+  .ff-battle-foot { grid-template-columns: 1fr; gap: 1.2vw; }
+  .ff-commands { display: flex; justify-content: space-around; padding: .8vw 1.4vw; }
+  .ff-commands li { margin: 0; }
+  .ff-commands button { font-size: 2.8vw; padding: .8vw 1.4vw .8vw 5.4vw; }
+  .ff-commands button::before { width: 4.4vw; height: 2.8vw; }
+  .ff-info { min-height: 14vw; max-height: 22vw; overflow: auto; padding: 1.6vw 2.2vw; }
+  .ff-info h3 { font-size: 2.8vw; }
+  .ff-info p { font-size: 2.3vw; }
+  .ff-number { font-size: 6vw; }
+  .ff-number.small { font-size: 3.6vw; }
+}
