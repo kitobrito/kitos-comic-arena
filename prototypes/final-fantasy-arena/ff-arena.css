@@ -364,3 +364,6 @@ body:has(#battle:not([hidden])) {
   .ff-start { font-size: 6vw; border-radius: 1.8vw; }
   .ff-select .ff-button::before, .ff-select .ff-menu button::before { width: 5vw; height: 3.2vw; }
 }
+
+/* Skill and passive pictures are pixel art: keep their pixels sharp at any size. */
+.ff-skill img, .ff-skill-thumb img, .ff-queued img, .ff-effect img, .ff-news .ff-news-skill img { image-rendering: pixelated; }
