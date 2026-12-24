@@ -14677,9 +14677,16 @@ const characters = [
                     "stackMetadataKey": "hulkRage",
                     "stackMax": 100,
                     "hulkRage": 0,
-                    "unpierceableDamageReductionFlatPerStatusMetadataKey": "hulkRage",
-                    "unpierceableDamageReductionFlatPerStatusMetadataStep": 25,
-                    "unpierceableDamageReductionFlatPerStatusMetadataAmount": 10,
+                    "turnStartDestructibleDefensePerStatusMetadata": {
+                        "metadataKey": "hulkRage",
+                        "step": 25,
+                        "amount": 10,
+                        "statusId": "hulk_rage_destructible_defense",
+                        "duration": 1,
+                        "metadata": {
+                            "tooltipTextTemplate": "Hulk has {destructibleDefensePoints} destructible defense from his rage this turn."
+                        }
+                    },
                     "onEnemySkillTargetedHarmfulOnly": true,
                     "onEnemySkillTargetedApplyStatusToOwner": {
                         "statusId": "hulk_anger_management",
@@ -14689,10 +14696,7 @@ const characters = [
                             "stackMetadataKey": "hulkRage",
                             "stackDelta": 25,
                             "stackMax": 100,
-                            "unpierceableDamageReductionFlatPerStatusMetadataKey": "hulkRage",
-                            "unpierceableDamageReductionFlatPerStatusMetadataStep": 25,
-                            "unpierceableDamageReductionFlatPerStatusMetadataAmount": 10,
-                            "tooltipTextTemplate": "Hulk has {hulkRage} rage and {currentUnpierceableDamageReductionFlat} unpierceable damage reduction."
+                                                    "tooltipTextTemplate": "Hulk has {hulkRage} rage."
                         }
                     },
                     "onOwnerUseSkillTrigger": true,
@@ -14706,10 +14710,7 @@ const characters = [
                             "stackMetadataKey": "hulkRage",
                             "stackDelta": 10,
                             "stackMax": 100,
-                            "unpierceableDamageReductionFlatPerStatusMetadataKey": "hulkRage",
-                            "unpierceableDamageReductionFlatPerStatusMetadataStep": 25,
-                            "unpierceableDamageReductionFlatPerStatusMetadataAmount": 10,
-                            "tooltipTextTemplate": "Hulk has {hulkRage} rage and {currentUnpierceableDamageReductionFlat} unpierceable damage reduction."
+                                                    "tooltipTextTemplate": "Hulk has {hulkRage} rage."
                         }
                     },
                     "applyStatusAtStack": {
@@ -14744,7 +14745,7 @@ const characters = [
                             "tooltipText": "Worldbreaker is active. Hulk ignores enemy non-damage effects and his skills cost no energy."
                         }
                     },
-                    "tooltipTextTemplate": "Hulk has {hulkRage} rage and {currentUnpierceableDamageReductionFlat} unpierceable damage reduction."
+                    "tooltipTextTemplate": "Hulk has {hulkRage} rage."
                 }
             }
         ],
@@ -14981,9 +14982,9 @@ const characters = [
                 "nameHtml": "Passive: Anger Management",
                 "skillimage": "/assets/images/external-mirror/i.imgur.com/443e8f1b5e5d7c442b98.jpg",
                 "url": "/assets/images/external-mirror/i.imgur.com/443e8f1b5e5d7c442b98.jpg",
-                "skilldescription": "Hulk starts the game with 0 rage, which can stack up to 100. Rage reduces by 35 at the end of Hulk's turns if he has any and did not use a skill, and he gains 25 every time an enemy uses a new skill on him. For every enemy he uses a new skill on, he gains 10 rage after any previous rage has been consumed. Hulk gains 10 points unpierceable damage reduction for every 25 points of rage he has.",
-                "description": "Hulk starts the game with 0 rage, which can stack up to 100. Rage reduces by 35 at the end of Hulk's turns if he has any and did not use a skill, and he gains 25 every time an enemy uses a new skill on him. For every enemy he uses a new skill on, he gains 10 rage after any previous rage has been consumed. Hulk gains 10 points unpierceable damage reduction for every 25 points of rage he has.",
-                "descriptionHtml": "Hulk starts the game with 0 rage, which can stack up to 100.<br>Rage reduces by 35 at the end of Hulk's turns if he has any and did not use a skill, and he gains 25 every time an enemy uses a new skill on him.<br>For every enemy he uses a new skill on, he gains 10 rage after any previous rage has been consumed.<br>Hulk gains 10 points unpierceable damage reduction for every 25 points of rage he has.",
+                "skilldescription": "Hulk starts the game with 0 rage, which can stack up to 100. Rage reduces by 35 at the end of Hulk's turns if he has any and did not use a skill, and he gains 25 every time an enemy uses a new skill on him. For every enemy he uses a new skill on, he gains 10 rage after any previous rage has been consumed. At the start of each of his turns, Hulk gains 10 points of destructible defense for every 25 points of rage he has. It lasts 1 turn and does not stack.",
+                "description": "Hulk starts the game with 0 rage, which can stack up to 100. Rage reduces by 35 at the end of Hulk's turns if he has any and did not use a skill, and he gains 25 every time an enemy uses a new skill on him. For every enemy he uses a new skill on, he gains 10 rage after any previous rage has been consumed. At the start of each of his turns, Hulk gains 10 points of destructible defense for every 25 points of rage he has. It lasts 1 turn and does not stack.",
+                "descriptionHtml": "Hulk starts the game with 0 rage, which can stack up to 100.<br>Rage reduces by 35 at the end of Hulk's turns if he has any and did not use a skill, and he gains 25 every time an enemy uses a new skill on him.<br>For every enemy he uses a new skill on, he gains 10 rage after any previous rage has been consumed.<br>At the start of each of his turns, Hulk gains 10 points of destructible defense for every 25 points of rage he has. It lasts 1 turn and does not stack.",
                 "energy": [],
                 "target": "",
                 "damage": 0,
