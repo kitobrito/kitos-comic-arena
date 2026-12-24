@@ -10759,7 +10759,9 @@ if (shinobiEnabled) {
             name: id => getFakeBattlePlayerAccount(id, DEFAULT_ARENA_MODE).username,
             profile: id => getFakeBattlePlayerAccount(id, DEFAULT_ARENA_MODE),
             // Every stand-in player, so Shinobi can give each one a profile and a place on its ladder.
-            accounts: getFakeBattlePlayerAccountsForArena(DEFAULT_ARENA_MODE),
+            // The list itself, not getFakeBattlePlayerAccountsForArena(DEFAULT_ARENA_MODE): this block runs at
+            // startup, before DEFAULT_ARENA_MODE is declared further down, and that call crashed the server.
+            accounts: FAKE_BATTLE_PLAYER_ACCOUNTS,
             defaultAvatar: DEFAULT_PROFILE_AVATAR,
         } : null, undefined, () => shinobiMatchesCollection, requireShinobiPageSession,
         // The character editor's saved changes and uploaded pictures.
