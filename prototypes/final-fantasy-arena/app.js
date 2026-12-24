@@ -35,8 +35,9 @@
   // game's terms. Everything else in a description is a softer white.
   const KEY_TERMS = ['destructible defense', 'affliction damage', 'combo points?', 'affinit(?:y|ies)', 'invulnerable', 'invulnerability',
     'stun(?:ned|ning|s)?', 'asleep', 'sleep(?:ing)?', 'stacks?', 'aether', 'Fire', 'Frost', 'Lightning', 'Strength', 'Intelligence',
-    'Vitality', 'Wisdom', 'cooldowns?', 'evades?', 'evasion', 'damage reduction', 'reduces? damage'];
-  const UNITS = '(?:additional |more |less |extra |affliction |piercing |destructible )?(?:damage|turns?|combo points?|health|defense|aether|times)';
+    'Vitality', 'Wisdom', 'cooldowns?', 'evades?', 'evasion', 'damage reduction', 'reduces? damage', 'Luck points?', 'bleed(?:ing)?',
+    'critically strike', 'random Aether', 'Red or White Aether', 'Health Potion', 'Mana Potion', 'Knife Sharpener', 'Iron Ring', 'Lucky Coin'];
+  const UNITS = '(?:additional |more |less |extra |affliction |piercing |destructible )?(?:damage|turns?|combo points?|Luck points?|health|defense|aether|times|items?)';
   const KEY_RE = (() => {
     const names = [...new Set(roster.flatMap(fighter => [...fighter.skills.map(skill => skill.name), fighter.passive?.name])
       .filter(name => name && !/^(Empty Skill)$/.test(name)))].sort((a, b) => b.length - a.length)
@@ -233,6 +234,10 @@
       return el('span', { class: 'ff-badge ff-combo', dataset: { combo: String(fighterUnit.combo) }, title: passive.name },
         'COMBO ', ...Array.from({ length: passive.comboMax }, (_, i) => el('i', { class: i < fighterUnit.combo ? 'on' : '' })));
     }
+    if (passive.luckMax) {
+      return el('span', { class: 'ff-badge ff-combo ff-luck', dataset: { luck: String(fighterUnit.luck) }, title: passive.name },
+        'LUCK ', ...Array.from({ length: passive.luckMax }, (_, i) => el('i', { class: i < fighterUnit.luck ? 'on' : '' })));
+    }
     if (fighterUnit.affinity) {
       const affinity = AFFINITY_INFO[fighterUnit.affinity] || { name: fighterUnit.affinity, colour: '#fff' };
       return el('span', { class: 'ff-badge ff-affinity', style: `--affinity:${affinity.colour}`, title: passive.name }, affinity.name.toUpperCase());
@@ -240,6 +245,13 @@
     return null;
   }
 
+  const ITEM_INFO = {
+    health: { name: 'Health Potion', text: 'Restores 15 health to the Thief.' },
+    mana: { name: 'Mana Potion', text: 'Steals 1 Red or White Aether.' },
+    knife: { name: 'Knife Sharpener', text: 'Increases the Thief\'s damage by 5 for 3 turns.' },
+    ring: { name: 'Iron Ring', text: 'Grants the Thief 15 destructible defense for 2 turns.' },
+    coin: { name: 'Lucky Coin', text: 'Generates 1 Luck point.' },
+  };
   const STATUS_TEXT = {
     invulnerable: () => 'Invulnerable: harmful skills can\'t target them.',
     stun: () => 'Stunned: can\'t use skills.',
@@ -250,6 +262,9 @@
     channel: status => `Takes ${status.amount} damage each turn from ${status.source}.`,
     chain: status => `The lightning will chain to an enemy it hasn't struck yet each turn.`,
     sleep: status => `Asleep: stunned, and the next skill that damages them deals ${status.bonus} more. Any damage wakes them.`,
+    tax: status => `Their skills cost ${status.amount} more random aether.`,
+    bleed: status => `Bleeding: takes ${status.amount} piercing damage each turn.`,
+    boost: status => `Deals ${status.amount} more damage.`,
   };
   function effects(fighterUnit) {
     const game = battle.game;
@@ -404,6 +419,7 @@
     const passive = fighterUnit.fighter.passive;
     if (!passive) return;
     const now = passive.comboMax ? `${fighterUnit.combo} of ${passive.comboMax} combo points stored.`
+      : passive.luckMax ? `${fighterUnit.luck} of ${passive.luckMax} Luck points stored.`
       : fighterUnit.affinity ? `Current affinity: ${AFFINITY_INFO[fighterUnit.affinity]?.name || fighterUnit.affinity}.` : '';
     info(el('h3', {}, `${fighterUnit.fighter.name}: Passive: ${passive.name}`), el('p', { class: 'ff-rich' }, rich(passive.description)), now ? el('p', { class: 'ff-hint ff-now' }, now) : null);
     phoneMove({ icon: passive.icon, title: passive.name, tag: `${fighterUnit.fighter.name} Passive`,
@@ -550,6 +566,7 @@
     });
     const passive = fighterUnit.fighter.passive;
     const passiveNow = !passive ? '' : passive.comboMax ? `${fighterUnit.combo} of ${passive.comboMax} combo points. `
+      : passive.luckMax ? `${fighterUnit.luck} of ${passive.luckMax} Luck points. `
       : fighterUnit.affinity ? `Affinity: ${AFFINITY_INFO[fighterUnit.affinity]?.name || fighterUnit.affinity}. ` : '';
     $('#pb-skills').replaceChildren(...buttons, ...[passive && el('button', { type: 'button', class: 'pb-passive', onclick: () => showPassive(fighterUnit) },
       el('span', {}, 'Passive'), el('img', { src: passive.icon, alt: '' }),
@@ -897,6 +914,30 @@
           if (badge) badge.dataset.combo = String(event.combo);
           break;
         }
+        case 'luck': {
+          const badge = cardOf(event.target)?.querySelector('.ff-luck');
+          badge?.querySelectorAll('i').forEach((dot, i) => dot.classList.toggle('on', i < event.luck));
+          if (badge) badge.dataset.luck = String(event.luck);
+          break;
+        }
+        case 'crit':
+          number(event.target, 'CRITICAL', 'small');
+          await wait(220);
+          break;
+        case 'steal': {
+          // Pickpocket: say what was stolen and hold the first item up.
+          const names = event.items.map(item => ITEM_INFO[item]);
+          info(el('h3', {}, `${unit(event.actor).fighter.name} steals ${names.map(item => item.name).join(' and ')}`),
+            ...names.map(item => el('p', { class: 'ff-rich' }, rich(`${item.name}: ${item.text}`))));
+          $('#announce').textContent = `Stole ${names.map(item => item.name).join(' and ')}.`;
+          for (const item of event.items) await within(fx(() => Scene.play(event.actor, `present-${item}`, {})), 900);
+          break;
+        }
+        case 'drain':
+          number(event.target, `-1 ${AETHER_INFO[event.aether].name.toUpperCase()}`, 'small');
+          number(event.actor, `+1 ${AETHER_INFO[event.aether].name.toUpperCase()}`, 'small');
+          renderBattle();
+          break;
         case 'wake':
           number(event.target, 'AWAKE', 'small');
           break;

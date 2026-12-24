@@ -8,12 +8,13 @@ const { roster, aether } = require('../prototypes/final-fantasy-arena/roster.js'
 // A fixed "random" so aether gains are predictable: cycles strength, intelligence, vitality, wisdom.
 const cycle = () => { let i = 0; return () => ((i++ % 4) + 0.5) / 4; };
 const all = { strength: 9, intelligence: 9, vitality: 9, wisdom: 9 };
-const blanks = ['thief', 'red-mage', 'white-mage'];
+const blanks = ['red-mage', 'white-mage'];
+const foes = ['thief', 'red-mage', 'white-mage'];
 const jobs = ['warrior', 'monk', 'black-mage'];
 const byId = id => roster.find(fighter => fighter.id === id);
 const skill = (id, name) => byId(id).skills.findIndex(entry => entry.name === name);
 // A game where side 0 is `mine` and side 1 is `theirs`, with plenty of aether, on side 0's turn.
-function setup(mine, theirs = blanks) {
+function setup(mine, theirs = foes) {
   const game = engine.create({ teams: [mine, theirs], roster, random: () => 0 });
   game.aether = [{ ...all }, { ...all }];
   return game;
@@ -29,7 +30,7 @@ function use(game, slot, name, target, payment) {
 const fullRound = game => { engine.endTurn(game); engine.endTurn(game); };
 const enemy = slot => ({ side: 1, slot });
 
-test('the roster has Warrior, Monk and Black Mage kits and three blank starters', () => {
+test('the roster has Warrior, Monk, Thief and Black Mage kits and two blank starters', () => {
   assert.deepEqual(roster.map(f => f.id), ['warrior', 'monk', 'thief', 'red-mage', 'white-mage', 'black-mage']);
   for (const id of blanks) {
     const fighter = byId(id);
@@ -46,6 +47,10 @@ test('the roster has Warrior, Monk and Black Mage kits and three blank starters'
   assert.deepEqual(names('black-mage'), [
     'Fire|strength|1|Affliction,Instant', 'Ice|wisdom|1|Magical,Instant',
     'Thunder|intelligence|1|Magical,Instant', 'Sleep|intelligence+strength|4|Magical,Instant']);
+  assert.deepEqual(names('thief'), [
+    'Dagger Stab|vitality|0|Physical,Instant', 'Pickpocket|vitality|1|Tactical,Instant',
+    'Thief Gloves|random|4|Tactical,Instant', 'Backflip|random|4|Tactical,Instant']);
+  assert.equal(byId('thief').passive.name, 'Luck');
   assert.equal(byId('monk').passive.name, 'Combo');
   assert.equal(byId('black-mage').passive.name, 'Mage\'s Spellbook');
   assert.doesNotMatch(byId('black-mage').passive.description, /chakra/i);
@@ -62,7 +67,7 @@ test('aether is Strength red, Intelligence blue, Vitality green, Wisdom white', 
 });
 
 test('the first player starts with 1 aether, then each side gains 1 per living character', () => {
-  const game = engine.create({ teams: [jobs, blanks], roster, random: cycle() });
+  const game = engine.create({ teams: [jobs, foes], roster, random: cycle() });
   assert.equal(engine.active(game), 0);
   assert.equal(engine.total(game.aether[0]), 1);
   assert.equal(engine.total(game.aether[1]), 0);
@@ -73,11 +78,11 @@ test('the first player starts with 1 aether, then each side gains 1 per living c
 });
 
 test('blank starters: Attack deals 20, Guard blocks targeting for one turn, and a team that falls loses', () => {
-  const game = setup(blanks, ['red-mage', 'white-mage', 'thief']);
+  const game = setup([...blanks, 'warrior'], ['white-mage', 'red-mage', 'monk']);
   const events = use(game, 0, 'Attack', enemy(0));
   assert.equal(game.teams[1][0].hp, 80);
-  assert.ok(events.some(e => e.type === 'cast' && e.characterId === 'thief'));
-  assert.equal(game.aether[0].vitality, 8);
+  assert.ok(events.some(e => e.type === 'cast' && e.characterId === 'red-mage'));
+  assert.equal(game.aether[0].intelligence, 8);
   engine.endTurn(game);
   use(game, 0, 'Guard', { side: 1, slot: 0 });
   assert.equal(engine.has(game, game.teams[1][0], 'invulnerable'), true);
@@ -244,6 +249,85 @@ test('Black Mage: Fire, Ice, Thunder and Sleep, with the Spellbook\'s affinity',
   assert.equal(engine.stunned(game, sleeper), false, 'damage wakes them');
 });
 
+test('Thief: Luck, Dagger Stab, Pickpocket, Thief Gloves and Backflip', () => {
+  // random() = 0 always picks the first item left: Health Potion, then Mana Potion.
+  const game = setup(['thief', 'monk', 'warrior'], ['black-mage', 'monk', 'warrior']);
+  const thief = game.teams[0][0];
+  const mage = game.teams[1][0];
+  assert.equal(thief.luck, 1, 'starts with 1 Luck point');
+  const stab = use(game, 0, 'Dagger Stab', enemy(0));
+  assert.equal(mage.hp, 80);
+  assert.equal(thief.luck, 0, 'the Luck point is spent on a critical strike');
+  assert.ok(stab.some(e => e.type === 'crit'));
+  engine.endTurn(game);
+  assert.deepEqual(engine.effectiveSkill(game, mage, skill('black-mage', 'Fire')).cost, ['strength', 'random'], '1 more random aether');
+  engine.endTurn(game);
+  assert.equal(mage.hp, 75, 'bleeds 5 on the Thief\'s next turn');
+  // A second stab without Luck: no new bleed, and the cost increase is refreshed, not stacked.
+  use(game, 0, 'Dagger Stab', enemy(0));
+  assert.equal(mage.hp, 55);
+  assert.equal(engine.statusesOf(game, mage, 'bleed').length, 1);
+  assert.equal(engine.statusesOf(game, mage, 'tax').length, 1);
+  engine.endTurn(game);
+  assert.deepEqual(engine.effectiveSkill(game, mage, skill('black-mage', 'Fire')).cost, ['strength', 'random']);
+  engine.endTurn(game);
+  assert.equal(mage.hp, 50, 'the first bleed\'s second hit');
+  engine.endTurn(game); engine.endTurn(game);
+  assert.equal(mage.hp, 50, 'bleeding lasts 2 turns');
+  // Pickpocket: one item, then a 1 turn cooldown.
+  thief.hp = 60;
+  let events = use(game, 0, 'Pickpocket', enemy(1));
+  assert.deepEqual(events.find(e => e.type === 'steal').items, ['health']);
+  assert.equal(thief.hp, 75);
+  fullRound(game);
+  assert.equal(engine.usable(game, thief, skill('thief', 'Pickpocket')).ok, false, '1 turn cooldown');
+  fullRound(game);
+  // Thief Gloves: two different items and no cooldown for 4 turns.
+  game.aether = [{ ...all }, { ...all }];
+  use(game, 0, 'Thief Gloves', { side: 0, slot: 0 });
+  fullRound(game);
+  const [mine, theirs] = [game.aether[0].strength, game.aether[1].strength];
+  events = use(game, 0, 'Pickpocket', enemy(1));
+  assert.deepEqual(events.find(e => e.type === 'steal').items, ['health', 'mana']);
+  assert.equal(game.aether[0].strength, mine + 1, 'the Mana Potion takes a Red aether');
+  assert.equal(game.aether[1].strength, theirs - 1);
+  fullRound(game);
+  assert.equal(engine.usable(game, thief, skill('thief', 'Pickpocket')).ok, true, 'no cooldown with the gloves');
+  // Backflip: invulnerable for 1 turn, then a Luck point.
+  use(game, 0, 'Backflip', { side: 0, slot: 0 });
+  assert.equal(engine.has(game, thief, 'invulnerable'), true);
+  engine.endTurn(game);
+  assert.equal(engine.targets(game, game.teams[1][0], skill('black-mage', 'Ice')).candidates.includes(thief), false);
+  assert.equal(thief.luck, 0);
+  engine.endTurn(game);
+  assert.equal(thief.luck, 1, 'a Luck point when Backflip ends');
+});
+
+test('Thief items: Knife Sharpener, Iron Ring and Lucky Coin', () => {
+  let pick = 0.45; // 0.45 * 5 = item 2 of [health, mana, knife, ring, coin]
+  const game = engine.create({ teams: [['thief', 'monk', 'warrior'], foes], roster, random: () => pick });
+  game.aether = [{ ...all }, { ...all }];
+  const thief = game.teams[0][0];
+  use(game, 0, 'Pickpocket', enemy(1));
+  assert.equal(engine.statusesOf(game, thief, 'boost')[0].amount, 5);
+  fullRound(game); fullRound(game);
+  thief.luck = 0;
+  use(game, 0, 'Dagger Stab', enemy(0));
+  assert.equal(game.teams[1][0].hp, 75, 'Knife Sharpener: 5 more damage');
+  fullRound(game);
+  pick = 0.65; // Iron Ring
+  use(game, 0, 'Pickpocket', enemy(1));
+  assert.equal(engine.statusesOf(game, thief, 'defense')[0].left, 15);
+  fullRound(game); fullRound(game);
+  pick = 0.85; // Lucky Coin, up to 3
+  thief.luck = 2;
+  use(game, 0, 'Pickpocket', enemy(1));
+  assert.equal(thief.luck, 3);
+  fullRound(game); fullRound(game);
+  use(game, 0, 'Pickpocket', enemy(1));
+  assert.equal(thief.luck, 3, 'no more than 3 Luck points');
+});
+
 test('effects for future kits: defense, reduction, afflictions, heals and stuns', () => {
   const kit = (id, effects, target = 'enemy') => ({ id, name: id, portrait: '', skills: [
     { id: `${id}-1`, name: 'One', cost: ['random'], cooldown: 0, classes: [], target, effects },
@@ -285,7 +369,7 @@ test('effects for future kits: defense, reduction, afflictions, heals and stuns'
 });
 
 test('exchange trades 2 of one aether for 1 of another', () => {
-  const game = engine.create({ teams: [jobs, blanks], roster, random: () => 0 });
+  const game = engine.create({ teams: [jobs, foes], roster, random: () => 0 });
   game.aether[0] = { strength: 2, intelligence: 0, vitality: 0, wisdom: 0 };
   assert.equal(engine.exchange(game, 0, 'strength', 'wisdom'), true);
   assert.deepEqual(game.aether[0], { strength: 0, intelligence: 0, vitality: 0, wisdom: 1 });
