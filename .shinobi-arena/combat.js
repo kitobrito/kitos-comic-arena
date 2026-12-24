@@ -569,6 +569,8 @@ globalThis.ShinobiCombat = (() => {
       value *= 1 - Math.min(1, cut);
     }
     if (fixed) value = Math.min(value, baseValue);
+    // Damage soaked up by destructible defense, barriers or a jacket (Kinkaku (Edo Tensei Kyuubi)'s rage counts it).
+    let soaked = 0;
     if (value > 0 && !ethereal && effect(game, target, 'goofyWackExposure')) value += 5;
     if (type !== 'affliction' && !irreducible) {
       const weakened = [...source.marks.keys()].some(unit => marked(game, source, unit, 'female'));
@@ -671,6 +673,7 @@ globalThis.ShinobiCombat = (() => {
       // Damage is whole points before defenses soak it up, so a cut like 25% never leaves half a point of
       // destructible defense or barrier behind (it was already rounded when it reached health).
       value = Math.round(value);
+      const beforeDefenses = value;
       const jacket = !toxic(game) && !ethereal && effect(game, target, 'jacket');
       if (jacket?.points) {
         const impact = resolution.absorbDamage(value, jacket.points);
@@ -691,6 +694,7 @@ globalThis.ShinobiCombat = (() => {
         target.shields = impact.remainingPoints;
         value = impact.remainingDamage;
       }
+      soaked = Math.max(0, beforeDefenses - Math.max(0, value));
     }
     if (type !== 'affliction' && effect(game, source, 'damageCap')) value = Math.min(value, effect(game, source, 'damageCap'));
     if (type !== 'affliction' && effect(game, target, 'eternalMangekyou')) value = Math.min(value, 25);
@@ -809,6 +813,8 @@ globalThis.ShinobiCombat = (() => {
     }
     if (target.hp > 0 && target.hp <= 50) extra[target.fighter.id]?.onLowHealth?.(game, target);
     if (damage && target.hp > 0) extra[target.fighter.id]?.onDamageTaken?.(game, target, damage);
+    // Any hit that reached this character, even one their defenses soaked up entirely.
+    if ((damage || soaked) && target.hp > 0) extra[target.fighter.id]?.onHitTaken?.(game, target, source, { damage, soaked, type });
     if (damage && target.hp && source.side !== target.side && game.context?.source === source &&
         Number.isInteger(game.context.index) && !game.context.noEffects) {
       extra[source.fighter.id]?.onSkillDamage?.(game, source, target);
@@ -1595,6 +1601,8 @@ globalThis.ShinobiCombat = (() => {
     for (const unit of game.teams[active(game)].filter(fighter => fighter.hp > 0)) resolveRifts(game, unit);
     for (const unit of living(game, active(game))) {
       starterKit(unit)?.endTurn?.(game, unit);
+      // Kits that answer the end of their own turn (Kinkaku (Edo Tensei Kyuubi) loses rage if he used no new skill).
+      extra[unit.fighter.id]?.endTurn?.(game, unit);
       if (effect(game, unit, 'punishIdle') && unit.acted !== game.turn) {
         const owner = effect(game, unit, 'punishIdle');
         if (owner.hp) harm(game, owner, unit, 10);

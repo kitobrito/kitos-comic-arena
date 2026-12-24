@@ -5965,6 +5965,23 @@ globalThis.shinobiEffectTips = {
   "Harmful skills are stunned." ]
   }
  },
+  "/chars/kinkaku-edo-tensei-kyuubi": {
+  "Fire Whip": {
+  "enemy": [
+  "Fully stunned." ]
+  },
+  "Wide-Area Taunt": {
+  "enemy": [
+  "Their new harmful skills can only target Kinkaku." ],
+  "self": [
+  "Heals the first time each enemy damages him this turn." ]
+  },
+  "Passive: Kyuubi Rage": {
+  "self": [
+  "Gains 25 rage from new damage and 10 from recurring damage, and 10 rage for each enemy he targets with a new skill.",
+  "10 destructible defense per 25 rage each turn. Loses 35 rage at the end of a turn he uses no new skill." ]
+  }
+ },
   "/chars/chomei": {
   "Spear Attack Shining Horn": {
   "enemy": [
