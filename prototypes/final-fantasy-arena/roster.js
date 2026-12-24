@@ -91,7 +91,7 @@
     render: 'art/warrior-render-pixel.png',
     skills: [
       {
-        id: 'warrior-sword-slash', name: 'Sword Slash', icon: 'art/warrior-sword-slash-px32.png',
+        id: 'warrior-sword-slash', name: 'Sword Slash', icon: 'art/warrior-sword-slash-px36.png',
         description: 'The Warrior slashes one enemy with his sword, dealing 20 damage.',
         cost: ['strength'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemy',
         effects: [{ type: 'damage', amount: 20 }],
@@ -99,7 +99,7 @@
         fx: hit,
       },
       {
-        id: 'warrior-sword-stab', name: 'Sword Stab', icon: 'art/warrior-sword-stab-px32.png',
+        id: 'warrior-sword-stab', name: 'Sword Stab', icon: 'art/warrior-sword-stab-px36.png',
         description: 'The Warrior thrusts his sword into one enemy, dealing 40 damage.',
         cost: ['strength', 'strength'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemy',
         effects: [{ type: 'damage', amount: 40 }],
@@ -107,14 +107,14 @@
         fx: { delivery: 'melee', impact: 'impacts/directional_impact_004' },
       },
       {
-        id: 'warrior-dual-wield-mode', name: 'Dual Wield Mode', icon: 'art/warrior-dual-wield-px32.png',
+        id: 'warrior-dual-wield-mode', name: 'Dual Wield Mode', icon: 'art/warrior-dual-wield-px36.png',
         description: 'The Warrior draws a second blade, gaining 15 damage reduction for 3 turns. During this time, Sword Slash and Sword Stab will cast twice when used, with each cast dealing half of its original damage. Additionally, Sword Slash will cost 1 Random Aether, and Sword Stab will cost 1 Red Aether and 1 Random Aether.',
         cost: ['random', 'random'], cooldown: 4, classes: ['Tactical', 'Instant'], target: 'self',
         effects: [{ type: 'reduce', amount: 15, turns: 3 }, { type: 'mode', mode: 'dual-wield', label: 'Dual Wield Mode', turns: 3 }],
         fx: { delivery: 'self', impact: 'fantasy-spells/spell_attack_up_001' },
       },
       {
-        id: 'warrior-sword-parry', name: 'Sword Parry', icon: 'art/warrior-sword-parry-px32.png',
+        id: 'warrior-sword-parry', name: 'Sword Parry', icon: 'art/warrior-sword-parry-px36.png',
         description: 'The Warrior uses his sword to defend himself, becoming invulnerable for 1 turn.',
         cost: ['random'], cooldown: 4, classes: ['Tactical', 'Instant'], target: 'self',
         effects: [{ type: 'invulnerable', turns: 1 }],
@@ -131,12 +131,12 @@
     portrait: 'art/monk-face-pixel.png',
     render: 'art/monk-body-pixel.png',
     passive: {
-      name: 'Combo', icon: 'art/monk-combo-px32.png', comboMax: 5,
+      name: 'Combo', icon: 'art/monk-combo-px36.png', comboMax: 5,
       description: 'The Monk generates combo points through Punch and Flurry of Punches. The Monk can store a maximum of 5 combo points.',
     },
     skills: [
       {
-        id: 'monk-punch', name: 'Punch', icon: 'art/monk-punch-px32.png',
+        id: 'monk-punch', name: 'Punch', icon: 'art/monk-punch-px36.png',
         description: 'The Monk strikes one enemy with his fist, dealing 15 damage and generating 1 combo point.',
         cost: ['random'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemy',
         effects: [{ type: 'damage', amount: 15 }, { type: 'combo', amount: 1, on: 'self' }],
@@ -144,7 +144,7 @@
         fx: hit,
       },
       {
-        id: 'monk-strong-uppercut', name: 'Strong Uppercut', icon: 'art/monk-strong-uppercut-px32.png',
+        id: 'monk-strong-uppercut', name: 'Strong Uppercut', icon: 'art/monk-strong-uppercut-px36.png',
         description: 'The Monk delivers a powerful uppercut to one enemy, consuming all stored combo points, dealing 10 damage per combo point consumed, and stunning that enemy for 1 turn. This skill requires at least 1 combo point to be used.',
         cost: ['intelligence', 'random'], cooldown: 2, classes: ['Physical', 'Instant'], target: 'enemy',
         requires: { combo: 1 },
@@ -152,14 +152,14 @@
         fx: { delivery: 'melee', impact: 'impacts/symmetrical_impact_003' },
       },
       {
-        id: 'monk-flurry-of-punches', name: 'Flurry of Punches', icon: 'art/monk-flurry-of-punches-px32.png',
+        id: 'monk-flurry-of-punches', name: 'Flurry of Punches', icon: 'art/monk-flurry-of-punches-px36.png',
         description: 'The Monk unleashes a barrage of punches against one enemy, dealing 10 damage and generating 1 combo point each turn for 3 turns. During this time, Punch will deal 5 additional damage. This skill stacks.',
         cost: ['intelligence'], cooldown: 1, classes: ['Physical', 'Instant'], target: 'enemy',
         effects: [{ type: 'channel', amount: 10, turns: 3, combo: 1 }, { type: 'mode', mode: 'flurry', label: 'Flurry of Punches', turns: 3, on: 'self' }],
         fx: { delivery: 'melee', impact: 'impacts/symmetrical_impact_001' },
       },
       {
-        id: 'monk-evasive-dodge', name: 'Evasive Dodge', icon: 'art/monk-evasive-dodge-px32.png',
+        id: 'monk-evasive-dodge', name: 'Evasive Dodge', icon: 'art/monk-evasive-dodge-px36.png',
         description: 'The Monk evades incoming attacks, becoming invulnerable for 1 turn.',
         cost: ['random'], cooldown: 4, classes: ['Tactical', 'Instant'], target: 'self',
         effects: [{ type: 'invulnerable', turns: 1 }],
@@ -175,34 +175,34 @@
     portrait: 'art/black-mage-face-pixel.png',
     render: 'art/black-mage-body-pixel.png',
     passive: {
-      name: 'Mage\'s Spellbook', icon: 'art/black-mage-spellbook-px32.png',
+      name: 'Mage\'s Spellbook', icon: 'art/black-mage-spellbook-px36.png',
       affinities: ['fire', 'frost', 'lightning'], affinityBonus: 5,
       description: 'At the start of each turn, the Black Mage randomly gains one of three magical affinities: Fire, Frost, or Lightning. When the Black Mage uses a spell that matches his current affinity, it deals 5 additional damage that turn and refunds its aether cost.',
     },
     skills: [
       {
-        id: 'black-mage-fire', name: 'Fire', icon: 'art/black-mage-fire-px32.png', affinity: 'fire',
+        id: 'black-mage-fire', name: 'Fire', icon: 'art/black-mage-fire-px36.png', affinity: 'fire',
         description: 'The Black Mage engulfs all enemies in flames, dealing 5 affliction damage to all enemies, followed by 5 affliction damage each turn for 2 turns.',
         cost: ['strength'], cooldown: 1, classes: ['Affliction', 'Instant'], target: 'enemies',
         effects: [{ type: 'afflict', amount: 5, turns: 3 }],
         fx: { delivery: 'area', windup: 'magic-bursts/round_sparkle_burst_002', impact: 'type/fire' },
       },
       {
-        id: 'black-mage-ice', name: 'Ice', icon: 'art/black-mage-ice-px32.png', affinity: 'frost',
+        id: 'black-mage-ice', name: 'Ice', icon: 'art/black-mage-ice-px36.png', affinity: 'frost',
         description: 'The Black Mage freezes one enemy, dealing 15 damage and stunning them for 1 turn.',
         cost: ['wisdom'], cooldown: 1, classes: ['Magical', 'Instant'], target: 'enemy',
         effects: [{ type: 'damage', amount: 15 }, { type: 'stun', turns: 1 }],
         fx: { delivery: 'projectile', windup: 'magic-bursts/round_sparkle_burst_002', travel: 'impacts/directional_impact_001', impact: 'type/ice' },
       },
       {
-        id: 'black-mage-thunder', name: 'Thunder', icon: 'art/black-mage-thunder-px32.png', affinity: 'lightning',
+        id: 'black-mage-thunder', name: 'Thunder', icon: 'art/black-mage-thunder-px36.png', affinity: 'lightning',
         description: 'The Black Mage strikes one enemy with lightning, dealing 15 piercing damage. Each subsequent turn, the lightning chains to a different enemy, dealing 15 piercing damage until all enemies have been struck. Each enemy can only be struck once per use of this skill.',
         cost: ['intelligence'], cooldown: 1, classes: ['Magical', 'Instant'], target: 'enemy',
         effects: [{ type: 'chain', amount: 15, piercing: true }],
         fx: { delivery: 'projectile', windup: 'magic-bursts/round_sparkle_burst_002', impact: 'lightning/lightning_strike_001' },
       },
       {
-        id: 'black-mage-sleep', name: 'Sleep', icon: 'art/black-mage-sleep-px32.png',
+        id: 'black-mage-sleep', name: 'Sleep', icon: 'art/black-mage-sleep-px36.png',
         description: 'The Black Mage puts one enemy to sleep for 2 turns, stunning them and causing the next damaging skill used on them to deal 10 additional damage. If the enemy takes any damage during this time, this effect will be removed. This skill ignores invulnerability.',
         cost: ['intelligence', 'strength'], cooldown: 4, classes: ['Magical', 'Instant'], target: 'enemy',
         ignoresInvulnerable: true,
