@@ -7,19 +7,49 @@ const { roster, aether } = require('../prototypes/final-fantasy-arena/roster.js'
 
 // A fixed "random" so aether gains are predictable: cycles strength, intelligence, vitality, wisdom.
 const cycle = () => { let i = 0; return () => ((i++ % 4) + 0.5) / 4; };
-const starters = ['warrior', 'black-belt', 'thief', 'red-mage', 'white-mage', 'black-mage'];
+const all = { strength: 9, intelligence: 9, vitality: 9, wisdom: 9 };
+const blanks = ['thief', 'red-mage', 'white-mage'];
+const jobs = ['warrior', 'monk', 'black-mage'];
+const byId = id => roster.find(fighter => fighter.id === id);
+const skill = (id, name) => byId(id).skills.findIndex(entry => entry.name === name);
+// A game where side 0 is `mine` and side 1 is `theirs`, with plenty of aether, on side 0's turn.
+function setup(mine, theirs = blanks) {
+  const game = engine.create({ teams: [mine, theirs], roster, random: () => 0 });
+  game.aether = [{ ...all }, { ...all }];
+  return game;
+}
+// Use one skill (paying random costs automatically unless told how).
+function use(game, slot, name, target, payment) {
+  const unit = game.teams[engine.active(game)][slot];
+  const index = skill(unit.id, name);
+  const costs = engine.effectiveSkill(game, unit, index).cost;
+  const pay = payment || engine.autoPayment(game.aether[unit.side], costs);
+  return engine.execute(game, [{ slot, skill: index, target }], pay);
+}
+const fullRound = game => { engine.endTurn(game); engine.endTurn(game); };
+const enemy = slot => ({ side: 1, slot });
 
-test('the six blank starters are in the roster with an attack, two empty slots and a guard', () => {
-  assert.deepEqual(roster.map(f => f.id), starters);
-  for (const fighter of roster) {
+test('the roster has Warrior, Monk and Black Mage kits and three blank starters', () => {
+  assert.deepEqual(roster.map(f => f.id), ['warrior', 'monk', 'thief', 'red-mage', 'white-mage', 'black-mage']);
+  for (const id of blanks) {
+    const fighter = byId(id);
     assert.equal(fighter.blank, true);
-    assert.equal(fighter.skills.length, 4);
-    assert.equal(fighter.skills[0].name, 'Attack');
-    assert.equal(fighter.skills[1].empty, true);
-    assert.equal(fighter.skills[2].empty, true);
-    assert.equal(fighter.skills[3].name, 'Guard');
-    assert.ok(engine.AETHER.includes(fighter.mainAether));
+    assert.deepEqual(fighter.skills.map(s => s.name), ['Attack', 'Empty Skill', 'Empty Skill', 'Guard']);
   }
+  const names = id => byId(id).skills.map(s => `${s.name}|${s.cost.join('+')}|${s.cooldown}|${s.classes.join(',')}`);
+  assert.deepEqual(names('warrior'), [
+    'Sword Slash|strength|0|Physical,Instant', 'Sword Stab|strength+strength|0|Physical,Instant',
+    'Dual Wield Mode|random+random|4|Tactical,Instant', 'Sword Parry|random|4|Tactical,Instant']);
+  assert.deepEqual(names('monk'), [
+    'Punch|random|0|Physical,Instant', 'Strong Uppercut|intelligence+random|2|Physical,Instant',
+    'Flurry of Punches|intelligence|1|Physical,Instant', 'Evasive Dodge|random|4|Tactical,Instant']);
+  assert.deepEqual(names('black-mage'), [
+    'Fire|strength|1|Affliction,Instant', 'Ice|wisdom|1|Magical,Instant',
+    'Thunder|intelligence|1|Magical,Instant', 'Sleep|intelligence+strength|4|Magical,Instant']);
+  assert.equal(byId('monk').passive.name, 'Combo');
+  assert.equal(byId('black-mage').passive.name, 'Mage\'s Spellbook');
+  assert.doesNotMatch(byId('black-mage').passive.description, /chakra/i);
+  assert.ok(!roster.some(f => f.id === 'black-belt'), 'the Monk takes the Black Belt\'s place');
 });
 
 test('aether is Strength red, Intelligence blue, Vitality green, Wisdom white', () => {
@@ -32,56 +62,182 @@ test('aether is Strength red, Intelligence blue, Vitality green, Wisdom white', 
 });
 
 test('the first player starts with 1 aether, then each side gains 1 per living character', () => {
-  const game = engine.create({ teams: [starters.slice(0, 3), starters.slice(3)], roster, random: cycle() });
+  const game = engine.create({ teams: [jobs, blanks], roster, random: cycle() });
   assert.equal(engine.active(game), 0);
   assert.equal(engine.total(game.aether[0]), 1);
   assert.equal(engine.total(game.aether[1]), 0);
   const events = engine.endTurn(game);
   assert.equal(engine.active(game), 1);
   assert.equal(engine.total(game.aether[1]), 3);
-  assert.deepEqual(events.find(e => e.type === 'gain').types.length, 3);
+  assert.equal(events.find(e => e.type === 'gain').types.length, 3);
 });
 
-test('attack deals 20, guard blocks targeting for one turn, and a team that falls loses', () => {
-  const game = engine.create({ teams: [starters.slice(0, 3), starters.slice(3)], roster, random: () => 0 });
-  game.aether[0] = { strength: 9, intelligence: 9, vitality: 9, wisdom: 9 };
-  const events = engine.execute(game, [{ slot: 0, skill: 0, target: { side: 1, slot: 0 } }], []);
+test('blank starters: Attack deals 20, Guard blocks targeting for one turn, and a team that falls loses', () => {
+  const game = setup(blanks, ['red-mage', 'white-mage', 'thief']);
+  const events = use(game, 0, 'Attack', enemy(0));
   assert.equal(game.teams[1][0].hp, 80);
-  assert.ok(events.some(e => e.type === 'cast' && e.characterId === 'warrior'));
-  assert.ok(events.some(e => e.type === 'damage' && e.amount === 20));
-  assert.equal(game.aether[0].strength, 8);
+  assert.ok(events.some(e => e.type === 'cast' && e.characterId === 'thief'));
+  assert.equal(game.aether[0].vitality, 8);
   engine.endTurn(game);
-  // Side 1 guards its Red Mage (random cost paid with the aether picked).
-  game.aether[1] = { strength: 0, intelligence: 2, vitality: 0, wisdom: 0 };
-  engine.execute(game, [{ slot: 0, skill: 3, target: { side: 1, slot: 0 } }], ['intelligence']);
-  assert.equal(game.aether[1].intelligence, 1);
+  use(game, 0, 'Guard', { side: 1, slot: 0 });
   assert.equal(engine.has(game, game.teams[1][0], 'invulnerable'), true);
   engine.endTurn(game);
-  const warrior = game.teams[0][0];
-  assert.equal(engine.targets(game, warrior, 0).candidates.includes(game.teams[1][0]), false);
-  engine.endTurn(game); engine.endTurn(game);
-  assert.equal(engine.has(game, game.teams[1][0], 'invulnerable'), false, 'guard ends at the caster\'s next turn');
-  // Guard has a 4-turn cooldown.
-  assert.equal(engine.usable(game, game.teams[1][0], 3).ok, false);
+  assert.equal(engine.targets(game, game.teams[0][0], 0).candidates.includes(game.teams[1][0]), false);
+  fullRound(game);
+  assert.equal(engine.has(game, game.teams[1][0], 'invulnerable'), false);
   game.teams[1].forEach(unit => { unit.hp = 20; });
-  game.turn = 0;
+  game.aether[0] = { ...all };
   game.teams[0].forEach(unit => { unit.readyAt = [0, 0, 0, 0]; });
-  game.aether[0] = { strength: 9, intelligence: 9, vitality: 9, wisdom: 9 };
-  engine.execute(game, [0, 1, 2].map(slot => ({ slot, skill: 0, target: { side: 1, slot } })), []);
+  engine.execute(game, [0, 1, 2].map(slot => ({ slot, skill: 0, target: enemy(slot) })), []);
   assert.equal(game.winner, 0);
 });
 
-test('empty slots, missing aether, stuns and cooldowns stop a skill', () => {
-  const game = engine.create({ teams: [starters.slice(0, 3), starters.slice(3)], roster, random: () => 0 });
+test('Warrior: Sword Slash, Sword Stab, Dual Wield Mode and Sword Parry', () => {
+  const game = setup(jobs);
+  use(game, 0, 'Sword Slash', enemy(0));
+  assert.equal(game.teams[1][0].hp, 80);
+  assert.equal(game.aether[0].strength, 8);
+  fullRound(game);
+  const strength = game.aether[0].strength;
+  use(game, 0, 'Sword Stab', enemy(0));
+  assert.equal(game.teams[1][0].hp, 40);
+  assert.equal(game.aether[0].strength, strength - 2);
+  fullRound(game);
+  game.aether[0] = { strength: 0, intelligence: 2, vitality: 0, wisdom: 0 };
+  use(game, 0, 'Dual Wield Mode', { side: 0, slot: 0 }, ['intelligence', 'intelligence']);
   const warrior = game.teams[0][0];
-  assert.equal(engine.usable(game, warrior, 1).ok, false);
-  game.aether[0] = { strength: 0, intelligence: 1, vitality: 0, wisdom: 0 };
-  assert.equal(engine.usable(game, warrior, 0).ok, false, 'Attack needs strength');
-  game.aether[0].strength = 2;
-  assert.equal(engine.usable(game, warrior, 0).ok, true);
-  assert.throws(() => engine.execute(game, [{ slot: 0, skill: 0, target: { side: 1, slot: 0 } }, { slot: 0, skill: 0, target: { side: 1, slot: 1 } }], []));
-  warrior.statuses.push({ kind: 'stun', until: 1, left: 0, amount: 0 });
-  assert.equal(engine.usable(game, warrior, 0).ok, false);
+  assert.equal(engine.statusesOf(game, warrior, 'reduce')[0].amount, 15);
+  assert.equal(engine.modeStacks(game, warrior, 'dual-wield'), 1);
+  fullRound(game);
+  // Sword Slash now costs 1 random and casts twice for 10; Sword Stab costs 1 red and 1 random, twice for 20.
+  assert.deepEqual(engine.effectiveSkill(game, warrior, 0).cost, ['random']);
+  assert.deepEqual(engine.effectiveSkill(game, warrior, 1).cost, ['strength', 'random']);
+  assert.equal(engine.usable(game, warrior, skill('warrior', 'Dual Wield Mode')).ok, false, '4 turn cooldown');
+  game.aether[0] = { strength: 0, intelligence: 0, vitality: 1, wisdom: 0 };
+  const slash = use(game, 0, 'Sword Slash', enemy(1), ['vitality']);
+  assert.deepEqual(slash.filter(e => e.type === 'damage').map(e => e.amount), [10, 10]);
+  fullRound(game);
+  game.aether[0] = { strength: 1, intelligence: 0, vitality: 1, wisdom: 0 };
+  const stab = use(game, 0, 'Sword Stab', enemy(1), ['vitality']);
+  assert.deepEqual(stab.filter(e => e.type === 'damage').map(e => e.amount), [20, 20]);
+  assert.equal(game.teams[1][1].hp, 40);
+  // 15 damage reduction while it lasts.
+  engine.endTurn(game);
+  game.aether[1] = { ...all };
+  engine.execute(game, [{ slot: 1, skill: 0, target: { side: 0, slot: 0 } }], []);
+  assert.equal(warrior.hp, 95, 'the Red Mage\'s 20 damage Attack minus 15');
+  engine.endTurn(game);
+  assert.equal(engine.modeStacks(game, warrior, 'dual-wield'), 0, 'Dual Wield Mode lasts 3 turns');
+  assert.deepEqual(engine.effectiveSkill(game, warrior, 0).cost, ['strength']);
+  game.aether[0] = { ...all };
+  warrior.readyAt = [0, 0, 0, 0];
+  use(game, 0, 'Sword Parry', { side: 0, slot: 0 });
+  assert.equal(engine.has(game, warrior, 'invulnerable'), true);
+});
+
+test('Monk: Combo points, Punch, Flurry of Punches, Strong Uppercut and Evasive Dodge', () => {
+  const game = setup(['monk', 'warrior', 'black-mage']);
+  const monk = game.teams[0][0];
+  const ready = () => { monk.readyAt = [0, 0, 0, 0]; game.aether[0] = { ...all }; };
+  assert.equal(engine.usable(game, monk, skill('monk', 'Strong Uppercut')).ok, false, 'needs a combo point');
+  use(game, 0, 'Punch', enemy(0));
+  assert.equal(game.teams[1][0].hp, 85);
+  assert.equal(monk.combo, 1);
+  fullRound(game);
+  use(game, 0, 'Flurry of Punches', enemy(1));
+  assert.equal(game.teams[1][1].hp, 90);
+  assert.equal(monk.combo, 2);
+  fullRound(game);
+  assert.equal(game.teams[1][1].hp, 80, 'Flurry hits again on the Monk\'s next turn');
+  assert.equal(monk.combo, 3);
+  use(game, 0, 'Punch', enemy(0));
+  assert.equal(game.teams[1][0].hp, 65, 'Punch deals 5 more during Flurry');
+  assert.equal(monk.combo, 4);
+  fullRound(game);
+  assert.equal(game.teams[1][1].hp, 70, 'third Flurry hit');
+  assert.equal(monk.combo, 5);
+  fullRound(game);
+  assert.equal(game.teams[1][1].hp, 70, 'Flurry is over after 3 turns');
+  ready();
+  use(game, 0, 'Flurry of Punches', enemy(1));
+  assert.equal(monk.combo, 5, 'at most 5 combo points');
+  fullRound(game);
+  ready();
+  use(game, 0, 'Strong Uppercut', enemy(2));
+  assert.equal(game.teams[1][2].hp, 50, '5 combo points x 10');
+  assert.equal(monk.combo, 0);
+  assert.equal(engine.stunned(game, game.teams[1][2]), true);
+  engine.endTurn(game);
+  assert.equal(engine.usable(game, game.teams[1][2], 0).ok, false, 'stunned for 1 turn');
+  engine.endTurn(game);
+  // Flurry stacks: with two running, Punch deals 10 more.
+  ready();
+  use(game, 0, 'Flurry of Punches', enemy(0));
+  fullRound(game);
+  ready();
+  use(game, 0, 'Flurry of Punches', enemy(0));
+  fullRound(game);
+  assert.equal(engine.modeStacks(game, monk, 'flurry'), 2);
+  ready();
+  game.teams[1][0].hp = 100;
+  const punch = use(game, 0, 'Punch', enemy(0));
+  assert.equal(punch.find(e => e.type === 'damage').amount, 25, 'Flurry stacks');
+  fullRound(game);
+  ready();
+  use(game, 0, 'Evasive Dodge', { side: 0, slot: 0 });
+  assert.equal(engine.has(game, monk, 'invulnerable'), true);
+});
+
+test('Black Mage: Fire, Ice, Thunder and Sleep, with the Spellbook\'s affinity', () => {
+  const game = setup(['black-mage', 'warrior', 'monk'], ['warrior', 'monk', 'thief']);
+  const mage = game.teams[0][0];
+  assert.ok(['fire', 'frost', 'lightning'].includes(mage.affinity));
+  const cast = (affinity, name, target) => { mage.readyAt = [0, 0, 0, 0]; mage.affinity = affinity; return use(game, 0, name, target); };
+  cast('frost', 'Fire', null);
+  assert.deepEqual(game.teams[1].map(u => u.hp), [95, 95, 95], '5 affliction to all enemies');
+  assert.equal(game.aether[0].strength, 8, 'no refund without the Fire affinity');
+  fullRound(game);
+  assert.deepEqual(game.teams[1].map(u => u.hp), [90, 90, 90]);
+  fullRound(game);
+  assert.deepEqual(game.teams[1].map(u => u.hp), [85, 85, 85], 'two more turns of 5');
+  fullRound(game);
+  assert.deepEqual(game.teams[1].map(u => u.hp), [85, 85, 85], 'then it ends');
+  // Matching affinity: 5 more damage that turn and the aether back.
+  const strength = game.aether[0].strength;
+  const fire = cast('fire', 'Fire', null);
+  assert.deepEqual(game.teams[1].map(u => u.hp), [75, 75, 75], '10 on the first hit');
+  assert.equal(game.aether[0].strength, strength, 'refunded');
+  assert.ok(fire.some(e => e.type === 'cast' && e.boosted));
+  fullRound(game);
+  assert.deepEqual(game.teams[1].map(u => u.hp), [70, 70, 70], 'later hits stay at 5');
+  fullRound(game); fullRound(game);
+  // Ice: 15 and a 1 turn stun (20 with the Frost affinity).
+  cast('lightning', 'Ice', enemy(0));
+  assert.equal(game.teams[1][0].hp, 50);
+  assert.equal(engine.stunned(game, game.teams[1][0]), true);
+  fullRound(game);
+  cast('frost', 'Ice', enemy(1));
+  assert.equal(game.teams[1][1].hp, 45);
+  fullRound(game);
+  // Thunder: 15 piercing, then the other two enemies on the next two turns, each once.
+  game.teams[1].forEach(u => { u.hp = 100; u.statuses = []; });
+  game.teams[1][1].statuses.push({ kind: 'reduce', amount: 15, until: 99 });
+  cast('frost', 'Thunder', enemy(1));
+  assert.equal(game.teams[1][1].hp, 85, 'piercing ignores damage reduction');
+  fullRound(game); fullRound(game); fullRound(game);
+  assert.deepEqual(game.teams[1].map(u => u.hp), [85, 85, 85], 'every enemy struck exactly once');
+  // Sleep: ignores invulnerability, stuns for 2 turns, the next damaging skill deals 10 more, damage wakes them.
+  game.teams[1][2].statuses.push({ kind: 'invulnerable', until: game.turn + 2 });
+  assert.ok(engine.targets(game, mage, skill('black-mage', 'Sleep')).candidates.includes(game.teams[1][2]));
+  cast('frost', 'Sleep', enemy(2));
+  const sleeper = game.teams[1][2];
+  assert.equal(engine.stunned(game, sleeper), true);
+  fullRound(game);
+  assert.equal(engine.stunned(game, sleeper), true, 'still asleep a turn later');
+  game.teams[0][1].readyAt = [0, 0, 0, 0];
+  use(game, 1, 'Sword Slash', enemy(2));
+  assert.equal(sleeper.hp, 55, '20 + 10 from Sleep');
+  assert.equal(engine.stunned(game, sleeper), false, 'damage wakes them');
 });
 
 test('effects for future kits: defense, reduction, afflictions, heals and stuns', () => {
@@ -113,7 +269,6 @@ test('effects for future kits: defense, reduction, afflictions, heals and stuns'
     { slot: 1, skill: 0, target: { side: 0, slot: 1 } },
     { slot: 2, skill: 0, target: { side: 0, slot: 0 } },
   ], ['strength', 'strength', 'strength']);
-  // 30 damage - 5 reduction = 25, 15 absorbed by defense -> 10; piercing 10 skips reduction, defense is gone -> 10.
   assert.equal(game.teams[0][0].hp, 80);
   assert.equal(engine.has(game, game.teams[0][1], 'stun'), true);
   engine.endTurn(game);
@@ -126,22 +281,27 @@ test('effects for future kits: defense, reduction, afflictions, heals and stuns'
 });
 
 test('exchange trades 2 of one aether for 1 of another', () => {
-  const game = engine.create({ teams: [starters.slice(0, 3), starters.slice(3)], roster, random: () => 0 });
+  const game = engine.create({ teams: [jobs, blanks], roster, random: () => 0 });
   game.aether[0] = { strength: 2, intelligence: 0, vitality: 0, wisdom: 0 };
   assert.equal(engine.exchange(game, 0, 'strength', 'wisdom'), true);
   assert.deepEqual(game.aether[0], { strength: 0, intelligence: 0, vitality: 0, wisdom: 1 });
   assert.equal(engine.exchange(game, 0, 'wisdom', 'strength'), false);
 });
 
-test('the practice bot plays legal turns until someone wins', () => {
-  let seed = 7;
-  const random = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-  const game = engine.create({ teams: [starters.slice(0, 3), starters.slice(3)], roster, random });
-  for (let turn = 0; turn < 400 && game.winner === null; turn++) {
-    const { plan, payment } = engine.botPlan(game);
-    assert.equal(engine.checkPlan(game, engine.active(game), plan), null);
-    engine.execute(game, plan, payment);
-    engine.endTurn(game);
+test('the practice bot plays legal turns until someone wins, with every kit', () => {
+  for (const start of [7, 99, 1234, 4242, 31337]) {
+    let seed = start;
+    const random = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    const ids = roster.map(f => f.id);
+    const teams = [ids.slice(0, 3), ids.slice(3)];
+    if (start % 2) teams.reverse();
+    const game = engine.create({ teams, roster, random });
+    for (let turn = 0; turn < 600 && game.winner === null; turn++) {
+      const { plan, payment } = engine.botPlan(game);
+      assert.equal(engine.checkPlan(game, engine.active(game), plan), null);
+      engine.execute(game, plan, payment);
+      engine.endTurn(game);
+    }
+    assert.notEqual(game.winner, null, `seed ${start}`);
   }
-  assert.notEqual(game.winner, null);
 });

@@ -1,22 +1,40 @@
 'use strict';
 
-// The Final Fantasy Arena announcement, with the same words as the arena's own News window
-// (prototypes/final-fantasy-arena/news.js). The arena is private for now, so this post is not published
-// yet: when it goes public, add require('./prototypes/final-fantasy-arena/publish-news.cjs') to the startup news list in server.js (with the Shinobi posts).
-const [post] = require('./news.js');
+// Final Fantasy Arena's posts for the site's news feed, with the same words as the arena's own News window
+// (prototypes/final-fantasy-arena/news.js). The arena is private for now, so these are not published yet:
+// when it goes public, add require('./prototypes/final-fantasy-arena/publish-news.cjs') to the startup news
+// list in server.js (with the Shinobi posts). Each post is published once, oldest first.
+const posts = require('./news.js');
+const { roster, aether } = require('./roster.js');
 
-const id = '6a211c1100000000000000f1';
+const costText = costs => (costs.length ? costs.map(cost => `1 ${aether[cost].name}`).join(', ') : 'None');
 
-module.exports = async function publishFinalFantasyArenaPrototype(news, appState, ObjectId) {
-    if (await appState.findOne({ key: post.key })) return;
-    const publishedAt = new Date();
-    const blocks = [
-        ...post.paragraphs.map(text => ({ type: 'paragraph', text })),
-        { type: 'link', text: post.link.text, href: post.link.href },
-    ];
-    await news.updateOne({ _id: new ObjectId(id) }, {
-        $set: { title: post.title, paragraphs: post.paragraphs, blocks, changes: [], updatedAt: publishedAt },
-        $setOnInsert: { arena: 'shinobi', author: 'Arena Team', createdAt: publishedAt },
-    }, { upsert: true });
-    await appState.updateOne({ key: post.key }, { $setOnInsert: { publishedAt } }, { upsert: true });
+// The site's news can't draw Final Fantasy characters, so a post that shows kits lists every skill in full.
+function kitParagraphs(id) {
+    const fighter = roster.find(entry => entry.id === id);
+    if (!fighter) return [];
+    const lines = [`${fighter.name}: ${fighter.description}`];
+    if (fighter.passive) lines.push(`${fighter.name}, Passive: ${fighter.passive.name}. ${fighter.passive.description}`);
+    for (const skill of fighter.skills) {
+        lines.push(`${fighter.name}, ${skill.name}. ${skill.description} Cost: ${costText(skill.cost)}. ` +
+            `Cooldown: ${skill.cooldown}. Classes: ${skill.classes.join(', ')}.`);
+    }
+    return lines;
+}
+
+module.exports = async function publishFinalFantasyArenaNews(news, appState, ObjectId) {
+    for (const post of posts.slice().reverse()) {
+        if (await appState.findOne({ key: post.key })) continue;
+        const publishedAt = new Date();
+        const paragraphs = [...post.paragraphs, ...(post.characters || []).flatMap(kitParagraphs)];
+        const blocks = [
+            ...paragraphs.map(text => ({ type: 'paragraph', text })),
+            { type: 'link', text: post.link.text, href: post.link.href },
+        ];
+        await news.updateOne({ _id: new ObjectId(post.id) }, {
+            $set: { title: post.title, paragraphs, blocks, changes: [], updatedAt: publishedAt },
+            $setOnInsert: { arena: 'shinobi', author: 'Arena Team', createdAt: publishedAt },
+        }, { upsert: true });
+        await appState.updateOne({ key: post.key }, { $setOnInsert: { publishedAt } }, { upsert: true });
+    }
 };
