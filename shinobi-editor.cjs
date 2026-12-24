@@ -12,6 +12,8 @@ const EDITS = 'shinobi_character_edits';
 // Texts the code has had since the editor arrived (Dec 2026), per character and field (see load()).
 const retired = require('./shinobi-editor-retired.json');
 const ART = 'shinobi_character_edit_art';
+// The order admins arranged the Characters & Skills page in: one document, { _id: 'order', ids: [...] }.
+const ORDER = 'shinobi_character_order';
 const chakraTypes = ['taijutsu', 'bloodline', 'ninjutsu', 'genjutsu', 'random'];
 const pictureTypes = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
 const ART_PATH = /^character-edits\/art\/[a-f0-9]{24}\.(png|jpg|webp|gif)$/;
@@ -76,6 +78,7 @@ module.exports = function mountShinobiEditor(router, { directory, engine, requir
     const collection = name => getCollection?.(name) ?? null;
     let version = 'none';
     let loaded = false;
+    let order = [];
 
     function laidOn(edits) {
         tools.apply(edits);
@@ -109,6 +112,8 @@ module.exports = function mountShinobiEditor(router, { directory, engine, requir
                     { ...list[index], updatedBy: saved?.updatedBy, updatedAt: saved?.updatedAt }).catch(() => {});
             }
         }
+        const saved = await collection(ORDER)?.findOne({ _id: 'order' }).catch(() => null);
+        order = Array.isArray(saved?.ids) ? saved.ids.filter(id => typeof id === 'string') : [];
         laidOn(list.filter(edit => !isEmpty(edit)));
         loaded = true;
         return true;
@@ -328,5 +333,38 @@ module.exports = function mountShinobiEditor(router, { directory, engine, requir
         };
     }
 
-    return { load };
+    // The website's character order (admins drag the faces on Characters & Skills). Only the website's list
+    // follows it: the game's own roster keeps its code order, which battles rely on.
+    router.put('/editor/order', requireAdmin, handle(async (req, res) => {
+        const store = collection(ORDER);
+        if (!store) return res.status(503).json({ error: 'The database is not connected, so the order cannot be saved.' });
+        if (!loaded) await load();
+        const known = byId();
+        const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).filter(id => known.has(id)))];
+        if (!ids.length) return res.status(400).json({ error: 'Send the characters in the order to show them.' });
+        await store.replaceOne({ _id: 'order' }, { _id: 'order', ids, updatedBy: req.authUser.username, updatedAt: new Date() },
+            { upsert: true });
+        order = ids;
+        onChange();
+        res.json({ ok: true, ids });
+    }));
+    router.delete('/editor/order', requireAdmin, handle(async (_req, res) => {
+        const store = collection(ORDER);
+        if (!store) return res.status(503).json({ error: 'The database is not connected.' });
+        await store.deleteOne({ _id: 'order' });
+        order = [];
+        onChange();
+        res.json({ ok: true, ids: [] });
+    }));
+
+    // Arranged characters first, in the saved order; any not in it (added since) follow in code order.
+    function arrange(list) {
+        if (!order.length) return list;
+        const place = new Map(order.map((id, index) => [id, index]));
+        return list.map((fighter, index) => ({ fighter, index }))
+            .sort((a, b) => (place.get(a.fighter.id) ?? order.length + a.index) - (place.get(b.fighter.id) ?? order.length + b.index))
+            .map(entry => entry.fighter);
+    }
+
+    return { load, arrange };
 };

@@ -216,6 +216,104 @@
     var detail = el('section', 'shinobi-character-detail'); detail.hidden = true; detail.setAttribute('aria-live', 'polite');
     main.append(el('h1', '', 'Shinobi Character Files'), tools, search, count, detail, grid);
     var all = [];
+    // ---- Arranging (admins): drag the faces into the order everyone sees, then save it.
+    var arranging = false;
+    var before = null;
+    var arrangeButton = el('button', 'shinobi-filter shinobi-arrange-button', 'Arrange characters'); arrangeButton.type = 'button';
+    var arrangeBar = el('div', 'shinobi-arrange-bar'); arrangeBar.hidden = true;
+    var arrangeNote = el('p', 'shinobi-arrange-note', 'Drag the faces into the order you want (or focus one and use the arrow keys), then save. Everyone sees the saved order.');
+    var saveOrder = el('button', 'shinobi-filter shinobi-arrange-save', 'Save order'); saveOrder.type = 'button';
+    var cancelOrder = el('button', 'shinobi-filter', 'Cancel'); cancelOrder.type = 'button';
+    var resetOrder = el('button', 'shinobi-filter', 'Reset to default order'); resetOrder.type = 'button';
+    var arrangeMessage = el('span', 'shinobi-arrange-message'); arrangeMessage.setAttribute('role', 'status');
+    arrangeBar.append(arrangeNote, saveOrder, cancelOrder, resetOrder, arrangeMessage);
+    grid.before(arrangeBar);
+    function setArranging(on) {
+      arranging = on;
+      arrangeBar.hidden = !on;
+      arrangeButton.hidden = on;
+      grid.classList.toggle('is-arranging', on);
+      // Every character shows while arranging, so the filters and search are set aside.
+      buttons.concat([roleSelect, search]).forEach(function (control) { control.disabled = on; });
+      if (on) {
+        before = all.slice();
+        current = 'all';
+        buttons.forEach(function (x) { x.setAttribute('aria-pressed', String(x.dataset.filter === 'all')); });
+        roleSelect.value = ''; search.value = '';
+        detail.hidden = true;
+        arrangeMessage.textContent = '';
+      }
+      draw();
+    }
+    function orderFromGrid() {
+      var byId = {};
+      all.forEach(function (fighter) { byId[fighter.id] = fighter; });
+      all = Array.prototype.map.call(grid.querySelectorAll('.shinobi-character-card'), function (card) { return byId[card.dataset.id]; });
+    }
+    arrangeButton.addEventListener('click', function () { setArranging(true); });
+    cancelOrder.addEventListener('click', function () { all = before; setArranging(false); });
+    saveOrder.addEventListener('click', function () {
+      saveOrder.disabled = true; arrangeMessage.textContent = 'Saving…';
+      sendJson('PUT', '/shinobi/editor/order', { ids: all.map(function (fighter) { return fighter.id; }) })
+        .then(function () { cache.roster = Promise.resolve(all.slice()); setArranging(false); count.textContent += ' · order saved'; })
+        .catch(function (error) { arrangeMessage.textContent = error.message; })
+        .then(function () { saveOrder.disabled = false; });
+    });
+    resetOrder.addEventListener('click', function () {
+      if (!window.confirm('Put every character back in the default order? This replaces the saved order for everyone.')) return;
+      resetOrder.disabled = true; arrangeMessage.textContent = 'Resetting…';
+      sendJson('DELETE', '/shinobi/editor/order')
+        .then(function () { cache.roster = null; return roster(); })
+        .then(function (list) { all = list; setArranging(false); count.textContent += ' · default order restored'; })
+        .catch(function (error) { arrangeMessage.textContent = error.message; })
+        .then(function () { resetOrder.disabled = false; });
+    });
+    // Dragging works with a mouse, a pen or a finger (pointer events): the face moves to wherever it is held over.
+    var dragged = null;
+    grid.addEventListener('pointerdown', function (event) {
+      if (!arranging || event.button > 0) return;
+      var card = event.target.closest('.shinobi-character-card');
+      if (!card) return;
+      event.preventDefault();
+      dragged = card;
+      card.classList.add('is-dragging');
+      grid.setPointerCapture(event.pointerId);
+    });
+    grid.addEventListener('pointermove', function (event) {
+      if (!dragged) return;
+      // Scroll the page when dragging near the top or bottom of the window.
+      if (event.clientY < 60) window.scrollBy(0, -12);
+      else if (event.clientY > window.innerHeight - 60) window.scrollBy(0, 12);
+      var under = doc.elementFromPoint(event.clientX, event.clientY);
+      var target = under && under.closest('.shinobi-character-card');
+      if (!target || target === dragged || target.parentNode !== grid) return;
+      var cards = Array.prototype.slice.call(grid.children);
+      grid.insertBefore(dragged, cards.indexOf(dragged) < cards.indexOf(target) ? target.nextSibling : target);
+    });
+    function drop() {
+      if (!dragged) return;
+      dragged.classList.remove('is-dragging');
+      dragged = null;
+      orderFromGrid();
+    }
+    grid.addEventListener('pointerup', drop);
+    grid.addEventListener('pointercancel', drop);
+    // Keyboard: the arrow keys move the focused face one place (left/right) or one row (up/down).
+    function columns() { return getComputedStyle(grid).gridTemplateColumns.split(' ').length || 1; }
+    grid.addEventListener('keydown', function (event) {
+      if (!arranging) return;
+      var card = event.target.closest('.shinobi-character-card');
+      var step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns(), ArrowDown: columns() }[event.key];
+      if (!card || !step) return;
+      event.preventDefault();
+      var cards = Array.prototype.slice.call(grid.children);
+      var from = cards.indexOf(card);
+      var to = Math.max(0, Math.min(cards.length - 1, from + step));
+      if (to === from) return;
+      grid.insertBefore(card, step > 0 ? cards[to].nextSibling : cards[to]);
+      card.focus();
+      orderFromGrid();
+    });
     function matches(fighter) {
       if (roleSelect.value && fighter.role !== roleSelect.value) return false;
       if (current === 'starter' && fighter.unlock !== 'No requirements') return false;
@@ -232,12 +330,15 @@
       count.textContent = shown.length + ' of ' + all.length + ' characters';
       grid.replaceChildren.apply(grid, shown.map(function (fighter) {
         var card = link(characterHref(fighter.slug), '', 'shinobi-character-card');
+        card.dataset.id = fighter.id;
+        card.draggable = false;
         card.title = fighter.name + ' (' + fighter.role + ')';
         card.setAttribute('aria-label', fighter.name);
         card.appendChild(img(fighter.portrait, '', ''));
         card.appendChild(el('span', 'shinobi-character-name', fighter.name));
         if (!fighter.battleReady) card.classList.add('profile-only');
         card.addEventListener('click', function (event) {
+          if (arranging) { event.preventDefault(); return; }
           if (event.metaKey || event.ctrlKey || event.shiftKey) return;
           event.preventDefault();
           history.replaceState(null, '', characterHref(fighter.slug));
@@ -296,6 +397,7 @@
       }).sort().forEach(function (role) { roleSelect.appendChild(new Option(role, role)); });
       if (params.get('search')) search.value = params.get('search');
       draw();
+      me().then(function (user) { if (isAdmin(user)) tools.appendChild(arrangeButton); });
       var wanted = params.get('characterId');
       var fighter = wanted && all.find(function (f) { return f.slug === wanted || f.id === wanted; });
       if (fighter) show(fighter);

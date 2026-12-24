@@ -512,7 +512,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
     }
     let rosterJson;
     function siteRosterPayload() {
-        rosterJson ??= JSON.stringify({ characters: siteRoster.map(fighter => ({
+        rosterJson ??= JSON.stringify({ characters: characterEditor.arrange(siteRoster).map(fighter => ({
             id: fighter.id, slug: fighter.id.replace(/^\/chars\//, ''), name: fighter.name, bio: fighter.bio,
             ...(fighter.previousName ? { previousName: fighter.previousName } : {}),
             unlock: fighter.unlock || '', battleReady: engine.ready.has(fighter.id), role: globalThis.ShinobiRoles.role(fighter), portrait: portraitOf(fighter),
