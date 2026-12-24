@@ -5978,7 +5978,7 @@ globalThis.shinobiEffectTips = {
   },
   "Passive: Kyuubi Rage": {
   "self": [
-  "Gains 25 rage from new damage and 10 from recurring damage, and 10 rage for each enemy he targets with a new skill.",
+  "Gains 25 rage from new damage, 10 from recurring damage or a skill's extra hits, and 10 for each enemy he targets with a new skill.",
   "10 destructible defense per 25 rage each turn. Loses 35 rage at the end of a turn he uses no new skill." ]
   }
  },

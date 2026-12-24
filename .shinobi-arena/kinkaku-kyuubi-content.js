@@ -42,7 +42,8 @@
         3, 'wide-area-taunt.png', 'Mental, Ranged, Instant.', 'random', 'random'),
       skill('Passive: Kyuubi Rage',
         'Kinkaku has a rage meter beneath his health bar (0 to 100). Whenever Kinkaku takes new damage, he gains 25 ' +
-        'rage, or 10 rage from recurring damage. Each turn, Kinkaku gains 10 destructible defense per 25 rage he has ' +
+        'rage. Recurring damage, and each additional hit from a skill that hits him more than once in a turn, gives ' +
+        '10 rage. Each turn, Kinkaku gains 10 destructible defense per 25 rage he has ' +
         'for 1 turn. For each enemy Kinkaku targets with a new skill, he gains 10 rage after any rage consumption has ' +
         'been resolved. At the end of each turn, if Kinkaku did not use a new skill, he loses 35 rage.',
         0, 'kyuubi-rage.png', 'Passive, Instant.'),

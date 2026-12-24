@@ -8977,16 +8977,18 @@ globalThis.buildShinobiKits = ({
         u.statusMarks?.forEach((mark, key) => { if (mark.source.side !== u.side) u.statusMarks.delete(key); });
         g.log.push(`${u.fighter.name} removed all harmful effects.`);
       };
-      const counted = new WeakSet();
+      // kito: 25 rage for new damage; ongoing damage, and each extra hit of a skill that hits him more than once,
+      // gives 10. So a new skill gives 25 for its first hit on him and 10 for every hit after that.
+      const hitBy = new WeakMap();
       const gainFromDamage = (g, u, source) => {
         if (!source || source.side === u.side) return;
         const context = g.context;
-        const recurring = !context || context.delayed;
-        if (context) {
-          if (counted.has(context)) return;
-          counted.add(context);
-        }
-        setRage(u, rageOf(u) + (recurring ? 10 : 25));
+        if (!context || context.delayed) return setRage(u, rageOf(u) + 10);
+        const hit = hitBy.get(context) ?? new WeakSet();
+        hitBy.set(context, hit);
+        const extra = hit.has(u);
+        hit.add(u);
+        setRage(u, rageOf(u) + (extra ? 10 : 25));
       };
       return Object.assign([
         // Blazing Tail Swipe

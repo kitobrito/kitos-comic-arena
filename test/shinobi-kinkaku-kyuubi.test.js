@@ -53,7 +53,7 @@ test('Kinkaku has the five skills of the sheet, with their costs, cooldowns, cla
   }
 });
 
-test('Rage: 25 from new damage once per skill, 10 from recurring damage, 10 per enemy he targets, -35 on an idle turn', () => {
+test('Rage: 25 from new damage (10 for a skill\'s extra hits), 10 from recurring damage, 10 per enemy he targets, -35 on an idle turn', () => {
   const { game, kinkaku, sasuke, shikamaru, kiba } = battle();
   engine.end(game);
   // Sasuke's Lion Combo: new damage.
@@ -82,6 +82,18 @@ test('Rage: 25 from new damage once per skill, 10 from recurring damage, 10 per 
   engine.end(game);
   engine.end(game);
   assert.equal(rage(kinkaku), 0);
+});
+
+test('A skill that hits him twice in one turn gives 25 for the first hit and 10 for the second (kito)', () => {
+  // The enemy is a second Kinkaku: Blazing Tail Swipe hits for 20 and then 10 affliction.
+  const { game, kinkaku, sasuke: rival } = battle([id, '/chars/nara-shikamaru', '/chars/inuzuka-kiba']);
+  engine.end(game);
+  cast(game, rival, 0, kinkaku);
+  assert.equal(kinkaku.hp, 70);
+  assert.equal(rage(kinkaku), 35);
+  // The skill's text says so.
+  const passive = globalThis.shinobiRoster.roster.find(fighter => fighter.id === id).skills[4];
+  assert.match(passive.description, /each additional hit from a skill that hits him more than once in a turn, gives 10 rage/);
 });
 
 test('Each of his turns: 10 destructible defense per full 25 rage, through the enemy turn, replaced not added', () => {
@@ -224,4 +236,20 @@ test('the battle page loads him and draws his rage meter and tails; his news id 
     .filter(file => read(file).includes(id));
   assert.deepEqual(others, []);
   assert.ok(fs.existsSync(path.join(__dirname, '../.shinobi-arena/art/kinkaku-kyuubi/rage-meter.jpg')));
+});
+
+test('the rage-from-extra-hits change has its own news post, with an id no other post uses', async () => {
+  const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+  const file = 'shinobi-kinkaku-rage-hits-news.cjs';
+  assert.match(read('server.js'), /require\('\.\/shinobi-kinkaku-rage-hits-news\.cjs'\)/);
+  const postId = read(file).match(/const id = '([0-9a-f]{24})'/)[1];
+  const others = fs.readdirSync(path.join(__dirname, '..')).filter(name => /^shinobi-.*\.cjs$/.test(name) && name !== file)
+    .filter(name => read(name).includes(postId));
+  assert.deepEqual(others, []);
+  const saved = [];
+  const publish = require('../' + file);
+  await publish({ updateOne: async (filter, update) => saved.push(update.$set) },
+    { findOne: async () => null, updateOne: async () => ({}) }, function ObjectId(value) { this.value = value; });
+  assert.deepEqual(saved[0].blocks.at(-1), { type: 'character', id, skills: ['Passive: Kyuubi Rage'] });
+  assert.match(saved[0].paragraphs[0], /each extra hit from that same skill now gives him 10 more/);
 });
