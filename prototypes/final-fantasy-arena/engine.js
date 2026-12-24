@@ -19,7 +19,9 @@
 }(typeof globalThis !== 'undefined' ? globalThis : this, () => {
   const AETHER = ['strength', 'intelligence', 'vitality', 'wisdom'];
   const COST_TYPES = [...AETHER, 'random'];
-  const HARMFUL = new Set(['damage', 'afflict', 'stun', 'comboStrike', 'channel', 'chain', 'sleep']);
+  const HARMFUL = new Set(['damage', 'afflict', 'stun', 'comboStrike', 'channel', 'chain', 'sleep', 'tax', 'bleed', 'steal']);
+  // Pickpocket's five items, in the order kito listed them.
+  const ITEMS = ['health', 'mana', 'knife', 'ring', 'coin'];
   const MAX_HP = 100;
   const EXCHANGE_COST = 2;
 
@@ -40,7 +42,7 @@
       aether: [emptyPool(), emptyPool()], lastGain: [[], []], log: [],
       teams: teams.map((team, side) => team.map((id, slot) => ({
         id, side, slot, fighter: catalog.get(id), hp: MAX_HP, alive: true, statuses: [], readyAt: [0, 0, 0, 0],
-        combo: 0, affinity: null,
+        combo: 0, affinity: null, luck: catalog.get(id).passive?.luckStart || 0,
       }))),
     };
     for (const team of game.teams) for (const unit of team) rollAffinity(game, unit);
@@ -67,9 +69,12 @@
   /** The skill as it works right now: a mode the user is in can change its cost or make it hit twice. */
   function effectiveSkill(game, unit, index) {
     const skill = unit?.fighter.skills[index];
-    if (!skill?.modes) return skill;
+    if (!skill) return skill;
     let result = skill;
-    for (const [mode, change] of Object.entries(skill.modes)) if (modeStacks(game, unit, mode)) result = { ...result, ...change };
+    for (const [mode, change] of Object.entries(skill.modes || {})) if (modeStacks(game, unit, mode)) result = { ...result, ...change };
+    // Dagger Stab: every skill costs 1 more random aether while it lasts.
+    const tax = skill.empty ? 0 : Math.max(0, ...statusesOf(game, unit, 'tax').map(status => status.amount));
+    if (tax) result = { ...result, cost: [...result.cost, ...Array(tax).fill('random')] };
     return result;
   }
   const affinityMatch = (unit, skill) => Boolean(skill?.affinity && unit.affinity === skill.affinity);
@@ -174,7 +179,7 @@
   function addStatus(game, source, target, effect, skill, events, extra = {}) {
     const status = {
       kind: effect.type, amount: effect.amount || 0, left: effect.amount || 0, mode: effect.mode, label: effect.label,
-      bonus: effect.bonus || 0, combo: effect.combo || 0, piercing: Boolean(effect.piercing),
+      bonus: effect.bonus || 0, combo: effect.combo || 0, piercing: Boolean(effect.piercing), luckOnEnd: effect.luckOnEnd || 0,
       until: game.turn + 2 * Math.max(1, effect.turns || 1), casterSide: source.side, casterSlot: source.slot, skillId: skill.id,
       skill: skill.name, icon: skill.icon, source: source.fighter.name, harmful: HARMFUL.has(effect.type), ...extra,
     };
@@ -190,6 +195,47 @@
     source.combo = Math.min(max, source.combo + amount);
     if (source.combo !== before) events.push({ type: 'combo', target: ref(source), combo: source.combo });
   }
+
+  function addLuck(source, amount, events) {
+    const max = source.fighter.passive?.luckMax;
+    if (!max || !source.alive || !amount) return;
+    const before = source.luck;
+    source.luck = Math.max(0, Math.min(max, source.luck + amount));
+    if (source.luck !== before) events.push({ type: 'luck', target: ref(source), luck: source.luck });
+  }
+
+  /** Pickpocket: `count` different items at random, each helping the Thief (the Mana Potion takes from the target's team). */
+  function steal(game, source, target, count, skill, events) {
+    const left = [...ITEMS];
+    const items = [];
+    for (let i = 0; i < count && left.length; i++) items.push(left.splice(Math.floor(game.random() * left.length) % left.length, 1)[0]);
+    events.push({ type: 'steal', actor: ref(source), target: ref(target), items });
+    for (const item of items) {
+      if (item === 'health') {
+        const before = source.hp;
+        source.hp = Math.min(MAX_HP, source.hp + 15);
+        events.push({ type: 'heal', target: ref(source), amount: source.hp - before, hp: source.hp, skill: 'Health Potion' });
+      } else if (item === 'mana') {
+        const pool = game.aether[target.side];
+        const has = ['strength', 'wisdom'].filter(type => pool[type] > 0);
+        if (has.length) {
+          const type = pickOne(game, has);
+          pool[type] -= 1;
+          game.aether[source.side][type] += 1;
+          events.push({ type: 'drain', actor: ref(source), target: ref(target), from: target.side, to: source.side, aether: type });
+        }
+      } else if (item === 'knife') {
+        addStatus(game, source, source, { type: 'boost', amount: 5, turns: 3 }, { ...skill, name: 'Knife Sharpener' }, events, { harmful: false });
+      } else if (item === 'ring') {
+        addStatus(game, source, source, { type: 'defense', amount: 15, turns: 2 }, { ...skill, name: 'Iron Ring' }, events, { harmful: false });
+      } else if (item === 'coin') {
+        addLuck(source, 1, events);
+      }
+    }
+    game.log.push(`${source.fighter.name} steals ${items.map(item => ITEM_NAMES[item]).join(' and ')} from ${target.fighter.name}.`);
+    return items;
+  }
+  const ITEM_NAMES = { health: 'a Health Potion', mana: 'a Mana Potion', knife: 'a Knife Sharpener', ring: 'an Iron Ring', coin: 'a Lucky Coin' };
 
   function hurt(game, source, target, amount, skill, events, { piercing = false, affliction = false, fromSkill = false } = {}) {
     if (!target.alive) return 0;
@@ -257,6 +303,22 @@
         break;
       }
       case 'combo': addCombo(target, effect.amount, events); break;
+      case 'tax': {
+        // Doesn't stack: a second Dagger Stab refreshes the one that's there.
+        const old = statusesOf(game, target, 'tax')[0];
+        if (old) { old.until = Math.max(old.until, game.turn + 2 * effect.turns); events.push({ type: 'status', target: ref(target), kind: 'tax', harmful: true, skill: skill.name }); }
+        else addStatus(game, source, target, effect, skill, events);
+        break;
+      }
+      case 'bleed':
+        // Spends a Luck point for a critical strike: piercing damage on each of the user's next turns.
+        // Stacks with other bleeds; nothing adds to its damage.
+        if ((source.luck || 0) < (effect.luck || 0)) break;
+        addLuck(source, -(effect.luck || 0), events);
+        events.push({ type: 'crit', actor: ref(source), target: ref(target) });
+        addStatus(game, source, target, effect, skill, events, { until: game.turn + 2 * effect.turns + 1 });
+        break;
+      case 'steal': steal(game, source, target, ctx.steals || effect.count || 1, skill, events); break;
       case 'heal': {
         const before = target.hp;
         target.hp = Math.min(MAX_HP, target.hp + Math.max(0, effect.amount));
@@ -312,8 +374,10 @@
         game.log.push(`${unit.fighter.name}'s ${skill.name} matches his affinity: +${unit.fighter.passive.affinityBonus} damage.`);
       }
       const ctx = {
-        scale: skill.scale || 1,
-        bonus: (boosted ? unit.fighter.passive.affinityBonus : 0) + (skill.bonus ? skill.bonus.damage * modeStacks(game, unit, skill.bonus.mode) : 0),
+        scale: skill.scale || 1, steals: skill.steals,
+        bonus: (boosted ? unit.fighter.passive.affinityBonus : 0) + (skill.bonus ? skill.bonus.damage * modeStacks(game, unit, skill.bonus.mode) : 0)
+          // Knife Sharpener: the Thief's skills deal more damage while it lasts (these stack).
+          + statusesOf(game, unit, 'boost').reduce((sum, status) => sum + status.amount, 0),
       };
       for (let cast = 0; cast < (skill.hits || 1); cast++) {
         for (const target of hit) for (const effect of skill.effects) if (effect.on !== 'self') apply(game, unit, target, effect, skill, events, ctx);
@@ -333,6 +397,7 @@
         const source = game.teams[status.casterSide][status.casterSlot] || unit;
         const skill = { name: status.skill, id: status.skillId };
         if (status.kind === 'afflict') hurt(game, source, unit, status.amount, skill, events, { affliction: true });
+        if (status.kind === 'bleed') hurt(game, source, unit, status.amount, skill, events, { piercing: true });
         if (status.kind === 'channel' && source.alive && !has(game, unit, 'invulnerable')) {
           hurt(game, source, unit, status.amount, skill, events, { piercing: status.piercing, fromSkill: true });
           addCombo(source, status.combo, events);
@@ -359,7 +424,11 @@
     game.turn += 1;
     const side = active(game);
     tick(game, side, events);
-    for (const team of game.teams) for (const unit of team) unit.statuses = unit.statuses.filter(status => status.until > game.turn);
+    for (const team of game.teams) for (const unit of team) {
+      // Backflip: a Luck point when it ends.
+      for (const status of unit.statuses) if (status.until <= game.turn && status.luckOnEnd && unit.alive) addLuck(unit, status.luckOnEnd, events);
+      unit.statuses = unit.statuses.filter(status => status.until > game.turn);
+    }
     checkWinner(game);
     if (game.winner === null) {
       for (const unit of living(game, side)) rollAffinity(game, unit);
@@ -391,6 +460,8 @@
       if (effect.type === 'chain') score += effect.amount * 2;
       if (effect.type === 'comboStrike') score += effect.perPoint * unit.combo;
       if (effect.type === 'stun' || effect.type === 'sleep') score += 12;
+      if (effect.type === 'bleed' && unit.luck >= (effect.luck || 0)) score += effect.amount * effect.turns;
+      if (effect.type === 'steal') score += 8;
     }
     if (skill.target === 'enemies') score *= 1.5;
     if (skill.bonus) score += skill.bonus.damage * modeStacks(game, unit, skill.bonus.mode);
@@ -425,7 +496,7 @@
   }
 
   return {
-    AETHER, COST_TYPES, MAX_HP, EXCHANGE_COST,
+    AETHER, COST_TYPES, MAX_HP, EXCHANGE_COST, ITEMS,
     create, active, unitAt, living, statusesOf, has, stunned, modeStacks, total, affordable, autoPayment, targets, usable,
     cooldownLeft, effectiveSkill, affinityMatch, planCosts, checkPlan, checkPayment, execute, endTurn, exchange, surrender,
     botPlan, isHarmful,

@@ -21,6 +21,11 @@
  *   { type: 'chain', amount, piercing }        hits now, then a different enemy on each of the user's next turns
  *   { type: 'sleep', turns, bonus }            stunned; the next skill that damages them deals `bonus` more,
  *                                              and any damage wakes them
+ *   { type: 'tax', amount, turns }             their skills cost `amount` more random aether (refreshes, doesn't stack)
+ *   { type: 'bleed', amount, turns, luck }     spends `luck` of the user's Luck points, if he has them, to make the
+ *                                              target bleed: piercing damage on each of the user's next `turns` turns
+ *   { type: 'steal', count }                   Pickpocket: `count` different random items (a mode can set `steals`)
+ *   { type: 'invulnerable', luckOnEnd }        gives the user Luck points when it ends
  * A fighter can have a render (full body picture), shown on character select.
  * Skill extras: modes (cost or hits while a mode is on), bonus (extra damage per stack of a mode),
  * requires ({ combo: n }), ignoresInvulnerable, affinity (Black Mage's Spellbook), fx (animation sprites).
@@ -226,10 +231,59 @@
     ],
   };
 
+  const thief = {
+    id: 'thief',
+    name: 'Thief',
+    job: 'Job',
+    description: 'A cunning fighter who relies on swiftness, evasion, and luck rather than raw offensive power. The Thief disrupts enemies and steals valuable items to gain an advantage in battle.',
+    unlock: 'None',
+    portrait: 'art/thief-face-pixel.png',
+    render: 'art/thief-body-pixel.png',
+    // Battlefield sprite cut from kito's Thief sheet. After Pickpocket he holds up what he stole (present-*).
+    sprite: { base: 'art/sprites/thief-', w: 170, h: 150, ax: 70, feet: 140, faces: 'right',
+      frames: { idle: 5, stab: 7, steal: 6, gloves: 8, backflip: 8, hurt: 4, ko: 6,
+        'present-health': 4, 'present-mana': 4, 'present-knife': 4, 'present-ring': 4, 'present-coin': 4 } },
+    mainAether: 'vitality', // the diamond beside the name in the wide-screen character list
+    passive: {
+      name: 'Luck', icon: 'art/thief-luck-px36.png', luckMax: 3, luckStart: 1,
+      description: 'The Thief begins battle with 1 Luck point and can store a maximum of 3 Luck points. Certain skills and items generate Luck points, which are automatically consumed to trigger additional skill effects.',
+    },
+    skills: [
+      {
+        id: 'thief-dagger-stab', anim: 'stab', name: 'Dagger Stab', icon: 'art/thief-dagger-stab-px36.png',
+        description: 'The Thief stabs one enemy, dealing 20 damage and increasing the cost of their skills by 1 random Aether for 2 turns. If the Thief has a Luck point, he consumes 1 to critically strike the enemy, causing them to bleed for 5 piercing damage each turn for 2 turns. The cost increase does not stack but can be refreshed. The bleeding damage stacks and cannot be increased.',
+        cost: ['vitality'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemy',
+        effects: [{ type: 'damage', amount: 20 }, { type: 'tax', amount: 1, turns: 2 }, { type: 'bleed', amount: 5, turns: 2, luck: 1 }],
+        fx: { delivery: 'melee', impact: 'impacts/directional_impact_004' },
+      },
+      {
+        id: 'thief-pickpocket', anim: 'steal', name: 'Pickpocket', icon: 'art/thief-pickpocket-px36.png',
+        description: 'The Thief steals one of five possible items from an enemy\'s pocket at random, each providing a unique benefit. Health Potion: restores 15 health to the Thief. Mana Potion: steals 1 Red or White Aether. Knife Sharpener: increases the Thief\'s damage by 5 for 3 turns. Iron Ring: grants the Thief 15 destructible defense for 2 turns. Lucky Coin: generates 1 Luck point. These bonuses stack. The same item cannot be stolen more than once per turn.',
+        cost: ['vitality'], cooldown: 1, classes: ['Tactical', 'Instant'], target: 'enemy',
+        effects: [{ type: 'steal', count: 1 }],
+        modes: { gloves: { cooldown: 0, steals: 2 } },
+        fx: { delivery: 'melee', impact: 'impacts/directional_impact_003' },
+      },
+      {
+        id: 'thief-gloves', anim: 'gloves', name: 'Thief Gloves', icon: 'art/thief-gloves-px36.png',
+        description: 'The Thief equips a pair of gloves that enhance his stealing abilities for 4 turns. During this time, Pickpocket will steal two items instead of one and will have no cooldown.',
+        cost: ['random'], cooldown: 4, classes: ['Tactical', 'Instant'], target: 'self',
+        effects: [{ type: 'mode', mode: 'gloves', label: 'Thief Gloves', turns: 4 }],
+        fx: { delivery: 'self', impact: 'fantasy-spells/spell_attack_up_001' },
+      },
+      {
+        id: 'thief-backflip', anim: 'backflip', name: 'Backflip', icon: 'art/thief-backflip-px36.png',
+        description: 'The Thief performs a swift backflip, becoming invulnerable for 1 turn. When this skill ends, the Thief generates 1 Luck point.',
+        cost: ['random'], cooldown: 4, classes: ['Tactical', 'Instant'], target: 'self',
+        effects: [{ type: 'invulnerable', turns: 1, luckOnEnd: 1 }],
+      },
+    ],
+  };
+
   const roster = [
     warrior,
     monk,
-    blank('thief', 'Thief', 'vitality', ['Physical', 'Melee', 'Instant'], 'A quick blade who strikes first. Blank for now, ready for a full kit.'),
+    thief,
     blank('red-mage', 'Red Mage', 'intelligence', magic, 'Part sword, part spell. Blank for now, ready for a full kit.'),
     blank('white-mage', 'White Mage', 'wisdom', magic, 'A healer of the white arts. Blank for now, ready for a full kit.'),
     blackMage,
