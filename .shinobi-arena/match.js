@@ -1055,6 +1055,86 @@
     if (box.children.length) container.append(box);
   }
 
+  // Kinkaku (Edo Tensei Kyuubi)'s rage meter (Passive: Kyuubi Rage): a red tank of boiling Kyuubi chakra under his
+  // health bar, like the Hulk's in Comic Arena. Cards are rebuilt on every render, so the last value shown is kept per
+  // fighter: a change animates from the old value (picking up where it was if the board redraws mid-animation).
+  const kinkakuId = '/chars/kinkaku-edo-tensei-kyuubi';
+  const rageShown = new Map();
+  const rageAnimationMs = 650;
+  function rageMeter(unit) {
+    const rage = Math.max(0, Math.min(100, Math.round(unit.kinkakuRage ?? 0)));
+    const key = `${unit.side}:${unit.slot}`;
+    const now = performance.now();
+    let record = rageShown.get(key);
+    if (!record) record = { from: rage, to: rage, at: -Infinity };
+    else if (record.to !== rage) record = { from: record.to, to: rage, at: now };
+    rageShown.set(key, record);
+    const meter = element('div', '', 'rage-bar-container kyuubi-rage-meter');
+    meter.setAttribute('role', 'meter');
+    meter.setAttribute('aria-label', 'Rage');
+    meter.setAttribute('aria-valuemin', '0');
+    meter.setAttribute('aria-valuemax', '100');
+    meter.setAttribute('aria-valuenow', String(rage));
+    meter.title = `Rage ${rage}/100`;
+    const fluid = element('div', '', 'rage-bar rage-fluid');
+    fluid.append(element('span', '', 'rage-surface'));
+    for (let index = 1; index <= 6; index += 1) fluid.append(element('span', '', `rage-bubble rage-bubble-${index}`));
+    meter.append(fluid, element('span', `${rage}/100`, 'rage-text'));
+    meter.classList.toggle('rage-empty', rage <= 0);
+    meter.classList.toggle('rage-full', rage >= 100);
+    const elapsed = now - record.at;
+    if (elapsed < rageAnimationMs + 250 && record.from !== record.to) {
+      // Start at the old value, then slide to the new one; a pulse shows which way it went.
+      fluid.style.width = `${record.from}%`;
+      fluid.style.transitionDelay = `-${Math.round(elapsed)}ms`;
+      meter.classList.add(record.to > record.from ? 'rage-surge' : 'rage-drain');
+      meter.style.setProperty('--rage-pulse-delay', `-${Math.round(elapsed)}ms`);
+      requestAnimationFrame(() => requestAnimationFrame(() => { fluid.style.width = `${rage}%`; }));
+    } else {
+      fluid.style.width = `${rage}%`;
+    }
+    return meter;
+  }
+  // At 100 rage, red Kyuubi chakra tails bubble up over his portrait.
+  const svgNS = 'http://www.w3.org/2000/svg';
+  function rageTails() {
+    const wrap = element('span', '', 'kyuubi-rage-tails');
+    wrap.setAttribute('aria-hidden', 'true');
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('viewBox', '0 0 100 100');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    const defs = document.createElementNS(svgNS, 'defs');
+    defs.innerHTML = '<linearGradient id="kyuubi-tail-fill" x1="0" y1="1" x2="0" y2="0">' +
+      '<stop offset="0" stop-color="#b00000"/><stop offset=".35" stop-color="#ff1f0a"/>' +
+      '<stop offset=".75" stop-color="#ff7a2a"/><stop offset="1" stop-color="#ffe0a0"/></linearGradient>';
+    svg.append(defs);
+    // Tails rooted below the bottom edge that curl up the sides of his face, leaving his eyes and grin clear.
+    const tails = [
+      'M0 112 C -6 86, 10 64, 2 44 C -4 30, 4 18, 12 12 C 6 24, 8 34, 14 46 C 22 66, 12 88, 16 112 Z',
+      'M14 112 C 12 92, 26 76, 20 58 C 16 46, 22 36, 31 32 C 26 42, 28 52, 32 62 C 36 80, 28 96, 30 112 Z',
+      'M44 112 C 42 100, 50 94, 48 84 C 54 92, 58 100, 56 112 Z',
+      'M86 112 C 88 92, 74 76, 80 58 C 84 46, 78 36, 69 32 C 74 42, 72 52, 68 62 C 64 80, 72 96, 70 112 Z',
+      'M100 112 C 106 86, 90 64, 98 44 C 104 30, 96 18, 88 12 C 94 24, 92 34, 86 46 C 78 66, 88 88, 84 112 Z',
+    ];
+    tails.forEach((d, index) => {
+      const group = document.createElementNS(svgNS, 'g');
+      group.setAttribute('class', `kyuubi-tail kyuubi-tail-${index + 1}`);
+      const body = document.createElementNS(svgNS, 'path');
+      body.setAttribute('d', d);
+      body.setAttribute('class', 'kyuubi-tail-body');
+      body.setAttribute('fill', 'url(#kyuubi-tail-fill)');
+      // A bright core inside each tail, like boiling chakra.
+      const core = document.createElementNS(svgNS, 'path');
+      core.setAttribute('d', d);
+      core.setAttribute('class', 'kyuubi-tail-core');
+      group.append(body, core);
+      svg.append(group);
+    });
+    wrap.append(svg);
+    for (let index = 1; index <= 9; index += 1) wrap.append(element('span', '', `kyuubi-tail-bubble kyuubi-tail-bubble-${index}`));
+    return wrap;
+  }
+
   function fighterCard(unit, legal, own) {
     const card = element('div', '', 'character-card');
     card.setAttribute('data-battle-fighter', '');
@@ -1130,6 +1210,15 @@
     const { hp, hpCap, displayMaxHp } = BattleBoard.healthMetrics(unit);
     health.append(element('span', BattleBoard.formatHealth(hp, hpCap, displayMaxHp), 'health-text'));
     card.append(hat, face, health);
+    // Kinkaku (Edo Tensei Kyuubi): his rage meter under his health bar, and red chakra tails on his face at 100 rage.
+    if (unit.fighter.id === kinkakuId) {
+      card.classList.add('has-rage-meter', 'kyuubi-rage-card');
+      card.append(rageMeter(unit));
+      if (unit.hp > 0 && (unit.kinkakuRage ?? 0) >= 100) {
+        face.classList.add('kyuubi-rage-full');
+        face.append(rageTails());
+      }
+    }
     const defense = unit.shields + (unit.barriers?.find(barrier => barrier.perfectSusanoo)?.points ?? 0) +
         (unit.barriers ?? []).filter(barrier => barrier.shown && barrier.until >= game.turn)
           .reduce((sum, barrier) => sum + barrier.points, 0);

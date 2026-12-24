@@ -75,6 +75,7 @@ const { syncNeganBattleFramesNews } = require('./sync_negan_battle_frames_news')
 const { syncComicBattleAuditNews } = require('./sync_comic_battle_audit_news');
 const { syncPokemonBattleAuditNews } = require('./sync_pokemon_battle_audit_news');
 const { syncNewsSkillPicturesNews } = require('./sync_news_skill_pictures_news');
+const { syncHulkRageMeterNews } = require('./sync_hulk_rage_meter_news');
 const { syncPokemonArenaClassicKitsNews } = require('./sync_pokemon_arena_classic_kits_news');
 const { syncPatchNotes } = require('./sync_patch_notes');
 const {
@@ -8794,6 +8795,10 @@ const applyRequiredCanonicalSkillCorrections = (mergedCharacters = [], canonical
             'arbok-shed-skin': ['name', 'skillimage', 'skilldescription', 'effects'],
             'arbok-crunch': ['name', 'skillimage', 'effects'],
         },
+        // Anger Management: rage gives destructible defense each turn (it used to give damage reduction).
+        'the-hulk': {
+            'the-hulk-passive-anger-management': ['skilldescription', 'description', 'descriptionHtml'],
+        },
     };
     // Character-level (not skill-level) fields that must always come from
     // the canonical characters.js file rather than a stale stored override
@@ -8802,6 +8807,7 @@ const applyRequiredCanonicalSkillCorrections = (mergedCharacters = [], canonical
     const requiredCharacterFieldsByCharacterId = {
         ekans: ['description', 'descriptionHtml', 'characterdeescription', 'facePicture'],
         krabby: ['description', 'descriptionHtml', 'characterdeescription', 'startStatuses'],
+        'the-hulk': ['startStatuses'],
     };
     const canonicalById = new Map(
         (Array.isArray(canonicalCharacters) ? canonicalCharacters : []).map((character) => [
@@ -14891,6 +14897,11 @@ async function initDb() {
         await require('./shinobi-version-one-lariat-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-surrender-points-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-site-pages-fix-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-exposed-text-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-select-classic-terms-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-kinkaku-kyuubi-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-kinkaku-rage-hits-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-kinkaku-taunt-heal-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         // Retire Chiriku's two balance posts while keeping the launch announcement public.
         await newsPostsCollection.updateMany(
             { _id: { $in: ['6a211c110000000000000018', '6a211c110000000000000019'].map(id => new ObjectId(id)) },
@@ -14997,6 +15008,8 @@ async function initDb() {
     console.log('Synced the Comic Arena and Pokemon Arena battle bug fixes news posts.');
     await syncNewsSkillPicturesNews(db);
     console.log('Synced the news skill pictures news posts.');
+    await syncHulkRageMeterNews(db);
+    console.log('Synced the Hulk rage meter news post.');
     const compensationSync = await syncPokemonCompensationGrant(db);
     if (compensationSync.migrated) {
         console.log(
@@ -21193,5 +21206,6 @@ if (require.main === module) {
         resolveTurnStartChoiceForUser,
         chooseBattleBotSkillCandidate,
         getCharactersDataForTests: () => charactersData,
+        applyRequiredCanonicalSkillCorrections,
     };
 }

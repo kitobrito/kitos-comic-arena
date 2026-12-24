@@ -74,7 +74,7 @@ const fighterContentFiles = [
     'monster-kakuzu-content.js', 'kakashi-shippuden-content.js', 'fukasaku-shima-content.js', 'white-snake-orochimaru-content.js', 'eight-headed-serpent-content.js', 'rinnegan-madara-content.js', 'sharingan-madara-content.js', 'pakura-rework-content.js',
     'balance-pass-content.js', 'neji-rework-content.js', 'reaper-of-death-content.js', 'drunken-lee-rework-content.js', 'hidan-rework-content.js', 'mangekyou-sasuke-rework-content.js', 'akatsuki-sasuke-content.js',
     'puppeteer-chiyo-content.js', 'ten-puppets-chiyo-content.js', 'kazekage-sasori-content.js',
-    'true-form-sasori-content.js', 'shukaku-content.js', 'matatabi-content.js', 'isobu-content.js', 'son-goku-content.js', 'kokuo-content.js', 'saiken-content.js', 'chomei-content.js', 'gyuki-content.js', 'kurama-content.js', 'kurama-chakra-mode-ii-naruto-content.js', 'gedo-mazo-content.js', 'juubi-content.js', 'might-guy-8th-gate-content.js', 'kushimaru-rework-content.js', 'battle-faces-content.js',
+    'true-form-sasori-content.js', 'shukaku-content.js', 'matatabi-content.js', 'isobu-content.js', 'son-goku-content.js', 'kokuo-content.js', 'saiken-content.js', 'chomei-content.js', 'gyuki-content.js', 'kurama-content.js', 'kurama-chakra-mode-ii-naruto-content.js', 'gedo-mazo-content.js', 'juubi-content.js', 'might-guy-8th-gate-content.js', 'kinkaku-kyuubi-content.js', 'kushimaru-rework-content.js', 'battle-faces-content.js',
     'ameyuri-ringo-content.js', 'preta-path-rework-content.js', 'war-chouza-content.js', 'hiashi-rework-content.js',
     'orochimaru-horde-content.js', 'hachibi-bee-defense-content.js', 'retired-fighters.js',
 ];

@@ -8924,6 +8924,124 @@ globalThis.buildShinobiKits = ({
         },
       });
     })(),
+    // Kinkaku (Edo Tensei Kyuubi) (kito's kit sheet, December 24). Passive: Kyuubi Rage keeps u.kinkakuRage (0 to 100),
+    // shown as the red rage meter under his health bar (match.js). Readings of the sheet:
+    // - "New damage" is damage from an enemy's skill used this turn (counters included): 25 rage once per skill, however
+    //   many hits it has. "Recurring damage" is enemy damage from an effect still running from an earlier turn: 10 rage
+    //   each time it hits. Damage his destructible defense soaks up still counts. Wide-Area Taunt's healing needs damage
+    //   that reached his health.
+    // - "Each turn" for the destructible defense is the start of each of his turns, like the Hulk's Anger Management: 10
+    //   per full 25 rage, lasting through the enemy's next turn and replaced (not added to) at his next turn start.
+    // - "At the end of each turn" he loses 35 rage is the end of each of his own turns in which he used no new skill.
+    // - "For each enemy Kinkaku targets with a new skill" counts the enemies the skill reached, after the skill's own
+    //   rage consumption.
+    'kinkaku-edo-tensei-kyuubi': (() => {
+      const passiveIndex = 4;
+      const passiveName = 'Passive: Kyuubi Rage';
+      const rageOf = u => u.kinkakuRage ?? 0;
+      const setRage = (u, value) => { u.kinkakuRage = Math.max(0, Math.min(100, Math.round(value))); };
+      const rageDefense = u => u.barriers?.find(layer => layer.kinkakuRage && layer.points > 0 && layer.until >= u.game?.turn);
+      // His rage, and the destructible defense it gives this turn, as a status icon beside his portrait.
+      const showRage = u => {
+        if (u.effects.kinkakuRage) return;
+        const entry = { value: true, origin: { side: u.side, slot: u.slot, index: passiveIndex, name: passiveName, harmful: false } };
+        Object.defineProperty(entry, 'until', { enumerable: true, configurable: true, get: () => (u.hp > 0 ? Infinity : -1) });
+        Object.defineProperty(entry, 'lines', { enumerable: true, configurable: true,
+          get: () => [`Kinkaku has ${rageOf(u)} rage.`, ...(rageDefense(u)
+            ? [`${rageDefense(u).points} destructible defense from his rage this turn.`] : [])] });
+        u.effects.kinkakuRage = entry;
+      };
+      // Consumes all rage; returns how much was consumed.
+      const consume = (g, u) => {
+        const rage = rageOf(u);
+        setRage(u, 0);
+        if (rage) g.log.push(`${u.fighter.name} consumed ${rage} rage.`);
+        return rage;
+      };
+      // Removes every harmful effect on him: enemy statuses, marks, counters, stuns and enemy damage over time.
+      const removeAllHarmful = (g, u) => {
+        cleanseHarmful(g, u);
+        for (const [key, entry] of Object.entries(u.effects)) if (entry?.origin?.harmful) delete u.effects[key];
+        g.ticks = g.ticks.filter(entry => {
+          if (entry.removable?.target !== u || entry.source.side === u.side) return true;
+          entry.removable.onRemove?.();
+          return false;
+        });
+        g.recurring = g.recurring.filter(entry => entry.status?.target !== u || entry.source.side === u.side);
+        u.statusMarks?.forEach((mark, key) => { if (mark.source.side !== u.side) u.statusMarks.delete(key); });
+        g.log.push(`${u.fighter.name} removed all harmful effects.`);
+      };
+      // kito: 25 rage for new damage; ongoing damage, and each extra hit of a skill that hits him more than once,
+      // gives 10. So a new skill gives 25 for its first hit on him and 10 for every hit after that.
+      const hitBy = new WeakMap();
+      const gainFromDamage = (g, u, source) => {
+        if (!source || source.side === u.side) return;
+        const context = g.context;
+        if (!context || context.delayed) return setRage(u, rageOf(u) + 10);
+        const hit = hitBy.get(context) ?? new WeakSet();
+        hitBy.set(context, hit);
+        const extra = hit.has(u);
+        hit.add(u);
+        setRage(u, rageOf(u) + (extra ? 10 : 25));
+      };
+      return Object.assign([
+        // Blazing Tail Swipe
+        enemy((g, u, t) => {
+          const consumed = consume(g, u);
+          if (consumed >= 100) removeAllHarmful(g, u);
+          if (consumed >= 25) heal(g, u, 5 * Math.floor(consumed / 25));
+          hit(g, u, t, 20);
+          hit(g, u, t, 10, 'affliction');
+        }),
+        // Burning Chakra Claw
+        enemies((g, u, targets) => targets.forEach(t => hit(g, u, t, 10, 'affliction'))),
+        // Fire Whip
+        enemy((g, u, t) => {
+          const consumed = consume(g, u);
+          hit(g, u, t, 20 + 5 * Math.floor(consumed / 25), 'piercing');
+          if (consumed >= 100 && t.hp && !g.context?.noEffects) stun(g, t, 'all', 1);
+        }),
+        // Wide-Area Taunt: the taunt lasts through the enemy's next turn (2 turns at 100 rage). kito: he heals 5 health
+        // for each enemy it hits, 10 for each at 100 rage, right away.
+        enemies((g, u, targets) => {
+          const full = rageOf(u) >= 100;
+          if (full) consume(g, u);
+          if (g.context?.noEffects) return;
+          let hits = 0;
+          for (const target of targets) {
+            if (!available(g, u, target)) continue;
+            apply(g, target, 'monsterTaunt', full ? 2 : 1, u, true);
+            hits += 1;
+          }
+          if (hits) heal(g, u, (full ? 10 : 5) * hits);
+        }),
+      ], {
+        initialize: u => { u.kinkakuRage = 0; showRage(u); },
+        // Damage his Shield soaks up counts too: he was still hit (combat.js's onHitTaken).
+        onHitTaken(g, u, source) {
+          gainFromDamage(g, u, source);
+        },
+        // 10 rage for each enemy the new skill reached, after its own consumption.
+        afterCast(g, u, { harmful, targets }) {
+          if (!harmful || !u.hp) return;
+          const enemiesReached = new Set((targets ?? []).filter(target => target && target.side !== u.side));
+          if (enemiesReached.size) setRage(u, rageOf(u) + 10 * enemiesReached.size);
+        },
+        // Each of his turns: 10 destructible defense per full 25 rage, until his next turn starts.
+        beforeTurn(g, u) {
+          u.barriers = (u.barriers ?? []).filter(layer => !layer.kinkakuRage);
+          const points = 10 * Math.floor(rageOf(u) / 25);
+          if (points > 0) {
+            u.barriers.push({ points, until: g.turn + 1, shown: true, kinkakuRage: true,
+              origin: { source: u, index: passiveIndex, name: passiveName } });
+          }
+        },
+        // The end of his turn: 35 rage lost if he used no new skill.
+        endTurn(g, u) {
+          if (u.acted !== g.turn && rageOf(u) > 0) setRage(u, rageOf(u) - 35);
+        },
+      });
+    })(),
     'juubi': juubiKits.juubi,
     'ten-tails-fission': juubiKits.fission,
     'the-reaper-of-death': Object.assign([

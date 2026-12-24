@@ -136,7 +136,9 @@ globalThis.ShinobiMissions = (() => {
     // Kushimaru Kuriarare (Reanimated) (December 19 rework): kito locked him behind The Stitching Needle.
     'edo-tensei-kuriarare-(s)', 'edo-tensei-ameyuri-(s)', 'hyuuga-hiashi-(s)',
     // Juubi - Ten-Tails (December 20): his Akatsuki mission, Rebirth of the Ten-Tails. His Fissions come with him.
-    'juubi'].map(slug => '/chars/' + slug).concat([...missionOnlyCharacters]));
+    'juubi',
+    // Kinkaku (Edo Tensei Kyuubi) (December 24): kito asked for a Jinchuuriki-rank mission, The Nine-Tailed Gold Horn.
+    'kinkaku-edo-tensei-kyuubi'].map(slug => '/chars/' + slug).concat([...missionOnlyCharacters]));
   // The lowest mission rank that unlocks each character (characters with no mission are always owned).
   const unlockRank = new Map();
   for (const mission of globalThis.shinobiMissions) {

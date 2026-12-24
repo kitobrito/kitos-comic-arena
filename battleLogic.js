@@ -6145,8 +6145,28 @@ const processTurnStartStatusEffects = ({ match, startingUsername }) => {
         const state = ensureUnitStateShape(unit);
         const statuses = Array.isArray(state.statuses) ? state.statuses : [];
         const turnStartStatusesToRemove = new Set();
+        const turnStartDefenseGrants = [];
         statuses.forEach((status) => {
             if (!isStatusActiveForMetadata(status, unit)) return;
+            // Destructible defense for this turn only, scaled by a stack this status keeps
+            // (the Hulk's Anger Management: 10 for every 25 rage). Granted after the loop.
+            const perStackDefense = status?.metadata?.turnStartDestructibleDefensePerStatusMetadata;
+            if (
+                perStackDefense &&
+                typeof perStackDefense === 'object' &&
+                typeof perStackDefense.metadataKey === 'string' &&
+                typeof perStackDefense.statusId === 'string' &&
+                perStackDefense.statusId
+            ) {
+                const stacks = Math.max(0, Number(status.metadata[perStackDefense.metadataKey]) || 0);
+                const step = Math.max(1, Number(perStackDefense.step) || 1);
+                const amount = Math.max(0, Number(perStackDefense.amount) || 0);
+                turnStartDefenseGrants.push({
+                    config: perStackDefense,
+                    points: Math.floor(stacks / step) * amount,
+                    sourceSkillId: status?.sourceSkillId || null,
+                });
+            }
             if (status?.id === 'totodile_water_rings_tracker') {
                 const waterRings = Math.max(0, Number(status?.metadata?.waterRings) || 0);
                 if (waterRings > 0) applyHealToUnit(unit, waterRings * 5);
@@ -6482,6 +6502,28 @@ const processTurnStartStatusEffects = ({ match, startingUsername }) => {
             state.statuses = state.statuses.filter((status) => !turnStartStatusesToRemove.has(status?.id));
             refreshDerivedStatusTooltips(state);
         }
+        turnStartDefenseGrants.forEach(({ config, points, sourceSkillId }) => {
+            // Last turn's defense is gone; this turn's is worked out from the stacks held now.
+            state.statuses = state.statuses.filter((entry) => entry?.id !== config.statusId);
+            if (points > 0) {
+                applyStatus({
+                    targetState: state,
+                    targetUnit: unit,
+                    statusId: config.statusId,
+                    duration: Math.max(1, Number(config.duration) || 1),
+                    sourceSkillId: config.sourceSkillId || sourceSkillId,
+                    sourceUsername: startingUsername,
+                    sourceSlot: unitSlot,
+                    metadata: {
+                        ...(config.metadata && typeof config.metadata === 'object' ? config.metadata : {}),
+                        destructibleDefensePoints: points,
+                    },
+                    // Fresh: it survives the end of this turn and covers the enemy's next turn.
+                    fresh: true,
+                });
+            }
+            refreshDerivedStatusTooltips(state);
+        });
     });
 };
 

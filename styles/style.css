@@ -4099,42 +4099,194 @@ body.ui-disable-skill-icon-projectiles .skill-cast-projectile {
     background: linear-gradient(90deg, #ff8fd2 0%, #ff4fb2 100%);
 }
 
+/* The Hulk's rage meter (Anger Management): a green tank under his health bar, filled with
+   bubbling gamma fluid. Only the Hulk's card gets one (scripts/script.js renderHulkRageMeter).
+   Everything that moves is a transform or opacity, so it stays light on phones. */
 .rage-bar-container {
+    --rage-rise: -11px;
     display: none;
     position: absolute;
     left: 0;
-    top: 62px;
-    z-index: 10;
+    top: 92px;
+    z-index: 11;
     width: 75px;
-    height: 13px;
-    background-color: #1d2a11;
+    height: 9px;
+    box-sizing: border-box;
+    overflow: hidden;
     border: 1px solid #000;
-    box-sizing: content-box;
+    border-radius: 0 0 4px 4px;
+    background: linear-gradient(180deg, #050d04 0%, #0f2109 55%, #07120a 100%);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.9), 0 1px 3px rgba(0, 0, 0, 0.55);
+    pointer-events: auto;
 }
 
 .character-card.has-rage-meter .rage-bar-container {
     display: block;
 }
 
-.rage-bar {
-    width: 0;
-    height: 13px;
-    background: linear-gradient(90deg, #d9ff4b 0%, #a8e22d 58%, #6fbd23 100%);
-    position: static;
-    transition: width 260ms cubic-bezier(0.2, 0.82, 0.24, 1);
+/* Keep the tank above the next fighter's rank hat, which reaches up over this card's bottom edge. */
+.character-card.has-rage-meter {
+    z-index: 2;
 }
+
+.rage-fluid {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0;
+    overflow: hidden;
+    background: linear-gradient(180deg, #d4ff7a 0%, #6dee34 28%, #2fb81f 62%, #137a14 100%);
+    box-shadow: 0 0 6px rgba(110, 255, 70, 0.65);
+    transition: width 650ms cubic-bezier(0.22, 0.9, 0.3, 1.12), filter 300ms ease;
+}
+
+/* The fluid's moving surface: a row of bright crests that keeps sliding along the top. */
+.rage-surface {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: calc(100% + 12px);
+    height: 50%;
+    background: radial-gradient(ellipse 6px 3px at 6px 0, rgba(240, 255, 200, 0.9) 0 45%, rgba(240, 255, 200, 0) 100%) 0 0 / 12px 100% repeat-x;
+    opacity: 0.85;
+    animation: rage-surface-slosh 1.4s linear infinite;
+    will-change: transform;
+}
+
+/* The bright front edge of the fluid, wobbling a little. */
+.rage-fluid::after {
+    content: '';
+    position: absolute;
+    top: -1px;
+    right: 0;
+    bottom: -1px;
+    width: 2px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(190, 255, 140, 0.6));
+    box-shadow: 0 0 4px rgba(200, 255, 150, 0.9);
+    animation: rage-edge-wobble 900ms ease-in-out infinite alternate;
+}
+
+.rage-bubble {
+    position: absolute;
+    bottom: -3px;
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #ffffff 0 22%, rgba(225, 255, 200, 0.9) 40%, rgba(140, 255, 100, 0.25) 75%);
+    box-shadow: 0 0 2px rgba(230, 255, 210, 0.8);
+    opacity: 0;
+    animation: rage-bubble-rise 1.5s ease-in infinite;
+    will-change: transform, opacity;
+}
+
+.rage-bubble-1 { left: 7%; animation-delay: -0.1s; animation-duration: 1.35s; }
+.rage-bubble-2 { left: 22%; animation-delay: -0.75s; animation-duration: 1.7s; width: 2px; height: 2px; }
+.rage-bubble-3 { left: 38%; animation-delay: -0.35s; animation-duration: 1.5s; }
+.rage-bubble-4 { left: 54%; animation-delay: -1.1s; animation-duration: 1.25s; width: 2px; height: 2px; }
+.rage-bubble-5 { left: 70%; animation-delay: -0.55s; animation-duration: 1.6s; }
+.rage-bubble-6 { left: 86%; animation-delay: -0.95s; animation-duration: 1.4s; width: 2px; height: 2px; }
 
 .rage-text {
     position: absolute;
-    width: 75px;
-    left: 0;
-    top: 0.4px;
-    line-height: 13px;
+    inset: 0;
+    z-index: 3;
+    font: 700 7px/7px Arial, sans-serif;
     text-align: center;
-    font-family: 'Franklin', Arial, sans-serif;
-    font-size: 12px;
-    color: #000000;
-    z-index: 2;
+    color: #f2ffe6;
+    letter-spacing: 0.2px;
+    text-shadow: 0 0 2px #000, 1px 1px 0 #000;
+    pointer-events: none;
+}
+
+.enemy-characters .rage-text {
+    transform: scaleX(-1);
+}
+
+.rage-bar-container.rage-empty .rage-surface,
+.rage-bar-container.rage-empty .rage-bubble,
+.rage-bar-container.rage-empty .rage-fluid::after {
+    animation: none;
+    opacity: 0;
+}
+
+/* 100 rage: the tank glows and boils faster. */
+.rage-bar-container.rage-full {
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 6px rgba(110, 255, 70, 0.9);
+    animation: rage-full-glow 1.1s ease-in-out infinite alternate;
+}
+
+.rage-bar-container.rage-full .rage-fluid {
+    background: linear-gradient(180deg, #ecffa8 0%, #8dff45 28%, #3cd424 62%, #178c16 100%);
+}
+
+.rage-bar-container.rage-full .rage-bubble {
+    animation-duration: 0.85s;
+}
+
+/* A short flash when rage goes up, and a dim flicker when it drops. */
+.rage-bar-container.rage-surge .rage-fluid {
+    animation: rage-surge-flash 900ms ease-out;
+}
+
+.rage-bar-container.rage-drain .rage-fluid {
+    animation: rage-drain-dim 900ms ease-out;
+}
+
+.character-card.character-defeated .rage-bar-container {
+    opacity: 0.45;
+}
+
+.character-card.character-defeated .rage-bar-container *,
+.character-card.character-defeated .rage-bar-container .rage-fluid::after {
+    animation-play-state: paused;
+}
+
+@keyframes rage-surface-slosh {
+    from { transform: translateX(0); }
+    to { transform: translateX(-12px); }
+}
+
+@keyframes rage-edge-wobble {
+    from { transform: translateX(0) scaleY(0.9); opacity: 0.75; }
+    to { transform: translateX(-1px) scaleY(1.05); opacity: 1; }
+}
+
+@keyframes rage-bubble-rise {
+    0% { transform: translate(0, 0) scale(0.5); opacity: 0; }
+    15% { opacity: 1; }
+    50% { transform: translate(1px, calc(var(--rage-rise) * 0.5)) scale(0.85); }
+    80% { opacity: 0.9; }
+    100% { transform: translate(-1px, var(--rage-rise)) scale(1.1); opacity: 0; }
+}
+
+@keyframes rage-full-glow {
+    from { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 3px rgba(110, 255, 70, 0.6); }
+    to { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 9px rgba(150, 255, 90, 1); }
+}
+
+@keyframes rage-surge-flash {
+    0% { filter: brightness(1.9) saturate(1.3); }
+    100% { filter: none; }
+}
+
+@keyframes rage-drain-dim {
+    0% { filter: brightness(0.55) saturate(0.6); }
+    100% { filter: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .rage-surface,
+    .rage-bubble,
+    .rage-fluid::after,
+    .rage-bar-container.rage-full,
+    .rage-bar-container.rage-surge .rage-fluid,
+    .rage-bar-container.rage-drain .rage-fluid {
+        animation: none;
+    }
+    .rage-bubble {
+        opacity: 0;
+    }
 }
 
 .health-bar {

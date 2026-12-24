@@ -103,14 +103,14 @@ test('Hachibi Cloak Version 1 reduces normal and piercing damage and ignores stu
   assert.ok(engine.effect(game, unit, 'stun'));
 });
 
-test('the news post shows both new faces', async () => {
+test('the news post shows both new faces, with the names the live site uses', async () => {
   const saved = [];
   const news = { updateOne: async (query, update) => saved.push([query, update.$set]) };
   const appState = { findOne: async () => null, updateOne: async () => {} };
   await require('../shinobi-battle-faces-news.cjs')(news, appState, function ObjectId(value) { this.id = value; });
   assert.equal(saved[0][0]._id.id, '6a211c110000000000000097');
   assert.deepEqual(saved[0][1].blocks.filter(block => block.type === 'character'), [
-    { type: 'character', id: bee, skills: ['Hachibi Chakra Cloak'] },
+    { type: 'character', id: bee, skills: ['Hachibi Cloak Version 2'] },
     { type: 'character', id: madara, skills: ['Passive: Perfect Susanoo'] }]);
   for (const block of saved[0][1].blocks.filter(item => item.type === 'image'))
     assert.ok(fs.existsSync(path.join(root, '.shinobi-arena', block.src.replace('/shinobi/', ''))), block.src);

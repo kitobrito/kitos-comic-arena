@@ -205,6 +205,9 @@ html.arena-scene-preview body.scene-battle .character-card .hp-delta-popup { lef
 }
 html.arena-scene-preview.battle-experimental body.scene-battle .scene-plate .rage-bar-container { position:relative!important; inset:auto!important; width:100%!important; height:7px!important; margin:0!important; border:1px solid #000c!important; border-radius:5px!important; overflow:hidden!important; transform:none!important; }
 html.arena-scene-preview.battle-experimental body.scene-battle .scene-plate .rage-text { font:700 7px/7px Arial,sans-serif!important; position:absolute!important; inset:0!important; text-align:center!important; transform:none!important; }
+html.arena-scene-preview.battle-experimental body.scene-battle .scene-plate .rage-bar-container { --rage-rise:-10px; top:auto!important; left:auto!important; margin-top:2px!important; height:10px!important; }
+html.arena-scene-preview.battle-experimental body.scene-battle .scene-plate .rage-text { font-size:8px!important; line-height:8px!important; }
+html.arena-scene-preview.battle-experimental body.scene-battle .scene-plate .rage-bubble { width:2px; height:2px; }
 /* Character callouts (Taunt, Status, counters) centre over the head instead of a portrait corner. */
 html.arena-scene-preview body.scene-battle .character-card > :is(.taunt-callout,.status-callout) { left:50%!important; right:auto!important; top:calc(-54px - var(--lift,0)*1px)!important; translate:-50% 0; }
 
