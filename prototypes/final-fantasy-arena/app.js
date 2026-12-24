@@ -30,6 +30,35 @@
     return node;
   };
 
+  // ---- Descriptions: key words in brighter, bolder white ---------------------------------------------
+  // Numbers with what they count (20 damage, 3 turns, 1 combo point), skill and passive names, and the
+  // game's terms. Everything else in a description is a softer white.
+  const KEY_TERMS = ['destructible defense', 'affliction damage', 'combo points?', 'affinit(?:y|ies)', 'invulnerable', 'invulnerability',
+    'stun(?:ned|ning|s)?', 'asleep', 'sleep(?:ing)?', 'stacks?', 'aether', 'Fire', 'Frost', 'Lightning', 'Strength', 'Intelligence',
+    'Vitality', 'Wisdom', 'cooldowns?', 'evades?', 'evasion', 'damage reduction', 'reduces? damage'];
+  const UNITS = '(?:additional |more |less |extra |affliction |piercing |destructible )?(?:damage|turns?|combo points?|health|defense|aether|times)';
+  const KEY_RE = (() => {
+    const names = [...new Set(roster.flatMap(fighter => [...fighter.skills.map(skill => skill.name), fighter.passive?.name])
+      .filter(name => name && !/^(Empty Skill)$/.test(name)))].sort((a, b) => b.length - a.length)
+      .map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    // Longer phrases first, so "combo points" wins over the passive named Combo.
+    const phrases = KEY_TERMS.filter(term => term.includes(' '));
+    const words = KEY_TERMS.filter(term => !term.includes(' '));
+    return new RegExp(`\\b(\\d+%? ${UNITS}|\\d+%|${[...phrases, ...names, ...words].join('|')})\\b`, 'gi');
+  })();
+  function rich(text) {
+    if (!text) return [];
+    const out = [];
+    let last = 0;
+    for (const match of String(text).matchAll(KEY_RE)) {
+      if (match.index > last) out.push(text.slice(last, match.index));
+      out.push(el(/^\d/.test(match[0]) ? 'b' : 'i', { class: `ff-key ${/^\d/.test(match[0]) ? 'ff-num' : 'ff-term'}` }, match[0]));
+      last = match.index + match[0].length;
+    }
+    if (last < text.length) out.push(text.slice(last));
+    return out;
+  }
+
   // ---- Crystals --------------------------------------------------------------------------------
   function crystal(type) {
     const colour = AETHER_INFO[type]?.colour || '#888';
@@ -70,7 +99,7 @@
           el('span', {}, `Job: ${fighter.name}`), el('span', {}, `Max Health: ${E.MAX_HP}`),
           fighter.blank ? el('span', { class: 'ff-detail-extra' }, `Main Aether: ${AETHER_INFO[fighter.mainAether].name}`)
             : fighter.unlock ? el('span', { class: 'ff-detail-extra' }, `Unlock: ${fighter.unlock}`) : null),
-        el('p', { class: 'ff-detail-text' }, fighter.description),
+        el('p', { class: 'ff-detail-text ff-rich' }, rich(fighter.description)),
         fighter.blank ? el('span', { class: 'ff-tag' }, 'BLANK STARTER') : null,
         el('div', { class: 'ff-detail-actions' },
           el('button', { type: 'button', class: 'ff-button', id: 'team-toggle', onclick: () => toggleTeam(fighter.id),
@@ -85,7 +114,7 @@
           'aria-label': `Passive: ${passive.name}`, onclick: () => { pick.skill = 'passive'; renderSelect(); },
         }, el('img', { src: passive.icon, alt: '' }), el('b', {}, 'P')) : null),
       el('div', { class: 'ff-skill-text' },
-        el('h3', {}, skill.passive ? `Passive: ${skill.name}` : skill.name), el('p', {}, skill.description), skillMeta(skill)));
+        el('h3', {}, skill.passive ? `Passive: ${skill.name}` : skill.name), el('p', { class: 'ff-rich' }, rich(skill.description)), skillMeta(skill)));
 
     $('#roster').replaceChildren(...roster.map(entry => el('button', {
       type: 'button', role: 'option', class: `ff-roster-item${pick.team.includes(entry.id) ? ' in-team' : ''}`,
@@ -325,19 +354,19 @@
     if (battle.game && E.affinityMatch(fighterUnit, skill)) {
       notes.push(`It matches the ${AFFINITY_INFO[fighterUnit.affinity]?.name || fighterUnit.affinity} affinity: ${fighterUnit.fighter.passive.affinityBonus} more damage this turn.`);
     }
-    info(el('h3', {}, `${fighterUnit.fighter.name}: ${skill.name}`), el('p', {}, skill.description), skillMeta(live),
+    info(el('h3', {}, `${fighterUnit.fighter.name}: ${skill.name}`), el('p', { class: 'ff-rich' }, rich(skill.description)), skillMeta(live),
       ...notes.map(note => el('p', { class: 'ff-hint ff-now' }, note)));
     phoneMove({ icon: skill.icon, title: skill.name, tag: `${fighterUnit.fighter.name} Skill`,
-      lines: [el('p', {}, skill.description), phoneMeta(live), ...notes.map(note => el('p', { class: 'ff-hint' }, note))] });
+      lines: [el('p', { class: 'ff-rich' }, rich(skill.description)), phoneMeta(live), ...notes.map(note => el('p', { class: 'ff-hint' }, note))] });
   }
   function showPassive(fighterUnit) {
     const passive = fighterUnit.fighter.passive;
     if (!passive) return;
     const now = passive.comboMax ? `${fighterUnit.combo} of ${passive.comboMax} combo points stored.`
       : fighterUnit.affinity ? `Current affinity: ${AFFINITY_INFO[fighterUnit.affinity]?.name || fighterUnit.affinity}.` : '';
-    info(el('h3', {}, `${fighterUnit.fighter.name}: Passive: ${passive.name}`), el('p', {}, passive.description), now ? el('p', { class: 'ff-hint ff-now' }, now) : null);
+    info(el('h3', {}, `${fighterUnit.fighter.name}: Passive: ${passive.name}`), el('p', { class: 'ff-rich' }, rich(passive.description)), now ? el('p', { class: 'ff-hint ff-now' }, now) : null);
     phoneMove({ icon: passive.icon, title: passive.name, tag: `${fighterUnit.fighter.name} Passive`,
-      lines: [el('p', {}, passive.description), now ? el('p', { class: 'ff-hint' }, now) : null] });
+      lines: [el('p', { class: 'ff-rich' }, rich(passive.description)), now ? el('p', { class: 'ff-hint' }, now) : null] });
   }
 
   // ---- Phone battle (tall screens) -----------------------------------------------------------------
@@ -626,7 +655,7 @@
       }
     }
     if (fighterUnit.fighter.passive && fighterUnit.alive) return showPassive(fighterUnit);
-    info(el('h3', {}, fighterUnit.fighter.name), el('p', {}, fighterUnit.fighter.description),
+    info(el('h3', {}, fighterUnit.fighter.name), el('p', { class: 'ff-rich' }, rich(fighterUnit.fighter.description)),
       el('p', { class: 'ff-hint' }, `${fighterUnit.hp}/${E.MAX_HP} health${fighterUnit.alive ? '' : ' · defeated'}`));
   }
 
@@ -791,7 +820,7 @@
           const actor = unit(event.actor);
           const skill = actor.fighter.skills.find(entry => entry.id === event.skillId) || actor.fighter.skills[event.skill];
           info(el('h3', {}, event.chained ? `${skill.name} chains to another enemy` : `${actor.fighter.name} uses ${skill.name}`),
-            el('p', {}, skill.description));
+            el('p', { class: 'ff-rich' }, rich(skill.description)));
           $('#announce').textContent = `${actor.fighter.name} uses ${skill.name}.`;
           const moves = fx(() => Scene.cast(actor, skill));
           await within(fx(() => window.BattleFX?.cast({

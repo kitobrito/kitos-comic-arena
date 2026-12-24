@@ -866,3 +866,9 @@ body:has(#select:not([hidden]))::before { display: none; }
 .pb-clock .ff-gauge { grid-area: gauge; height: calc(.9 * var(--u)); }
 .pb-clock .pb-aether { grid-area: aether; grid-column: auto; flex-wrap: nowrap; justify-content: space-around; }
 .pb-clock .pb-aether-total { display: none; }
+
+/* Descriptions: the key words (numbers with what they count, skill names, game terms) in brighter,
+   bolder white over a softer white for the rest. */
+.ff-rich { color: #c3cbea !important; }
+.ff-rich .ff-key { color: #fff; font-weight: 700; font-style: normal; text-shadow: 0 0 .35em rgba(255, 255, 255, .35), 1px 1px 0 rgba(0, 0, 0, .7); }
+.ff-rich .ff-term { font-style: italic; }
