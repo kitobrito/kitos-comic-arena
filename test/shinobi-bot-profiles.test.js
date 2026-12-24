@@ -78,7 +78,10 @@ test('the ladder and profiles use the bots, and Kage titles stay with real playe
     assert.match(source, /\(await rankedPlayers\(\)\)\.slice\(0, 150\)/);
     const site = fs.readFileSync(path.join(root, 'scripts', 'shinobi-site.js'), 'utf8');
     assert.match(site, /\['Games played', String\(player\.ranked\.wins \+ player\.ranked\.losses\)\]/);
-    assert.match(server, /accounts: getFakeBattlePlayerAccountsForArena\(DEFAULT_ARENA_MODE\)/);
+    // Read at startup, so it may only use names declared above it (Dec 24: DEFAULT_ARENA_MODE crashed the deploy).
+    const accountsAt = server.indexOf('accounts: FAKE_BATTLE_PLAYER_ACCOUNTS,');
+    assert.ok(accountsAt > server.indexOf('const FAKE_BATTLE_PLAYER_ACCOUNTS = ['), 'the list is declared first');
+    assert.ok(accountsAt > server.indexOf('const DEFAULT_PROFILE_AVATAR ='), 'the default avatar is declared first');
     assert.match(server, /shinobi-bot-profiles-news\.cjs/);
 });
 
