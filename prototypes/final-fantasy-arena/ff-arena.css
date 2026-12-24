@@ -81,6 +81,7 @@ button, select { font: inherit; color: inherit; }
     "detail roster roster"
     "team options start";
   max-width: 1120px; margin: 0 auto;
+  align-content: start; /* rows fit their panels; a tall screen leaves the castle showing below, not gaps inside */
 }
 body:has(#select:not([hidden]))::before {
   content: ''; position: fixed; inset: 0; z-index: -1;
