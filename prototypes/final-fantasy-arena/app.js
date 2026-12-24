@@ -373,14 +373,14 @@
       slots.push(el('button', { type: 'button', class: `pb-slot${status.harmful ? ' harmful' : ''}`, 'aria-label': `${status.skill}: ${status.kind}`,
         onclick: event => { event.stopPropagation(); showStatus(status, left); } }, el('img', { src: status.icon, alt: '' }), el('b', {}, String(left))));
     }
-    // Five boxes: with more than five things on a character, the last box shows how many more,
-    // and pressing it lists every effect in the Selected Move box.
-    if (slots.length > 5) {
-      const extra = slots.length - 4;
-      slots.splice(4, slots.length, el('button', { type: 'button', class: 'pb-slot pb-more', 'aria-label': `${extra} more effects`,
+    // Six boxes (two rows of three): with more than six things on a character, the last box shows how
+    // many more, and pressing it lists every effect in the Selected Move box.
+    if (slots.length > 6) {
+      const extra = slots.length - 5;
+      slots.splice(5, slots.length, el('button', { type: 'button', class: 'pb-slot pb-more', 'aria-label': `${extra} more effects`,
         onclick: event => { event.stopPropagation(); showAllEffects(fighterUnit); } }, `+${extra}`));
     }
-    while (slots.length < 5) slots.push(el('span', { class: 'pb-slot', 'aria-hidden': 'true' }));
+    while (slots.length < 6) slots.push(el('span', { class: 'pb-slot', 'aria-hidden': 'true' }));
     const open = () => phoneCardClick(fighterUnit);
     return el('div', {
       class: `ff-card character-card pb-card${fighterUnit.alive ? '' : ' is-dead'}${targetable ? ' is-targetable' : ''}${E.has(game, fighterUnit, 'stun') ? ' is-stunned' : ''}${focused ? ' is-focus' : ''}`,
@@ -390,7 +390,7 @@
       onclick: open, onkeydown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } },
     }, el('img', { class: 'character-face', src: fighterUnit.fighter.portrait, alt: '' }),
     el('span', { class: 'ff-card-name' }, fighterUnit.fighter.name), passiveBadge(fighterUnit),
-    el('span', { class: 'pb-slots' }, slots.slice(0, 5)), hpBox(fighterUnit));
+    el('span', { class: 'pb-slots' }, slots.slice(0, 6)), hpBox(fighterUnit));
   }
 
   function showAllEffects(fighterUnit) {

@@ -645,22 +645,43 @@ body:has(#battle:not([hidden])) {
   .pb-menu-btn { width: calc(4.4 * var(--u)); height: calc(4.4 * var(--u)); top: 50%; transform: translateY(-50%); }
 }
 
-/* Tall screens: the phone mockup, stacked top to bottom and sized to the screen width. */
+/* Tall screens: kito's phone mockup, stacked top to bottom and sized to the screen width. Your team
+   panel, the battlefield (your three in a column facing right, theirs facing left, one row per
+   panel) and the enemy panel side by side. */
 @media (max-aspect-ratio: 3/4) {
   .ff-battle { display: block; --u: 1vw; }
   .pb {
     width: 100%; height: 100%; padding: calc(2 * var(--u)); gap: calc(1.6 * var(--u));
-    grid-template-columns: 1fr; grid-template-rows: auto minmax(calc(44 * var(--u)), 1fr) auto auto auto; grid-template-areas: none;
+    grid-template-columns: 1fr; grid-template-rows: auto minmax(calc(40 * var(--u)), 1fr) auto auto auto; grid-template-areas: none;
   }
-  .pb-top { display: grid; grid-template-columns: 1fr calc(40 * var(--u)) 1fr; gap: calc(1.6 * var(--u)); align-items: start; }
-  .pb-mid { display: grid; grid-template-columns: calc(30 * var(--u)) minmax(0, 1fr) calc(30 * var(--u)); gap: calc(1.6 * var(--u)); min-height: 0; }
+  .pb-top { display: grid; grid-template-columns: 1fr calc(38 * var(--u)) 1fr; gap: calc(1.6 * var(--u)); align-items: stretch; }
+  .pb-mid { display: grid; grid-template-columns: calc(31 * var(--u)) minmax(0, 1fr) calc(31 * var(--u)); gap: calc(1.6 * var(--u)); min-height: 0; }
   #pb > *, #pb .pb-top > *, #pb .pb-mid > * { grid-area: auto; }
-  .pb-clock { width: auto; justify-self: stretch; z-index: auto; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: calc(.8 * var(--u)) calc(1.6 * var(--u)); }
+  .pb-who { min-height: 0; padding: calc(1 * var(--u)) calc(1.6 * var(--u)); }
+  .pb-who h2 { font-size: calc(3.2 * var(--u)); }
+  .pb-who p { font-size: calc(1.9 * var(--u)); margin-top: calc(.3 * var(--u)); }
+  .pb-menu-btn { width: calc(4.6 * var(--u)); height: calc(4.6 * var(--u)); top: 50%; transform: translateY(-50%); }
+  .pb-clock { width: auto; justify-self: stretch; z-index: auto; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: calc(.6 * var(--u)) calc(1.4 * var(--u)); padding: calc(.9 * var(--u)) calc(1.4 * var(--u)); }
   .pb-clock .pb-aether { grid-column: 1 / -1; }
-  .pb-time { font-size: calc(3.8 * var(--u)); }
-  .pb-aether-total { flex-basis: auto; }
-  .pb-who { min-height: calc(11 * var(--u)); }
-  .pb-scene { --sprite-h: min(30cqh, 44cqw); --row0: 36%; --row1: 64%; --row2: 92%; --ally-x: 26%; --enemy-x: 74%; }
+  .pb-time { font-size: calc(3.4 * var(--u)); }
+  .pb-aether { font-size: calc(2.4 * var(--u)); gap: calc(.3 * var(--u)) calc(1.4 * var(--u)); }
+  .pb-aether .chakra-box { width: calc(2.4 * var(--u)); height: calc(2.8 * var(--u)); }
+  .pb-aether-total { flex-basis: auto; font-size: calc(1.8 * var(--u)); }
+  .pb-team { justify-content: space-around; gap: calc(.6 * var(--u)); padding: calc(.8 * var(--u)); }
+  .pb .ff-card.pb-card {
+    grid-template-columns: calc(7.6 * var(--u)) minmax(0, 1fr) auto; grid-template-rows: auto auto;
+    gap: calc(.4 * var(--u)) calc(.8 * var(--u)); padding: calc(.5 * var(--u));
+  }
+  .pb .pb-card .character-face { grid-row: 1 / 3; width: calc(7.6 * var(--u)); height: calc(7.6 * var(--u)); border-width: calc(.35 * var(--u)); }
+  .pb .ff-card.pb-card.is-dead::after { width: calc(7.6 * var(--u)); height: calc(7.6 * var(--u)); left: calc(.5 * var(--u)); font-size: calc(3 * var(--u)); }
+  .pb .pb-card .ff-card-name { grid-column: 2; grid-row: 1; font-size: calc(2.1 * var(--u)); }
+  .pb .pb-card .ff-hp { grid-column: 2; grid-row: 2; font-size: calc(1.6 * var(--u)); }
+  .pb .pb-card .pb-slots { grid-column: 3; grid-row: 1 / 3; align-self: center; grid-template-columns: repeat(3, calc(2.6 * var(--u))); gap: calc(.3 * var(--u)); }
+  .pb-slot { width: calc(2.6 * var(--u)); height: calc(2.6 * var(--u)); border-width: calc(.2 * var(--u)); }
+  .pb-slot.pb-more { font-size: calc(1.3 * var(--u)); }
+  /* Sprites sized by the battlefield's width so the two columns never overlap, one row per panel. */
+  .pb-scene { --sprite-h: min(34cqh, 38cqw); --row0: 33%; --row1: 64%; --row2: 95%; --ally-x: 27%; --enemy-x: 73%; }
+  .pb-move { min-height: calc(22 * var(--u)); }
   .pb-actions { grid-template-columns: minmax(0, 1fr) calc(26 * var(--u)); }
 }
 
@@ -837,3 +858,11 @@ body:has(#select:not([hidden]))::before { display: none; }
   .ff-options .ff-menu button { font-size: calc(1.95 * var(--u)); padding: calc(.6 * var(--u)) calc(.4 * var(--u)) calc(.6 * var(--u)) calc(3.6 * var(--u)); }
   .ff-start { min-height: calc(12 * var(--u)); font-size: calc(4.6 * var(--u)); letter-spacing: calc(.5 * var(--u)); }
 }
+
+/* The top middle box stays slim, like the mockup's turn bar: the time and your aether on one line,
+   the time bar under them. */
+.pb-clock { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "time aether" "gauge gauge"; align-items: center; row-gap: calc(.5 * var(--u)); }
+.pb-clock .pb-time { grid-area: time; }
+.pb-clock .ff-gauge { grid-area: gauge; height: calc(.9 * var(--u)); }
+.pb-clock .pb-aether { grid-area: aether; grid-column: auto; flex-wrap: nowrap; justify-content: space-around; }
+.pb-clock .pb-aether-total { display: none; }
