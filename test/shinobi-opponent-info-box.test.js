@@ -22,8 +22,9 @@ test('the empty info box is filled with the opponent summary', () => {
 
 test('a computer opponent shows its stand-in player\'s avatar, level, rank and record', () => {
   const router = read('shinobi-router.cjs');
-  assert.match(router, /function botProfile\(id\)/);
-  assert.match(router, /bot: true, \.\.\.botProfile\(entry\.match\)/);
+  // Since December 24 the bot's own Shinobi account (shinobi-bot-players.cjs), with its ladder place, like a real player.
+  assert.match(router, /function botProfile\(user\)/);
+  assert.match(router, /rank: match\.playerRanks\?\.\[side\], \.\.\.botProfile\(bot\),/);
   assert.match(router, /const rank = level \? ranks\[rankIndexFor\(level\)\]\[0\] : ranks\[0\]\[0\];/);
   assert.match(read('server.js'), /profile: id => getFakeBattlePlayerAccount\(id, DEFAULT_ARENA_MODE\)/);
 });
