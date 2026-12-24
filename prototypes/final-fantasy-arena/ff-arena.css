@@ -86,7 +86,7 @@ body:has(#select:not([hidden]))::before {
   content: ''; position: fixed; inset: 0; z-index: -1;
   background:
     linear-gradient(180deg, rgba(5, 10, 40, .55) 0%, rgba(5, 10, 40, .15) 35%, rgba(5, 10, 40, .65) 100%),
-    url('../assets/images/final-fantasy-arena/character-select-background.jpg') center / cover no-repeat;
+    url('art/character-select-background.jpg') center / cover no-repeat;
 }
 .ff-topbar {
   grid-area: top; display: flex; align-items: center; gap: 18px; padding: 10px 16px;

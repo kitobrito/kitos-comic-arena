@@ -2,8 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const engine = require('../final-fantasy-arena/engine.js');
-const { roster, aether } = require('../final-fantasy-arena/roster.js');
+const engine = require('../prototypes/final-fantasy-arena/engine.js');
+const { roster, aether } = require('../prototypes/final-fantasy-arena/roster.js');
 
 // A fixed "random" so aether gains are predictable: cycles strength, intelligence, vitality, wisdom.
 const cycle = () => { let i = 0; return () => ((i++ % 4) + 0.5) / 4; };

@@ -10276,6 +10276,10 @@ app.use('/pokemon-campaign', require('./prototypes/pokemon-campaign/access.cjs')
     resolveUser: getSessionUserFromRequest,
     repositoryRoot: __dirname,
 }));
+// Private Final Fantasy Arena prototype: administrators only until it is announced.
+app.use('/final-fantasy-arena', require('./prototypes/final-fantasy-arena/access.cjs')({
+    resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname,
+}));
 
 app.get(POKEMON_UNISON_PREVIEW_PATH, (req, res, next) => {
     const requestedPath = String(req.originalUrl || '').split('?')[0];
@@ -10374,6 +10378,7 @@ const PUBLIC_SCRIPTS_FILES = new Set([
 const isPrivateStaticSourcePath = (requestPath = '') => {
     if (require('./prototypes/pokemon-campaign/access.cjs').isCampaignSourcePath(requestPath)) return true;
     if (require('./prototypes/arena-scene/access.cjs').isSceneSourcePath(requestPath)) return true;
+    if (require('./prototypes/final-fantasy-arena/access.cjs').isFinalFantasySourcePath(requestPath)) return true;
     const normalizedPath = String(requestPath || '')
         .replace(/\\/g, '/')
         .replace(/\/+/g, '/');
@@ -14886,7 +14891,6 @@ async function initDb() {
         await require('./shinobi-version-one-lariat-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-surrender-points-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-site-pages-fix-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
-        await require('./ff-arena-prototype-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         // Retire Chiriku's two balance posts while keeping the launch announcement public.
         await newsPostsCollection.updateMany(
             { _id: { $in: ['6a211c110000000000000018', '6a211c110000000000000019'].map(id => new ObjectId(id)) },

@@ -1,8 +1,9 @@
 'use strict';
 
-// December 23: the Final Fantasy Arena prototype (final-fantasy-arena/). Posted on the Shinobi news feed,
-// where game updates go, with the same words as the arena's own News window (final-fantasy-arena/news.js).
-const [post] = require('./final-fantasy-arena/news.js');
+// The Final Fantasy Arena announcement, with the same words as the arena's own News window
+// (prototypes/final-fantasy-arena/news.js). The arena is private for now, so this post is not published
+// yet: when it goes public, add require('./prototypes/final-fantasy-arena/publish-news.cjs') to the startup news list in server.js (with the Shinobi posts).
+const [post] = require('./news.js');
 
 const id = '6a211c1100000000000000f1';
 
@@ -10,7 +11,6 @@ module.exports = async function publishFinalFantasyArenaPrototype(news, appState
     if (await appState.findOne({ key: post.key })) return;
     const publishedAt = new Date();
     const blocks = [
-        { type: 'image', src: post.image.src, alt: post.image.alt, href: post.image.href },
         ...post.paragraphs.map(text => ({ type: 'paragraph', text })),
         { type: 'link', text: post.link.text, href: post.link.href },
     ];
