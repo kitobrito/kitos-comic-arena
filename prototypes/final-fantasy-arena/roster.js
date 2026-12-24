@@ -128,14 +128,15 @@
     job: 'Job',
     description: 'A master of unarmed combat, the Monk overwhelms enemies with consecutive strikes, building momentum before unleashing powerful finishing attacks.',
     unlock: 'None',
-    portrait: 'art/monk.svg',
+    portrait: 'art/monk-face.jpg',
+    render: 'art/monk-render.jpg',
     passive: {
-      name: 'Combo', icon: 'art/monk-combo.svg', comboMax: 5,
+      name: 'Combo', icon: 'art/monk-combo.jpg', comboMax: 5,
       description: 'The Monk generates combo points through Punch and Flurry of Punches. The Monk can store a maximum of 5 combo points.',
     },
     skills: [
       {
-        id: 'monk-punch', name: 'Punch', icon: 'art/monk-punch.svg',
+        id: 'monk-punch', name: 'Punch', icon: 'art/monk-punch.jpg',
         description: 'The Monk strikes one enemy with his fist, dealing 15 damage and generating 1 combo point.',
         cost: ['random'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemy',
         effects: [{ type: 'damage', amount: 15 }, { type: 'combo', amount: 1, on: 'self' }],
@@ -143,7 +144,7 @@
         fx: hit,
       },
       {
-        id: 'monk-strong-uppercut', name: 'Strong Uppercut', icon: 'art/monk-strong-uppercut.svg',
+        id: 'monk-strong-uppercut', name: 'Strong Uppercut', icon: 'art/monk-strong-uppercut.jpg',
         description: 'The Monk delivers a powerful uppercut to one enemy, consuming all stored combo points, dealing 10 damage per combo point consumed, and stunning that enemy for 1 turn. This skill requires at least 1 combo point to be used.',
         cost: ['intelligence', 'random'], cooldown: 2, classes: ['Physical', 'Instant'], target: 'enemy',
         requires: { combo: 1 },
@@ -151,14 +152,14 @@
         fx: { delivery: 'melee', impact: 'impacts/symmetrical_impact_003' },
       },
       {
-        id: 'monk-flurry-of-punches', name: 'Flurry of Punches', icon: 'art/monk-flurry-of-punches.svg',
+        id: 'monk-flurry-of-punches', name: 'Flurry of Punches', icon: 'art/monk-flurry-of-punches.jpg',
         description: 'The Monk unleashes a barrage of punches against one enemy, dealing 10 damage and generating 1 combo point each turn for 3 turns. During this time, Punch will deal 5 additional damage. This skill stacks.',
         cost: ['intelligence'], cooldown: 1, classes: ['Physical', 'Instant'], target: 'enemy',
         effects: [{ type: 'channel', amount: 10, turns: 3, combo: 1 }, { type: 'mode', mode: 'flurry', label: 'Flurry of Punches', turns: 3, on: 'self' }],
         fx: { delivery: 'melee', impact: 'impacts/symmetrical_impact_001' },
       },
       {
-        id: 'monk-evasive-dodge', name: 'Evasive Dodge', icon: 'art/monk-evasive-dodge.svg',
+        id: 'monk-evasive-dodge', name: 'Evasive Dodge', icon: 'art/monk-evasive-dodge.jpg',
         description: 'The Monk evades incoming attacks, becoming invulnerable for 1 turn.',
         cost: ['random'], cooldown: 4, classes: ['Tactical', 'Instant'], target: 'self',
         effects: [{ type: 'invulnerable', turns: 1 }],
