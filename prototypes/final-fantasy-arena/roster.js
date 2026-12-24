@@ -238,7 +238,7 @@
     description: 'A cunning fighter who relies on swiftness, evasion, and luck rather than raw offensive power. The Thief disrupts enemies and steals valuable items to gain an advantage in battle.',
     unlock: 'None',
     portrait: 'art/thief-face-pixel.png',
-    render: 'art/thief-body-pixel.png',
+    render: 'art/thief-full-body-pixel.png',
     // Battlefield sprite cut from kito's Thief sheet. After Pickpocket he holds up what he stole (present-*).
     sprite: { base: 'art/sprites/thief-', w: 170, h: 150, ax: 70, feet: 140, faces: 'right',
       frames: { idle: 5, stab: 7, steal: 6, gloves: 8, backflip: 8, hurt: 4, ko: 6,
