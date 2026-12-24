@@ -35,10 +35,9 @@
         'stunned for 1 turn.',
         1, 'fire-whip.png', 'Chakra, Instant, Ranged.', 'bloodline', 'random'),
       skill('Wide-Area Taunt',
-        'For 1 turn, all enemies may only use new harmful skills on Kinkaku. During the first turn of this skill, ' +
-        'Kinkaku heals 5 health the first time each enemy damages him. If Kinkaku has 100 rage, he consumes all ' +
-        'rage, increasing the healing to 10 health per enemy and extending the taunt by 1 turn. The healing only ' +
-        'occurs during the initial turn.',
+        'For 1 turn, all enemies may only use new harmful skills on Kinkaku, and Kinkaku heals 5 health for each ' +
+        'enemy this skill hits. If Kinkaku has 100 rage, he consumes all rage, healing 10 health for each enemy hit ' +
+        'instead and extending the taunt by 1 turn.',
         3, 'wide-area-taunt.png', 'Mental, Ranged, Instant.', 'random', 'random'),
       skill('Passive: Kyuubi Rage',
         'Kinkaku has a rage meter beneath his health bar (0 to 100). Whenever Kinkaku takes new damage, he gains 25 ' +

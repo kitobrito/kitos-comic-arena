@@ -173,44 +173,48 @@ test('Fire Whip: 20 piercing + 5 per 25 consumed, and at 100 the enemy is stunne
   assert.ok(engine.options(second.game, second.sasuke, 0).length, 'for 1 turn only');
 });
 
-test('Wide-Area Taunt: enemies must target him; heals the first hit from each enemy; at 100 rage 10 health and 2 turns', () => {
+test('Wide-Area Taunt: enemies must target him; he heals 5 per enemy it hits; at 100 rage 10 per enemy and 2 turns (kito)', () => {
   const { game, kinkaku, naruto, sasuke, kiba } = battle();
-  kinkaku.hp = 80;
+  kinkaku.hp = 50;
   cast(game, kinkaku, 3, 'all enemies');
+  assert.equal(kinkaku.hp, 65, '3 enemies hit: 15 health right away');
   assert.equal(rage(kinkaku), 30, 'no consumption below 100; 10 per enemy targeted');
   engine.end(game);
   assert.deepEqual(engine.options(game, sasuke, 0), [kinkaku], 'Sasuke can only target Kinkaku');
   assert.deepEqual(engine.options(game, kiba, 1), ['all enemies']);
+  kinkaku.barriers = [];
   cast(game, sasuke, 0, kinkaku);
-  assert.equal(kinkaku.hp, 80 - 30 + 5, 'Lion Combo, then 5 back');
-  cast(game, sasuke.side === 1 ? kiba : kiba, 0, kinkaku);
-  assert.equal(kinkaku.hp, 55 - 30 + 5, 'Garouga, and 5 back for Kiba too');
+  assert.equal(kinkaku.hp, 65 - 30, 'no healing when an enemy hits him');
   engine.end(game);
   engine.end(game);
   assert.ok(engine.options(game, sasuke, 0).includes(naruto), 'the taunt lasts 1 turn');
 
   const full = battle();
-  full.kinkaku.hp = 60;
+  full.kinkaku.hp = 40;
   full.kinkaku.kinkakuRage = 100;
   cast(full.game, full.kinkaku, 3, 'all enemies');
+  assert.equal(full.kinkaku.hp, 70, '3 enemies hit at 100 rage: 30 health');
   assert.equal(rage(full.kinkaku), 30, 'all 100 consumed, then 10 per enemy');
   engine.end(full.game);
-  cast(full.game, full.sasuke, 0, full.kinkaku);
-  assert.equal(full.kinkaku.hp, 60 - 30 + 10);
-  cast(full.game, full.kiba, 0, full.kinkaku);
-  assert.equal(full.kinkaku.hp, 40 - 30 + 10);
   engine.end(full.game);
   engine.end(full.game);
   assert.deepEqual(engine.options(full.game, full.shikamaru, 0), [full.kinkaku], 'extended by 1 turn');
-  // Shikamaru never hit him on the first turn, but the healing was only for that turn.
-  full.kinkaku.barriers = [];
-  const before = full.kinkaku.hp;
-  cast(full.game, full.shikamaru, 1, 'all enemies');
-  assert.equal(full.kinkaku.hp, before - 15, 'no healing on the second turn');
-  assert.equal(full.naruto.hp, 100, 'the area skill only reached Kinkaku');
   engine.end(full.game);
   engine.end(full.game);
   assert.ok(engine.options(full.game, full.kiba, 0).includes(full.naruto), 'over after 2 turns');
+
+  // Only enemies the skill can reach count: an Untargetable enemy is not hit.
+  const two = battle();
+  two.kinkaku.hp = 50;
+  two.kiba.effects.invulnerable = { until: two.game.turn + 2, value: true };
+  cast(two.game, two.kinkaku, 3, 'all enemies');
+  const reached = [two.sasuke, two.shikamaru, two.kiba].filter(t => engine.effect(two.game, t, 'monsterTaunt')).length;
+  assert.equal(reached, 2, 'Kiba is Untargetable');
+  assert.equal(two.kinkaku.hp, 60);
+
+  const passive = globalThis.shinobiRoster.roster.find(fighter => fighter.id === id).skills[3];
+  assert.match(passive.description, /heals 5 health for each enemy this skill hits/);
+  assert.match(passive.description, /healing 10 health for each enemy hit instead/);
 });
 
 test('His news post shows him as a new character with all his skills', () => {
@@ -252,4 +256,19 @@ test('the rage-from-extra-hits change has its own news post, with an id no other
     { findOne: async () => null, updateOne: async () => ({}) }, function ObjectId(value) { this.value = value; });
   assert.deepEqual(saved[0].blocks.at(-1), { type: 'character', id, skills: ['Passive: Kyuubi Rage'] });
   assert.match(saved[0].paragraphs[0], /each extra hit from that same skill now gives him 10 more/);
+});
+
+test('the Wide-Area Taunt change has its own news post, with an id no other post uses', async () => {
+  const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+  const file = 'shinobi-kinkaku-taunt-heal-news.cjs';
+  assert.match(read('server.js'), /require\('\.\/shinobi-kinkaku-taunt-heal-news\.cjs'\)/);
+  const postId = read(file).match(/const id = '([0-9a-f]{24})'/)[1];
+  const others = fs.readdirSync(path.join(__dirname, '..')).filter(name => /^shinobi-.*\.cjs$/.test(name) && name !== file)
+    .filter(name => read(name).includes(postId));
+  assert.deepEqual(others, []);
+  const saved = [];
+  await require('../' + file)({ updateOne: async (filter, update) => saved.push(update.$set) },
+    { findOne: async () => null, updateOne: async () => ({}) }, function ObjectId(value) { this.value = value; });
+  assert.deepEqual(saved[0].blocks.at(-1), { type: 'character', id, skills: ['Wide-Area Taunt'] });
+  assert.match(saved[0].paragraphs[0], /5 health for each enemy it hits/);
 });
