@@ -129,7 +129,7 @@
     description: 'A master of unarmed combat, the Monk overwhelms enemies with consecutive strikes, building momentum before unleashing powerful finishing attacks.',
     unlock: 'None',
     portrait: 'art/monk-face-pixel.png',
-    render: 'art/monk-render-pixel.png',
+    render: 'art/monk-body-pixel.png',
     passive: {
       name: 'Combo', icon: 'art/monk-combo-pixel.png', comboMax: 5,
       description: 'The Monk generates combo points through Punch and Flurry of Punches. The Monk can store a maximum of 5 combo points.',
@@ -173,7 +173,7 @@
     job: 'Job',
     description: 'A master of the black arts. Full description coming soon.',
     portrait: 'art/black-mage-face-pixel.png',
-    render: 'art/black-mage-render-pixel.png',
+    render: 'art/black-mage-body-pixel.png',
     passive: {
       name: 'Mage\'s Spellbook', icon: 'art/black-mage-spellbook-pixel.png',
       affinities: ['fire', 'frost', 'lightning'], affinityBonus: 5,
