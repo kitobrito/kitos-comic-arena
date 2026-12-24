@@ -340,11 +340,52 @@
     $('#info').append(el('p', { class: 'ff-hint' }, text));
     $('#pb-move-body').append(el('p', { class: 'ff-hint' }, text));
   }
+  // Until a skill or character is picked, the info box shows who you are up against: their avatar,
+  // name, record against you, their team's health and aether, and their three characters (press one
+  // to read about it). Pressing their box at the top brings this back.
+  const RECORD_KEY = 'ff-arena-record-v1';
+  function readRecord() {
+    try { return { wins: 0, losses: 0, ...JSON.parse(localStorage.getItem(RECORD_KEY) || '{}') }; } catch { return { wins: 0, losses: 0 }; }
+  }
+  function saveRecord(record) { try { localStorage.setItem(RECORD_KEY, JSON.stringify(record)); } catch { /* private mode */ } }
+  function opponentLines(side) {
+    const game = battle.game;
+    const team = game.teams[side];
+    const standing = team.filter(fighterUnit => fighterUnit.alive).length;
+    const health = team.reduce((sum, fighterUnit) => sum + fighterUnit.hp, 0);
+    const lines = [];
+    const stats = el('div', { class: 'pb-opp-stats' });
+    if (battle.mode === 'bot') {
+      // The computer's record is from your side: its wins are your losses.
+      const record = readRecord();
+      stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Record vs you'), el('b', {}, `${record.losses} W · ${record.wins} L`)));
+    }
+    stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Team health'), el('b', {}, `${health}/${team.length * E.MAX_HP}`)));
+    stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Standing'), el('b', {}, `${standing} of ${team.length}`)));
+    stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Aether'), el('b', { class: 'pb-opp-aether' },
+      ...E.AETHER.map(type => el('span', { title: AETHER_INFO[type].name }, crystal(type), String(game.aether[side][type]))))));
+    lines.push(stats, el('div', { class: 'pb-opp-team' }, ...team.map(fighterUnit => el('button', {
+      type: 'button', class: `pb-opp-char${fighterUnit.alive ? '' : ' is-dead'}`, 'aria-label': `Read about ${fighterUnit.fighter.name}`,
+      onclick: () => phoneCardClick(fighterUnit),
+    }, el('img', { src: fighterUnit.fighter.portrait, alt: '' }), el('span', {}, fighterUnit.fighter.name),
+    el('small', {}, fighterUnit.alive ? `HP ${fighterUnit.hp}/${E.MAX_HP}` : 'KO')))));
+    return lines;
+  }
+  function showOpponent() {
+    const game = battle.game;
+    if (!game) return;
+    const side = 1 - viewSide();
+    const avatar = battle.mode === 'bot' ? 'art/avatar-computer.png' : 'art/avatar-player.png';
+    const tag = game.winner !== null ? (game.winner === side ? 'Winner' : 'Defeated')
+      : (battle.mode === 'bot' ? (humanTurn() ? 'Practice opponent' : 'Taking their turn') : 'Local player');
+    $('#info').replaceChildren(el('h3', {}, battle.names[side]), el('p', { class: 'ff-hint' }, tag), ...opponentLines(side));
+    phoneMove({ icon: avatar, title: battle.names[side], tag, lines: opponentLines(side) });
+    $('#pb-move-icon')?.classList.add('is-avatar');
+    $('#pb-move-body')?.classList.add('is-opp');
+  }
   function defaultInfo() {
     if (!battle.game) return;
-    if (!humanTurn()) return info(el('h3', {}, `${battle.names[E.active(battle.game)]}'s turn`), el('p', { class: 'ff-hint' }, 'Waiting for their move.'));
-    info(el('h3', {}, `${battle.names[E.active(battle.game)]}, it's your turn`),
-      el('p', { class: 'ff-hint' }, 'Pick a skill, then pick who to use it on. Press when ready to use them all and end your turn.'));
+    showOpponent();
   }
   function showSkill(fighterUnit, index) {
     const skill = fighterUnit.fighter.skills[index];
@@ -383,6 +424,8 @@
     const picture = $('#pb-move-icon');
     if (!body) return;
     picture.hidden = !icon;
+    picture.classList.remove('is-avatar');
+    body.classList.remove('is-opp');
     if (icon) picture.src = icon;
     body.classList.toggle('is-wide', !icon);
     body.replaceChildren(...(title ? [el('h3', {}, el('span', {}, title), tag ? el('small', {}, tag) : null)] : []),
@@ -454,6 +497,7 @@
     };
     $('#pb-me').replaceChildren(...who(me, true).filter(Boolean));
     $('#pb-them').replaceChildren(...who(them, false).filter(Boolean));
+    $('#pb-them').onclick = () => showOpponent();
     $('#pb-me').classList.toggle('is-turn', turn === me && game.winner === null);
     $('#pb-them').classList.toggle('is-turn', turn === them && game.winner === null);
 
@@ -884,6 +928,8 @@
     game.teams[game.winner].filter(fighterUnit => fighterUnit.alive).forEach(fighterUnit => fx(() => Scene.play(fighterUnit, 'victory', { hold: true })));
     fx(() => window.BattleFX?.defeat(losers));
     const won = battle.mode === 'bot' ? game.winner === 0 : true;
+    if (battle.mode === 'bot') { const record = readRecord(); record[won ? 'wins' : 'losses'] += 1; saveRecord(record); }
+    defaultInfo();
     $('#end-title').textContent = battle.mode === 'bot' ? (won ? 'VICTORY' : 'DEFEAT') : `${battle.names[game.winner].toUpperCase()} WINS`;
     $('#end-message').textContent = battle.mode === 'bot'
       ? (won ? 'Your party stands victorious.' : 'Your party has fallen.')

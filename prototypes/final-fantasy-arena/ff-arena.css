@@ -878,3 +878,34 @@ body:has(#select:not([hidden]))::before { display: none; }
 .ff-rich { color: #c3cbea !important; }
 .ff-rich .ff-key { color: #fff; font-weight: 700; font-style: normal; text-shadow: 0 0 .35em rgba(255, 255, 255, .35), 1px 1px 0 rgba(0, 0, 0, .7); }
 .ff-rich .ff-term { font-style: italic; }
+
+/* Opponent details in the Selected Move box until a skill or character is picked. */
+.pb-move-icon.is-avatar { image-rendering: pixelated; background: #0a1050; }
+.pb-move-body .pb-opp-stat { display: flex; justify-content: space-between; align-items: center; gap: calc(1 * var(--u)); margin: 0; padding: calc(.5 * var(--u)) 0; border-bottom: calc(.2 * var(--u)) dotted rgba(255, 255, 255, .3); }
+.pb-opp-stat > span { color: #cfd8ff; }
+.pb-opp-stat > b { font-weight: 400; color: #fff; white-space: nowrap; }
+.pb-opp-aether { display: inline-flex; gap: calc(1.2 * var(--u)); }
+.pb-opp-aether > span { display: inline-flex; align-items: center; gap: calc(.3 * var(--u)); }
+.pb-opp-aether .ff-crystal { width: calc(1.8 * var(--u)); height: calc(2.1 * var(--u)); }
+.pb-opp-team { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(1.2 * var(--u)); margin-top: calc(1.4 * var(--u)); }
+.pb-opp-char {
+  display: flex; flex-direction: column; align-items: center; gap: calc(.4 * var(--u)); min-width: 0; padding: calc(.8 * var(--u));
+  font: inherit; color: #fff; background: #0b1380; border: calc(.3 * var(--u)) solid rgba(243, 245, 255, .75); border-radius: calc(1 * var(--u)); cursor: pointer;
+}
+.pb-opp-char img { width: calc(9 * var(--u)); height: calc(9 * var(--u)); object-fit: cover; border: calc(.3 * var(--u)) solid #fff; border-radius: calc(.6 * var(--u)); }
+.pb-opp-char span { max-width: 100%; font-size: calc(2 * var(--u)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pb-opp-char small { font-size: calc(1.6 * var(--u)); color: #cfd8ff; }
+.pb-opp-char.is-dead img { filter: grayscale(1) brightness(.5); }
+.pb-opp-char.is-dead small { color: #ff9db8; }
+#pb-them { cursor: pointer; }
+/* On wide screens the stats and the team sit side by side so the box stays short. */
+@media not all and (max-aspect-ratio: 3/4) {
+  .pb-move-body.is-opp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-rows: auto auto; gap: 0 calc(2 * var(--u)); align-items: start; }
+  .pb-move-body.is-opp > h3 { grid-column: 1 / -1; }
+  .pb-move-body.is-opp .pb-opp-team { margin-top: 0; gap: calc(.8 * var(--u)); }
+  .pb-opp-char { padding: calc(.5 * var(--u)); }
+  .pb-opp-char img { width: calc(6 * var(--u)); height: calc(6 * var(--u)); }
+  .pb-opp-char span { font-size: calc(1.6 * var(--u)); }
+  .pb-opp-char small { font-size: calc(1.3 * var(--u)); }
+  .pb-move-body .pb-opp-stat { padding: calc(.25 * var(--u)) 0; }
+}
