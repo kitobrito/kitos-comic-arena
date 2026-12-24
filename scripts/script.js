@@ -10340,22 +10340,39 @@ const POKEMON_SELECTION_FEATURED_RENDER_BY_ID = Object.freeze({
             return Math.max(0, Math.min(100, Number(rageStatus?.metadata?.hulkRage) || 0));
         };
 
+        // The Hulk's rage meter (his Anger Management passive): a green tank under his health bar,
+        // filled with gamma fluid that bubbles and sloshes. Only the Hulk gets one.
+        const RAGE_BUBBLE_COUNT = 6;
         const ensureRageMeter = (card) => {
             if (!card) return null;
             let container = card.querySelector('.rage-bar-container');
-            if (container) return container;
+            if (container && container.querySelector('.rage-fluid')) return container;
+            container?.remove();
             const healthContainer = card.querySelector('.health-bar-container');
             if (!healthContainer) return null;
             container = document.createElement('div');
             container.className = 'rage-bar-container';
-            const bar = document.createElement('div');
-            bar.className = 'rage-bar';
+            container.setAttribute('role', 'meter');
+            container.setAttribute('aria-label', 'Rage');
+            container.setAttribute('aria-valuemin', '0');
+            container.setAttribute('aria-valuemax', '100');
+            const fluid = document.createElement('div');
+            fluid.className = 'rage-bar rage-fluid';
+            const surface = document.createElement('span');
+            surface.className = 'rage-surface';
+            fluid.appendChild(surface);
+            for (let index = 0; index < RAGE_BUBBLE_COUNT; index += 1) {
+                const bubble = document.createElement('span');
+                bubble.className = `rage-bubble rage-bubble-${index + 1}`;
+                fluid.appendChild(bubble);
+            }
             const text = document.createElement('span');
             text.className = 'rage-text';
             text.textContent = '0/100';
-            container.appendChild(bar);
+            container.appendChild(fluid);
             container.appendChild(text);
-            healthContainer.parentNode?.insertBefore(container, healthContainer);
+            // Under the health bar.
+            healthContainer.parentNode?.insertBefore(container, healthContainer.nextSibling);
             return container;
         };
 
@@ -10363,18 +10380,39 @@ const POKEMON_SELECTION_FEATURED_RENDER_BY_ID = Object.freeze({
             if (!card) return;
             const character = Number.isInteger(unit?.rosterIndex) ? rosterData?.[unit.rosterIndex] : null;
             const isHulk = character?.characterId === 'the-hulk' || character?.id === 'the-hulk';
+            if (!isHulk) {
+                card.querySelector('.rage-bar-container')?.remove();
+                card.classList.remove('has-rage-meter');
+                delete card.dataset.renderedRage;
+                return;
+            }
             const container = ensureRageMeter(card);
-            card.classList.toggle('has-rage-meter', Boolean(isHulk && container));
+            card.classList.toggle('has-rage-meter', Boolean(container));
             if (!container) return;
-            const bar = container.querySelector('.rage-bar');
+            const fluid = container.querySelector('.rage-fluid');
             const text = container.querySelector('.rage-text');
-            const rage = isHulk ? getHulkRageValue(unit) : 0;
-            if (bar) {
-                bar.style.width = `${Math.round((HEALTH_BAR_MAX_WIDTH * rage) / 100)}px`;
+            const rage = getHulkRageValue(unit);
+            const previous = Number(card.dataset.renderedRage);
+            if (fluid) {
+                fluid.style.width = `${rage}%`;
             }
             if (text) {
                 text.textContent = `${rage}/100`;
             }
+            container.setAttribute('aria-valuenow', String(rage));
+            container.title = `Rage ${rage}/100`;
+            container.classList.toggle('rage-empty', rage <= 0);
+            container.classList.toggle('rage-full', rage >= 100);
+            if (Number.isFinite(previous) && previous !== rage) {
+                const pulse = rage > previous ? 'rage-surge' : 'rage-drain';
+                container.classList.remove('rage-surge', 'rage-drain');
+                // Restart the pulse animation when rage changes twice in a row the same way.
+                void container.offsetWidth;
+                container.classList.add(pulse);
+                clearTimeout(container._ragePulseTimer);
+                container._ragePulseTimer = setTimeout(() => container.classList.remove(pulse), 900);
+            }
+            card.dataset.renderedRage = String(rage);
         };
 
         const getRickRevolverBullets = (unit) => {

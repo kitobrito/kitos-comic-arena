@@ -69,7 +69,9 @@ html.battle-scroll .character-card .rank-hat { position: absolute !important; le
 html.battle-scroll .enemy-characters .character-card .rank-hat { left: -34px !important; }
 html.battle-scroll .character-card .rank-hat.rank-hat-pokemon { left: -34px !important; top: -34px !important; width: 166px !important; height: 166px !important; }
 html.battle-scroll .enemy-characters .character-card .rank-hat.rank-hat-pokemon { left: -34px !important; }
-html.battle-scroll .character-card .rage-bar-container { left: 0 !important; width: 98px !important; }
+html.battle-scroll .character-card .rage-bar-container { left: 0 !important; top: 122px !important; width: 98px !important; height: 14px !important; border-width: 2px !important; border-color: var(--bs-ink) !important; border-radius: 0 !important; --rage-rise: -15px; }
+html.battle-scroll .character-card .rage-text { font: 700 11px/10px "BS Condensed", "Arial Narrow", sans-serif !important; }
+html.battle-scroll .character-card .rage-bubble { width: 4px; height: 4px; }
 /* The skill scroll (x 135-617): the queued-skill box at x 156 and four skills at x 253, 333, 413, 493 (71 x 72). */
 html.battle-scroll .player-characters .skillholder { position: absolute !important; left: 98px !important; top: 28px !important; width: 482px !important; height: 102px !important; z-index: 2 !important; }
 html.battle-scroll .player-characters .ingamescrollbehind { display: none !important; }
