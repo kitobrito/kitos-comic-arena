@@ -375,3 +375,11 @@ html#reference-home.tp-on[data-reference-layout="inner"] .reference-inner-conten
   /* The sidebar is full width on phones: keep the banner a sensible size and centred. */
   .shinobi-partners a.shinobi-partner-link { max-width: 360px; margin-left: auto; margin-right: auto; }
 }
+/* Arranging the character grid (admins): drag faces into the order everyone sees. */
+.shinobi-arrange-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; padding: 8px; border: 2px dashed var(--shinobi-orange); background: #fff8e6; }
+.shinobi-arrange-bar[hidden] { display: none; }
+.shinobi-arrange-note { flex: 1 1 100%; margin: 0; font-weight: 700; }
+.shinobi-arrange-message { font-weight: 700; }
+.shinobi-character-grid.is-arranging a.shinobi-character-card { cursor: grab; touch-action: none; user-select: none; }
+.shinobi-character-grid.is-arranging .shinobi-character-name { opacity: 1; }
+.shinobi-character-grid.is-arranging a.shinobi-character-card.is-dragging { cursor: grabbing; opacity: .55; border-color: var(--shinobi-orange); box-shadow: 0 0 0 2px var(--shinobi-orange); }
