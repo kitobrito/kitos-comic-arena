@@ -94,6 +94,14 @@
       ondblclick: () => { if (!pick.team.includes(entry.id)) toggleTeam(entry.id); },
     }, el('img', { src: entry.portrait, alt: '' }), el('span', {}, entry.name))));
 
+    // Wide screens: the scrolling list in the Select a Character box (face, name, main aether).
+    $('#char-list').replaceChildren(...roster.map(entry => el('button', {
+      type: 'button', role: 'option', class: `ff-char-item${pick.team.includes(entry.id) ? ' in-team' : ''}`,
+      'aria-selected': String(entry.id === pick.selected), dataset: { id: entry.id },
+      onclick: () => { pick.selected = entry.id; pick.skill = 0; renderSelect(); },
+      ondblclick: () => { if (!pick.team.includes(entry.id)) toggleTeam(entry.id); },
+    }, el('img', { src: entry.portrait, alt: '' }), el('span', {}, entry.name), entry.mainAether ? crystal(entry.mainAether) : null)));
+
     $('#team').replaceChildren(...[0, 1, 2].map(slot => {
       const id = pick.team[slot];
       const member = id && byId.get(id);

@@ -89,6 +89,7 @@
     unlock: 'None',
     portrait: 'art/warrior-face-pixel.png',
     render: 'art/warrior-render-pixel.png',
+    mainAether: 'strength', // the diamond beside the name in the wide-screen character list
     skills: [
       {
         id: 'warrior-sword-slash', name: 'Sword Slash', icon: 'art/warrior-sword-slash-px36.png',
@@ -130,6 +131,7 @@
     unlock: 'None',
     portrait: 'art/monk-face-pixel.png',
     render: 'art/monk-body-pixel.png',
+    mainAether: 'intelligence', // the diamond beside the name in the wide-screen character list
     passive: {
       name: 'Combo', icon: 'art/monk-combo-px36.png', comboMax: 5,
       description: 'The Monk generates combo points through Punch and Flurry of Punches. The Monk can store a maximum of 5 combo points.',
@@ -175,6 +177,7 @@
     unlock: 'None',
     portrait: 'art/black-mage-face-pixel.png',
     render: 'art/black-mage-chibi-pixel.png',
+    mainAether: 'intelligence', // the diamond beside the name in the wide-screen character list
     passive: {
       name: 'Mage\'s Spellbook', icon: 'art/black-mage-spellbook-px36.png',
       affinities: ['fire', 'frost', 'lightning'], affinityBonus: 10,
