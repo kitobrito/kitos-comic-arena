@@ -45,11 +45,11 @@
 
   function skillMeta(skill) {
     if (skill.empty) return el('div', { class: 'ff-skill-meta' }, el('span', {}, 'Waiting for its real skill.'));
-    if (skill.passive) return el('div', { class: 'ff-skill-meta' }, el('span', {}, el('b', {}, 'Passive '), 'Always on'));
+    if (skill.passive) return el('div', { class: 'ff-skill-meta' }, el('span', {}, el('b', {}, 'Passive: '), 'Always on'));
     return el('div', { class: 'ff-skill-meta' },
-      el('span', {}, el('b', {}, 'Cost '), costCrystals(skill.cost)),
-      el('span', {}, el('b', {}, 'Cooldown '), skill.cooldown ? String(skill.cooldown) : 'None'),
-      el('span', {}, el('b', {}, 'Classes '), skill.classes.join(', ') || 'None'));
+      el('span', {}, el('b', {}, 'Cost: '), costCrystals(skill.cost)),
+      el('span', {}, el('b', {}, 'Cooldown: '), skill.cooldown ? String(skill.cooldown) : 'None'),
+      el('span', {}, el('b', {}, 'Classes: '), skill.classes.join(', ') || 'None'));
   }
 
   // ---- Character select ------------------------------------------------------------------------
@@ -66,13 +66,15 @@
         : el('img', { class: 'ff-detail-face', src: fighter.portrait, alt: fighter.name }),
       el('div', {},
         el('h3', { class: 'ff-detail-name' }, fighter.name),
-        el('p', { class: 'ff-detail-job' }, fighter.blank ? `MAIN AETHER: ${AETHER_INFO[fighter.mainAether].name.toUpperCase()}`
-          : `JOB · MAX HEALTH ${E.MAX_HP}${fighter.unlock ? ` · UNLOCK: ${fighter.unlock.toUpperCase()}` : ''}`),
+        el('p', { class: 'ff-detail-job' },
+          el('span', {}, `Job: ${fighter.name}`), el('span', {}, `Max Health: ${E.MAX_HP}`),
+          fighter.blank ? el('span', { class: 'ff-detail-extra' }, `Main Aether: ${AETHER_INFO[fighter.mainAether].name}`)
+            : fighter.unlock ? el('span', { class: 'ff-detail-extra' }, `Unlock: ${fighter.unlock}`) : null),
         el('p', { class: 'ff-detail-text' }, fighter.description),
         fighter.blank ? el('span', { class: 'ff-tag' }, 'BLANK STARTER') : null,
         el('div', { class: 'ff-detail-actions' },
           el('button', { type: 'button', class: 'ff-button', id: 'team-toggle', onclick: () => toggleTeam(fighter.id),
-            disabled: !inTeam && pick.team.length >= 3 }, inTeam ? 'Remove from team' : 'Add to team'))),
+            disabled: !inTeam && pick.team.length >= 3 }, inTeam ? 'Remove from Team' : 'Add to Team'))),
       el('div', { class: 'ff-skillrow', role: 'group', 'aria-label': `${fighter.name}'s skills` },
         fighter.skills.map((entry, index) => el('button', {
           type: 'button', class: 'ff-skill-thumb', 'aria-pressed': String(index === pick.skill), 'aria-label': entry.name,

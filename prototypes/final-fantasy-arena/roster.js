@@ -2,7 +2,7 @@
 
 /* Final Fantasy Arena roster.
  *
- * Aether colours: Strength is red, Intelligence is blue, Vitality is green, Wisdom is white.
+ * Aether colours: Strength is red, Intelligence is blue, Vitality is green, Wisdom is white, Random is purple.
  * Each skill takes: name, description, icon (picture in art/), cost (strength, intelligence, vitality,
  * wisdom, random), cooldown (own turns), classes, target ('enemy', 'enemies', 'ally', 'allies', 'self'),
  * and effects. Effects land on every target in order, or on the user with on: 'self'.
@@ -227,7 +227,7 @@
     intelligence: { name: 'Intelligence', colour: '#2f7ff0' },
     vitality: { name: 'Vitality', colour: '#2fbf5b' },
     wisdom: { name: 'Wisdom', colour: '#f4f4f8' },
-    random: { name: 'Random', colour: '#15151c' },
+    random: { name: 'Random', colour: '#a46cf2' },
   };
 
   const affinities = {
