@@ -373,7 +373,14 @@
       slots.push(el('button', { type: 'button', class: `pb-slot${status.harmful ? ' harmful' : ''}`, 'aria-label': `${status.skill}: ${status.kind}`,
         onclick: event => { event.stopPropagation(); showStatus(status, left); } }, el('img', { src: status.icon, alt: '' }), el('b', {}, String(left))));
     }
-    while (slots.length < 5) slots.push(el('span', { class: 'pb-slot', 'aria-hidden': 'true' }));
+    // Six boxes (two rows of three): with more than six things on a character, the last box shows how
+    // many more, and pressing it lists every effect in the Selected Move box.
+    if (slots.length > 6) {
+      const extra = slots.length - 5;
+      slots.splice(5, slots.length, el('button', { type: 'button', class: 'pb-slot pb-more', 'aria-label': `${extra} more effects`,
+        onclick: event => { event.stopPropagation(); showAllEffects(fighterUnit); } }, `+${extra}`));
+    }
+    while (slots.length < 6) slots.push(el('span', { class: 'pb-slot', 'aria-hidden': 'true' }));
     const open = () => phoneCardClick(fighterUnit);
     return el('div', {
       class: `ff-card character-card pb-card${fighterUnit.alive ? '' : ' is-dead'}${targetable ? ' is-targetable' : ''}${E.has(game, fighterUnit, 'stun') ? ' is-stunned' : ''}${focused ? ' is-focus' : ''}`,
@@ -383,7 +390,16 @@
       onclick: open, onkeydown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } },
     }, el('img', { class: 'character-face', src: fighterUnit.fighter.portrait, alt: '' }),
     el('span', { class: 'ff-card-name' }, fighterUnit.fighter.name), passiveBadge(fighterUnit),
-    el('span', { class: 'pb-slots' }, slots.slice(0, 5)), hpBox(fighterUnit));
+    el('span', { class: 'pb-slots' }, slots.slice(0, 6)), hpBox(fighterUnit));
+  }
+
+  function showAllEffects(fighterUnit) {
+    const game = battle.game;
+    const lines = E.statusesOf(game, fighterUnit).map(status => {
+      const left = Math.max(1, Math.ceil((status.until - game.turn) / 2));
+      return el('p', {}, `${status.skill}: ${STATUS_TEXT[status.kind]?.(status) || status.kind} (${left} turn${left === 1 ? '' : 's'} left)`);
+    });
+    phoneMove({ title: `${fighterUnit.fighter.name}'s effects`, tag: `${lines.length} active`, lines });
   }
 
   function phoneCardClick(fighterUnit) {
@@ -407,8 +423,8 @@
       return [el('h2', {}, battle.names[side]), el('p', {}, status),
         menu ? el('button', { type: 'button', class: 'pb-menu-btn', 'aria-label': 'Battle menu', onclick: () => $('#pb-menu').showModal() }, '☰') : null];
     };
-    $('#pb-me').replaceChildren(...who(me, true));
-    $('#pb-them').replaceChildren(...who(them, false));
+    $('#pb-me').replaceChildren(...who(me, true).filter(Boolean));
+    $('#pb-them').replaceChildren(...who(them, false).filter(Boolean));
     $('#pb-me').classList.toggle('is-turn', turn === me && game.winner === null);
     $('#pb-them').classList.toggle('is-turn', turn === them && game.winner === null);
 
@@ -462,9 +478,9 @@
     const passive = fighterUnit.fighter.passive;
     const passiveNow = !passive ? '' : passive.comboMax ? `${fighterUnit.combo} of ${passive.comboMax} combo points. `
       : fighterUnit.affinity ? `Affinity: ${AFFINITY_INFO[fighterUnit.affinity]?.name || fighterUnit.affinity}. ` : '';
-    $('#pb-skills').replaceChildren(...buttons, passive ? el('button', { type: 'button', class: 'pb-passive', onclick: () => showPassive(fighterUnit) },
+    $('#pb-skills').replaceChildren(...buttons, ...[passive && el('button', { type: 'button', class: 'pb-passive', onclick: () => showPassive(fighterUnit) },
       el('span', {}, 'Passive'), el('img', { src: passive.icon, alt: '' }),
-      el('span', {}, el('b', {}, passive.name), el('small', {}, passiveNow + passive.description))) : null);
+      el('span', {}, el('b', {}, passive.name), el('small', {}, passiveNow + passive.description)))].filter(Boolean));
     $('#pb-skills').setAttribute('aria-label', `${fighterUnit.fighter.name}'s skills`);
     $('#pb-view-ally').setAttribute('aria-pressed', String(!enemyView));
     $('#pb-view-enemy').setAttribute('aria-pressed', String(enemyView));
