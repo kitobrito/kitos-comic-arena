@@ -171,7 +171,8 @@
     id: 'black-mage',
     name: 'Black Mage',
     job: 'Job',
-    description: 'A master of the black arts. Full description coming soon.',
+    description: 'A master of the black arts, the Black Mage calls on fire, frost and lightning to burn, freeze and strike down enemies, and can lull a foe to sleep before following up with a devastating spell.',
+    unlock: 'None',
     portrait: 'art/black-mage-face-pixel.png',
     render: 'art/black-mage-chibi-pixel.png',
     passive: {
