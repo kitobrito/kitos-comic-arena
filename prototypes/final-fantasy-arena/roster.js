@@ -173,7 +173,7 @@
     job: 'Job',
     description: 'A master of the black arts. Full description coming soon.',
     portrait: 'art/black-mage-face-pixel.png',
-    render: 'art/black-mage-body-pixel.png',
+    render: 'art/black-mage-chibi-pixel.png',
     passive: {
       name: 'Mage\'s Spellbook', icon: 'art/black-mage-spellbook-px36.png',
       affinities: ['fire', 'frost', 'lightning'], affinityBonus: 5,
