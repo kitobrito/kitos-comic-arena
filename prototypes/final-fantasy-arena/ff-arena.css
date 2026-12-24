@@ -366,4 +366,7 @@ body:has(#battle:not([hidden])) {
 }
 
 /* Skill and passive pictures are pixel art: keep their pixels sharp at any size. */
-.ff-skill img, .ff-skill-thumb img, .ff-queued img, .ff-effect img, .ff-news .ff-news-skill img { image-rendering: pixelated; }
+/* Face pictures and full body pictures are pixel art too. */
+.ff-skill img, .ff-skill-thumb img, .ff-queued img, .ff-effect img, .ff-news .ff-news-skill img,
+.ff-roster-item img, .ff-team-slot img, .ff-card .character-face, .ff-detail-face, .ff-detail-render,
+.ff-news .ff-news-render, .ff-news .ff-news-kit-head img { image-rendering: pixelated; }
