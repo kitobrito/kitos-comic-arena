@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script>
+    // Preview only (not for merge): absolute /scripts, /styles, /assets and /shinobi/art paths load from this copy of the repo,
+    // and the ladder and profiles come from data/ (made by the new server code, with today's real ladder players).
+    (function () {
+      const rel = v => {
+        if (!v) return null;
+        if (/^\/(scripts|styles|assets)\//.test(v)) return '..' + v.split('?')[0];
+        if (/^\/shinobi\/art\//.test(v)) return '../.shinobi-arena/art/' + v.slice('/shinobi/art/'.length).split('?')[0];
+        if (/^\/shinobi-profile\?user=/.test(v)) return 'shinobi-profile.html?' + v.split('?')[1];
+        if (v === '/shinobi-community') return 'shinobi-community.html';
+        return null;
+      };
+      const fix = node => { if (node.nodeType !== 1) return; for (const key of ['src', 'href']) { const v = rel(node.getAttribute(key)); if (v) node.setAttribute(key, v); } };
+      const deep = node => { fix(node); node && node.querySelectorAll && node.querySelectorAll('[src],[href]').forEach(fix); return node; };
+      for (const [proto, name] of [[Node.prototype, 'appendChild'], [Node.prototype, 'insertBefore'], [Element.prototype, 'append'], [Element.prototype, 'prepend'], [Element.prototype, 'replaceChildren']]) {
+        const real = proto[name];
+        proto[name] = function (...args) { args.forEach(a => a && a.nodeType && deep(a)); return real.apply(this, args); };
+      }
+      new MutationObserver(list => list.forEach(m => { if (m.type === 'attributes') fix(m.target); m.addedNodes.forEach(n => { fix(n); n.querySelectorAll && n.querySelectorAll('[src],[href]').forEach(fix); }); }))
+        .observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'href'] });
+      const realFetch = window.fetch.bind(window);
+      window.fetch = url => {
+        url = String(url);
+        if (url.includes('/shinobi/catalog/ladder.json')) return realFetch('data/ladder.json');
+        const player = /\/shinobi\/catalog\/player\/([^?]+)/.exec(url);
+        if (player) return realFetch('data/player/' + decodeURIComponent(player[1]).toLowerCase() + '.json');
+        return Promise.resolve(new Response('{}', { status: 404 }));
+      };
+    }());
+  </script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shinobi Arena Ladder</title>
+  <meta name="description" content="The Shinobi Arena ladder: the top ninja by ranked wins, and every rank from Academy Student to Hokage." />
+  <meta property="og:title" content="Shinobi Arena Ladder" />
+  <meta property="og:description" content="The Shinobi Arena ladder: the top ninja by ranked wins, and every rank from Academy Student to Hokage." />
+  <meta property="og:type" content="website" />
+  <link rel="stylesheet" href="/styles/tri-portal.css?v=no-tap-zoom-v1" />
+  <script src="/scripts/tri-portal.js?v=anime-arena-partner-1"></script>
+  <script src="/scripts/shinobi-terms.js?v=untargetable-1"></script>
+  <script src="/scripts/shinobi-site.js?v=bot-profiles-1" defer></script>
+</head>
+<body class="shinobi-page" data-page-arena="shinobi" data-shinobi-page="community">
+  <aside class="sidebar" data-shinobi-account aria-label="Account"></aside>
+  <main class="shinobi-main" data-shinobi-content></main>
+  <noscript><p>Shinobi Arena needs JavaScript to show this page.</p></noscript>
+</body>
+</html>
