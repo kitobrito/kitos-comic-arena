@@ -117,11 +117,14 @@
   }
 
   // ---- Battle state ----------------------------------------------------------------------------
-  const battle = { game: null, mode: 'bot', queue: [], picking: null, busy: false, timer: null, turnEndsAt: 0, names: [] };
+  const battle = { game: null, mode: 'bot', queue: [], picking: null, busy: false, timer: null, turnEndsAt: 0, names: [],
+    view: 'ally', focus: { ally: 0, enemy: 0 } };
   const viewSide = () => (battle.mode === 'bot' ? 0 : E.active(battle.game));
   const humanTurn = () => battle.game && battle.game.winner === null && (battle.mode === 'local' || E.active(battle.game) === 0);
   const unit = ref => E.unitAt(battle.game, ref);
-  const cardOf = ref => document.querySelector(`.ff-card[data-side-index="${ref.side}"][data-slot="${ref.slot}"]`);
+  // Desktop and phone layouts each draw a card per fighter: effects go to the one on screen.
+  const cardsOf = ref => [...document.querySelectorAll(`.ff-card[data-side-index="${ref.side}"][data-slot="${ref.slot}"]`)];
+  const cardOf = ref => { const all = cardsOf(ref); return all.find(node => node.getClientRects().length) || all[0] || null; };
   const queuedCosts = (exceptSlot = -1) => battle.queue.filter(entry => entry.slot !== exceptSlot)
     .flatMap(entry => E.effectiveSkill(battle.game, battle.game.teams[E.active(battle.game)][entry.slot], entry.skill).cost);
 
@@ -131,6 +134,8 @@
     battle.names = pick.mode === 'bot' ? ['You', 'Computer'] : ['Player 1', 'Player 2'];
     battle.game = E.create({ teams: [pick.team.slice(), others], roster, firstSide: Math.random() < 0.5 ? 0 : 1 });
     battle.queue = []; battle.picking = null; battle.busy = false;
+    battle.view = 'ally'; battle.focus = { ally: 0, enemy: 0 }; battle.enemyPick = null;
+    Scene.reset();
     $('#select').hidden = true;
     $('#battle').hidden = false;
     $('#battle-end').hidden = true;
@@ -158,9 +163,11 @@
     return box;
   }
   function setHp(ref, hp) {
-    const card = cardOf(ref);
-    if (!card) return;
+    for (const card of cardsOf(ref)) setHpOn(card, hp);
+  }
+  function setHpOn(card, hp) {
     const box = card.querySelector('.ff-hp');
+    if (!box) return;
     box.querySelector('b').textContent = `${hp}/${E.MAX_HP}`;
     box.querySelector('.ff-gauge > i').style.width = `${hp}%`;
     box.classList.toggle('low', hp <= 50 && hp > 25);
@@ -209,11 +216,18 @@
     const game = battle.game;
     return el('div', { class: 'ff-effects' }, E.statusesOf(game, fighterUnit).map(status => {
       const left = Math.max(1, Math.ceil((status.until - game.turn) / 2));
-      const show = () => info(el('h3', {}, status.skill), el('p', {}, STATUS_TEXT[status.kind]?.(status) || status.kind),
-        el('p', { class: 'ff-hint' }, `From ${status.source}. ${left} turn${left === 1 ? '' : 's'} left.`));
+      const show = () => showStatus(status, left);
       return el('button', { type: 'button', class: `ff-effect${status.harmful ? ' harmful' : ''}`, 'aria-label': `${status.skill}: ${status.kind}`,
         onclick: show, onmouseenter: show }, el('img', { src: status.icon, alt: '' }), el('b', {}, String(left)));
     }));
+  }
+
+  function showStatus(status, left) {
+    info(el('h3', {}, status.skill), el('p', {}, STATUS_TEXT[status.kind]?.(status) || status.kind),
+      el('p', { class: 'ff-hint' }, `From ${status.source}. ${left} turn${left === 1 ? '' : 's'} left.`));
+    phoneMove({ icon: status.icon, title: status.skill, tag: status.harmful ? 'Harmful effect' : 'Effect',
+      lines: [el('p', {}, STATUS_TEXT[status.kind]?.(status) || status.kind),
+        el('p', { class: 'ff-hint' }, `From ${status.source}. ${left} turn${left === 1 ? '' : 's'} left.`)] });
   }
 
   function renderBattle() {
@@ -276,9 +290,17 @@
     $('#ready').disabled = !mine || battle.busy;
     $('#open-exchange').disabled = !mine || battle.busy;
     $('#surrender').disabled = game.winner !== null || battle.busy || !humanTurn();
+    renderPhone({ me, them, turn, mine, candidates, pool, randomReserved });
   }
 
-  function info(...children) { $('#info').replaceChildren(...children); }
+  function info(...children) {
+    $('#info').replaceChildren(...children);
+    phoneMove({ lines: children.filter(Boolean).map(node => node.cloneNode(true)) });
+  }
+  function infoHint(text) {
+    $('#info').append(el('p', { class: 'ff-hint' }, text));
+    $('#pb-move-body').append(el('p', { class: 'ff-hint' }, text));
+  }
   function defaultInfo() {
     if (!battle.game) return;
     if (!humanTurn()) return info(el('h3', {}, `${battle.names[E.active(battle.game)]}'s turn`), el('p', { class: 'ff-hint' }, 'Waiting for their move.'));
@@ -295,6 +317,8 @@
     }
     info(el('h3', {}, `${fighterUnit.fighter.name}: ${skill.name}`), el('p', {}, skill.description), skillMeta(live),
       ...notes.map(note => el('p', { class: 'ff-hint ff-now' }, note)));
+    phoneMove({ icon: skill.icon, title: skill.name, tag: `${fighterUnit.fighter.name} Skill`,
+      lines: [el('p', {}, skill.description), phoneMeta(live), ...notes.map(note => el('p', { class: 'ff-hint' }, note))] });
   }
   function showPassive(fighterUnit) {
     const passive = fighterUnit.fighter.passive;
@@ -302,7 +326,243 @@
     const now = passive.comboMax ? `${fighterUnit.combo} of ${passive.comboMax} combo points stored.`
       : fighterUnit.affinity ? `Current affinity: ${AFFINITY_INFO[fighterUnit.affinity]?.name || fighterUnit.affinity}.` : '';
     info(el('h3', {}, `${fighterUnit.fighter.name}: Passive: ${passive.name}`), el('p', {}, passive.description), now ? el('p', { class: 'ff-hint ff-now' }, now) : null);
+    phoneMove({ icon: passive.icon, title: passive.name, tag: `${fighterUnit.fighter.name} Passive`,
+      lines: [el('p', {}, passive.description), now ? el('p', { class: 'ff-hint' }, now) : null] });
   }
+
+  // ---- Phone battle (tall screens) -----------------------------------------------------------------
+  // Drawn alongside the desktop battle from the same state; CSS shows one or the other.
+  function phoneMeta(skill) {
+    if (skill.empty || skill.passive) return null;
+    return el('p', { class: 'pb-meta' },
+      el('b', {}, 'Cost'), costCrystals(skill.cost), el('i', {}, '|'),
+      el('b', {}, 'Cooldown'), skill.cooldown ? String(skill.cooldown) : 'None', el('i', {}, '|'),
+      el('b', {}, 'Classes'), skill.classes.join(', ') || 'None');
+  }
+  function phoneMove({ icon = null, title = null, tag = '', lines = [] }) {
+    const body = $('#pb-move-body');
+    const picture = $('#pb-move-icon');
+    if (!body) return;
+    picture.hidden = !icon;
+    if (icon) picture.src = icon;
+    body.classList.toggle('is-wide', !icon);
+    body.replaceChildren(...(title ? [el('h3', {}, el('span', {}, title), tag ? el('small', {}, tag) : null)] : []),
+      ...lines.filter(Boolean));
+  }
+
+  function phoneCard(fighterUnit, targetable, focused, queuedSkill, onQueued) {
+    const game = battle.game;
+    const statuses = E.statusesOf(game, fighterUnit);
+    const slots = [];
+    if (queuedSkill) {
+      slots.push(el('button', { type: 'button', class: 'pb-slot is-queued', 'aria-label': `Cancel ${queuedSkill.name}`,
+        onclick: event => { event.stopPropagation(); onQueued(); } }, el('img', { src: queuedSkill.icon, alt: '' })));
+    }
+    for (const status of statuses) {
+      const left = Math.max(1, Math.ceil((status.until - game.turn) / 2));
+      slots.push(el('button', { type: 'button', class: `pb-slot${status.harmful ? ' harmful' : ''}`, 'aria-label': `${status.skill}: ${status.kind}`,
+        onclick: event => { event.stopPropagation(); showStatus(status, left); } }, el('img', { src: status.icon, alt: '' }), el('b', {}, String(left))));
+    }
+    while (slots.length < 5) slots.push(el('span', { class: 'pb-slot', 'aria-hidden': 'true' }));
+    const open = () => phoneCardClick(fighterUnit);
+    return el('div', {
+      class: `ff-card character-card pb-card${fighterUnit.alive ? '' : ' is-dead'}${targetable ? ' is-targetable' : ''}${E.has(game, fighterUnit, 'stun') ? ' is-stunned' : ''}${focused ? ' is-focus' : ''}`,
+      role: 'button', tabindex: '0',
+      dataset: { characterId: fighterUnit.id, sideIndex: String(fighterUnit.side), slot: String(fighterUnit.slot) },
+      'aria-label': `${fighterUnit.fighter.name}, ${fighterUnit.hp} health${targetable ? ', can be targeted' : ''}`,
+      onclick: open, onkeydown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } },
+    }, el('img', { class: 'character-face', src: fighterUnit.fighter.portrait, alt: '' }),
+    el('span', { class: 'ff-card-name' }, fighterUnit.fighter.name), passiveBadge(fighterUnit),
+    el('span', { class: 'pb-slots' }, slots.slice(0, 5)), hpBox(fighterUnit));
+  }
+
+  function phoneCardClick(fighterUnit) {
+    const game = battle.game;
+    if (!game) return;
+    if (battle.picking && humanTurn()) {
+      const actor = game.teams[E.active(game)][battle.picking.slot];
+      if (E.targets(game, actor, battle.picking.skill).candidates.includes(fighterUnit)) return clickCard(fighterUnit);
+    }
+    if (fighterUnit.side === viewSide()) { battle.focus.ally = fighterUnit.slot; battle.view = 'ally'; }
+    else { battle.focus.enemy = fighterUnit.slot; battle.view = 'enemy'; battle.enemyPick = null; }
+    clickCard(fighterUnit);
+    renderBattle();
+  }
+
+  function renderPhone({ me, them, turn, mine, candidates, pool, randomReserved }) {
+    const game = battle.game;
+    if (!$('#pb')) return;
+    const who = (side, menu) => {
+      const status = game.winner === null ? (turn === side ? 'TURN' : 'WAITING') : (game.winner === side ? 'WINNER' : 'DEFEATED');
+      return [el('h2', {}, battle.names[side]), el('p', {}, status),
+        menu ? el('button', { type: 'button', class: 'pb-menu-btn', 'aria-label': 'Battle menu', onclick: () => $('#pb-menu').showModal() }, '☰') : null];
+    };
+    $('#pb-me').replaceChildren(...who(me, true));
+    $('#pb-them').replaceChildren(...who(them, false));
+    $('#pb-me').classList.toggle('is-turn', turn === me && game.winner === null);
+    $('#pb-them').classList.toggle('is-turn', turn === them && game.winner === null);
+
+    // Your aether, each colour with how many you have left after the skills already picked.
+    $('#pb-aether').replaceChildren(...E.AETHER.map(type => el('span', {
+      class: `ff-aether-count chakra-item${pool[type] < game.aether[me][type] ? ' is-reserved' : ''}`,
+      dataset: { energyCounter: FX_TYPE[type], aether: type }, title: AETHER_INFO[type].name,
+    }, el('span', { class: 'chakra-box' }, crystal(type)), el('b', {}, String(pool[type])))),
+    el('span', { class: 'pb-aether-total' }, `Total ${E.total(pool)}${randomReserved ? ` · ${randomReserved} random` : ''}`));
+
+    const allies = game.teams[me];
+    const enemies = game.teams[them];
+    battle.focus.ally = Math.min(battle.focus.ally, allies.length - 1);
+    battle.focus.enemy = Math.min(battle.focus.enemy, enemies.length - 1);
+    $('#pb-allies').replaceChildren(...allies.map(fighterUnit => {
+      const queued = battle.queue.find(entry => entry.slot === fighterUnit.slot);
+      return phoneCard(fighterUnit, candidates.has(fighterUnit), battle.view === 'ally' && battle.focus.ally === fighterUnit.slot,
+        queued && fighterUnit.fighter.skills[queued.skill], () => { battle.queue = battle.queue.filter(entry => entry !== queued); renderBattle(); });
+    }));
+    $('#pb-enemies').replaceChildren(...enemies.map(fighterUnit => phoneCard(fighterUnit, candidates.has(fighterUnit),
+      battle.view === 'enemy' && battle.focus.enemy === fighterUnit.slot)));
+
+    Scene.update(me, them);
+
+    // Skills of the character you're looking at: your own to use, or an enemy's to read.
+    const enemyView = battle.view === 'enemy';
+    const fighterUnit = enemyView ? enemies[battle.focus.enemy] : allies[battle.focus.ally];
+    const buttons = fighterUnit.fighter.skills.map((skill, index) => {
+      const live = E.effectiveSkill(game, fighterUnit, index);
+      const cooldown = E.cooldownLeft(game, fighterUnit, index);
+      let usable = false;
+      if (!enemyView && mine) {
+        const check = E.usable(game, fighterUnit, index);
+        usable = check.ok && E.affordable(game.aether[me], [...queuedCosts(fighterUnit.slot), ...live.cost]);
+      }
+      const queued = !enemyView && battle.queue.some(entry => entry.slot === fighterUnit.slot && entry.skill === index);
+      const pressed = enemyView ? battle.enemyPick === index
+        : Boolean(battle.picking && battle.picking.slot === fighterUnit.slot && battle.picking.skill === index);
+      return el('button', {
+        type: 'button', 'aria-pressed': String(pressed),
+        class: `pb-skill${!enemyView && !usable ? ' is-off' : ''}${queued ? ' is-queued' : ''}${E.affinityMatch(fighterUnit, skill) ? ' is-boosted' : ''}`,
+        onclick: () => {
+          if (enemyView) { battle.enemyPick = index; showSkill(fighterUnit, index); renderBattle(); return; }
+          clickSkill(fighterUnit, index);
+          if (!battle.picking) renderBattle();
+        },
+      }, el('img', { src: skill.icon, alt: '' }), el('span', { class: 'pb-skill-name' }, skill.name),
+      el('span', { class: 'pb-skill-cost' }, costCrystals(live.cost),
+        el('span', {}, cooldown && fighterUnit.alive ? `CD ${cooldown}` : live.cooldown ? `CD ${live.cooldown}` : '—')));
+    });
+    const passive = fighterUnit.fighter.passive;
+    const passiveNow = !passive ? '' : passive.comboMax ? `${fighterUnit.combo} of ${passive.comboMax} combo points. `
+      : fighterUnit.affinity ? `Affinity: ${AFFINITY_INFO[fighterUnit.affinity]?.name || fighterUnit.affinity}. ` : '';
+    $('#pb-skills').replaceChildren(...buttons, passive ? el('button', { type: 'button', class: 'pb-passive', onclick: () => showPassive(fighterUnit) },
+      el('span', {}, 'Passive'), el('img', { src: passive.icon, alt: '' }),
+      el('span', {}, el('b', {}, passive.name), el('small', {}, passiveNow + passive.description))) : null);
+    $('#pb-skills').setAttribute('aria-label', `${fighterUnit.fighter.name}'s skills`);
+    $('#pb-view-ally').setAttribute('aria-pressed', String(!enemyView));
+    $('#pb-view-enemy').setAttribute('aria-pressed', String(enemyView));
+    $('#pb-confirm').disabled = !mine || battle.busy;
+  }
+
+  // ---- Battlefield sprites -------------------------------------------------------------------------
+  // Each fighter stands on the battlefield, allies on the left facing right and enemies facing them.
+  // Characters with animation frames (roster sprite) play them; the rest show their picture.
+  const Scene = (() => {
+    const actors = new Map();
+    let game = null;
+    let ticker = null;
+    const key = ref => `${ref.side}-${ref.slot}`;
+    const dualOn = (fighterUnit, spec) => spec.dual && battle.game && E.statusesOf(battle.game, fighterUnit, 'mode').some(status => status.mode === spec.dual);
+    const variant = (actor, name) => (dualOn(actor.unit, actor.spec) && actor.spec.frames[`${name}2`] ? `${name}2` : name);
+    function idleName(actor) {
+      const { unit: fighterUnit, spec } = actor;
+      if (!fighterUnit.alive && spec.frames.ko) return 'ko';
+      if (battle.game && (E.has(battle.game, fighterUnit, 'stun') || E.has(battle.game, fighterUnit, 'sleep')) && spec.frames.stun) return 'stun';
+      return variant(actor, 'idle');
+    }
+    function show(actor, name, frame) {
+      const count = actor.spec.frames[name];
+      if (!count) return;
+      if (actor.sheet !== name) { actor.img.src = `${actor.spec.base}${name}.png`; actor.sheet = name; actor.img.style.width = `${count * 100}%`; }
+      actor.img.style.left = `${-frame * 100}%`;
+    }
+    function tick() {
+      const now = performance.now();
+      for (const actor of actors.values()) {
+        if (!actor.spec || now < actor.next) continue;
+        if (actor.once) {
+          const { name, frame, hold, done } = actor.once;
+          if (frame < actor.spec.frames[name]) { show(actor, name, frame); actor.once.frame += 1; actor.next = now + 95; continue; }
+          if (hold) { actor.next = Infinity; done(); continue; }
+          actor.once = null; done();
+        }
+        const name = idleName(actor);
+        if (actor.loop !== name) { actor.loop = name; actor.frame = 0; }
+        const count = actor.spec.frames[name];
+        if (name === 'ko') { show(actor, name, count - 1); actor.next = now + 400; continue; }
+        show(actor, name, actor.frame % count);
+        actor.frame += 1;
+        actor.next = now + 170;
+      }
+    }
+    function build(fighterUnit, row, facesLeft) {
+      const spec = fighterUnit.fighter.sprite || null;
+      const node = el('div', { class: `pb-actor ${facesLeft ? 'is-enemy' : 'is-ally'}`, dataset: { row: String(row) } });
+      const actor = { unit: fighterUnit, spec, node, img: null, sheet: null, once: null, loop: null, frame: 0, next: 0 };
+      if (spec) {
+        // The box is --sprite-h tall (a share of the battlefield's height); the feet sit on the actor's point.
+        const H = 'var(--sprite-h)';
+        const box = el('div', { class: 'pb-sheet', style: `height:${H};width:calc(${H} * ${spec.w / spec.h});left:calc(${H} * ${-spec.ax / spec.h});top:calc(${H} * ${-spec.feet / spec.h})` });
+        actor.img = el('img', { alt: '' });
+        box.append(actor.img);
+        node.append(box);
+        const flip = facesLeft ? spec.faces === 'right' : spec.faces === 'left';
+        if (flip) node.style.transform = 'scaleX(-1)';
+        show(actor, idleName(actor), 0);
+      } else {
+        const picture = fighterUnit.fighter.render || fighterUnit.fighter.portrait;
+        node.append(el('img', { class: `pb-still${fighterUnit.fighter.render ? '' : ' is-face'}`, src: picture, alt: '' }));
+      }
+      actors.set(key(fighterUnit), actor);
+      return node;
+    }
+    return {
+      reset() { actors.clear(); game = null; },
+      update(me, them) {
+        const scene = $('#pb-scene');
+        if (!scene || !battle.game) return;
+        if (game !== battle.game || scene.dataset.view !== String(me)) {
+          game = battle.game;
+          actors.clear();
+          scene.dataset.view = String(me);
+          scene.replaceChildren(
+            ...game.teams[me].map((fighterUnit, i) => build(fighterUnit, i, false)),
+            ...game.teams[them].map((fighterUnit, i) => build(fighterUnit, i, true)));
+        }
+        for (const actor of actors.values()) {
+          actor.node.classList.toggle('is-dead', !actor.unit.alive);
+          actor.node.classList.toggle('is-stunned', E.has(battle.game, actor.unit, 'stun'));
+          actor.node.classList.toggle('is-focus', battle.view === (actor.unit.side === me ? 'ally' : 'enemy')
+            && (actor.unit.side === me ? battle.focus.ally : battle.focus.enemy) === actor.unit.slot);
+          if (!actor.once && actor.unit.alive && actor.next === Infinity) actor.next = 0;
+        }
+        if (!ticker) ticker = setInterval(tick, 40);
+      },
+      /** Plays one animation, then goes back to standing (or holds the last frame). */
+      play(ref, name, { hold = false } = {}) {
+        const actor = actors.get(key(ref));
+        if (!actor || !actor.spec) return Promise.resolve();
+        const sheet = variant(actor, name);
+        if (!actor.spec.frames[sheet]) return Promise.resolve();
+        return new Promise(resolve => {
+          if (actor.once) actor.once.done();
+          actor.once = { name: sheet, frame: 0, hold, done: resolve };
+          actor.next = 0;
+        });
+      },
+      async cast(fighterUnit, skill) {
+        if (fighterUnit.fighter.sprite?.frames.spellbook && E.affinityMatch(fighterUnit, skill)) await this.play(fighterUnit, 'spellbook');
+        if (skill.anim) await this.play(fighterUnit, skill.anim);
+      },
+    };
+  })();
 
   // ---- Picking skills and targets ----------------------------------------------------------------
   function clickSkill(fighterUnit, index) {
@@ -316,14 +576,14 @@
     const skill = E.effectiveSkill(game, fighterUnit, index);
     const check = E.usable(game, fighterUnit, index);
     if (!check.ok || !E.affordable(game.aether[fighterUnit.side], [...queuedCosts(fighterUnit.slot), ...skill.cost])) {
-      $('#info').append(el('p', { class: 'ff-hint' }, check.ok ? 'Not enough aether left this turn.' : check.reason));
+      infoHint(check.ok ? 'Not enough aether left this turn.' : check.reason);
       return;
     }
     battle.queue = battle.queue.filter(entry => entry.slot !== fighterUnit.slot);
     battle.picking = { slot: fighterUnit.slot, skill: index };
     renderBattle();
-    $('#info').append(el('p', { class: 'ff-hint' }, E.targets(game, fighterUnit, index).mode === 'all'
-      ? 'Click any highlighted character to use it.' : 'Click a highlighted character to target them.'));
+    infoHint(E.targets(game, fighterUnit, index).mode === 'all'
+      ? 'Pick any highlighted character to use it.' : 'Pick a highlighted character to target them.');
   }
 
   function clickCard(fighterUnit) {
@@ -349,9 +609,15 @@
     stopTimer();
     battle.turnEndsAt = performance.now() + seconds * 1000;
     const fill = $('#timer-fill');
+    const phoneFill = $('#pb-timer-fill');
+    const phoneTime = $('#pb-time');
     const tick = () => {
       const left = Math.max(0, battle.turnEndsAt - performance.now());
       fill.style.width = `${(left / (seconds * 1000)) * 100}%`;
+      phoneFill.style.width = fill.style.width;
+      const secs = Math.ceil(left / 1000);
+      phoneTime.textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+      phoneTime.classList.toggle('is-low', secs <= 10);
       if (left <= 0) { stopTimer(); onExpire?.(); return; }
       battle.timer = requestAnimationFrame(tick);
     };
@@ -501,16 +767,19 @@
           info(el('h3', {}, event.chained ? `${skill.name} chains to another enemy` : `${actor.fighter.name} uses ${skill.name}`),
             el('p', {}, skill.description));
           $('#announce').textContent = `${actor.fighter.name} uses ${skill.name}.`;
+          const moves = fx(() => Scene.cast(actor, skill));
           await within(fx(() => window.BattleFX?.cast({
             actor: cardOf(event.actor), targets: event.targets.map(cardOf), characterId: event.characterId,
             skillId: event.skillId, fallbackProfile: fxProfile(skill),
           })), 1600);
+          await within(moves, 1400);
           break;
         }
         case 'damage':
           setHp(event.target, event.hp);
           number(event.target, String(event.amount));
           if (event.amount) fx(() => window.BattleFX?.recoil(cardOf(event.target), -event.amount, { affliction: event.affliction }));
+          if (event.amount) fx(() => Scene.play(event.target, 'hurt'));
           await wait(260);
           break;
         case 'heal':
@@ -538,8 +807,9 @@
           break;
         case 'death': {
           const target = cardOf(event.target);
+          fx(() => Scene.play(event.target, 'ko', { hold: true }));
           await within(fx(() => window.BattleFX?.death(target, { killerId: event.killerId, skillId: event.skillId })), 2600);
-          target?.classList.add('is-dead');
+          cardsOf(event.target).forEach(node => node.classList.add('is-dead'));
           break;
         }
         default: break;
@@ -556,6 +826,7 @@
     const winners = [...document.querySelectorAll(`.ff-card[data-side-index="${game.winner}"]`)];
     const losers = [...document.querySelectorAll(`.ff-card[data-side-index="${1 - game.winner}"]`)];
     fx(() => window.BattleFX?.victory(winners));
+    game.teams[game.winner].filter(fighterUnit => fighterUnit.alive).forEach(fighterUnit => fx(() => Scene.play(fighterUnit, 'victory', { hold: true })));
     fx(() => window.BattleFX?.defeat(losers));
     const won = battle.mode === 'bot' ? game.winner === 0 : true;
     $('#end-title').textContent = battle.mode === 'bot' ? (won ? 'VICTORY' : 'DEFEAT') : `${battle.names[game.winner].toUpperCase()} WINS`;
@@ -644,6 +915,13 @@
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape' && battle.picking) { battle.picking = null; renderBattle(); }
     });
+    $('#pb-confirm').addEventListener('click', pressReady);
+    $('#pb-view-ally').addEventListener('click', () => { battle.view = 'ally'; renderBattle(); });
+    $('#pb-view-enemy').addEventListener('click', () => { battle.view = 'enemy'; renderBattle(); });
+    const menuDo = button => () => { $('#pb-menu').close(); $(button).click(); };
+    $('#pb-exchange').addEventListener('click', menuDo('#open-exchange'));
+    $('#pb-log').addEventListener('click', menuDo('#open-log'));
+    $('#pb-surrender').addEventListener('click', menuDo('#surrender'));
     fx(() => window.BattleFX?.ready?.());
   }
 

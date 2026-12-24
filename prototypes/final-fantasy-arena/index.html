@@ -10,13 +10,13 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&display=swap">
   <link rel="stylesheet" href="../styles/battle-fx.css">
   <link rel="stylesheet" href="../styles/energy-fx.css?v=energy-fx-ff-1">
-  <link rel="stylesheet" href="ff-arena.css?v=9">
-  <script defer src="roster.js?v=15"></script>
+  <link rel="stylesheet" href="ff-arena.css?v=10">
+  <script defer src="roster.js?v=16"></script>
   <script defer src="engine.js?v=3"></script>
-  <script defer src="news.js?v=8"></script>
+  <script defer src="news.js?v=9"></script>
   <script defer src="../scripts/battle-fx.js" data-asset-root="../"></script>
   <script defer src="../scripts/energy-fx.js?v=energy-fx-ff-1"></script>
-  <script defer src="app.js?v=4"></script>
+  <script defer src="app.js?v=5"></script>
 </head>
 <body class="arena-mode-ff" data-energy-word="AETHER">
   <main id="select" class="ff-screen ff-select" aria-label="Character select">
@@ -85,6 +85,32 @@
       </ul>
       <section class="ff-panel ff-info" id="info" aria-live="polite"></section>
     </footer>
+    <!-- Phone battle (tall screens), laid out like kito's mockup. -->
+    <div class="pb" id="pb">
+      <div class="pb-top">
+        <div class="ff-panel pb-who" id="pb-me"></div>
+        <div class="ff-panel pb-clock">
+          <div class="pb-time" id="pb-time" aria-label="Time left this turn">1:00</div>
+          <div class="ff-gauge" aria-hidden="true"><i id="pb-timer-fill"></i></div>
+          <div class="pb-aether" id="pb-aether" aria-label="Your aether"></div>
+        </div>
+        <div class="ff-panel pb-who pb-them" id="pb-them"></div>
+      </div>
+      <div class="pb-mid">
+        <div class="ff-panel pb-team pb-ally" id="pb-allies" aria-label="Your team"></div>
+        <div class="pb-scene scene-field" id="pb-scene" aria-hidden="true"></div>
+        <div class="ff-panel pb-team pb-enemy" id="pb-enemies" aria-label="Enemy team"></div>
+      </div>
+      <section class="ff-panel pb-move" aria-live="polite"><h2 class="pb-move-title">Selected Move</h2><img class="pb-move-icon" id="pb-move-icon" alt="" hidden><div class="pb-move-body is-wide" id="pb-move-body"></div></section>
+      <section class="ff-panel pb-skills" id="pb-skills" aria-label="Skills"></section>
+      <div class="pb-actions">
+        <div class="ff-panel pb-views">
+          <button type="button" class="pb-btn" id="pb-view-ally" aria-pressed="true">View Ally Moves</button>
+          <button type="button" class="pb-btn" id="pb-view-enemy" aria-pressed="false">View Enemy Moves</button>
+        </div>
+        <div class="ff-panel pb-confirm-box"><button type="button" class="pb-btn" id="pb-confirm">Confirm</button></div>
+      </div>
+    </div>
     <p id="announce" class="visually-hidden" role="status"></p>
     <div class="ff-end" id="battle-end" hidden>
       <div class="ff-panel ff-end-panel" role="dialog" aria-labelledby="end-title">
@@ -140,6 +166,12 @@
     <div class="ff-dialog-buttons"><button type="button" class="ff-button" id="handoff-ok">OK</button></div>
   </dialog>
 
+  <dialog id="pb-menu" class="ff-panel ff-dialog pb-menu-dialog" aria-label="Battle menu">
+    <button type="button" class="pb-btn" id="pb-exchange">Exchange Aether</button>
+    <button type="button" class="pb-btn" id="pb-log">Battle Log</button>
+    <button type="button" class="pb-btn" id="pb-surrender">Surrender</button>
+    <button type="button" class="pb-btn" data-close>Close</button>
+  </dialog>
   <dialog id="news-dialog" class="ff-panel ff-dialog ff-news" aria-labelledby="news-title">
     <h2 class="ff-heading" id="news-title">News</h2>
     <div id="news-body"></div>
