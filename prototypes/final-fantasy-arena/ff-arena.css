@@ -313,3 +313,54 @@ body:has(#battle:not([hidden])) {
   .ff-skill { width: 50px; height: 50px; }
   .ff-battle-foot { grid-template-columns: 1fr; }
 }
+
+/* ---- Tall screens (phones, also in desktop mode): character select fills the screen ------------- */
+/* Everything is sized in vw so the layout scales with the screen and its natural height is about two
+   screen widths, close to a phone's height. The roster row takes any height that is left over. */
+@media (max-aspect-ratio: 3/4) {
+  .ff-select {
+    max-width: none; min-height: 100vh; min-height: 100dvh; padding: 2vw; gap: 2vw; align-content: stretch;
+    grid-template-columns: 1fr 1fr 31vw;
+    grid-template-rows: auto auto auto minmax(auto, 1fr) auto auto;
+    grid-template-areas: "top top top" "note note note" "detail detail detail" "roster roster roster" "team team start" "options options start";
+  }
+  .ff-select .ff-panel { padding: 2vw; border-radius: 1.4vw; }
+  .ff-select .ff-heading { font-size: 2.2vw; margin-bottom: 1.4vw; }
+  .ff-topbar { flex-wrap: wrap; justify-content: center; gap: 1.4vw 2vw; padding: 1.6vw 2vw; border-radius: 1.4vw; }
+  .ff-logo { margin-right: auto; }
+  .ff-logo span { font-size: 4.6vw; }
+  .ff-logo b { font-size: 2.2vw; letter-spacing: 1.6vw; }
+  .ff-arenas, .ff-topbtns { gap: 1vw; }
+  .ff-arenas a, .ff-arenas span, .ff-topbtns a, .ff-topbtns button { font-size: 1.9vw; padding: 1vw 1.6vw; border-radius: 1vw; }
+  .ff-prototype { font-size: 1.9vw; margin: 0; }
+
+  .ff-detail-body, .ff-detail-body.has-render { grid-template-columns: 34vw 1fr; gap: 2.2vw 2.6vw; }
+  .ff-detail-render, .ff-detail-face { width: 34vw; height: 42vw; object-fit: cover; border-radius: 1vw; }
+  .ff-detail-name { font-size: 5.4vw; }
+  .ff-detail-job { font-size: 2.2vw; margin: .6vw 0 1.4vw; }
+  .ff-detail-text { font-size: 2.7vw; }
+  .ff-tag { font-size: 1.9vw; }
+  .ff-detail-actions { margin-top: 1.8vw; }
+  .ff-select .ff-button { font-size: 3vw; padding: 1vw 2vw 1vw 6vw; }
+  .ff-skillrow { gap: 1.8vw; }
+  .ff-skill-thumb { width: 14vw; height: 14vw; border-radius: 1vw; }
+  .ff-skill-text { min-height: 16vw; padding: 1.8vw 2.2vw; border-radius: 1.2vw; }
+  .ff-skill-text h3 { font-size: 3.3vw; margin-bottom: .8vw; }
+  .ff-skill-text p { font-size: 2.7vw; }
+  .ff-skill-meta { font-size: 2.3vw; gap: .6vw 2.4vw; }
+  .ff-skill-meta .ff-crystal { width: 2.4vw; height: 2.7vw; }
+
+  .ff-roster-grid { grid-template-columns: repeat(6, 1fr); gap: 1.6vw; padding: 1.6vw 1.6vw 1.6vw 4vw; align-content: center; border-radius: 1.2vw; }
+  .ff-roster-item { width: auto; border-radius: 1.2vw; }
+  .ff-roster-item span { font-size: 1.7vw; padding: .4vw 0; }
+  .ff-roster-item[aria-selected="true"]::before { left: -4vw; top: 3vw; width: 4.4vw; height: 2.8vw; }
+  .ff-legend { font-size: 2.3vw; gap: 1vw 3vw; margin-top: 1.6vw; justify-content: center; }
+  .ff-legend .ff-crystal { width: 2.4vw; height: 2.7vw; }
+
+  .ff-team-slots { gap: 2vw; padding: 0 4vw; }
+  .ff-team-slot button { font-size: 2.2vw; border-radius: 1.2vw; }
+  .ff-team-status { font-size: 2.2vw; margin-top: 1.4vw; }
+  .ff-options .ff-menu button { font-size: 3vw; padding: .8vw 1.6vw .8vw 6vw; }
+  .ff-start { font-size: 6vw; border-radius: 1.8vw; }
+  .ff-select .ff-button::before, .ff-select .ff-menu button::before { width: 5vw; height: 3.2vw; }
+}
