@@ -4,6 +4,7 @@ const express = require('express');
 const { randomUUID, randomBytes, createHash } = require('node:crypto');
 const path = require('node:path');
 const { buildShinobiBattlePage } = require('./shinobi-battle-page.cjs');
+const createShinobiBotPlayers = require('./shinobi-bot-players.cjs');
 const chatMaxLength = 240;
 const chatMinInterval = 900;
 const chatHistoryLimit = 50;
@@ -150,14 +151,18 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
             { 'shinobiArena.ranked.wins': { $gt: 0 } }, { 'shinobiArena.ranked.losses': { $gt: 0 } },
             { 'shinobiArena.ranked.experience': { $gt: 0 } },
         ] }, { projection: { username: 1, shinobiArena: 1, 'profile.avatarUrl': 1, 'profile.clan': 1 } }).toArray();
-        const players = found.map(user => ({ user, ranked: getEconomy(user.shinobiArena).ranked }))
+        // The stand-in players (computer opponents) sit on the ladder too, by their experience like anyone
+        // else. A bot whose name a real account has taken stays off it.
+        const taken = new Set(await takenBotNames());
+        const everyone = found.concat(botList().filter(bot => !taken.has(bot.usernameLower)));
+        const players = everyone.map(user => ({ user, ranked: getEconomy(user.shinobiArena).ranked }))
             .sort((a, b) => b.ranked.experience - a.ranked.experience || b.ranked.wins - a.ranked.wins ||
                 a.ranked.losses - b.ranked.losses || a.user.username.localeCompare(b.user.username));
         return players;
     }
     // The six best Kage (by experience) each get their own title and hat.
     async function kageTitles() {
-        const kage = (await rankedPlayers()).filter(entry => levelFor(entry.ranked.experience) >= ranks.at(-1)[1]);
+        const kage = (await rankedPlayers()).filter(entry => !entry.user.bot && levelFor(entry.ranked.experience) >= ranks.at(-1)[1]);
         return new Map(kage.slice(0, topKageTitles.length).map((entry, index) => [entry.user.username, topKageTitles[index]]));
     }
 
@@ -170,13 +175,32 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
     // What the Naruto-Arena layout shows about a player: avatar, clan and ladder position.
     function publicAvatar(user) {
         const avatar = user?.profile?.avatarUrl;
-        return typeof avatar === 'string' && /^(?:https?:\/\/|\/?assets\/)/i.test(avatar)
+        return typeof avatar === 'string' && /^(?:https?:\/\/|\/?assets\/|\/shinobi\/catalog\/art\/)/i.test(avatar)
             ? avatar.startsWith('assets/') ? '/' + avatar : avatar : undefined;
     }
     function clanLabel(user) {
         const clan = user?.profile?.clan;
         const label = clan && (clan.abbreviation || clan.name);
         return typeof label === 'string' && label.trim() ? label.trim().slice(0, 24) : undefined;
+    }
+    function botList() {
+        return botPlayers.list();
+    }
+    // Bot names that a real account also uses (checked every few minutes): those bots stay off the ladder
+    // and their profile links open the real player.
+    let takenNames = { at: 0, names: [] };
+    async function takenBotNames() {
+        const users = getUsers();
+        if (typeof users?.find !== 'function' || !botList().length) return [];
+        if (Date.now() - takenNames.at < 5 * 60_000) return takenNames.names;
+        try {
+            const found = await users.find({ usernameLower: { $in: botList().map(bot => bot.usernameLower) } },
+                { projection: { usernameLower: 1, username: 1 } }).toArray();
+            takenNames = { at: Date.now(), names: found.map(user => String(user.usernameLower ?? user.username).toLowerCase()) };
+        } catch {
+            return takenNames.names;
+        }
+        return takenNames.names;
     }
     async function ladderRank(ranked, username) {
         if (!ranked || ranked.wins + ranked.losses === 0) return undefined;
@@ -316,19 +340,20 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         const id = randomUUID();
         const team = engine.randomTeam();
         // The computer opponent plays as one of the stand-in players, with that player's rank.
-        const level = botProfile(id)?.level;
+        const level = botProfile(botAccount(id))?.level;
         const rank = level ? ranks[rankIndexFor(level)][0] : ranks[0][0];
         Object.assign(entry, { match: await createMatch([username, `${bots.name(id)} (Bot)`],
             [entry.rank, rank], [entry.team, team], entry.mode, true, id), side: 0 });
     }
-    // The stand-in player behind a computer opponent: level and record (the same every time for a match). The
-    // stand-ins' avatars are Comic Arena pictures, so Shinobi keeps the ANBU mask for them.
-    function botProfile(id) {
-        const profile = bots?.profile?.(id);
-        if (!profile) return undefined;
-        const count = value => Math.max(0, Math.floor(Number(value) || 0));
-        return { level: Math.min(maxLevel, Math.max(1, count(profile.level))),
-            ranked: { wins: count(profile.wins), losses: count(profile.losses) } };
+    // The stand-in player behind a computer opponent (the same one every time for a match): their Shinobi
+    // account's level, record and avatar, as their profile and the ladder show them.
+    function botAccount(id) {
+        return bots ? botPlayers.find(bots.name(id)) : null;
+    }
+    function botProfile(user) {
+        if (!user) return undefined;
+        const { level, ranked } = getEconomy(user.shinobiArena);
+        return { level, ranked: { wins: ranked.wins, losses: ranked.losses }, avatarUrl: publicAvatar(user) };
     }
 
     function playBotTurn(match) {
@@ -474,6 +499,12 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
     const assetUrl = ref => (ref && siteArt[ref.asset] !== undefined
         ? `/shinobi/catalog/art/${ref.asset}?v=${artVersion(ref.asset)}` : null);
     const portraitOf = fighter => assetUrl(fighter.images.find(ref => ref.kind === 'pageborda') ?? fighter.images[0]);
+    // The stand-in players behind the computer opponents, with full accounts (see shinobi-bot-players.cjs).
+    const botPlayers = createShinobiBotPlayers({
+        accounts: bots?.accounts ?? [], engine, roster: siteRoster, missions: siteMissions, offers, characterUnlocks,
+        ranks, rankIndexFor, levelFor, costOfLevel, maxExperience, progressKey, portraitOf,
+        rankOf: globalThis.ShinobiMissions.rankOf, defaultAvatar: bots?.defaultAvatar,
+    });
     const unlockMissions = new Map();
     for (const mission of siteMissions) for (const id of mission.unlocks) {
         if (!unlockMissions.has(id)) unlockMissions.set(id, []);
@@ -521,6 +552,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         onChange: () => { rosterJson = undefined; missionsJson = undefined; },
     });
     router.loadCharacterEdits = characterEditor.load;
+    router.botPlayers = botPlayers;
     function sitePlayer(user, titles = new Map()) {
         const { ranked, level } = getEconomy(user.shinobiArena);
         let rank = ranks[rankIndexFor(level)][0];
@@ -543,7 +575,8 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
             .type(data[1]).send(Buffer.from(data[2], 'base64'));
     });
     router.get('/catalog/ladder.json', async (_req, res) => {
-        const players = (await rankedPlayers()).slice(0, 50);
+        // The stand-in players take about a hundred places, so the ladder lists 150 to keep real players on it.
+        const players = (await rankedPlayers()).slice(0, 150);
         const titles = await kageTitles();
         res.set('Cache-Control', 'no-store').json({ players: players.map(({ user }) => sitePlayer(user, titles)) });
     });
@@ -553,7 +586,8 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         if (!name || typeof users?.findOne !== 'function') return res.sendStatus(404);
         const user = await users.findOne({ usernameLower: name.toLowerCase() }, {
             projection: { username: 1, shinobiArena: 1, 'profile.avatarUrl': 1, 'profile.clan': 1, createdAt: 1 },
-        }) ?? await users.findOne({ username: name }, { projection: { username: 1, shinobiArena: 1, 'profile.avatarUrl': 1, 'profile.clan': 1, createdAt: 1 } });
+        }) ?? await users.findOne({ username: name }, { projection: { username: 1, shinobiArena: 1, 'profile.avatarUrl': 1, 'profile.clan': 1, createdAt: 1 } })
+            ?? botPlayers.find(name);
         if (!user) return res.sendStatus(404);
         const economy = await playerEconomy(user);
         const player = sitePlayer(user);
@@ -783,7 +817,10 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         if (!match) return res.sendStatus(204);
         const players = await Promise.all(match.players.map(async (username, side) => {
             if (match.bot && side === 1) {
-                return { username: displayedPlayerName(match, side), rank: match.playerRanks?.[side], bot: true, ...botProfile(entry.match) };
+                const name = displayedPlayerName(match, side);
+                const bot = botPlayers.find(name);
+                return { username: name, rank: match.playerRanks?.[side], ...botProfile(bot),
+                    ladderRank: bot ? await ladderRank(getEconomy(bot.shinobiArena).ranked, bot.username) : undefined };
             }
             const user = await getUsers().findOne({ username }, { projection: { username: 1, shinobiArena: 1, 'profile.avatarUrl': 1, 'profile.clan': 1 } });
             if (!user) return { username, rank: match.playerRanks?.[side] };

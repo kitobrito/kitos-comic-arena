@@ -687,6 +687,7 @@
         var stats = el('dl', 'shinobi-profile-stats');
         [['Clan', player.clan || 'Clanless'], ['Ladder rank', player.ladderRank ? '#' + player.ladderRank : 'Unranked'],
           ['Ranked record', player.ranked.wins + ' - ' + player.ranked.losses + ' (' + ratio(player.ranked) + ')'],
+          ['Games played', String(player.ranked.wins + player.ranked.losses)],
           ['Characters unlocked', player.unlocked + ' of ' + player.rosterSize], ['Missions completed', String(player.missionsCompleted.length)],
           ['Member since', player.joined ? new Date(player.joined).toLocaleDateString() : '—']].forEach(function (pair) {
           stats.append(el('dt', '', pair[0]), el('dd', '', pair[1]));
