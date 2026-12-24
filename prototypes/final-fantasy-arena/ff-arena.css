@@ -607,6 +607,43 @@ body:has(#battle:not([hidden])) {
 
 .pb-actions { grid-template-columns: 2fr 1fr; }
 
+/* Wide screens: keep the lower boxes compact so the teams and the battlefield get the height. */
+@media not all and (max-aspect-ratio: 3/4) {
+  .pb { grid-template-rows: calc(8 * var(--u)) minmax(calc(38 * var(--u)), 1fr) auto calc(9 * var(--u)); }
+  .pb-team { justify-content: space-between; padding: calc(.8 * var(--u)); gap: calc(.4 * var(--u)); }
+  .pb .ff-card.pb-card { grid-template-columns: calc(8 * var(--u)) minmax(0, 1fr); padding: calc(.4 * var(--u)); gap: calc(.3 * var(--u)) calc(1 * var(--u)); }
+  .pb .pb-card .character-face { width: calc(8 * var(--u)); height: calc(8 * var(--u)); }
+  .pb .ff-card.pb-card.is-dead::after { width: calc(8 * var(--u)); height: calc(8 * var(--u)); }
+  .pb-clock { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: calc(.6 * var(--u)) calc(1.6 * var(--u)); padding: calc(.8 * var(--u)) calc(1.6 * var(--u)); width: calc(40 * var(--u)); }
+  .pb-clock .pb-aether { grid-column: 1 / -1; }
+  .pb-clock .pb-time { font-size: calc(3.6 * var(--u)); }
+  .pb-aether { font-size: calc(2.4 * var(--u)); }
+  .pb-aether-total { flex-basis: auto; font-size: calc(1.8 * var(--u)); }
+  .pb-scene { --sprite-h: min(25cqh, 30cqw); --row0: 47%; --row1: 71%; --row2: 95%; --ally-x: 27%; --enemy-x: 73%; }
+  .pb-move { min-height: 0; grid-template-columns: calc(13 * var(--u)) minmax(0, 1fr); padding: calc(1 * var(--u)) calc(1.8 * var(--u)) calc(1.2 * var(--u)); gap: calc(.8 * var(--u)) calc(1.8 * var(--u)); }
+  .pb-move-icon { width: calc(13 * var(--u)); height: calc(13 * var(--u)); }
+  .pb-move-title { font-size: calc(2.2 * var(--u)); padding-bottom: calc(.6 * var(--u)); }
+  .pb-move-body h3 { font-size: calc(2.8 * var(--u)); }
+  .pb-move-body p { font-size: calc(1.9 * var(--u)); }
+  .pb-skills { gap: calc(1 * var(--u)); padding: calc(1.2 * var(--u)); }
+  .pb-skill { grid-template-columns: calc(6 * var(--u)) minmax(0, 1fr); padding: calc(.6 * var(--u)); gap: calc(.2 * var(--u)) calc(1.2 * var(--u)); }
+  .pb-skill img { width: calc(6 * var(--u)); height: calc(6 * var(--u)); }
+  .pb-skill-name { font-size: calc(2.2 * var(--u)); }
+  .pb-skill-cost { font-size: calc(1.8 * var(--u)); }
+  .pb-passive { padding: calc(.6 * var(--u)) calc(1.2 * var(--u)); gap: calc(1.2 * var(--u)); grid-template-columns: auto calc(4.4 * var(--u)) minmax(0, 1fr); }
+  .pb-passive img { width: calc(4.4 * var(--u)); height: calc(4.4 * var(--u)); }
+  .pb-passive b { font-size: calc(2.1 * var(--u)); }
+  .pb-passive small { font-size: calc(1.6 * var(--u)); }
+  .pb-passive > span:first-child { font-size: calc(1.8 * var(--u)); padding: calc(.4 * var(--u)) calc(1 * var(--u)); }
+  .pb-btn { min-height: calc(5.6 * var(--u)); font-size: calc(2.3 * var(--u)); }
+  .pb-views, .pb-confirm-box { padding: calc(.9 * var(--u)); }
+  #pb-confirm { font-size: calc(2.8 * var(--u)); }
+  .pb-who h2 { font-size: calc(3 * var(--u)); }
+  .pb-who p { font-size: calc(1.8 * var(--u)); margin-top: calc(.3 * var(--u)); }
+  .pb-who { padding: calc(.8 * var(--u)) calc(1.6 * var(--u)); }
+  .pb-menu-btn { width: calc(4.4 * var(--u)); height: calc(4.4 * var(--u)); top: 50%; transform: translateY(-50%); }
+}
+
 /* Tall screens: the phone mockup, stacked top to bottom and sized to the screen width. */
 @media (max-aspect-ratio: 3/4) {
   .ff-battle { display: block; --u: 1vw; }
@@ -617,9 +654,12 @@ body:has(#battle:not([hidden])) {
   .pb-top { display: grid; grid-template-columns: 1fr calc(40 * var(--u)) 1fr; gap: calc(1.6 * var(--u)); align-items: start; }
   .pb-mid { display: grid; grid-template-columns: calc(30 * var(--u)) minmax(0, 1fr) calc(30 * var(--u)); gap: calc(1.6 * var(--u)); min-height: 0; }
   #pb > *, #pb .pb-top > *, #pb .pb-mid > * { grid-area: auto; }
-  .pb-clock { width: auto; justify-self: stretch; z-index: auto; }
+  .pb-clock { width: auto; justify-self: stretch; z-index: auto; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: calc(.8 * var(--u)) calc(1.6 * var(--u)); }
+  .pb-clock .pb-aether { grid-column: 1 / -1; }
+  .pb-time { font-size: calc(3.8 * var(--u)); }
+  .pb-aether-total { flex-basis: auto; }
   .pb-who { min-height: calc(11 * var(--u)); }
-  .pb-scene { --sprite-h: 34cqh; --row0: 36%; --row1: 64%; --row2: 92%; --ally-x: 25%; --enemy-x: 75%; }
+  .pb-scene { --sprite-h: min(30cqh, 44cqw); --row0: 36%; --row1: 64%; --row2: 92%; --ally-x: 26%; --enemy-x: 74%; }
   .pb-actions { grid-template-columns: minmax(0, 1fr) calc(26 * var(--u)); }
 }
 
