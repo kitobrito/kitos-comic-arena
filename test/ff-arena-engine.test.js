@@ -108,7 +108,10 @@ test('Warrior: Sword Slash, Sword Stab, Dual Wield Mode and Sword Parry', () => 
   assert.equal(game.teams[1][0].hp, 40);
   assert.equal(game.aether[0].strength, strength - 2);
   assert.equal(engine.usable(game, game.teams[0][0], skill('warrior', 'Sword Stab')).ok, false, '1 turn cooldown');
-  fullRound(game);
+  engine.endTurn(game);
+  assert.equal(engine.active(game), 1);
+  assert.equal(engine.cooldownLeft(game, game.teams[0][0], skill('warrior', 'Sword Stab')), 1, 'shows 1, not 2, while the opponent moves');
+  engine.endTurn(game);
   // A 1 turn cooldown skips the Warrior's next turn: still waiting here, ready the turn after.
   assert.match(engine.usable(game, game.teams[0][0], skill('warrior', 'Sword Stab')).reason, /cooldown for 1 more/);
   game.aether[0] = { strength: 0, intelligence: 2, vitality: 0, wisdom: 0 };

@@ -148,7 +148,11 @@
     return { ok: true };
   }
 
-  const cooldownLeft = (game, unit, index) => Math.max(0, Math.ceil((unit.readyAt[index] - game.turn) / 2));
+  /** Own turns this skill still has to sit out. Counted from the unit's next turn, so the number doesn't jump by one while the opponent moves. */
+  const cooldownLeft = (game, unit, index) => {
+    const nextOwn = unit.side === active(game) ? game.turn : game.turn + 1;
+    return Math.max(0, Math.ceil((unit.readyAt[index] - nextOwn) / 2));
+  };
   const planCosts = (game, side, plan) => plan.flatMap(entry => effectiveSkill(game, game.teams[side][entry.slot], entry.skill).cost);
 
   /** A turn's plan: [{ slot, skill, target: { side, slot } }], one skill per character, all paid together. */

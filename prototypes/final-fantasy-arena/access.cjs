@@ -46,6 +46,12 @@ module.exports = function createFinalFantasyArenaHandler({ resolveUser, reposito
             }
             const content = await readFile(file);
             res.setHeader('Content-Type', TYPES[ext]);
+            // Pictures and versioned scripts can stay in this browser's own cache: the battle screen redraws
+            // its cards often, and without this every redraw downloaded every picture again (and showed broken
+            // pictures for the minute a new deploy was starting). The page itself is never cached.
+            if (['.png', '.jpg', '.webp', '.svg', '.woff2'].includes(ext) || (['.js', '.css'].includes(ext) && url.searchParams.has('v'))) {
+                res.setHeader('Cache-Control', 'private, max-age=86400');
+            }
             res.end(req.method === 'HEAD' ? undefined : content);
         } catch (error) {
             res.statusCode = error.code === 'ENOENT' ? 404 : 503;
