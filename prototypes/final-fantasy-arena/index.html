@@ -10,13 +10,13 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&display=swap">
   <link rel="stylesheet" href="../styles/battle-fx.css">
   <link rel="stylesheet" href="../styles/energy-fx.css?v=energy-fx-ff-1">
-  <link rel="stylesheet" href="ff-arena.css?v=10">
-  <script defer src="roster.js?v=16"></script>
+  <link rel="stylesheet" href="ff-arena.css?v=11">
+  <script defer src="roster.js?v=17"></script>
   <script defer src="engine.js?v=3"></script>
-  <script defer src="news.js?v=9"></script>
+  <script defer src="news.js?v=10"></script>
   <script defer src="../scripts/battle-fx.js" data-asset-root="../"></script>
   <script defer src="../scripts/energy-fx.js?v=energy-fx-ff-1"></script>
-  <script defer src="app.js?v=5"></script>
+  <script defer src="app.js?v=6"></script>
 </head>
 <body class="arena-mode-ff" data-energy-word="AETHER">
   <main id="select" class="ff-screen ff-select" aria-label="Character select">
@@ -34,6 +34,8 @@
       </div>
     </header>
     <p class="ff-prototype">Prototype build · practice and local games only</p>
+    <h1 class="ff-panel ff-select-title">Select a Character.</h1>
+    <div id="char-list" class="ff-panel ff-char-list" role="listbox" aria-label="Characters"></div>
 
     <section class="ff-panel ff-detail" aria-labelledby="detail-title">
       <h2 class="ff-heading" id="detail-title">Select your character</h2>
@@ -60,7 +62,7 @@
       </ul>
     </section>
 
-    <button type="button" id="start" class="ff-start" disabled>START<br>MATCH</button>
+    <button type="button" id="start" class="ff-start" disabled>Start Match</button>
   </main>
 
   <main id="battle" class="ff-screen ff-battle" hidden aria-label="Battle">

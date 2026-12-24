@@ -2,7 +2,7 @@
 
 /* Final Fantasy Arena roster.
  *
- * Aether colours: Strength is red, Intelligence is blue, Vitality is green, Wisdom is white.
+ * Aether colours: Strength is red, Intelligence is blue, Vitality is green, Wisdom is white, Random is purple.
  * Each skill takes: name, description, icon (picture in art/), cost (strength, intelligence, vitality,
  * wisdom, random), cooldown (own turns), classes, target ('enemy', 'enemies', 'ally', 'allies', 'self'),
  * and effects. Effects land on every target in order, or on the user with on: 'self'.
@@ -92,6 +92,7 @@
     // Battlefield sprite from kito's Warrior frames. Dual Wield Mode swaps idle/slash/stab for their two-sword versions.
     sprite: { base: 'art/sprites/warrior-', w: 230, h: 150, ax: 150, feet: 140, faces: 'left', dual: 'dual-wield',
       frames: { idle: 7, idle2: 7, draw: 7, slash: 7, slash2: 7, stab: 7, stab2: 7, hurt: 7, ko: 5, victory: 7 } },
+    mainAether: 'strength', // the diamond beside the name in the wide-screen character list
     skills: [
       {
         id: 'warrior-sword-slash', anim: 'slash', name: 'Sword Slash', icon: 'art/warrior-sword-slash-px36.png',
@@ -136,6 +137,7 @@
     // Battlefield sprite from kito's Monk frames.
     sprite: { base: 'art/sprites/monk-', w: 270, h: 150, ax: 150, feet: 140, faces: 'left',
       frames: { idle: 7, punch: 7, uppercut: 7, flurry: 21, hurt: 7, ko: 5, victory: 7 } },
+    mainAether: 'intelligence', // the diamond beside the name in the wide-screen character list
     passive: {
       name: 'Combo', icon: 'art/monk-combo-px36.png', comboMax: 5,
       description: 'The Monk generates combo points through Punch and Flurry of Punches. The Monk can store a maximum of 5 combo points.',
@@ -185,6 +187,7 @@
     // the feet stand at (ax, feet) inside it; faces says which way the drawings look.
     sprite: { base: 'art/sprites/black-mage-', w: 176, h: 150, ax: 64, feet: 140, faces: 'right',
       frames: { idle: 4, fire: 4, ice: 4, thunder: 6, sleep: 4, hurt: 4, ko: 4, stun: 4, spellbook: 6 } },
+    mainAether: 'intelligence', // the diamond beside the name in the wide-screen character list
     passive: {
       name: 'Mage\'s Spellbook', icon: 'art/black-mage-spellbook-px36.png',
       affinities: ['fire', 'frost', 'lightning'], affinityBonus: 10,
@@ -237,7 +240,7 @@
     intelligence: { name: 'Intelligence', colour: '#2f7ff0' },
     vitality: { name: 'Vitality', colour: '#2fbf5b' },
     wisdom: { name: 'Wisdom', colour: '#f4f4f8' },
-    random: { name: 'Random', colour: '#15151c' },
+    random: { name: 'Random', colour: '#a46cf2' },
   };
 
   const affinities = {
