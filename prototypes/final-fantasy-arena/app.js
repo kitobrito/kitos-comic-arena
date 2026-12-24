@@ -291,7 +291,7 @@
     const notes = [];
     if (live !== skill) notes.push(`Right now it costs ${live.cost.length ? live.cost.map(cost => AETHER_INFO[cost].name).join(' + ') : 'nothing'}${live.hits > 1 ? ` and casts ${live.hits} times` : ''}.`);
     if (battle.game && E.affinityMatch(fighterUnit, skill)) {
-      notes.push(`It matches the ${AFFINITY_INFO[fighterUnit.affinity]?.name || fighterUnit.affinity} affinity: ${fighterUnit.fighter.passive.affinityBonus} more damage this turn and its aether back.`);
+      notes.push(`It matches the ${AFFINITY_INFO[fighterUnit.affinity]?.name || fighterUnit.affinity} affinity: ${fighterUnit.fighter.passive.affinityBonus} more damage this turn.`);
     }
     info(el('h3', {}, `${fighterUnit.fighter.name}: ${skill.name}`), el('p', {}, skill.description), skillMeta(live),
       ...notes.map(note => el('p', { class: 'ff-hint ff-now' }, note)));
@@ -529,10 +529,6 @@
           if (badge) badge.dataset.combo = String(event.combo);
           break;
         }
-        case 'refund':
-          number(event.actor, 'AETHER BACK', 'small');
-          await wait(250);
-          break;
         case 'wake':
           number(event.target, 'AWAKE', 'small');
           break;

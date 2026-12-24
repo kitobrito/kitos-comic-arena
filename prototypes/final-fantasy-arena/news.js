@@ -16,7 +16,7 @@
     title: 'Final Fantasy Arena: Warrior, Monk and Black Mage',
     paragraphs: [
       'Three of the six starters now have their full kits: the Warrior, the Monk and the Black Mage. All three are unlocked from the start.',
-      'The Warrior swings between big single hits and Dual Wield Mode, which makes Sword Slash and Sword Stab strike twice and cheaper for 3 turns. The Monk builds up to 5 combo points with Punch and Flurry of Punches and cashes them in with Strong Uppercut. The Black Mage rolls a new affinity every turn, Fire, Frost or Lightning, and a matching spell hits 5 harder and gives its aether back.',
+      'The Warrior swings between big single hits and Dual Wield Mode, which makes Sword Slash and Sword Stab strike twice and cheaper for 3 turns. The Monk builds up to 5 combo points with Punch and Flurry of Punches and cashes them in with Strong Uppercut. The Black Mage rolls a new affinity every turn, Fire, Frost or Lightning, and a matching spell hits 10 harder.',
       'The Monk takes the Black Belt\'s place. The Thief, Red Mage and White Mage are still blank while their kits are made.',
       'All three have their own pixel art: a face picture for the roster and battle, a full body picture when you pick them on character select, and a picture for every skill and passive. Character select also has a new layout for phones and other tall screens: the panels stack and everything is bigger, so the screen is filled without big empty gaps.',
     ],
