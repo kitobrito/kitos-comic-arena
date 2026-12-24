@@ -21,6 +21,7 @@
  *   { type: 'chain', amount, piercing }        hits now, then a different enemy on each of the user's next turns
  *   { type: 'sleep', turns, bonus }            stunned; the next skill that damages them deals `bonus` more,
  *                                              and any damage wakes them
+ * A fighter can have a render (full body picture), shown on character select.
  * Skill extras: modes (cost or hits while a mode is on), bonus (extra damage per stack of a mode),
  * requires ({ combo: n }), ignoresInvulnerable, affinity (Black Mage's Spellbook), fx (animation sprites).
  */
@@ -86,10 +87,11 @@
     job: 'Job',
     description: 'A job focused on powerful melee attacks and survivability, the Warrior is a fierce combatant capable of wielding two blades to overwhelm enemies.',
     unlock: 'None',
-    portrait: 'art/warrior.svg',
+    portrait: 'art/warrior-face.jpg',
+    render: 'art/warrior-render.jpg',
     skills: [
       {
-        id: 'warrior-sword-slash', name: 'Sword Slash', icon: 'art/warrior-sword-slash.svg',
+        id: 'warrior-sword-slash', name: 'Sword Slash', icon: 'art/warrior-sword-slash.jpg',
         description: 'The Warrior slashes one enemy with his sword, dealing 20 damage.',
         cost: ['strength'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemy',
         effects: [{ type: 'damage', amount: 20 }],
@@ -97,7 +99,7 @@
         fx: hit,
       },
       {
-        id: 'warrior-sword-stab', name: 'Sword Stab', icon: 'art/warrior-sword-stab.svg',
+        id: 'warrior-sword-stab', name: 'Sword Stab', icon: 'art/warrior-sword-stab.jpg',
         description: 'The Warrior thrusts his sword into one enemy, dealing 40 damage.',
         cost: ['strength', 'strength'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemy',
         effects: [{ type: 'damage', amount: 40 }],
@@ -105,14 +107,14 @@
         fx: { delivery: 'melee', impact: 'impacts/directional_impact_004' },
       },
       {
-        id: 'warrior-dual-wield-mode', name: 'Dual Wield Mode', icon: 'art/warrior-dual-wield.svg',
+        id: 'warrior-dual-wield-mode', name: 'Dual Wield Mode', icon: 'art/warrior-dual-wield.jpg',
         description: 'The Warrior draws a second blade, gaining 15 damage reduction for 3 turns. During this time, Sword Slash and Sword Stab will cast twice when used, with each cast dealing half of its original damage. Additionally, Sword Slash will cost 1 Random Aether, and Sword Stab will cost 1 Red Aether and 1 Random Aether.',
         cost: ['random', 'random'], cooldown: 4, classes: ['Tactical', 'Instant'], target: 'self',
         effects: [{ type: 'reduce', amount: 15, turns: 3 }, { type: 'mode', mode: 'dual-wield', label: 'Dual Wield Mode', turns: 3 }],
         fx: { delivery: 'self', impact: 'fantasy-spells/spell_attack_up_001' },
       },
       {
-        id: 'warrior-sword-parry', name: 'Sword Parry', icon: 'art/warrior-sword-parry.svg',
+        id: 'warrior-sword-parry', name: 'Sword Parry', icon: 'art/warrior-sword-parry.jpg',
         description: 'The Warrior uses his sword to defend himself, becoming invulnerable for 1 turn.',
         cost: ['random'], cooldown: 4, classes: ['Tactical', 'Instant'], target: 'self',
         effects: [{ type: 'invulnerable', turns: 1 }],

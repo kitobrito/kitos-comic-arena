@@ -60,8 +60,10 @@
     const inTeam = pick.team.includes(fighter.id);
     const passive = fighter.passive && { ...fighter.passive, passive: true };
     const skill = pick.skill === 'passive' && passive ? passive : fighter.skills[pick.skill] || fighter.skills[0];
+    $('#detail').classList.toggle('has-render', Boolean(fighter.render));
     $('#detail').replaceChildren(
-      el('img', { class: 'ff-detail-face', src: fighter.portrait, alt: fighter.name }),
+      fighter.render ? el('img', { class: 'ff-detail-render', src: fighter.render, alt: fighter.name })
+        : el('img', { class: 'ff-detail-face', src: fighter.portrait, alt: fighter.name }),
       el('div', {},
         el('h3', { class: 'ff-detail-name' }, fighter.name),
         el('p', { class: 'ff-detail-job' }, fighter.blank ? `MAIN AETHER: ${AETHER_INFO[fighter.mainAether].name.toUpperCase()}`
@@ -605,6 +607,7 @@
     if (!fighter) return null;
     const entries = [...(fighter.passive ? [{ ...fighter.passive, passive: true }] : []), ...fighter.skills];
     return el('section', { class: 'ff-news-kit' },
+      fighter.render ? el('img', { class: 'ff-news-render', src: fighter.render, alt: fighter.name }) : null,
       el('div', { class: 'ff-news-kit-head' }, el('img', { src: fighter.portrait, alt: '' }),
         el('div', {}, el('h4', {}, fighter.name), el('p', {}, fighter.description))),
       entries.map(skill => el('div', { class: 'ff-news-skill' }, el('img', { src: skill.icon, alt: '' }),
