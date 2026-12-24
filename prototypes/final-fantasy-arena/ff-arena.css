@@ -195,7 +195,7 @@ body:has(#battle:not([hidden])) {
 .ff-aether-count.is-reserved b { color: var(--ff-pink); }
 
 .ff-field { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-content: center; }
-.ff-side { display: grid; gap: 12px; }
+.ff-side { display: grid; gap: 16px; }
 .ff-row { display: grid; align-items: center; gap: 10px; padding: 8px 10px; }
 .ff-side.player-characters .ff-row { grid-template-columns: 112px 52px 1fr; grid-template-areas: "card queued skills" "card effects effects"; }
 .ff-side.enemy-characters .ff-row { grid-template-columns: 1fr 112px; grid-template-areas: "effects card"; }
@@ -350,7 +350,7 @@ body:has(#battle:not([hidden])) {
   .ff-skill-meta { font-size: 2.3vw; gap: .6vw 2.4vw; }
   .ff-skill-meta .ff-crystal { width: 2.4vw; height: 2.7vw; }
 
-  .ff-roster-grid { grid-template-columns: repeat(6, 1fr); gap: 1.6vw; padding: 1.6vw 1.6vw 1.6vw 4vw; align-content: center; border-radius: 1.2vw; }
+  .ff-roster-grid { grid-template-columns: repeat(6, 1fr); gap: 2.4vw; padding: 1.6vw 1.6vw 1.6vw 4vw; align-content: center; border-radius: 1.2vw; }
   .ff-roster-item { width: auto; border-radius: 1.2vw; }
   .ff-roster-item span { font-size: 1.7vw; padding: .4vw 0; }
   .ff-roster-item[aria-selected="true"]::before { left: -4vw; top: 3vw; width: 4.4vw; height: 2.8vw; }
@@ -396,8 +396,8 @@ body:has(#battle:not([hidden])) {
   .ff-aether-total { font-size: 1.9vw; }
 
   /* Battlefield: your team in the left column, the enemy team facing them in the right column. */
-  .ff-field { grid-template-columns: 1fr 1fr; gap: 1.6vw; align-content: stretch; min-height: 0; }
-  .ff-side { grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 1.4vw; min-height: 0; }
+  .ff-field { grid-template-columns: 1fr 1fr; gap: 3vw; align-content: stretch; min-height: 0; }
+  .ff-side { grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 3vw; min-height: 0; }
   .ff-row { gap: 1vw 1.4vw; padding: 1.2vw; align-content: center; min-height: 0; }
   .ff-side.player-characters .ff-row { grid-template-columns: 16vw 1fr; grid-template-areas: "card skills" "queued effects"; }
   .ff-side.enemy-characters .ff-row { grid-template-columns: 1fr 16vw; grid-template-areas: "effects card"; }
