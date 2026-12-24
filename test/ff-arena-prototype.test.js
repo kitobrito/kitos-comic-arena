@@ -29,7 +29,12 @@ test('only administrators can open the private Final Fantasy Arena', async () =>
   assert.equal(admin.headers['x-robots-tag'], 'noindex, nofollow, noarchive');
   assert.equal(admin.headers['cache-control'], 'private, no-store');
   assert.equal((await visit({ role: 'admin' }, '/app.js')).headers['content-type'], 'text/javascript; charset=utf-8');
-  assert.equal((await visit({ role: 'admin' }, '/art/character-select-background.jpg')).statusCode, 200);
+  const picture = await visit({ role: 'admin' }, '/art/character-select-background.jpg');
+  assert.equal(picture.statusCode, 200);
+  assert.equal(picture.headers['cache-control'], 'private, max-age=86400');
+  assert.equal((await visit({ role: 'admin' }, '/app.js?v=1')).headers['cache-control'], 'private, max-age=86400');
+  assert.equal((await visit({ role: 'admin' }, '/app.js')).headers['cache-control'], 'private, no-store');
+  assert.equal((await visit(null, '/art/character-select-background.jpg')).headers['cache-control'], 'private, no-store');
 });
 
 test('the private page adds its trailing slash and serves nothing outside its folder', async () => {
