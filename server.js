@@ -10758,6 +10758,11 @@ if (shinobiEnabled) {
             maxTurnDelay: BATTLE_BOT_ACTION_DELAY_MAX_MS,
             name: id => getFakeBattlePlayerAccount(id, DEFAULT_ARENA_MODE).username,
             profile: id => getFakeBattlePlayerAccount(id, DEFAULT_ARENA_MODE),
+            // Every stand-in player, so Shinobi can give each one a profile and a place on its ladder.
+            // The list itself, not getFakeBattlePlayerAccountsForArena(DEFAULT_ARENA_MODE): this block runs at
+            // startup, before DEFAULT_ARENA_MODE is declared further down, and that call crashed the server.
+            accounts: FAKE_BATTLE_PLAYER_ACCOUNTS,
+            defaultAvatar: DEFAULT_PROFILE_AVATAR,
         } : null, undefined, () => shinobiMatchesCollection, requireShinobiPageSession,
         // The character editor's saved changes and uploaded pictures.
         (name) => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null)));
@@ -14902,6 +14907,7 @@ async function initDb() {
         await require('./shinobi-kinkaku-kyuubi-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-kinkaku-rage-hits-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-kinkaku-taunt-heal-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-bot-profiles-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         // Retire Chiriku's two balance posts while keeping the launch announcement public.
         await newsPostsCollection.updateMany(
             { _id: { $in: ['6a211c110000000000000018', '6a211c110000000000000019'].map(id => new ObjectId(id)) },
