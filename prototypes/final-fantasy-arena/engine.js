@@ -41,7 +41,7 @@
       turn: 0, firstSide: firstSide ? 1 : 0, winner: null, random, catalog,
       aether: [emptyPool(), emptyPool()], lastGain: [[], []], log: [],
       teams: teams.map((team, side) => team.map((id, slot) => ({
-        id, side, slot, fighter: catalog.get(id), hp: MAX_HP, alive: true, statuses: [], readyAt: [0, 0, 0, 0],
+        id, side, slot, fighter: catalog.get(id), hp: MAX_HP, alive: true, statuses: [], readyAt: [0, 0, 0, 0], readyBy: {},
         combo: 0, affinity: null, luck: catalog.get(id).passive?.luckStart || 0, jack: null,
       }))),
     };
@@ -159,7 +159,7 @@
     if (!unit.alive) return { ok: false, reason: `${unit.fighter.name} is down.` };
     if (stunned(game, unit)) return { ok: false, reason: `${unit.fighter.name} is stunned.` };
     if (blocked(game, unit, skill)) return { ok: false, reason: `${unit.fighter.name}'s ${isHarmful(skill) ? 'harmful' : 'helpful'} skills are stunned.` };
-    if (unit.readyAt[index] > game.turn) return { ok: false, reason: `On cooldown for ${cooldownLeft(game, unit, index)} more turn(s).` };
+    if (readyTurn(game, unit, index) > game.turn) return { ok: false, reason: `On cooldown for ${cooldownLeft(game, unit, index)} more turn(s).` };
     if (skill.requires?.combo && unit.combo < skill.requires.combo) {
       return { ok: false, reason: `Needs at least ${skill.requires.combo} combo point${skill.requires.combo === 1 ? '' : 's'}.` };
     }
@@ -168,10 +168,17 @@
     return { ok: true };
   }
 
+  /**
+   * The turn a slot's skill is ready again. Red Mage's slot 1 keeps a cooldown for each of its skills, so a
+   * cooldown follows the skill that was used (Blizzard) and not the slot: the others stay ready when they come up.
+   */
+  const readyTurn = (game, unit, index) => (unit.fighter.skills[index]?.jack
+    ? (unit.readyBy?.[skillAt(game, unit, index).id] || 0) : unit.readyAt[index]);
+
   /** Own turns this skill still has to sit out. Counted from the unit's next turn, so the number doesn't jump by one while the opponent moves. */
   const cooldownLeft = (game, unit, index) => {
     const nextOwn = unit.side === active(game) ? game.turn : game.turn + 1;
-    return Math.max(0, Math.ceil((unit.readyAt[index] - nextOwn) / 2));
+    return Math.max(0, Math.ceil((readyTurn(game, unit, index) - nextOwn) / 2));
   };
   const planCosts = (game, side, plan) => plan.flatMap(entry => effectiveSkill(game, game.teams[side][entry.slot], entry.skill).cost);
 
@@ -391,7 +398,9 @@
       if (game.winner !== null) return;
       const unit = game.teams[side][entry.slot];
       const skill = skills[order];
-      unit.readyAt[entry.skill] = game.turn + 2 * (skill.cooldown + 1);
+      const readyAgain = game.turn + 2 * (skill.cooldown + 1);
+      if (unit.fighter.skills[entry.skill]?.jack) unit.readyBy = { ...unit.readyBy, [skill.id]: readyAgain };
+      else unit.readyAt[entry.skill] = readyAgain;
       if (!unit.alive || blocked(game, unit, skill)) return;
       const { mode, candidates } = targets(game, unit, entry.skill);
       const hit = mode === 'one' ? candidates.filter(candidate => candidate === unitAt(game, entry.target)) : candidates;
