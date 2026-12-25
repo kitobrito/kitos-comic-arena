@@ -763,7 +763,7 @@
         });
       },
       /**
-       * Uses a skill on the battlefield. Fighters who hit up close (Warrior, Monk, Thief) dash to their target,
+       * Uses a skill on the battlefield. Fighters who hit up close (Warrior, Black Belt, Thief) dash to their target,
        * strike there and come back; the Black Mage's spells fly across to whoever they're aimed at.
        */
       async cast(fighterUnit, skill, targets = []) {

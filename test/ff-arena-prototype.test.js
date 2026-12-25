@@ -76,13 +76,14 @@ test('the announcement is ready but held back while the arena is private', async
   // The starter kits post comes second and lists every new skill in full.
   const kits = saved[1].update.$set;
   assert.equal(saved[1].query._id.id, '6a211c1100000000000000f2');
-  assert.match(kits.title, /Warrior, Monk, Thief and Black Mage/);
+  assert.match(kits.title, /Warrior, Black Belt, Thief and Black Mage/);
   const kitText = kits.paragraphs.join(' ');
   for (const line of ['Sword Slash. The Warrior slashes one enemy with his sword, dealing 20 damage. Cost: 1 Strength. Cooldown: 0. Classes: Physical, Instant.',
     'Passive: Combo.', 'Strong Uppercut', 'Flurry of Punches', 'Evasive Dodge', 'Dual Wield Mode', 'Sword Parry',
-    'Passive: Mage\'s Spellbook.', 'Fire.', 'Ice.', 'Thunder.', 'Sleep.', 'takes the Black Belt\'s place',
+    'Passive: Mage\'s Spellbook.', 'Fire.', 'Ice.', 'Thunder.', 'Sleep.', 'now called the Black Belt everywhere',
     'Passive: Luck.', 'Dagger Stab.', 'Pickpocket.', 'Thief Gloves.', 'Backflip.']) assert.ok(kitText.includes(line), line);
   assert.ok(!/ [-–—] /.test(kitText), 'no dashes');
+  assert.ok(!/\bMonk\b/.test(kitText.replace('under the name Monk', '')), 'the post calls him the Black Belt');
   const ids = ['6a211c1100000000000000f1', '6a211c1100000000000000f2'];
   const others = fs.readdirSync(root).filter(file => /\.(c?js)$/.test(file))
     .filter(file => ids.some(id => fs.readFileSync(path.join(root, file), 'utf8').includes(id)));
