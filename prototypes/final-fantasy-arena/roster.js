@@ -27,7 +27,13 @@
  *   { type: 'steal', count }                   Pickpocket: `count` different random items (a mode can set `steals`)
  *   { type: 'invulnerable', luckOnEnd }        gives the user Luck points when it ends
  *   { type: 'boost', amount, turns }           their skills deal `amount` more damage (not affliction damage)
- *   { type: 'cleanse', kind }                  removes every status of that kind from them (Cure: 'afflict')
+ *   { type: 'cleanse', kind }                  Cleanse: removes every status of that kind from them (Cure: 'afflict')
+ *   { type: 'regen', amount, turns }           heals them and cleanses their afflictions now and on each of the user's
+ *                                              next turns, `turns` times in all (White Mage's Regen)
+ *   { type: 'silence', turns, extra }          for 1 turn their skills keep only their damage, and each new skill they
+ *                                              use deals them `extra` damage (White Mage's Silence)
+ *   { type: 'heal', amount, revives }          `revives`: can be used on a fallen ally and brings them back
+ *                                              (each revive adds `cooldownUp` turns to the skill's cooldown for good)
  *   { type: 'stun', turns, only }              `only: 'harmful'` or 'helpful' stuns just those skills
  *   afflict can take `now` (a different first hit) or `once` (all at once, nothing after);
  *   `lingers: true` keeps a 1 turn effect on the user through their next turn.
@@ -151,8 +157,8 @@
       frames: { idle: 7, punch: 7, uppercut: 7, flurry: 21, hurt: 7, ko: 5, victory: 7 } },
     mainAether: 'intelligence', // the diamond beside the name in the wide-screen character list
     passive: {
-      name: 'Combo', icon: 'art/monk-combo-px36.png', comboMax: 5,
-      description: 'The Black Belt generates combo points through Punch and Flurry of Punches. The Black Belt can store a maximum of 5 combo points.',
+      name: 'Combo', icon: 'art/monk-combo-px36.png', comboMax: 10,
+      description: 'The Black Belt generates combo points through Punch and Flurry of Punches. The Black Belt can store a maximum of 10 combo points.',
     },
     skills: [
       {
@@ -166,7 +172,7 @@
       {
         id: 'monk-strong-uppercut', anim: 'uppercut', name: 'Strong Uppercut', icon: 'art/monk-strong-uppercut-px36.png',
         description: 'The Black Belt delivers a powerful uppercut to one enemy, consuming all stored combo points, dealing 10 damage per combo point consumed, and stunning that enemy for 1 turn. This skill requires at least 1 combo point to be used.',
-        cost: ['intelligence', 'random'], cooldown: 2, classes: ['Physical', 'Instant'], target: 'enemy',
+        cost: ['vitality', 'strength'], cooldown: 2, classes: ['Physical', 'Instant'], target: 'enemy',
         requires: { combo: 1 },
         effects: [{ type: 'comboStrike', perPoint: 10 }, { type: 'stun', turns: 1 }],
         fx: { delivery: 'melee', impact: 'impacts/symmetrical_impact_003' },
@@ -174,7 +180,7 @@
       {
         id: 'monk-flurry-of-punches', anim: 'flurry', name: 'Flurry of Punches', icon: 'art/monk-flurry-of-punches-px36.png',
         description: 'The Black Belt unleashes a barrage of punches against one enemy, dealing 10 damage and generating 1 combo point each turn for 3 turns. During this time, Punch will deal 5 additional damage. This skill stacks.',
-        cost: ['intelligence'], cooldown: 1, classes: ['Physical', 'Instant'], target: 'enemy',
+        cost: ['strength'], cooldown: 1, classes: ['Physical', 'Instant'], target: 'enemy',
         effects: [{ type: 'channel', amount: 10, turns: 3, combo: 1 }, { type: 'mode', mode: 'flurry', label: 'Flurry of Punches', turns: 3, on: 'self' }],
         fx: { delivery: 'melee', impact: 'impacts/symmetrical_impact_001' },
       },
@@ -347,7 +353,7 @@
       { ...swordSlice, jack: { strength: fira, intelligence: thundera, wisdom: blizzard } },
       {
         id: 'red-mage-cure', anim: 'cure', name: 'Cure', icon: 'art/red-mage-cure-px36.png',
-        description: 'Heals Red Mage or an ally 20HP and removes all affliction skills from them. For 1 turn, Red Mage\'s damage skills are improved. Heals 10 more health if improved.',
+        description: 'Heals Red Mage or an ally 20HP and cleanses all affliction skills from them. For 1 turn, Red Mage\'s damage skills are improved. Heals 10 more health if improved.',
         cost: ['wisdom'], cooldown: 0, classes: ['Tactical', 'Instant'], target: 'ally',
         effects: [{ type: 'heal', amount: 20 }, { type: 'cleanse', kind: 'afflict' }, improvesDamage],
         modes: { [SUPPORT_UP]: { effects: [{ type: 'heal', amount: 30 }, { type: 'cleanse', kind: 'afflict' }, improvesDamage] } },
@@ -371,12 +377,57 @@
     ],
   };
 
+  const whiteMage = {
+    id: 'white-mage',
+    name: 'White Mage',
+    job: 'Job',
+    description: 'A healer of the white arts who keeps her team standing. She silences enemy casters, heals and cleanses her whole team over time, brings fallen allies back with Life and blinks herself or an ally out of harm\'s way.',
+    unlock: 'None',
+    portrait: 'art/white-mage-face-pixel.png',
+    render: 'art/white-mage-full-body-pixel.png',
+    // Battlefield sprite cut from kito's White Mage sheets. Her spells play their effect sheets (fx-*) over
+    // whoever they land on; Blink on herself plays her own teleport instead.
+    sprite: { base: 'art/sprites/white-mage-', w: 240, h: 160, ax: 120, feet: 152, faces: 'right',
+      frames: { idle: 8, cast: 12, blink: 10, hurt: 6, ko: 9, victory: 11,
+        'fx-silence': 7, 'fx-regen': 7, 'fx-revive': 7, 'fx-blink': 10 } },
+    mainAether: 'wisdom', // the diamond beside the name in the wide-screen character list
+    skills: [
+      {
+        id: 'white-mage-silence', anim: 'cast', overlay: 'fx-silence', name: 'Silence', icon: 'art/white-mage-silence-px36.png',
+        description: 'Deals 20 piercing damage to one enemy and nullifies all non-damage effects from them for 1 turn. If the target uses a new skill, they take 15 more magical damage.',
+        cost: ['wisdom'], cooldown: 1, classes: ['Magical', 'Instant'], target: 'enemy',
+        effects: [{ type: 'damage', amount: 20, piercing: true }, { type: 'silence', turns: 1, extra: 15 }],
+        fx: { delivery: 'projectile', windup: 'magic-bursts/round_sparkle_burst_002', impact: 'magic-bursts/round_sparkle_burst_003' }, bolt: 'silence',
+      },
+      {
+        id: 'white-mage-regen', anim: 'cast', overlay: 'fx-regen', name: 'Regen', icon: 'art/white-mage-regen-px36.png',
+        description: 'For 2 turns, heals your entire team 15HP and cleanses their harmful affliction skills each turn.',
+        cost: ['random', 'random'], cooldown: 2, classes: ['Tactical', 'Control'], target: 'allies',
+        effects: [{ type: 'regen', amount: 15, turns: 2 }],
+        fx: { delivery: 'support', impact: 'fantasy-spells/spell_heal_001' },
+      },
+      {
+        id: 'white-mage-life', anim: 'cast', overlay: 'fx-revive', name: 'Life', icon: 'art/white-mage-life-px36.png',
+        description: 'Heals one ally 50HP. This may be used on dead allies, but will permanently increase its cooldown by 2 turns (stacks).',
+        cost: ['intelligence', 'wisdom'], cooldown: 1, classes: ['Tactical', 'Instant'], target: 'ally', revives: true,
+        effects: [{ type: 'heal', amount: 50, revives: true, cooldownUp: 2 }],
+        fx: { delivery: 'support', impact: 'fantasy-spells/spell_heal_001' },
+      },
+      {
+        id: 'white-mage-blink', anim: 'cast', selfAnim: 'blink', overlay: 'fx-blink', name: 'Blink', icon: 'art/white-mage-blink-px36.png',
+        description: 'This skill makes White Mage or one ally invulnerable for 1 turn.',
+        cost: ['random'], cooldown: 4, classes: ['Tactical', 'Instant'], target: 'ally',
+        effects: [{ type: 'invulnerable', turns: 1 }],
+      },
+    ],
+  };
+
   const roster = [
     warrior,
     monk,
     thief,
     redMage,
-    blank('white-mage', 'White Mage', 'wisdom', magic, 'A healer of the white arts. Blank for now, ready for a full kit.'),
+    whiteMage,
     blackMage,
   ];
 

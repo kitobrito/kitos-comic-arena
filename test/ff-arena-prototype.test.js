@@ -76,13 +76,15 @@ test('the announcement is ready but held back while the arena is private', async
   // The starter kits post comes second and lists every new skill in full.
   const kits = saved[1].update.$set;
   assert.equal(saved[1].query._id.id, '6a211c1100000000000000f2');
-  assert.match(kits.title, /Warrior, Black Belt, Thief, Red Mage and Black Mage/);
+  assert.match(kits.title, /Warrior, Black Belt, Thief, Red Mage, White Mage and Black Mage/);
   const kitText = kits.paragraphs.join(' ');
   for (const line of ['Sword Slash. The Warrior slashes one enemy with his sword, dealing 20 damage. Cost: 1 Strength. Cooldown: 0. Classes: Physical, Instant.',
     'Passive: Combo.', 'Strong Uppercut', 'Flurry of Punches', 'Evasive Dodge', 'Dual Wield Mode', 'Sword Parry',
     'Passive: Mage\'s Spellbook.', 'Fire.', 'Ice.', 'Thunder.', 'Sleep.', 'now called the Black Belt everywhere',
     'Passive: Luck.', 'Dagger Stab.', 'Pickpocket.', 'Thief Gloves.', 'Backflip.',
-    'Passive: Jack of All Trades.', 'Sword Slice.', 'Cure.', 'Temper.', 'Haste.', 'Fira.', 'Thundera.', 'Blizzard.']) assert.ok(kitText.includes(line), line);
+    'Passive: Jack of All Trades.', 'Sword Slice.', 'Cure.', 'Temper.', 'Haste.', 'Fira.', 'Thundera.', 'Blizzard.',
+    'Silence.', 'Regen. For 2 turns, heals your entire team 15HP and cleanses their harmful affliction skills each turn. Cost: 1 Random, 1 Random. Cooldown: 2. Classes: Tactical, Control.',
+    'Life.', 'Blink.', 'cleanses all affliction skills from them', 'maximum of 10 combo points']) assert.ok(kitText.includes(line), line);
   assert.ok(!/ [-–—] /.test(kitText), 'no dashes');
   assert.ok(!/\bMonk\b/.test(kitText.replace('under the name Monk', '')), 'the post calls him the Black Belt');
   const ids = ['6a211c1100000000000000f1', '6a211c1100000000000000f2'];

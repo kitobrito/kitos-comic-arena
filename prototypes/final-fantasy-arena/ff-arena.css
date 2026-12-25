@@ -971,3 +971,5 @@ body:has(#select:not([hidden]))::before { display: none; }
   .pb-effect-row.is-theirs .pb-recent-amount { color: #ffd36e; }
   .pb-effect-row.is-mine .pb-recent-amount { color: #9fe8ef; }
 }
+.ff-number.small.heal { color: #7dff9c; }
+.pb-overlay { z-index: 2; }
