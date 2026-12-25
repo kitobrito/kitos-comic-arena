@@ -15,7 +15,8 @@
   });
   const instant = 'Physical, Instant.';
   const melee = 'Physical, Melee, Instant.';
-  roster.push({
+  const chouji = roster.findIndex(fighter => fighter.id === '/chars/shinobi-alliance-chouji-(s)');
+  roster.splice(chouji < 0 ? roster.length : chouji + 1, 0, {
     id,
     name,
     bio: 'An Akimichi clan veteran, Chouza uses his size and strength to protect his comrades and subdue dangerous enemies.',

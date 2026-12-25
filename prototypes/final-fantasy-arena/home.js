@@ -1,0 +1,223 @@
+'use strict';
+
+/* Final Fantasy Arena homepage (home.html, served at /final-fantasy to administrators only).
+ * Fills the news board from the arena's own posts (news.js), the same posts the arena's News window shows,
+ * with each featured character's kit laid out like character select shows it. The arena is private, so
+ * these posts are not in the site's news feed yet (see publish-news.cjs). */
+(function () {
+  var ROOT = '/final-fantasy-arena/';
+  var data = window.FFArenaRoster || { roster: [], aether: {} };
+  var posts = window.FFArenaNews || [];
+  var byId = {};
+  data.roster.forEach(function (fighter) { byId[fighter.id] = fighter; });
+
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+  function art(src) { return /^(\/|https?:)/.test(src) ? src : ROOT + src; }
+  function img(src, alt, className) { var node = el('img', className); node.src = art(src); node.alt = alt || ''; node.loading = 'lazy'; return node; }
+  function link(href, text, className) { var node = el('a', className, text); node.href = href; return node; }
+  function formatDate(date) {
+    return new Date(date + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  }
+  function allSkills(fighter) {
+    var extra = [];
+    fighter.skills.forEach(function (skill) {
+      Object.keys(skill.jack || {}).forEach(function (key) { extra.push(skill.jack[key]); });
+      if (skill.swap) extra.push(skill.swap); // Flee's slot also holds Swarm of Bats
+    });
+    return fighter.skills.concat(extra);
+  }
+
+  // One skill as character select shows it: picture, name, description, cost crystals, cooldown and classes.
+  function costCrystals(cost) {
+    var box = el('span', 'ff-home-cost');
+    if (!cost.length) { box.textContent = 'None'; return box; }
+    cost.forEach(function (type) {
+      var info = data.aether[type] || { name: type, colour: '#999' };
+      var crystal = el('i', 'ff-home-crystal ff-home-crystal-' + type);
+      crystal.style.setProperty('--crystal', info.colour);
+      crystal.title = info.name + ' aether';
+      crystal.setAttribute('aria-label', '1 ' + info.name + ' aether');
+      box.appendChild(crystal);
+    });
+    return box;
+  }
+  // Pickpocket's items: a picture and a few words each, like the arena shows them. {strength} and {wisdom}
+  // in the words draw that aether's crystal. Tapping a picture shows the item's full effect underneath.
+  function itemsLine(items) {
+    var line = el('div', 'ff-home-items');
+    var row = el('div', 'ff-home-items-row');
+    var detail = el('p', 'ff-home-item-detail');
+    detail.setAttribute('aria-live', 'polite');
+    var buttons = items.map(function (item) {
+      var button = el('button', 'ff-home-item');
+      button.type = 'button';
+      button.title = item.name + ': ' + item.text;
+      button.setAttribute('aria-label', item.name + ': ' + item.text);
+      button.setAttribute('aria-pressed', 'false');
+      button.appendChild(img(item.icon, '', 'ff-home-item-art'));
+      var words = el('small', '');
+      // A run of crystals and the words between them ("{strength} or {wisdom}") stays on one line.
+      String(item.short).split(/(\{\w+\}(?:[^{}]*\{\w+\})*)/).forEach(function (run) {
+        if (!run) return;
+        var box = words;
+        if (run.charAt(0) === '{') { box = el('span', 'ff-home-nowrap'); words.appendChild(box); }
+        run.split(/(\{\w+\})/).forEach(function (part) {
+          if (!part) return;
+          var type = /^\{(\w+)\}$/.exec(part);
+          if (!type) { box.appendChild(document.createTextNode(part)); return; }
+          var info = data.aether[type[1]] || { name: type[1], colour: '#999' };
+          var crystal = el('i', 'ff-home-crystal ff-home-crystal-' + type[1]);
+          crystal.style.setProperty('--crystal', info.colour);
+          crystal.setAttribute('aria-label', info.name + ' aether');
+          box.appendChild(crystal);
+        });
+      });
+      button.appendChild(words);
+      button.addEventListener('click', function () {
+        var open = button.getAttribute('aria-pressed') !== 'true';
+        buttons.forEach(function (other) { other.setAttribute('aria-pressed', 'false'); });
+        button.setAttribute('aria-pressed', String(open));
+        detail.textContent = open ? item.name + ': ' + item.text : '';
+      });
+      row.appendChild(button);
+      return button;
+    });
+    line.appendChild(row);
+    line.appendChild(detail);
+    return line;
+  }
+  function skillRow(skill, passive) {
+    var row = el('article', 'ff-home-skill');
+    row.appendChild(img(skill.icon, skill.name, 'ff-home-skill-art'));
+    var copy = el('div', 'ff-home-skill-copy');
+    copy.appendChild(el('h4', '', passive ? 'Passive: ' + skill.name : skill.name));
+    copy.appendChild(el('p', '', skill.description));
+    if (skill.items && skill.items.length) copy.appendChild(itemsLine(skill.items));
+    var meta = el('p', 'ff-home-skill-meta');
+    if (passive) meta.appendChild(el('span', '', 'Always on'));
+    else {
+      var cost = el('span', '', 'Cost: '); cost.appendChild(costCrystals(skill.cost)); meta.appendChild(cost);
+      meta.appendChild(el('span', '', 'Cooldown: ' + (skill.cooldown ? skill.cooldown : 'None')));
+      meta.appendChild(el('span', '', 'Classes: ' + (skill.classes.join(', ') || 'None')));
+    }
+    copy.appendChild(meta);
+    row.appendChild(copy);
+    return row;
+  }
+  function kitCard(id) {
+    var fighter = byId[id];
+    if (!fighter) return null;
+    var card = el('section', 'ff-home-kit');
+    card.id = 'ff-kit-' + fighter.id;
+    var head = el('div', 'ff-home-kit-head');
+    var face = link(ROOT, '', 'ff-home-kit-face');
+    face.setAttribute('aria-label', 'Play ' + fighter.name);
+    face.appendChild(img(fighter.portrait, fighter.name));
+    head.appendChild(face);
+    var copy = el('div');
+    copy.appendChild(el('h3', 'ff-home-kit-name', fighter.name));
+    copy.appendChild(el('p', '', fighter.description));
+    // A mission character says how to unlock them.
+    if (fighter.mission) copy.appendChild(el('p', 'ff-home-unlock', 'Unlock: ' + fighter.mission.text));
+    head.appendChild(copy);
+    card.appendChild(head);
+    if (fighter.passive) card.appendChild(skillRow(fighter.passive, true));
+    allSkills(fighter).forEach(function (skill) { card.appendChild(skillRow(skill, false)); });
+    return card;
+  }
+
+  // A short part of a post: a title and a line or a few points, with a picture or a character's kit.
+  function postSection(section) {
+    if (section.character) {
+      var fighter = byId[section.character];
+      var card = kitCard(section.character);
+      if (!card) return null;
+      card.classList.add('ff-home-section');
+      if (fighter.render) card.insertBefore(img(fighter.render, fighter.name, 'ff-home-kit-render'), card.firstChild);
+      // The section's short line takes the place of the character's longer description.
+      if (section.text) card.querySelector('.ff-home-kit-head p:not(.ff-home-unlock)').textContent = section.text;
+      return card;
+    }
+    var box = el('section', 'ff-home-section');
+    if (section.title) box.appendChild(el('h3', 'ff-home-section-title', section.title));
+    if (section.image) box.appendChild(img(section.image.src, section.image.alt, 'ff-home-news-image'));
+    if (section.text) box.appendChild(el('p', 'ff-home-section-text', section.text));
+    if (section.items) {
+      var list = el('ul', 'ff-home-section-list');
+      section.items.forEach(function (item) { list.appendChild(el('li', '', item)); });
+      box.appendChild(list);
+    }
+    return box;
+  }
+
+  function newsPost(post) {
+    var article = el('section', 'news-post ff-home-news-post');
+    article.id = 'news-' + post.key;
+    article.appendChild(el('h2', 'ff-home-news-title', post.title));
+    article.appendChild(el('p', 'byline', '» ' + formatDate(post.date).toUpperCase() + ' BY ARENA TEAM'));
+    if (post.image) article.appendChild(img(post.image.src, post.image.alt, 'ff-home-news-image'));
+    post.paragraphs.forEach(function (text) { article.appendChild(el('p', '', text)); });
+    (post.sections || []).forEach(function (section) { var node = postSection(section); if (node) article.appendChild(node); });
+    (post.characters || []).forEach(function (id) { var card = kitCard(id); if (card) article.appendChild(card); });
+    if (post.link) { var p = el('p'); p.appendChild(link(post.link.href, post.link.text, 'news-link ff-home-news-link')); article.appendChild(p); }
+    return article;
+  }
+
+  function renderNews() {
+    var feed = document.getElementById('news-feed-content');
+    var latest = document.getElementById('ff-latest-news');
+    if (!posts.length) {
+      feed.replaceChildren(el('p', '', 'No Final Fantasy Arena news yet.'));
+      latest.replaceChildren(el('li', '', 'No updates yet.'));
+      return;
+    }
+    var nodes = [];
+    posts.forEach(function (post, index) {
+      if (index) nodes.push(el('hr', 'news-post-gap'));
+      nodes.push(newsPost(post));
+    });
+    feed.replaceChildren.apply(feed, nodes);
+    latest.replaceChildren.apply(latest, posts.slice(0, 5).map(function (post) {
+      var item = el('li'); item.appendChild(link('#news-' + post.key, post.title)); return item;
+    }));
+  }
+
+  // Every starter's face. A character with a kit in the news jumps to it; a blank one opens the arena.
+  function renderDrops() {
+    var grid = document.getElementById('ff-new-drops');
+    var shown = {};
+    posts.forEach(function (post) {
+      (post.characters || []).forEach(function (id) { shown[id] = true; });
+      (post.sections || []).forEach(function (section) { if (section.character) shown[section.character] = true; });
+    });
+    grid.replaceChildren.apply(grid, data.roster.map(function (fighter) {
+      var card = link(shown[fighter.id] ? '#ff-kit-' + fighter.id : ROOT, '', 'release-card ff-drop');
+      card.appendChild(img(fighter.portrait, fighter.name, 'release-face'));
+      card.appendChild(el('span', 'release-label', fighter.name));
+      if (fighter.mission) card.appendChild(el('span', 'ff-drop-mission', 'Mission'));
+      return card;
+    }));
+  }
+
+  function renderAccount() {
+    var box = document.getElementById('ff-account');
+    fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        var user = d && d.user;
+        if (!user) { box.textContent = 'Not signed in.'; return; }
+        box.replaceChildren(document.createTextNode('Signed in as '), el('b', '', user.username || 'you'),
+          document.createTextNode(' (administrator).'));
+      })
+      .catch(function () { box.textContent = 'Signed in as an administrator.'; });
+  }
+
+  renderNews();
+  renderDrops();
+  renderAccount();
+}());

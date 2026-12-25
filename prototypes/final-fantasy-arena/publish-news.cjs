@@ -9,14 +9,19 @@ const { roster, aether } = require('./roster.js');
 
 const costText = costs => (costs.length ? costs.map(cost => `1 ${aether[cost].name}`).join(', ') : 'None');
 
+// Pickpocket's items are pictures in the arena; the site's news spells each one out.
+const itemText = skill => (skill.items || []).map(item => ` ${item.name}: ${item.text}`).join('');
+
 // The site's news can't draw Final Fantasy characters, so a post that shows kits lists every skill in full.
 function kitParagraphs(id) {
     const fighter = roster.find(entry => entry.id === id);
     if (!fighter) return [];
     const lines = [`${fighter.name}: ${fighter.description}`];
     if (fighter.passive) lines.push(`${fighter.name}, Passive: ${fighter.passive.name}. ${fighter.passive.description}`);
-    for (const skill of fighter.skills) {
-        lines.push(`${fighter.name}, ${skill.name}. ${skill.description} Cost: ${costText(skill.cost)}. ` +
+    if (fighter.mission) lines.push(`${fighter.name}, Unlock: ${fighter.mission.text}`);
+    // Red Mage's other slot 1 skills and Flee's Swarm of Bats are listed after the four slots.
+    for (const skill of [...fighter.skills, ...fighter.skills.flatMap(entry => [...Object.values(entry.jack || {}), ...(entry.swap ? [entry.swap] : [])])]) {
+        lines.push(`${fighter.name}, ${skill.name}. ${skill.description}${itemText(skill)} Cost: ${costText(skill.cost)}. ` +
             `Cooldown: ${skill.cooldown}. Classes: ${skill.classes.join(', ')}.`);
     }
     return lines;
@@ -26,11 +31,25 @@ module.exports = async function publishFinalFantasyArenaNews(news, appState, Obj
     for (const post of posts.slice().reverse()) {
         if (await appState.findOne({ key: post.key })) continue;
         const publishedAt = new Date();
-        const paragraphs = [...post.paragraphs, ...(post.characters || []).flatMap(kitParagraphs)];
+        // A post split into sections: each section's title, its line or points, then the character's kit.
+        const sectionBlocks = (post.sections || []).flatMap(section => {
+            const fighter = section.character && roster.find(entry => entry.id === section.character);
+            return [
+                ...(section.title || fighter ? [{ type: 'heading', text: section.title || fighter.name }] : []),
+                ...(section.text ? [{ type: 'paragraph', text: section.text }] : []),
+                ...(section.items ? [{ type: 'list', items: section.items }] : []),
+                ...(section.character ? kitParagraphs(section.character).map(text => ({ type: 'paragraph', text })) : []),
+            ];
+        });
+        const kitBlocks = (post.characters || []).flatMap(kitParagraphs).map(text => ({ type: 'paragraph', text }));
         const blocks = [
-            ...paragraphs.map(text => ({ type: 'paragraph', text })),
+            ...post.paragraphs.map(text => ({ type: 'paragraph', text })),
+            ...sectionBlocks,
+            ...kitBlocks,
             { type: 'link', text: post.link.text, href: post.link.href },
         ];
+        const paragraphs = blocks.flatMap(block => block.type === 'paragraph' || block.type === 'heading' ? [block.text]
+            : block.type === 'list' ? block.items : []);
         await news.updateOne({ _id: new ObjectId(post.id) }, {
             $set: { title: post.title, paragraphs, blocks, changes: [], updatedAt: publishedAt },
             $setOnInsert: { arena: 'shinobi', author: 'Arena Team', createdAt: publishedAt },

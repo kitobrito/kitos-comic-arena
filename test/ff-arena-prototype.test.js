@@ -8,6 +8,9 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const folder = path.join(root, 'prototypes/final-fantasy-arena');
 const access = require('../prototypes/final-fantasy-arena/access.cjs');
+// Every word a news post shows: its paragraphs and its sections' lines and points.
+const postText = post => [...post.paragraphs, ...(post.sections || []).flatMap(section => [section.title, section.text, ...(section.items || [])])]
+  .filter(Boolean).join(' ');
 
 // A tiny stand-in for Express's request and response.
 async function visit(user, url, originalUrl = `/final-fantasy-arena${url}`, method = 'GET') {
@@ -76,13 +79,19 @@ test('the announcement is ready but held back while the arena is private', async
   // The starter kits post comes second and lists every new skill in full.
   const kits = saved[1].update.$set;
   assert.equal(saved[1].query._id.id, '6a211c1100000000000000f2');
-  assert.match(kits.title, /Warrior, Monk, Thief and Black Mage/);
+  assert.match(kits.title, /Warrior, Black Belt, Thief, Red Mage, White Mage, Black Mage and the Vampire Lord/);
   const kitText = kits.paragraphs.join(' ');
   for (const line of ['Sword Slash. The Warrior slashes one enemy with his sword, dealing 20 damage. Cost: 1 Strength. Cooldown: 0. Classes: Physical, Instant.',
     'Passive: Combo.', 'Strong Uppercut', 'Flurry of Punches', 'Evasive Dodge', 'Dual Wield Mode', 'Sword Parry',
-    'Passive: Mage\'s Spellbook.', 'Fire.', 'Ice.', 'Thunder.', 'Sleep.', 'takes the Black Belt\'s place',
-    'Passive: Luck.', 'Dagger Stab.', 'Pickpocket.', 'Thief Gloves.', 'Backflip.']) assert.ok(kitText.includes(line), line);
+    'Passive: Mage\'s Spellbook.', 'Fire.', 'Ice.', 'Thunder.', 'Sleep.', 'now called the Black Belt everywhere',
+    'Passive: Luck.', 'Dagger Stab.', 'Pickpocket.', 'Thief Gloves.', 'Backflip.',
+    'Passive: Jack of All Trades.', 'Sword Slice.', 'Cure.', 'Temper.', 'Haste.', 'Fira.', 'Thundera.', 'Blizzard.',
+    'Silence.', 'Regen. For 2 turns, heals your entire team 15HP and cleanses their harmful affliction skills each turn. Cost: 1 Random, 1 Random. Cooldown: 3. Classes: Tactical, Control.',
+    'Life.', 'Blink.', 'cleanses all affliction skills from them', 'maximum of 10 combo points',
+    'Vampire Lord, Unlock: Win 8 battles against the computer with a hero on your team.', 'Vampire Claw.', 'Gaze (Dazzle).', 'Vampire Bite.', 'Flee.',
+    'Swarm of Bats. Vampire Lord becomes invulnerable for 2 turns']) assert.ok(kitText.includes(line), line);
   assert.ok(!/ [-–—] /.test(kitText), 'no dashes');
+  assert.ok(!/\bMonk\b/.test(kitText.replace('under the name Monk', '')), 'the post calls him the Black Belt');
   const ids = ['6a211c1100000000000000f1', '6a211c1100000000000000f2'];
   const others = fs.readdirSync(root).filter(file => /\.(c?js)$/.test(file))
     .filter(file => ids.some(id => fs.readFileSync(path.join(root, file), 'utf8').includes(id)));
@@ -125,6 +134,164 @@ test('an aimed skill greys out its character and waits in its target\'s effect b
   assert.match(css, /\.pb-slot\.is-pending \{/);
   // On tall screens the six boxes share the space beside the face instead of a fixed width that runs over it.
   assert.match(css, /\.pb \.pb-card \.pb-slots \{[^}]*repeat\(3, minmax\(0, 1fr\)\)/);
-  const { paragraphs } = require('../prototypes/final-fantasy-arena/news.js')[0];
-  assert.ok(paragraphs.join(' ').includes('waits in the target\'s effect boxes'));
+  assert.ok(postText(require('../prototypes/final-fantasy-arena/news.js')[0]).includes('waits on the target with a gold edge until you press Confirm'));
+});
+
+test('the Final Fantasy homepage is for administrators only, like the arena', async () => {
+  const home = handlerUser => {
+    const handler = access.homePage(access({ resolveUser: async () => handlerUser, repositoryRoot: root }));
+    const res = { statusCode: 200, headers: {}, body: null, setHeader(k, v) { this.headers[k.toLowerCase()] = v; }, end(body) { this.body = body; } };
+    return Promise.resolve(handler({ url: '/', originalUrl: '/final-fantasy', method: 'GET' }, res)).then(() => res);
+  };
+  assert.equal((await home(null)).statusCode, 401);
+  assert.equal((await home({ username: 'someone', role: 'player' })).statusCode, 403);
+  const admin = await home({ username: 'kito', role: 'admin' });
+  assert.equal(admin.statusCode, 200);
+  assert.match(String(admin.body), /FINAL FANTASY<\/span> ARENA/);
+  assert.equal(admin.headers['x-robots-tag'], 'noindex, nofollow, noarchive');
+  const server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
+  assert.match(server, /app\.get\(\['\/final-fantasy', '\/final-fantasy\.html'\], require\('\.\/prototypes\/final-fantasy-arena\/access\.cjs'\)\.homePage\(/);
+  // Its files are all there, and it switches to every other arena's homepage.
+  const html = fs.readFileSync(path.join(folder, 'home.html'), 'utf8');
+  for (const [, ref] of html.matchAll(/(?:src|href)="\/final-fantasy-arena\/([^"?#]+)[^"]*"/g)) assert.ok(fs.existsSync(path.join(folder, ref)), `missing ${ref}`);
+  for (const href of ['/comic', '/pokemon', '/shinobi', '/final-fantasy-arena/']) assert.ok(html.includes(`href="${href}"`), href);
+  const css = fs.readFileSync(path.join(folder, 'ff-home.css'), 'utf8');
+  for (const [, ref] of css.matchAll(/url\('([^']+)'\)/g)) assert.ok(fs.existsSync(path.join(folder, ref)), `missing ${ref}`);
+  // The arena's Home button leads to it.
+  assert.match(fs.readFileSync(path.join(folder, 'index.html'), 'utf8'), /<a href="\/final-fantasy">HOME<\/a>/);
+});
+
+test('only administrators get the Final Fantasy button in the other arenas\' switches', () => {
+  const script = fs.readFileSync(path.join(root, 'scripts/ff-arena-switch.js'), 'utf8');
+  assert.match(script, /fetch\('\/api\/me'/);
+  assert.match(script, /admin = isAdmin\(d && d\.user\);\s*if \(!admin\) return;/);
+  assert.match(script, /\.home-arena-switch, \.reference-game-switch/);
+  const portal = fs.readFileSync(path.join(root, 'scripts/tri-portal.js'), 'utf8');
+  assert.match(portal, /\/scripts\/ff-arena-switch\.js/);
+  assert.match(portal, /if \(\/\^final-fantasy\/\.test\(bare\)\) return "final-fantasy";/);
+  const server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
+  assert.ok(server.includes("'/scripts/ff-arena-switch.js',"), 'the switch script is public');
+});
+
+test('the held news post mentions the new homepage', () => {
+  const [post] = require('../prototypes/final-fantasy-arena/news.js');
+  assert.equal(post.key, 'ff-arena-starter-kits-v1');
+  assert.ok(postText(post).includes('its own homepage at /final-fantasy'));
+});
+
+test('the Red Mage and the enemy team\'s faces look toward the other team', () => {
+  const { roster } = require('../prototypes/final-fantasy-arena/roster.js');
+  // The Red Mage's battle drawings look left, so she is flipped on your side and left as drawn on theirs.
+  assert.equal(roster.find(f => f.id === 'red-mage').sprite.faces, 'left');
+  // The Thief's standing frames look left while his move sheets look right, so each sheet turns on its own.
+  const thief = roster.find(f => f.id === 'thief').sprite;
+  assert.equal(thief.faces, 'right');
+  assert.equal(thief.facing.idle, 'left');
+  const app = fs.readFileSync(path.join(folder, 'app.js'), 'utf8');
+  assert.match(app, /actor\.spec\.facing\?\.\[name\] \|\| actor\.spec\.faces/);
+  const css = fs.readFileSync(path.join(folder, 'ff-arena.css'), 'utf8');
+  // Face pictures look right, so the enemy panel mirrors them toward your team, on phones and wide screens.
+  assert.match(css, /\.pb \.pb-enemy \.pb-card \.character-face \{ scale: -1 1; \}/);
+  assert.match(css, /\.ff-side\.enemy-characters \.character-face \{ scale: -1 1; \}/);
+  assert.doesNotMatch(css, /\.pb-ally[^{]*\.character-face \{[^}]*scale/);
+});
+
+test('tapping a character lists their effects under the skills, and the news post says so', () => {
+  const app = fs.readFileSync(path.join(folder, 'app.js'), 'utf8');
+  assert.match(app, /function effectsList\(fighterUnit\)/);
+  assert.match(app, /battle\.effectsOf = again \? null : \{ side: fighterUnit\.side, slot: fighterUnit\.slot \};/);
+  assert.match(app, /if \(tapped\) return box\.replaceChildren\(\.\.\.effectsList\(tapped\)\);/);
+  const [post] = require('../prototypes/final-fantasy-arena/news.js');
+  assert.ok(postText(post).includes('Press any character to see every effect on them'));
+});
+
+test('the held news post is short sections with pictures, not long paragraphs', () => {
+  const [post] = require('../prototypes/final-fantasy-arena/news.js');
+  for (const text of post.paragraphs) assert.ok(text.length <= 300, 'short intro');
+  for (const section of post.sections) {
+    for (const text of [section.text, ...(section.items || [])].filter(Boolean)) assert.ok(text.length <= 260, text);
+    assert.ok(section.character || section.image, 'every section has a picture or a kit');
+    if (section.image) assert.ok(fs.existsSync(path.join(folder, section.image.src)), section.image.src);
+  }
+  for (const id of ['warrior', 'monk', 'thief', 'red-mage', 'black-mage']) assert.ok(post.sections.some(section => section.character === id), id);
+  assert.ok(postText(post).includes('without the fine diagonal lines'));
+  const css = fs.readFileSync(path.join(folder, 'ff-arena.css'), 'utf8') + fs.readFileSync(path.join(folder, 'ff-home.css'), 'utf8');
+  assert.doesNotMatch(css, /repeating-linear-gradient/, 'no line pattern on the blue menus');
+});
+
+test('an effect a character put on themselves reads "From self" in their effects list', () => {
+  const app = fs.readFileSync(path.join(folder, 'app.js'), 'utf8');
+  assert.match(app, /const own = status\.casterSide === fighterUnit\.side && status\.casterSlot === fighterUnit\.slot;/);
+  assert.match(app, /own \? el\('b', \{ class: 'pb-effect-self' \}, 'self'\) : status\.source/);
+  const [post] = require('../prototypes/final-fantasy-arena/news.js');
+  const lines = [...post.paragraphs, ...(post.sections || []).flatMap(section => [section.text || '', ...(section.items || [])])];
+  assert.ok(lines.some(text => text.includes('Effects they put on themselves say From self.')));
+});
+
+test('Pickpocket shows its five items as pictures with a few words each', () => {
+  const { roster } = require('../prototypes/final-fantasy-arena/roster.js');
+  const pickpocket = roster.find(fighter => fighter.id === 'thief').skills.find(skill => skill.name === 'Pickpocket');
+  assert.deepEqual(pickpocket.items.map(item => item.id), ['health', 'mana', 'knife', 'ring', 'coin']);
+  for (const item of pickpocket.items) {
+    assert.ok(fs.existsSync(path.join(folder, item.icon)), `missing ${item.icon}`);
+    assert.ok(item.name && item.short && item.text);
+  }
+  assert.ok(pickpocket.description.length < 200, 'the description is short now that the items are pictures');
+  const app = fs.readFileSync(path.join(folder, 'app.js'), 'utf8');
+  assert.match(app, /itemsLine\(skill\)/);
+  assert.match(fs.readFileSync(path.join(folder, 'home.js'), 'utf8'), /itemsLine\(skill\.items\)/);
+  const site = require('../prototypes/final-fantasy-arena/publish-news.cjs');
+  assert.equal(typeof site, 'function');
+});
+
+test('the Vampire Lord is locked behind his mission: 8 practice wins with a hero, kept in this browser', () => {
+  const M = require('../prototypes/final-fantasy-arena/missions.js');
+  const { roster } = require('../prototypes/final-fantasy-arena/roster.js');
+  const lord = roster.find(fighter => fighter.id === 'vampire-lord');
+  const state = M.fresh();
+  assert.equal(M.unlocked(state, lord), false);
+  assert.ok(roster.filter(fighter => fighter.group === 'hero').every(fighter => M.unlocked(state, fighter)));
+  // Local games, losses and a team with no hero don't count.
+  assert.deepEqual(M.recordBattle(state, { roster, team: ['warrior', 'monk', 'thief'], mode: 'local', won: true }), []);
+  assert.deepEqual(M.recordBattle(state, { roster, team: ['warrior', 'monk', 'thief'], mode: 'bot', won: false }), []);
+  for (let win = 1; win <= 7; win++) {
+    const [moved] = M.recordBattle(state, { roster, team: ['warrior', 'monk', 'thief'], mode: 'bot', won: true });
+    assert.equal(moved.count, win);
+    assert.equal(moved.justDone, false);
+  }
+  // A loss in between doesn't reset it: the wins don't have to be in a row.
+  M.recordBattle(state, { roster, team: ['red-mage', 'white-mage', 'black-mage'], mode: 'bot', won: false });
+  const [last] = M.recordBattle(state, { roster, team: ['red-mage', 'white-mage', 'black-mage'], mode: 'bot', won: true });
+  assert.ok(last.justDone);
+  assert.ok(M.unlocked(state, lord));
+  assert.deepEqual(M.recordBattle(state, { roster, team: ['warrior', 'monk', 'vampire-lord'], mode: 'bot', won: true }), [], 'done is done');
+  // Saved and read back through the browser's storage.
+  const store = new Map();
+  const storage = { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) };
+  M.save(state, storage);
+  assert.ok(M.unlocked(M.load(storage), lord));
+  assert.equal(M.unlocked(M.load({ getItem: () => 'not json' }), lord), false);
+  // The arena loads missions.js and has a Missions window; locked fighters can't join a team.
+  const html = fs.readFileSync(path.join(folder, 'index.html'), 'utf8');
+  assert.match(html, /<script defer src="missions\.js\?v=\d+"><\/script>/);
+  assert.match(html, /id="open-missions"/);
+  const app = fs.readFileSync(path.join(folder, 'app.js'), 'utf8');
+  assert.match(app, /else if \(pick\.team\.length < 3 && !isLocked\(byId\.get\(id\)\)\) pick\.team\.push\(id\);/);
+  assert.match(app, /M\.recordBattle\(missionState/);
+  // His art and every animation sheet are in place.
+  for (const file of [lord.portrait, lord.render, ...lord.skills.map(skill => skill.icon), lord.skills[3].swap.icon,
+    ...Object.keys(lord.sprite.frames).map(name => `${lord.sprite.base}${name}.png`)]) assert.ok(fs.existsSync(path.join(folder, file)), file);
+  const [post] = require('../prototypes/final-fantasy-arena/news.js');
+  assert.ok(post.sections.some(section => section.character === 'vampire-lord'));
+});
+
+test('a skill on cooldown shows its turns left in the middle of its picture, on phones and computers', () => {
+  const app = fs.readFileSync(path.join(folder, 'app.js'), 'utf8');
+  // Computer: the number over the picture. Phone: the same number, laid over the picture in its grid cell.
+  assert.match(app, /el\('span', \{ class: 'ff-cd'/);
+  assert.match(app, /cooling \? el\('span', \{ class: 'pb-cd'/);
+  const css = fs.readFileSync(path.join(folder, 'ff-arena.css'), 'utf8');
+  assert.match(css, /\.pb-cd \{\s*grid-column: 1; grid-row: 1 \/ 3; place-self: center;/);
+  const [post] = require('../prototypes/final-fantasy-arena/news.js');
+  assert.match(postText(post), /turns left as a big number in the middle of its picture/);
 });
