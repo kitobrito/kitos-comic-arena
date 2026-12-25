@@ -1,0 +1,68 @@
+/*
+ * Final Fantasy Arena Characters & Skills page (characters.html + characters.js), on top of ff-home.css:
+ * the faces grid, the open character, and the character editor, in the same blue menu windows and pixel font.
+ */
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars { padding: 4px 10px 14px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0 4px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-button { min-height: 32px; padding: 5px 12px; border: 2px solid #c9d3f5; border-radius: 6px; background: #0a1050; color: #fff; font: 12px/1.2 var(--ff-pixel); cursor: pointer; text-shadow: 1px 1px 0 #000a; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-button:hover, html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-button:focus-visible { border-color: var(--ff-gold); outline: none; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-button[aria-pressed="true"] { border-color: var(--ff-gold); color: var(--ff-gold); }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-button:disabled { opacity: .55; cursor: default; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-primary { background: linear-gradient(#ffe08f, #e2a72e); border-color: var(--ff-border); color: #2a1600; text-shadow: none; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-danger { border-color: #ff9aa8; color: #ffd6dc; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-search { flex: 1 1 180px; min-height: 32px; padding: 5px 9px; border: 2px solid #c9d3f5; border-radius: 6px; background: #050a32; color: #fff; font: 12px var(--ff-pixel); }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .main p.ff-chars-count { margin: 4px 0 8px !important; color: var(--ff-teal) !important; font: 11px var(--ff-pixel) !important; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-card { position: relative; display: grid; justify-items: center; gap: 3px; padding: 6px 4px; border: 2px solid #eef1fa80; border-radius: 7px; background: #050a3270; color: #fff !important; text-decoration: none !important; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-card:hover, html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-card:focus-visible, html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-card.active { border-color: var(--ff-gold); outline: none; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-face { width: 64px; height: 64px; border: 2px solid var(--ff-border); border-radius: 5px; background: #0a1050; image-rendering: pixelated; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-name { font: 11px/1.2 var(--ff-pixel); text-align: center; text-shadow: 1px 1px 0 #000a; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-tag { position: absolute; top: 3px; left: 3px; padding: 0 3px; border-radius: 3px; background: #7a0f2a; color: #fff; font: 8px/1.4 var(--ff-pixel); }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-tag-edited { left: auto; right: 3px; background: #1c9aa8; color: #04232a; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-detail { margin-top: 14px; scroll-margin-top: 10px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 6px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-note { color: var(--ff-teal); font: 11px/1.3 var(--ff-pixel); }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .main p.ff-chars-saved { margin: 6px 0 !important; padding: 7px 9px; border: 2px solid var(--ff-teal); border-radius: 6px; background: #04303a; font: 12px/1.4 var(--ff-pixel) !important; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .main p.ff-chars-meta { color: var(--ff-teal) !important; font: 11px var(--ff-pixel) !important; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-detail .ff-home-kit { margin-top: 4px; }
+
+/* ---- The editor. */
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed { display: grid; gap: 12px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .main .ff-ed-title { margin: 0 !important; color: var(--ff-gold) !important; font: 800 18px/1.2 'Cinzel', Georgia, serif !important; text-shadow: 2px 2px 0 #000a !important; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .main p.ff-ed-intro { margin: 0 !important; font: 12px/1.5 'Trebuchet MS', Verdana, sans-serif !important; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-skill { display: grid; gap: 9px; margin: 0; padding: 10px; border: 2px solid #eef1fa80; border-radius: 8px; background: #050a3270; min-width: 0; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-skill legend { padding: 0 6px; color: var(--ff-gold); font: 13px var(--ff-pixel); text-shadow: 1px 1px 0 #000a; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-field { display: grid; gap: 3px; min-width: 0; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-label { color: var(--ff-teal); font: 11px/1.3 var(--ff-pixel); letter-spacing: .5px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-input { width: 100%; min-height: 32px; box-sizing: border-box; padding: 5px 8px; border: 2px solid #c9d3f5; border-radius: 5px; background: #050a32; color: #fff; font: 13px/1.4 'Trebuchet MS', Verdana, sans-serif; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-input:focus { border-color: var(--ff-gold); outline: none; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-area { resize: vertical; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-hint { color: #c9d3f5; font: 10.5px/1.3 'Trebuchet MS', Verdana, sans-serif; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-hint.is-bad { color: #ffb3bf; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-hint:empty { display: none; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 9px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-picture { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 9px; align-items: center; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-preview { width: 64px; height: 64px; object-fit: contain; border: 2px solid var(--ff-border); border-radius: 5px; background: #0a1050; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-preview.is-pixel { image-rendering: pixelated; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-picture-side { display: grid; gap: 4px; min-width: 0; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-picture-buttons { display: flex; flex-wrap: wrap; gap: 5px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-file { display: none; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-cost { display: grid; gap: 4px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-cost-row { display: flex; flex-wrap: wrap; gap: 6px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-crystal-count { display: inline-flex; align-items: center; gap: 5px; padding: 3px 6px; border: 1px solid #eef1fa50; border-radius: 5px; color: #fff; font: 11px var(--ff-pixel); }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-crystal-count .ff-ed-input { width: 52px; min-height: 28px; padding: 3px 5px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-numbers { display: grid; gap: 5px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-number { display: grid; grid-template-columns: minmax(0, 1fr) 72px; gap: 2px 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid #ffffff1f; color: #fff; font: 12px/1.35 'Trebuchet MS', Verdana, sans-serif; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-number .ff-ed-input { min-height: 30px; text-align: center; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-number .ff-ed-was, html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-number .ff-ed-hint { grid-column: 1 / -1; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-was { color: var(--ff-gold); font: 10px var(--ff-pixel); }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-item { display: grid; gap: 7px; padding: 8px; border: 1px solid #eef1fa50; border-radius: 6px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-footer { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; border: 2px solid var(--ff-border); border-radius: 8px; background: #1c2c92; box-shadow: 0 -4px 14px #0008; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .main p.ff-ed-status { margin: 0 !important; flex: 1 1 160px; color: var(--ff-teal) !important; font: 11px/1.3 var(--ff-pixel) !important; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .main p.ff-ed-status.is-bad { color: #ffb3bf !important; }
+@media (max-width: 540px) {
+  html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-grid { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
+  html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-face { width: 56px; height: 56px; }
+  html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-button { min-height: 40px; }
+  html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-input { min-height: 40px; font-size: 16px; }
+}

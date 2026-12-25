@@ -10295,6 +10295,13 @@ app.use('/final-fantasy-arena/api', require('./prototypes/final-fantasy-arena/ma
         maxTurnDelay: BATTLE_BOT_ACTION_DELAY_MAX_MS,
     } : null,
 }));
+// Its character editor (Characters & Skills page): saved changes and pictures live in the database and are laid on
+// the characters for new battles and every page. Mounted before the file handler, like the games above.
+const finalFantasyEditor = require('./prototypes/final-fantasy-arena/editor.cjs')({
+    resolveUser: getSessionUserFromRequest,
+    getCollection: (name) => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null),
+});
+app.use('/final-fantasy-arena/editor', finalFantasyEditor);
 // Private Final Fantasy Arena prototype: administrators only until it is announced.
 app.use('/final-fantasy-arena', require('./prototypes/final-fantasy-arena/access.cjs')({
     resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname,
@@ -10302,6 +10309,9 @@ app.use('/final-fantasy-arena', require('./prototypes/final-fantasy-arena/access
 // Its homepage (like /shinobi for Shinobi Arena), behind the same administrators-only check.
 app.get(['/final-fantasy', '/final-fantasy.html'], require('./prototypes/final-fantasy-arena/access.cjs').homePage(
     require('./prototypes/final-fantasy-arena/access.cjs')({ resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname })));
+// Its Characters & Skills page (and the character editor on it), behind the same check.
+app.get(['/final-fantasy/characters', '/final-fantasy/characters.html'], require('./prototypes/final-fantasy-arena/access.cjs').homePage(
+    require('./prototypes/final-fantasy-arena/access.cjs')({ resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname }), 'characters.html'));
 
 app.get(POKEMON_UNISON_PREVIEW_PATH, (req, res, next) => {
     const requestedPath = String(req.originalUrl || '').split('?')[0];

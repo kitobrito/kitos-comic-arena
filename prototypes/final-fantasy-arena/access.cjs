@@ -61,9 +61,10 @@ module.exports = function createFinalFantasyArenaHandler({ resolveUser, reposito
 };
 
 // /final-fantasy: the arena's homepage (home.html), through the same administrators-only handler.
-module.exports.homePage = function (handler) {
+// Also /final-fantasy/characters (characters.html).
+module.exports.homePage = function (handler, page = 'home.html') {
     return function finalFantasyHome(req, res) {
-        req.url = `/home.html${String(req.url || '').includes('?') ? req.url.slice(req.url.indexOf('?')) : ''}`;
+        req.url = `/${page}${String(req.url || '').includes('?') ? req.url.slice(req.url.indexOf('?')) : ''}`;
         return handler(req, res);
     };
 };

@@ -30,6 +30,15 @@
       { character: 'black-mage', text: 'Rolls a new affinity every turn, Fire, Frost or Lightning, and a spell that matches it hits 10 harder.' },
       { character: 'vampire-lord', text: 'The first villain and the first mission character. The new Missions button shows how far you are. He steals health, and enemies at 50 health or less suffer more from his skills.' },
       {
+        title: 'Characters & Skills page',
+        image: { src: 'art/news-characters.jpg', alt: 'The Characters & Skills page on a phone, and the character editor open on the Black Mage\'s Ice' },
+        items: [
+          'Every character has a page of their own at Characters & Skills: their story, how to unlock them, their passive and every skill with its aether, cooldown and classes. Open it from Characters on the homepage or SKILLS in the arena.',
+          'Administrators can edit any character there: pictures, names, descriptions, aether costs, cooldowns, classes and the numbers skills use, like damage, healing and turns.',
+          'Saved changes reach new battles and every page straight away. Changing a number changes it in the description too, and one button puts a character back as they were made.',
+        ],
+      },
+      {
         title: 'Ranked and Quick games',
         image: { src: 'art/news-online.jpg', alt: 'A Ranked game on a phone, with the opponent\'s level and record in the box under the battlefield' },
         items: [

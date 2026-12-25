@@ -1,0 +1,186 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { EventEmitter } = require('node:events');
+const engine = require('../prototypes/final-fantasy-arena/engine.js');
+const { roster } = require('../prototypes/final-fantasy-arena/roster.js');
+const tools = require('../prototypes/final-fantasy-arena/character-edits.js');
+const createEditor = require('../prototypes/final-fantasy-arena/editor.cjs');
+const access = require('../prototypes/final-fantasy-arena/access.cjs');
+
+const byId = id => roster.find(fighter => fighter.id === id);
+
+// An in-memory stand-in for the two database collections.
+function database() {
+  const stores = {};
+  const collection = name => {
+    const docs = stores[name] || (stores[name] = []);
+    const match = (query, doc) => Object.entries(query).every(([key, value]) => doc[key] === value);
+    return {
+      docs,
+      find: () => ({ toArray: async () => docs.map(({ _id, updatedAt, updatedBy, ...doc }) => doc) }),
+      findOne: async query => docs.find(doc => match(query, doc)) || null,
+      replaceOne: async (query, doc) => { const i = docs.findIndex(d => match(query, d)); if (i >= 0) docs[i] = doc; else docs.push(doc); },
+      deleteOne: async query => { const i = docs.findIndex(d => match(query, d)); if (i >= 0) docs.splice(i, 1); },
+      updateOne: async (query, update) => { if (!docs.find(d => match(query, d))) docs.push({ ...query, ...update.$setOnInsert }); },
+    };
+  };
+  return { collection, stores };
+}
+
+// Calls the editor like the site does: the path after /final-fantasy-arena/editor, a body, a signed-in user.
+function call(editor, method, url, body, { type = 'application/json', user = { username: 'kito', role: 'admin' } } = {}) {
+  return new Promise(resolve => {
+    const req = new EventEmitter();
+    Object.assign(req, { method, url, headers: { 'content-type': type }, user, destroy() {} });
+    const res = {
+      statusCode: 200, headers: {}, headersSent: false,
+      setHeader(key, value) { this.headers[key.toLowerCase()] = value; },
+      end(data) {
+        const text = data == null ? '' : Buffer.isBuffer(data) ? data : String(data);
+        resolve({ status: this.statusCode, headers: this.headers, body: text, json: () => JSON.parse(text) });
+      },
+    };
+    editor(req, res);
+    setImmediate(() => {
+      if (body !== undefined) req.emit('data', Buffer.isBuffer(body) ? body : Buffer.from(JSON.stringify(body)));
+      req.emit('end');
+    });
+  });
+}
+const setup = () => {
+  const db = database();
+  const editor = createEditor({ resolveUser: async req => req.user, getCollection: db.collection, retryMs: 0 });
+  return { db, editor };
+};
+
+test('every skill lists the numbers the engine reads, labelled in words', () => {
+  tools.apply(roster, []);
+  const warrior = byId('warrior');
+  assert.deepEqual(tools.numbers(warrior, warrior.skills[0]).map(n => [n.path, n.label, n.value]), [
+    ['effects.0.amount', 'Damage', 20],
+    ['modes.dual-wield.hits', 'While Dual Wield Mode: hits', 2],
+    ['modes.dual-wield.scale', 'While Dual Wield Mode: share of damage per hit', 0.5],
+  ]);
+  assert.deepEqual(tools.passiveNumbers(byId('monk').passive).map(n => [n.path, n.value]), [['comboMax', 10]]);
+  // Red Mage's spell versions and the Vampire Lord's Swarm of Bats are editable too.
+  assert.deepEqual(tools.skillsOf(byId('red-mage')).map(s => s.name), ['Sword Slice', 'Cure', 'Temper', 'Haste', 'Fira', 'Thundera', 'Blizzard']);
+  assert.ok(tools.skillsOf(byId('vampire-lord')).some(s => s.name === 'Swarm of Bats'));
+});
+
+test('an edit keeps only what differs from the code, and refuses anything out of bounds', () => {
+  tools.apply(roster, []);
+  const edit = tools.clean('warrior', {
+    name: 'Warrior', description: '  ', portrait: 'art/hack.png',
+    skills: {
+      'warrior-sword-slash': { name: 'Sword Slash', cost: ['strength', 'gold', 'random'], cooldown: '2', classes: 'Physical, Instant',
+        numbers: { 'effects.0.amount': '25', 'modes.dual-wield.scale': '0.5', 'effects.0.type': 3, 'effects.9.amount': 50 } },
+      'warrior-sword-stab': { cooldown: 99, numbers: { 'effects.0.amount': 5000 } },
+      'not-a-skill': { name: 'X' },
+    },
+  });
+  assert.deepEqual(edit, { id: 'warrior', skills: { 'warrior-sword-slash': { cost: ['strength', 'random'], cooldown: 2, numbers: { 'effects.0.amount': 25 } } } });
+  assert.equal(tools.clean('nobody', {}), null);
+  assert.ok(tools.isEmpty(tools.clean('warrior', { name: 'Warrior' })));
+});
+
+test('saved numbers change the battle, and putting a character back restores the code', () => {
+  tools.apply(roster, [{ id: 'warrior', name: 'Warlord', skills: { 'warrior-sword-slash': { numbers: { 'effects.0.amount': 33 }, cost: ['wisdom'] } } }]);
+  assert.equal(byId('warrior').name, 'Warlord');
+  const game = engine.create({ teams: [['warrior', 'monk', 'thief'], ['red-mage', 'white-mage', 'black-mage']], roster, random: () => 0 });
+  game.aether = [{ strength: 9, intelligence: 9, vitality: 9, wisdom: 9 }, { strength: 9, intelligence: 9, vitality: 9, wisdom: 9 }];
+  const unit = game.teams[0][0];
+  assert.deepEqual(engine.effectiveSkill(game, unit, 0).cost, ['wisdom']);
+  engine.execute(game, [{ slot: 0, skill: 0, target: { side: 1, slot: 0 } }], engine.autoPayment(game.aether[0], ['wisdom']));
+  assert.equal(game.teams[1][0].hp, 100 - 33);
+  tools.apply(roster, []);
+  assert.equal(byId('warrior').name, 'Warrior');
+  assert.equal(byId('warrior').skills[0].effects[0].amount, 20);
+  assert.deepEqual(byId('warrior').skills[0].cost, ['strength']);
+});
+
+test('a number shared between Red Mage skills changes only the skill it was edited on', () => {
+  tools.apply(roster, [{ id: 'red-mage', skills: { 'red-mage-sword-slice': { numbers: { 'effects.1.turns': 2 } } } }]);
+  const red = byId('red-mage');
+  assert.equal(red.skills[0].effects[1].turns, 2);
+  assert.equal(red.skills[0].jack.strength.effects[1].turns, 1, 'Fira keeps its own copy');
+  tools.apply(roster, []);
+});
+
+test('the editor saves to the database, lays the change on for battles, and serves it to pages', async () => {
+  const { db, editor } = setup();
+  const saved = await call(editor, 'PUT', '/characters/black-mage', {
+    name: 'Black Mage', skills: { 'black-mage-ice': { numbers: { 'effects.0.amount': 20 }, description: 'Freezes one enemy for 20 damage.' } },
+  });
+  assert.equal(saved.status, 200);
+  assert.deepEqual(saved.json().edit, { id: 'black-mage', skills: { 'black-mage-ice': { description: 'Freezes one enemy for 20 damage.', numbers: { 'effects.0.amount': 20 } } } });
+  assert.equal(db.stores.ff_character_edits.length, 1);
+  assert.equal(db.stores.ff_character_edits[0].updatedBy, 'kito');
+  assert.equal(byId('black-mage').skills[1].effects[0].amount, 20);
+  const script = await call(editor, 'GET', '/edits.js');
+  assert.match(script.headers['content-type'], /javascript/);
+  assert.match(String(script.body), /FFArenaEdits\.apply\(globalThis\.FFArenaRoster\.roster, \[\{"id":"black-mage"/);
+  // A fresh server (a deploy) loads what was saved.
+  const again = createEditor({ resolveUser: async req => req.user, getCollection: db.collection, retryMs: 0 });
+  tools.apply(roster, []);
+  assert.equal(await again.load(), true);
+  assert.equal(byId('black-mage').skills[1].effects[0].amount, 20);
+  // Putting it back removes it everywhere.
+  const reset = await call(editor, 'DELETE', '/characters/black-mage');
+  assert.equal(reset.status, 200);
+  assert.deepEqual(reset.json().edits, []);
+  assert.equal(db.stores.ff_character_edits.length, 0);
+  assert.equal(byId('black-mage').skills[1].effects[0].amount, 15);
+});
+
+test('pictures upload to the database and come back at their path', async () => {
+  const { editor } = setup();
+  const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+  const up = await call(editor, 'POST', '/art', png, { type: 'image/png' });
+  assert.equal(up.status, 200);
+  const { path } = up.json();
+  assert.match(path, tools.ART);
+  const back = await call(editor, 'GET', '/' + path.replace(/^editor\//, ''));
+  assert.equal(back.status, 200);
+  assert.equal(back.headers['content-type'], 'image/png');
+  assert.deepEqual(Buffer.from(back.body), png);
+  const bad = await call(editor, 'POST', '/art', Buffer.from('hello'), { type: 'text/plain' });
+  assert.equal(bad.status, 415);
+  // A saved face uses the uploaded picture.
+  await call(editor, 'PUT', '/characters/thief', { portrait: path });
+  assert.equal(byId('thief').portrait, path);
+  await call(editor, 'DELETE', '/characters/thief');
+});
+
+test('only administrators can use the editor or load its changes', async () => {
+  const { editor } = setup();
+  const player = await call(editor, 'PUT', '/characters/warrior', { name: 'Hacked' }, { user: { username: 'pat', role: 'player' } });
+  assert.equal(player.status, 403);
+  const nobody = await call(editor, 'GET', '/edits.js', undefined, { user: null });
+  assert.equal(nobody.status, 401);
+  assert.equal(byId('warrior').name, 'Warrior');
+  assert.equal((await call(editor, 'PUT', '/characters/nobody', {})).status, 404);
+});
+
+test('without the database, nothing is saved and the page is told why', async () => {
+  const editor = createEditor({ resolveUser: async req => req.user, getCollection: () => null, retryMs: 0 });
+  const response = await call(editor, 'PUT', '/characters/warrior', { name: 'Warlord' });
+  assert.equal(response.status, 503);
+  assert.match(response.json().error, /database/);
+});
+
+test('the Characters & Skills page is served through the same administrators-only check', async () => {
+  const handler = access({ resolveUser: async req => req.user, repositoryRoot: require('node:path').join(__dirname, '..') });
+  const page = access.homePage(handler, 'characters.html');
+  const respond = user => new Promise(resolve => {
+    const req = { method: 'GET', url: '/', originalUrl: '/final-fantasy/characters', user };
+    const res = { statusCode: 200, headers: {}, setHeader(k, v) { this.headers[k] = v; }, end(body) { resolve({ status: this.statusCode, body: String(body || '') }); } };
+    page(req, res);
+  });
+  const admin = await respond({ username: 'kito', role: 'admin' });
+  assert.equal(admin.status, 200);
+  assert.match(admin.body, /Characters &amp; Skills/);
+  assert.match(admin.body, /editor\/edits\.js/);
+  assert.equal((await respond({ username: 'pat', role: 'player' })).status, 403);
+});

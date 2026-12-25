@@ -30,8 +30,10 @@
   <script src="/scripts/tri-portal.js?v=final-fantasy-1"></script>
   <link rel="stylesheet" href="/final-fantasy-arena/ff-home.css?v=4" />
   <script src="/final-fantasy-arena/roster.js?v=35" defer></script>
-  <script src="/final-fantasy-arena/news.js?v=44" defer></script>
-  <script src="/final-fantasy-arena/home.js?v=4" defer></script>
+  <!-- The character editor's saved changes, laid on roster.js (editor.cjs). -->
+  <script src="/final-fantasy-arena/editor/edits.js" defer></script>
+  <script src="/final-fantasy-arena/news.js?v=45" defer></script>
+  <script src="/final-fantasy-arena/home.js?v=5" defer></script>
 </head>
 <body class="home-classic-page home-arena-ff reference-home tp-native" data-page-arena="final-fantasy">
   <div class="app">
@@ -41,7 +43,7 @@
         <nav class="nav" aria-label="Main game navigation">
           <a class="nav-link active" href="/final-fantasy" aria-current="page"><span>Startpage</span></a>
           <a class="nav-link play-now" href="/final-fantasy-arena/"><span>Start Playing</span></a>
-          <a class="nav-link" href="#ff-characters"><span>Characters</span></a>
+          <a class="nav-link" href="/final-fantasy/characters"><span>Characters</span></a>
           <a class="nav-link" href="#news-feed"><span>News</span></a>
           <a class="nav-link reference-discord" href="https://discord.gg/j3uV3Y4HAw" target="_blank" rel="noopener noreferrer"><span>Discord</span></a>
         </nav>
@@ -68,7 +70,7 @@
       <section class="group reference-resources">
         <h2 class="group-title">Arena Links</h2>
         <a class="nav-link" href="/final-fantasy-arena/"><span>Play the prototype</span></a>
-        <a class="nav-link" href="#ff-characters">Final Fantasy Characters and Skills</a>
+        <a class="nav-link" href="/final-fantasy/characters">Final Fantasy Characters and Skills</a>
         <div class="home-arena-switch has-ff" role="group" aria-label="Choose website arena">
           <a class="home-arena-switch-button" id="home-arena-comic" href="/comic">Comic</a>
           <a class="home-arena-switch-button" id="home-arena-pokemon" href="/pokemon">Pokémon</a>
@@ -107,7 +109,7 @@
     <aside class="aside panel">
       <section class="group reference-spotlight">
         <h2 class="group-title">Character Spotlight</h2>
-        <a class="reference-spotlight-art ff-spotlight" id="ff-spotlight" href="#ff-characters">
+        <a class="reference-spotlight-art ff-spotlight" id="ff-spotlight" href="/final-fantasy/characters?character=red-mage">
           <img src="/final-fantasy-arena/art/red-mage-full-body-pixel.png" alt="Red Mage">
         </a>
       </section>
