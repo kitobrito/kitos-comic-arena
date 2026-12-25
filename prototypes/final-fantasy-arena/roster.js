@@ -321,7 +321,7 @@
   const blizzard = {
     id: 'red-mage-blizzard', anim: 'blizzard', name: 'Blizzard', icon: 'art/red-mage-blizzard-px36.png',
     description: 'Deals 15 damage to the enemy team. For 1 turn, Red Mage\'s non-damage skills are improved. Stuns their helpful skills for 1 turn each if improved.',
-    cost: ['wisdom', 'random'], cooldown: 0, classes: ['Magical', 'Instant'], target: 'enemies',
+    cost: ['wisdom', 'random'], cooldown: 1, classes: ['Magical', 'Instant'], target: 'enemies',
     effects: [{ type: 'damage', amount: 15 }, improvesSupport],
     modes: { [DAMAGE_UP]: { effects: [{ type: 'damage', amount: 15 }, { type: 'stun', turns: 1, only: 'helpful' }, improvesSupport] } },
     fx: { delivery: 'area', windup: 'magic-bursts/round_sparkle_burst_002', impact: 'type/ice' }, bolt: 'frost',
