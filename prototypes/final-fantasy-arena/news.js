@@ -32,7 +32,7 @@
       {
         title: 'Character select',
         image: { src: 'art/news-character-select.jpg', alt: 'Character select on a phone, with the Warrior\'s full body picture and skills' },
-        text: 'Every starter has pixel art: a face, a full body picture and a picture for every skill. Character select has a new pixel look on phones and on computers.',
+        text: 'Every starter has pixel art: a face, a full body picture and a picture for every skill. Character select has a new pixel look. On computers the character details now scroll, so long kits can be read in full, and all seven faces fit in one row.',
       },
       {
         title: 'Battles',
