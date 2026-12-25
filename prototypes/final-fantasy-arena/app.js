@@ -201,10 +201,10 @@
     hpColor(box, fighterUnit.hp);
     return box;
   }
-  // Health bar colour: green above 70, yellow from 70 down to 31, red at 30 and below.
+  // Health bar colour blends with health: green at full, yellow at half, red near 0 (hue 120 down to 0).
   function hpColor(box, hp) {
-    box.classList.toggle('low', hp <= 70 && hp > 30);
-    box.classList.toggle('danger', hp <= 30);
+    const share = Math.max(0, Math.min(1, hp / E.MAX_HP));
+    box.style.setProperty('--hp-h', String(Math.round(share * 120)));
   }
   function setHp(ref, hp) {
     for (const card of cardsOf(ref)) setHpOn(card, hp);
