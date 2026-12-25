@@ -922,3 +922,31 @@ body:has(#select:not([hidden]))::before { display: none; }
   box-shadow: 0 0 calc(var(--sprite-h) * .12) var(--bolt);
 }
 .pb-actor { transition: none; }
+
+/* ---- What fills the space under the skill text (preview of three choices) ------------------------ */
+.pb-recent { grid-column: 1 / -1; align-self: end; border-top: calc(.3 * var(--u)) solid rgba(255, 255, 255, .35); padding-top: calc(1 * var(--u)); }
+.pb-recent[hidden] { display: none; }
+.pb-recent h4 { margin: 0 0 calc(.8 * var(--u)); font: inherit; font-size: calc(2.4 * var(--u)); letter-spacing: calc(.2 * var(--u)); color: #cfd8ff; }
+.pb-recent ol { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(.7 * var(--u)); }
+.pb-recent-row { display: grid; grid-template-columns: calc(5.4 * var(--u)) calc(5.4 * var(--u)) minmax(0, 1fr) auto; align-items: center; gap: calc(1 * var(--u));
+  padding: calc(.4 * var(--u)) calc(.8 * var(--u)); border-radius: calc(.8 * var(--u)); background: rgba(10, 16, 80, .55); border-left: calc(.6 * var(--u)) solid #7fd1ff; }
+.pb-recent-row.is-theirs { border-left-color: #ff7d7d; }
+.pb-recent-row img { width: calc(5.4 * var(--u)); height: calc(5.4 * var(--u)); border: calc(.25 * var(--u)) solid #fff; border-radius: calc(.5 * var(--u)); image-rendering: pixelated; box-sizing: border-box; }
+.pb-recent-text { font-size: calc(2.1 * var(--u)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pb-recent-text b { color: #fff; }
+.pb-recent-amount { font-size: calc(2.3 * var(--u)); color: #ffd36e; }
+.pb-recent-row.is-mine .pb-recent-amount { color: #9fe8ef; }
+.pb-details { display: grid; grid-template-columns: 1fr; gap: 0; margin-top: calc(1.4 * var(--u)); }
+.pb-move-body .pb-detail { display: flex; justify-content: space-between; align-items: center; gap: calc(1 * var(--u)); margin: 0; padding: calc(1.1 * var(--u)) 0;
+  border-bottom: calc(.2 * var(--u)) dotted rgba(255, 255, 255, .3); font-size: calc(2.6 * var(--u)); }
+.pb-detail span { color: #cfd8ff; }
+.pb-detail b { display: inline-flex; align-items: center; gap: calc(.4 * var(--u)); font-weight: normal; color: #fff; }
+@media (max-aspect-ratio: 3/4) {
+  #pb[data-extra="details"] .pb-move-icon { width: calc(22 * var(--u)); height: calc(22 * var(--u)); }
+  #pb[data-extra="details"] .pb-move { grid-template-columns: calc(22 * var(--u)) minmax(0, 1fr); }
+  #pb[data-extra="details"] .pb-details { grid-column: 1 / -1; }
+  #pb[data-extra="moves"] .pb-move { grid-template-rows: auto auto 1fr; }
+  /* Bigger battlefield: the Selected Move box keeps a fixed size and the battlefield takes the rest. */
+  #pb[data-extra="field"] { grid-template-rows: auto minmax(calc(54 * var(--u)), 1fr) calc(40 * var(--u)) auto auto; }
+  #pb[data-extra="field"] .pb-move { min-height: 0; overflow: auto; }
+}

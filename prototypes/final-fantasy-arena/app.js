@@ -173,7 +173,7 @@
     battle.mode = pick.mode;
     battle.names = pick.mode === 'bot' ? ['You', 'Computer'] : ['Player 1', 'Player 2'];
     battle.game = E.create({ teams: [pick.team.slice(), others], roster, firstSide: Math.random() < 0.5 ? 0 : 1 });
-    battle.queue = []; battle.picking = null; battle.busy = false;
+    battle.queue = []; battle.picking = null; battle.busy = false; battle.recent = []; renderRecent();
     battle.view = 'ally'; battle.focus = { ally: 0, enemy: 0 }; battle.enemyPick = null;
     Scene.reset();
     $('#select').hidden = true;
@@ -413,7 +413,8 @@
     info(el('h3', {}, `${fighterUnit.fighter.name}: ${skill.name}`), el('p', { class: 'ff-rich' }, rich(skill.description)), skillMeta(live),
       ...notes.map(note => el('p', { class: 'ff-hint ff-now' }, note)));
     phoneMove({ icon: skill.icon, title: skill.name, tag: `${fighterUnit.fighter.name} Skill`,
-      lines: [el('p', { class: 'ff-rich' }, rich(skill.description)), phoneMeta(live), ...notes.map(note => el('p', { class: 'ff-hint' }, note))] });
+      lines: [el('p', { class: 'ff-rich' }, rich(skill.description)), MOVE_BOX === 'details' ? detailRows(fighterUnit, index, live) : phoneMeta(live),
+        ...notes.map(note => el('p', { class: 'ff-hint' }, note))] });
   }
   function showPassive(fighterUnit) {
     const passive = fighterUnit.fighter.passive;
@@ -424,6 +425,34 @@
     info(el('h3', {}, `${fighterUnit.fighter.name}: Passive: ${passive.name}`), el('p', { class: 'ff-rich' }, rich(passive.description)), now ? el('p', { class: 'ff-hint ff-now' }, now) : null);
     phoneMove({ icon: passive.icon, title: passive.name, tag: `${fighterUnit.fighter.name} Passive`,
       lines: [el('p', { class: 'ff-rich' }, rich(passive.description)), now ? el('p', { class: 'ff-hint' }, now) : null] });
+  }
+
+  // Recent moves: the last four skills used, newest first, with who used them and what they did.
+  function renderRecent() {
+    const box = document.getElementById('pb-recent');
+    if (!box) return;
+    box.hidden = MOVE_BOX !== 'moves';
+    if (box.hidden) return;
+    const rows = (battle.recent || []).slice(-4).reverse().map(move => el('li', { class: `pb-recent-row ${move.mine ? 'is-mine' : 'is-theirs'}` },
+      el('img', { class: 'pb-recent-face', src: move.face, alt: '' }), el('img', { class: 'pb-recent-icon', src: move.icon, alt: '' }),
+      el('span', { class: 'pb-recent-text' }, el('b', {}, move.skill), ' ', move.targets.length ? `on ${[...new Set(move.targets)].join(', ')}` : ''),
+      el('span', { class: 'pb-recent-amount' }, move.note || (move.damage ? `−${move.damage}` : move.heal ? `+${move.heal}` : ''))));
+    box.replaceChildren(el('h4', {}, 'Recent moves'), rows.length ? el('ol', {}, ...rows) : el('p', { class: 'ff-hint' }, 'No moves yet.'));
+  }
+  const TARGET_TEXT = { enemy: 'One enemy', enemies: 'All enemies', ally: 'One ally', allies: 'All allies' };
+  // Skill details card: every fact about the skill in labelled rows.
+  function detailRows(fighterUnit, index, live) {
+    const skill = fighterUnit.fighter.skills[index];
+    if (!skill || skill.empty || skill.passive) return null;
+    const game = battle.game;
+    const left = game ? E.cooldownLeft(game, fighterUnit, index) : 0;
+    const row = (label, ...value) => el('p', { class: 'pb-detail' }, el('span', {}, label), el('b', {}, ...value));
+    return el('div', { class: 'pb-details' },
+      row('Cost', live.cost.length ? costCrystals(live.cost) : 'Free'),
+      row('Cooldown', skill.cooldown ? `${skill.cooldown} turn${skill.cooldown === 1 ? '' : 's'}` : 'None'),
+      row('Ready', !fighterUnit.alive ? 'Knocked out' : left ? `In ${left} turn${left === 1 ? '' : 's'}` : 'Now'),
+      row('Targets', TARGET_TEXT[skill.target] || 'Himself'),
+      row('Classes', skill.classes.join(', ') || 'None'));
   }
 
   // ---- Phone battle (tall screens) -----------------------------------------------------------------
@@ -942,6 +971,14 @@
           const skill = actor.fighter.skills.find(entry => entry.id === event.skillId) || actor.fighter.skills[event.skill];
           info(el('h3', {}, event.chained ? `${skill.name} chains to another enemy` : `${actor.fighter.name} uses ${skill.name}`),
             el('p', { class: 'ff-rich' }, rich(skill.description)));
+          if (MOVE_BOX === 'details') {
+            phoneMove({ icon: skill.icon, title: event.chained ? `${skill.name} chains` : skill.name, tag: `${actor.fighter.name} uses it`,
+              lines: [el('p', { class: 'ff-rich' }, rich(skill.description)), detailRows(actor, actor.fighter.skills.indexOf(skill), skill)] });
+          }
+          battle.recent = battle.recent || [];
+          battle.recent.push({ mine: event.actor.side === viewSide(), face: actor.fighter.portrait, icon: skill.icon, skill: skill.name,
+            targets: event.targets.map(ref => unit(ref)?.fighter.name).filter(Boolean), damage: 0, heal: 0, note: '' });
+          renderRecent();
           $('#announce').textContent = `${actor.fighter.name} uses ${skill.name}.`;
           const moves = fx(() => Scene.cast(actor, skill, event.targets));
           await within(fx(() => window.BattleFX?.cast({
@@ -952,6 +989,7 @@
           break;
         }
         case 'damage':
+          if (battle.recent?.length) { battle.recent.at(-1).damage += event.amount; renderRecent(); }
           setHp(event.target, event.hp);
           number(event.target, String(event.amount));
           if (event.amount) fx(() => window.BattleFX?.recoil(cardOf(event.target), -event.amount, { affliction: event.affliction }));
@@ -959,6 +997,7 @@
           await wait(260);
           break;
         case 'heal':
+          if (battle.recent?.length) { battle.recent.at(-1).heal += event.amount; renderRecent(); }
           setHp(event.target, event.hp);
           number(event.target, String(event.amount), 'heal');
           if (event.amount) fx(() => window.BattleFX?.recoil(cardOf(event.target), event.amount));
@@ -990,6 +1029,7 @@
           info(el('h3', {}, `${unit(event.actor).fighter.name} steals ${names.map(item => item.name).join(' and ')}`),
             ...names.map(item => el('p', { class: 'ff-rich' }, rich(`${item.name}: ${item.text}`))));
           $('#announce').textContent = `Stole ${names.map(item => item.name).join(' and ')}.`;
+          if (battle.recent?.length) { battle.recent.at(-1).note = `Stole ${event.items.length}`; renderRecent(); }
           for (const item of event.items) await within(fx(() => Scene.play(event.actor, `present-${item}`, {})), 900);
           break;
         }
@@ -1092,7 +1132,10 @@
   }
 
   // ---- Wiring ----------------------------------------------------------------------------------
+  // Preview: ?moveBox=moves | details | field picks what fills the space under the skill text.
+  const MOVE_BOX = new URLSearchParams(location.search).get('moveBox') || '';
   function init() {
+    if (MOVE_BOX) document.getElementById('pb').dataset.extra = MOVE_BOX;
     renderLegend();
     renderSelect();
     renderNews();
