@@ -203,10 +203,10 @@
     hpColor(box, fighterUnit.hp);
     return box;
   }
-  // Health bar colour: green above 70, yellow from 70 down to 31, red at 30 and below.
+  // Health bar colour blends with health: green at full, yellow at half, red near 0 (hue 120 down to 0).
   function hpColor(box, hp) {
-    box.classList.toggle('low', hp <= 70 && hp > 30);
-    box.classList.toggle('danger', hp <= 30);
+    const share = Math.max(0, Math.min(1, hp / E.MAX_HP));
+    box.style.setProperty('--hp-h', String(Math.round(share * 120)));
   }
   function setHp(ref, hp) {
     for (const card of cardsOf(ref)) setHpOn(card, hp);
@@ -455,9 +455,21 @@
     box.replaceChildren(el('h4', {}, 'Recent moves'), rows.length ? el('ol', {}, ...rows) : el('p', { class: 'ff-hint' }, 'No moves yet.'));
   }
   function recordHit(event, heal) {
-    const move = battle.recent?.at(-1);
-    if (!move) return;
+    let move = battle.recent?.at(-1);
     const target = unit(event.target);
+    // Damage from an effect that ticks at the start of a turn (an affliction, a bleed) gets its own row,
+    // so it isn't added to whatever move came before it. Pickpocket's items stay on the Pickpocket row.
+    if (event.skill && event.skill !== move?.skill && !Object.values(ITEM_INFO).some(item => item.name === event.skill)) {
+      const caster = battle.game.teams.flat().find(other => (heal ? other.side === event.target.side : other.side !== event.target.side)
+        && allSkills(other.fighter).some(entry => entry.name === event.skill));
+      const skill = caster && allSkills(caster.fighter).find(entry => entry.name === event.skill);
+      if (skill) {
+        move = { mine: caster.side === viewSide(), face: caster.fighter.portrait, icon: skill.icon, skill: skill.name, targets: [], hits: [], note: '', tick: true };
+        battle.recent = [...(battle.recent || []), move];
+      }
+    }
+    if (!move) return;
+    if (move.tick && target && !move.targets.includes(target.fighter.name)) move.targets.push(target.fighter.name);
     const hit = move.hits.find(entry => entry.side === event.target.side && entry.slot === event.target.slot);
     const before = heal ? event.hp - event.amount : event.hp + event.amount;
     if (hit) hit.after = event.hp;
@@ -772,7 +784,7 @@
         });
       },
       /**
-       * Uses a skill on the battlefield. Fighters who hit up close (Warrior, Monk, Thief) dash to their target,
+       * Uses a skill on the battlefield. Fighters who hit up close (Warrior, Black Belt, Thief) dash to their target,
        * strike there and come back; the Black Mage's spells fly across to whoever they're aimed at.
        */
       async cast(fighterUnit, skill, targets = []) {

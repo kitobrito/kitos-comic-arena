@@ -31,7 +31,7 @@ function use(game, slot, name, target, payment) {
 const fullRound = game => { engine.endTurn(game); engine.endTurn(game); };
 const enemy = slot => ({ side: 1, slot });
 
-test('the roster has Warrior, Monk, Thief, Red Mage and Black Mage kits and one blank starter', () => {
+test('the roster has Warrior, Black Belt, Thief, Red Mage and Black Mage kits and one blank starter', () => {
   assert.deepEqual(roster.map(f => f.id), ['warrior', 'monk', 'thief', 'red-mage', 'white-mage', 'black-mage']);
   for (const id of blanks) {
     const fighter = byId(id);
@@ -59,9 +59,11 @@ test('the roster has Warrior, Monk, Thief, Red Mage and Black Mage kits and one 
   assert.equal(byId('red-mage').passive.name, 'Jack of All Trades');
   assert.equal(byId('thief').passive.name, 'Luck');
   assert.equal(byId('monk').passive.name, 'Combo');
+  assert.equal(byId('monk').name, 'Black Belt');
+  assert.ok(!JSON.stringify(byId('monk')).match(/"[^"]*\bMonk\b[^"]*"/), 'no player-facing text calls him the Monk');
   assert.equal(byId('black-mage').passive.name, 'Mage\'s Spellbook');
   assert.doesNotMatch(byId('black-mage').passive.description, /chakra/i);
-  assert.ok(!roster.some(f => f.id === 'black-belt'), 'the Monk takes the Black Belt\'s place');
+  assert.ok(!roster.some(f => f.id === 'black-belt'), 'the Black Belt keeps the monk id, so there is no second Black Belt');
 });
 
 test('aether is Strength red, Intelligence blue, Vitality green, Wisdom white', () => {
