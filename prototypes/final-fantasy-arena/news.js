@@ -26,7 +26,7 @@
       { character: 'monk', text: 'Now stores up to 10 combo points from Punch and Flurry of Punches for Strong Uppercut. Flurry costs 1 Strength, Uppercut 1 Vitality and 1 Strength. First added under the name Monk, he is now called the Black Belt everywhere in the arena.' },
       { character: 'thief', text: 'Starts with 1 Luck point and stores up to 3. Dagger Stab makes enemy skills cost more and spends Luck to make them bleed, Pickpocket steals one of five items (now shown as pictures), Thief Gloves steal two, and Backflip makes him invulnerable.' },
       { character: 'red-mage', text: 'Her first skill changes with her aether: Sword Slice for green, Fira for red, Thundera for blue, Blizzard for white (1 turn cooldown). Damage skills improve her other skills next turn and the others improve her damage. Cure now cleanses afflictions.' },
-      { character: 'white-mage', text: 'The healer: Silence shuts down an enemy\'s non-damage effects, Regen heals and cleanses your whole team for 2 turns, Life can bring back a fallen ally and Blink makes her or an ally invulnerable.' },
+      { character: 'white-mage', text: 'The healer: Silence shuts down an enemy\'s non-damage effects, Regen heals and cleanses your whole team for 2 turns (3 turn cooldown), Life can bring back a fallen ally and Blink makes her or an ally invulnerable.' },
       { character: 'black-mage', text: 'Rolls a new affinity every turn, Fire, Frost or Lightning, and a spell that matches it hits 10 harder.' },
       {
         title: 'Character select',
@@ -52,7 +52,7 @@
         items: [
           'The whole battle fits on one screen, with slim team panels beside the battlefield.',
           'The last four moves show under the Selected Move box, blue for yours and red for theirs.',
-          'Press any character to see every effect on them, who it came from and how many turns are left.',
+          'Press any character to see every effect on them, who it came from and how many turns are left. Effects they put on themselves say From self.',
           'Before you pick, that box shows your opponent: their record, team health and aether.',
           'Every character, and the enemy team\'s faces, look toward the other team.',
         ],

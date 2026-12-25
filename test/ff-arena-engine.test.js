@@ -52,7 +52,7 @@ test('the roster has Warrior, Black Belt, Thief, Red Mage, White Mage and Black 
   assert.deepEqual(Object.values(byId('red-mage').skills[0].jack).map(s => `${s.name}|${s.cost.join('+')}|${s.cooldown}|${s.classes.join(',')}`), [
     'Fira|strength+random|0|Affliction,Instant', 'Thundera|intelligence+random|0|Magical,Instant', 'Blizzard|wisdom+random|1|Magical,Instant']);
   assert.deepEqual(names('white-mage'), [
-    'Silence|wisdom|1|Magical,Instant', 'Regen|random+random|2|Tactical,Control',
+    'Silence|wisdom|1|Magical,Instant', 'Regen|random+random|3|Tactical,Control',
     'Life|intelligence+wisdom|1|Tactical,Instant', 'Blink|random|4|Tactical,Instant']);
   assert.equal(byId('white-mage').passive, undefined);
   assert.equal(byId('monk').passive.comboMax, 10);
@@ -622,4 +622,19 @@ test('Black Belt: Flurry costs 1 Strength, Strong Uppercut costs Vitality and St
   assert.equal(engine.usable(game, monk, skill('monk', 'Strong Uppercut')).ok, true);
   use(game, 0, 'Strong Uppercut', enemy(0));
   assert.equal(game.teams[1][0].alive, false, '10 combo points x 10 = 100');
+});
+
+test('White Mage: Regen has a 3 turn cooldown', () => {
+  const game = setup(['white-mage', 'warrior', 'thief'], ['black-mage', 'warrior', 'thief']);
+  const wm = game.teams[0][0];
+  const regen = skill('white-mage', 'Regen');
+  use(game, 0, 'Regen', { side: 0, slot: 0 });
+  for (let round = 1; round <= 3; round++) {
+    fullRound(game);
+    game.aether[0] = { ...all };
+    assert.match(engine.usable(game, wm, regen).reason, /cooldown/, `still waiting after ${round} turn(s)`);
+  }
+  fullRound(game);
+  game.aether[0] = { ...all };
+  assert.equal(engine.usable(game, wm, regen).ok, true, 'ready again on the 4th turn');
 });

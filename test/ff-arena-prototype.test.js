@@ -86,7 +86,7 @@ test('the announcement is ready but held back while the arena is private', async
     'Passive: Mage\'s Spellbook.', 'Fire.', 'Ice.', 'Thunder.', 'Sleep.', 'now called the Black Belt everywhere',
     'Passive: Luck.', 'Dagger Stab.', 'Pickpocket.', 'Thief Gloves.', 'Backflip.',
     'Passive: Jack of All Trades.', 'Sword Slice.', 'Cure.', 'Temper.', 'Haste.', 'Fira.', 'Thundera.', 'Blizzard.',
-    'Silence.', 'Regen. For 2 turns, heals your entire team 15HP and cleanses their harmful affliction skills each turn. Cost: 1 Random, 1 Random. Cooldown: 2. Classes: Tactical, Control.',
+    'Silence.', 'Regen. For 2 turns, heals your entire team 15HP and cleanses their harmful affliction skills each turn. Cost: 1 Random, 1 Random. Cooldown: 3. Classes: Tactical, Control.',
     'Life.', 'Blink.', 'cleanses all affliction skills from them', 'maximum of 10 combo points']) assert.ok(kitText.includes(line), line);
   assert.ok(!/ [-–—] /.test(kitText), 'no dashes');
   assert.ok(!/\bMonk\b/.test(kitText.replace('under the name Monk', '')), 'the post calls him the Black Belt');
@@ -215,6 +215,15 @@ test('the held news post is short sections with pictures, not long paragraphs', 
   assert.ok(postText(post).includes('without the fine diagonal lines'));
   const css = fs.readFileSync(path.join(folder, 'ff-arena.css'), 'utf8') + fs.readFileSync(path.join(folder, 'ff-home.css'), 'utf8');
   assert.doesNotMatch(css, /repeating-linear-gradient/, 'no line pattern on the blue menus');
+});
+
+test('an effect a character put on themselves reads "From self" in their effects list', () => {
+  const app = fs.readFileSync(path.join(folder, 'app.js'), 'utf8');
+  assert.match(app, /const own = status\.casterSide === fighterUnit\.side && status\.casterSlot === fighterUnit\.slot;/);
+  assert.match(app, /own \? el\('b', \{ class: 'pb-effect-self' \}, 'self'\) : status\.source/);
+  const [post] = require('../prototypes/final-fantasy-arena/news.js');
+  const lines = [...post.paragraphs, ...(post.sections || []).flatMap(section => [section.text || '', ...(section.items || [])])];
+  assert.ok(lines.some(text => text.includes('Effects they put on themselves say From self.')));
 });
 
 test('Pickpocket shows its five items as pictures with a few words each', () => {
