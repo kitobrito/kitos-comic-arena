@@ -36,6 +36,41 @@
   const ref = unit => ({ side: unit.side, slot: unit.slot });
   const pickOne = (game, list) => list[Math.floor(game.random() * list.length) % list.length];
 
+  /** A repeatable random number source (mulberry32): online games replay the same battle from one seed on the server and in both browsers. */
+  function seeded(seed) {
+    let state = (Number(seed) >>> 0) || 1;
+    return () => {
+      state = (state + 0x6D2B79F5) >>> 0;
+      let t = state;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /**
+   * One online turn, as the server stores it: { exchanges: [[from, to], ...], plan, payment }, or { surrender: side }.
+   * An empty turn (time ran out) is { exchanges: [], plan: [], payment: [] }. Returns the events, or throws if it isn't allowed.
+   */
+  function applyTurn(game, action) {
+    if (game.winner !== null) throw new Error('The battle is over.');
+    if (action && Number.isInteger(action.surrender)) { surrender(game, action.surrender); return [{ type: 'surrender', side: action.surrender }]; }
+    const side = active(game);
+    for (const pair of action?.exchanges || []) {
+      if (!Array.isArray(pair) || !exchange(game, side, pair[0], pair[1])) throw new Error('That exchange is not allowed.');
+    }
+    const events = execute(game, action?.plan || [], action?.payment || []);
+    if (game.winner === null) events.push(...endTurn(game));
+    return events;
+  }
+
+  /** Builds an online battle again from its start and every turn so far. */
+  function replay({ teams, roster, seed, firstSide, actions = [] }) {
+    const game = create({ teams, roster, random: seeded(seed), firstSide });
+    for (const action of actions) applyTurn(game, action);
+    return game;
+  }
+
   function create({ teams, roster, random = Math.random, firstSide = 0 } = {}) {
     const catalog = new Map((roster || []).map(fighter => [fighter.id, fighter]));
     if (!Array.isArray(teams) || teams.length !== 2 || teams.some(team => !Array.isArray(team) || team.length !== 3 ||
@@ -704,6 +739,6 @@
     AETHER, COST_TYPES, MAX_HP, EXCHANGE_COST, ITEMS,
     LOW_HP, create, active, unitAt, living, statusesOf, has, invulnerable, stunned, blocked, skillAt, modeStacks, total, affordable, autoPayment, targets, usable,
     cooldownLeft, effectiveSkill, affinityMatch, planCosts, checkPlan, checkPayment, execute, endTurn, exchange, surrender,
-    botPlan, isHarmful,
+    botPlan, isHarmful, seeded, applyTurn, replay,
   };
 }));

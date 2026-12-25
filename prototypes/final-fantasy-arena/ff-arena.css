@@ -1048,3 +1048,17 @@ body:has(#select:not([hidden]))::before { display: none; }
 .ff-end-mission.is-done { color: #ffe98a; font-weight: bold; }
 .ff-end-mission .ff-mission-bar { margin-top: 6px; }
 .ff-news-unlock { color: #ffd6e0; }
+
+/* Ranked and Quick games: your Ranked record, the search for an opponent, and the Ranked result. */
+.ff-online { color: #fff; font-size: calc(2.2 * var(--u, 4px)); letter-spacing: calc(.1 * var(--u, 4px)); }
+.ff-online p { margin: calc(.8 * var(--u, 4px)) 0 0; }
+.ff-online-record:empty, .ff-online-error:empty { display: none; }
+.ff-online-error { color: #ffc0c0; }
+.ff-queue { display: flex; align-items: center; justify-content: space-between; gap: calc(1.2 * var(--u, 4px)); margin-top: calc(1 * var(--u, 4px)); }
+.ff-queue[hidden] { display: none; }
+.ff-queue p { margin: 0; animation: ff-searching 1.6s ease-in-out infinite; }
+.ff-queue .ff-button { flex: none; font-size: calc(2.2 * var(--u, 4px)); padding: calc(.6 * var(--u, 4px)) calc(1.4 * var(--u, 4px)) calc(.6 * var(--u, 4px)) calc(4 * var(--u, 4px)); }
+@keyframes ff-searching { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .ff-queue p { animation: none; } }
+.ff-end-ranked { margin: 0 0 8px; color: #ffe98a; font-weight: 700; }
+.ff-options .ff-menu li:has(button[data-mode="quick"]) + li { margin-top: calc(2.2 * var(--u, 4px)); }

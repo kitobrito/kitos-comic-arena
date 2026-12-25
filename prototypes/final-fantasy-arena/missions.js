@@ -38,11 +38,12 @@
   const unlocked = (state, fighter) => !fighter.mission || progress(state, fighter).done;
 
   /**
-   * A finished battle. Only a practice win counts, and only for missions whose group (heroes) was on the winning
+   * A finished battle. Only a practice, Quick or Ranked win counts (not a local game, where both players are you), and only for missions whose group (heroes) was on the winning
    * team. Returns what moved: [{ fighter, count, goal, done, justDone }].
    */
+  const COUNTED_MODES = ['bot', 'quick', 'ranked'];
   function recordBattle(state, { roster, team, mode, won }) {
-    if (mode !== 'bot' || !won) return [];
+    if (!COUNTED_MODES.includes(mode) || !won) return [];
     const groups = new Set(team.map(id => roster.find(fighter => fighter.id === id)?.group).filter(Boolean));
     const moved = [];
     for (const { fighter, mission } of list(roster)) {
