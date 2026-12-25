@@ -405,7 +405,8 @@
             type: 'button', class: `ff-skill${affordableNow ? '' : ' is-off'}${E.affinityMatch(fighterUnit, skill) ? ' is-boosted' : ''}${live !== skill ? ' is-changed' : ''}`, 'aria-label': skill.name,
             'aria-pressed': String(Boolean(battle.picking && battle.picking.slot === fighterUnit.slot && battle.picking.skill === index)),
             onclick: () => clickSkill(fighterUnit, index), onmouseenter: () => showSkill(fighterUnit, index),
-          }, el('img', { src: skill.icon, alt: '' }), cooldown && fighterUnit.alive ? el('span', { class: 'ff-cd' }, String(cooldown)) : null);
+          }, el('img', { src: skill.icon, alt: '' }), cooldown && fighterUnit.alive
+            ? el('span', { class: 'ff-cd', 'aria-label': `${cooldown} turn${cooldown === 1 ? '' : 's'} of cooldown left` }, String(cooldown)) : null);
         })),
         effects(fighterUnit));
     }));
@@ -735,9 +736,11 @@
       const queued = !enemyView && battle.queue.some(entry => entry.slot === fighterUnit.slot && entry.skill === index);
       const pressed = enemyView ? battle.enemyPick === index
         : Boolean(battle.picking && battle.picking.slot === fighterUnit.slot && battle.picking.skill === index);
+      // A skill on cooldown shows its turns left in the middle of its picture (enemies' skills too).
+      const cooling = cooldown > 0 && fighterUnit.alive;
       return el('button', {
         type: 'button', 'aria-pressed': String(pressed),
-        class: `pb-skill${!enemyView && !usable ? ' is-off' : ''}${queued ? ' is-queued' : ''}${E.affinityMatch(fighterUnit, skill) ? ' is-boosted' : ''}`,
+        class: `pb-skill${!enemyView && !usable ? ' is-off' : ''}${cooling ? ' is-cooling' : ''}${queued ? ' is-queued' : ''}${E.affinityMatch(fighterUnit, skill) ? ' is-boosted' : ''}`,
         onclick: () => {
           battle.effectsOf = null;
           renderRecent();
@@ -745,7 +748,9 @@
           clickSkill(fighterUnit, index);
           if (!battle.picking) renderBattle();
         },
-      }, el('img', { src: skill.icon, alt: '' }), el('span', { class: 'pb-skill-name' }, skill.name),
+      }, el('img', { src: skill.icon, alt: '' }),
+      cooling ? el('span', { class: 'pb-cd', 'aria-label': `${cooldown} turn${cooldown === 1 ? '' : 's'} of cooldown left` }, String(cooldown)) : null,
+      el('span', { class: 'pb-skill-name' }, skill.name),
       el('span', { class: 'pb-skill-cost' }, costCrystals(live.cost),
         el('span', {}, cooldown && fighterUnit.alive ? `CD ${cooldown}` : live.cooldown ? `CD ${live.cooldown}` : '—')));
     });

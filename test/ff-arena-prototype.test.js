@@ -284,3 +284,14 @@ test('the Vampire Lord is locked behind his mission: 8 practice wins with a hero
   const [post] = require('../prototypes/final-fantasy-arena/news.js');
   assert.ok(post.sections.some(section => section.character === 'vampire-lord'));
 });
+
+test('a skill on cooldown shows its turns left in the middle of its picture, on phones and computers', () => {
+  const app = fs.readFileSync(path.join(folder, 'app.js'), 'utf8');
+  // Computer: the number over the picture. Phone: the same number, laid over the picture in its grid cell.
+  assert.match(app, /el\('span', \{ class: 'ff-cd'/);
+  assert.match(app, /cooling \? el\('span', \{ class: 'pb-cd'/);
+  const css = fs.readFileSync(path.join(folder, 'ff-arena.css'), 'utf8');
+  assert.match(css, /\.pb-cd \{\s*grid-column: 1; grid-row: 1 \/ 3; place-self: center;/);
+  const [post] = require('../prototypes/final-fantasy-arena/news.js');
+  assert.match(postText(post), /turns left as a big number in the middle of its picture/);
+});
