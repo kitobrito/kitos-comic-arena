@@ -10282,6 +10282,19 @@ app.use('/pokemon-campaign', require('./prototypes/pokemon-campaign/access.cjs')
     resolveUser: getSessionUserFromRequest,
     repositoryRoot: __dirname,
 }));
+// Final Fantasy Arena's Ranked and Quick games (matchmaking.cjs), administrators only like the arena itself.
+// Mounted before the arena's file handler, which would otherwise answer every /final-fantasy-arena/ address.
+// Stand-in players come from the same shared bot list and timings as the other arenas.
+app.use('/final-fantasy-arena/api', require('./prototypes/final-fantasy-arena/matchmaking.cjs')({
+    resolveUser: getSessionUserFromRequest,
+    getUsers: () => usersCollection,
+    bots: BATTLE_BOTS_ENABLED ? {
+        accounts: FAKE_BATTLE_PLAYER_ACCOUNTS,
+        queueDelay: BATTLE_BOT_QUEUE_TIMEOUT_MS,
+        minTurnDelay: BATTLE_BOT_ACTION_DELAY_MIN_MS,
+        maxTurnDelay: BATTLE_BOT_ACTION_DELAY_MAX_MS,
+    } : null,
+}));
 // Private Final Fantasy Arena prototype: administrators only until it is announced.
 app.use('/final-fantasy-arena', require('./prototypes/final-fantasy-arena/access.cjs')({
     resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname,

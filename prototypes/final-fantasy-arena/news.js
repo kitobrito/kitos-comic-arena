@@ -19,7 +19,7 @@
     // Kept short on purpose (kito, Dec 25): one or two sentences per section, the pictures do the rest.
     // A section with `character` shows that fighter's full body picture and every skill, as character select does.
     paragraphs: [
-      'All six starters now have their full kits, and all six are unlocked from the start. The Vampire Lord is the first mission character. Cleanse is the new word for taking effects off someone.',
+      'All six starters now have their full kits, and all six are unlocked from the start. The Vampire Lord is the first mission character. Ranked and Quick games are in. Cleanse is the new word for taking effects off someone.',
     ],
     sections: [
       { character: 'warrior', text: 'Big single hits, or Dual Wield Mode: for 3 turns Sword Slash and Sword Stab strike twice and cost less. Sword Stab has a 1 turn cooldown.' },
@@ -29,6 +29,17 @@
       { character: 'white-mage', text: 'The healer: Silence shuts down an enemy\'s non-damage effects, Regen heals and cleanses your whole team for 2 turns (3 turn cooldown), Life can bring back a fallen ally and Blink makes her or an ally invulnerable.' },
       { character: 'black-mage', text: 'Rolls a new affinity every turn, Fire, Frost or Lightning, and a spell that matches it hits 10 harder.' },
       { character: 'vampire-lord', text: 'The first villain and the first mission character. The new Missions button shows how far you are. He steals health, and enemies at 50 health or less suffer more from his skills.' },
+      {
+        title: 'Ranked and Quick games',
+        image: { src: 'art/news-online.jpg', alt: 'A Ranked game on a phone, with the opponent\'s level and record in the box under the battlefield' },
+        items: [
+          'Ranked Game and Quick Game now sit beside Practice and Local Game. You are matched with another player searching for the same kind of game, and Cancel takes you out of the search.',
+          'If nobody else is searching after 20 seconds, you meet one of the opponents from the other arenas\' queues, with their name, picture, level and record.',
+          'Ranked wins and losses give or take experience, the same amounts as Shinobi Arena, and your Ranked level and record show under Match options. Quick games keep no record.',
+          'Practice, Quick and Ranked wins with a hero all count toward the Vampire Lord\'s mission. If you close the page during a battle, opening it again puts you back in.',
+          'Every turn still has 60 seconds, and a turn that runs out passes with nothing used. You can surrender on either player\'s turn.',
+        ],
+      },
       {
         title: 'Character select',
         image: { src: 'art/news-character-select.jpg', alt: 'Character select on a phone, with the Warrior\'s full body picture and skills' },

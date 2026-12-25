@@ -10,14 +10,14 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&display=swap">
   <link rel="stylesheet" href="../styles/battle-fx.css">
   <link rel="stylesheet" href="../styles/energy-fx.css?v=energy-fx-ff-1">
-  <link rel="stylesheet" href="ff-arena.css?v=37">
-  <script defer src="roster.js?v=34"></script>
-  <script defer src="missions.js?v=1"></script>
-  <script defer src="engine.js?v=10"></script>
-  <script defer src="news.js?v=43"></script>
+  <link rel="stylesheet" href="ff-arena.css?v=38">
+  <script defer src="roster.js?v=35"></script>
+  <script defer src="missions.js?v=2"></script>
+  <script defer src="engine.js?v=11"></script>
+  <script defer src="news.js?v=44"></script>
   <script defer src="../scripts/battle-fx.js" data-asset-root="../"></script>
   <script defer src="../scripts/energy-fx.js?v=energy-fx-ff-1"></script>
-  <script defer src="app.js?v=28"></script>
+  <script defer src="app.js?v=29"></script>
 </head>
 <body class="arena-mode-ff" data-energy-word="AETHER">
   <main id="select" class="ff-screen ff-select" aria-label="Character select">
@@ -35,7 +35,7 @@
         <a href="/final-fantasy">HOME</a>
       </div>
     </header>
-    <p class="ff-prototype">Prototype build · practice and local games only</p>
+    <p class="ff-prototype">Prototype build · Ranked, Quick, practice and local games</p>
     <h1 class="ff-panel ff-select-title">Select a Character.</h1>
     <div id="char-list" class="ff-panel ff-char-list" role="listbox" aria-label="Characters"></div>
 
@@ -59,9 +59,19 @@
     <section class="ff-panel ff-options" aria-labelledby="options-title">
       <h2 class="ff-heading" id="options-title">Match options</h2>
       <ul class="ff-menu" id="modes">
+        <li><button type="button" data-mode="ranked" aria-pressed="false">Ranked Game</button></li>
+        <li><button type="button" data-mode="quick" aria-pressed="false">Quick Game</button></li>
         <li><button type="button" data-mode="bot" aria-pressed="true">Practice vs Computer</button></li>
         <li><button type="button" data-mode="local" aria-pressed="false">Local Game (2 players)</button></li>
       </ul>
+      <div class="ff-online" id="online-info" aria-live="polite">
+        <p class="ff-online-record" id="online-record"></p>
+        <p class="ff-online-error" id="online-error" role="alert"></p>
+        <div class="ff-queue" id="queue-box" hidden>
+          <p id="queue-text"></p>
+          <button type="button" class="ff-button" id="queue-cancel">CANCEL</button>
+        </div>
+      </div>
     </section>
 
     <button type="button" id="start" class="ff-start" disabled>Start Match</button>
@@ -120,6 +130,7 @@
       <div class="ff-panel ff-end-panel" role="dialog" aria-labelledby="end-title">
         <p class="ff-end-title" id="end-title"></p>
         <p class="ff-end-message" id="end-message"></p>
+        <div id="end-ranked"></div>
         <div id="end-mission"></div>
         <button type="button" class="ff-button" id="end-continue">CONTINUE</button>
       </div>

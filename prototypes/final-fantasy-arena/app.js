@@ -175,8 +175,10 @@
         member ? el('img', { src: member.portrait, alt: member.name }) : 'EMPTY'));
     }));
     $('#team-status').textContent = pick.team.length === 3 ? 'Your team is ready.' : `Pick ${3 - pick.team.length} more character${pick.team.length === 2 ? '' : 's'}.`;
-    $('#start').disabled = pick.team.length !== 3;
+    $('#start').disabled = pick.team.length !== 3 || Boolean(online.queue);
+    $('#start').textContent = isOnline(pick.mode) ? `Find ${pick.mode === 'ranked' ? 'a Ranked' : 'a Quick'} Game` : 'Start Match';
     document.querySelectorAll('#modes button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.mode === pick.mode)));
+    renderOnlineInfo();
   }
 
   function toggleTeam(id) {
@@ -222,8 +224,10 @@
   // ---- Battle state ----------------------------------------------------------------------------
   const battle = { game: null, mode: 'bot', queue: [], picking: null, busy: false, timer: null, turnEndsAt: 0, names: [],
     view: 'ally', focus: { ally: 0, enemy: 0 }, effectsOf: null };
-  const viewSide = () => (battle.mode === 'bot' ? 0 : E.active(battle.game));
-  const humanTurn = () => battle.game && battle.game.winner === null && (battle.mode === 'local' || E.active(battle.game) === 0);
+  // Ranked and Quick games are against other players (or a stand-in from the shared bot list), through the server.
+  const isOnline = mode => mode === 'ranked' || mode === 'quick';
+  const viewSide = () => (battle.mode === 'bot' ? 0 : isOnline(battle.mode) ? battle.side : E.active(battle.game));
+  const humanTurn = () => battle.game && battle.game.winner === null && (battle.mode === 'local' || E.active(battle.game) === (isOnline(battle.mode) ? battle.side : 0));
   const unit = ref => E.unitAt(battle.game, ref);
   // Desktop and phone layouts each draw a card per fighter: effects go to the one on screen.
   const cardsOf = ref => [...document.querySelectorAll(`.ff-card[data-side-index="${ref.side}"][data-slot="${ref.slot}"]`)];
@@ -232,11 +236,18 @@
     .flatMap(entry => E.effectiveSkill(battle.game, battle.game.teams[E.active(battle.game)][entry.slot], entry.skill).cost);
 
   function startMatch() {
+    if (isOnline(pick.mode)) return joinQueue(pick.mode);
     const others = [...roster].sort(() => Math.random() - 0.5).slice(0, 3).map(fighter => fighter.id);
     battle.mode = pick.mode;
     battle.names = pick.mode === 'bot' ? ['You', 'Computer'] : ['Player 1', 'Player 2'];
+    battle.side = 0; battle.online = null; battle.players = null;
     battle.game = E.create({ teams: [pick.team.slice(), others], roster, firstSide: Math.random() < 0.5 ? 0 : 1 });
-    battle.queue = []; battle.picking = null; battle.busy = false; battle.recent = []; battle.effectsOf = null; renderRecent();
+    enterBattle();
+  }
+
+  // The battle screen for a new battle (practice, local or online), with battle.game already made.
+  function enterBattle() {
+    battle.queue = []; battle.exchanges = []; battle.picking = null; battle.busy = false; battle.recent = []; battle.effectsOf = null; renderRecent();
     battle.view = 'ally'; battle.focus = { ally: 0, enemy: 0 }; battle.enemyPick = null;
     Scene.reset();
     $('#select').hidden = true;
@@ -251,6 +262,7 @@
 
   function backToSelect() {
     stopTimer();
+    if (battle.online) { battle.online = null; api('leave', {}).then(result => showOnlineState(result.body), () => {}); }
     battle.game = null;
     $('#battle').hidden = true;
     $('#select').hidden = false;
@@ -414,7 +426,7 @@
     $('#side-right').replaceChildren(...rows[1]);
     $('#ready').disabled = !mine || battle.busy;
     $('#open-exchange').disabled = !mine || battle.busy;
-    $('#surrender').disabled = game.winner !== null || battle.busy || !humanTurn();
+    $('#surrender').disabled = game.winner !== null || (!isOnline(battle.mode) && (battle.busy || !humanTurn()));
     renderPhone({ me, them, turn, mine, candidates, pool, randomReserved });
   }
 
@@ -441,6 +453,11 @@
     const health = team.reduce((sum, fighterUnit) => sum + fighterUnit.hp, 0);
     const lines = [];
     const stats = el('div', { class: 'pb-opp-stats' });
+    if (isOnline(battle.mode) && battle.players?.[side]) {
+      const player = battle.players[side];
+      stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Level'), el('b', {}, String(player.level))));
+      stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Record'), el('b', {}, `${player.wins} W · ${player.losses} L`)));
+    }
     if (battle.mode === 'bot') {
       // The computer's record is from your side: its wins are your losses.
       const record = readRecord();
@@ -461,9 +478,11 @@
     const game = battle.game;
     if (!game) return;
     const side = 1 - viewSide();
-    const avatar = battle.mode === 'bot' ? 'art/avatar-computer.png' : 'art/avatar-player.png';
+    const avatar = battle.mode === 'bot' ? 'art/avatar-computer.png' : battle.players?.[side]?.avatarUrl || 'art/avatar-player.png';
     const tag = game.winner !== null ? (game.winner === side ? 'Winner' : 'Defeated')
-      : (battle.mode === 'bot' ? (humanTurn() ? 'Practice opponent' : 'Taking their turn') : 'Local player');
+      : battle.mode === 'bot' ? (humanTurn() ? 'Practice opponent' : 'Taking their turn')
+      : isOnline(battle.mode) ? (humanTurn() ? `${battle.mode === 'ranked' ? 'Ranked' : 'Quick game'} opponent` : 'Taking their turn')
+      : 'Local player';
     $('#info').replaceChildren(el('h3', {}, battle.names[side]), el('p', { class: 'ff-hint' }, tag), ...opponentLines(side));
     phoneMove({ icon: avatar, title: battle.names[side], tag, lines: opponentLines(side) });
     $('#pb-move-icon')?.classList.add('is-avatar');
@@ -1049,6 +1068,7 @@
     battle.effectsOf = null;
     const side = E.active(game);
     if (battle.mode === 'bot' && side === 1) return botTurn();
+    if (isOnline(battle.mode) && side !== battle.side) return opponentTurn();
     if (battle.mode === 'local') {
       $('#handoff-title').textContent = `${battle.names[side]}'s turn`;
       await new Promise(resolve => {
@@ -1061,7 +1081,10 @@
     renderBattle();
     defaultInfo();
     fx(() => window.EnergyFX?.play({ gains: game.lastGain[side].map(type => FX_TYPE[type]), losses: [] }));
-    startTimer(TURN_SECONDS, () => autoReady());
+    // Online, the server's clock decides; the page sends the turn a moment before the server passes it.
+    const seconds = isOnline(battle.mode) ? Math.max(3, Math.min(TURN_SECONDS, (battle.online.endsAt - Date.now()) / 1000 - 1)) : TURN_SECONDS;
+    startTimer(seconds, () => autoReady());
+    if (isOnline(battle.mode)) watchMyTurn(game);
   }
 
   async function botTurn() {
@@ -1130,6 +1153,16 @@
     battle.picking = null;
     stopTimer();
     renderBattle();
+    if (isOnline(battle.mode)) {
+      // Send the turn first: the server checks it, and both players' battles take it in the same order.
+      const sent = await api('turn', { match: battle.online.id, revision: battle.online.revision,
+        action: { exchanges: battle.exchanges, plan: plan.map(entry => ({ slot: entry.slot, skill: entry.skill, target: entry.target })), payment } });
+      if (battle.game !== game) return;
+      if (!sent.ok) return resync(sent.body?.state?.match);
+      battle.online.revision += 1;
+      battle.online.endsAt = Date.now() + (sent.body.match?.turnEndsIn ?? TURN_SECONDS * 1000);
+    }
+    battle.exchanges = [];
     let events = [];
     try { events = E.execute(game, plan, payment); } catch (error) { events = []; }
     battle.queue = [];
@@ -1318,21 +1351,198 @@
     fx(() => window.BattleFX?.victory(winners));
     game.teams[game.winner].filter(fighterUnit => fighterUnit.alive).forEach(fighterUnit => fx(() => Scene.play(fighterUnit, 'victory', { hold: true })));
     fx(() => window.BattleFX?.defeat(losers));
-    const won = battle.mode === 'bot' ? game.winner === 0 : true;
+    const solo = battle.mode !== 'local';
+    const won = solo ? game.winner === viewSide() : true;
     if (battle.mode === 'bot') { const record = readRecord(); record[won ? 'wins' : 'losses'] += 1; saveRecord(record); }
-    // Missions: a practice win with a hero on your team counts toward the Vampire Lord.
-    const moved = M ? M.recordBattle(missionState, { roster, team: game.teams[0].map(fighterUnit => fighterUnit.id), mode: battle.mode, won }) : [];
+    // Missions: a practice, Quick or Ranked win with a hero on your team counts toward the Vampire Lord.
+    const moved = M ? M.recordBattle(missionState, { roster, team: game.teams[viewSide()].map(fighterUnit => fighterUnit.id), mode: battle.mode, won }) : [];
     if (moved.length) M.save(missionState);
     defaultInfo();
-    $('#end-title').textContent = battle.mode === 'bot' ? (won ? 'VICTORY' : 'DEFEAT') : `${battle.names[game.winner].toUpperCase()} WINS`;
-    $('#end-message').textContent = battle.mode === 'bot'
+    $('#end-title').textContent = solo ? (won ? 'VICTORY' : 'DEFEAT') : `${battle.names[game.winner].toUpperCase()} WINS`;
+    $('#end-message').textContent = solo
       ? (won ? 'Your party stands victorious.' : 'Your party has fallen.')
       : `${battle.names[game.winner]} takes the battle.`;
+    $('#end-ranked').replaceChildren();
+    if (battle.mode === 'ranked') showRankedResult(battle.online?.id);
     $('#end-mission').replaceChildren(...moved.map(entry => el('p', { class: `ff-end-mission${entry.justDone ? ' is-done' : ''}` },
       entry.justDone ? `Mission complete! ${entry.fighter.name} is unlocked.` : `Mission: ${entry.count} of ${entry.goal} wins toward ${entry.fighter.name}.`,
       entry.justDone ? null : missionBar(entry))));
     $('.ff-end-panel').classList.toggle('won', won);
     setTimeout(() => { $('#battle-end').hidden = false; $('#end-continue').focus(); }, 900);
+  }
+
+  // ---- Ranked and Quick games ----------------------------------------------------------------
+  // matchmaking.cjs on the server matches two queued players, or a stand-in from the shared bot list once
+  // nobody has turned up. It keeps the battle's seed and every turn; this page builds the same battle from
+  // them, sends its own turns and plays the other player's as they arrive.
+  const online = { me: null, queue: null, error: '', poll: null };
+  async function api(path, body) {
+    try {
+      const response = await fetch(`api/${path}`, body === undefined ? { cache: 'no-store', credentials: 'same-origin' }
+        : { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      return { ok: response.ok, status: response.status, body: await response.json().catch(() => ({})) };
+    } catch {
+      return { ok: false, status: 0, body: { error: 'Couldn\'t reach the server. Check your connection.' } };
+    }
+  }
+  const clock = ms => { const secs = Math.floor(Math.max(0, ms) / 1000); return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`; };
+
+  function renderOnlineInfo() {
+    if (!$('#online-info')) return;
+    const me = online.me;
+    const showRecord = me && (isOnline(pick.mode) || online.queue);
+    $('#online-record').textContent = showRecord ? `Your Ranked record: Level ${me.level} · ${me.wins} W · ${me.losses} L` : '';
+    $('#online-error').textContent = online.error;
+    $('#queue-box').hidden = !online.queue;
+    if (online.queue) {
+      $('#queue-text').textContent = `Searching for a ${online.queue.mode === 'ranked' ? 'Ranked' : 'Quick'} opponent… ${clock(online.queue.waited)}`;
+    }
+    document.querySelectorAll('#modes button').forEach(button => { button.disabled = Boolean(online.queue); });
+  }
+
+  // What the server says about you: your Ranked record, whether you're queued, and any battle you're in.
+  async function showOnlineState(given) {
+    clearTimeout(online.poll);
+    const state = given || (await api('state')).body;
+    if (!state || !state.me) return;
+    online.me = state.me;
+    online.queue = state.queue;
+    if (state.match && state.match.winner === null && !battle.game) {
+      online.queue = null;
+      renderSelect();
+      return startOnlineMatch(state.match);
+    }
+    if (!battle.game) renderSelect();
+    if (online.queue) online.poll = setTimeout(() => showOnlineState(), 1500);
+  }
+
+  async function joinQueue(mode) {
+    online.error = '';
+    const team = pick.team.slice();
+    if (team.length !== 3) return;
+    online.queue = { mode, waited: 0 };
+    renderSelect();
+    const result = await api('queue', { mode, team });
+    if (!result.ok) { online.queue = null; online.error = result.body?.error || 'Couldn\'t join the queue.'; renderSelect(); return; }
+    showOnlineState(result.body);
+  }
+  async function leaveQueue() {
+    clearTimeout(online.poll);
+    const result = await api('leave', {});
+    online.queue = null;
+    if (result.ok) showOnlineState(result.body); else renderSelect();
+  }
+
+  function startOnlineMatch(view) {
+    battle.mode = view.mode;
+    battle.side = view.side;
+    battle.players = view.players;
+    battle.names = view.players.map(player => player.name);
+    battle.online = { id: view.id, revision: view.actions.length, endsAt: Date.now() + view.turnEndsIn };
+    battle.game = E.replay({ teams: view.teams, roster, seed: view.seed, firstSide: view.firstSide, actions: view.actions });
+    enterBattle();
+  }
+
+  // The other player's turn: check the server until it arrives, then play it.
+  async function opponentTurn() {
+    const game = battle.game;
+    battle.busy = true;
+    renderBattle();
+    defaultInfo();
+    startTimer(Math.max(1, (battle.online.endsAt - Date.now()) / 1000));
+    while (battle.game === game && game.winner === null) {
+      await wait(1500);
+      if (battle.game !== game) return;
+      const result = await api('state');
+      if (battle.game !== game) return;
+      if (!result.ok) continue;
+      const view = result.body.match;
+      if (!view || view.id !== battle.online.id) return resync(null);
+      if (view.actions.length > battle.online.revision) return catchUp(view);
+    }
+  }
+
+  // Your own turn: the server can still pass it (time ran out) or end the battle (the other player gave up).
+  async function watchMyTurn(game) {
+    const revision = battle.online.revision;
+    const stale = () => battle.game !== game || battle.busy || battle.online?.revision !== revision || game.winner !== null;
+    while (!stale()) {
+      await wait(3000);
+      if (stale()) return;
+      const result = await api('state');
+      if (stale() || !result.ok) continue;
+      const view = result.body.match;
+      if (!view || view.id !== battle.online.id) return resync(null);
+      if (view.actions.length > revision) return resync(view);
+    }
+  }
+
+  async function playAction(game, action) {
+    if (Number.isInteger(action.surrender)) { E.surrender(game, action.surrender); return; }
+    for (const [from, to] of action.exchanges || []) {
+      if (!E.exchange(game, E.active(game), from, to)) throw new Error('Out of step with the server.');
+    }
+    await playEvents(E.execute(game, action.plan || [], action.payment || []));
+    if (game.winner === null) await playEvents(E.endTurn(game));
+  }
+  async function catchUp(view) {
+    const game = battle.game;
+    try {
+      for (const action of view.actions.slice(battle.online.revision)) {
+        await playAction(game, action);
+        if (battle.game !== game) return;
+        battle.online.revision += 1;
+      }
+    } catch {
+      return resync(view);
+    }
+    battle.online.endsAt = Date.now() + view.turnEndsIn;
+    renderBattle();
+    if (game.winner !== null) return endMatch();
+    startTurn();
+  }
+
+  // Build the battle again from the server's copy, when this page and the server disagree.
+  async function resync(view) {
+    stopTimer();
+    if (!view) view = (await api('state')).body?.match || null;
+    if (!battle.online) return;
+    if (!view || view.id !== battle.online.id) {
+      // The server no longer has this battle (it restarted).
+      battle.busy = true;
+      $('#end-title').textContent = 'BATTLE ENDED';
+      $('#end-message').textContent = 'This battle is no longer running on the server. No result was recorded.';
+      $('#end-ranked').replaceChildren();
+      $('#end-mission').replaceChildren();
+      $('#battle-end').hidden = false;
+      return;
+    }
+    battle.game = E.replay({ teams: view.teams, roster, seed: view.seed, firstSide: view.firstSide, actions: view.actions });
+    Object.assign(battle.online, { revision: view.actions.length, endsAt: Date.now() + view.turnEndsIn });
+    battle.queue = []; battle.exchanges = []; battle.picking = null; battle.busy = false;
+    Scene.reset();
+    renderBattle();
+    if (battle.game.winner !== null) return endMatch();
+    startTurn();
+  }
+
+  // After a Ranked battle: the experience it gave or took and your record now.
+  async function showRankedResult(id) {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const result = await api('state');
+      const view = result.body?.match;
+      if (result.ok) online.me = result.body.me;
+      if (!view || view.id !== id) return;
+      const change = view.result?.change;
+      if (change) {
+        const sign = change.experience > 0 ? '+' : '';
+        $('#end-ranked').replaceChildren(el('p', { class: 'ff-end-ranked' },
+          `${sign}${change.experience} experience · Level ${change.after}${change.after !== change.before ? ` (was ${change.before})` : ''}`),
+        el('p', { class: 'ff-end-ranked' }, `Ranked record: ${change.wins} W · ${change.losses} L`));
+        return;
+      }
+      await wait(800);
+    }
   }
 
   // ---- Exchange, log, surrender, news ----------------------------------------------------------
@@ -1356,6 +1566,7 @@
         $('#exchange-status').textContent = from === to ? 'Pick two different aether.' : `You need 2 ${AETHER_INFO[from].name}.`;
         return;
       }
+      battle.exchanges.push([from, to]);
       // Drop picked skills that can no longer be paid for.
       while (battle.queue.length && E.checkPlan(game, side, battle.queue)) battle.queue.pop();
       $('#exchange-status').textContent = `Traded 2 ${AETHER_INFO[from].name} for 1 ${AETHER_INFO[to].name}.`;
@@ -1417,12 +1628,24 @@
       $('#battle-log').replaceChildren(...(battle.game?.log || []).slice().reverse().map(line => el('li', {}, line)));
       $('#log-dialog').showModal();
     });
-    $('#surrender').addEventListener('click', () => { if (battle.game && humanTurn() && !battle.busy) $('#surrender-confirm').showModal(); });
-    $('#surrender-ok').addEventListener('click', () => {
+    $('#surrender').addEventListener('click', () => {
+      // Online you can give up on either player's turn.
+      if (battle.game && battle.game.winner === null && (isOnline(battle.mode) || (humanTurn() && !battle.busy))) $('#surrender-confirm').showModal();
+    });
+    $('#surrender-ok').addEventListener('click', async () => {
       $('#surrender-confirm').close();
-      E.surrender(battle.game, battle.mode === 'bot' ? 0 : E.active(battle.game));
+      const game = battle.game;
+      if (!game || game.winner !== null) return;
+      if (isOnline(battle.mode)) {
+        await api('surrender', { match: battle.online.id });
+        if (battle.game !== game || game.winner !== null) return;
+        battle.online.revision += 1;
+      }
+      E.surrender(game, battle.mode === 'bot' ? 0 : isOnline(battle.mode) ? battle.side : E.active(game));
       endMatch();
     });
+    $('#queue-cancel').addEventListener('click', leaveQueue);
+    showOnlineState();
     $('#surrender-cancel').addEventListener('click', () => $('#surrender-confirm').close());
     $('#end-continue').addEventListener('click', backToSelect);
     $('#open-news').addEventListener('click', () => $('#news-dialog').showModal());

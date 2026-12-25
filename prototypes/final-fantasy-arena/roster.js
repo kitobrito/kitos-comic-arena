@@ -470,9 +470,9 @@
     job: 'Villain',
     description: 'A lord of the night who drinks the blood of his prey. The weaker his enemies grow, the harder his claws, gaze and fangs bite, and when he is in danger he scatters into mist or a swarm of bats.',
     unlock: 'Mission: win 8 battles with a hero',
-    // Locked until the player wins 8 practice battles with a hero on their team (they don't have to be in a row).
+    // Locked until the player wins 8 battles (practice, Quick or Ranked) with a hero on their team (they don't have to be in a row).
     mission: { id: 'vampire-lord', name: 'The Vampire Lord', wins: 8, group: 'hero',
-      text: 'Win 8 battles against the computer with a hero on your team. They don\'t have to be in a row.' },
+      text: 'Win 8 battles with a hero on your team: practice, Quick and Ranked wins all count. They don\'t have to be in a row.' },
     portrait: 'art/vampire-lord-face-pixel.png',
     render: 'art/vampire-lord-full-body-pixel.png',
     // Battlefield sprite cut from kito's Vampire Lord sheet. Gaze is the cast and eye beam rows together;
