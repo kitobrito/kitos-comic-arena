@@ -106,3 +106,12 @@ test('the arena page loads its own files and the shared battle effects', () => {
     for (const skill of fighter.skills) assert.ok(fs.existsSync(path.join(folder, skill.icon)));
   }
 });
+
+test('phones list the last four moves under the skill text', () => {
+  const html = fs.readFileSync(path.join(folder, 'index.html'), 'utf8');
+  assert.match(html, /<section class="ff-panel pb-move"[^]*id="pb-recent"[^]*<\/section>/);
+  const app = fs.readFileSync(path.join(folder, 'app.js'), 'utf8');
+  assert.match(app, /battle\.recent \|\| \[\]\)\.slice\(-4\)\.reverse\(\)/);
+  const css = fs.readFileSync(path.join(folder, 'ff-arena.css'), 'utf8');
+  assert.match(css, /\.pb-recent \{ display: none; \}/);
+});
