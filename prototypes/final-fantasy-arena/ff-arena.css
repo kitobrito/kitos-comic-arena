@@ -214,10 +214,13 @@ body:has(#battle:not([hidden])) {
 .ff-hp span { color: var(--ff-teal); font-weight: 700; }
 .ff-hp b { text-align: right; font-weight: 700; }
 .ff-hp .ff-gauge { grid-column: 1 / -1; height: 8px; }
-/* Health bars: green, yellow at 70 HP, red at 30 HP (app.js hpColor), so they never match the blue menus. */
-.ff-hp .ff-gauge > i { transition: width .45s ease-out; background: linear-gradient(180deg, #d6ffc8, #5fdc6a 45%, #1f9a3c); }
-.ff-hp.low .ff-gauge > i { background: linear-gradient(180deg, #fff6c2, #ffd83a 45%, #d99a10); }
-.ff-hp.danger .ff-gauge > i { background: linear-gradient(180deg, #ffc8c2, #ff4f3f 45%, #c01f17); }
+/* Health bars blend from green (full) through yellow (half) to red (near 0) as health drops, so they never
+   match the blue menus. app.js hpColor sets --hp-h (a hue from 120 down to 0); it is registered so the colour
+   fades along with the bar's width when a character is hit or healed. */
+@property --hp-h { syntax: '<number>'; inherits: true; initial-value: 120; }
+.ff-hp { --hp-h: 120; transition: --hp-h .45s ease-out; }
+.ff-hp .ff-gauge > i { transition: width .45s ease-out;
+  background: linear-gradient(180deg, hsl(var(--hp-h) 100% 88%), hsl(var(--hp-h) 85% 55%) 45%, hsl(var(--hp-h) 80% 36%)); }
 .ff-card.is-dead .character-face { filter: grayscale(1) brightness(.45); }
 .ff-card.is-dead::after { content: 'KO'; position: absolute; left: 0; top: 0; width: 104px; height: 104px; display: grid; place-items: center; font: 800 32px var(--ff-title); color: var(--ff-pink); }
 .ff-card.is-targetable .character-face { border-color: var(--ff-pink); box-shadow: 0 0 14px rgba(255, 157, 184, .9); animation: ff-target-pulse 1s ease-in-out infinite; }
