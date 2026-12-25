@@ -1,0 +1,66 @@
+'use strict';
+
+/* Final Fantasy Arena missions. A fighter with a `mission` in roster.js is locked until the player completes it.
+ * The arena has no accounts yet, so progress is kept in this browser (localStorage). The first mission: win 8
+ * practice battles against the computer with a hero on your team (they don't have to be in a row) to unlock the
+ * Vampire Lord. Local two-player games don't count, because both players share one device.
+ *
+ * Pure logic plus a small storage wrapper, so it runs in the browser (window.FFArenaMissions) and in Node tests. */
+(function (root, factory) {
+  const missions = factory();
+  if (typeof module === 'object' && module.exports) module.exports = missions;
+  else root.FFArenaMissions = missions;
+}(typeof globalThis !== 'undefined' ? globalThis : this, () => {
+  const KEY = 'ff-arena-missions-v1';
+
+  const fresh = () => ({ wins: {}, done: [] });
+  function normalize(state) {
+    const out = fresh();
+    if (state && typeof state === 'object') {
+      for (const [id, count] of Object.entries(state.wins || {})) out.wins[id] = Math.max(0, Math.floor(Number(count) || 0));
+      out.done = Array.isArray(state.done) ? state.done.filter(id => typeof id === 'string') : [];
+    }
+    return out;
+  }
+
+  /** Every mission in the roster: { fighter, mission }. */
+  const list = roster => roster.filter(fighter => fighter.mission).map(fighter => ({ fighter, mission: fighter.mission }));
+
+  /** How far a mission has come: { count, goal, done }. */
+  function progress(state, fighter) {
+    const mission = fighter.mission;
+    if (!mission) return { count: 0, goal: 0, done: true };
+    const count = Math.min(mission.wins, state.wins[mission.id] || 0);
+    return { count, goal: mission.wins, done: state.done.includes(mission.id) || count >= mission.wins };
+  }
+
+  /** Whether a fighter can be picked: no mission, or its mission is done. */
+  const unlocked = (state, fighter) => !fighter.mission || progress(state, fighter).done;
+
+  /**
+   * A finished battle. Only a practice win counts, and only for missions whose group (heroes) was on the winning
+   * team. Returns what moved: [{ fighter, count, goal, done, justDone }].
+   */
+  function recordBattle(state, { roster, team, mode, won }) {
+    if (mode !== 'bot' || !won) return [];
+    const groups = new Set(team.map(id => roster.find(fighter => fighter.id === id)?.group).filter(Boolean));
+    const moved = [];
+    for (const { fighter, mission } of list(roster)) {
+      if (state.done.includes(mission.id) || !groups.has(mission.group)) continue;
+      state.wins[mission.id] = Math.min(mission.wins, (state.wins[mission.id] || 0) + 1);
+      const now = progress(state, fighter);
+      if (now.count >= mission.wins) state.done.push(mission.id);
+      moved.push({ fighter, ...now, done: state.done.includes(mission.id), justDone: state.done.includes(mission.id) });
+    }
+    return moved;
+  }
+
+  function load(storage = globalThis.localStorage) {
+    try { return normalize(JSON.parse(storage?.getItem(KEY) || 'null')); } catch { return fresh(); }
+  }
+  function save(state, storage = globalThis.localStorage) {
+    try { storage?.setItem(KEY, JSON.stringify(state)); } catch { /* private mode */ }
+  }
+
+  return { KEY, fresh, normalize, list, progress, unlocked, recordBattle, load, save };
+}));

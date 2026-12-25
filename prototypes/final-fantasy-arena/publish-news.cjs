@@ -18,7 +18,9 @@ function kitParagraphs(id) {
     if (!fighter) return [];
     const lines = [`${fighter.name}: ${fighter.description}`];
     if (fighter.passive) lines.push(`${fighter.name}, Passive: ${fighter.passive.name}. ${fighter.passive.description}`);
-    for (const skill of [...fighter.skills, ...fighter.skills.flatMap(entry => Object.values(entry.jack || {}))]) {
+    if (fighter.mission) lines.push(`${fighter.name}, Unlock: ${fighter.mission.text}`);
+    // Red Mage's other slot 1 skills and Flee's Swarm of Bats are listed after the four slots.
+    for (const skill of [...fighter.skills, ...fighter.skills.flatMap(entry => [...Object.values(entry.jack || {}), ...(entry.swap ? [entry.swap] : [])])]) {
         lines.push(`${fighter.name}, ${skill.name}. ${skill.description}${itemText(skill)} Cost: ${costText(skill.cost)}. ` +
             `Cooldown: ${skill.cooldown}. Classes: ${skill.classes.join(', ')}.`);
     }

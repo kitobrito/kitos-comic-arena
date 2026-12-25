@@ -25,7 +25,10 @@
   }
   function allSkills(fighter) {
     var extra = [];
-    fighter.skills.forEach(function (skill) { Object.keys(skill.jack || {}).forEach(function (key) { extra.push(skill.jack[key]); }); });
+    fighter.skills.forEach(function (skill) {
+      Object.keys(skill.jack || {}).forEach(function (key) { extra.push(skill.jack[key]); });
+      if (skill.swap) extra.push(skill.swap); // Flee's slot also holds Swarm of Bats
+    });
     return fighter.skills.concat(extra);
   }
 
@@ -119,6 +122,8 @@
     var copy = el('div');
     copy.appendChild(el('h3', 'ff-home-kit-name', fighter.name));
     copy.appendChild(el('p', '', fighter.description));
+    // A mission character says how to unlock them.
+    if (fighter.mission) copy.appendChild(el('p', 'ff-home-unlock', 'Unlock: ' + fighter.mission.text));
     head.appendChild(copy);
     card.appendChild(head);
     if (fighter.passive) card.appendChild(skillRow(fighter.passive, true));
@@ -135,7 +140,7 @@
       card.classList.add('ff-home-section');
       if (fighter.render) card.insertBefore(img(fighter.render, fighter.name, 'ff-home-kit-render'), card.firstChild);
       // The section's short line takes the place of the character's longer description.
-      if (section.text) card.querySelector('.ff-home-kit-head p').textContent = section.text;
+      if (section.text) card.querySelector('.ff-home-kit-head p:not(.ff-home-unlock)').textContent = section.text;
       return card;
     }
     var box = el('section', 'ff-home-section');
@@ -194,6 +199,7 @@
       var card = link(shown[fighter.id] ? '#ff-kit-' + fighter.id : ROOT, '', 'release-card ff-drop');
       card.appendChild(img(fighter.portrait, fighter.name, 'release-face'));
       card.appendChild(el('span', 'release-label', fighter.name));
+      if (fighter.mission) card.appendChild(el('span', 'ff-drop-mission', 'Mission'));
       return card;
     }));
   }

@@ -8,6 +8,10 @@
   const { roster, aether: AETHER_INFO, affinities: AFFINITY_INFO = {} } = window.FFArenaRoster;
   const E = window.FFArenaEngine;
   const NEWS = window.FFArenaNews || [];
+  // Missions (missions.js): a fighter with a mission stays locked until it's done. Kept in this browser for now.
+  const M = window.FFArenaMissions;
+  let missionState = M ? M.load() : { wins: {}, done: [] };
+  const isLocked = fighter => Boolean(M && fighter.mission && !M.unlocked(missionState, fighter));
   const byId = new Map(roster.map(fighter => [fighter.id, fighter]));
   // The shared aether-orb animation knows the arena's four energy slots by these names.
   const FX_TYPE = { strength: 'bloodline', intelligence: 'ninjutsu', vitality: 'taijutsu', wisdom: 'genjutsu' };
@@ -34,11 +38,12 @@
   // Numbers with what they count (20 damage, 3 turns, 1 combo point), skill and passive names, and the
   // game's terms. Everything else in a description is a softer white.
   // Every skill a character has, in kit order: the four slots, then the skills Red Mage's slot 1 can become.
-  const allSkills = fighter => [...fighter.skills, ...fighter.skills.flatMap(skill => Object.values(skill.jack || {}))];
+  // Flee's slot also holds Swarm of Bats.
+  const allSkills = fighter => [...fighter.skills, ...fighter.skills.flatMap(skill => [...Object.values(skill.jack || {}), ...(skill.swap ? [skill.swap] : [])])];
   const KEY_TERMS = ['destructible defense', 'affliction damage', 'combo points?', 'affinit(?:y|ies)', 'invulnerable', 'invulnerability',
     'stun(?:ned|ning|s)?', 'asleep', 'sleep(?:ing)?', 'stacks?', 'aether', 'Fire', 'Frost', 'Lightning', 'Strength', 'Intelligence',
     'Vitality', 'Wisdom', 'cooldowns?', 'evades?', 'evasion', 'damage reduction', 'reduces? damage', 'Luck points?', 'bleed(?:ing)?',
-    'critically strike', 'cleans(?:e|es|ed|ing)', 'nullif(?:y|ies)', 'revives?', 'improved', 'non-damage skills', 'damage skills', 'random Aether', 'Red or White Aether', 'Health Potion', 'Mana Potion', 'Knife Sharpener', 'Iron Ring', 'Lucky Coin'];
+    'critically strike', 'cleans(?:e|es|ed|ing)', 'nullif(?:y|ies)', 'revives?', 'improved', 'non-damage skills', 'damage skills', 'random Aether', 'Red or White Aether', 'Red or Blue Aether', 'steals?', 'paralyzes', 'piercing damage', 'Health Potion', 'Mana Potion', 'Knife Sharpener', 'Iron Ring', 'Lucky Coin'];
   const UNITS = '(?:(?:additional|more|less|extra|affliction|piercing|destructible|magical) )*(?:damage|turns?|combo points?|Luck points?|health|defense|aether|times|items?)';
   const KEY_RE = (() => {
     const names = [...new Set(roster.flatMap(fighter => [...allSkills(fighter).map(skill => skill.name), fighter.passive?.name])
@@ -47,7 +52,7 @@
     // Longer phrases first, so "combo points" wins over the passive named Combo.
     const phrases = KEY_TERMS.filter(term => term.includes(' '));
     const words = KEY_TERMS.filter(term => !term.includes(' '));
-    return new RegExp(`\\b(\\d+%? ${UNITS}|\\d+%|${[...phrases, ...names, ...words].join('|')})\\b`, 'gi');
+    return new RegExp(`\\b(\\d+%? ${UNITS}|\\d+HP|\\d+%|${[...phrases, ...names, ...words].join('|')})\\b`, 'gi');
   })();
   function rich(text) {
     if (!text) return [];
@@ -115,6 +120,7 @@
   function renderSelect() {
     const fighter = byId.get(pick.selected);
     const inTeam = pick.team.includes(fighter.id);
+    const locked = isLocked(fighter);
     const passive = fighter.passive && { ...fighter.passive, passive: true };
     const skill = pick.skill === 'passive' && passive ? passive : allSkills(fighter)[pick.skill] || fighter.skills[0];
     $('#detail').classList.toggle('has-render', Boolean(fighter.render));
@@ -129,9 +135,10 @@
             : fighter.unlock ? el('span', { class: 'ff-detail-extra' }, `Unlock: ${fighter.unlock}`) : null),
         el('p', { class: 'ff-detail-text ff-rich' }, rich(fighter.description)),
         fighter.blank ? el('span', { class: 'ff-tag' }, 'BLANK STARTER') : null,
+        missionBox(fighter),
         el('div', { class: 'ff-detail-actions' },
           el('button', { type: 'button', class: 'ff-button', id: 'team-toggle', onclick: () => toggleTeam(fighter.id),
-            disabled: !inTeam && pick.team.length >= 3 }, inTeam ? 'Remove from Team' : 'Add to Team'))),
+            disabled: locked || (!inTeam && pick.team.length >= 3) }, locked ? 'Locked' : inTeam ? 'Remove from Team' : 'Add to Team'))),
       el('div', { class: 'ff-skillrow', role: 'group', 'aria-label': `${fighter.name}'s skills` },
         allSkills(fighter).map((entry, index) => el('button', {
           type: 'button', class: 'ff-skill-thumb', 'aria-pressed': String(index === pick.skill), 'aria-label': entry.name,
@@ -145,19 +152,19 @@
         el('h3', {}, skill.passive ? `Passive: ${skill.name}` : skill.name), el('p', { class: 'ff-rich' }, rich(skill.description)), itemsLine(skill), skillMeta(skill)));
 
     $('#roster').replaceChildren(...roster.map(entry => el('button', {
-      type: 'button', role: 'option', class: `ff-roster-item${pick.team.includes(entry.id) ? ' in-team' : ''}`,
-      'aria-selected': String(entry.id === pick.selected), dataset: { id: entry.id },
+      type: 'button', role: 'option', class: `ff-roster-item${pick.team.includes(entry.id) ? ' in-team' : ''}${isLocked(entry) ? ' is-locked' : ''}`,
+      'aria-selected': String(entry.id === pick.selected), dataset: { id: entry.id }, 'aria-label': `${entry.name}${isLocked(entry) ? ', locked' : ''}`,
       onclick: () => { pick.selected = entry.id; pick.skill = 0; renderSelect(); },
       ondblclick: () => { if (!pick.team.includes(entry.id)) toggleTeam(entry.id); },
-    }, el('img', { src: entry.portrait, alt: '' }), el('span', {}, entry.name))));
+    }, el('img', { src: entry.portrait, alt: '' }), el('span', {}, entry.name), lockBadge(entry))));
 
     // Wide screens: the scrolling list in the Select a Character box (face, name, main aether).
     $('#char-list').replaceChildren(...roster.map(entry => el('button', {
-      type: 'button', role: 'option', class: `ff-char-item${pick.team.includes(entry.id) ? ' in-team' : ''}`,
-      'aria-selected': String(entry.id === pick.selected), dataset: { id: entry.id },
+      type: 'button', role: 'option', class: `ff-char-item${pick.team.includes(entry.id) ? ' in-team' : ''}${isLocked(entry) ? ' is-locked' : ''}`,
+      'aria-selected': String(entry.id === pick.selected), dataset: { id: entry.id }, 'aria-label': `${entry.name}${isLocked(entry) ? ', locked' : ''}`,
       onclick: () => { pick.selected = entry.id; pick.skill = 0; renderSelect(); },
       ondblclick: () => { if (!pick.team.includes(entry.id)) toggleTeam(entry.id); },
-    }, el('img', { src: entry.portrait, alt: '' }), el('span', {}, entry.name), entry.mainAether ? crystal(entry.mainAether) : null)));
+    }, el('img', { src: entry.portrait, alt: '' }), el('span', {}, entry.name), lockBadge(entry), entry.mainAether ? crystal(entry.mainAether) : null)));
 
     $('#team').replaceChildren(...[0, 1, 2].map(slot => {
       const id = pick.team[slot];
@@ -174,8 +181,37 @@
 
   function toggleTeam(id) {
     if (pick.team.includes(id)) pick.team = pick.team.filter(member => member !== id);
-    else if (pick.team.length < 3) pick.team.push(id);
+    else if (pick.team.length < 3 && !isLocked(byId.get(id))) pick.team.push(id);
     renderSelect();
+  }
+
+  // ---- Missions --------------------------------------------------------------------------------
+  // A locked fighter shows a padlock on their face; their details show the mission and how far it's come.
+  function lockBadge(fighter) {
+    return isLocked(fighter) ? el('b', { class: 'ff-lock', 'aria-hidden': 'true' }, 'MISSION') : null;
+  }
+  function missionBar({ count, goal }) {
+    return el('span', { class: 'ff-mission-bar', role: 'img', 'aria-label': `${count} of ${goal}` },
+      el('i', { style: `width:${Math.round((count / goal) * 100)}%` }), el('b', {}, `${count}/${goal}`));
+  }
+  function missionBox(fighter) {
+    if (!M || !fighter.mission) return null;
+    const now = M.progress(missionState, fighter);
+    return el('div', { class: `ff-mission${now.done ? ' is-done' : ''}` },
+      el('p', { class: 'ff-mission-title' }, el('span', {}, now.done ? 'Mission complete' : 'Mission'), el('b', {}, fighter.mission.name)),
+      el('p', { class: 'ff-mission-text' }, now.done ? `${fighter.name} is unlocked.` : fighter.mission.text),
+      now.done ? null : missionBar(now));
+  }
+  function renderMissions() {
+    const rows = M ? M.list(roster) : [];
+    $('#missions-body').replaceChildren(...(rows.length ? rows.map(({ fighter, mission }) => {
+      const now = M.progress(missionState, fighter);
+      return el('section', { class: `ff-mission-row${now.done ? ' is-done' : ''}` },
+        el('img', { src: fighter.portrait, alt: '' }),
+        el('div', {}, el('h3', {}, mission.name), el('p', {}, now.done ? `Complete: ${fighter.name} is unlocked.` : mission.text),
+          el('p', { class: 'ff-hint' }, `Reward: ${fighter.name}`), missionBar(now)));
+    }) : [el('p', {}, 'No missions yet.')]),
+    el('p', { class: 'ff-hint' }, 'Mission progress is saved in this browser until the arena has accounts.'));
   }
 
   function renderLegend() {
@@ -293,6 +329,11 @@
     boost: status => `Deals ${status.amount} more damage, except affliction damage.`,
     regen: status => `Regen: heals ${status.amount} and cleanses their afflictions each turn.`,
     silence: status => `Silenced: their skills keep only their damage, and each new skill they use deals them ${status.amount} damage.`,
+    leech: status => `Loses ${status.amount} health each turn to ${status.source}, ${status.amount + (status.low || 0)} at 50 health or less.`,
+    freeze: () => 'Cooldowns paralyzed: everything cooling down waits a turn longer.',
+    mark: status => `The next new skill ${status.source} uses on them steals ${status.amount} health.`,
+    expose: () => 'Can\'t reduce damage or become invulnerable.',
+    busy: status => `Can't use a new skill during ${status.label || status.skill}.`,
   };
   function effects(fighterUnit) {
     const game = battle.game;
@@ -439,6 +480,12 @@
     // Red Mage: her other kind of skill improved this one for this turn.
     if (battle.game && Object.keys(skill.modes || {}).some(mode => mode.startsWith('red-mage-') && E.modeStacks(battle.game, fighterUnit, mode))) {
       notes.push('Improved this turn.');
+    }
+    // Flee: while it cools down, this slot is Swarm of Bats.
+    const base = fighterUnit.fighter.skills[index];
+    if (battle.game && base?.swap && skill === base.swap) {
+      const left = Math.max(1, Math.ceil(((fighterUnit.readyBy?.[base.id] || 0) - (fighterUnit.side === E.active(battle.game) ? battle.game.turn : battle.game.turn + 1)) / 2));
+      notes.push(`${base.name} is cooling down, so this slot is ${skill.name} for ${left} more turn${left === 1 ? '' : 's'}.`);
     }
     if (battle.game && E.affinityMatch(fighterUnit, skill)) {
       notes.push(`It matches the ${AFFINITY_INFO[fighterUnit.affinity]?.name || fighterUnit.affinity} affinity: ${fighterUnit.fighter.passive.affinityBonus} more damage this turn.`);
@@ -893,7 +940,7 @@
        * Uses a skill on the battlefield. Fighters who hit up close (Warrior, Black Belt, Thief) dash to their target,
        * strike there and come back; the Black Mage's spells fly across to whoever they're aimed at.
        */
-      async cast(fighterUnit, skill, targets = []) {
+      async cast(fighterUnit, skill, targets = [], { anim: animName } = {}) {
         const actor = actors.get(key(fighterUnit));
         const aimed = targets.map(ref => actors.get(key(ref))).filter(other => other && other !== actor);
         if (fighterUnit.fighter.sprite?.frames.spellbook && E.affinityMatch(fighterUnit, skill)) await this.play(fighterUnit, 'spellbook');
@@ -906,7 +953,7 @@
         }
         // White Mage's Blink on herself plays her own teleport; on an ally she casts and the effect lands on them.
         const onSelf = targets.length > 0 && !aimed.length;
-        const name = onSelf && skill.selfAnim ? skill.selfAnim : skill.anim;
+        const name = animName || (onSelf && skill.selfAnim ? skill.selfAnim : skill.anim);
         const anim = name ? this.play(fighterUnit, name) : Promise.resolve();
         if (actor && (delivery === 'projectile' || delivery === 'area') && aimed.length) {
           await wait(240);
@@ -1127,14 +1174,15 @@
         case 'cast': {
           const actor = unit(event.actor);
           const skill = allSkills(actor.fighter).find(entry => entry.id === event.skillId) || actor.fighter.skills[event.skill];
-          info(el('h3', {}, event.chained ? `${skill.name} chains to another enemy` : `${actor.fighter.name} uses ${skill.name}`),
+          info(el('h3', {}, event.chained ? `${skill.name} chains to another enemy` : event.again ? `${skill.name} strikes again` : `${actor.fighter.name} uses ${skill.name}`),
             el('p', { class: 'ff-rich' }, rich(skill.description)), itemsLine(skill));
           battle.recent = battle.recent || [];
           battle.recent.push({ mine: event.actor.side === viewSide(), face: actor.fighter.portrait, icon: skill.icon, skill: skill.name,
             targets: event.targets.map(ref => unit(ref)?.fighter.name).filter(Boolean), hits: [], note: '' });
           renderRecent();
           $('#announce').textContent = `${actor.fighter.name} uses ${skill.name}.`;
-          const moves = fx(() => Scene.cast(actor, skill, event.targets));
+          // Swarm of Bats' second steal plays its own animation (the aerial swarm).
+          const moves = fx(() => Scene.cast(actor, skill, event.targets, { anim: event.again ? skill.again : null }));
           await within(fx(() => window.BattleFX?.cast({
             actor: cardOf(event.actor), targets: event.targets.map(cardOf), characterId: event.characterId,
             skillId: event.skillId, fallbackProfile: fxProfile(skill),
@@ -1147,7 +1195,11 @@
           setHp(event.target, event.hp);
           number(event.target, String(event.amount));
           if (event.amount) fx(() => window.BattleFX?.recoil(cardOf(event.target), -event.amount, { affliction: event.affliction }));
-          if (event.amount) fx(() => Scene.play(event.target, 'hurt'));
+          // A sprite with a heavy hit animation (the Vampire Lord) plays it for a big hit.
+          if (event.amount) {
+            const spec = unit(event.target)?.fighter.sprite;
+            fx(() => Scene.play(event.target, spec?.heavy && event.amount >= spec.heavy ? 'heavy' : 'hurt'));
+          }
           await wait(260);
           break;
         case 'heal':
@@ -1191,6 +1243,16 @@
           number(event.target, `-1 ${AETHER_INFO[event.aether].name.toUpperCase()}`, 'small');
           number(event.actor, `+1 ${AETHER_INFO[event.aether].name.toUpperCase()}`, 'small');
           renderBattle();
+          break;
+        case 'burn':
+          // Vampire Bite: 1 aether leaves their team.
+          number(event.target, `-1 ${AETHER_INFO[event.aether].name.toUpperCase()}`, 'small');
+          renderBattle();
+          await wait(220);
+          break;
+        case 'cooldowns':
+          if (event.delayed) number(event.target, `+${event.turns} COOLDOWN`, 'small');
+          await wait(event.delayed ? 220 : 0);
           break;
         case 'wake':
           number(event.target, 'AWAKE', 'small');
@@ -1240,11 +1302,17 @@
     fx(() => window.BattleFX?.defeat(losers));
     const won = battle.mode === 'bot' ? game.winner === 0 : true;
     if (battle.mode === 'bot') { const record = readRecord(); record[won ? 'wins' : 'losses'] += 1; saveRecord(record); }
+    // Missions: a practice win with a hero on your team counts toward the Vampire Lord.
+    const moved = M ? M.recordBattle(missionState, { roster, team: game.teams[0].map(fighterUnit => fighterUnit.id), mode: battle.mode, won }) : [];
+    if (moved.length) M.save(missionState);
     defaultInfo();
     $('#end-title').textContent = battle.mode === 'bot' ? (won ? 'VICTORY' : 'DEFEAT') : `${battle.names[game.winner].toUpperCase()} WINS`;
     $('#end-message').textContent = battle.mode === 'bot'
       ? (won ? 'Your party stands victorious.' : 'Your party has fallen.')
       : `${battle.names[game.winner]} takes the battle.`;
+    $('#end-mission').replaceChildren(...moved.map(entry => el('p', { class: `ff-end-mission${entry.justDone ? ' is-done' : ''}` },
+      entry.justDone ? `Mission complete! ${entry.fighter.name} is unlocked.` : `Mission: ${entry.count} of ${entry.goal} wins toward ${entry.fighter.name}.`,
+      entry.justDone ? null : missionBar(entry))));
     $('.ff-end-panel').classList.toggle('won', won);
     setTimeout(() => { $('#battle-end').hidden = false; $('#end-continue').focus(); }, 900);
   }
@@ -1288,7 +1356,8 @@
     return el('section', { class: 'ff-news-kit' },
       fighter.render ? el('img', { class: 'ff-news-render', src: fighter.render, alt: fighter.name }) : null,
       el('div', { class: 'ff-news-kit-head' }, el('img', { src: fighter.portrait, alt: '' }),
-        el('div', {}, el('h4', {}, fighter.name), el('p', {}, fighter.description))),
+        el('div', {}, el('h4', {}, fighter.name), el('p', {}, fighter.description),
+          fighter.mission ? el('p', { class: 'ff-news-unlock' }, `Unlock: ${fighter.mission.text}`) : null)),
       entries.map(skill => el('div', { class: 'ff-news-skill' }, el('img', { src: skill.icon, alt: '' }),
         el('div', {}, el('h5', {}, skill.passive ? `Passive: ${skill.name}` : skill.name), el('p', {}, skill.description), itemsLine(skill), skillMeta(skill)))));
   }
@@ -1298,7 +1367,7 @@
     if (section.character) {
       const card = kitCard(section.character);
       // The section's short line takes the place of the character's longer description.
-      if (card && section.text) card.querySelector('.ff-news-kit-head p').textContent = section.text;
+      if (card && section.text) card.querySelector('.ff-news-kit-head p:not(.ff-news-unlock)').textContent = section.text;
       return card;
     }
     return el('section', { class: 'ff-news-section' },
@@ -1339,6 +1408,7 @@
     $('#surrender-cancel').addEventListener('click', () => $('#surrender-confirm').close());
     $('#end-continue').addEventListener('click', backToSelect);
     $('#open-news').addEventListener('click', () => $('#news-dialog').showModal());
+    $('#open-missions').addEventListener('click', () => { renderMissions(); $('#missions-dialog').showModal(); });
     document.querySelectorAll('dialog [data-close]').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape' && battle.picking) { battle.picking = null; renderBattle(); }
@@ -1353,7 +1423,7 @@
     fx(() => window.BattleFX?.ready?.());
   }
 
-  window.FFArena = { battle, pick, startMatch, renderBattle };
+  window.FFArena = { battle, pick, startMatch, renderBattle, missions: () => missionState };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
