@@ -866,7 +866,12 @@ body:has(#select:not([hidden]))::before { display: none; }
   .ff-char-item[aria-selected="true"] { border-color: #fff; border-width: calc(.5 * var(--u)); box-shadow: 0 0 calc(1.4 * var(--u)) rgba(255, 255, 255, .45); background: #1424a8; }
   .ff-char-item.in-team span { color: #9fe8ef; }
 
-  .ff-detail { grid-area: detail; margin: 0 calc(1.4 * var(--u)) calc(1.4 * var(--u)) 0; padding: calc(1.6 * var(--u)); min-height: 0; overflow: hidden; }
+  /* The details scroll when a character's text runs past the box (kito, Dec 25: the Vampire Lord's mission box pushed his skill text out of sight). */
+  .ff-detail { grid-area: detail; margin: 0 calc(1.4 * var(--u)) calc(1.4 * var(--u)) 0; padding: calc(1.6 * var(--u)); min-height: 0;
+    overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #f3f5ff #080f6a; }
+  .ff-mission { margin: calc(1 * var(--u)) 0; padding: calc(.9 * var(--u)) calc(1.2 * var(--u)); }
+  .ff-mission-title span { font-size: calc(1.4 * var(--u)); }
+  .ff-mission-text { font-size: calc(1.7 * var(--u)); }
   .ff-detail-body, .ff-detail-body.has-render { grid-template-columns: calc(21 * var(--u)) minmax(0, 1fr); gap: calc(1.6 * var(--u)) calc(2 * var(--u)); }
   .ff-detail-render, .ff-detail-face { width: calc(21 * var(--u)); height: calc(23 * var(--u)); border-width: calc(.45 * var(--u)); border-radius: calc(1 * var(--u)); }
   .ff-detail-name { font-size: calc(3.3 * var(--u)); margin-top: 0; }
@@ -888,7 +893,8 @@ body:has(#select:not([hidden]))::before { display: none; }
   .ff-select .ff-heading { font-size: calc(2.6 * var(--u)); margin-bottom: calc(1.2 * var(--u)); }
   .ff-roster { padding: calc(1.2 * var(--u)) calc(1.6 * var(--u)) calc(1.4 * var(--u)); min-height: 0; }
   .ff-roster .ff-heading { padding-bottom: calc(.8 * var(--u)); border-bottom: calc(.3 * var(--u)) solid #f3f5ff; }
-  .ff-roster-grid { gap: calc(1 * var(--u)); }
+  /* Seven faces fit on one row, and the faces scroll if more characters come, so the aether key below never gets cut off. */
+  .ff-roster-grid { gap: calc(1 * var(--u)); grid-template-columns: repeat(7, minmax(0, 1fr)); min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #f3f5ff #080f6a; }
   .ff-roster-item { padding: calc(.6 * var(--u)) calc(.6 * var(--u)) calc(.3 * var(--u)); border-width: calc(.3 * var(--u)); border-radius: calc(1 * var(--u)); }
   .ff-roster-item span { font-size: calc(1.6 * var(--u)); padding: calc(.5 * var(--u)) 0 0; min-height: calc(4 * var(--u)); }
   .ff-roster-item[aria-selected="true"] { border-width: calc(.45 * var(--u)); }
