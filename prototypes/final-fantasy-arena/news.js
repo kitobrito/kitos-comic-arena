@@ -19,7 +19,7 @@
     // Kept short on purpose (kito, Dec 25): one or two sentences per section, the pictures do the rest.
     // A section with `character` shows that fighter's full body picture and every skill, as character select does.
     paragraphs: [
-      'All six starters now have their full kits, and all six are unlocked from the start. The Vampire Lord is the first mission character. Ranked and Quick games are in. Cleanse is the new word for taking effects off someone.',
+      'All six starters now have their full kits, and all six are unlocked from the start. The Vampire Lord is the first mission character. Ranked and Quick games are in. Skills now have three kinds of class. Cleanse is the new word for taking effects off someone.',
     ],
     sections: [
       { character: 'warrior', text: 'Big single hits, or Dual Wield Mode: for 3 turns Sword Slash and Sword Stab strike twice and cost less. Sword Stab has a 1 turn cooldown.' },
@@ -29,6 +29,17 @@
       { character: 'white-mage', text: 'The healer: Silence shuts down an enemy\'s non-damage effects, Regen heals and cleanses your whole team for 2 turns (3 turn cooldown), Life can bring back a fallen ally and Blink makes her or an ally invulnerable.' },
       { character: 'black-mage', text: 'Rolls a new affinity every turn, Fire, Frost or Lightning, and a spell that matches it hits 10 harder.' },
       { character: 'vampire-lord', text: 'The first villain and the first mission character. The new Missions button shows how far you are. He steals health, and enemies at 50 health or less suffer more from his skills.' },
+      {
+        title: 'Skill classes',
+        image: { src: 'art/news-classes.jpg', alt: 'The Vampire Lord\'s effects paused while he is stunned, and the class picker in the character editor' },
+        items: [
+          'Every skill now has a damage class (Physical, Magical, Mental, Affliction or Tactical), an action type (Instant, Ongoing, Control or Channeled) and any tags. Each character\'s page explains the classes their skills use.',
+          'Instant effects keep going even if their user is stunned or the target becomes invulnerable. Ongoing (the new name for Action) pauses instead, Control ends, and Channeled also ends when its user uses a new skill.',
+          'Ongoing, Control and Channeled effects end when their user dies. Soulbound ones do too. Bypassing ignores invulnerability, Uncounterable and Unreflectable get past counters and reflects, True can\'t be ignored and Invisible is hidden from the enemy.',
+          'Flurry of Punches now keeps hitting an enemy who becomes invulnerable. Vampire Claw ends if its target becomes invulnerable or the Vampire Lord is stunned, and Regen ends if the White Mage is stunned or dies.',
+          'Swarm of Bats pauses while the Vampire Lord is stunned. Sleep is Bypassing, improved Thundera becomes Bypassing and improved Sword Slice becomes Uncounterable and Unreflectable.',
+        ],
+      },
       {
         title: 'Characters & Skills page',
         image: { src: 'art/news-characters.jpg', alt: 'The Characters & Skills page on a phone, and the character editor open on the Black Mage\'s Ice' },

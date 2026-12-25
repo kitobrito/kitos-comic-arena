@@ -42,7 +42,7 @@ test('the roster has Warrior, Black Belt, Thief, Red Mage, White Mage, Black Mag
     'Flurry of Punches|strength|1|Physical,Instant', 'Evasive Dodge|random|4|Tactical,Instant']);
   assert.deepEqual(names('black-mage'), [
     'Fire|strength|1|Affliction,Instant', 'Ice|wisdom|1|Magical,Instant',
-    'Thunder|intelligence|1|Magical,Instant', 'Sleep|intelligence+strength|4|Magical,Instant']);
+    'Thunder|intelligence|1|Magical,Instant', 'Sleep|intelligence+strength|4|Magical,Instant,Bypassing']);
   assert.deepEqual(names('thief'), [
     'Dagger Stab|vitality|0|Physical,Instant', 'Pickpocket|vitality|1|Tactical,Instant',
     'Thief Gloves|random|4|Tactical,Instant', 'Backflip|random|4|Tactical,Instant']);
@@ -648,7 +648,7 @@ test('Vampire Lord: a villain with Vampire Claw, Gaze, Vampire Bite and Flee, wh
   const line = s => `${s.name}|${s.cost.join('+')}|${s.cooldown}|${s.classes.join(',')}`;
   assert.deepEqual(lord.skills.map(line), ['Vampire Claw|vitality|1|Physical,Control', 'Gaze (Dazzle)|wisdom|2|Tactical,Instant',
     'Vampire Bite|vitality+wisdom|0|Physical,Instant', 'Flee|random|4|Tactical,Instant']);
-  assert.equal(line(lord.skills[3].swap), 'Swarm of Bats|vitality+wisdom+random|5|Physical,Action');
+  assert.equal(line(lord.skills[3].swap), 'Swarm of Bats|vitality+wisdom+random|5|Physical,Ongoing');
   assert.equal(lord.passive, undefined);
 });
 

@@ -5,7 +5,10 @@
  * using the site's shared battle animations (scripts/battle-fx.js) and the aether orbs at the start
  * of each turn (scripts/energy-fx.js). */
 (() => {
-  const { roster, aether: AETHER_INFO, affinities: AFFINITY_INFO = {} } = window.FFArenaRoster;
+  const { roster, aether: AETHER_INFO, affinities: AFFINITY_INFO = {}, classes: CLASS_INFO = {} } = window.FFArenaRoster;
+  // Each class name with its short explanation on hover (kito's three tiers, roster.js).
+  const classText = name => CLASS_INFO.damage?.[name] || CLASS_INFO.action?.[name] || CLASS_INFO.tags?.[name] || '';
+  const classList = skill => (skill.classes.length ? skill.classes.map((name, i) => [i ? ', ' : '', el('abbr', { title: classText(name === 'Action' ? 'Ongoing' : name) }, name === 'Action' ? 'Ongoing' : name)]).flat() : 'None');
   const E = window.FFArenaEngine;
   const NEWS = window.FFArenaNews || [];
   // Missions (missions.js): a fighter with a mission stays locked until it's done. Kept in this browser for now.
@@ -111,7 +114,7 @@
     return el('div', { class: 'ff-skill-meta' },
       el('span', {}, el('b', {}, 'Cost: '), costCrystals(skill.cost)),
       el('span', {}, el('b', {}, 'Cooldown: '), skill.cooldown ? String(skill.cooldown) : 'None'),
-      el('span', {}, el('b', {}, 'Classes: '), skill.classes.join(', ') || 'None'));
+      el('span', {}, el('b', {}, 'Classes: '), classList(skill)));
   }
 
   // ---- Character select ------------------------------------------------------------------------
@@ -327,10 +330,13 @@
   const ITEM_INFO = Object.fromEntries(roster.flatMap(fighter => allSkills(fighter).flatMap(skill => skill.items || []))
     .map(item => [item.id, item]));
   const STATUS_TEXT = {
-    invulnerable: () => 'Invulnerable: harmful skills can\'t target them.',
+    invulnerable: status => (status.against?.length ? `Invulnerable to ${status.against.join(' and ')} skills.` : 'Invulnerable: harmful skills can\'t target them.'),
     stun: status => (status.only ? `Their ${status.only} skills are stunned.` : 'Stunned: can\'t use skills.'),
     defense: status => `Has ${status.left} destructible defense.`,
-    reduce: status => `Takes ${status.amount} less damage.`,
+    reduce: status => `Takes ${status.amount} less damage${status.against?.length ? ` from ${status.against.join(' and ')} skills` : ''}.`,
+    counter: status => `Counters the first harmful ${status.against?.length ? `${status.against.join(' or ')} ` : ''}skill used on them${status.amount ? `, dealing ${status.amount} damage to its user` : ''}${status.stunTurns ? ` and stunning them for ${status.stunTurns} turn${status.stunTurns === 1 ? '' : 's'}` : ''}.`,
+    reflect: status => `Reflects the first harmful ${status.against?.length ? `${status.against.join(' or ')} ` : ''}skill used on them back at its user.`,
+    ignore: status => ({ stun: 'Ignores stuns.', damage: 'Ignores damage.', nonDamage: 'Ignores harmful non-damage effects.' }[status.what] || 'Ignores harmful effects.'),
     afflict: status => `Takes ${status.amount} affliction damage each turn.`,
     mode: status => `${status.label || status.skill} is active.`,
     channel: status => `Takes ${status.amount} damage each turn from ${status.source}.`,
@@ -347,21 +353,26 @@
     expose: () => 'Can\'t reduce damage or become invulnerable.',
     busy: status => `Can't use a new skill during ${status.label || status.skill}.`,
   };
+  // Why an Ongoing effect is paused right now, added to its text.
+  const HALTED = { stunned: ' Paused: its user is stunned.', invulnerable: ' Paused: they are invulnerable to it.' };
+  const statusLine = status => `${STATUS_TEXT[status.kind]?.(status) || status.kind}${HALTED[status.halted] || ''}${status.ignored ? ' Ignored.' : ''}`;
+  // The effects the person looking at the screen can see (Invisible ones only show to their own team).
+  const shownEffects = fighterUnit => E.effectsOn(battle.game, fighterUnit, viewSide());
   function effects(fighterUnit) {
     const game = battle.game;
-    return el('div', { class: 'ff-effects' }, E.statusesOf(game, fighterUnit).map(status => {
+    return el('div', { class: 'ff-effects' }, shownEffects(fighterUnit).map(status => {
       const left = Math.max(1, Math.ceil((status.until - game.turn) / 2));
       const show = () => showStatus(status, left);
-      return el('button', { type: 'button', class: `ff-effect${status.harmful ? ' harmful' : ''}`, 'aria-label': `${status.skill}: ${status.kind}`,
+      return el('button', { type: 'button', class: `ff-effect${status.harmful ? ' harmful' : ''}${status.halted ? ' is-halted' : ''}`, 'aria-label': `${status.skill}: ${status.kind}`,
         onclick: show, onmouseenter: show }, el('img', { src: status.icon, alt: '' }), el('b', {}, String(left)));
     }));
   }
 
   function showStatus(status, left) {
-    info(el('h3', {}, status.skill), el('p', {}, STATUS_TEXT[status.kind]?.(status) || status.kind),
+    info(el('h3', {}, status.skill), el('p', {}, statusLine(status)),
       el('p', { class: 'ff-hint' }, `From ${status.source}. ${left} turn${left === 1 ? '' : 's'} left.`));
     phoneMove({ icon: status.icon, title: status.skill, tag: status.harmful ? 'Harmful effect' : 'Effect',
-      lines: [el('p', {}, STATUS_TEXT[status.kind]?.(status) || status.kind),
+      lines: [el('p', {}, statusLine(status)),
         el('p', { class: 'ff-hint' }, `From ${status.source}. ${left} turn${left === 1 ? '' : 's'} left.`)] });
   }
 
@@ -568,12 +579,12 @@
       const skill = E.skillAt(game, actor, index);
       rows.push(row('is-pending', skill.icon, skill.name, `From ${actor.fighter.name}, used when you press Confirm.`, 'Confirm'));
     }
-    for (const status of E.statusesOf(game, fighterUnit)) {
+    for (const status of shownEffects(fighterUnit)) {
       const left = Math.max(1, Math.ceil((status.until - game.turn) / 2));
       // An effect the character put on themselves reads "From self", with self in bold.
       const own = status.casterSide === fighterUnit.side && status.casterSlot === fighterUnit.slot;
       rows.push(row(status.harmful ? 'is-theirs' : 'is-mine', status.icon, status.skill,
-        [`${STATUS_TEXT[status.kind]?.(status) || status.kind} From `, own ? el('b', { class: 'pb-effect-self' }, 'self') : status.source, '.'],
+        [`${statusLine(status)} From `, own ? el('b', { class: 'pb-effect-self' }, 'self') : status.source, '.'],
         `${left} turn${left === 1 ? '' : 's'}`));
     }
     const back = el('button', { type: 'button', class: 'pb-recent-back', onclick: () => { battle.effectsOf = null; renderRecent(); } }, 'Recent moves');
@@ -613,7 +624,7 @@
     return el('p', { class: 'pb-meta' },
       el('b', {}, 'Cost'), costCrystals(skill.cost), el('i', {}, '|'),
       el('b', {}, 'Cooldown'), skill.cooldown ? String(skill.cooldown) : 'None', el('i', {}, '|'),
-      el('b', {}, 'Classes'), skill.classes.join(', ') || 'None');
+      el('b', {}, 'Classes'), classList(skill));
   }
   function phoneMove({ icon = null, title = null, tag = '', lines = [] }) {
     const body = $('#pb-move-body');
@@ -645,7 +656,7 @@
 
   function phoneCard(fighterUnit, targetable, focused, queuedSkill, onQueued, pending = []) {
     const game = battle.game;
-    const statuses = E.statusesOf(game, fighterUnit);
+    const statuses = shownEffects(fighterUnit);
     const slots = [];
     if (queuedSkill) {
       slots.push(el('button', { type: 'button', class: 'pb-slot is-queued', 'aria-label': `Cancel ${queuedSkill.name}`,
@@ -659,7 +670,7 @@
     }
     for (const status of statuses) {
       const left = Math.max(1, Math.ceil((status.until - game.turn) / 2));
-      slots.push(el('button', { type: 'button', class: `pb-slot${status.harmful ? ' harmful' : ''}`, 'aria-label': `${status.skill}: ${status.kind}`,
+      slots.push(el('button', { type: 'button', class: `pb-slot${status.harmful ? ' harmful' : ''}${status.halted ? ' is-halted' : ''}`, 'aria-label': `${status.skill}: ${status.kind}`,
         onclick: event => { event.stopPropagation(); showStatus(status, left); } }, el('img', { src: status.icon, alt: '' }), el('b', {}, String(left))));
     }
     // Six boxes (two rows of three): with more than six things on a character, the last box shows how
@@ -684,9 +695,9 @@
 
   function showAllEffects(fighterUnit) {
     const game = battle.game;
-    const lines = E.statusesOf(game, fighterUnit).map(status => {
+    const lines = shownEffects(fighterUnit).map(status => {
       const left = Math.max(1, Math.ceil((status.until - game.turn) / 2));
-      return el('p', {}, `${status.skill}: ${STATUS_TEXT[status.kind]?.(status) || status.kind} (${left} turn${left === 1 ? '' : 's'} left)`);
+      return el('p', {}, `${status.skill}: ${statusLine(status)} (${left} turn${left === 1 ? '' : 's'} left)`);
     });
     phoneMove({ title: `${fighterUnit.fighter.name}'s effects`, tag: `${lines.length} active`, lines });
   }
@@ -1327,6 +1338,22 @@
         case 'fizzle':
           number(event.actor, 'MISS', 'small');
           await wait(300);
+          break;
+        // Class rules (kito, Dec 25): counters, reflects, ignored effects and Control or Channeled effects that end early.
+        case 'countered':
+          number(event.target, 'COUNTER', 'small');
+          await wait(300);
+          break;
+        case 'reflected':
+          number(event.target, 'REFLECT', 'small');
+          await wait(300);
+          break;
+        case 'ignored':
+          number(event.target, 'IGNORED', 'small');
+          await wait(220);
+          break;
+        case 'cancel':
+          if (event.why !== 'dead') { number(event.target, 'ENDED', 'small'); await wait(220); }
           break;
         case 'death': {
           const target = cardOf(event.target);

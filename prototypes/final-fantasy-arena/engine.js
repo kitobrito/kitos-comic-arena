@@ -98,14 +98,94 @@
   const active = game => (game.firstSide + game.turn) % 2;
   const unitAt = (game, at) => game.teams[at?.side]?.[at?.slot] || null;
   const living = (game, side) => game.teams[side].filter(unit => unit.alive);
-  const statusesOf = (game, unit, kind) => unit.statuses.filter(status => status.until > game.turn && (!kind || status.kind === kind));
-  const has = (game, unit, kind) => statusesOf(game, unit, kind).length > 0;
-  // Gaze: an exposed character's invulnerability doesn't work.
-  const invulnerable = (game, unit) => has(game, unit, 'invulnerable') && !has(game, unit, 'expose');
+
+  // ---- Classes (kito, Dec 25). Every skill has one damage class, one action type and any number of tags.
+  // The text that explains each one is in roster.js (`classes`). Skills written before this said 'Action': that is Ongoing.
+  const DAMAGE_CLASSES = ['Physical', 'Magical', 'Mental', 'Affliction', 'Tactical'];
+  const ACTION_TYPES = ['Instant', 'Ongoing', 'Control', 'Channeled'];
+  const TAGS = ['Soulbound', 'Bypassing', 'Uncounterable', 'Unreflectable', 'True', 'Invisible'];
+  const classesOf = skill => (skill?.classes || []).map(name => (name === 'Action' ? 'Ongoing' : name));
+  const tagged = (skill, tag) => classesOf(skill).includes(tag);
+  const actionOf = skill => ['Channeled', 'Control', 'Ongoing'].find(type => classesOf(skill).includes(type)) || 'Instant';
+  // Bypassing: ignores invulnerability. (`ignoresInvulnerable` is what skills said before it was a class.)
+  const bypassing = skill => tagged(skill, 'Bypassing') || Boolean(skill?.ignoresInvulnerable);
+  // An effect with `against: [classes]` only works on skills of those damage classes (no list: every skill).
+  const matches = (against, classes) => !against?.length || against.some(name => (classes || []).includes(name));
+  // What `{ type: 'ignore', what }` makes a character ignore. True skills can't be ignored.
+  const IGNORES = {
+    stun: ['stun', 'sleep'],
+    damage: [...DAMAGING],
+    nonDamage: [...HARMFUL].filter(kind => !DAMAGING.has(kind)),
+    harmful: [...HARMFUL],
+  };
+
+  // A status works unless it is paused or cancelled by its class (halted) or ignored. Checks that look at other
+  // statuses (is the user stunned? is the target invulnerable?) go DEPTH deep, so two effects can't check each other forever.
+  const DEPTH = 3;
+  const live = (game, unit, kind) => unit.statuses.filter(status => status.until > game.turn && (!kind || status.kind === kind));
+  function statusesOf(game, unit, kind, depth = 0) {
+    const list = live(game, unit, kind);
+    if (depth >= DEPTH) return list;
+    return list.filter(status => !halted(game, status, unit, depth) && !ignored(game, unit, status, depth));
+  }
+  const has = (game, unit, kind, depth = 0) => statusesOf(game, unit, kind, depth).length > 0;
+  // Gaze: an exposed character's invulnerability doesn't work. With a skill, invulnerability `against` some classes only counts for those.
+  const invulnerable = (game, unit, skill = null, depth = 0) => !has(game, unit, 'expose', depth) &&
+    statusesOf(game, unit, 'invulnerable', depth).some(status => !skill || matches(status.against, classesOf(skill)));
   // A stun can stop every skill, or only harmful or only helpful ones (Red Mage's improved Thundera and Blizzard).
-  const stunned = (game, unit) => statusesOf(game, unit, 'stun').some(status => !status.only) || has(game, unit, 'sleep');
-  const blocked = (game, unit, skill) => stunned(game, unit) || has(game, unit, 'busy') || statusesOf(game, unit, 'stun')
-    .some(status => status.only === (isHarmful(skill) ? 'harmful' : 'helpful'));
+  const stunned = (game, unit, depth = 0) => statusesOf(game, unit, 'stun', depth).some(status => !status.only) || has(game, unit, 'sleep', depth);
+  const stunnedFor = (game, unit, harmful, depth = 0) => stunned(game, unit, depth) ||
+    statusesOf(game, unit, 'stun', depth).some(status => status.only === (harmful ? 'harmful' : 'helpful'));
+  const blocked = (game, unit, skill) => stunnedFor(game, unit, isHarmful(skill)) || has(game, unit, 'busy');
+
+  /**
+   * Why an effect isn't working right now, or null if it is. Instant effects always work until they end.
+   * Ongoing, Control and Channeled effects stop while their user is stunned (for that kind of skill), or while
+   * a harmful one's target is invulnerable to it (unless it is Bypassing), and stop when their user dies.
+   * Ongoing effects only pause; Control and Channeled ones are cancelled (see sweep).
+   */
+  function halted(game, status, unit, depth = 0) {
+    if (!status.action || status.action === 'Instant') return null;
+    const caster = game.teams[status.casterSide]?.[status.casterSlot];
+    if (!caster || !caster.alive) return 'dead';
+    if (stunnedFor(game, caster, status.castHarmful, depth + 1)) return 'stunned';
+    if (status.harmful && !status.bypassing && unit.side !== status.casterSide &&
+        invulnerable(game, unit, { classes: status.classes }, depth + 1)) return 'invulnerable';
+    return null;
+  }
+  /** Whether a character ignores this kind of harmful effect from the other team right now. */
+  const ignores = (game, unit, kind, depth = 0) => statusesOf(game, unit, 'ignore', depth + 1)
+    .some(status => (IGNORES[status.what] || IGNORES.harmful).includes(kind));
+  const ignored = (game, unit, status, depth = 0) => Boolean(status.harmful && !status.unignorable &&
+    status.casterSide !== unit.side && ignores(game, unit, status.kind, depth));
+
+  /**
+   * Control and Channeled effects that are halted end for good, and so does every effect whose user has died
+   * unless it is Instant. Runs after every skill and at the start and end of every turn's effects.
+   */
+  function sweep(game, events) {
+    for (let pass = 0; pass < 4; pass++) {
+      let changed = false;
+      for (const team of game.teams) for (const unit of team) {
+        for (const status of live(game, unit)) {
+          const why = halted(game, status, unit);
+          if (!why || (why !== 'dead' && status.action === 'Ongoing')) continue;
+          status.until = game.turn;
+          changed = true;
+          events.push({ type: 'cancel', target: ref(unit), skill: status.skill, kind: status.kind, why });
+          game.log.push(`${status.skill} on ${unit.fighter.name} ends: ${why === 'dead' ? `${status.source} is down` : why === 'stunned' ? `${status.source} is stunned` : `${unit.fighter.name} is invulnerable`}.`);
+        }
+      }
+      if (!changed) return;
+    }
+  }
+
+  /** Every effect on a character for the page to show, each with `halted` (why it's paused) when it is. Invisible effects are hidden from the other team. */
+  function effectsOn(game, unit, viewer = null) {
+    return live(game, unit)
+      .filter(status => !(status.invisible && viewer !== null && viewer !== status.casterSide))
+      .map(status => ({ ...status, halted: halted(game, status, unit), ignored: ignored(game, unit, status) }));
+  }
   const modeStacks = (game, unit, mode) => statusesOf(game, unit, 'mode').filter(status => status.mode === mode).length;
   const total = pool => AETHER.reduce((sum, type) => sum + (pool[type] || 0), 0);
 
@@ -186,7 +266,7 @@
     const skill = effectiveSkill(game, unit, index);
     if (!skill || skill.empty) return { mode: 'one', candidates: [] };
     const enemies = living(game, other(unit.side))
-      .filter(enemy => !isHarmful(skill) || skill.ignoresInvulnerable || !invulnerable(game, enemy));
+      .filter(enemy => !isHarmful(skill) || bypassing(skill) || !invulnerable(game, enemy, skill));
     // Life can also be used on a fallen ally.
     const allies = skill.revives ? game.teams[unit.side] : living(game, unit.side);
     switch (skill.target) {
@@ -289,7 +369,12 @@
       bonus: effect.bonus || 0, combo: effect.combo || 0, piercing: Boolean(effect.piercing), luckOnEnd: effect.luckOnEnd || 0,
       // `lingers` keeps a "for 1 turn" effect on the user through their next turn, so they can use it.
       until: game.turn + 2 * Math.max(1, effect.turns || 1) + (effect.lingers ? 1 : 0), only: effect.only, casterSide: source.side, casterSlot: source.slot, skillId: skill.id,
-      skill: skill.name, icon: skill.icon, source: source.fighter.name, harmful: HARMFUL.has(effect.type), at: game.turn, ...extra,
+      skill: skill.name, icon: skill.icon, source: source.fighter.name, harmful: HARMFUL.has(effect.type), at: game.turn,
+      // The skill's classes travel with the effect: its action type decides when it pauses or ends, its tags what can stop it.
+      classes: classesOf(skill), action: actionOf(skill), castHarmful: isHarmful(skill), cast: game.cast || 0,
+      soulbound: tagged(skill, 'Soulbound'), bypassing: bypassing(skill), unignorable: tagged(skill, 'True'), invisible: tagged(skill, 'Invisible'),
+      against: effect.against, what: effect.what, stunTurns: effect.stun || 0,
+      ...extra,
     };
     target.statuses.push(status);
     events.push({ type: 'status', target: ref(target), kind: status.kind, harmful: status.harmful, skill: skill.name });
@@ -349,6 +434,13 @@
 
   function hurt(game, source, target, amount, skill, events, { piercing = false, affliction = false, fromSkill = false, direct = false } = {}) {
     if (!target.alive) return 0;
+    // A skill of the Affliction class deals affliction damage with every hit.
+    if (classesOf(skill).includes('Affliction')) affliction = true;
+    // A character who ignores damage takes none from the other team, unless the skill is True.
+    if (source.side !== target.side && !tagged(skill, 'True') && !skill.unignorable && ignores(game, target, 'damage')) {
+      events.push({ type: 'ignored', target: ref(target), skill: skill.name });
+      return 0;
+    }
     let damage = Math.max(0, amount);
     // Sleep: the next skill that damages them hits harder, and any damage wakes them.
     const sleep = statusesOf(game, target, 'sleep')[0];
@@ -359,7 +451,8 @@
     }
     // Gaze's expose: their damage reduction doesn't work.
     if (!affliction && !piercing && !direct && !has(game, target, 'expose')) {
-      const reduction = statusesOf(game, target, 'reduce').reduce((sum, status) => sum + status.amount, 0);
+      const reduction = statusesOf(game, target, 'reduce').filter(status => matches(status.against, classesOf(skill)))
+        .reduce((sum, status) => sum + status.amount, 0);
       damage = Math.max(0, damage - reduction);
     }
     let absorbed = 0;
@@ -382,6 +475,15 @@
       target.combo = 0;
       events.push({ type: 'death', target: ref(target), killer: ref(source), killerId: source.id, skillId: skill.id });
       game.log.push(`${target.fighter.name} is defeated.`);
+      // Soulbound effects end when their user dies, and so do Ongoing, Control and Channeled ones (Instant ones carry on).
+      for (const team of game.teams) for (const unit of team) {
+        for (const status of live(game, unit)) {
+          if (status.casterSide !== target.side || status.casterSlot !== target.slot) continue;
+          if (!status.soulbound && (!status.action || status.action === 'Instant')) continue;
+          status.until = game.turn;
+          events.push({ type: 'cancel', target: ref(unit), skill: status.skill, kind: status.kind, why: 'dead' });
+        }
+      }
     }
     return before - target.hp;
   }
@@ -391,6 +493,13 @@
     if (!target.alive && !(effect.type === 'heal' && effect.revives)) return;
     // `below`: only on a target at that much health or less (checked as the effect lands, after any hit before it).
     if (effect.below != null && target.hp > effect.below) return;
+    // `above`: only on a target with more health than that.
+    if (effect.above != null && target.hp <= effect.above) return;
+    // An ignored harmful effect from the other team doesn't land, unless the skill is True (unignorable).
+    if (source.side !== target.side && HARMFUL.has(effect.type) && !tagged(skill, 'True') && ignores(game, target, effect.type)) {
+      events.push({ type: 'ignored', target: ref(target), skill: skill.name });
+      return;
+    }
     // Knife Sharpener and Temper (ctx.boost) add to every hit but affliction damage.
     const strike = (amount, affliction = false) => Math.round(amount * ctx.scale) + ctx.bonus + (affliction ? 0 : ctx.boost || 0);
     switch (effect.type) {
@@ -496,6 +605,7 @@
         game.log.push(`${source.fighter.name}'s ${skill.name} silences ${target.fighter.name}.`);
         break;
       case 'defense': case 'reduce': case 'invulnerable': case 'stun': case 'mode': case 'sleep': case 'boost':
+      case 'counter': case 'reflect': case 'ignore':
         addStatus(game, source, target, effect, skill, events);
         game.log.push(`${source.fighter.name}'s ${skill.name} affects ${target.fighter.name}.`);
         break;
@@ -554,6 +664,15 @@
       if (perSkill(unit.fighter.skills[entry.skill])) unit.readyBy = { ...unit.readyBy, [skill.id]: readyAgain };
       else unit.readyAt[entry.skill] = readyAgain;
       if (!unit.alive || blocked(game, unit, skill)) return;
+      game.cast = (game.cast || 0) + 1;
+      // Channeled: the user's earlier Channeled effects end when they use a new skill.
+      for (const team of game.teams) for (const other of team) {
+        for (const status of live(game, other)) {
+          if (status.action !== 'Channeled' || status.casterSide !== unit.side || status.casterSlot !== unit.slot) continue;
+          status.until = game.turn;
+          events.push({ type: 'cancel', target: ref(other), skill: status.skill, kind: status.kind, why: 'new skill' });
+        }
+      }
       const hit = mode === 'one' ? candidates.filter(candidate => candidate === unitAt(game, entry.target)) : candidates;
       const boosted = affinityMatch(unit, skill);
       events.push({ type: 'cast', actor: ref(unit), skill: entry.skill, skillId: skill.id, characterId: unit.id,
@@ -577,8 +696,43 @@
       const silence = statusesOf(game, unit, 'silence')[0];
       const effects = silence ? skill.effects.filter(effect => effect.on !== 'self' && DAMAGING.has(effect.type)) : skill.effects;
       if (silence) events.push({ type: 'silenced', actor: ref(unit), name: skill.name });
+      const harmful = isHarmful(skill);
+      const owner = status => game.teams[status.casterSide]?.[status.casterSlot] || unit;
+      const fromStatus = status => ({ name: status.skill, id: status.skillId, icon: status.icon, classes: status.classes });
+      // Counter: the first harmful skill used on a countering enemy does nothing at all (unless it is Uncounterable).
+      // The counter can hurt or stun the user back.
+      if (harmful && !tagged(skill, 'Uncounterable')) {
+        for (const target of hit) {
+          if (target.side === unit.side) continue;
+          const counter = statusesOf(game, target, 'counter').find(status => matches(status.against, classesOf(skill)));
+          if (!counter) continue;
+          counter.until = game.turn;
+          events.push({ type: 'countered', actor: ref(unit), target: ref(target), name: skill.name, by: counter.skill });
+          game.log.push(`${target.fighter.name}'s ${counter.skill} counters ${unit.fighter.name}'s ${skill.name}.`);
+          if (counter.amount) hurt(game, owner(counter), unit, counter.amount, fromStatus(counter), events, { fromSkill: true });
+          if (counter.stunTurns && unit.alive) {
+            addStatus(game, owner(counter), unit, { type: 'stun', turns: counter.stunTurns }, fromStatus(counter), events);
+          }
+          checkWinner(game);
+          sweep(game, events);
+          return;
+        }
+      }
+      // Reflect: a harmful skill used on a reflecting enemy lands on its user instead (unless it is Unreflectable).
+      const landsOn = new Map();
+      if (harmful && !tagged(skill, 'Unreflectable')) {
+        for (const target of hit) {
+          if (target.side === unit.side) continue;
+          const reflect = statusesOf(game, target, 'reflect').find(status => matches(status.against, classesOf(skill)));
+          if (!reflect) continue;
+          reflect.until = game.turn;
+          landsOn.set(target, unit);
+          events.push({ type: 'reflected', actor: ref(unit), target: ref(target), name: skill.name, by: reflect.skill });
+          game.log.push(`${target.fighter.name}'s ${reflect.skill} reflects ${unit.fighter.name}'s ${skill.name}.`);
+        }
+      }
       for (let cast = 0; cast < (skill.hits || 1); cast++) {
-        for (const target of hit) for (const effect of effects) if (effect.on !== 'self') apply(game, unit, target, effect, skill, events, ctx);
+        for (const target of hit) for (const effect of effects) if (effect.on !== 'self') apply(game, unit, landsOn.get(target) || target, effect, skill, events, ctx);
         for (const effect of effects) if (effect.on === 'self') apply(game, unit, unit, effect, skill, events, ctx);
         checkWinner(game);
         if (game.winner !== null) break;
@@ -602,6 +756,7 @@
         hurt(game, caster, unit, silence.amount, { name: silence.skill, id: silence.skillId }, events, { fromSkill: true });
         checkWinner(game);
       }
+      sweep(game, events);
     });
     return events;
   }
@@ -612,18 +767,20 @@
     for (const team of game.teams) for (const unit of team) {
       for (const status of unit.statuses.slice()) {
         if (status.casterSide !== side || status.until <= game.turn || !unit.alive) continue;
+        // Ongoing effects pause while their user is stunned or their target is invulnerable; Instant ones keep going.
+        if (halted(game, status, unit)) continue;
         const source = game.teams[status.casterSide][status.casterSlot] || unit;
-        const skill = { name: status.skill, id: status.skillId };
+        const skill = { name: status.skill, id: status.skillId, classes: status.classes, unignorable: status.unignorable };
         if (status.kind === 'afflict') hurt(game, source, unit, status.amount, skill, events, { affliction: true });
         if (status.kind === 'regen') regen(game, source, unit, status.amount, skill, events);
         if (status.kind === 'bleed') hurt(game, source, unit, status.amount, skill, events, { piercing: true });
-        if (status.kind === 'channel' && source.alive && !invulnerable(game, unit)) {
+        if (status.kind === 'channel') {
           hurt(game, source, unit, status.amount, skill, events, { piercing: status.piercing, fromSkill: true });
           addCombo(source, status.combo, events);
           status.hitsLeft = Math.max(0, (status.hitsLeft || 0) - 1);
           channelHit(game, source, unit, { healMissing: status.healMissing, lowCooldownUp: status.lowCooldownUp, last: status.hitsLeft === 0 }, skill, events);
         }
-        if (status.kind === 'leech' && source.alive && !invulnerable(game, unit)) {
+        if (status.kind === 'leech') {
           // Swarm of Bats strikes again: once per caster, before the first steal.
           const key = `${status.casterSide}-${status.casterSlot}-${status.skillId}`;
           if (!again.has(key)) {
@@ -636,7 +793,8 @@
         if (status.kind === 'chain') {
           const unstruck = living(game, status.enemySide).filter(enemy => !status.struck.includes(enemy.slot));
           if (!unstruck.length) { status.until = game.turn; continue; }
-          const open = unstruck.filter(enemy => !invulnerable(game, enemy));
+          // Jumping to a new enemy is a new target, so it skips invulnerable ones unless the skill is Bypassing.
+          const open = unstruck.filter(enemy => status.bypassing || !invulnerable(game, enemy, skill));
           if (!open.length) continue;
           const next = pickOne(game, open);
           status.struck.push(next.slot);
@@ -654,7 +812,9 @@
     if (game.winner !== null) return events;
     game.turn += 1;
     const side = active(game);
+    sweep(game, events);
     tick(game, side, events);
+    sweep(game, events);
     for (const team of game.teams) for (const unit of team) {
       // Backflip: a Luck point when it ends.
       for (const status of unit.statuses) if (status.until <= game.turn && status.luckOnEnd && unit.alive) addLuck(unit, status.luckOnEnd, events);
@@ -736,7 +896,8 @@
   }
 
   return {
-    AETHER, COST_TYPES, MAX_HP, EXCHANGE_COST, ITEMS,
+    AETHER, COST_TYPES, MAX_HP, EXCHANGE_COST, ITEMS, HARMFUL, DAMAGING, DAMAGE_CLASSES, ACTION_TYPES, TAGS, IGNORES,
+    classesOf, actionOf, tagged, bypassing, halted, effectsOn,
     LOW_HP, create, active, unitAt, living, statusesOf, has, invulnerable, stunned, blocked, skillAt, modeStacks, total, affordable, autoPayment, targets, usable,
     cooldownLeft, effectiveSkill, affinityMatch, planCosts, checkPlan, checkPayment, execute, endTurn, exchange, surrender,
     botPlan, isHarmful, seeded, applyTurn, replay,

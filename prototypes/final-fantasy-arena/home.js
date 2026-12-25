@@ -105,7 +105,16 @@
     else {
       var cost = el('span', '', 'Cost: '); cost.appendChild(costCrystals(skill.cost)); meta.appendChild(cost);
       meta.appendChild(el('span', '', 'Cooldown: ' + (skill.cooldown ? skill.cooldown : 'None')));
-      meta.appendChild(el('span', '', 'Classes: ' + (skill.classes.join(', ') || 'None')));
+      var classes = el('span', '', 'Classes: ');
+      var info = data.classes || {};
+      (skill.classes.length ? skill.classes : ['None']).forEach(function (raw, i) {
+        var name = raw === 'Action' ? 'Ongoing' : raw;
+        if (i) classes.appendChild(document.createTextNode(', '));
+        var tag = el('abbr', '', name);
+        tag.title = (info.damage && info.damage[name]) || (info.action && info.action[name]) || (info.tags && info.tags[name]) || '';
+        classes.appendChild(tag);
+      });
+      meta.appendChild(classes);
     }
     copy.appendChild(meta);
     row.appendChild(copy);
