@@ -160,7 +160,7 @@
 
   // ---- Battle state ----------------------------------------------------------------------------
   const battle = { game: null, mode: 'bot', queue: [], picking: null, busy: false, timer: null, turnEndsAt: 0, names: [],
-    view: 'ally', focus: { ally: 0, enemy: 0 } };
+    view: 'ally', focus: { ally: 0, enemy: 0 }, effectsOf: null };
   const viewSide = () => (battle.mode === 'bot' ? 0 : E.active(battle.game));
   const humanTurn = () => battle.game && battle.game.winner === null && (battle.mode === 'local' || E.active(battle.game) === 0);
   const unit = ref => E.unitAt(battle.game, ref);
@@ -175,7 +175,7 @@
     battle.mode = pick.mode;
     battle.names = pick.mode === 'bot' ? ['You', 'Computer'] : ['Player 1', 'Player 2'];
     battle.game = E.create({ teams: [pick.team.slice(), others], roster, firstSide: Math.random() < 0.5 ? 0 : 1 });
-    battle.queue = []; battle.picking = null; battle.busy = false; battle.recent = []; renderRecent();
+    battle.queue = []; battle.picking = null; battle.busy = false; battle.recent = []; battle.effectsOf = null; renderRecent();
     battle.view = 'ally'; battle.focus = { ally: 0, enemy: 0 }; battle.enemyPick = null;
     Scene.reset();
     $('#select').hidden = true;
@@ -442,6 +442,9 @@
   function renderRecent() {
     const box = document.getElementById('pb-recent');
     if (!box) return;
+    const tapped = battle.game && battle.effectsOf && unit(battle.effectsOf);
+    box.classList.toggle('is-effects', Boolean(tapped));
+    if (tapped) return box.replaceChildren(...effectsList(tapped));
     const change = hit => `${hit.before} ${hit.heal ? '+' : '-'} ${Math.abs(hit.after - hit.before)} (${hit.after})`;
     const rows = (battle.recent || []).slice(-4).reverse().map(move => {
       const hits = move.hits.filter(hit => hit.after !== hit.before);
@@ -453,6 +456,36 @@
         el('span', { class: 'pb-recent-amount' }, one ? change(hits[0]) : move.note || ''));
     });
     box.replaceChildren(el('h4', {}, 'Recent moves'), rows.length ? el('ol', {}, ...rows) : el('p', { class: 'ff-hint' }, 'No moves yet.'));
+  }
+  // Tapping a character on phones swaps the recent moves for everything on that character: the skill they
+  // picked this turn, skills aimed at them that wait for Confirm, and every effect with what it does and
+  // how long it lasts. Tapping them again, picking a skill or a new turn starting brings the moves back.
+  function effectsList(fighterUnit) {
+    const game = battle.game;
+    const me = viewSide();
+    const rows = [];
+    const row = (kind, icon, name, text, left) => el('li', { class: `pb-recent-row pb-effect-row ${kind}` },
+      el('img', { class: 'pb-recent-icon', src: icon, alt: '' }),
+      el('span', { class: 'pb-effect-text' }, el('b', {}, name), el('small', {}, text)),
+      el('span', { class: 'pb-recent-amount' }, left));
+    const queued = fighterUnit.side === me && E.active(game) === me && battle.queue.find(entry => entry.slot === fighterUnit.slot);
+    if (queued) {
+      const skill = E.skillAt(game, fighterUnit, queued.skill);
+      const target = unit(queued.target);
+      rows.push(row('is-pending', skill.icon, skill.name, `Using it this turn${target && target !== fighterUnit ? ` on ${target.fighter.name}` : ''}.`, 'Confirm'));
+    }
+    for (const { actor, index } of aimedAt(fighterUnit)) {
+      const skill = E.skillAt(game, actor, index);
+      rows.push(row('is-pending', skill.icon, skill.name, `From ${actor.fighter.name}, used when you press Confirm.`, 'Confirm'));
+    }
+    for (const status of E.statusesOf(game, fighterUnit)) {
+      const left = Math.max(1, Math.ceil((status.until - game.turn) / 2));
+      rows.push(row(status.harmful ? 'is-theirs' : 'is-mine', status.icon, status.skill,
+        `${STATUS_TEXT[status.kind]?.(status) || status.kind} From ${status.source}.`, `${left} turn${left === 1 ? '' : 's'}`));
+    }
+    const back = el('button', { type: 'button', class: 'pb-recent-back', onclick: () => { battle.effectsOf = null; renderRecent(); } }, 'Recent moves');
+    return [el('h4', {}, el('span', {}, `${fighterUnit.fighter.name}'s effects`), back),
+      rows.length ? el('ol', {}, ...rows) : el('p', { class: 'ff-hint' }, `Nothing is affecting ${fighterUnit.fighter.name} right now.`)];
   }
   function recordHit(event, heal) {
     let move = battle.recent?.at(-1);
@@ -496,6 +529,21 @@
     body.classList.toggle('is-wide', !icon);
     body.replaceChildren(...(title ? [el('h3', {}, el('span', {}, title), tag ? el('small', {}, tag) : null)] : []),
       ...lines.filter(Boolean));
+  }
+
+  // Who each skill picked this turn will hit: the chosen target, or everyone a group skill reaches.
+  function aimedAt(target) {
+    const game = battle.game;
+    const me = viewSide();
+    if (!game || E.active(game) !== me) return [];
+    const allies = game.teams[me];
+    return battle.queue.flatMap(entry => {
+      const actor = allies[entry.slot];
+      if (!actor || actor === target) return [];
+      const { mode, candidates } = E.targets(game, actor, entry.skill);
+      const hit = mode === 'one' ? candidates.filter(other => other.side === entry.target.side && other.slot === entry.target.slot) : candidates;
+      return hit.includes(target) ? [{ actor, index: entry.skill }] : [];
+    });
   }
 
   function phoneCard(fighterUnit, targetable, focused, queuedSkill, onQueued, pending = []) {
@@ -555,6 +603,8 @@
     }
     if (fighterUnit.side === viewSide()) { battle.focus.ally = fighterUnit.slot; battle.view = 'ally'; }
     else { battle.focus.enemy = fighterUnit.slot; battle.view = 'enemy'; battle.enemyPick = null; }
+    const again = battle.effectsOf && battle.effectsOf.side === fighterUnit.side && battle.effectsOf.slot === fighterUnit.slot;
+    battle.effectsOf = again ? null : { side: fighterUnit.side, slot: fighterUnit.slot };
     clickCard(fighterUnit);
     renderBattle();
   }
@@ -569,7 +619,7 @@
     };
     $('#pb-me').replaceChildren(...who(me, true).filter(Boolean));
     $('#pb-them').replaceChildren(...who(them, false).filter(Boolean));
-    $('#pb-them').onclick = () => showOpponent();
+    $('#pb-them').onclick = () => { battle.effectsOf = null; showOpponent(); renderRecent(); };
     $('#pb-me').classList.toggle('is-turn', turn === me && game.winner === null);
     $('#pb-them').classList.toggle('is-turn', turn === them && game.winner === null);
 
@@ -584,14 +634,7 @@
     const enemies = game.teams[them];
     battle.focus.ally = Math.min(battle.focus.ally, allies.length - 1);
     battle.focus.enemy = Math.min(battle.focus.enemy, enemies.length - 1);
-    // Who each skill picked this turn will hit: the chosen target, or everyone a group skill reaches.
-    const pendingOn = target => (E.active(game) !== me ? [] : battle.queue.flatMap(entry => {
-      const actor = allies[entry.slot];
-      if (!actor || actor === target) return [];
-      const { mode, candidates } = E.targets(game, actor, entry.skill);
-      const hit = mode === 'one' ? candidates.filter(unit => unit.side === entry.target.side && unit.slot === entry.target.slot) : candidates;
-      return hit.includes(target) ? [{ actor, index: entry.skill }] : [];
-    }));
+    const pendingOn = aimedAt;
     $('#pb-allies').replaceChildren(...allies.map(fighterUnit => {
       const queued = battle.queue.find(entry => entry.slot === fighterUnit.slot);
       return phoneCard(fighterUnit, candidates.has(fighterUnit), battle.view === 'ally' && battle.focus.ally === fighterUnit.slot,
@@ -623,6 +666,8 @@
         type: 'button', 'aria-pressed': String(pressed),
         class: `pb-skill${!enemyView && !usable ? ' is-off' : ''}${queued ? ' is-queued' : ''}${E.affinityMatch(fighterUnit, skill) ? ' is-boosted' : ''}`,
         onclick: () => {
+          battle.effectsOf = null;
+          renderRecent();
           if (enemyView) { battle.enemyPick = index; showSkill(fighterUnit, index); renderBattle(); return; }
           clickSkill(fighterUnit, index);
           if (!battle.picking) renderBattle();
@@ -643,6 +688,7 @@
     $('#pb-view-ally').setAttribute('aria-pressed', String(!enemyView));
     $('#pb-view-enemy').setAttribute('aria-pressed', String(enemyView));
     $('#pb-confirm').disabled = !mine || battle.busy;
+    renderRecent();
   }
 
   // ---- Battlefield sprites -------------------------------------------------------------------------
@@ -877,6 +923,7 @@
   async function startTurn() {
     const game = battle.game;
     if (!game || game.winner !== null) return;
+    battle.effectsOf = null;
     const side = E.active(game);
     if (battle.mode === 'bot' && side === 1) return botTurn();
     if (battle.mode === 'local') {
