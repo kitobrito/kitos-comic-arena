@@ -519,6 +519,10 @@ body:has(#battle:not([hidden])) {
 .pb-slot { position: relative; width: calc(2.8 * var(--u)); height: calc(2.8 * var(--u)); padding: 0; border: calc(.25 * var(--u)) solid #8aa0e6; border-radius: calc(.5 * var(--u)); background: rgba(2, 3, 26, .55); overflow: hidden; }
 .pb-slot img { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
 .pb-slot.is-queued { border-color: #ffd34d; box-shadow: 0 0 calc(.8 * var(--u)) rgba(255, 211, 77, .8); cursor: pointer; }
+/* A skill aimed at this character, waiting for Confirm: dashed gold edge and a soft pulse. */
+.pb-slot.is-pending { border-style: dashed; border-color: #ffd34d; cursor: pointer; animation: pb-pending 1.2s ease-in-out infinite; }
+@keyframes pb-pending { 50% { box-shadow: 0 0 calc(.8 * var(--u)) rgba(255, 211, 77, .8); } }
+@media (prefers-reduced-motion: reduce) { .pb-slot.is-pending { animation: none; } }
 .pb-slot.harmful { border-color: #ff9db8; }
 .pb-slot.pb-more { display: grid; place-items: center; color: #ffd34d; font-size: calc(1.5 * var(--u)); line-height: 1; cursor: pointer; }
 .pb-slot b { position: absolute; right: 0; bottom: 0; font-size: calc(1.4 * var(--u)); line-height: 1; padding: 0 calc(.2 * var(--u)); background: rgba(0, 0, 0, .75); }
@@ -681,8 +685,9 @@ body:has(#battle:not([hidden])) {
   .pb .pb-card .ff-card-name { grid-column: 1 / -1; grid-row: 2; font-size: calc(1.9 * var(--u)); letter-spacing: 0; }
   .pb .pb-card .ff-hp { grid-column: 1 / -1; grid-row: 3; font-size: calc(1.4 * var(--u)); letter-spacing: 0; }
   .pb .pb-card .ff-hp .ff-gauge { height: calc(.9 * var(--u)); }
-  .pb .pb-card .pb-slots { grid-column: 2; grid-row: 1; justify-self: end; align-self: center; grid-template-columns: repeat(3, calc(2.2 * var(--u))); gap: calc(.25 * var(--u)); }
-  .pb-slot { width: calc(2.2 * var(--u)); height: calc(2.2 * var(--u)); border-width: calc(.18 * var(--u)); border-radius: calc(.35 * var(--u)); }
+  /* The boxes share the space beside the face so they never reach over it. */
+  .pb .pb-card .pb-slots { grid-column: 2; grid-row: 1; justify-self: stretch; align-self: center; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(.25 * var(--u)); }
+  .pb .pb-card .pb-slot { width: auto; height: auto; aspect-ratio: 1; box-sizing: border-box; border-width: calc(.18 * var(--u)); border-radius: calc(.35 * var(--u)); }
   .pb-slot.pb-more { font-size: calc(1.3 * var(--u)); }
   /* Sprites sized by the battlefield's width so the two columns never overlap, one row per panel. */
   .pb-scene { --sprite-h: min(31cqh, 40cqw); --row0: 34%; --row1: 65%; --row2: 95%; --ally-x: 24%; --enemy-x: 76%; }
