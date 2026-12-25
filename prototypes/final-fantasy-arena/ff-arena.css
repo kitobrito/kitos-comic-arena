@@ -1065,3 +1065,7 @@ body:has(#select:not([hidden]))::before { display: none; }
 
 /* SKILLS (the Characters & Skills page) in the top bar: on a phone the bar has no room for it, so it's reached from HOME there. */
 @media (max-width: 720px) { .ff-topbtns a.ff-skills-link { display: none; } }
+
+/* Class rules (kito, Dec 25): an Ongoing effect that is paused (its user stunned or its target invulnerable) shows faded. */
+.ff-effect.is-halted img, .pb-slot.is-halted img { opacity: .45; filter: grayscale(.7); }
+.ff-skill-meta abbr, .pb-meta abbr { text-decoration: none; border-bottom: 1px dotted currentColor; cursor: help; }

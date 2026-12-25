@@ -89,6 +89,32 @@
     }));
   }
 
+  // What each class on this character's skills means, so phones (which can't hover) can read it too.
+  function classKey(fighter) {
+    var info = data.classes || {};
+    var used = [];
+    H.allSkills(fighter).forEach(function (skill) {
+      [skill].concat(Object.keys(skill.modes || {}).map(function (key) { return skill.modes[key]; })).forEach(function (version) {
+        (version.classes || []).forEach(function (raw) {
+          var name = raw === 'Action' ? 'Ongoing' : raw;
+          if (used.indexOf(name) === -1) used.push(name);
+        });
+      });
+    });
+    var order = Object.keys(info.damage || {}).concat(Object.keys(info.action || {}), Object.keys(info.tags || {}));
+    used.sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); });
+    var box = el('section', 'ff-chars-classes');
+    box.appendChild(el('h3', '', 'What the classes mean'));
+    var list = el('dl', '');
+    used.forEach(function (name) {
+      var text = (info.damage && info.damage[name]) || (info.action && info.action[name]) || (info.tags && info.tags[name]);
+      if (!text) return;
+      list.append(el('dt', '', name), el('dd', '', text));
+    });
+    box.appendChild(list);
+    return box;
+  }
+
   function open(id, scroll) {
     var fighter = byId(id);
     if (!fighter) return;
@@ -109,7 +135,7 @@
     close.addEventListener('click', function () { detail.hidden = true; state.selected = null; history.replaceState(null, '', href()); drawGrid(); });
     bar.prepend(edit, close);
     if (editOf(id)) bar.appendChild(el('span', 'ff-chars-note', 'Edited on this page: some of this differs from the code.'));
-    detail.replaceChildren(bar, card);
+    detail.replaceChildren(bar, card, classKey(fighter));
     if (scroll) detail.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
@@ -261,6 +287,44 @@
     };
   }
 
+  // Kito's three tiers of classes: one damage class, one action type and any tags, each with its short explanation.
+  var CLASSES = data.classes || { damage: {}, action: {}, tags: {} };
+  function classField(current) {
+    var now = (current || []).map(function (name) { return name === 'Action' ? 'Ongoing' : name; });
+    var wrap = el('div', 'ff-ed-classes');
+    wrap.appendChild(el('span', 'ff-ed-label', 'Classes'));
+    function choose(label, tier, fallback) {
+      var names = Object.keys(CLASSES[tier]);
+      var select = el('select', 'ff-ed-input');
+      names.forEach(function (name) { var option = el('option', '', name); option.value = name; select.appendChild(option); });
+      select.value = names.find(function (name) { return now.indexOf(name) !== -1; }) || fallback;
+      var hint = el('small', 'ff-ed-hint', CLASSES[tier][select.value] || '');
+      select.addEventListener('change', function () { dirty = true; hint.textContent = CLASSES[tier][select.value] || ''; });
+      var row = el('label', 'ff-ed-class');
+      row.append(el('span', '', label), select, hint);
+      wrap.appendChild(row);
+      return select;
+    }
+    var damage = choose('Damage class', 'damage', 'Tactical');
+    var action = choose('Action type', 'action', 'Instant');
+    var tags = el('div', 'ff-ed-tags');
+    var boxes = Object.keys(CLASSES.tags).map(function (name) {
+      var box = el('input'); box.type = 'checkbox'; box.checked = now.indexOf(name) !== -1;
+      box.addEventListener('change', function () { dirty = true; });
+      var row = el('label', 'ff-ed-tag');
+      row.append(box, el('b', '', name), el('small', 'ff-ed-hint', CLASSES.tags[name]));
+      tags.appendChild(row);
+      return { name: name, box: box };
+    });
+    wrap.appendChild(tags);
+    return {
+      node: wrap,
+      read: function () {
+        return [damage.value, action.value].concat(boxes.filter(function (b) { return b.box.checked; }).map(function (b) { return b.name; }));
+      },
+    };
+  }
+
   function skillEditor(fighter, skill, base, slotLabel) {
     var set = el('fieldset', 'ff-ed-skill');
     set.appendChild(el('legend', '', slotLabel + ': ' + base.name));
@@ -269,11 +333,11 @@
     var description = area(skill.description, 5);
     var cost = costField(skill.cost || []);
     var cooldown = input(skill.cooldown || 0, 'number'); cooldown.min = 0; cooldown.max = 20;
-    var classes = input((skill.classes || []).join(', '));
+    var classes = classField(skill.classes);
     var numbers = numbersField(T.numbers(fighter, base), function (path) { return T.get(skill, path); }, description);
     var small = el('div', 'ff-ed-row');
-    small.append(field('Cooldown (turns)', cooldown), field('Classes', classes, 'Separated by commas, e.g. Physical, Instant'));
-    set.append(icon, field('Name', name), field('Description', description), cost, small, numbers.node);
+    small.append(field('Cooldown (turns)', cooldown));
+    set.append(icon, field('Name', name), field('Description', description), cost, small, classes.node, numbers.node);
     var items = (base.items || []).map(function (item, index) {
       var now = skill.items[index];
       var line = el('div', 'ff-ed-item');
@@ -290,7 +354,7 @@
       node: set,
       read: function () {
         var out = { name: name.value, description: description.value, icon: icon.value, cost: cost.read(), cooldown: cooldown.value,
-          classes: classes.value, numbers: numbers.read() };
+          classes: classes.read(), numbers: numbers.read() };
         if (items.length) out.items = items.map(function (read) { return read(); });
         return out;
       },

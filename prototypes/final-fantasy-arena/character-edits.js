@@ -140,10 +140,25 @@
     }
     return Object.keys(out).length ? out : undefined;
   }
-  function cleanClasses(value) {
+  // Kito's three tiers of classes (the same lists as engine.js; a test keeps them equal).
+  const DAMAGE_CLASSES = ['Physical', 'Magical', 'Mental', 'Affliction', 'Tactical'];
+  const ACTION_TYPES = ['Instant', 'Ongoing', 'Control', 'Channeled'];
+  const TAGS = ['Soulbound', 'Bypassing', 'Uncounterable', 'Unreflectable', 'True', 'Invisible'];
+  /**
+   * Known class names only, in tier order: one damage class, one action type, then tags. 'Action' is Ongoing.
+   * A missing damage class or action type comes from `base` (the skill as it was), so a skill always has both.
+   */
+  function cleanClasses(value, base = []) {
     const list = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : null;
     if (!list) return undefined;
-    return list.map((entry) => text(entry, 24)).filter(Boolean).slice(0, 6);
+    const known = [...DAMAGE_CLASSES, ...ACTION_TYPES, ...TAGS];
+    const names = new Set(list.map((entry) => {
+      const name = text(entry, 24).toLowerCase();
+      return name === 'action' ? 'Ongoing' : known.find((option) => option.toLowerCase() === name);
+    }).filter(Boolean));
+    const from = (tier) => tier.find((name) => names.has(name))
+      || tier.find((name) => (base || []).map((old) => (old === 'Action' ? 'Ongoing' : old)).includes(name)) || tier[0];
+    return [from(DAMAGE_CLASSES), from(ACTION_TYPES), ...TAGS.filter((name) => names.has(name))];
   }
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -163,7 +178,7 @@
       const cooldown = Math.round(Number(body.cooldown));
       if (Number.isFinite(cooldown) && cooldown >= 0 && cooldown <= 20 && cooldown !== (Number(base.cooldown) || 0)) out.cooldown = cooldown;
     }
-    const classes = cleanClasses(body.classes);
+    const classes = cleanClasses(body.classes, base.classes);
     if (classes && !same(classes, base.classes || [])) out.classes = classes;
     const changed = cleanNumbers(numbers(fighter, base), body.numbers);
     if (changed) out.numbers = changed;
@@ -265,7 +280,7 @@
   }
 
   return {
-    COST_TYPES, ART, apply, clean, isEmpty, original, originalSkill, skillsOf, numbers, passiveNumbers, get,
+    COST_TYPES, ART, DAMAGE_CLASSES, ACTION_TYPES, TAGS, cleanClasses, apply, clean, isEmpty, original, originalSkill, skillsOf, numbers, passiveNumbers, get,
     edits: () => clone(saved),
   };
 }));

@@ -49,6 +49,16 @@
  *   Any effect can take `below: 50`: it only works on a target at 50 health or less.
  *   afflict can take `now` (a different first hit) or `once` (all at once, nothing after);
  *   `lingers: true` keeps a 1 turn effect on the user through their next turn.
+ *   { type: 'counter', turns, amount, stun, against }  the first harmful skill used on them does nothing; its user
+ *                                              takes `amount` damage and is stunned for `stun` turns (Uncounterable skills get through)
+ *   { type: 'reflect', turns, against }        the first harmful skill used on them lands on its user instead (Unreflectable gets through)
+ *   { type: 'ignore', what, turns }            they ignore harmful effects from the other team: what is 'stun', 'damage',
+ *                                              'nonDamage' or 'harmful' (True skills can't be ignored)
+ *   `against: ['Physical', ...]` on invulnerable, reduce, counter or reflect makes it work only on skills of those damage classes.
+ *   Any effect can take `above: n`: it only works on a target with more than n health.
+ * Classes (kito, Dec 25): one damage class (Physical, Magical, Mental, Affliction, Tactical), one action type (Instant,
+ * Ongoing, Control, Channeled) and any tags (Soulbound, Bypassing, Uncounterable, Unreflectable, True, Invisible).
+ * The engine enforces them; `classes` below explains each one. A mode can change a skill's classes (improved Thundera).
  * Targets also take 'other' (one ally, not the user) and 'others' (both allies).
  * A fighter can have a render (full body picture), shown on character select.
  * Skill extras: modes (cost or hits while a mode is on), bonus (extra damage per stack of a mode),
@@ -253,9 +263,8 @@
       },
       {
         id: 'black-mage-sleep', anim: 'sleep', name: 'Sleep', icon: 'art/black-mage-sleep-px36.png',
-        description: 'The Black Mage puts one enemy to sleep for 2 turns, stunning them and causing the next damaging skill used on them to deal 10 additional damage. If the enemy takes any damage during this time, this effect will be removed. This skill ignores invulnerability.',
-        cost: ['intelligence', 'strength'], cooldown: 4, classes: ['Magical', 'Instant'], target: 'enemy',
-        ignoresInvulnerable: true,
+        description: 'The Black Mage puts one enemy to sleep for 2 turns, stunning them and causing the next damaging skill used on them to deal 10 additional damage. If the enemy takes any damage during this time, this effect will be removed.',
+        cost: ['intelligence', 'strength'], cooldown: 4, classes: ['Magical', 'Instant', 'Bypassing'], target: 'enemy',
         effects: [{ type: 'sleep', turns: 2, bonus: 10 }],
         fx: { delivery: 'projectile', windup: 'magic-bursts/round_sparkle_burst_002', impact: 'magic-bursts/round_sparkle_burst_003' },
       },
@@ -330,10 +339,10 @@
   const improvesDamage = { type: 'mode', mode: DAMAGE_UP, label: 'Damage skills improved', turns: 1, lingers: true, on: 'self' };
   const swordSlice = {
     id: 'red-mage-sword-slice', anim: 'slash', name: 'Sword Slice', icon: 'art/red-mage-sword-slice-px36.png',
-    description: 'Deals 30 damage to one enemy. For 1 turn, Red Mage\'s non-damage skills are improved. Deals 5 more damage and cannot be countered or reflected if improved.',
+    description: 'Deals 30 damage to one enemy. For 1 turn, Red Mage\'s non-damage skills are improved. Deals 5 more damage and becomes Uncounterable and Unreflectable if improved.',
     cost: ['vitality', 'random'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemy',
     effects: [{ type: 'damage', amount: 30 }, improvesSupport],
-    modes: { [DAMAGE_UP]: { effects: [{ type: 'damage', amount: 35 }, improvesSupport], uncounterable: true } },
+    modes: { [DAMAGE_UP]: { effects: [{ type: 'damage', amount: 35 }, improvesSupport], classes: ['Physical', 'Instant', 'Uncounterable', 'Unreflectable'] } },
     fx: { delivery: 'melee', impact: 'impacts/directional_impact_004' },
   };
   const fira = {
@@ -346,10 +355,10 @@
   };
   const thundera = {
     id: 'red-mage-thundera', anim: 'thundera', name: 'Thundera', icon: 'art/red-mage-thundera-px36.png',
-    description: 'Deals 35 piercing damage to one enemy. For 1 turn, Red Mage\'s non-damage skills are improved. Ignores invulnerability and stuns their harmful skills for 1 turn if improved.',
+    description: 'Deals 35 piercing damage to one enemy. For 1 turn, Red Mage\'s non-damage skills are improved. Becomes Bypassing and stuns their harmful skills for 1 turn if improved.',
     cost: ['intelligence', 'random'], cooldown: 0, classes: ['Magical', 'Instant'], target: 'enemy',
     effects: [{ type: 'damage', amount: 35, piercing: true }, improvesSupport],
-    modes: { [DAMAGE_UP]: { ignoresInvulnerable: true,
+    modes: { [DAMAGE_UP]: { classes: ['Magical', 'Instant', 'Bypassing'],
       effects: [{ type: 'damage', amount: 35, piercing: true }, { type: 'stun', turns: 1, only: 'harmful' }, improvesSupport] } },
     fx: { delivery: 'projectile', windup: 'magic-bursts/round_sparkle_burst_002', impact: 'lightning/lightning_strike_001' }, bolt: 'lightning',
   };
@@ -456,7 +465,7 @@
   const swarmOfBats = {
     id: 'vampire-lord-swarm-of-bats', anim: 'swarm', name: 'Swarm of Bats', icon: 'art/vampire-lord-swarm-of-bats-px36.png',
     description: 'Vampire Lord becomes invulnerable for 2 turns and steals 5HP from the enemy team each turn. During this time, Vampire Lord cannot use a new skill. If they are at 50HP or below, this steals 5 additional health from them.',
-    cost: ['vitality', 'wisdom', 'random'], cooldown: 5, classes: ['Physical', 'Action'], target: 'enemies',
+    cost: ['vitality', 'wisdom', 'random'], cooldown: 5, classes: ['Physical', 'Ongoing'], target: 'enemies',
     effects: [{ type: 'leech', amount: 5, low: 5, turns: 2 }, { type: 'invulnerable', turns: 2, on: 'self' },
       { type: 'busy', label: 'Swarm of Bats', turns: 2, on: 'self' }],
     // His second steal, at the start of his next turn, plays the aerial swarm.
@@ -539,5 +548,30 @@
     lightning: { name: 'Lightning', colour: '#ffe14a' },
   };
 
-  return { roster, aether, affinities };
+  // Every class a skill can have, in kito's three tiers, with the short text pages show for it.
+  const classes = {
+    damage: {
+      Physical: 'A physical attack, like a blade or a fist. Effects that only stop Physical skills work on it.',
+      Magical: 'A spell. Effects that only stop Magical skills work on it.',
+      Mental: 'An attack on the mind. Effects that only stop Mental skills work on it.',
+      Affliction: 'Its damage is affliction damage: it goes straight through damage reduction and destructible defense.',
+      Tactical: 'Deals no damage: healing, defense, stuns and other effects.',
+    },
+    action: {
+      Instant: 'Its effects keep going until they end, even if the user is stunned or the target becomes invulnerable.',
+      Ongoing: 'Its effects pause while the user is stunned or the target is invulnerable, then carry on. They end if the user dies.',
+      Control: 'Like Ongoing, but its effects end for good if the user is stunned or the target becomes invulnerable.',
+      Channeled: 'Like Control, and its effects also end if the user uses a new skill.',
+    },
+    tags: {
+      Soulbound: 'Its effects end when the user dies.',
+      Bypassing: 'Ignores invulnerability: it can target invulnerable enemies and keeps working on them.',
+      Uncounterable: 'Counter effects can\'t stop it.',
+      Unreflectable: 'Reflect effects can\'t send it back.',
+      True: 'Unignorable: effects that make a character ignore skills don\'t work on it.',
+      Invisible: 'The enemy team can\'t see its effects on anyone.',
+    },
+  };
+
+  return { roster, aether, affinities, classes };
 }));
