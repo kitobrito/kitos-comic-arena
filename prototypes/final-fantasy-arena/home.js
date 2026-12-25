@@ -43,12 +43,58 @@
     });
     return box;
   }
+  // Pickpocket's items: a picture and a few words each, like the arena shows them. {strength} and {wisdom}
+  // in the words draw that aether's crystal. Tapping a picture shows the item's full effect underneath.
+  function itemsLine(items) {
+    var line = el('div', 'ff-home-items');
+    var row = el('div', 'ff-home-items-row');
+    var detail = el('p', 'ff-home-item-detail');
+    detail.setAttribute('aria-live', 'polite');
+    var buttons = items.map(function (item) {
+      var button = el('button', 'ff-home-item');
+      button.type = 'button';
+      button.title = item.name + ': ' + item.text;
+      button.setAttribute('aria-label', item.name + ': ' + item.text);
+      button.setAttribute('aria-pressed', 'false');
+      button.appendChild(img(item.icon, '', 'ff-home-item-art'));
+      var words = el('small', '');
+      // A run of crystals and the words between them ("{strength} or {wisdom}") stays on one line.
+      String(item.short).split(/(\{\w+\}(?:[^{}]*\{\w+\})*)/).forEach(function (run) {
+        if (!run) return;
+        var box = words;
+        if (run.charAt(0) === '{') { box = el('span', 'ff-home-nowrap'); words.appendChild(box); }
+        run.split(/(\{\w+\})/).forEach(function (part) {
+          if (!part) return;
+          var type = /^\{(\w+)\}$/.exec(part);
+          if (!type) { box.appendChild(document.createTextNode(part)); return; }
+          var info = data.aether[type[1]] || { name: type[1], colour: '#999' };
+          var crystal = el('i', 'ff-home-crystal ff-home-crystal-' + type[1]);
+          crystal.style.setProperty('--crystal', info.colour);
+          crystal.setAttribute('aria-label', info.name + ' aether');
+          box.appendChild(crystal);
+        });
+      });
+      button.appendChild(words);
+      button.addEventListener('click', function () {
+        var open = button.getAttribute('aria-pressed') !== 'true';
+        buttons.forEach(function (other) { other.setAttribute('aria-pressed', 'false'); });
+        button.setAttribute('aria-pressed', String(open));
+        detail.textContent = open ? item.name + ': ' + item.text : '';
+      });
+      row.appendChild(button);
+      return button;
+    });
+    line.appendChild(row);
+    line.appendChild(detail);
+    return line;
+  }
   function skillRow(skill, passive) {
     var row = el('article', 'ff-home-skill');
     row.appendChild(img(skill.icon, skill.name, 'ff-home-skill-art'));
     var copy = el('div', 'ff-home-skill-copy');
     copy.appendChild(el('h4', '', passive ? 'Passive: ' + skill.name : skill.name));
     copy.appendChild(el('p', '', skill.description));
+    if (skill.items && skill.items.length) copy.appendChild(itemsLine(skill.items));
     var meta = el('p', 'ff-home-skill-meta');
     if (passive) meta.appendChild(el('span', '', 'Always on'));
     else {

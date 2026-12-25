@@ -62,6 +62,31 @@
     return out;
   }
 
+  // A skill's items (Pickpocket's): a row of pictures with a few words each, under the description.
+  // Tapping a picture shows that item's full effect underneath; tapping it again hides it.
+  // A run of crystals and the words between them ("{strength} or {wisdom}") stays on one line.
+  function itemShort(text) {
+    const words = part => part.split(/(\{\w+\})/).filter(Boolean)
+      .map(bit => (/^\{\w+\}$/.test(bit) ? crystal(bit.slice(1, -1)) : bit));
+    return String(text).split(/(\{\w+\}(?:[^{}]*\{\w+\})*)/).filter(Boolean)
+      .map(part => (part.startsWith('{') ? el('span', { class: 'ff-nowrap' }, words(part)) : part));
+  }
+  function itemsLine(skill) {
+    if (!skill?.items?.length) return null;
+    const detail = el('span', { class: 'ff-item-detail ff-rich', 'aria-live': 'polite' });
+    const buttons = skill.items.map(item => el('button', {
+      type: 'button', class: 'ff-item', title: `${item.name}: ${item.text}`, 'aria-label': `${item.name}: ${item.text}`, 'aria-pressed': 'false',
+      onclick: event => {
+        event.stopPropagation();
+        const open = event.currentTarget.getAttribute('aria-pressed') !== 'true';
+        for (const other of buttons) other.setAttribute('aria-pressed', 'false');
+        event.currentTarget.setAttribute('aria-pressed', String(open));
+        detail.replaceChildren(...(open ? rich(`${item.name}: ${item.text}`) : []));
+      },
+    }, el('img', { src: item.icon, alt: '' }), el('small', {}, itemShort(item.short))));
+    return el('p', { class: 'ff-items-line' }, el('span', { class: 'ff-items' }, buttons), detail);
+  }
+
   // ---- Crystals --------------------------------------------------------------------------------
   function crystal(type) {
     const colour = AETHER_INFO[type]?.colour || '#888';
@@ -117,7 +142,7 @@
           'aria-label': `Passive: ${passive.name}`, onclick: () => { pick.skill = 'passive'; renderSelect(); },
         }, el('img', { src: passive.icon, alt: '' }), el('b', {}, 'P')) : null),
       el('div', { class: 'ff-skill-text' },
-        el('h3', {}, skill.passive ? `Passive: ${skill.name}` : skill.name), el('p', { class: 'ff-rich' }, rich(skill.description)), skillMeta(skill)));
+        el('h3', {}, skill.passive ? `Passive: ${skill.name}` : skill.name), el('p', { class: 'ff-rich' }, rich(skill.description)), itemsLine(skill), skillMeta(skill)));
 
     $('#roster').replaceChildren(...roster.map(entry => el('button', {
       type: 'button', role: 'option', class: `ff-roster-item${pick.team.includes(entry.id) ? ' in-team' : ''}`,
@@ -250,13 +275,9 @@
     return null;
   }
 
-  const ITEM_INFO = {
-    health: { name: 'Health Potion', text: 'Restores 15 health to the Thief.' },
-    mana: { name: 'Mana Potion', text: 'Steals 1 Red or White Aether.' },
-    knife: { name: 'Knife Sharpener', text: 'Increases the Thief\'s damage by 5 for 3 turns.' },
-    ring: { name: 'Iron Ring', text: 'Grants the Thief 15 destructible defense for 2 turns.' },
-    coin: { name: 'Lucky Coin', text: 'Generates 1 Luck point.' },
-  };
+  // Pickpocket's items, from its kit in roster.js.
+  const ITEM_INFO = Object.fromEntries(roster.flatMap(fighter => allSkills(fighter).flatMap(skill => skill.items || []))
+    .map(item => [item.id, item]));
   const STATUS_TEXT = {
     invulnerable: () => 'Invulnerable: harmful skills can\'t target them.',
     stun: status => (status.only ? `Their ${status.only} skills are stunned.` : 'Stunned: can\'t use skills.'),
@@ -422,10 +443,10 @@
     if (battle.game && E.affinityMatch(fighterUnit, skill)) {
       notes.push(`It matches the ${AFFINITY_INFO[fighterUnit.affinity]?.name || fighterUnit.affinity} affinity: ${fighterUnit.fighter.passive.affinityBonus} more damage this turn.`);
     }
-    info(el('h3', {}, `${fighterUnit.fighter.name}: ${skill.name}`), el('p', { class: 'ff-rich' }, rich(skill.description)), skillMeta(live),
+    info(el('h3', {}, `${fighterUnit.fighter.name}: ${skill.name}`), el('p', { class: 'ff-rich' }, rich(skill.description)), itemsLine(skill), skillMeta(live),
       ...notes.map(note => el('p', { class: 'ff-hint ff-now' }, note)));
     phoneMove({ icon: skill.icon, title: skill.name, tag: `${fighterUnit.fighter.name} Skill`,
-      lines: [el('p', { class: 'ff-rich' }, rich(skill.description)), phoneMeta(live),
+      lines: [el('p', { class: 'ff-rich' }, rich(skill.description)), itemsLine(skill), phoneMeta(live),
         ...notes.map(note => el('p', { class: 'ff-hint' }, note))] });
   }
   function showPassive(fighterUnit) {
@@ -1104,7 +1125,7 @@
           const actor = unit(event.actor);
           const skill = allSkills(actor.fighter).find(entry => entry.id === event.skillId) || actor.fighter.skills[event.skill];
           info(el('h3', {}, event.chained ? `${skill.name} chains to another enemy` : `${actor.fighter.name} uses ${skill.name}`),
-            el('p', { class: 'ff-rich' }, rich(skill.description)));
+            el('p', { class: 'ff-rich' }, rich(skill.description)), itemsLine(skill));
           battle.recent = battle.recent || [];
           battle.recent.push({ mine: event.actor.side === viewSide(), face: actor.fighter.portrait, icon: skill.icon, skill: skill.name,
             targets: event.targets.map(ref => unit(ref)?.fighter.name).filter(Boolean), hits: [], note: '' });
@@ -1157,7 +1178,7 @@
           // Pickpocket: say what was stolen and hold the first item up.
           const names = event.items.map(item => ITEM_INFO[item]);
           info(el('h3', {}, `${unit(event.actor).fighter.name} steals ${names.map(item => item.name).join(' and ')}`),
-            ...names.map(item => el('p', { class: 'ff-rich' }, rich(`${item.name}: ${item.text}`))));
+            ...names.map(item => el('p', { class: 'ff-rich ff-stolen' }, el('img', { src: item.icon, alt: '' }), rich(`${item.name}: ${item.text}`))));
           $('#announce').textContent = `Stole ${names.map(item => item.name).join(' and ')}.`;
           if (battle.recent?.length) { battle.recent.at(-1).note = `Stole ${event.items.length}`; renderRecent(); }
           for (const item of event.items) await within(fx(() => Scene.play(event.actor, `present-${item}`, {})), 900);
@@ -1266,7 +1287,7 @@
       el('div', { class: 'ff-news-kit-head' }, el('img', { src: fighter.portrait, alt: '' }),
         el('div', {}, el('h4', {}, fighter.name), el('p', {}, fighter.description))),
       entries.map(skill => el('div', { class: 'ff-news-skill' }, el('img', { src: skill.icon, alt: '' }),
-        el('div', {}, el('h5', {}, skill.passive ? `Passive: ${skill.name}` : skill.name), el('p', {}, skill.description), skillMeta(skill)))));
+        el('div', {}, el('h5', {}, skill.passive ? `Passive: ${skill.name}` : skill.name), el('p', {}, skill.description), itemsLine(skill), skillMeta(skill)))));
   }
 
   // A short part of a post: a title and a line or a few points, with a picture or a character's kit.

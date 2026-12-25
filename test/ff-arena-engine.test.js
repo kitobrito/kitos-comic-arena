@@ -321,6 +321,7 @@ test('Thief items: Knife Sharpener, Iron Ring and Lucky Coin', () => {
   const thief = game.teams[0][0];
   use(game, 0, 'Pickpocket', enemy(1));
   assert.equal(engine.statusesOf(game, thief, 'boost')[0].amount, 5);
+  assert.equal(engine.statusesOf(game, thief, 'boost')[0].icon, 'art/thief-item-knife-px16.png', 'listed with the item\'s picture');
   fullRound(game); fullRound(game);
   thief.luck = 0;
   use(game, 0, 'Dagger Stab', enemy(0));
@@ -329,6 +330,7 @@ test('Thief items: Knife Sharpener, Iron Ring and Lucky Coin', () => {
   pick = 0.65; // Iron Ring
   use(game, 0, 'Pickpocket', enemy(1));
   assert.equal(engine.statusesOf(game, thief, 'defense')[0].left, 15);
+  assert.equal(engine.statusesOf(game, thief, 'defense')[0].skill, 'Iron Ring');
   fullRound(game); fullRound(game);
   pick = 0.85; // Lucky Coin, up to 3
   thief.luck = 2;

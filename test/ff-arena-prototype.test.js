@@ -216,3 +216,19 @@ test('the held news post is short sections with pictures, not long paragraphs', 
   const css = fs.readFileSync(path.join(folder, 'ff-arena.css'), 'utf8') + fs.readFileSync(path.join(folder, 'ff-home.css'), 'utf8');
   assert.doesNotMatch(css, /repeating-linear-gradient/, 'no line pattern on the blue menus');
 });
+
+test('Pickpocket shows its five items as pictures with a few words each', () => {
+  const { roster } = require('../prototypes/final-fantasy-arena/roster.js');
+  const pickpocket = roster.find(fighter => fighter.id === 'thief').skills.find(skill => skill.name === 'Pickpocket');
+  assert.deepEqual(pickpocket.items.map(item => item.id), ['health', 'mana', 'knife', 'ring', 'coin']);
+  for (const item of pickpocket.items) {
+    assert.ok(fs.existsSync(path.join(folder, item.icon)), `missing ${item.icon}`);
+    assert.ok(item.name && item.short && item.text);
+  }
+  assert.ok(pickpocket.description.length < 200, 'the description is short now that the items are pictures');
+  const app = fs.readFileSync(path.join(folder, 'app.js'), 'utf8');
+  assert.match(app, /itemsLine\(skill\)/);
+  assert.match(fs.readFileSync(path.join(folder, 'home.js'), 'utf8'), /itemsLine\(skill\.items\)/);
+  const site = require('../prototypes/final-fantasy-arena/publish-news.cjs');
+  assert.equal(typeof site, 'function');
+});

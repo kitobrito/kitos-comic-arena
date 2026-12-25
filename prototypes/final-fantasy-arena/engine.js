@@ -242,6 +242,8 @@
     if (source.luck !== before) events.push({ type: 'luck', target: ref(source), luck: source.luck });
   }
 
+  // An item's effect is listed under the item's own name and picture (Knife Sharpener, Iron Ring).
+  const itemSource = (skill, id, name) => ({ ...skill, name, icon: (skill.items || []).find(item => item.id === id)?.icon || skill.icon });
   /** Pickpocket: `count` different items at random, each helping the Thief (the Mana Potion takes from the target's team). */
   function steal(game, source, target, count, skill, events) {
     const left = [...ITEMS];
@@ -263,9 +265,9 @@
           events.push({ type: 'drain', actor: ref(source), target: ref(target), from: target.side, to: source.side, aether: type });
         }
       } else if (item === 'knife') {
-        addStatus(game, source, source, { type: 'boost', amount: 5, turns: 3 }, { ...skill, name: 'Knife Sharpener' }, events, { harmful: false });
+        addStatus(game, source, source, { type: 'boost', amount: 5, turns: 3 }, itemSource(skill, 'knife', 'Knife Sharpener'), events, { harmful: false });
       } else if (item === 'ring') {
-        addStatus(game, source, source, { type: 'defense', amount: 15, turns: 2 }, { ...skill, name: 'Iron Ring' }, events, { harmful: false });
+        addStatus(game, source, source, { type: 'defense', amount: 15, turns: 2 }, itemSource(skill, 'ring', 'Iron Ring'), events, { harmful: false });
       } else if (item === 'coin') {
         addLuck(source, 1, events);
       }
