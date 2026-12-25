@@ -967,6 +967,7 @@ body:has(#select:not([hidden]))::before { display: none; }
   .pb-effect-text { min-width: 0; font-size: calc(2.1 * var(--u)); }
   .pb-effect-text b { color: #fff; }
   .pb-effect-text small { display: block; font-size: calc(1.8 * var(--u)); line-height: 1.3; color: #cfd8ff; }
+  .pb-effect-text small .pb-effect-self { color: #fff; font-weight: 700; }
   .pb-effect-row .pb-recent-amount { color: #fff; }
   .pb-effect-row.is-theirs .pb-recent-amount { color: #ffd36e; }
   .pb-effect-row.is-mine .pb-recent-amount { color: #9fe8ef; }
