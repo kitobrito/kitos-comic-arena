@@ -80,6 +80,30 @@
     return card;
   }
 
+  // A short part of a post: a title and a line or a few points, with a picture or a character's kit.
+  function postSection(section) {
+    if (section.character) {
+      var fighter = byId[section.character];
+      var card = kitCard(section.character);
+      if (!card) return null;
+      card.classList.add('ff-home-section');
+      if (fighter.render) card.insertBefore(img(fighter.render, fighter.name, 'ff-home-kit-render'), card.firstChild);
+      // The section's short line takes the place of the character's longer description.
+      if (section.text) card.querySelector('.ff-home-kit-head p').textContent = section.text;
+      return card;
+    }
+    var box = el('section', 'ff-home-section');
+    if (section.title) box.appendChild(el('h3', 'ff-home-section-title', section.title));
+    if (section.image) box.appendChild(img(section.image.src, section.image.alt, 'ff-home-news-image'));
+    if (section.text) box.appendChild(el('p', 'ff-home-section-text', section.text));
+    if (section.items) {
+      var list = el('ul', 'ff-home-section-list');
+      section.items.forEach(function (item) { list.appendChild(el('li', '', item)); });
+      box.appendChild(list);
+    }
+    return box;
+  }
+
   function newsPost(post) {
     var article = el('section', 'news-post ff-home-news-post');
     article.id = 'news-' + post.key;
@@ -87,6 +111,7 @@
     article.appendChild(el('p', 'byline', '» ' + formatDate(post.date).toUpperCase() + ' BY ARENA TEAM'));
     if (post.image) article.appendChild(img(post.image.src, post.image.alt, 'ff-home-news-image'));
     post.paragraphs.forEach(function (text) { article.appendChild(el('p', '', text)); });
+    (post.sections || []).forEach(function (section) { var node = postSection(section); if (node) article.appendChild(node); });
     (post.characters || []).forEach(function (id) { var card = kitCard(id); if (card) article.appendChild(card); });
     if (post.link) { var p = el('p'); p.appendChild(link(post.link.href, post.link.text, 'news-link ff-home-news-link')); article.appendChild(p); }
     return article;
@@ -115,7 +140,10 @@
   function renderDrops() {
     var grid = document.getElementById('ff-new-drops');
     var shown = {};
-    posts.forEach(function (post) { (post.characters || []).forEach(function (id) { shown[id] = true; }); });
+    posts.forEach(function (post) {
+      (post.characters || []).forEach(function (id) { shown[id] = true; });
+      (post.sections || []).forEach(function (section) { if (section.character) shown[section.character] = true; });
+    });
     grid.replaceChildren.apply(grid, data.roster.map(function (fighter) {
       var card = link(shown[fighter.id] ? '#ff-kit-' + fighter.id : ROOT, '', 'release-card ff-drop');
       card.appendChild(img(fighter.portrait, fighter.name, 'release-face'));

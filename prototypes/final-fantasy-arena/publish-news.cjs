@@ -26,11 +26,25 @@ module.exports = async function publishFinalFantasyArenaNews(news, appState, Obj
     for (const post of posts.slice().reverse()) {
         if (await appState.findOne({ key: post.key })) continue;
         const publishedAt = new Date();
-        const paragraphs = [...post.paragraphs, ...(post.characters || []).flatMap(kitParagraphs)];
+        // A post split into sections: each section's title, its line or points, then the character's kit.
+        const sectionBlocks = (post.sections || []).flatMap(section => {
+            const fighter = section.character && roster.find(entry => entry.id === section.character);
+            return [
+                ...(section.title || fighter ? [{ type: 'heading', text: section.title || fighter.name }] : []),
+                ...(section.text ? [{ type: 'paragraph', text: section.text }] : []),
+                ...(section.items ? [{ type: 'list', items: section.items }] : []),
+                ...(section.character ? kitParagraphs(section.character).map(text => ({ type: 'paragraph', text })) : []),
+            ];
+        });
+        const kitBlocks = (post.characters || []).flatMap(kitParagraphs).map(text => ({ type: 'paragraph', text }));
         const blocks = [
-            ...paragraphs.map(text => ({ type: 'paragraph', text })),
+            ...post.paragraphs.map(text => ({ type: 'paragraph', text })),
+            ...sectionBlocks,
+            ...kitBlocks,
             { type: 'link', text: post.link.text, href: post.link.href },
         ];
+        const paragraphs = blocks.flatMap(block => block.type === 'paragraph' || block.type === 'heading' ? [block.text]
+            : block.type === 'list' ? block.items : []);
         await news.updateOne({ _id: new ObjectId(post.id) }, {
             $set: { title: post.title, paragraphs, blocks, changes: [], updatedAt: publishedAt },
             $setOnInsert: { arena: 'shinobi', author: 'Arena Team', createdAt: publishedAt },
