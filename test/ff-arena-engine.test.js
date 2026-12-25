@@ -8,11 +8,12 @@ const { roster, aether } = require('../prototypes/final-fantasy-arena/roster.js'
 // A fixed "random" so aether gains are predictable: cycles strength, intelligence, vitality, wisdom.
 const cycle = () => { let i = 0; return () => ((i++ % 4) + 0.5) / 4; };
 const all = { strength: 9, intelligence: 9, vitality: 9, wisdom: 9 };
-const blanks = ['red-mage', 'white-mage'];
+const blanks = ['white-mage'];
 const foes = ['thief', 'red-mage', 'white-mage'];
 const jobs = ['warrior', 'monk', 'black-mage'];
 const byId = id => roster.find(fighter => fighter.id === id);
-const skill = (id, name) => byId(id).skills.findIndex(entry => entry.name === name);
+// Red Mage's Fira, Thundera and Blizzard are slot 1 when her aether picks them.
+const skill = (id, name) => byId(id).skills.findIndex(entry => entry.name === name || Object.values(entry.jack || {}).some(alt => alt.name === name));
 // A game where side 0 is `mine` and side 1 is `theirs`, with plenty of aether, on side 0's turn.
 function setup(mine, theirs = foes) {
   const game = engine.create({ teams: [mine, theirs], roster, random: () => 0 });
@@ -30,7 +31,7 @@ function use(game, slot, name, target, payment) {
 const fullRound = game => { engine.endTurn(game); engine.endTurn(game); };
 const enemy = slot => ({ side: 1, slot });
 
-test('the roster has Warrior, Monk, Thief and Black Mage kits and two blank starters', () => {
+test('the roster has Warrior, Monk, Thief, Red Mage and Black Mage kits and one blank starter', () => {
   assert.deepEqual(roster.map(f => f.id), ['warrior', 'monk', 'thief', 'red-mage', 'white-mage', 'black-mage']);
   for (const id of blanks) {
     const fighter = byId(id);
@@ -50,6 +51,12 @@ test('the roster has Warrior, Monk, Thief and Black Mage kits and two blank star
   assert.deepEqual(names('thief'), [
     'Dagger Stab|vitality|0|Physical,Instant', 'Pickpocket|vitality|1|Tactical,Instant',
     'Thief Gloves|random|4|Tactical,Instant', 'Backflip|random|4|Tactical,Instant']);
+  assert.deepEqual(names('red-mage'), [
+    'Sword Slice|vitality+random|0|Physical,Instant', 'Cure|wisdom|0|Tactical,Instant',
+    'Temper|random|3|Tactical,Instant', 'Haste|random|4|Tactical,Instant']);
+  assert.deepEqual(Object.values(byId('red-mage').skills[0].jack).map(s => `${s.name}|${s.cost.join('+')}|${s.cooldown}|${s.classes.join(',')}`), [
+    'Fira|strength+random|0|Affliction,Instant', 'Thundera|intelligence+random|0|Magical,Instant', 'Blizzard|wisdom+random|0|Magical,Instant']);
+  assert.equal(byId('red-mage').passive.name, 'Jack of All Trades');
   assert.equal(byId('thief').passive.name, 'Luck');
   assert.equal(byId('monk').passive.name, 'Combo');
   assert.equal(byId('black-mage').passive.name, 'Mage\'s Spellbook');
@@ -78,11 +85,11 @@ test('the first player starts with 1 aether, then each side gains 1 per living c
 });
 
 test('blank starters: Attack deals 20, Guard blocks targeting for one turn, and a team that falls loses', () => {
-  const game = setup([...blanks, 'warrior'], ['white-mage', 'red-mage', 'monk']);
+  const game = setup(['white-mage', 'warrior', 'thief'], ['white-mage', 'thief', 'monk']);
   const events = use(game, 0, 'Attack', enemy(0));
   assert.equal(game.teams[1][0].hp, 80);
-  assert.ok(events.some(e => e.type === 'cast' && e.characterId === 'red-mage'));
-  assert.equal(game.aether[0].intelligence, 8);
+  assert.ok(events.some(e => e.type === 'cast' && e.characterId === 'white-mage'));
+  assert.equal(game.aether[0].wisdom, 8);
   engine.endTurn(game);
   use(game, 0, 'Guard', { side: 1, slot: 0 });
   assert.equal(engine.has(game, game.teams[1][0], 'invulnerable'), true);
@@ -135,8 +142,8 @@ test('Warrior: Sword Slash, Sword Stab, Dual Wield Mode and Sword Parry', () => 
   // 15 damage reduction while it lasts.
   engine.endTurn(game);
   game.aether[1] = { ...all };
-  engine.execute(game, [{ slot: 1, skill: 0, target: { side: 0, slot: 0 } }], []);
-  assert.equal(warrior.hp, 95, 'the Red Mage\'s 20 damage Attack minus 15');
+  engine.execute(game, [{ slot: 2, skill: 0, target: { side: 0, slot: 0 } }], []);
+  assert.equal(warrior.hp, 95, 'the White Mage\'s 20 damage Attack minus 15');
   engine.endTurn(game);
   assert.equal(engine.modeStacks(game, warrior, 'dual-wield'), 0, 'Dual Wield Mode lasts 3 turns');
   assert.deepEqual(engine.effectiveSkill(game, warrior, 0).cost, ['strength']);
@@ -329,6 +336,83 @@ test('Thief items: Knife Sharpener, Iron Ring and Lucky Coin', () => {
   fullRound(game); fullRound(game);
   use(game, 0, 'Pickpocket', enemy(1));
   assert.equal(thief.luck, 3, 'no more than 3 Luck points');
+});
+
+test('Red Mage: Jack of All Trades picks slot 1 from her aether, and each skill improves the other kind', () => {
+  const game = setup(['red-mage', 'warrior', 'monk'], ['thief', 'black-mage', 'white-mage']);
+  const red = game.teams[0][0];
+  const slot1 = () => engine.skillAt(game, red, 0).name;
+  // Each living character brings one of the turn's new aether; hers picks the skill.
+  for (const [type, name] of [['strength', 'Fira'], ['intelligence', 'Thundera'], ['vitality', 'Sword Slice'], ['wisdom', 'Blizzard']]) {
+    red.jack = type;
+    assert.equal(slot1(), name);
+  }
+  // Sword Slice: 30 damage, then her non-damage skills are improved through her next turn.
+  red.jack = 'vitality';
+  use(game, 0, 'Sword Slice', enemy(0));
+  assert.equal(game.teams[1][0].hp, 70);
+  fullRound(game);
+  assert.equal(engine.modeStacks(game, red, 'red-mage-support-up'), 1, 'still improved on her next turn');
+  game.teams[0][1].hp = 50;
+  use(game, 0, 'Cure', { side: 0, slot: 1 });
+  assert.equal(game.teams[0][1].hp, 80, 'improved Cure heals 30');
+  // Cure improved her damage skills: Fira deals all 35 at once.
+  fullRound(game);
+  assert.equal(engine.modeStacks(game, red, 'red-mage-support-up'), 0, 'the earlier improvement ran out');
+  assert.equal(engine.modeStacks(game, red, 'red-mage-damage-up'), 1);
+  red.jack = 'strength';
+  game.aether[0] = { ...all };
+  use(game, 0, 'Fira', enemy(1));
+  assert.equal(game.teams[1][1].hp, 65);
+  fullRound(game);
+  assert.equal(game.teams[1][1].hp, 65, 'nothing after an improved Fira');
+  // An unimproved Fira: 25 now, then 5 on each of her next 2 turns; Cure takes the rest off.
+  game.teams[0][0].statuses = [];
+  use(game, 0, 'Fira', enemy(2));
+  assert.equal(game.teams[1][2].hp, 75);
+  fullRound(game);
+  assert.equal(game.teams[1][2].hp, 70);
+  // Temper: one other ally deals 5 more non-affliction damage; improved, it reaches both.
+  red.statuses = [];
+  assert.equal(engine.targets(game, red, 2).candidates.includes(red), false, 'Temper is for an ally, not herself');
+  game.aether[0] = { ...all };
+  use(game, 0, 'Temper', { side: 0, slot: 1 });
+  assert.equal(engine.statusesOf(game, game.teams[0][1], 'boost').length, 1);
+  assert.equal(engine.statusesOf(game, game.teams[0][2], 'boost').length, 0);
+  const before = game.teams[1][0].hp;
+  use(game, 1, 'Sword Slash', enemy(0));
+  assert.equal(game.teams[1][0].hp, before - 25, 'Temper adds 5');
+  fullRound(game);
+  // Temper improved her damage skills: Thundera ignores invulnerability and stuns their harmful skills.
+  red.jack = 'intelligence';
+  const thief = game.teams[1][0];
+  thief.statuses.push({ kind: 'invulnerable', until: game.turn + 2, casterSide: 1, casterSlot: 0, harmful: false });
+  assert.ok(engine.targets(game, red, 0).candidates.includes(thief), 'improved Thundera ignores invulnerability');
+  const hp = thief.hp;
+  use(game, 0, 'Thundera', enemy(0));
+  assert.equal(thief.hp, hp - 35);
+  engine.endTurn(game);
+  game.aether[1] = { ...all };
+  assert.equal(engine.usable(game, thief, 0).ok, false, 'Dagger Stab is stunned');
+  assert.equal(engine.usable(game, thief, 3).ok, true, 'Backflip still works');
+  engine.endTurn(game);
+  // Thundera improved her non-damage skills: Temper reaches both allies, and Haste can go on an ally.
+  assert.equal(engine.targets(game, red, 2).mode, 'all');
+  assert.deepEqual(engine.targets(game, red, 3).candidates.map(unit => unit.slot), [0, 1, 2]);
+  // An unimproved Blizzard hits the whole team for 15; Haste makes her invulnerable.
+  red.statuses = [];
+  red.jack = 'wisdom';
+  assert.equal(engine.targets(game, red, 3).candidates.length, 1, 'Haste is just for her until improved');
+  game.aether[0] = { ...all };
+  game.teams[1].forEach(unit => { unit.hp = 100; });
+  const hps = game.teams[1].map(unit => unit.hp);
+  use(game, 0, 'Blizzard');
+  assert.deepEqual(game.teams[1].map(unit => unit.hp), hps.map(value => value - 15));
+  assert.equal(engine.targets(game, red, 3).candidates.length, 3, 'Blizzard improved Haste again');
+  // At the start of her turn the new aether she brings sets slot 1.
+  engine.endTurn(game);
+  const gained = engine.endTurn(game).find(e => e.type === 'gain').types;
+  assert.equal(red.jack, gained[0]);
 });
 
 test('effects for future kits: defense, reduction, afflictions, heals and stuns', () => {

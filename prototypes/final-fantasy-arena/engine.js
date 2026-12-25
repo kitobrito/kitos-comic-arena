@@ -42,11 +42,16 @@
       aether: [emptyPool(), emptyPool()], lastGain: [[], []], log: [],
       teams: teams.map((team, side) => team.map((id, slot) => ({
         id, side, slot, fighter: catalog.get(id), hp: MAX_HP, alive: true, statuses: [], readyAt: [0, 0, 0, 0],
-        combo: 0, affinity: null, luck: catalog.get(id).passive?.luckStart || 0,
+        combo: 0, affinity: null, luck: catalog.get(id).passive?.luckStart || 0, jack: null,
       }))),
     };
     for (const team of game.teams) for (const unit of team) rollAffinity(game, unit);
-    gain(game, game.firstSide, 1);
+    const first = gain(game, game.firstSide, 1);
+    // Red Mage's Jack of All Trades: the starting side's one aether counts as the first living character's.
+    for (const team of game.teams) for (const unit of team) {
+      if (!unit.fighter.passive?.jack) continue;
+      unit.jack = unit.side === game.firstSide && unit.slot === 0 ? first[0] : pickOne(game, AETHER);
+    }
     return game;
   }
 
@@ -55,7 +60,10 @@
   const living = (game, side) => game.teams[side].filter(unit => unit.alive);
   const statusesOf = (game, unit, kind) => unit.statuses.filter(status => status.until > game.turn && (!kind || status.kind === kind));
   const has = (game, unit, kind) => statusesOf(game, unit, kind).length > 0;
-  const stunned = (game, unit) => has(game, unit, 'stun') || has(game, unit, 'sleep');
+  // A stun can stop every skill, or only harmful or only helpful ones (Red Mage's improved Thundera and Blizzard).
+  const stunned = (game, unit) => statusesOf(game, unit, 'stun').some(status => !status.only) || has(game, unit, 'sleep');
+  const blocked = (game, unit, skill) => stunned(game, unit) || statusesOf(game, unit, 'stun')
+    .some(status => status.only === (isHarmful(skill) ? 'harmful' : 'helpful'));
   const modeStacks = (game, unit, mode) => statusesOf(game, unit, 'mode').filter(status => status.mode === mode).length;
   const total = pool => AETHER.reduce((sum, type) => sum + (pool[type] || 0), 0);
 
@@ -66,9 +74,18 @@
     unit.affinity = pickOne(game, choices);
   }
 
-  /** The skill as it works right now: a mode the user is in can change its cost or make it hit twice. */
-  function effectiveSkill(game, unit, index) {
+  /**
+   * The skill in a slot right now. Red Mage's Jack of All Trades swaps slot 1 for the skill that matches
+   * the aether she generated at the start of her turn.
+   */
+  function skillAt(game, unit, index) {
     const skill = unit?.fighter.skills[index];
+    return (skill?.jack && unit.jack && skill.jack[unit.jack]) || skill;
+  }
+
+  /** The skill as it works right now: a mode the user is in can change its cost, targets or effects, or make it hit twice. */
+  function effectiveSkill(game, unit, index) {
+    const skill = skillAt(game, unit, index);
     if (!skill) return skill;
     let result = skill;
     for (const [mode, change] of Object.entries(skill.modes || {})) if (modeStacks(game, unit, mode)) result = { ...result, ...change };
@@ -116,7 +133,7 @@
 
   /** Who a skill can be used on right now: { mode: 'one' | 'all', candidates }. */
   function targets(game, unit, index) {
-    const skill = unit?.fighter.skills[index];
+    const skill = effectiveSkill(game, unit, index);
     if (!skill || skill.empty) return { mode: 'one', candidates: [] };
     const enemies = living(game, other(unit.side))
       .filter(enemy => !isHarmful(skill) || skill.ignoresInvulnerable || !has(game, enemy, 'invulnerable'));
@@ -126,6 +143,8 @@
       case 'enemies': return { mode: 'all', candidates: enemies };
       case 'ally': return { mode: 'one', candidates: allies };
       case 'allies': return { mode: 'all', candidates: allies };
+      case 'other': return { mode: 'one', candidates: allies.filter(ally => ally !== unit) };
+      case 'others': return { mode: 'all', candidates: allies.filter(ally => ally !== unit) };
       default: return { mode: 'all', candidates: unit.alive ? [unit] : [] };
     }
   }
@@ -139,6 +158,7 @@
     if (unit.side !== active(game)) return { ok: false, reason: 'Not your turn.' };
     if (!unit.alive) return { ok: false, reason: `${unit.fighter.name} is down.` };
     if (stunned(game, unit)) return { ok: false, reason: `${unit.fighter.name} is stunned.` };
+    if (blocked(game, unit, skill)) return { ok: false, reason: `${unit.fighter.name}'s ${isHarmful(skill) ? 'harmful' : 'helpful'} skills are stunned.` };
     if (unit.readyAt[index] > game.turn) return { ok: false, reason: `On cooldown for ${cooldownLeft(game, unit, index)} more turn(s).` };
     if (skill.requires?.combo && unit.combo < skill.requires.combo) {
       return { ok: false, reason: `Needs at least ${skill.requires.combo} combo point${skill.requires.combo === 1 ? '' : 's'}.` };
@@ -184,7 +204,8 @@
     const status = {
       kind: effect.type, amount: effect.amount || 0, left: effect.amount || 0, mode: effect.mode, label: effect.label,
       bonus: effect.bonus || 0, combo: effect.combo || 0, piercing: Boolean(effect.piercing), luckOnEnd: effect.luckOnEnd || 0,
-      until: game.turn + 2 * Math.max(1, effect.turns || 1), casterSide: source.side, casterSlot: source.slot, skillId: skill.id,
+      // `lingers` keeps a "for 1 turn" effect on the user through their next turn, so they can use it.
+      until: game.turn + 2 * Math.max(1, effect.turns || 1) + (effect.lingers ? 1 : 0), only: effect.only, casterSide: source.side, casterSlot: source.slot, skillId: skill.id,
       skill: skill.name, icon: skill.icon, source: source.fighter.name, harmful: HARMFUL.has(effect.type), ...extra,
     };
     target.statuses.push(status);
@@ -282,12 +303,14 @@
   /** One effect on one target. ctx: { bonus, scale } for this cast (Spellbook, Flurry, Dual Wield). */
   function apply(game, source, target, effect, skill, events, ctx) {
     if (!target.alive) return;
-    const strike = amount => Math.round(amount * ctx.scale) + ctx.bonus;
+    // Knife Sharpener and Temper (ctx.boost) add to every hit but affliction damage.
+    const strike = (amount, affliction = false) => Math.round(amount * ctx.scale) + ctx.bonus + (affliction ? 0 : ctx.boost || 0);
     switch (effect.type) {
       case 'damage': hurt(game, source, target, strike(effect.amount), skill, events, { piercing: effect.piercing, fromSkill: true }); break;
       case 'afflict':
-        addStatus(game, source, target, effect, skill, events);
-        hurt(game, source, target, strike(effect.amount), skill, events, { affliction: true, fromSkill: true });
+        // `now` is a bigger first hit (Fira); `once` deals it all at once with nothing after.
+        if (!effect.once) addStatus(game, source, target, effect, skill, events);
+        hurt(game, source, target, strike(effect.now ?? effect.amount, true), skill, events, { affliction: true, fromSkill: true });
         break;
       case 'channel':
         addStatus(game, source, target, effect, skill, events);
@@ -323,6 +346,13 @@
         addStatus(game, source, target, effect, skill, events, { until: game.turn + 2 * effect.turns + 1 });
         break;
       case 'steal': steal(game, source, target, ctx.steals || effect.count || 1, skill, events); break;
+      case 'cleanse': {
+        // Cure: takes off every affliction on them.
+        const before = target.statuses.length;
+        target.statuses = target.statuses.filter(status => status.kind !== effect.kind);
+        if (target.statuses.length !== before) events.push({ type: 'cleanse', target: ref(target), kind: effect.kind, skill: skill.name });
+        break;
+      }
       case 'heal': {
         const before = target.hp;
         target.hp = Math.min(MAX_HP, target.hp + Math.max(0, effect.amount));
@@ -330,7 +360,7 @@
         game.log.push(`${source.fighter.name}'s ${skill.name} heals ${target.fighter.name} for ${target.hp - before}.`);
         break;
       }
-      case 'defense': case 'reduce': case 'invulnerable': case 'stun': case 'mode': case 'sleep':
+      case 'defense': case 'reduce': case 'invulnerable': case 'stun': case 'mode': case 'sleep': case 'boost':
         addStatus(game, source, target, effect, skill, events);
         game.log.push(`${source.fighter.name}'s ${skill.name} affects ${target.fighter.name}.`);
         break;
@@ -362,7 +392,7 @@
       const unit = game.teams[side][entry.slot];
       const skill = skills[order];
       unit.readyAt[entry.skill] = game.turn + 2 * (skill.cooldown + 1);
-      if (!unit.alive || stunned(game, unit)) return;
+      if (!unit.alive || blocked(game, unit, skill)) return;
       const { mode, candidates } = targets(game, unit, entry.skill);
       const hit = mode === 'one' ? candidates.filter(candidate => candidate === unitAt(game, entry.target)) : candidates;
       const boosted = affinityMatch(unit, skill);
@@ -379,9 +409,9 @@
       }
       const ctx = {
         scale: skill.scale || 1, steals: skill.steals,
-        bonus: (boosted ? unit.fighter.passive.affinityBonus : 0) + (skill.bonus ? skill.bonus.damage * modeStacks(game, unit, skill.bonus.mode) : 0)
-          // Knife Sharpener: the Thief's skills deal more damage while it lasts (these stack).
-          + statusesOf(game, unit, 'boost').reduce((sum, status) => sum + status.amount, 0),
+        bonus: (boosted ? unit.fighter.passive.affinityBonus : 0) + (skill.bonus ? skill.bonus.damage * modeStacks(game, unit, skill.bonus.mode) : 0),
+        // Knife Sharpener and Temper: more damage while they last (these stack), but not on affliction damage.
+        boost: statusesOf(game, unit, 'boost').reduce((sum, status) => sum + status.amount, 0),
       };
       for (let cast = 0; cast < (skill.hits || 1); cast++) {
         for (const target of hit) for (const effect of skill.effects) if (effect.on !== 'self') apply(game, unit, target, effect, skill, events, ctx);
@@ -437,6 +467,12 @@
     if (game.winner === null) {
       for (const unit of living(game, side)) rollAffinity(game, unit);
       const gained = gain(game, side, living(game, side).length);
+      // Jack of All Trades: each living character brings one of the new aether; the Red Mage's picks her slot 1 skill.
+      living(game, side).forEach((unit, i) => {
+        if (!unit.fighter.passive?.jack || !gained[i]) return;
+        unit.jack = gained[i];
+        events.push({ type: 'jack', target: ref(unit), aether: gained[i], skill: skillAt(game, unit, 0).name });
+      });
       events.push({ type: 'gain', side, types: gained });
     }
     return events;
@@ -460,7 +496,8 @@
     for (const effect of skill.effects) {
       if (effect.on === 'self') continue;
       if (effect.type === 'damage') score += effect.amount * (skill.scale || 1) * (skill.hits || 1);
-      if (effect.type === 'afflict' || effect.type === 'channel') score += effect.amount * (effect.turns || 1);
+      if (effect.type === 'afflict') score += (effect.now ?? effect.amount) + (effect.once ? 0 : effect.amount * ((effect.turns || 1) - 1));
+      if (effect.type === 'channel') score += effect.amount * (effect.turns || 1);
       if (effect.type === 'chain') score += effect.amount * 2;
       if (effect.type === 'comboStrike') score += effect.perPoint * unit.combo;
       if (effect.type === 'stun' || effect.type === 'sleep') score += 12;
@@ -501,7 +538,7 @@
 
   return {
     AETHER, COST_TYPES, MAX_HP, EXCHANGE_COST, ITEMS,
-    create, active, unitAt, living, statusesOf, has, stunned, modeStacks, total, affordable, autoPayment, targets, usable,
+    create, active, unitAt, living, statusesOf, has, stunned, blocked, skillAt, modeStacks, total, affordable, autoPayment, targets, usable,
     cooldownLeft, effectiveSkill, affinityMatch, planCosts, checkPlan, checkPayment, execute, endTurn, exchange, surrender,
     botPlan, isHarmful,
   };

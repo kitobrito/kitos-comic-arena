@@ -33,13 +33,15 @@
   // ---- Descriptions: key words in brighter, bolder white ---------------------------------------------
   // Numbers with what they count (20 damage, 3 turns, 1 combo point), skill and passive names, and the
   // game's terms. Everything else in a description is a softer white.
+  // Every skill a character has, in kit order: the four slots, then the skills Red Mage's slot 1 can become.
+  const allSkills = fighter => [...fighter.skills, ...fighter.skills.flatMap(skill => Object.values(skill.jack || {}))];
   const KEY_TERMS = ['destructible defense', 'affliction damage', 'combo points?', 'affinit(?:y|ies)', 'invulnerable', 'invulnerability',
     'stun(?:ned|ning|s)?', 'asleep', 'sleep(?:ing)?', 'stacks?', 'aether', 'Fire', 'Frost', 'Lightning', 'Strength', 'Intelligence',
     'Vitality', 'Wisdom', 'cooldowns?', 'evades?', 'evasion', 'damage reduction', 'reduces? damage', 'Luck points?', 'bleed(?:ing)?',
-    'critically strike', 'random Aether', 'Red or White Aether', 'Health Potion', 'Mana Potion', 'Knife Sharpener', 'Iron Ring', 'Lucky Coin'];
+    'critically strike', 'improved', 'non-damage skills', 'damage skills', 'random Aether', 'Red or White Aether', 'Health Potion', 'Mana Potion', 'Knife Sharpener', 'Iron Ring', 'Lucky Coin'];
   const UNITS = '(?:additional |more |less |extra |affliction |piercing |destructible )?(?:damage|turns?|combo points?|Luck points?|health|defense|aether|times|items?)';
   const KEY_RE = (() => {
-    const names = [...new Set(roster.flatMap(fighter => [...fighter.skills.map(skill => skill.name), fighter.passive?.name])
+    const names = [...new Set(roster.flatMap(fighter => [...allSkills(fighter).map(skill => skill.name), fighter.passive?.name])
       .filter(name => name && !/^(Empty Skill)$/.test(name)))].sort((a, b) => b.length - a.length)
       .map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
     // Longer phrases first, so "combo points" wins over the passive named Combo.
@@ -89,7 +91,7 @@
     const fighter = byId.get(pick.selected);
     const inTeam = pick.team.includes(fighter.id);
     const passive = fighter.passive && { ...fighter.passive, passive: true };
-    const skill = pick.skill === 'passive' && passive ? passive : fighter.skills[pick.skill] || fighter.skills[0];
+    const skill = pick.skill === 'passive' && passive ? passive : allSkills(fighter)[pick.skill] || fighter.skills[0];
     $('#detail').classList.toggle('has-render', Boolean(fighter.render));
     $('#detail').replaceChildren(
       fighter.render ? el('img', { class: 'ff-detail-render', src: fighter.render, alt: fighter.name })
@@ -106,7 +108,7 @@
           el('button', { type: 'button', class: 'ff-button', id: 'team-toggle', onclick: () => toggleTeam(fighter.id),
             disabled: !inTeam && pick.team.length >= 3 }, inTeam ? 'Remove from Team' : 'Add to Team'))),
       el('div', { class: 'ff-skillrow', role: 'group', 'aria-label': `${fighter.name}'s skills` },
-        fighter.skills.map((entry, index) => el('button', {
+        allSkills(fighter).map((entry, index) => el('button', {
           type: 'button', class: 'ff-skill-thumb', 'aria-pressed': String(index === pick.skill), 'aria-label': entry.name,
           onclick: () => { pick.skill = index; renderSelect(); },
         }, el('img', { src: entry.icon, alt: '' }))),
@@ -221,7 +223,7 @@
     const game = battle.game;
     return el('button', {
       type: 'button',
-      class: `ff-card character-card${fighterUnit.alive ? '' : ' is-dead'}${targetable ? ' is-targetable' : ''}${E.has(game, fighterUnit, 'stun') ? ' is-stunned' : ''}`,
+      class: `ff-card character-card${fighterUnit.alive ? '' : ' is-dead'}${targetable ? ' is-targetable' : ''}${E.stunned(game, fighterUnit) ? ' is-stunned' : ''}`,
       dataset: { characterId: fighterUnit.id, sideIndex: String(fighterUnit.side), slot: String(fighterUnit.slot) },
       'aria-label': `${fighterUnit.fighter.name}, ${fighterUnit.hp} health${targetable ? ', can be targeted' : ''}`,
       onclick: () => clickCard(fighterUnit),
@@ -257,7 +259,7 @@
   };
   const STATUS_TEXT = {
     invulnerable: () => 'Invulnerable: harmful skills can\'t target them.',
-    stun: () => 'Stunned: can\'t use skills.',
+    stun: status => (status.only ? `Their ${status.only} skills are stunned.` : 'Stunned: can\'t use skills.'),
     defense: status => `Has ${status.left} destructible defense.`,
     reduce: status => `Takes ${status.amount} less damage.`,
     afflict: status => `Takes ${status.amount} affliction damage each turn.`,
@@ -267,7 +269,7 @@
     sleep: status => `Asleep: stunned, and the next skill that damages them deals ${status.bonus} more. Any damage wakes them.`,
     tax: status => `Their skills cost ${status.amount} more random aether.`,
     bleed: status => `Bleeding: takes ${status.amount} piercing damage each turn.`,
-    boost: status => `Deals ${status.amount} more damage.`,
+    boost: status => `Deals ${status.amount} more damage, except affliction damage.`,
   };
   function effects(fighterUnit) {
     const game = battle.game;
@@ -322,13 +324,14 @@
       const targetable = candidates.has(fighterUnit);
       if (side === them) return el('div', { class: 'ff-panel ff-row' }, effects(fighterUnit), card(fighterUnit, targetable));
       const queued = battle.queue.find(entry => entry.slot === fighterUnit.slot);
-      const queuedSkill = queued && fighterUnit.fighter.skills[queued.skill];
+      const queuedSkill = queued && E.skillAt(game, fighterUnit, queued.skill);
       return el('div', { class: 'ff-panel ff-row' },
         card(fighterUnit, targetable),
         el('button', { type: 'button', class: `ff-queued${queued ? ' filled' : ''}`, 'aria-label': queued ? `Cancel ${queuedSkill.name}` : 'No skill picked',
           onclick: () => { if (queued) { battle.queue = battle.queue.filter(entry => entry !== queued); renderBattle(); } } },
         queued ? el('img', { src: queuedSkill.icon, alt: '' }) : null),
-        el('div', { class: 'ff-skills' }, fighterUnit.fighter.skills.map((skill, index) => {
+        el('div', { class: 'ff-skills' }, fighterUnit.fighter.skills.map((_, index) => {
+          const skill = E.skillAt(game, fighterUnit, index);
           const pool2 = game.aether[me];
           const check = mine ? E.usable(game, fighterUnit, index) : { ok: false };
           const live = E.effectiveSkill(game, fighterUnit, index);
@@ -406,10 +409,14 @@
     showOpponent();
   }
   function showSkill(fighterUnit, index) {
-    const skill = fighterUnit.fighter.skills[index];
+    const skill = battle.game ? E.skillAt(battle.game, fighterUnit, index) : fighterUnit.fighter.skills[index];
     const live = battle.game ? E.effectiveSkill(battle.game, fighterUnit, index) : skill;
     const notes = [];
-    if (live !== skill) notes.push(`Right now it costs ${live.cost.length ? live.cost.map(cost => AETHER_INFO[cost].name).join(' + ') : 'nothing'}${live.hits > 1 ? ` and casts ${live.hits} times` : ''}.`);
+    if (live.cost.join() !== skill.cost.join() || live.hits > 1) notes.push(`Right now it costs ${live.cost.length ? live.cost.map(cost => AETHER_INFO[cost].name).join(' + ') : 'nothing'}${live.hits > 1 ? ` and casts ${live.hits} times` : ''}.`);
+    // Red Mage: her other kind of skill improved this one for this turn.
+    if (battle.game && Object.keys(skill.modes || {}).some(mode => mode.startsWith('red-mage-') && E.modeStacks(battle.game, fighterUnit, mode))) {
+      notes.push('Improved this turn.');
+    }
     if (battle.game && E.affinityMatch(fighterUnit, skill)) {
       notes.push(`It matches the ${AFFINITY_INFO[fighterUnit.affinity]?.name || fighterUnit.affinity} affinity: ${fighterUnit.fighter.passive.affinityBonus} more damage this turn.`);
     }
@@ -489,7 +496,7 @@
     }
     // Skills aimed at this character this turn wait here until the turn is confirmed.
     for (const { actor, index } of pending) {
-      const aimed = actor.fighter.skills[index];
+      const aimed = E.skillAt(battle.game, actor, index);
       slots.push(el('button', { type: 'button', class: 'pb-slot is-pending', 'aria-label': `${aimed.name} from ${actor.fighter.name}, used when you confirm`,
         onclick: event => { event.stopPropagation(); showSkill(actor, index); } }, el('img', { src: aimed.icon, alt: '' })));
     }
@@ -508,7 +515,7 @@
     while (slots.length < 6) slots.push(el('span', { class: 'pb-slot', 'aria-hidden': 'true' }));
     const open = () => phoneCardClick(fighterUnit);
     return el('div', {
-      class: `ff-card character-card pb-card${fighterUnit.alive ? '' : ' is-dead'}${targetable ? ' is-targetable' : ''}${E.has(game, fighterUnit, 'stun') ? ' is-stunned' : ''}${focused ? ' is-focus' : ''}`,
+      class: `ff-card character-card pb-card${fighterUnit.alive ? '' : ' is-dead'}${targetable ? ' is-targetable' : ''}${E.stunned(game, fighterUnit) ? ' is-stunned' : ''}${focused ? ' is-focus' : ''}`,
       role: 'button', tabindex: '0',
       dataset: { characterId: fighterUnit.id, sideIndex: String(fighterUnit.side), slot: String(fighterUnit.slot) },
       'aria-label': `${fighterUnit.fighter.name}, ${fighterUnit.hp} health${targetable ? ', can be targeted' : ''}`,
@@ -576,7 +583,7 @@
     $('#pb-allies').replaceChildren(...allies.map(fighterUnit => {
       const queued = battle.queue.find(entry => entry.slot === fighterUnit.slot);
       return phoneCard(fighterUnit, candidates.has(fighterUnit), battle.view === 'ally' && battle.focus.ally === fighterUnit.slot,
-        queued && fighterUnit.fighter.skills[queued.skill], () => { battle.queue = battle.queue.filter(entry => entry !== queued); renderBattle(); },
+        queued && E.skillAt(game, fighterUnit, queued.skill), () => { battle.queue = battle.queue.filter(entry => entry !== queued); renderBattle(); },
         pendingOn(fighterUnit));
     }));
     $('#pb-enemies').replaceChildren(...enemies.map(fighterUnit => phoneCard(fighterUnit, candidates.has(fighterUnit),
@@ -587,7 +594,8 @@
     // Skills of the character you're looking at: your own to use, or an enemy's to read.
     const enemyView = battle.view === 'enemy';
     const fighterUnit = enemyView ? enemies[battle.focus.enemy] : allies[battle.focus.ally];
-    const buttons = fighterUnit.fighter.skills.map((skill, index) => {
+    const buttons = fighterUnit.fighter.skills.map((_, index) => {
+      const skill = E.skillAt(game, fighterUnit, index);
       const live = E.effectiveSkill(game, fighterUnit, index);
       const cooldown = E.cooldownLeft(game, fighterUnit, index);
       let usable = false;
@@ -614,6 +622,7 @@
     const passive = fighterUnit.fighter.passive;
     const passiveNow = !passive ? '' : passive.comboMax ? `${fighterUnit.combo} of ${passive.comboMax} combo points. `
       : passive.luckMax ? `${fighterUnit.luck} of ${passive.luckMax} Luck points. `
+      : passive.jack && fighterUnit.jack ? `Slot 1 is ${E.skillAt(game, fighterUnit, 0).name} (${AETHER_INFO[fighterUnit.jack].name} Aether). `
       : fighterUnit.affinity ? `Affinity: ${AFFINITY_INFO[fighterUnit.affinity]?.name || fighterUnit.affinity}. ` : '';
     $('#pb-skills').replaceChildren(...buttons, ...[passive && el('button', { type: 'button', class: 'pb-passive', onclick: () => showPassive(fighterUnit) },
       el('span', {}, 'Passive'), el('img', { src: passive.icon, alt: '' }),
@@ -637,7 +646,7 @@
     function idleName(actor) {
       const { unit: fighterUnit, spec } = actor;
       if (!fighterUnit.alive && spec.frames.ko) return 'ko';
-      if (battle.game && (E.has(battle.game, fighterUnit, 'stun') || E.has(battle.game, fighterUnit, 'sleep')) && spec.frames.stun) return 'stun';
+      if (battle.game && E.stunned(battle.game, fighterUnit) && spec.frames.stun) return 'stun';
       return variant(actor, 'idle');
     }
     function show(actor, name, frame) {
@@ -712,7 +721,7 @@
       if (!scene) return Promise.resolve();
       const from = spot(actor);
       const to = spot(other);
-      const colour = BOLT_COLOURS[skill.affinity] || '#d9b8ff';
+      const colour = BOLT_COLOURS[skill.affinity || skill.bolt] || '#d9b8ff';
       const node = el('span', { class: 'pb-bolt', style: `--bolt:${colour}` });
       scene.append(node);
       const lift = size => size * 0.55;
@@ -743,7 +752,7 @@
         }
         for (const actor of actors.values()) {
           actor.node.classList.toggle('is-dead', !actor.unit.alive);
-          actor.node.classList.toggle('is-stunned', E.has(battle.game, actor.unit, 'stun'));
+          actor.node.classList.toggle('is-stunned', E.stunned(battle.game, actor.unit));
           actor.node.classList.toggle('is-focus', battle.view === (actor.unit.side === me ? 'ally' : 'enemy')
             && (actor.unit.side === me ? battle.focus.ally : battle.focus.enemy) === actor.unit.slot);
           if (!actor.once && actor.unit.alive && actor.next === Infinity) actor.next = 0;
@@ -798,7 +807,7 @@
     }
     const ready = battle.queue.find(entry => entry.slot === fighterUnit.slot);
     if (ready) {
-      infoHint(`${fighterUnit.fighter.name} is already using ${fighterUnit.fighter.skills[ready.skill].name} this turn. Press its icon in ${fighterUnit.fighter.name}'s boxes to cancel it.`);
+      infoHint(`${fighterUnit.fighter.name} is already using ${E.skillAt(game, fighterUnit, ready.skill).name} this turn. Press its icon in ${fighterUnit.fighter.name}'s boxes to cancel it.`);
       return;
     }
     const skill = E.effectiveSkill(game, fighterUnit, index);
@@ -991,7 +1000,7 @@
       switch (event.type) {
         case 'cast': {
           const actor = unit(event.actor);
-          const skill = actor.fighter.skills.find(entry => entry.id === event.skillId) || actor.fighter.skills[event.skill];
+          const skill = allSkills(actor.fighter).find(entry => entry.id === event.skillId) || actor.fighter.skills[event.skill];
           info(el('h3', {}, event.chained ? `${skill.name} chains to another enemy` : `${actor.fighter.name} uses ${skill.name}`),
             el('p', { class: 'ff-rich' }, rich(skill.description)));
           battle.recent = battle.recent || [];
@@ -1133,7 +1142,7 @@
   function kitCard(id) {
     const fighter = byId.get(id);
     if (!fighter) return null;
-    const entries = [...(fighter.passive ? [{ ...fighter.passive, passive: true }] : []), ...fighter.skills];
+    const entries = [...(fighter.passive ? [{ ...fighter.passive, passive: true }] : []), ...allSkills(fighter)];
     return el('section', { class: 'ff-news-kit' },
       fighter.render ? el('img', { class: 'ff-news-render', src: fighter.render, alt: fighter.name }) : null,
       el('div', { class: 'ff-news-kit-head' }, el('img', { src: fighter.portrait, alt: '' }),
