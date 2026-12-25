@@ -198,9 +198,13 @@
   function hpBox(fighterUnit) {
     const box = el('div', { class: 'ff-hp' }, el('span', {}, 'HP'), el('b', {}, `${fighterUnit.hp}/${E.MAX_HP}`),
       el('div', { class: 'ff-gauge' }, el('i', { style: `width:${fighterUnit.hp}%` })));
-    box.classList.toggle('low', fighterUnit.hp <= 50 && fighterUnit.hp > 25);
-    box.classList.toggle('danger', fighterUnit.hp <= 25);
+    hpColor(box, fighterUnit.hp);
     return box;
+  }
+  // Health bar colour: green above 70, yellow from 70 down to 31, red at 30 and below.
+  function hpColor(box, hp) {
+    box.classList.toggle('low', hp <= 70 && hp > 30);
+    box.classList.toggle('danger', hp <= 30);
   }
   function setHp(ref, hp) {
     for (const card of cardsOf(ref)) setHpOn(card, hp);
@@ -210,8 +214,7 @@
     if (!box) return;
     box.querySelector('b').textContent = `${hp}/${E.MAX_HP}`;
     box.querySelector('.ff-gauge > i').style.width = `${hp}%`;
-    box.classList.toggle('low', hp <= 50 && hp > 25);
-    box.classList.toggle('danger', hp <= 25);
+    hpColor(box, hp);
   }
 
   function card(fighterUnit, targetable) {
