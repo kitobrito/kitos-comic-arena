@@ -1,0 +1,271 @@
+'use strict';
+
+/* Final Fantasy Arena character edits: what an administrator changed on the Characters & Skills page.
+ *
+ * roster.js stays the characters as the code wrote them. The editor (editor.cjs) saves each change in the
+ * database, and this file lays the saved changes on top of roster.js: in the browser (the server sends
+ * editor/edits.js, this file plus the saved changes, right after roster.js) and on the server for online
+ * battles. So a saved change reaches new battles, the homepage, the news and character select without a deploy.
+ *
+ * One edit per character: { id, name, description, portrait, render,
+ *   passive: { name, description, icon, numbers },
+ *   skills: { [skill id]: { name, description, icon, cost, cooldown, classes, numbers, items } } }
+ * Every field is optional and only kept when it differs from the code. `numbers` maps a path inside the skill
+ * (or passive) as roster.js wrote it to its new value, e.g. { 'effects.0.amount': 25 }: these are the numbers the
+ * battle engine itself reads, so changing one changes the game. Text is only text: a description doesn't change
+ * the game, so the editor keeps the two in step (see characters.js).
+ *
+ * Pure data, no page code: runs in the browser (window.FFArenaEdits) and in Node.
+ */
+(function (root, factory) {
+  const tools = factory();
+  if (typeof module === 'object' && module.exports) module.exports = tools;
+  else root.FFArenaEdits = tools;
+}(typeof globalThis !== 'undefined' ? globalThis : this, () => {
+  const COST_TYPES = ['strength', 'intelligence', 'vitality', 'wisdom', 'random'];
+  // Uploaded pictures (editor.cjs keeps them in the database and serves them at this path).
+  const ART = /^editor\/art\/[a-f0-9]{24}\.(png|jpg|webp|gif)$/;
+  // Numbers that are a share (0 to 1) rather than a count.
+  const FRACTIONS = new Set(['healMissing', 'scale']);
+  // The parts of a skill an edit can touch, restored from the code before the saved edits go on again.
+  const SKILL_KEYS = ['name', 'description', 'icon', 'cost', 'cooldown', 'classes', 'effects', 'modes', 'bonus', 'requires', 'items'];
+  // Where a skill's numbers live. Everything else in a skill (animations, targets, effect kinds) is code.
+  const NUMBER_ROOTS = ['effects', 'modes', 'bonus', 'requires'];
+  const PASSIVE_NUMBERS = { comboMax: 'Most combo points', affinityBonus: 'Affinity bonus damage', luckMax: 'Most Luck points', luckStart: 'Luck points at the start' };
+
+  const clone = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
+  let pristine = null; // id -> the character as roster.js wrote it
+  let saved = [];
+
+  /** Every skill a character has: the four slots, then Red Mage's spell versions and the Vampire Lord's Swarm of Bats. */
+  function skillsOf(fighter) {
+    const extra = [];
+    for (const skill of fighter.skills || []) {
+      for (const version of Object.values(skill.jack || {})) extra.push(version);
+      if (skill.swap) extra.push(skill.swap);
+    }
+    return [...(fighter.skills || []), ...extra];
+  }
+
+  function snapshot(roster) {
+    if (!pristine) pristine = new Map(roster.map((fighter) => [fighter.id, clone(fighter)]));
+  }
+  const original = (id) => pristine?.get(id) || null;
+  const originalSkill = (fighterId, skillId) => {
+    const base = original(fighterId);
+    return base ? skillsOf(base).find((skill) => skill.id === skillId) || null : null;
+  };
+
+  // ---- Numbers: every number in a skill's effects, its mode versions, its bonus and what it requires.
+  const TYPE = {
+    damage: 'Damage', afflict: 'Affliction damage', heal: 'Heal', defense: 'Destructible defense', reduce: 'Damage reduction',
+    invulnerable: 'Invulnerable', stun: 'Stun', combo: 'Combo points', comboStrike: 'Combo strike', channel: 'Damage each turn',
+    chain: 'Chain damage', sleep: 'Sleep', tax: 'Extra random aether', bleed: 'Bleed damage', steal: 'Items stolen',
+    boost: 'Damage boost', regen: 'Regen heal', silence: 'Silence', leech: 'Health stolen', freeze: 'Freeze', mark: 'Mark health stolen',
+    expose: 'Expose', busy: 'Busy', cleanse: 'Cleanse', burnAether: 'Remove aether',
+  };
+  const FIELD = {
+    turns: 'turns', now: 'first hit', bonus: 'bonus damage on the next hit', extra: 'damage for each new skill they use',
+    low: 'extra on targets at 50 health or less', cooldownUp: 'cooldown added per revive', luck: 'Luck points spent',
+    luckOnEnd: 'Luck points when it ends', healMissing: 'share of missing health healed on the last hit',
+    lowCooldownUp: 'cooldown delay on targets at 50 health or less', combo: 'combo points each hit',
+    below: 'only on targets at this health or less', perPoint: 'damage per combo point', count: '', amount: '',
+  };
+  function effectLabel(effect, field) {
+    const kind = effect.type === 'mode' ? (effect.label || effect.mode) : (TYPE[effect.type] || effect.type);
+    if (effect.type === 'afflict' && field === 'amount') return effect.once ? 'Affliction damage' : 'Affliction damage each turn';
+    if (field === 'amount' || field === 'count') return kind;
+    if (field === 'turns') return `${kind}: turns`;
+    return `${kind}: ${FIELD[field] || field}`;
+  }
+  function modeLabel(fighter, mode) {
+    for (const skill of skillsOf(fighter)) {
+      for (const effect of skill.effects || []) if (effect.type === 'mode' && effect.mode === mode) return effect.label || mode;
+    }
+    return mode;
+  }
+  function label(fighter, skill, path) {
+    const parts = path.split('.');
+    if (parts[0] === 'effects') return effectLabel(skill.effects[Number(parts[1])] || {}, parts[2]);
+    if (parts[0] === 'bonus') return `Extra damage during ${modeLabel(fighter, skill.bonus.mode)}`;
+    if (parts[0] === 'requires') return parts[1] === 'combo' ? 'Combo points needed' : `Needs ${parts[1]}`;
+    if (parts[0] === 'modes') {
+      const during = `While ${modeLabel(fighter, parts[1])}`;
+      const mode = skill.modes[parts[1]] || {};
+      if (parts[2] === 'effects') return `${during}: ${effectLabel(mode.effects?.[Number(parts[3])] || {}, parts[4])}`;
+      return `${during}: ${({ cooldown: 'cooldown', steals: 'items stolen', hits: 'hits', scale: 'share of damage per hit' })[parts[2]] || parts[2]}`;
+    }
+    return path;
+  }
+  function walk(value, path, out) {
+    if (typeof value === 'number') out.push(path);
+    else if (Array.isArray(value)) value.forEach((entry, i) => walk(entry, `${path}.${i}`, out));
+    else if (value && typeof value === 'object') for (const [key, entry] of Object.entries(value)) walk(entry, `${path}.${key}`, out);
+  }
+  /** The numbers an administrator can change in a skill: [{ path, label, value, fraction }]. */
+  function numbers(fighter, skill) {
+    const paths = [];
+    for (const root of NUMBER_ROOTS) if (skill[root]) walk(skill[root], root, paths);
+    return paths.map((path) => ({ path, label: label(fighter, skill, path), value: get(skill, path), fraction: FRACTIONS.has(path.split('.').pop()) }));
+  }
+  function passiveNumbers(passive) {
+    return Object.keys(PASSIVE_NUMBERS).filter((key) => typeof passive?.[key] === 'number')
+      .map((key) => ({ path: key, label: PASSIVE_NUMBERS[key], value: passive[key], fraction: false }));
+  }
+  function get(object, path) {
+    return path.split('.').reduce((at, key) => (at == null ? undefined : at[key]), object);
+  }
+  function set(object, path, value) {
+    const keys = path.split('.');
+    const last = keys.pop();
+    const at = keys.reduce((node, key) => (node == null ? undefined : node[key]), object);
+    if (at != null && typeof at[last] === 'number') at[last] = value;
+  }
+
+  // ---- Checking what the editor sends (the server does this before saving).
+  const text = (value, max) => (typeof value === 'string' ? value.replace(/\r\n/g, '\n').trim().slice(0, max) : undefined);
+  const picture = (value) => (typeof value === 'string' && ART.test(value) ? value : undefined);
+  function number(value, fraction) {
+    if (value === '' || value == null) return undefined;
+    const n = Number(value);
+    if (!Number.isFinite(n)) return undefined;
+    if (fraction) return n >= 0 && n <= 1 ? Math.round(n * 100) / 100 : undefined;
+    return n >= 0 && n <= 999 ? Math.round(n) : undefined;
+  }
+  function cleanNumbers(list, body) {
+    const out = {};
+    for (const { path, value, fraction } of list) {
+      const next = number(body?.[path], fraction);
+      if (next !== undefined && next !== value) out[path] = next;
+    }
+    return Object.keys(out).length ? out : undefined;
+  }
+  function cleanClasses(value) {
+    const list = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : null;
+    if (!list) return undefined;
+    return list.map((entry) => text(entry, 24)).filter(Boolean).slice(0, 6);
+  }
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+  function cleanSkill(fighter, base, body) {
+    const out = {};
+    const name = text(body.name, 60);
+    if (name && name !== base.name) out.name = name;
+    const description = text(body.description, 2000);
+    if (description && description !== base.description) out.description = description;
+    const icon = picture(body.icon);
+    if (icon && icon !== base.icon) out.icon = icon;
+    if (Array.isArray(body.cost)) {
+      const cost = body.cost.filter((type) => COST_TYPES.includes(type)).slice(0, 6);
+      if (!same(cost, base.cost || [])) out.cost = cost;
+    }
+    if (body.cooldown !== undefined && body.cooldown !== '') {
+      const cooldown = Math.round(Number(body.cooldown));
+      if (Number.isFinite(cooldown) && cooldown >= 0 && cooldown <= 20 && cooldown !== (Number(base.cooldown) || 0)) out.cooldown = cooldown;
+    }
+    const classes = cleanClasses(body.classes);
+    if (classes && !same(classes, base.classes || [])) out.classes = classes;
+    const changed = cleanNumbers(numbers(fighter, base), body.numbers);
+    if (changed) out.numbers = changed;
+    if (Array.isArray(base.items) && Array.isArray(body.items)) {
+      const items = {};
+      base.items.forEach((item, i) => {
+        const edit = body.items[i] || {};
+        const next = {};
+        for (const [key, max] of [['name', 40], ['short', 40], ['text', 200]]) {
+          const value = text(edit[key], max);
+          if (value && value !== item[key]) next[key] = value;
+        }
+        const art = picture(edit.icon);
+        if (art && art !== item.icon) next.icon = art;
+        if (Object.keys(next).length) items[i] = next;
+      });
+      if (Object.keys(items).length) out.items = items;
+    }
+    return out;
+  }
+
+  /** Keeps only well-formed fields that differ from the character as roster.js wrote it. Null if unknown. */
+  function clean(id, body) {
+    const base = original(id);
+    if (!base || !body || typeof body !== 'object') return null;
+    const edit = { id };
+    const name = text(body.name, 40);
+    if (name && name !== base.name) edit.name = name;
+    const description = text(body.description, 2000);
+    if (description && description !== base.description) edit.description = description;
+    for (const key of ['portrait', 'render']) {
+      const art = picture(body[key]);
+      if (art && art !== base[key]) edit[key] = art;
+    }
+    if (base.passive && body.passive && typeof body.passive === 'object') {
+      const passive = {};
+      const pname = text(body.passive.name, 60);
+      if (pname && pname !== base.passive.name) passive.name = pname;
+      const pdescription = text(body.passive.description, 2000);
+      if (pdescription && pdescription !== base.passive.description) passive.description = pdescription;
+      const icon = picture(body.passive.icon);
+      if (icon && icon !== base.passive.icon) passive.icon = icon;
+      const changed = cleanNumbers(passiveNumbers(base.passive), body.passive.numbers);
+      if (changed) passive.numbers = changed;
+      if (Object.keys(passive).length) edit.passive = passive;
+    }
+    const skills = {};
+    for (const skill of skillsOf(base)) {
+      const change = body.skills?.[skill.id];
+      if (!change || typeof change !== 'object') continue;
+      const out = cleanSkill(base, skill, change);
+      if (Object.keys(out).length) skills[skill.id] = out;
+    }
+    if (Object.keys(skills).length) edit.skills = skills;
+    return edit;
+  }
+  const isEmpty = (edit) => !edit || Object.keys(edit).every((key) => key === 'id');
+
+  // ---- Laying the edits on.
+  function restore(fighter) {
+    const base = original(fighter.id);
+    if (!base) return;
+    for (const key of ['name', 'description', 'portrait', 'render']) fighter[key] = base[key];
+    if (fighter.passive && base.passive) for (const key of Object.keys(base.passive)) fighter.passive[key] = clone(base.passive[key]);
+    const bases = new Map(skillsOf(base).map((skill) => [skill.id, skill]));
+    for (const skill of skillsOf(fighter)) {
+      const from = bases.get(skill.id);
+      if (!from) continue;
+      for (const key of SKILL_KEYS) if (key in from) skill[key] = clone(from[key]);
+    }
+  }
+  function layOn(fighter, edit) {
+    for (const key of ['name', 'description', 'portrait', 'render']) if (edit[key]) fighter[key] = edit[key];
+    if (edit.passive && fighter.passive) {
+      for (const key of ['name', 'description', 'icon']) if (edit.passive[key]) fighter.passive[key] = edit.passive[key];
+      for (const [path, value] of Object.entries(edit.passive.numbers || {})) set(fighter.passive, path, value);
+    }
+    const skills = new Map(skillsOf(fighter).map((skill) => [skill.id, skill]));
+    for (const [id, change] of Object.entries(edit.skills || {})) {
+      const skill = skills.get(id);
+      if (!skill) continue;
+      for (const key of ['name', 'description', 'icon', 'cooldown']) if (change[key] !== undefined) skill[key] = change[key];
+      if (change.cost) skill.cost = change.cost.slice();
+      if (change.classes) skill.classes = change.classes.slice();
+      for (const [path, value] of Object.entries(change.numbers || {})) set(skill, path, value);
+      for (const [index, item] of Object.entries(change.items || {})) if (skill.items?.[index]) Object.assign(skill.items[index], item);
+    }
+  }
+  /** Puts every character back as the code wrote it, then lays these edits on (in place: pages keep their references). */
+  function apply(roster, edits) {
+    snapshot(roster);
+    saved = clone((edits || []).filter((edit) => edit && original(edit.id))) || [];
+    const byId = new Map(saved.map((edit) => [edit.id, edit]));
+    for (const fighter of roster) {
+      restore(fighter);
+      if (byId.has(fighter.id)) layOn(fighter, byId.get(fighter.id));
+    }
+    return roster;
+  }
+
+  return {
+    COST_TYPES, ART, apply, clean, isEmpty, original, originalSkill, skillsOf, numbers, passiveNumbers, get,
+    edits: () => clone(saved),
+  };
+}));

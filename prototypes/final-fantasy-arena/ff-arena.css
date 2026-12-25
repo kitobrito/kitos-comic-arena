@@ -1062,3 +1062,6 @@ body:has(#select:not([hidden]))::before { display: none; }
 @media (prefers-reduced-motion: reduce) { .ff-queue p { animation: none; } }
 .ff-end-ranked { margin: 0 0 8px; color: #ffe98a; font-weight: 700; }
 .ff-options .ff-menu li:has(button[data-mode="quick"]) + li { margin-top: calc(2.2 * var(--u, 4px)); }
+
+/* SKILLS (the Characters & Skills page) in the top bar: on a phone the bar has no room for it, so it's reached from HOME there. */
+@media (max-width: 720px) { .ff-topbtns a.ff-skills-link { display: none; } }

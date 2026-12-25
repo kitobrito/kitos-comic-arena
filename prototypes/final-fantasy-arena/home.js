@@ -1,11 +1,13 @@
 'use strict';
 
-/* Final Fantasy Arena homepage (home.html, served at /final-fantasy to administrators only).
+/* Final Fantasy Arena homepage (home.html, served at /final-fantasy to administrators only), and the frame
+ * of the Characters & Skills page (characters.html, which adds characters.js).
  * Fills the news board from the arena's own posts (news.js), the same posts the arena's News window shows,
  * with each featured character's kit laid out like character select shows it. The arena is private, so
  * these posts are not in the site's news feed yet (see publish-news.cjs). */
 (function () {
   var ROOT = '/final-fantasy-arena/';
+  var CHARACTERS = '/final-fantasy/characters';
   var data = window.FFArenaRoster || { roster: [], aether: {} };
   var posts = window.FFArenaNews || [];
   var byId = {};
@@ -168,35 +170,36 @@
     return article;
   }
 
+  // The news board (homepage only) and the Latest News list (every page in this frame).
   function renderNews() {
     var feed = document.getElementById('news-feed-content');
     var latest = document.getElementById('ff-latest-news');
+    var here = feed ? '' : '/final-fantasy';
     if (!posts.length) {
-      feed.replaceChildren(el('p', '', 'No Final Fantasy Arena news yet.'));
-      latest.replaceChildren(el('li', '', 'No updates yet.'));
+      if (feed) feed.replaceChildren(el('p', '', 'No Final Fantasy Arena news yet.'));
+      if (latest) latest.replaceChildren(el('li', '', 'No updates yet.'));
       return;
     }
-    var nodes = [];
-    posts.forEach(function (post, index) {
-      if (index) nodes.push(el('hr', 'news-post-gap'));
-      nodes.push(newsPost(post));
-    });
-    feed.replaceChildren.apply(feed, nodes);
-    latest.replaceChildren.apply(latest, posts.slice(0, 5).map(function (post) {
-      var item = el('li'); item.appendChild(link('#news-' + post.key, post.title)); return item;
+    if (feed) {
+      var nodes = [];
+      posts.forEach(function (post, index) {
+        if (index) nodes.push(el('hr', 'news-post-gap'));
+        nodes.push(newsPost(post));
+      });
+      feed.replaceChildren.apply(feed, nodes);
+    }
+    if (latest) latest.replaceChildren.apply(latest, posts.slice(0, 5).map(function (post) {
+      var item = el('li'); item.appendChild(link(here + '#news-' + post.key, post.title)); return item;
     }));
   }
 
-  // Every starter's face. A character with a kit in the news jumps to it; a blank one opens the arena.
+  // Every character's face, opening them on the Characters & Skills page.
   function renderDrops() {
     var grid = document.getElementById('ff-new-drops');
-    var shown = {};
-    posts.forEach(function (post) {
-      (post.characters || []).forEach(function (id) { shown[id] = true; });
-      (post.sections || []).forEach(function (section) { if (section.character) shown[section.character] = true; });
-    });
+    if (!grid) return;
     grid.replaceChildren.apply(grid, data.roster.map(function (fighter) {
-      var card = link(shown[fighter.id] ? '#ff-kit-' + fighter.id : ROOT, '', 'release-card ff-drop');
+      var card = link(CHARACTERS + '?character=' + encodeURIComponent(fighter.id), '', 'release-card ff-drop');
+      card.dataset.character = fighter.id;
       card.appendChild(img(fighter.portrait, fighter.name, 'release-face'));
       card.appendChild(el('span', 'release-label', fighter.name));
       if (fighter.mission) card.appendChild(el('span', 'ff-drop-mission', 'Mission'));
@@ -220,4 +223,7 @@
   renderNews();
   renderDrops();
   renderAccount();
+  // The Characters & Skills page (characters.js) draws kits the same way, and redraws New Drops after an edit.
+  window.FFHome = { kitCard: kitCard, skillRow: skillRow, costCrystals: costCrystals, allSkills: allSkills, art: art,
+    renderDrops: renderDrops, ROOT: ROOT, CHARACTERS: CHARACTERS };
 }());

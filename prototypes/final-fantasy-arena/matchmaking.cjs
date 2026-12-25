@@ -96,7 +96,10 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
             id, mode, players, teams, seed: randomBytes(4).readUInt32LE(0), firstSide: randomBytes(1)[0] % 2,
             actions: [], createdAt: now(), turnStartedAt: now(), seen: players.map(() => now()), botPlaysAt: 0, result: null, finishedAt: 0,
         };
-        match.game = E.replay({ ...match, roster });
+        // The characters as they are now (with the editor's changes, editor.cjs): a change saved mid-battle waits
+        // for the next battle, so the server and both browsers keep replaying the same one.
+        match.roster = JSON.parse(JSON.stringify(roster));
+        match.game = E.replay(match);
         matches.set(id, match);
         players.forEach(player => { if (!player.bot) current.set(player.name, id); });
         scheduleBot(match);
@@ -250,7 +253,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         if (!action) return { status: 400, body: { error: 'That turn is not valid.' } };
         try {
             // Try it on a copy first, so a bad turn changes nothing.
-            E.applyTurn(E.replay({ ...match, roster }), action);
+            E.applyTurn(E.replay(match), action);
         } catch (error) {
             return { status: 400, body: { error: error.message || 'That turn is not valid.', state: await state(user) } };
         }

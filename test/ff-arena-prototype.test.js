@@ -102,6 +102,7 @@ test('the arena page loads its own files and the shared battle effects', () => {
   const html = fs.readFileSync(path.join(folder, 'index.html'), 'utf8');
   for (const [, ref] of html.matchAll(/(?:src|href)="([^"?#]+)[^"]*"/g)) {
     if (/^https?:|^\.\/$|^\//.test(ref)) continue;
+    if (ref === 'editor/edits.js') continue; // made by editor.cjs: the character editor's saved changes
     const target = ref.startsWith('../') ? path.join(root, ref.slice(3)) : path.join(folder, ref);
     assert.ok(fs.existsSync(target), `missing ${ref}`);
   }
@@ -153,7 +154,10 @@ test('the Final Fantasy homepage is for administrators only, like the arena', as
   assert.match(server, /app\.get\(\['\/final-fantasy', '\/final-fantasy\.html'\], require\('\.\/prototypes\/final-fantasy-arena\/access\.cjs'\)\.homePage\(/);
   // Its files are all there, and it switches to every other arena's homepage.
   const html = fs.readFileSync(path.join(folder, 'home.html'), 'utf8');
-  for (const [, ref] of html.matchAll(/(?:src|href)="\/final-fantasy-arena\/([^"?#]+)[^"]*"/g)) assert.ok(fs.existsSync(path.join(folder, ref)), `missing ${ref}`);
+  for (const [, ref] of html.matchAll(/(?:src|href)="\/final-fantasy-arena\/([^"?#]+)[^"]*"/g)) {
+    if (ref === 'editor/edits.js') continue; // made by editor.cjs: the character editor's saved changes
+    assert.ok(fs.existsSync(path.join(folder, ref)), `missing ${ref}`);
+  }
   for (const href of ['/comic', '/pokemon', '/shinobi', '/final-fantasy-arena/']) assert.ok(html.includes(`href="${href}"`), href);
   const css = fs.readFileSync(path.join(folder, 'ff-home.css'), 'utf8');
   for (const [, ref] of css.matchAll(/url\('([^']+)'\)/g)) assert.ok(fs.existsSync(path.join(folder, ref)), `missing ${ref}`);
