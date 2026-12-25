@@ -183,3 +183,12 @@ test('the Red Mage and the enemy team\'s faces look toward the other team', () =
   assert.match(css, /\.ff-side\.enemy-characters \.character-face \{ scale: -1 1; \}/);
   assert.doesNotMatch(css, /\.pb-ally[^{]*\.character-face \{[^}]*scale/);
 });
+
+test('tapping a character lists their effects under the skills, and the news post says so', () => {
+  const app = fs.readFileSync(path.join(folder, 'app.js'), 'utf8');
+  assert.match(app, /function effectsList\(fighterUnit\)/);
+  assert.match(app, /battle\.effectsOf = again \? null : \{ side: fighterUnit\.side, slot: fighterUnit\.slot \};/);
+  assert.match(app, /if \(tapped\) return box\.replaceChildren\(\.\.\.effectsList\(tapped\)\);/);
+  const [post] = require('../prototypes/final-fantasy-arena/news.js');
+  assert.ok(post.paragraphs.some(text => text.includes('that space lists everything on them instead')));
+});
