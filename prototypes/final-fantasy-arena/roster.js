@@ -402,7 +402,7 @@
       {
         id: 'white-mage-regen', anim: 'cast', overlay: 'fx-regen', name: 'Regen', icon: 'art/white-mage-regen-px36.png',
         description: 'For 2 turns, heals your entire team 15HP and cleanses their harmful affliction skills each turn.',
-        cost: ['random', 'random'], cooldown: 2, classes: ['Tactical', 'Control'], target: 'allies',
+        cost: ['random', 'random'], cooldown: 3, classes: ['Tactical', 'Control'], target: 'allies',
         effects: [{ type: 'regen', amount: 15, turns: 2 }],
         fx: { delivery: 'support', impact: 'fantasy-spells/spell_heal_001' },
       },

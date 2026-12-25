@@ -86,7 +86,7 @@ test('the announcement is ready but held back while the arena is private', async
     'Passive: Mage\'s Spellbook.', 'Fire.', 'Ice.', 'Thunder.', 'Sleep.', 'now called the Black Belt everywhere',
     'Passive: Luck.', 'Dagger Stab.', 'Pickpocket.', 'Thief Gloves.', 'Backflip.',
     'Passive: Jack of All Trades.', 'Sword Slice.', 'Cure.', 'Temper.', 'Haste.', 'Fira.', 'Thundera.', 'Blizzard.',
-    'Silence.', 'Regen. For 2 turns, heals your entire team 15HP and cleanses their harmful affliction skills each turn. Cost: 1 Random, 1 Random. Cooldown: 2. Classes: Tactical, Control.',
+    'Silence.', 'Regen. For 2 turns, heals your entire team 15HP and cleanses their harmful affliction skills each turn. Cost: 1 Random, 1 Random. Cooldown: 3. Classes: Tactical, Control.',
     'Life.', 'Blink.', 'cleanses all affliction skills from them', 'maximum of 10 combo points']) assert.ok(kitText.includes(line), line);
   assert.ok(!/ [-–—] /.test(kitText), 'no dashes');
   assert.ok(!/\bMonk\b/.test(kitText.replace('under the name Monk', '')), 'the post calls him the Black Belt');
