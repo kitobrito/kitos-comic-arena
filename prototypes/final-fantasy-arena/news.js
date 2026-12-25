@@ -54,6 +54,7 @@
         items: [
           'The whole battle fits on one screen, with slim team panels beside the battlefield.',
           'The last four moves show under the Selected Move box, blue for yours and red for theirs.',
+          'Recurring damage shows under the skill that caused it in Recent Moves. The Battle Log still records every hit.',
           'Press any character to see every effect on them, who it came from and how many turns are left. Effects they put on themselves say From self.',
           'Before you pick, that box shows your opponent: their record, team health and aether.',
           'Every character, and the enemy team\'s faces, look toward the other team.',

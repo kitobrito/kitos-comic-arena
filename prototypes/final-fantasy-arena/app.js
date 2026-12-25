@@ -561,18 +561,22 @@
     return [el('h4', {}, el('span', {}, `${fighterUnit.fighter.name}'s effects`), back),
       rows.length ? el('ol', {}, ...rows) : el('p', { class: 'ff-hint' }, `Nothing is affecting ${fighterUnit.fighter.name} right now.`)];
   }
-  function recordHit(event, heal) {
-    let move = battle.recent?.at(-1);
+  function recordHit(move, event, heal, ticks) {
     const target = unit(event.target);
     // Damage from an effect that ticks at the start of a turn (an affliction, a bleed) gets its own row,
     // so it isn't added to whatever move came before it. Pickpocket's items stay on the Pickpocket row.
-    if (event.skill && event.skill !== move?.skill && !Object.values(ITEM_INFO).some(item => item.name === event.skill)) {
-      const caster = battle.game.teams.flat().find(other => (heal ? other.side === event.target.side : other.side !== event.target.side)
-        && allSkills(other.fighter).some(entry => entry.name === event.skill));
-      const skill = caster && allSkills(caster.fighter).find(entry => entry.name === event.skill);
-      if (skill) {
-        move = { mine: caster.side === viewSide(), face: caster.fighter.portrait, icon: skill.icon, skill: skill.name, targets: [], hits: [], note: '', tick: true };
-        battle.recent = [...(battle.recent || []), move];
+    const pickpocketItem = move?.skill === 'Pickpocket' && Object.values(ITEM_INFO).some(item => item.name === event.skill);
+    if (event.skill !== move?.skill && !pickpocketItem) {
+      move = ticks.get(event.skill);
+      if (!move && event.skill) {
+        const caster = battle.game.teams.flat().find(other => (heal ? other.side === event.target.side : other.side !== event.target.side)
+          && allSkills(other.fighter).some(entry => entry.name === event.skill));
+        const skill = caster && allSkills(caster.fighter).find(entry => entry.name === event.skill);
+        if (skill) {
+          move = { mine: caster.side === viewSide(), face: caster.fighter.portrait, icon: skill.icon, skill: skill.name, targets: [], hits: [], note: '', tick: true };
+          ticks.set(event.skill, move);
+          (battle.recent ||= []).push(move);
+        }
       }
     }
     if (!move) return;
@@ -1173,6 +1177,11 @@
 
   async function playEvents(events) {
     const game = battle.game;
+    // A recap belongs to a cast in this event batch, never the previous turn's move.
+    // Thunder's chained cast has exactly one hit; later turn-start ticks are not part of it.
+    let recentMove = null;
+    let chained = false;
+    const ticks = new Map();
     for (const event of events) {
       if (battle.game !== game) return;
       switch (event.type) {
@@ -1182,8 +1191,11 @@
           info(el('h3', {}, event.chained ? `${skill.name} chains to another enemy` : event.again ? `${skill.name} strikes again` : `${actor.fighter.name} uses ${skill.name}`),
             el('p', { class: 'ff-rich' }, rich(skill.description)), itemsLine(skill));
           battle.recent = battle.recent || [];
-          battle.recent.push({ mine: event.actor.side === viewSide(), face: actor.fighter.portrait, icon: skill.icon, skill: skill.name,
-            targets: event.targets.map(ref => unit(ref)?.fighter.name).filter(Boolean), hits: [], note: '' });
+          recentMove = { mine: event.actor.side === viewSide(), face: actor.fighter.portrait, icon: skill.icon, skill: skill.name,
+            targets: event.targets.map(ref => unit(ref)?.fighter.name).filter(Boolean), hits: [], note: '' };
+          chained = !!event.chained;
+          ticks.clear();
+          battle.recent.push(recentMove);
           renderRecent();
           $('#announce').textContent = `${actor.fighter.name} uses ${skill.name}.`;
           // Swarm of Bats' second steal plays its own animation (the aerial swarm).
@@ -1196,7 +1208,8 @@
           break;
         }
         case 'damage':
-          recordHit(event, false);
+          recordHit(recentMove, event, false, ticks);
+          if (chained) recentMove = null;
           setHp(event.target, event.hp);
           number(event.target, String(event.amount));
           if (event.amount) fx(() => window.BattleFX?.recoil(cardOf(event.target), -event.amount, { affliction: event.affliction }));
@@ -1208,7 +1221,7 @@
           await wait(260);
           break;
         case 'heal':
-          recordHit(event, true);
+          recordHit(recentMove, event, true, ticks);
           setHp(event.target, event.hp);
           if (event.amount) number(event.target, String(event.amount), 'heal');
           if (event.amount) fx(() => window.BattleFX?.recoil(cardOf(event.target), event.amount));
@@ -1240,7 +1253,7 @@
           info(el('h3', {}, `${unit(event.actor).fighter.name} steals ${names.map(item => item.name).join(' and ')}`),
             ...names.map(item => el('p', { class: 'ff-rich ff-stolen' }, el('img', { src: item.icon, alt: '' }), rich(`${item.name}: ${item.text}`))));
           $('#announce').textContent = `Stole ${names.map(item => item.name).join(' and ')}.`;
-          if (battle.recent?.length) { battle.recent.at(-1).note = `Stole ${event.items.length}`; renderRecent(); }
+          if (recentMove) { recentMove.note = `Stole ${event.items.length}`; renderRecent(); }
           for (const item of event.items) await within(fx(() => Scene.play(event.actor, `present-${item}`, {})), 900);
           break;
         }
