@@ -15,17 +15,18 @@
     key: 'ff-arena-starter-kits-v1',
     id: '6a211c1100000000000000f2',
     date: '2026-12-24',
-    title: 'Final Fantasy Arena: Warrior, Black Belt, Thief, Red Mage and Black Mage',
+    title: 'Final Fantasy Arena: Warrior, Black Belt, Thief, Red Mage, White Mage and Black Mage',
     // Kept short on purpose (kito, Dec 25): one or two sentences per section, the pictures do the rest.
     // A section with `character` shows that fighter's full body picture and every skill, as character select does.
     paragraphs: [
-      'Five of the six starters now have their full kits, and all five are unlocked from the start. The White Mage is still blank while her kit is made.',
+      'All six starters now have their full kits, and all six are unlocked from the start. Cleanse is the new word for taking effects off someone.',
     ],
     sections: [
       { character: 'warrior', text: 'Big single hits, or Dual Wield Mode: for 3 turns Sword Slash and Sword Stab strike twice and cost less. Sword Stab has a 1 turn cooldown.' },
-      { character: 'monk', text: 'Builds up to 5 combo points with Punch and Flurry of Punches, then cashes them in with Strong Uppercut. First added under the name Monk, he is now called the Black Belt everywhere in the arena. His skills are unchanged.' },
+      { character: 'monk', text: 'Now stores up to 10 combo points from Punch and Flurry of Punches for Strong Uppercut. Flurry costs 1 Strength, Uppercut 1 Vitality and 1 Strength. First added under the name Monk, he is now called the Black Belt everywhere in the arena.' },
       { character: 'thief', text: 'Starts with 1 Luck point and stores up to 3. Dagger Stab makes enemy skills cost more and spends Luck to make them bleed, Pickpocket steals one of five items, Thief Gloves steal two, and Backflip makes him invulnerable.' },
-      { character: 'red-mage', text: 'Her first skill changes with her aether each turn: Sword Slice for green, Fira for red, Thundera for blue or Blizzard for white. Damage skills improve her other skills next turn, and the others improve her damage. Only Blizzard has a 1 turn cooldown.' },
+      { character: 'red-mage', text: 'Her first skill changes with her aether: Sword Slice for green, Fira for red, Thundera for blue, Blizzard for white (1 turn cooldown). Damage skills improve her other skills next turn and the others improve her damage. Cure now cleanses afflictions.' },
+      { character: 'white-mage', text: 'The healer: Silence shuts down an enemy\'s non-damage effects, Regen heals and cleanses your whole team for 2 turns, Life can bring back a fallen ally and Blink makes her or an ally invulnerable.' },
       { character: 'black-mage', text: 'Rolls a new affinity every turn, Fire, Frost or Lightning, and a spell that matches it hits 10 harder.' },
       {
         title: 'Character select',
