@@ -8,6 +8,9 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const folder = path.join(root, 'prototypes/final-fantasy-arena');
 const access = require('../prototypes/final-fantasy-arena/access.cjs');
+// Every word a news post shows: its paragraphs and its sections' lines and points.
+const postText = post => [...post.paragraphs, ...(post.sections || []).flatMap(section => [section.title, section.text, ...(section.items || [])])]
+  .filter(Boolean).join(' ');
 
 // A tiny stand-in for Express's request and response.
 async function visit(user, url, originalUrl = `/final-fantasy-arena${url}`, method = 'GET') {
@@ -129,8 +132,7 @@ test('an aimed skill greys out its character and waits in its target\'s effect b
   assert.match(css, /\.pb-slot\.is-pending \{/);
   // On tall screens the six boxes share the space beside the face instead of a fixed width that runs over it.
   assert.match(css, /\.pb \.pb-card \.pb-slots \{[^}]*repeat\(3, minmax\(0, 1fr\)\)/);
-  const { paragraphs } = require('../prototypes/final-fantasy-arena/news.js')[0];
-  assert.ok(paragraphs.join(' ').includes('waits in the target\'s effect boxes'));
+  assert.ok(postText(require('../prototypes/final-fantasy-arena/news.js')[0]).includes('waits on the target with a gold edge until you press Confirm'));
 });
 
 test('the Final Fantasy homepage is for administrators only, like the arena', async () => {
@@ -172,7 +174,7 @@ test('only administrators get the Final Fantasy button in the other arenas\' swi
 test('the held news post mentions the new homepage', () => {
   const [post] = require('../prototypes/final-fantasy-arena/news.js');
   assert.equal(post.key, 'ff-arena-starter-kits-v1');
-  assert.ok(post.paragraphs.some(text => text.includes('its own homepage at /final-fantasy')));
+  assert.ok(postText(post).includes('its own homepage at /final-fantasy'));
 });
 
 test('the Red Mage and the enemy team\'s faces look toward the other team', () => {
@@ -198,5 +200,19 @@ test('tapping a character lists their effects under the skills, and the news pos
   assert.match(app, /battle\.effectsOf = again \? null : \{ side: fighterUnit\.side, slot: fighterUnit\.slot \};/);
   assert.match(app, /if \(tapped\) return box\.replaceChildren\(\.\.\.effectsList\(tapped\)\);/);
   const [post] = require('../prototypes/final-fantasy-arena/news.js');
-  assert.ok(post.paragraphs.some(text => text.includes('that space lists everything on them instead')));
+  assert.ok(postText(post).includes('Press any character to see every effect on them'));
+});
+
+test('the held news post is short sections with pictures, not long paragraphs', () => {
+  const [post] = require('../prototypes/final-fantasy-arena/news.js');
+  for (const text of post.paragraphs) assert.ok(text.length <= 300, 'short intro');
+  for (const section of post.sections) {
+    for (const text of [section.text, ...(section.items || [])].filter(Boolean)) assert.ok(text.length <= 260, text);
+    assert.ok(section.character || section.image, 'every section has a picture or a kit');
+    if (section.image) assert.ok(fs.existsSync(path.join(folder, section.image.src)), section.image.src);
+  }
+  for (const id of ['warrior', 'monk', 'thief', 'red-mage', 'black-mage']) assert.ok(post.sections.some(section => section.character === id), id);
+  assert.ok(postText(post).includes('without the fine diagonal lines'));
+  const css = fs.readFileSync(path.join(folder, 'ff-arena.css'), 'utf8') + fs.readFileSync(path.join(folder, 'ff-home.css'), 'utf8');
+  assert.doesNotMatch(css, /repeating-linear-gradient/, 'no line pattern on the blue menus');
 });

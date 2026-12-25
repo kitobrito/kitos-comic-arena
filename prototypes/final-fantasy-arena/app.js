@@ -1269,11 +1269,27 @@
         el('div', {}, el('h5', {}, skill.passive ? `Passive: ${skill.name}` : skill.name), el('p', {}, skill.description), skillMeta(skill)))));
   }
 
+  // A short part of a post: a title and a line or a few points, with a picture or a character's kit.
+  function newsSection(section) {
+    if (section.character) {
+      const card = kitCard(section.character);
+      // The section's short line takes the place of the character's longer description.
+      if (card && section.text) card.querySelector('.ff-news-kit-head p').textContent = section.text;
+      return card;
+    }
+    return el('section', { class: 'ff-news-section' },
+      section.title ? el('h4', {}, section.title) : null,
+      section.image ? el('img', { src: section.image.src, alt: section.image.alt }) : null,
+      section.text ? el('p', {}, section.text) : null,
+      section.items ? el('ul', {}, section.items.map(item => el('li', {}, item))) : null);
+  }
+
   function renderNews() {
     $('#news-body').replaceChildren(...NEWS.map(post => el('article', {},
       el('h3', {}, post.title), el('time', { datetime: post.date }, new Date(`${post.date}T12:00:00`).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })),
       post.image ? el('img', { src: post.image.src, alt: post.image.alt }) : null,
       post.paragraphs.map(text => el('p', {}, text)),
+      (post.sections || []).map(newsSection),
       (post.characters || []).map(kitCard))));
   }
 

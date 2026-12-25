@@ -2,7 +2,7 @@
  * Final Fantasy Arena homepage (home.html, served at /final-fantasy).
  * The frame is the shared Comic / Pokémon / Shinobi homepage one (reference-home.css: masthead menu,
  * banner, two rails and the news column); this sheet dresses it in the arena's classic Final Fantasy look:
- * deep blue menu windows with white rounded borders, teal labels, the pointing glove, a pixel font and the
+ * plain blue menu windows with white rounded borders, teal labels, the pointing glove, a pixel font and the
  * castle town behind character select.
  */
 @font-face {
@@ -12,9 +12,8 @@
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff {
   --reference-accent: #4fd2dc; --reference-highlight: #ffd86b; --reference-heading: #ffd86b; --reference-side: #10196a; --reference-ink: #fff;
   --ff-blue-top: #3550c8; --ff-blue-mid: #1c2c92; --ff-blue-low: #0a1050; --ff-border: #eef1fa; --ff-teal: #4fd2dc; --ff-gold: #ffd86b;
-  --ff-window: repeating-linear-gradient(135deg, rgba(255, 255, 255, .045) 0 2px, transparent 2px 6px),
-    repeating-linear-gradient(45deg, rgba(0, 0, 40, .12) 0 2px, transparent 2px 7px),
-    linear-gradient(180deg, var(--ff-blue-top) 0%, var(--ff-blue-mid) 48%, var(--ff-blue-low) 100%);
+  /* Plain blue, no line pattern (kito, Dec 25: the lines were hard on the eyes). A soft lighter top, then one flat blue. */
+  --ff-window: linear-gradient(180deg, #2c41ad 0, #1c2c92 160px, #1c2c92 100%);
   --ff-pixel: 'DotGothic16', 'Trebuchet MS', Verdana, sans-serif;
   background: radial-gradient(ellipse at 50% 0%, #1b2a6e 0%, #070a1f 62%, #02030a 100%) fixed !important;
   color: #fff !important;
@@ -136,3 +135,13 @@ html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-
   html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .app > :is(.sidebar, .aside, .main) { border-radius: 8px !important; }
   html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-play-link, html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-home-news-link { display: block; text-align: left; min-height: 44px; display: flex; align-items: center; }
 }
+
+/* A post split into short sections (kito, Dec 25: more space, less text, more pictures). */
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-home-section { margin: 22px 0 !important; padding: 12px !important; border: 2px solid #eef1fa80; border-radius: 8px; background: #050a3270; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-home-section-title { margin: 0 0 8px !important; color: var(--ff-gold) !important; font: 800 16px/1.2 'Cinzel', Georgia, serif !important; text-transform: none !important; text-shadow: 2px 2px 0 #000a !important; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .main .ff-home-section-text { margin: 10px 0 !important; font-size: 13px !important; line-height: 1.6 !important; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-home-section .ff-home-news-image { margin: 0 0 4px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-home-kit-render { display: block; width: 100%; max-height: 220px; object-fit: contain; margin: 0 0 10px; border: 2px solid var(--ff-border); border-radius: 6px; background: #0a1050; image-rendering: pixelated; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-home-section-list { margin: 10px 0 0 !important; padding-left: 18px !important; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .main .ff-home-section-list li { margin: 0 0 8px !important; color: #fff !important; font: 12.5px/1.5 'Trebuchet MS', Verdana, sans-serif !important; text-shadow: 1px 1px 0 #0009 !important; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-home-section .ff-home-skill:first-of-type { margin-top: 14px; }

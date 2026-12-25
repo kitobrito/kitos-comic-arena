@@ -26,13 +26,10 @@ button, select { font: inherit; color: inherit; }
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 [hidden] { display: none !important; }
 
-/* ---- Panels: FF7 blue gradient with FF9's woven texture --------------------------------------- */
+/* ---- Panels: FF7 blue gradient, plain (the woven line texture was hard on the eyes) ------------- */
 .ff-panel {
   position: relative;
-  background:
-    repeating-linear-gradient(135deg, rgba(255, 255, 255, .045) 0 2px, transparent 2px 6px),
-    repeating-linear-gradient(45deg, rgba(0, 0, 40, .12) 0 2px, transparent 2px 7px),
-    linear-gradient(180deg, var(--ff-blue-top) 0%, var(--ff-blue-mid) 48%, var(--ff-blue-low) 100%);
+  background: linear-gradient(180deg, var(--ff-blue-top) 0%, var(--ff-blue-mid) 48%, var(--ff-blue-low) 100%);
   border: 3px solid var(--ff-border);
   border-radius: 10px;
   box-shadow: inset 0 0 0 2px rgba(20, 30, 90, .9), inset 0 0 0 4px rgba(138, 160, 230, .35), 0 6px 18px rgba(0, 0, 0, .55);
@@ -308,6 +305,13 @@ body:has(#battle:not([hidden])) {
 .ff-news-skill h5 { margin: 0 0 2px; font-size: 14px; color: var(--ff-teal); }
 .ff-news-skill p, .ff-news-kit-head p { margin: 0 0 4px; font-size: 13px; }
 .ff-news time { display: block; color: var(--ff-teal); font-size: 12px; margin-bottom: 8px; }
+/* A post split into short sections: more space, less text, more pictures. */
+.ff-news .ff-news-kit, .ff-news-section { margin: 20px 0; }
+.ff-news-section { padding: 10px 12px; border-radius: 8px; border: 2px solid rgba(238, 241, 250, .45); background: rgba(5, 10, 50, .45); }
+.ff-news-section h4 { margin: 0 0 8px; font: 700 17px/1.2 var(--ff-title); }
+.ff-news-section p, .ff-news-section li { font-size: 13px; line-height: 1.55; }
+.ff-news-section ul { margin: 8px 0 0; padding-left: 18px; }
+.ff-news-section li + li { margin-top: 6px; }
 
 @font-face {
   font-family: 'DotGothic16'; font-style: normal; font-weight: 400; font-display: swap;
