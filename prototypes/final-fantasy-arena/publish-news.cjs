@@ -15,7 +15,7 @@ function kitParagraphs(id) {
     if (!fighter) return [];
     const lines = [`${fighter.name}: ${fighter.description}`];
     if (fighter.passive) lines.push(`${fighter.name}, Passive: ${fighter.passive.name}. ${fighter.passive.description}`);
-    for (const skill of fighter.skills) {
+    for (const skill of [...fighter.skills, ...fighter.skills.flatMap(entry => Object.values(entry.jack || {}))]) {
         lines.push(`${fighter.name}, ${skill.name}. ${skill.description} Cost: ${costText(skill.cost)}. ` +
             `Cooldown: ${skill.cooldown}. Classes: ${skill.classes.join(', ')}.`);
     }
