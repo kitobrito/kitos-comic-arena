@@ -88,7 +88,7 @@ test('the announcement is ready but held back while the arena is private', async
     'Passive: Jack of All Trades.', 'Sword Slice.', 'Cure.', 'Temper.', 'Haste.', 'Fira.', 'Thundera.', 'Blizzard.',
     'Silence.', 'Regen. For 2 turns, heals your entire team 15HP and cleanses their harmful affliction skills each turn. Cost: 1 Random, 1 Random. Cooldown: 3. Classes: Tactical, Control.',
     'Life.', 'Blink.', 'cleanses all affliction skills from them', 'maximum of 10 combo points',
-    'Vampire Lord, Unlock: Win 8 battles with a hero on your team: practice, Quick and Ranked wins all count.', 'Vampire Claw.', 'Gaze (Dazzle).', 'Vampire Bite.', 'Flee.',
+    'Vampire Lord, Unlock: Win 8 battles with a job character on your team: practice, Quick and Ranked wins all count.', 'Vampire Claw.', 'Gaze (Dazzle).', 'Vampire Bite.', 'Flee.',
     'Swarm of Bats. Vampire Lord becomes invulnerable for 2 turns']) assert.ok(kitText.includes(line), line);
   assert.ok(!/ [-–—] /.test(kitText), 'no dashes');
   assert.ok(!/\bMonk\b/.test(kitText.replace('under the name Monk', '')), 'the post calls him the Black Belt');
@@ -248,14 +248,14 @@ test('Pickpocket shows its five items as pictures with a few words each', () => 
   assert.equal(typeof site, 'function');
 });
 
-test('the Vampire Lord is locked behind his mission: 8 practice wins with a hero, kept in this browser', () => {
+test('the Vampire Lord is locked behind his mission: 8 wins with a job character, kept in this browser', () => {
   const M = require('../prototypes/final-fantasy-arena/missions.js');
   const { roster } = require('../prototypes/final-fantasy-arena/roster.js');
   const lord = roster.find(fighter => fighter.id === 'vampire-lord');
   const state = M.fresh();
   assert.equal(M.unlocked(state, lord), false);
-  assert.ok(roster.filter(fighter => fighter.group === 'hero').every(fighter => M.unlocked(state, fighter)));
-  // Local games, losses and a team with no hero don't count.
+  assert.ok(roster.filter(fighter => fighter.group === 'job').every(fighter => M.unlocked(state, fighter)));
+  // Local games, losses and a team with no job character don't count.
   assert.deepEqual(M.recordBattle(state, { roster, team: ['warrior', 'monk', 'thief'], mode: 'local', won: true }), []);
   assert.deepEqual(M.recordBattle(state, { roster, team: ['warrior', 'monk', 'thief'], mode: 'bot', won: false }), []);
   for (let win = 1; win <= 7; win++) {

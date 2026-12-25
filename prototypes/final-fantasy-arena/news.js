@@ -56,7 +56,7 @@
           'Ranked Game and Quick Game now sit beside Practice and Local Game. You are matched with another player searching for the same kind of game, and Cancel takes you out of the search.',
           'If nobody else is searching after 20 seconds, you meet one of the opponents from the other arenas\' queues, with their name, picture, level and record.',
           'Ranked wins and losses give or take experience, the same amounts as Shinobi Arena, and your Ranked level and record show under Match options. Quick games keep no record.',
-          'Practice, Quick and Ranked wins with a hero all count toward the Vampire Lord\'s mission. If you close the page during a battle, opening it again puts you back in.',
+          'Practice, Quick and Ranked wins with a job character all count toward the Vampire Lord\'s mission. If you close the page during a battle, opening it again puts you back in.',
           'Every turn still has 60 seconds, and a turn that runs out passes with nothing used. You can surrender on either player\'s turn.',
         ],
       },

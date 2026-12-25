@@ -65,7 +65,7 @@
  * requires ({ combo: n }), ignoresInvulnerable, affinity (Black Mage's Spellbook), fx (animation sprites),
  * jack (Red Mage: the skill this slot becomes for each aether she generates), swap (Flee: the skill this slot shows
  * while its own skill is cooling down).
- * Fighters have a group: 'hero' or 'villain'. A fighter with a `mission` is locked until the player completes it
+ * Fighters have a group: 'job' (the six job characters) or 'villain'. A fighter with a `mission` is locked until the player completes it
  * (missions.js keeps the count in the browser).
  */
 (function (root, factory) {
@@ -126,7 +126,7 @@
 
   const warrior = {
     id: 'warrior',
-    group: 'hero', // Final Fantasy's heroes count for the Vampire Lord's mission
+    group: 'job', // job characters count for the Vampire Lord's mission
     name: 'Warrior',
     job: 'Job',
     description: 'A job focused on powerful melee attacks and survivability, the Warrior is a fierce combatant capable of wielding two blades to overwhelm enemies.',
@@ -172,7 +172,7 @@
 
   const monk = {
     id: 'monk',
-    group: 'hero', // Final Fantasy's heroes count for the Vampire Lord's mission
+    group: 'job', // job characters count for the Vampire Lord's mission
     name: 'Black Belt',
     job: 'Job',
     description: 'A master of unarmed combat, the Black Belt overwhelms enemies with consecutive strikes, building momentum before unleashing powerful finishing attacks.',
@@ -222,7 +222,7 @@
 
   const blackMage = {
     id: 'black-mage',
-    group: 'hero', // Final Fantasy's heroes count for the Vampire Lord's mission
+    group: 'job', // job characters count for the Vampire Lord's mission
     name: 'Black Mage',
     job: 'Job',
     description: 'A master of the black arts, the Black Mage calls on fire, frost and lightning to burn, freeze and strike down enemies, and can lull a foe to sleep before following up with a devastating spell.',
@@ -273,7 +273,7 @@
 
   const thief = {
     id: 'thief',
-    group: 'hero', // Final Fantasy's heroes count for the Vampire Lord's mission
+    group: 'job', // job characters count for the Vampire Lord's mission
     name: 'Thief',
     job: 'Job',
     description: 'A cunning fighter who relies on swiftness, evasion, and luck rather than raw offensive power. The Thief disrupts enemies and steals valuable items to gain an advantage in battle.',
@@ -372,7 +372,7 @@
   };
   const redMage = {
     id: 'red-mage',
-    group: 'hero', // Final Fantasy's heroes count for the Vampire Lord's mission
+    group: 'job', // job characters count for the Vampire Lord's mission
     name: 'Red Mage',
     job: 'Job',
     description: 'A jack of all trades who mixes swordplay with both black and white magic. Every spell she casts sharpens the other kind: her attacks improve her support skills for a turn, and her support skills improve her attacks.',
@@ -417,7 +417,7 @@
 
   const whiteMage = {
     id: 'white-mage',
-    group: 'hero', // Final Fantasy's heroes count for the Vampire Lord's mission
+    group: 'job', // job characters count for the Vampire Lord's mission
     name: 'White Mage',
     job: 'Job',
     description: 'A healer of the white arts who keeps her team standing. She silences enemy casters, heals and cleanses her whole team over time, brings fallen allies back with Life and blinks herself or an ally out of harm\'s way.',
@@ -461,7 +461,7 @@
     ],
   };
 
-  // Vampire Lord: the first mission character. A villain, unlocked by winning with Final Fantasy's heroes.
+  // Vampire Lord: the first mission character. A villain, unlocked by winning with job characters.
   const swarmOfBats = {
     id: 'vampire-lord-swarm-of-bats', anim: 'swarm', name: 'Swarm of Bats', icon: 'art/vampire-lord-swarm-of-bats-px36.png',
     description: 'Vampire Lord becomes invulnerable for 2 turns and steals 5HP from the enemy team each turn. During this time, Vampire Lord cannot use a new skill. If they are at 50HP or below, this steals 5 additional health from them.',
@@ -478,10 +478,10 @@
     group: 'villain',
     job: 'Villain',
     description: 'A lord of the night who drinks the blood of his prey. The weaker his enemies grow, the harder his claws, gaze and fangs bite, and when he is in danger he scatters into mist or a swarm of bats.',
-    unlock: 'Mission: win 8 battles with a hero',
-    // Locked until the player wins 8 battles (practice, Quick or Ranked) with a hero on their team (they don't have to be in a row).
-    mission: { id: 'vampire-lord', name: 'The Vampire Lord', wins: 8, group: 'hero',
-      text: 'Win 8 battles with a hero on your team: practice, Quick and Ranked wins all count. They don\'t have to be in a row.' },
+    unlock: 'Mission: win 8 battles with a job character',
+    // Locked until the player wins 8 battles (practice, Quick or Ranked) with a job character on their team (they don't have to be in a row).
+    mission: { id: 'vampire-lord', name: 'The Vampire Lord', wins: 8, group: 'job',
+      text: 'Win 8 battles with a job character on your team: practice, Quick and Ranked wins all count. They don\'t have to be in a row.' },
     portrait: 'art/vampire-lord-face-pixel.png',
     render: 'art/vampire-lord-full-body-pixel.png',
     // Battlefield sprite cut from kito's Vampire Lord sheet. Gaze is the cast and eye beam rows together;

@@ -643,8 +643,8 @@ test('White Mage: Regen has a 3 turn cooldown', () => {
 test('Vampire Lord: a villain with Vampire Claw, Gaze, Vampire Bite and Flee, which becomes Swarm of Bats', () => {
   const lord = byId('vampire-lord');
   assert.equal(lord.group, 'villain');
-  assert.ok(roster.filter(f => f.id !== 'vampire-lord').every(f => f.group === 'hero'), 'the six starters are heroes');
-  assert.deepEqual(lord.mission && [lord.mission.wins, lord.mission.group], [8, 'hero']);
+  assert.ok(roster.filter(f => f.id !== 'vampire-lord').every(f => f.group === 'job'), 'the six starters are job characters');
+  assert.deepEqual(lord.mission && [lord.mission.wins, lord.mission.group], [8, 'job']);
   const line = s => `${s.name}|${s.cost.join('+')}|${s.cooldown}|${s.classes.join(',')}`;
   assert.deepEqual(lord.skills.map(line), ['Vampire Claw|vitality|1|Physical,Control', 'Gaze (Dazzle)|wisdom|2|Tactical,Instant',
     'Vampire Bite|vitality+wisdom|0|Physical,Instant', 'Flee|random|4|Tactical,Instant']);
