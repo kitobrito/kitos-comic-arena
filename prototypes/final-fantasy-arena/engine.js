@@ -19,9 +19,12 @@
 }(typeof globalThis !== 'undefined' ? globalThis : this, () => {
   const AETHER = ['strength', 'intelligence', 'vitality', 'wisdom'];
   const COST_TYPES = [...AETHER, 'random'];
-  const HARMFUL = new Set(['damage', 'afflict', 'stun', 'comboStrike', 'channel', 'chain', 'sleep', 'tax', 'bleed', 'steal', 'silence']);
+  const HARMFUL = new Set(['damage', 'afflict', 'stun', 'comboStrike', 'channel', 'chain', 'sleep', 'tax', 'bleed', 'steal', 'silence',
+    'leech', 'freeze', 'mark', 'expose', 'burnAether']);
   // White Mage's Silence: while it lasts, a skill the target uses keeps only these.
-  const DAMAGING = new Set(['damage', 'afflict', 'comboStrike', 'channel', 'chain', 'bleed']);
+  const DAMAGING = new Set(['damage', 'afflict', 'comboStrike', 'channel', 'chain', 'bleed', 'leech']);
+  // The Vampire Lord's skills that do more to a target at this much health or less.
+  const LOW_HP = 50;
   // Pickpocket's five items, in the order kito listed them.
   const ITEMS = ['health', 'mana', 'knife', 'ring', 'coin'];
   const MAX_HP = 100;
@@ -62,9 +65,11 @@
   const living = (game, side) => game.teams[side].filter(unit => unit.alive);
   const statusesOf = (game, unit, kind) => unit.statuses.filter(status => status.until > game.turn && (!kind || status.kind === kind));
   const has = (game, unit, kind) => statusesOf(game, unit, kind).length > 0;
+  // Gaze: an exposed character's invulnerability doesn't work.
+  const invulnerable = (game, unit) => has(game, unit, 'invulnerable') && !has(game, unit, 'expose');
   // A stun can stop every skill, or only harmful or only helpful ones (Red Mage's improved Thundera and Blizzard).
   const stunned = (game, unit) => statusesOf(game, unit, 'stun').some(status => !status.only) || has(game, unit, 'sleep');
-  const blocked = (game, unit, skill) => stunned(game, unit) || statusesOf(game, unit, 'stun')
+  const blocked = (game, unit, skill) => stunned(game, unit) || has(game, unit, 'busy') || statusesOf(game, unit, 'stun')
     .some(status => status.only === (isHarmful(skill) ? 'harmful' : 'helpful'));
   const modeStacks = (game, unit, mode) => statusesOf(game, unit, 'mode').filter(status => status.mode === mode).length;
   const total = pool => AETHER.reduce((sum, type) => sum + (pool[type] || 0), 0);
@@ -82,8 +87,13 @@
    */
   function skillAt(game, unit, index) {
     const skill = unit?.fighter.skills[index];
+    // Flee: while it cools down, its slot is Swarm of Bats.
+    if (skill?.swap) return (unit.readyBy?.[skill.id] || 0) > nextOwnTurn(game, unit) ? skill.swap : skill;
     return (skill?.jack && unit.jack && skill.jack[unit.jack]) || skill;
   }
+  // A slot whose skills keep a cooldown each (Red Mage's slot 1, Flee and Swarm of Bats).
+  const perSkill = skill => Boolean(skill?.jack || skill?.swap);
+  const nextOwnTurn = (game, unit) => (unit.side === active(game) ? game.turn : game.turn + 1);
 
   /** The skill as it works right now: a mode the user is in can change its cost, targets or effects, or make it hit twice. */
   function effectiveSkill(game, unit, index) {
@@ -141,7 +151,7 @@
     const skill = effectiveSkill(game, unit, index);
     if (!skill || skill.empty) return { mode: 'one', candidates: [] };
     const enemies = living(game, other(unit.side))
-      .filter(enemy => !isHarmful(skill) || skill.ignoresInvulnerable || !has(game, enemy, 'invulnerable'));
+      .filter(enemy => !isHarmful(skill) || skill.ignoresInvulnerable || !invulnerable(game, enemy));
     // Life can also be used on a fallen ally.
     const allies = skill.revives ? game.teams[unit.side] : living(game, unit.side);
     switch (skill.target) {
@@ -164,6 +174,7 @@
     if (unit.side !== active(game)) return { ok: false, reason: 'Not your turn.' };
     if (!unit.alive) return { ok: false, reason: `${unit.fighter.name} is down.` };
     if (stunned(game, unit)) return { ok: false, reason: `${unit.fighter.name} is stunned.` };
+    if (has(game, unit, 'busy')) return { ok: false, reason: `${unit.fighter.name} can't use a new skill during ${statusesOf(game, unit, 'busy')[0].label}.` };
     if (blocked(game, unit, skill)) return { ok: false, reason: `${unit.fighter.name}'s ${isHarmful(skill) ? 'harmful' : 'helpful'} skills are stunned.` };
     if (readyTurn(game, unit, index) > game.turn) return { ok: false, reason: `On cooldown for ${cooldownLeft(game, unit, index)} more turn(s).` };
     if (skill.requires?.combo && unit.combo < skill.requires.combo) {
@@ -178,14 +189,38 @@
    * The turn a slot's skill is ready again. Red Mage's slot 1 keeps a cooldown for each of its skills, so a
    * cooldown follows the skill that was used (Blizzard) and not the slot: the others stay ready when they come up.
    */
-  const readyTurn = (game, unit, index) => (unit.fighter.skills[index]?.jack
+  const readyTurn = (game, unit, index) => (perSkill(unit.fighter.skills[index])
     ? (unit.readyBy?.[skillAt(game, unit, index).id] || 0) : unit.readyAt[index]);
 
   /** Own turns this skill still has to sit out. Counted from the unit's next turn, so the number doesn't jump by one while the opponent moves. */
-  const cooldownLeft = (game, unit, index) => {
-    const nextOwn = unit.side === active(game) ? game.turn : game.turn + 1;
-    return Math.max(0, Math.ceil((readyTurn(game, unit, index) - nextOwn) / 2));
-  };
+  const cooldownLeft = (game, unit, index) => Math.max(0, Math.ceil((readyTurn(game, unit, index) - nextOwnTurn(game, unit)) / 2));
+
+  /**
+   * Vampire Claw and Gaze: every skill of theirs that is already cooling down waits `turns` more of their turns.
+   * Skills that are ready stay ready.
+   */
+  function delayCooldowns(game, target, turns, events, skill) {
+    const nextOwn = nextOwnTurn(game, target);
+    let delayed = 0;
+    target.readyAt = target.readyAt.map(ready => (ready > nextOwn ? (delayed++, ready + 2 * turns) : ready));
+    for (const [id, ready] of Object.entries(target.readyBy || {})) {
+      if (ready > nextOwn) { target.readyBy[id] = ready + 2 * turns; delayed++; }
+    }
+    events.push({ type: 'cooldowns', target: ref(target), turns, delayed, skill: skill.name });
+    game.log.push(`${skill.name}: ${target.fighter.name}'s cooldowns wait ${turns} more turn${turns === 1 ? '' : 's'}.`);
+  }
+
+  /** Steals health: it's taken straight from them (no reduction or destructible defense) and heals the user. */
+  function leech(game, source, target, amount, skill, events) {
+    if (!target.alive || amount <= 0) return 0;
+    const taken = hurt(game, source, target, amount, skill, events, { direct: true });
+    if (taken && source.alive) {
+      const before = source.hp;
+      source.hp = Math.min(MAX_HP, source.hp + taken);
+      events.push({ type: 'heal', target: ref(source), amount: source.hp - before, hp: source.hp, skill: skill.name });
+    }
+    return taken;
+  }
   const planCosts = (game, side, plan) => plan.flatMap(entry => effectiveSkill(game, game.teams[side][entry.slot], entry.skill).cost);
 
   /** A turn's plan: [{ slot, skill, target: { side, slot } }], one skill per character, all paid together. */
@@ -219,7 +254,7 @@
       bonus: effect.bonus || 0, combo: effect.combo || 0, piercing: Boolean(effect.piercing), luckOnEnd: effect.luckOnEnd || 0,
       // `lingers` keeps a "for 1 turn" effect on the user through their next turn, so they can use it.
       until: game.turn + 2 * Math.max(1, effect.turns || 1) + (effect.lingers ? 1 : 0), only: effect.only, casterSide: source.side, casterSlot: source.slot, skillId: skill.id,
-      skill: skill.name, icon: skill.icon, source: source.fighter.name, harmful: HARMFUL.has(effect.type), ...extra,
+      skill: skill.name, icon: skill.icon, source: source.fighter.name, harmful: HARMFUL.has(effect.type), at: game.turn, ...extra,
     };
     target.statuses.push(status);
     events.push({ type: 'status', target: ref(target), kind: status.kind, harmful: status.harmful, skill: skill.name });
@@ -277,7 +312,7 @@
   }
   const ITEM_NAMES = { health: 'a Health Potion', mana: 'a Mana Potion', knife: 'a Knife Sharpener', ring: 'an Iron Ring', coin: 'a Lucky Coin' };
 
-  function hurt(game, source, target, amount, skill, events, { piercing = false, affliction = false, fromSkill = false } = {}) {
+  function hurt(game, source, target, amount, skill, events, { piercing = false, affliction = false, fromSkill = false, direct = false } = {}) {
     if (!target.alive) return 0;
     let damage = Math.max(0, amount);
     // Sleep: the next skill that damages them hits harder, and any damage wakes them.
@@ -287,12 +322,13 @@
       target.statuses.filter(status => status.kind === 'sleep').forEach(status => { status.until = game.turn; });
       events.push({ type: 'wake', target: ref(target) });
     }
-    if (!affliction && !piercing) {
+    // Gaze's expose: their damage reduction doesn't work.
+    if (!affliction && !piercing && !direct && !has(game, target, 'expose')) {
       const reduction = statusesOf(game, target, 'reduce').reduce((sum, status) => sum + status.amount, 0);
       damage = Math.max(0, damage - reduction);
     }
     let absorbed = 0;
-    if (!affliction) {
+    if (!affliction && !direct) {
       for (const shield of statusesOf(game, target, 'defense')) {
         const take = Math.min(shield.left, damage);
         shield.left -= take;
@@ -318,6 +354,8 @@
   /** One effect on one target. ctx: { bonus, scale } for this cast (Spellbook, Flurry, Dual Wield). */
   function apply(game, source, target, effect, skill, events, ctx) {
     if (!target.alive && !(effect.type === 'heal' && effect.revives)) return;
+    // `below`: only on a target at that much health or less (checked as the effect lands, after any hit before it).
+    if (effect.below != null && target.hp > effect.below) return;
     // Knife Sharpener and Temper (ctx.boost) add to every hit but affliction damage.
     const strike = (amount, affliction = false) => Math.round(amount * ctx.scale) + ctx.bonus + (affliction ? 0 : ctx.boost || 0);
     switch (effect.type) {
@@ -328,10 +366,37 @@
         hurt(game, source, target, strike(effect.now ?? effect.amount, true), skill, events, { affliction: true, fromSkill: true });
         break;
       case 'channel':
-        addStatus(game, source, target, effect, skill, events);
+        addStatus(game, source, target, effect, skill, events, { hitsLeft: (effect.turns || 1) - 1,
+          healMissing: effect.healMissing || 0, lowCooldownUp: effect.lowCooldownUp || 0 });
         hurt(game, source, target, strike(effect.amount), skill, events, { piercing: effect.piercing, fromSkill: true });
         addCombo(source, effect.combo || 0, events);
+        channelHit(game, source, target, { healMissing: effect.healMissing, lowCooldownUp: effect.lowCooldownUp, last: (effect.turns || 1) <= 1 }, skill, events);
         break;
+      case 'leech':
+        // Swarm of Bats: steals now, then again on each of the user's next turns.
+        leech(game, source, target, effect.amount + (target.hp <= LOW_HP ? effect.low || 0 : 0), skill, events);
+        if ((effect.turns || 1) > 1) addStatus(game, source, target, effect, skill, events, { low: effect.low || 0 });
+        break;
+      case 'freeze':
+        // Gaze: their cooldowns stop for a turn, so whatever is cooling down waits a turn longer.
+        addStatus(game, source, target, effect, skill, events);
+        delayCooldowns(game, target, effect.turns || 1, events, skill);
+        break;
+      case 'mark': case 'expose': case 'busy':
+        addStatus(game, source, target, effect, skill, events);
+        break;
+      case 'burnAether': {
+        // Vampire Bite: 1 aether of one of these colours leaves their team's pool, if they have one.
+        const pool = game.aether[target.side];
+        const owned = (effect.from || AETHER).filter(type => pool[type] > 0);
+        if (owned.length) {
+          const type = pickOne(game, owned);
+          pool[type] -= 1;
+          events.push({ type: 'burn', actor: ref(source), target: ref(target), side: target.side, aether: type });
+          game.log.push(`${source.fighter.name}'s ${skill.name} removes 1 ${type} aether from ${target.fighter.name}'s team.`);
+        }
+        break;
+      }
       case 'chain':
         hurt(game, source, target, strike(effect.amount), skill, events, { piercing: effect.piercing, fromSkill: true });
         addStatus(game, source, source, { ...effect, turns: game.teams[target.side].length }, skill, events,
@@ -403,6 +468,17 @@
     }
   }
 
+  /** After each Vampire Claw hit: slow a weakened target's cooldowns, and heal on the last hit. */
+  function channelHit(game, source, target, { healMissing = 0, lowCooldownUp = 0, last = false }, skill, events) {
+    if (lowCooldownUp && target.alive && target.hp <= LOW_HP) delayCooldowns(game, target, lowCooldownUp, events, skill);
+    if (last && healMissing && source.alive) {
+      const before = source.hp;
+      source.hp = Math.min(MAX_HP, source.hp + Math.round((MAX_HP - source.hp) * healMissing));
+      events.push({ type: 'heal', target: ref(source), amount: source.hp - before, hp: source.hp, skill: skill.name });
+      game.log.push(`${source.fighter.name}'s ${skill.name} heals him for ${source.hp - before}.`);
+    }
+  }
+
   /** Regen's heal and Cleanse: health back, and every affliction on them taken off. */
   function regen(game, source, target, amount, skill, events) {
     if (!target.alive) return;
@@ -437,11 +513,12 @@
       if (game.winner !== null) return;
       const unit = game.teams[side][entry.slot];
       const skill = skills[order];
+      // Who it reaches is settled before its cooldown starts: Flee's slot turns into Swarm of Bats as soon as Flee cools down.
+      const { mode, candidates } = targets(game, unit, entry.skill);
       const readyAgain = game.turn + 2 * (skill.cooldown + 1);
-      if (unit.fighter.skills[entry.skill]?.jack) unit.readyBy = { ...unit.readyBy, [skill.id]: readyAgain };
+      if (perSkill(unit.fighter.skills[entry.skill])) unit.readyBy = { ...unit.readyBy, [skill.id]: readyAgain };
       else unit.readyAt[entry.skill] = readyAgain;
       if (!unit.alive || blocked(game, unit, skill)) return;
-      const { mode, candidates } = targets(game, unit, entry.skill);
       const hit = mode === 'one' ? candidates.filter(candidate => candidate === unitAt(game, entry.target)) : candidates;
       const boosted = affinityMatch(unit, skill);
       events.push({ type: 'cast', actor: ref(unit), skill: entry.skill, skillId: skill.id, characterId: unit.id,
@@ -472,7 +549,17 @@
         if (game.winner !== null) break;
       }
       // Life: a revive's longer cooldown starts with this use.
-      if (ctx.revived && !unit.fighter.skills[entry.skill]?.jack) {
+      // Gaze's mark: a new skill the Vampire Lord uses on a marked target steals health from them.
+      if (game.winner === null) {
+        for (const target of hit) {
+          const mark = statusesOf(game, target, 'mark').find(status => status.casterSide === unit.side && status.casterSlot === unit.slot && status.at < game.turn);
+          if (!mark || !target.alive) continue;
+          mark.until = game.turn;
+          leech(game, unit, target, mark.amount, { name: mark.skill, id: mark.skillId }, events);
+          checkWinner(game);
+        }
+      }
+      if (ctx.revived && !perSkill(unit.fighter.skills[entry.skill])) {
         unit.readyAt[entry.skill] = game.turn + 2 * (effectiveSkill(game, unit, entry.skill).cooldown + 1);
       }
       if (silence && silence.amount && game.winner === null) {
@@ -486,6 +573,7 @@
 
   /** Effects that act at the start of their caster's turn: afflictions, Flurry, Thunder's chain. */
   function tick(game, side, events) {
+    const again = new Set();
     for (const team of game.teams) for (const unit of team) {
       for (const status of unit.statuses.slice()) {
         if (status.casterSide !== side || status.until <= game.turn || !unit.alive) continue;
@@ -494,14 +582,26 @@
         if (status.kind === 'afflict') hurt(game, source, unit, status.amount, skill, events, { affliction: true });
         if (status.kind === 'regen') regen(game, source, unit, status.amount, skill, events);
         if (status.kind === 'bleed') hurt(game, source, unit, status.amount, skill, events, { piercing: true });
-        if (status.kind === 'channel' && source.alive && !has(game, unit, 'invulnerable')) {
+        if (status.kind === 'channel' && source.alive && !invulnerable(game, unit)) {
           hurt(game, source, unit, status.amount, skill, events, { piercing: status.piercing, fromSkill: true });
           addCombo(source, status.combo, events);
+          status.hitsLeft = Math.max(0, (status.hitsLeft || 0) - 1);
+          channelHit(game, source, unit, { healMissing: status.healMissing, lowCooldownUp: status.lowCooldownUp, last: status.hitsLeft === 0 }, skill, events);
+        }
+        if (status.kind === 'leech' && source.alive && !invulnerable(game, unit)) {
+          // Swarm of Bats strikes again: once per caster, before the first steal.
+          const key = `${status.casterSide}-${status.casterSlot}-${status.skillId}`;
+          if (!again.has(key)) {
+            again.add(key);
+            events.push({ type: 'cast', actor: ref(source), skillId: status.skillId, characterId: source.id, name: status.skill,
+              harmful: true, targets: [], again: true });
+          }
+          leech(game, source, unit, status.amount + (unit.hp <= LOW_HP ? status.low || 0 : 0), skill, events);
         }
         if (status.kind === 'chain') {
           const unstruck = living(game, status.enemySide).filter(enemy => !status.struck.includes(enemy.slot));
           if (!unstruck.length) { status.until = game.turn; continue; }
-          const open = unstruck.filter(enemy => !has(game, enemy, 'invulnerable'));
+          const open = unstruck.filter(enemy => !invulnerable(game, enemy));
           if (!open.length) continue;
           const next = pickOne(game, open);
           status.struck.push(next.slot);
@@ -565,6 +665,8 @@
       if (effect.type === 'stun' || effect.type === 'sleep') score += 12;
       if (effect.type === 'bleed' && unit.luck >= (effect.luck || 0)) score += effect.amount * effect.turns;
       if (effect.type === 'steal') score += 8;
+      if (effect.type === 'leech') score += effect.amount * (effect.turns || 1);
+      if (effect.type === 'freeze' || effect.type === 'mark') score += 6;
     }
     if (skill.target === 'enemies') score *= 1.5;
     if (skill.bonus) score += skill.bonus.damage * modeStacks(game, unit, skill.bonus.mode);
@@ -600,7 +702,7 @@
 
   return {
     AETHER, COST_TYPES, MAX_HP, EXCHANGE_COST, ITEMS,
-    create, active, unitAt, living, statusesOf, has, stunned, blocked, skillAt, modeStacks, total, affordable, autoPayment, targets, usable,
+    LOW_HP, create, active, unitAt, living, statusesOf, has, invulnerable, stunned, blocked, skillAt, modeStacks, total, affordable, autoPayment, targets, usable,
     cooldownLeft, effectiveSkill, affinityMatch, planCosts, checkPlan, checkPayment, execute, endTurn, exchange, surrender,
     botPlan, isHarmful,
   };

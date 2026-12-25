@@ -995,3 +995,31 @@ body:has(#select:not([hidden]))::before { display: none; }
 .ff-item-detail:not(:empty) { display: block; margin-top: .35em; }
 .ff-stolen img { width: 1.8em; height: 1.8em; image-rendering: pixelated; vertical-align: middle; margin-right: .4em; }
 .ff-item .ff-nowrap { white-space: nowrap; }
+
+/* ---- Missions: locked characters, the mission box and the Missions window --------------------------------- */
+.ff-roster-item, .ff-char-item { position: relative; }
+.ff-roster-item.is-locked img, .ff-char-item.is-locked img { filter: grayscale(.85) brightness(.55); }
+.ff-lock {
+  position: absolute; top: 4px; left: 4px; z-index: 2; padding: 1px 4px; border-radius: 3px; border: 1px solid #ffd6e0;
+  background: #7a0f2a; color: #fff; font: 9px/1.2 var(--ff-font); letter-spacing: .5px; pointer-events: none;
+}
+.ff-char-item .ff-lock { top: 2px; left: 2px; font-size: 8px; }
+.ff-mission { margin: 8px 0; padding: 8px 10px; border: 2px solid #ffd6e0; border-radius: 6px; background: rgba(90, 8, 34, .55); }
+.ff-mission.is-done { border-color: #9fe8ef; background: rgba(8, 60, 90, .45); }
+.ff-mission p { margin: 0 0 6px; }
+.ff-mission-title { display: flex; gap: 8px; align-items: baseline; }
+.ff-mission-title span { color: #ffd6e0; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; }
+.ff-mission.is-done .ff-mission-title span { color: #9fe8ef; }
+.ff-mission-text { font-size: 13px; color: #e7ecff; }
+.ff-mission-bar { position: relative; display: block; height: 14px; border: 2px solid #eef1fa; border-radius: 4px; background: #05082e; overflow: hidden; }
+.ff-mission-bar i { display: block; height: 100%; background: linear-gradient(180deg, #ff9db8, #b0123d); }
+.ff-mission-bar b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #fff; text-shadow: 1px 1px 0 #000; }
+.ff-missions .ff-mission-row { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; align-items: center; margin: 0 0 12px; }
+.ff-missions .ff-mission-row img { width: 64px; height: 64px; border: 2px solid #eef1fa; border-radius: 6px; image-rendering: pixelated; }
+.ff-missions .ff-mission-row h3 { margin: 0 0 4px; }
+.ff-missions .ff-mission-row p { margin: 0 0 6px; }
+.ff-missions .ff-mission-row.is-done .ff-mission-bar i { background: linear-gradient(180deg, #c8fbff, #2f9fb0); }
+.ff-end-mission { margin: 0 0 14px; color: #ffd6e0; }
+.ff-end-mission.is-done { color: #ffe98a; font-weight: bold; }
+.ff-end-mission .ff-mission-bar { margin-top: 6px; }
+.ff-news-unlock { color: #ffd6e0; }

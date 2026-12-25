@@ -10,13 +10,14 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&display=swap">
   <link rel="stylesheet" href="../styles/battle-fx.css">
   <link rel="stylesheet" href="../styles/energy-fx.css?v=energy-fx-ff-1">
-  <link rel="stylesheet" href="ff-arena.css?v=34">
-  <script defer src="roster.js?v=32"></script>
-  <script defer src="engine.js?v=9"></script>
-  <script defer src="news.js?v=39"></script>
+  <link rel="stylesheet" href="ff-arena.css?v=35">
+  <script defer src="roster.js?v=33"></script>
+  <script defer src="missions.js?v=1"></script>
+  <script defer src="engine.js?v=10"></script>
+  <script defer src="news.js?v=40"></script>
   <script defer src="../scripts/battle-fx.js" data-asset-root="../"></script>
   <script defer src="../scripts/energy-fx.js?v=energy-fx-ff-1"></script>
-  <script defer src="app.js?v=25"></script>
+  <script defer src="app.js?v=26"></script>
 </head>
 <body class="arena-mode-ff" data-energy-word="AETHER">
   <main id="select" class="ff-screen ff-select" aria-label="Character select">
@@ -29,6 +30,7 @@
         <span class="on" aria-current="page">FINAL FANTASY</span>
       </nav>
       <div class="ff-topbtns">
+        <button type="button" id="open-missions">MISSIONS</button>
         <button type="button" id="open-news">NEWS</button>
         <a href="/final-fantasy">HOME</a>
       </div>
@@ -118,6 +120,7 @@
       <div class="ff-panel ff-end-panel" role="dialog" aria-labelledby="end-title">
         <p class="ff-end-title" id="end-title"></p>
         <p class="ff-end-message" id="end-message"></p>
+        <div id="end-mission"></div>
         <button type="button" class="ff-button" id="end-continue">CONTINUE</button>
       </div>
     </div>
@@ -173,6 +176,11 @@
     <button type="button" class="pb-btn" id="pb-log">Battle Log</button>
     <button type="button" class="pb-btn" id="pb-surrender">Surrender</button>
     <button type="button" class="pb-btn" data-close>Close</button>
+  </dialog>
+  <dialog id="missions-dialog" class="ff-panel ff-dialog ff-missions" aria-labelledby="missions-title">
+    <h2 class="ff-heading" id="missions-title">Missions</h2>
+    <div id="missions-body"></div>
+    <div class="ff-dialog-buttons"><button type="button" class="ff-button" data-close>CLOSE</button></div>
   </dialog>
   <dialog id="news-dialog" class="ff-panel ff-dialog ff-news" aria-labelledby="news-title">
     <h2 class="ff-heading" id="news-title">News</h2>
