@@ -43,6 +43,7 @@
           'Aim a skill and that character\'s other skills grey out. Its picture waits on the target with a gold edge until you press Confirm.',
           'Health bars fade from green through yellow to red.',
           'Random aether is a black crystal, cooldowns count only your own turns and pictures stay loaded.',
+          'A skill on cooldown shows the turns left as a big number in the middle of its picture.',
           'Numbers and game terms stand out in every description.',
           'On computers, each character\'s six effect boxes sit in one row.',
         ],
