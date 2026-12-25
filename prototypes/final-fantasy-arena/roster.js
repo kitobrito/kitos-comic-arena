@@ -335,7 +335,7 @@
     portrait: 'art/red-mage-face-pixel.png',
     render: 'art/red-mage-full-body-pixel.png',
     // Battlefield sprite cut from kito's Red Mage sheet; each skill row has its effect drawn around her.
-    sprite: { base: 'art/sprites/red-mage-', w: 200, h: 150, ax: 90, feet: 140, faces: 'right',
+    sprite: { base: 'art/sprites/red-mage-', w: 200, h: 150, ax: 90, feet: 140, faces: 'left',
       frames: { idle: 6, slash: 7, cure: 7, temper: 7, haste: 7, fira: 7, thundera: 7, blizzard: 7, hurt: 5, ko: 5, victory: 6 } },
     mainAether: 'intelligence', // the diamond beside the name in the wide-screen character list
     passive: {

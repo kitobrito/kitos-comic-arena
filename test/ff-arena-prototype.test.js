@@ -172,3 +172,14 @@ test('the held news post mentions the new homepage', () => {
   assert.equal(post.key, 'ff-arena-starter-kits-v1');
   assert.ok(post.paragraphs.some(text => text.includes('its own homepage at /final-fantasy')));
 });
+
+test('the Red Mage and the enemy team\'s faces look toward the other team', () => {
+  const { roster } = require('../prototypes/final-fantasy-arena/roster.js');
+  // The Red Mage's battle drawings look left, so she is flipped on your side and left as drawn on theirs.
+  assert.equal(roster.find(f => f.id === 'red-mage').sprite.faces, 'left');
+  const css = fs.readFileSync(path.join(folder, 'ff-arena.css'), 'utf8');
+  // Face pictures look right, so the enemy panel mirrors them toward your team, on phones and wide screens.
+  assert.match(css, /\.pb \.pb-enemy \.pb-card \.character-face \{ scale: -1 1; \}/);
+  assert.match(css, /\.ff-side\.enemy-characters \.character-face \{ scale: -1 1; \}/);
+  assert.doesNotMatch(css, /\.pb-ally[^{]*\.character-face \{[^}]*scale/);
+});

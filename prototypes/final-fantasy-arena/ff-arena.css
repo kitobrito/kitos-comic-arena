@@ -208,7 +208,9 @@ body:has(#battle:not([hidden])) {
 .ff-side.enemy-characters .ff-effects { justify-content: flex-end; }
 .ff-card { position: relative; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
 .ff-card .character-face { width: 104px; height: 104px; display: block; border-radius: 6px; border: 3px solid var(--ff-border); background: #0a1050; }
-.ff-side.enemy-characters .character-face { transform: scaleX(-1); }
+/* Face pictures all look right, so the enemy team's are mirrored to look toward your team. `scale` (not
+   `transform`) keeps them mirrored while the hit and attack animations move the face. */
+.ff-side.enemy-characters .character-face { scale: -1 1; }
 .ff-card-name { display: block; margin-top: 4px; font-size: 13px; font-weight: 700; }
 .ff-hp { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 6px; margin-top: 2px; font-size: 12px; }
 .ff-hp span { color: var(--ff-teal); font-weight: 700; }
@@ -534,6 +536,7 @@ body:has(#battle:not([hidden])) {
 .pb .ff-card.pb-card.is-dead::after { width: calc(9 * var(--u)); height: calc(9 * var(--u)); left: calc(.6 * var(--u)); top: 50%; transform: translateY(-50%); font-size: calc(3.6 * var(--u)); }
 .pb .ff-card.pb-card.is-targetable .character-face { border-color: var(--ff-pink); }
 .pb .ff-card.pb-card.is-targetable::before { left: calc(-2.4 * var(--u)); top: 50%; width: calc(4 * var(--u)); height: calc(2.6 * var(--u)); transform: translateY(-50%); }
+.pb .pb-enemy .pb-card .character-face { scale: -1 1; }
 .pb-enemy .ff-card.pb-card.is-targetable::before { left: auto; right: calc(-2.4 * var(--u)); transform: translateY(-50%) scaleX(-1); }
 
 .pb-scene {
