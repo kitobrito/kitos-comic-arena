@@ -55,7 +55,7 @@ test('the roster has Warrior, Black Belt, Thief, Red Mage and Black Mage kits an
     'Sword Slice|vitality+random|0|Physical,Instant', 'Cure|wisdom|0|Tactical,Instant',
     'Temper|random|3|Tactical,Instant', 'Haste|random|4|Tactical,Instant']);
   assert.deepEqual(Object.values(byId('red-mage').skills[0].jack).map(s => `${s.name}|${s.cost.join('+')}|${s.cooldown}|${s.classes.join(',')}`), [
-    'Fira|strength+random|0|Affliction,Instant', 'Thundera|intelligence+random|0|Magical,Instant', 'Blizzard|wisdom+random|0|Magical,Instant']);
+    'Fira|strength+random|0|Affliction,Instant', 'Thundera|intelligence+random|0|Magical,Instant', 'Blizzard|wisdom+random|1|Magical,Instant']);
   assert.equal(byId('red-mage').passive.name, 'Jack of All Trades');
   assert.equal(byId('thief').passive.name, 'Luck');
   assert.equal(byId('monk').passive.name, 'Combo');
@@ -415,6 +415,33 @@ test('Red Mage: Jack of All Trades picks slot 1 from her aether, and each skill 
   engine.endTurn(game);
   const gained = engine.endTurn(game).find(e => e.type === 'gain').types;
   assert.equal(red.jack, gained[0]);
+});
+
+test('Red Mage: Blizzard\'s 1 turn cooldown follows Blizzard, not her slot 1', () => {
+  const game = setup(['red-mage', 'warrior', 'monk'], ['thief', 'black-mage', 'white-mage']);
+  const red = game.teams[0][0];
+  red.jack = 'wisdom';
+  use(game, 0, 'Blizzard');
+  fullRound(game);
+  // Her next turn: Blizzard sits out 1 turn, but whatever else her aether brings is ready.
+  game.aether[0] = { ...all };
+  red.jack = 'wisdom';
+  assert.equal(engine.usable(game, red, 0).ok, false, 'Blizzard is on cooldown');
+  assert.equal(engine.cooldownLeft(game, red, 0), 1);
+  for (const type of ['vitality', 'strength', 'intelligence']) {
+    red.jack = type;
+    assert.equal(engine.usable(game, red, 0).ok, true, `${engine.skillAt(game, red, 0).name} is ready`);
+    assert.equal(engine.cooldownLeft(game, red, 0), 0);
+  }
+  // Using Fira now doesn't touch Blizzard's cooldown, and the turn after, Blizzard is ready again.
+  red.jack = 'strength';
+  use(game, 0, 'Fira', enemy(0));
+  fullRound(game);
+  game.aether[0] = { ...all };
+  red.jack = 'wisdom';
+  assert.equal(engine.usable(game, red, 0).ok, true, 'Blizzard is ready after sitting out 1 turn');
+  red.jack = 'strength';
+  assert.equal(engine.usable(game, red, 0).ok, true, 'Fira has no cooldown');
 });
 
 test('effects for future kits: defense, reduction, afflictions, heals and stuns', () => {
