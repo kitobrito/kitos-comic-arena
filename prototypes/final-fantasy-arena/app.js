@@ -173,7 +173,7 @@
     battle.mode = pick.mode;
     battle.names = pick.mode === 'bot' ? ['You', 'Computer'] : ['Player 1', 'Player 2'];
     battle.game = E.create({ teams: [pick.team.slice(), others], roster, firstSide: Math.random() < 0.5 ? 0 : 1 });
-    battle.queue = []; battle.picking = null; battle.busy = false;
+    battle.queue = []; battle.picking = null; battle.busy = false; battle.recent = []; renderRecent();
     battle.view = 'ally'; battle.focus = { ally: 0, enemy: 0 }; battle.enemyPick = null;
     Scene.reset();
     $('#select').hidden = true;
@@ -413,7 +413,8 @@
     info(el('h3', {}, `${fighterUnit.fighter.name}: ${skill.name}`), el('p', { class: 'ff-rich' }, rich(skill.description)), skillMeta(live),
       ...notes.map(note => el('p', { class: 'ff-hint ff-now' }, note)));
     phoneMove({ icon: skill.icon, title: skill.name, tag: `${fighterUnit.fighter.name} Skill`,
-      lines: [el('p', { class: 'ff-rich' }, rich(skill.description)), phoneMeta(live), ...notes.map(note => el('p', { class: 'ff-hint' }, note))] });
+      lines: [el('p', { class: 'ff-rich' }, rich(skill.description)), phoneMeta(live),
+        ...notes.map(note => el('p', { class: 'ff-hint' }, note))] });
   }
   function showPassive(fighterUnit) {
     const passive = fighterUnit.fighter.passive;
@@ -426,6 +427,33 @@
       lines: [el('p', { class: 'ff-rich' }, rich(passive.description)), now ? el('p', { class: 'ff-hint' }, now) : null] });
   }
 
+  // Recent moves: the last four skills used, newest first, with who used them and what they did.
+  // Each row shows the health change as "before - damage (after)", one line per character hit.
+  function renderRecent() {
+    const box = document.getElementById('pb-recent');
+    if (!box) return;
+    const change = hit => `${hit.before} ${hit.heal ? '+' : '-'} ${Math.abs(hit.after - hit.before)} (${hit.after})`;
+    const rows = (battle.recent || []).slice(-4).reverse().map(move => {
+      const hits = move.hits.filter(hit => hit.after !== hit.before);
+      const one = hits.length === 1 && move.targets.length <= 1;
+      return el('li', { class: `pb-recent-row ${move.mine ? 'is-mine' : 'is-theirs'}` },
+        el('img', { class: 'pb-recent-face', src: move.face, alt: '' }), el('img', { class: 'pb-recent-icon', src: move.icon, alt: '' }),
+        el('span', { class: 'pb-recent-text' }, el('b', {}, move.skill), ' ', move.targets.length ? `on ${[...new Set(move.targets)].join(', ')}` : '',
+          !one && hits.length ? el('small', { class: 'pb-recent-hits' }, hits.map(hit => `${hit.name} ${change(hit)}`).join(' · ')) : null),
+        el('span', { class: 'pb-recent-amount' }, one ? change(hits[0]) : move.note || ''));
+    });
+    box.replaceChildren(el('h4', {}, 'Recent moves'), rows.length ? el('ol', {}, ...rows) : el('p', { class: 'ff-hint' }, 'No moves yet.'));
+  }
+  function recordHit(event, heal) {
+    const move = battle.recent?.at(-1);
+    if (!move) return;
+    const target = unit(event.target);
+    const hit = move.hits.find(entry => entry.side === event.target.side && entry.slot === event.target.slot);
+    const before = heal ? event.hp - event.amount : event.hp + event.amount;
+    if (hit) hit.after = event.hp;
+    else move.hits.push({ side: event.target.side, slot: event.target.slot, name: target?.fighter.name || '', before, after: event.hp, heal });
+    renderRecent();
+  }
   // ---- Phone battle (tall screens) -----------------------------------------------------------------
   // Drawn alongside the desktop battle from the same state; CSS shows one or the other.
   function phoneMeta(skill) {
@@ -963,6 +991,10 @@
           const skill = actor.fighter.skills.find(entry => entry.id === event.skillId) || actor.fighter.skills[event.skill];
           info(el('h3', {}, event.chained ? `${skill.name} chains to another enemy` : `${actor.fighter.name} uses ${skill.name}`),
             el('p', { class: 'ff-rich' }, rich(skill.description)));
+          battle.recent = battle.recent || [];
+          battle.recent.push({ mine: event.actor.side === viewSide(), face: actor.fighter.portrait, icon: skill.icon, skill: skill.name,
+            targets: event.targets.map(ref => unit(ref)?.fighter.name).filter(Boolean), hits: [], note: '' });
+          renderRecent();
           $('#announce').textContent = `${actor.fighter.name} uses ${skill.name}.`;
           const moves = fx(() => Scene.cast(actor, skill, event.targets));
           await within(fx(() => window.BattleFX?.cast({
@@ -973,6 +1005,7 @@
           break;
         }
         case 'damage':
+          recordHit(event, false);
           setHp(event.target, event.hp);
           number(event.target, String(event.amount));
           if (event.amount) fx(() => window.BattleFX?.recoil(cardOf(event.target), -event.amount, { affliction: event.affliction }));
@@ -980,6 +1013,7 @@
           await wait(260);
           break;
         case 'heal':
+          recordHit(event, true);
           setHp(event.target, event.hp);
           number(event.target, String(event.amount), 'heal');
           if (event.amount) fx(() => window.BattleFX?.recoil(cardOf(event.target), event.amount));
@@ -1011,6 +1045,7 @@
           info(el('h3', {}, `${unit(event.actor).fighter.name} steals ${names.map(item => item.name).join(' and ')}`),
             ...names.map(item => el('p', { class: 'ff-rich' }, rich(`${item.name}: ${item.text}`))));
           $('#announce').textContent = `Stole ${names.map(item => item.name).join(' and ')}.`;
+          if (battle.recent?.length) { battle.recent.at(-1).note = `Stole ${event.items.length}`; renderRecent(); }
           for (const item of event.items) await within(fx(() => Scene.play(event.actor, `present-${item}`, {})), 900);
           break;
         }
