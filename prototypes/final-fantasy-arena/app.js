@@ -38,8 +38,8 @@
   const KEY_TERMS = ['destructible defense', 'affliction damage', 'combo points?', 'affinit(?:y|ies)', 'invulnerable', 'invulnerability',
     'stun(?:ned|ning|s)?', 'asleep', 'sleep(?:ing)?', 'stacks?', 'aether', 'Fire', 'Frost', 'Lightning', 'Strength', 'Intelligence',
     'Vitality', 'Wisdom', 'cooldowns?', 'evades?', 'evasion', 'damage reduction', 'reduces? damage', 'Luck points?', 'bleed(?:ing)?',
-    'critically strike', 'improved', 'non-damage skills', 'damage skills', 'random Aether', 'Red or White Aether', 'Health Potion', 'Mana Potion', 'Knife Sharpener', 'Iron Ring', 'Lucky Coin'];
-  const UNITS = '(?:additional |more |less |extra |affliction |piercing |destructible )?(?:damage|turns?|combo points?|Luck points?|health|defense|aether|times|items?)';
+    'critically strike', 'cleans(?:e|es|ed|ing)', 'nullif(?:y|ies)', 'revives?', 'improved', 'non-damage skills', 'damage skills', 'random Aether', 'Red or White Aether', 'Health Potion', 'Mana Potion', 'Knife Sharpener', 'Iron Ring', 'Lucky Coin'];
+  const UNITS = '(?:(?:additional|more|less|extra|affliction|piercing|destructible|magical) )*(?:damage|turns?|combo points?|Luck points?|health|defense|aether|times|items?)';
   const KEY_RE = (() => {
     const names = [...new Set(roster.flatMap(fighter => [...allSkills(fighter).map(skill => skill.name), fighter.passive?.name])
       .filter(name => name && !/^(Empty Skill)$/.test(name)))].sort((a, b) => b.length - a.length)
@@ -270,6 +270,8 @@
     tax: status => `Their skills cost ${status.amount} more random aether.`,
     bleed: status => `Bleeding: takes ${status.amount} piercing damage each turn.`,
     boost: status => `Deals ${status.amount} more damage, except affliction damage.`,
+    regen: status => `Regen: heals ${status.amount} and cleanses their afflictions each turn.`,
+    silence: status => `Silenced: their skills keep only their damage, and each new skill they use deals them ${status.amount} damage.`,
   };
   function effects(fighterUnit) {
     const game = battle.game;
@@ -778,7 +780,29 @@
       node.style.translate = `${Math.round(to.x - from.x - gap)}px ${Math.round(to.y - from.y)}px`;
       return wait(250);
     }
-    const BOLT_COLOURS = { fire: '#ff7a3d', frost: '#8fdcff', lightning: '#ffe14a' };
+    const BOLT_COLOURS = { fire: '#ff7a3d', frost: '#8fdcff', lightning: '#ffe14a', silence: '#c58cff' };
+    /**
+     * Plays one of the caster's effect sheets (White Mage's fx-*) over another actor, feet on their feet, then
+     * takes it away. The sheet uses the caster's frame size, so it lines up whoever it lands on.
+     */
+    function overlay(spec, name, actor) {
+      const count = spec?.frames[name];
+      if (!count || !actor) return Promise.resolve();
+      const H = 'var(--sprite-h)';
+      const img = el('img', { alt: '', src: `${spec.base}${name}.png`, style: `width:${count * 100}%` });
+      const box = el('div', { class: 'pb-sheet pb-overlay', style: `height:${H};width:calc(${H} * ${spec.w / spec.h});left:calc(${H} * ${-spec.ax / spec.h});top:calc(${H} * ${-spec.feet / spec.h})` }, img);
+      actor.node.append(box);
+      return new Promise(resolve => {
+        let frame = 0;
+        const step = () => {
+          if (frame >= count) { box.remove(); resolve(); return; }
+          img.style.left = `${-frame * 100}%`;
+          frame += 1;
+          setTimeout(step, 95);
+        };
+        step();
+      });
+    }
     /** A glowing spell that flies from the caster's hands to the target. */
     function bolt(actor, other, skill) {
       const scene = actor.node.closest('.pb-scene');
@@ -803,6 +827,15 @@
     }
     return {
       reset() { actors.clear(); game = null; },
+      /** Life: a fallen fighter stands back up. */
+      revive(ref) {
+        const actor = actors.get(key(ref));
+        if (!actor) return;
+        actor.once = null;
+        actor.loop = null;
+        actor.next = 0;
+        actor.node.classList.remove('is-dead');
+      },
       update(me, them) {
         const scene = $('#pb-scene');
         if (!scene || !battle.game) return;
@@ -850,10 +883,17 @@
           await dash(actor, null);
           return;
         }
-        const anim = skill.anim ? this.play(fighterUnit, skill.anim) : Promise.resolve();
+        // White Mage's Blink on herself plays her own teleport; on an ally she casts and the effect lands on them.
+        const onSelf = targets.length > 0 && !aimed.length;
+        const name = onSelf && skill.selfAnim ? skill.selfAnim : skill.anim;
+        const anim = name ? this.play(fighterUnit, name) : Promise.resolve();
         if (actor && (delivery === 'projectile' || delivery === 'area') && aimed.length) {
           await wait(240);
           await Promise.all(aimed.map(other => bolt(actor, other, skill)));
+        }
+        if (skill.overlay && actor) {
+          const on = targets.map(ref => actors.get(key(ref))).filter(other => other && (other !== actor || !skill.selfAnim));
+          if (on.length) { if (delivery !== 'projectile') await wait(260); await Promise.all(on.map(other => overlay(actor.spec, skill.overlay, other))); }
         }
         await anim;
       },
@@ -1092,7 +1132,7 @@
         case 'heal':
           recordHit(event, true);
           setHp(event.target, event.hp);
-          number(event.target, String(event.amount), 'heal');
+          if (event.amount) number(event.target, String(event.amount), 'heal');
           if (event.amount) fx(() => window.BattleFX?.recoil(cardOf(event.target), event.amount));
           await wait(260);
           break;
@@ -1133,6 +1173,22 @@
           break;
         case 'wake':
           number(event.target, 'AWAKE', 'small');
+          break;
+        case 'revive':
+          // Life: they stand back up (the heal that follows brings their health back).
+          fx(() => Scene.revive(event.target));
+          cardsOf(event.target).forEach(node => node.classList.remove('is-dead'));
+          fx(() => window.BattleFX?.reset(cardsOf(event.target)));
+          number(event.target, 'LIFE', 'small heal');
+          await wait(300);
+          break;
+        case 'cleanse':
+          number(event.target, 'CLEANSE', 'small heal');
+          await wait(220);
+          break;
+        case 'silenced':
+          number(event.actor, 'SILENCED', 'small');
+          await wait(300);
           break;
         case 'fizzle':
           number(event.actor, 'MISS', 'small');
@@ -1216,11 +1272,27 @@
         el('div', {}, el('h5', {}, skill.passive ? `Passive: ${skill.name}` : skill.name), el('p', {}, skill.description), skillMeta(skill)))));
   }
 
+  // A short part of a post: a title and a line or a few points, with a picture or a character's kit.
+  function newsSection(section) {
+    if (section.character) {
+      const card = kitCard(section.character);
+      // The section's short line takes the place of the character's longer description.
+      if (card && section.text) card.querySelector('.ff-news-kit-head p').textContent = section.text;
+      return card;
+    }
+    return el('section', { class: 'ff-news-section' },
+      section.title ? el('h4', {}, section.title) : null,
+      section.image ? el('img', { src: section.image.src, alt: section.image.alt }) : null,
+      section.text ? el('p', {}, section.text) : null,
+      section.items ? el('ul', {}, section.items.map(item => el('li', {}, item))) : null);
+  }
+
   function renderNews() {
     $('#news-body').replaceChildren(...NEWS.map(post => el('article', {},
       el('h3', {}, post.title), el('time', { datetime: post.date }, new Date(`${post.date}T12:00:00`).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })),
       post.image ? el('img', { src: post.image.src, alt: post.image.alt }) : null,
       post.paragraphs.map(text => el('p', {}, text)),
+      (post.sections || []).map(newsSection),
       (post.characters || []).map(kitCard))));
   }
 

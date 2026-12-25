@@ -19,7 +19,9 @@
 }(typeof globalThis !== 'undefined' ? globalThis : this, () => {
   const AETHER = ['strength', 'intelligence', 'vitality', 'wisdom'];
   const COST_TYPES = [...AETHER, 'random'];
-  const HARMFUL = new Set(['damage', 'afflict', 'stun', 'comboStrike', 'channel', 'chain', 'sleep', 'tax', 'bleed', 'steal']);
+  const HARMFUL = new Set(['damage', 'afflict', 'stun', 'comboStrike', 'channel', 'chain', 'sleep', 'tax', 'bleed', 'steal', 'silence']);
+  // White Mage's Silence: while it lasts, a skill the target uses keeps only these.
+  const DAMAGING = new Set(['damage', 'afflict', 'comboStrike', 'channel', 'chain', 'bleed']);
   // Pickpocket's five items, in the order kito listed them.
   const ITEMS = ['health', 'mana', 'knife', 'ring', 'coin'];
   const MAX_HP = 100;
@@ -42,7 +44,7 @@
       aether: [emptyPool(), emptyPool()], lastGain: [[], []], log: [],
       teams: teams.map((team, side) => team.map((id, slot) => ({
         id, side, slot, fighter: catalog.get(id), hp: MAX_HP, alive: true, statuses: [], readyAt: [0, 0, 0, 0], readyBy: {},
-        combo: 0, affinity: null, luck: catalog.get(id).passive?.luckStart || 0, jack: null,
+        combo: 0, affinity: null, luck: catalog.get(id).passive?.luckStart || 0, jack: null, cooldownUp: {},
       }))),
     };
     for (const team of game.teams) for (const unit of team) rollAffinity(game, unit);
@@ -88,6 +90,9 @@
     const skill = skillAt(game, unit, index);
     if (!skill) return skill;
     let result = skill;
+    // Life: every revive adds to its cooldown for the rest of the battle.
+    const up = unit.cooldownUp?.[skill.id] || 0;
+    if (up) result = { ...result, cooldown: result.cooldown + up };
     for (const [mode, change] of Object.entries(skill.modes || {})) if (modeStacks(game, unit, mode)) result = { ...result, ...change };
     // Dagger Stab: every skill costs 1 more random aether while it lasts.
     const tax = skill.empty ? 0 : Math.max(0, ...statusesOf(game, unit, 'tax').map(status => status.amount));
@@ -137,7 +142,8 @@
     if (!skill || skill.empty) return { mode: 'one', candidates: [] };
     const enemies = living(game, other(unit.side))
       .filter(enemy => !isHarmful(skill) || skill.ignoresInvulnerable || !has(game, enemy, 'invulnerable'));
-    const allies = living(game, unit.side);
+    // Life can also be used on a fallen ally.
+    const allies = skill.revives ? game.teams[unit.side] : living(game, unit.side);
     switch (skill.target) {
       case 'enemy': return { mode: 'one', candidates: enemies };
       case 'enemies': return { mode: 'all', candidates: enemies };
@@ -309,7 +315,7 @@
 
   /** One effect on one target. ctx: { bonus, scale } for this cast (Spellbook, Flurry, Dual Wield). */
   function apply(game, source, target, effect, skill, events, ctx) {
-    if (!target.alive) return;
+    if (!target.alive && !(effect.type === 'heal' && effect.revives)) return;
     // Knife Sharpener and Temper (ctx.boost) add to every hit but affliction damage.
     const strike = (amount, affliction = false) => Math.round(amount * ctx.scale) + ctx.bonus + (affliction ? 0 : ctx.boost || 0);
     switch (effect.type) {
@@ -361,18 +367,49 @@
         break;
       }
       case 'heal': {
+        if (!target.alive) {
+          // Life on a fallen ally: they stand back up with the heal as their health, and Life's cooldown grows for good.
+          target.alive = true;
+          target.hp = 0;
+          target.statuses = [];
+          target.combo = 0;
+          source.cooldownUp = { ...source.cooldownUp, [skill.id]: (source.cooldownUp?.[skill.id] || 0) + (effect.cooldownUp || 0) };
+          ctx.revived = true;
+          events.push({ type: 'revive', target: ref(target), skill: skill.name });
+          game.log.push(`${source.fighter.name}'s ${skill.name} brings ${target.fighter.name} back.`);
+        }
         const before = target.hp;
         target.hp = Math.min(MAX_HP, target.hp + Math.max(0, effect.amount));
         events.push({ type: 'heal', target: ref(target), amount: target.hp - before, hp: target.hp, skill: skill.name });
         game.log.push(`${source.fighter.name}'s ${skill.name} heals ${target.fighter.name} for ${target.hp - before}.`);
         break;
       }
+      case 'regen':
+        // Regen: heals and cleanses afflictions now, then again on each of the user's next turns.
+        regen(game, source, target, effect.amount, skill, events);
+        if ((effect.turns || 1) > 1) addStatus(game, source, target, effect, skill, events);
+        break;
+      case 'silence':
+        addStatus(game, source, target, effect, skill, events, { amount: effect.extra || 0 });
+        game.log.push(`${source.fighter.name}'s ${skill.name} silences ${target.fighter.name}.`);
+        break;
       case 'defense': case 'reduce': case 'invulnerable': case 'stun': case 'mode': case 'sleep': case 'boost':
         addStatus(game, source, target, effect, skill, events);
         game.log.push(`${source.fighter.name}'s ${skill.name} affects ${target.fighter.name}.`);
         break;
       default: break;
     }
+  }
+
+  /** Regen's heal and Cleanse: health back, and every affliction on them taken off. */
+  function regen(game, source, target, amount, skill, events) {
+    if (!target.alive) return;
+    const before = target.hp;
+    target.hp = Math.min(MAX_HP, target.hp + Math.max(0, amount));
+    events.push({ type: 'heal', target: ref(target), amount: target.hp - before, hp: target.hp, skill: skill.name });
+    const count = target.statuses.length;
+    target.statuses = target.statuses.filter(status => status.kind !== 'afflict');
+    if (target.statuses.length !== count) events.push({ type: 'cleanse', target: ref(target), kind: 'afflict', skill: skill.name });
   }
 
   function checkWinner(game) {
@@ -422,11 +459,24 @@
         // Knife Sharpener and Temper: more damage while they last (these stack), but not on affliction damage.
         boost: statusesOf(game, unit, 'boost').reduce((sum, status) => sum + status.amount, 0),
       };
+      // Silence: the skill keeps only its damage, and using it costs them more health afterwards.
+      const silence = statusesOf(game, unit, 'silence')[0];
+      const effects = silence ? skill.effects.filter(effect => effect.on !== 'self' && DAMAGING.has(effect.type)) : skill.effects;
+      if (silence) events.push({ type: 'silenced', actor: ref(unit), name: skill.name });
       for (let cast = 0; cast < (skill.hits || 1); cast++) {
-        for (const target of hit) for (const effect of skill.effects) if (effect.on !== 'self') apply(game, unit, target, effect, skill, events, ctx);
-        for (const effect of skill.effects) if (effect.on === 'self') apply(game, unit, unit, effect, skill, events, ctx);
+        for (const target of hit) for (const effect of effects) if (effect.on !== 'self') apply(game, unit, target, effect, skill, events, ctx);
+        for (const effect of effects) if (effect.on === 'self') apply(game, unit, unit, effect, skill, events, ctx);
         checkWinner(game);
         if (game.winner !== null) break;
+      }
+      // Life: a revive's longer cooldown starts with this use.
+      if (ctx.revived && !unit.fighter.skills[entry.skill]?.jack) {
+        unit.readyAt[entry.skill] = game.turn + 2 * (effectiveSkill(game, unit, entry.skill).cooldown + 1);
+      }
+      if (silence && silence.amount && game.winner === null) {
+        const caster = game.teams[silence.casterSide][silence.casterSlot] || unit;
+        hurt(game, caster, unit, silence.amount, { name: silence.skill, id: silence.skillId }, events, { fromSkill: true });
+        checkWinner(game);
       }
     });
     return events;
@@ -440,6 +490,7 @@
         const source = game.teams[status.casterSide][status.casterSlot] || unit;
         const skill = { name: status.skill, id: status.skillId };
         if (status.kind === 'afflict') hurt(game, source, unit, status.amount, skill, events, { affliction: true });
+        if (status.kind === 'regen') regen(game, source, unit, status.amount, skill, events);
         if (status.kind === 'bleed') hurt(game, source, unit, status.amount, skill, events, { piercing: true });
         if (status.kind === 'channel' && source.alive && !has(game, unit, 'invulnerable')) {
           hurt(game, source, unit, status.amount, skill, events, { piercing: status.piercing, fromSkill: true });
