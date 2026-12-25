@@ -10286,6 +10286,9 @@ app.use('/pokemon-campaign', require('./prototypes/pokemon-campaign/access.cjs')
 app.use('/final-fantasy-arena', require('./prototypes/final-fantasy-arena/access.cjs')({
     resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname,
 }));
+// Its homepage (like /shinobi for Shinobi Arena), behind the same administrators-only check.
+app.get(['/final-fantasy', '/final-fantasy.html'], require('./prototypes/final-fantasy-arena/access.cjs').homePage(
+    require('./prototypes/final-fantasy-arena/access.cjs')({ resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname })));
 
 app.get(POKEMON_UNISON_PREVIEW_PATH, (req, res, next) => {
     const requestedPath = String(req.originalUrl || '').split('?')[0];
@@ -10374,6 +10377,7 @@ const PUBLIC_SCRIPTS_FILES = new Set([
     '/scripts/energy-fx.js',
     '/scripts/ui-poll.js',
     '/scripts/tri-portal.js',
+    '/scripts/ff-arena-switch.js',
     '/scripts/shattered-portal.js',
     '/scripts/split-hub.js',
     '/scripts/ui-layout.js',

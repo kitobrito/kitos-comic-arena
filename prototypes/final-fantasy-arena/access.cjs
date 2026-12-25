@@ -1,7 +1,7 @@
 'use strict';
 
-// Final Fantasy Arena prototype: private for now. Served at /final-fantasy-arena/ to signed-in
-// administrators only; everyone else gets a sign-in page, and the files under /prototypes/ are never
+// Final Fantasy Arena prototype: private for now. Served at /final-fantasy-arena/ (and its homepage,
+// home.html, at /final-fantasy) to signed-in administrators only; everyone else gets a sign-in page, and the files under /prototypes/ are never
 // served directly (see isFinalFantasySourcePath, used by server.js).
 const { readFile } = require('node:fs/promises');
 const { join, normalize, sep } = require('node:path');
@@ -57,6 +57,14 @@ module.exports = function createFinalFantasyArenaHandler({ resolveUser, reposito
             res.statusCode = error.code === 'ENOENT' ? 404 : 503;
             res.end(error.code === 'ENOENT' ? 'Not found.' : 'Preview unavailable.');
         }
+    };
+};
+
+// /final-fantasy: the arena's homepage (home.html), through the same administrators-only handler.
+module.exports.homePage = function (handler) {
+    return function finalFantasyHome(req, res) {
+        req.url = `/home.html${String(req.url || '').includes('?') ? req.url.slice(req.url.indexOf('?')) : ''}`;
+        return handler(req, res);
     };
 };
 

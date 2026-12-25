@@ -130,3 +130,45 @@ test('an aimed skill greys out its character and waits in its target\'s effect b
   const { paragraphs } = require('../prototypes/final-fantasy-arena/news.js')[0];
   assert.ok(paragraphs.join(' ').includes('waits in the target\'s effect boxes'));
 });
+
+test('the Final Fantasy homepage is for administrators only, like the arena', async () => {
+  const home = handlerUser => {
+    const handler = access.homePage(access({ resolveUser: async () => handlerUser, repositoryRoot: root }));
+    const res = { statusCode: 200, headers: {}, body: null, setHeader(k, v) { this.headers[k.toLowerCase()] = v; }, end(body) { this.body = body; } };
+    return Promise.resolve(handler({ url: '/', originalUrl: '/final-fantasy', method: 'GET' }, res)).then(() => res);
+  };
+  assert.equal((await home(null)).statusCode, 401);
+  assert.equal((await home({ username: 'someone', role: 'player' })).statusCode, 403);
+  const admin = await home({ username: 'kito', role: 'admin' });
+  assert.equal(admin.statusCode, 200);
+  assert.match(String(admin.body), /FINAL FANTASY<\/span> ARENA/);
+  assert.equal(admin.headers['x-robots-tag'], 'noindex, nofollow, noarchive');
+  const server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
+  assert.match(server, /app\.get\(\['\/final-fantasy', '\/final-fantasy\.html'\], require\('\.\/prototypes\/final-fantasy-arena\/access\.cjs'\)\.homePage\(/);
+  // Its files are all there, and it switches to every other arena's homepage.
+  const html = fs.readFileSync(path.join(folder, 'home.html'), 'utf8');
+  for (const [, ref] of html.matchAll(/(?:src|href)="\/final-fantasy-arena\/([^"?#]+)[^"]*"/g)) assert.ok(fs.existsSync(path.join(folder, ref)), `missing ${ref}`);
+  for (const href of ['/comic', '/pokemon', '/shinobi', '/final-fantasy-arena/']) assert.ok(html.includes(`href="${href}"`), href);
+  const css = fs.readFileSync(path.join(folder, 'ff-home.css'), 'utf8');
+  for (const [, ref] of css.matchAll(/url\('([^']+)'\)/g)) assert.ok(fs.existsSync(path.join(folder, ref)), `missing ${ref}`);
+  // The arena's Home button leads to it.
+  assert.match(fs.readFileSync(path.join(folder, 'index.html'), 'utf8'), /<a href="\/final-fantasy">HOME<\/a>/);
+});
+
+test('only administrators get the Final Fantasy button in the other arenas\' switches', () => {
+  const script = fs.readFileSync(path.join(root, 'scripts/ff-arena-switch.js'), 'utf8');
+  assert.match(script, /fetch\('\/api\/me'/);
+  assert.match(script, /admin = isAdmin\(d && d\.user\);\s*if \(!admin\) return;/);
+  assert.match(script, /\.home-arena-switch, \.reference-game-switch/);
+  const portal = fs.readFileSync(path.join(root, 'scripts/tri-portal.js'), 'utf8');
+  assert.match(portal, /\/scripts\/ff-arena-switch\.js/);
+  assert.match(portal, /if \(\/\^final-fantasy\/\.test\(bare\)\) return "final-fantasy";/);
+  const server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
+  assert.ok(server.includes("'/scripts/ff-arena-switch.js',"), 'the switch script is public');
+});
+
+test('the held news post mentions the new homepage', () => {
+  const [post] = require('../prototypes/final-fantasy-arena/news.js');
+  assert.equal(post.key, 'ff-arena-starter-kits-v1');
+  assert.ok(post.paragraphs.some(text => text.includes('its own homepage at /final-fantasy')));
+});
