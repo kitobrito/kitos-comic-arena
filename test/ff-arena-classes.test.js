@@ -292,3 +292,31 @@ test('the editor keeps classes to kito\'s tiers: one damage class, one action ty
   assert.deepEqual(tools.cleanClasses(['Invisible'], ['Physical', 'Action']), ['Physical', 'Ongoing', 'Invisible']);
   assert.deepEqual(tools.cleanClasses([]), ['Physical', 'Instant']);
 });
+
+test('a class changed in the Characters & Skills editor changes how the skill plays (kito, Dec 25)', () => {
+  const tools = require('../prototypes/final-fantasy-arena/character-edits.js');
+  const fresh = JSON.parse(JSON.stringify(roster));
+  tools.apply(fresh, []);
+  // Ice made Bypassing and Affliction; Vampire Claw made Instant instead of Control.
+  const edits = [
+    tools.clean('black-mage', { skills: { 'black-mage-ice': { classes: ['Affliction', 'Instant', 'Bypassing'] } } }),
+    tools.clean('vampire-lord', { skills: { 'vampire-lord-vampire-claw': { classes: ['Physical', 'Instant'] } } }),
+  ];
+  tools.apply(fresh, edits);
+  const game = engine.create({ teams: [['black-mage', 'vampire-lord', 'thief'], ['stunner', 'red-mage', 'white-mage']], roster: [...fresh, stunner], random: () => 0 });
+  game.aether = [{ ...all }, { ...all }];
+  pass(game);
+  engine.execute(game, [{ slot: 0, skill: 1, target: enemy(0) }], []); // stunner guards
+  pass(game);
+  const bm = game.teams[0][0];
+  const ice = fresh.find(f => f.id === 'black-mage').skills.findIndex(s => s.name === 'Ice');
+  assert.ok(engine.targets(game, bm, ice).candidates.includes(game.teams[1][0]), 'Bypassing from the editor lets Ice target an invulnerable enemy');
+  game.teams[1][2].statuses.push({ kind: 'reduce', amount: 10, until: game.turn + 4, casterSide: 1, casterSlot: 2, action: 'Instant', harmful: false });
+  const claw = fresh.find(f => f.id === 'vampire-lord').skills.findIndex(s => s.name === 'Vampire Claw');
+  engine.execute(game, [{ slot: 0, skill: ice, target: enemy(2) }, { slot: 1, skill: claw, target: enemy(1) }], []);
+  assert.equal(game.teams[1][2].hp, 85, 'Affliction from the editor makes Ice\'s damage go through reduction');
+  pass(game);
+  engine.execute(game, [{ slot: 1, skill: 3, target: enemy(1) }], ['strength']); // the Red Mage's Haste
+  assert.ok(engine.invulnerable(game, game.teams[1][1]));
+  assert.ok(engine.effectsOn(game, game.teams[1][1]).some(e => e.kind === 'channel'), 'an Instant Vampire Claw is not cancelled by invulnerability');
+});
