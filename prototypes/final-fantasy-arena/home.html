@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html id="reference-home" lang="en" data-home-design="classic-reference">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>Final Fantasy Arena Home</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Cinzel:wght@600;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles/tri-portal.css?v=no-tap-zoom-v1" />
+  <style>
+    /* The base the Comic / Pokémon homepage gets from index.html; reference-home.css does the rest. */
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    .app a { color: inherit; }
+    .group { margin: 0 0 12px; }
+    .group-title { margin: 0 0 8px; }
+    .nav { display: flex; flex-direction: column; }
+    .nav-link { text-decoration: none; }
+    .classic-bullet-list { margin: 0; padding-left: 14px; }
+    .release-grid img { max-width: 100%; }
+    .main .hero { padding: 10px; }
+    .main .hero-copy p { margin: 4px 0; }
+    .news-shell { padding: 0 10px 10px; }
+  </style>
+  <!-- Final Fantasy Arena's homepage: the same frame as the Comic, Pokémon and Shinobi homepages
+       (tri-portal.js loads reference-site.css), in Final Fantasy's blue menus. Private for now:
+       served at /final-fantasy to administrators only, like the arena itself. -->
+  <script src="/scripts/tri-portal.js?v=final-fantasy-1"></script>
+  <link rel="stylesheet" href="/final-fantasy-arena/ff-home.css?v=1" />
+  <script src="/final-fantasy-arena/roster.js?v=26" defer></script>
+  <script src="/final-fantasy-arena/news.js?v=30" defer></script>
+  <script src="/final-fantasy-arena/home.js?v=1" defer></script>
+</head>
+<body class="home-classic-page home-arena-ff reference-home tp-native" data-page-arena="final-fantasy">
+  <div class="app">
+    <section class="reference-masthead" aria-label="Game navigation">
+      <img class="reference-mascot reference-mascot-ff" src="/final-fantasy-arena/art/warrior-render-pixel.png" alt="The Warrior">
+      <section class="group">
+        <nav class="nav" aria-label="Main game navigation">
+          <a class="nav-link active" href="/final-fantasy" aria-current="page"><span>Startpage</span></a>
+          <a class="nav-link play-now" href="/final-fantasy-arena/"><span>Start Playing</span></a>
+          <a class="nav-link" href="#ff-characters"><span>Characters</span></a>
+          <a class="nav-link" href="#news-feed"><span>News</span></a>
+          <a class="nav-link reference-discord" href="https://discord.gg/j3uV3Y4HAw" target="_blank" rel="noopener noreferrer"><span>Discord</span></a>
+        </nav>
+      </section>
+    </section>
+    <header class="reference-banner">
+      <div class="brand">
+        <div class="brand-copy">
+          <div class="brand-name"><span>FINAL FANTASY</span> ARENA</div>
+          <div class="brand-tagline">Your Final Fantasy online multiplayer game</div>
+        </div>
+      </div>
+      <div class="reference-banner-art reference-banner-ff">
+        <img class="reference-banner-scene" src="/final-fantasy-arena/art/character-select-background.jpg" alt="">
+      </div>
+    </header>
+
+    <aside class="sidebar panel">
+      <section class="group reference-community">
+        <h2 class="group-title">Our Community</h2>
+        <p>Meet other players, find a team, and follow the latest updates.</p>
+        <a href="https://discord.gg/j3uV3Y4HAw" target="_blank" rel="noopener noreferrer">Join Discord</a>
+      </section>
+      <section class="group reference-resources">
+        <h2 class="group-title">Arena Links</h2>
+        <a class="nav-link" href="/final-fantasy-arena/"><span>Play the prototype</span></a>
+        <a class="nav-link" href="#ff-characters">Final Fantasy Characters and Skills</a>
+        <div class="home-arena-switch has-ff" role="group" aria-label="Choose website arena">
+          <a class="home-arena-switch-button" id="home-arena-comic" href="/comic">Comic</a>
+          <a class="home-arena-switch-button" id="home-arena-pokemon" href="/pokemon">Pokémon</a>
+          <a class="home-arena-switch-button" id="home-arena-shinobi" href="/shinobi">Shinobi</a>
+          <a class="home-arena-switch-button active" id="home-arena-final-fantasy" href="/final-fantasy" aria-current="page">Final Fantasy</a>
+        </div>
+        <a class="reference-portal-link" href="/shattered">Shattered TCG</a>
+        <a class="reference-portal-link" href="/split">All arenas</a>
+      </section>
+      <section class="group ff-account">
+        <h2 class="group-title">Your Account</h2>
+        <p id="ff-account">Checking your account…</p>
+      </section>
+      <section class="group auth-shell">
+        <h2 class="group-title">Latest News</h2>
+        <ul class="classic-bullet-list" id="ff-latest-news"><li>Loading the latest headlines…</li></ul>
+      </section>
+    </aside>
+
+    <main class="main" aria-label="Arena news and updates">
+      <section class="hero">
+        <div class="hero-copy">
+          <h1 id="home-arena-title" class="hero-title">Final Fantasy Arena</h1>
+          <p id="home-arena-description">Choose your party. Gather your aether. Restore the light.</p>
+          <a class="ff-play-link" href="/final-fantasy-arena/">Play Final Fantasy Arena</a>
+          <p class="reference-intro-note"><strong>ADMIN PREVIEW</strong> Only administrators can see this page and the arena until it is announced.</p>
+        </div>
+      </section>
+      <section class="news-shell">
+        <section id="news-feed" class="news-feed">
+          <div id="news-feed-content"><p>Loading news…</p></div>
+        </section>
+      </section>
+    </main>
+
+    <aside class="aside panel">
+      <section class="group reference-spotlight">
+        <h2 class="group-title">Character Spotlight</h2>
+        <a class="reference-spotlight-art ff-spotlight" id="ff-spotlight" href="#ff-characters">
+          <img src="/final-fantasy-arena/art/red-mage-full-body-pixel.png" alt="Red Mage">
+        </a>
+      </section>
+      <section class="group auth-shell">
+        <h2 class="group-title">First Time Playing?</h2>
+        <p class="group-note">Pick a party of three. Every turn brings aether in four colours: red Strength, blue Intelligence, green Vitality and white Wisdom. Spend it on skills, and trade 2 of one for 1 of another with Exchange.</p>
+        <p class="group-note"><a href="/final-fantasy-arena/">Open the prototype</a></p>
+      </section>
+      <section class="release-panel" aria-label="Final Fantasy Arena characters">
+        <div class="section-heading"><div><h2 class="release-title" id="ff-characters">New Drops</h2></div></div>
+        <div class="release-grid" id="ff-new-drops"></div>
+      </section>
+      <section class="group ff-status">
+        <h2 class="group-title">Prototype Status</h2>
+        <ul class="classic-bullet-list">
+          <li>Practice games against the computer</li>
+          <li>Local games for two players on one device</li>
+          <li>Ladder, missions and accounts come later</li>
+        </ul>
+      </section>
+    </aside>
+  </div>
+</body>
+</html>

@@ -43,6 +43,11 @@
       shinobiCSS.href = "/styles/shinobi-site.css?v=arrange-characters-1";
       doc.head.appendChild(shinobiCSS);
     }
+    // Final Fantasy Arena is private for now: this adds it to the arena switches for administrators only.
+    var ffSwitch = doc.createElement("script");
+    ffSwitch.src = "/scripts/ff-arena-switch.js?v=1";
+    ffSwitch.defer = true;
+    doc.head.appendChild(ffSwitch);
     if (/^shattered(-|$)/.test(file)) {
       root.setAttribute("data-sr-theatre", "");
       var theatreCSS = doc.createElement("link");
@@ -63,7 +68,7 @@
   // ---- Which page is this? --------------------------------------------------
   var bare = file.replace(/\.html$/, "");
   var SECTION_OF = {
-    "": "home", "index": "home", "comic": "home", "pokemon": "home", "pokemon-home": "home", "shinobi": "home", "shinobi-home": "home", "shattered": "home",
+    "": "home", "index": "home", "final-fantasy": "home", "comic": "home", "pokemon": "home", "pokemon-home": "home", "shinobi": "home", "shinobi-home": "home", "shattered": "home",
     "split": "split",
     "missions": "missions", "pokemon-missions": "missions", "shinobi-missions": "missions",
     "charactersandskills": "characters", "pokemon-charactersandskills": "characters", "shinobi-charactersandskills": "characters", "shattered-factions": "characters",
@@ -120,6 +125,8 @@
   // The game a page belongs to. Pages that serve both arenas follow ?arena= or the last arena used.
   function pageGame() {
     var q = (params.get("universe") || params.get("arena") || "").toLowerCase();
+    // Final Fantasy Arena's homepage (admins only for now) has its own theme and isn't a saved choice.
+    if (/^final-fantasy/.test(bare)) return "final-fantasy";
     if (/^shattered/.test(bare)) return "shattered";
     if (/^pokemon/.test(bare)) return "pokemon";
     if (/^shinobi/.test(bare)) return "shinobi";
