@@ -177,6 +177,12 @@ test('the Red Mage and the enemy team\'s faces look toward the other team', () =
   const { roster } = require('../prototypes/final-fantasy-arena/roster.js');
   // The Red Mage's battle drawings look left, so she is flipped on your side and left as drawn on theirs.
   assert.equal(roster.find(f => f.id === 'red-mage').sprite.faces, 'left');
+  // The Thief's standing frames look left while his move sheets look right, so each sheet turns on its own.
+  const thief = roster.find(f => f.id === 'thief').sprite;
+  assert.equal(thief.faces, 'right');
+  assert.equal(thief.facing.idle, 'left');
+  const app = fs.readFileSync(path.join(folder, 'app.js'), 'utf8');
+  assert.match(app, /actor\.spec\.facing\?\.\[name\] \|\| actor\.spec\.faces/);
   const css = fs.readFileSync(path.join(folder, 'ff-arena.css'), 'utf8');
   // Face pictures look right, so the enemy panel mirrors them toward your team, on phones and wide screens.
   assert.match(css, /\.pb \.pb-enemy \.pb-card \.character-face \{ scale: -1 1; \}/);
