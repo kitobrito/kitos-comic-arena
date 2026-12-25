@@ -9,6 +9,9 @@ const { roster, aether } = require('./roster.js');
 
 const costText = costs => (costs.length ? costs.map(cost => `1 ${aether[cost].name}`).join(', ') : 'None');
 
+// Pickpocket's items are pictures in the arena; the site's news spells each one out.
+const itemText = skill => (skill.items || []).map(item => ` ${item.name}: ${item.text}`).join('');
+
 // The site's news can't draw Final Fantasy characters, so a post that shows kits lists every skill in full.
 function kitParagraphs(id) {
     const fighter = roster.find(entry => entry.id === id);
@@ -16,7 +19,7 @@ function kitParagraphs(id) {
     const lines = [`${fighter.name}: ${fighter.description}`];
     if (fighter.passive) lines.push(`${fighter.name}, Passive: ${fighter.passive.name}. ${fighter.passive.description}`);
     for (const skill of [...fighter.skills, ...fighter.skills.flatMap(entry => Object.values(entry.jack || {}))]) {
-        lines.push(`${fighter.name}, ${skill.name}. ${skill.description} Cost: ${costText(skill.cost)}. ` +
+        lines.push(`${fighter.name}, ${skill.name}. ${skill.description}${itemText(skill)} Cost: ${costText(skill.cost)}. ` +
             `Cooldown: ${skill.cooldown}. Classes: ${skill.classes.join(', ')}.`);
     }
     return lines;

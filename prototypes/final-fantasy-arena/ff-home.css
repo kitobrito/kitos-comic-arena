@@ -145,3 +145,15 @@ html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-home-section-list { margin: 10px 0 0 !important; padding-left: 18px !important; }
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .main .ff-home-section-list li { margin: 0 0 8px !important; color: #fff !important; font: 12.5px/1.5 'Trebuchet MS', Verdana, sans-serif !important; text-shadow: 1px 1px 0 #0009 !important; }
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-home-section .ff-home-skill:first-of-type { margin-top: 14px; }
+
+/* Pickpocket's items: a picture and a few words each under the description; tapping one shows it in full. */
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-home-items { margin: 4px 0 3px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-home-items-row { display: flex; flex-wrap: wrap; gap: 4px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-home-item { flex: 1 1 0; min-width: 50px; max-width: 78px; display: inline-flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 2px 3px; border: 1px solid rgba(238, 241, 250, .35); border-radius: 5px; background: rgba(5, 10, 50, .55); color: #e7ecff; font: inherit; cursor: pointer; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-home-item:hover, html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-home-item:focus-visible, html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-home-item[aria-pressed="true"] { border-color: #4fd2dc; box-shadow: 0 0 6px rgba(79, 210, 220, .7); outline: none; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-home-item-art { width: 26px; height: 26px; image-rendering: pixelated; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-home-item small { font-size: 9px; line-height: 1.2; text-align: center; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-home-item .ff-home-crystal { vertical-align: -1px; margin: 0 1px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .main .ff-home-item-detail { margin: 4px 0 0 !important; font-size: 11px !important; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .main .ff-home-item-detail:empty { display: none; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-home-nowrap { white-space: nowrap; }

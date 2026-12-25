@@ -24,7 +24,8 @@
  *   { type: 'tax', amount, turns }             their skills cost `amount` more random aether (refreshes, doesn't stack)
  *   { type: 'bleed', amount, turns, luck }     spends `luck` of the user's Luck points, if he has them, to make the
  *                                              target bleed: piercing damage on each of the user's next `turns` turns
- *   { type: 'steal', count }                   Pickpocket: `count` different random items (a mode can set `steals`)
+ *   { type: 'steal', count }                   Pickpocket: `count` different random items (a mode can set `steals`);
+ *                                              the skill's `items` list names and pictures them
  *   { type: 'invulnerable', luckOnEnd }        gives the user Luck points when it ends
  *   { type: 'boost', amount, turns }           their skills deal `amount` more damage (not affliction damage)
  *   { type: 'cleanse', kind }                  Cleanse: removes every status of that kind from them (Cure: 'afflict')
@@ -272,7 +273,16 @@
       },
       {
         id: 'thief-pickpocket', anim: 'steal', name: 'Pickpocket', icon: 'art/thief-pickpocket-px36.png',
-        description: 'The Thief steals one of five possible items from an enemy\'s pocket at random, each providing a unique benefit. Health Potion: restores 15 health to the Thief. Mana Potion: steals 1 Red or White Aether. Knife Sharpener: increases the Thief\'s damage by 5 for 3 turns. Iron Ring: grants the Thief 15 destructible defense for 2 turns. Lucky Coin: generates 1 Luck point. These bonuses stack. The same item cannot be stolen more than once per turn.',
+        description: 'The Thief steals 1 of these items from an enemy\'s pocket at random. Their bonuses stack, but the same item can\'t be stolen twice in one turn.',
+        // Shown as pictures under the description, each with a few words (`short`, where {strength} and {wisdom}
+        // draw that aether's crystal); tapping one shows its full `text`. Ids match the engine's ITEMS.
+        items: [
+          { id: 'health', name: 'Health Potion', icon: 'art/thief-item-health-px16.png', short: '+15 health', text: 'Restores 15 health to the Thief.' },
+          { id: 'mana', name: 'Mana Potion', icon: 'art/thief-item-mana-px16.png', short: 'Steal {strength}\u00a0or\u00a0{wisdom}', text: 'Steals 1 Red or White Aether.' },
+          { id: 'knife', name: 'Knife Sharpener', icon: 'art/thief-item-knife-px16.png', short: '+5 damage, 3 turns', text: 'Increases the Thief\'s damage by 5 for 3 turns.' },
+          { id: 'ring', name: 'Iron Ring', icon: 'art/thief-item-ring-px16.png', short: '15 defense, 2 turns', text: 'Grants the Thief 15 destructible defense for 2 turns.' },
+          { id: 'coin', name: 'Lucky Coin', icon: 'art/thief-item-coin-px16.png', short: '+1 Luck', text: 'Generates 1 Luck point.' },
+        ],
         cost: ['vitality'], cooldown: 1, classes: ['Tactical', 'Instant'], target: 'enemy',
         effects: [{ type: 'steal', count: 1 }],
         modes: { gloves: { cooldown: 0, steals: 2 } },

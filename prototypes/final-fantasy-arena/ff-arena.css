@@ -978,3 +978,20 @@ body:has(#select:not([hidden]))::before { display: none; }
 }
 .ff-number.small.heal { color: #7dff9c; }
 .pb-overlay { z-index: 2; }
+
+/* Pickpocket's items: a picture and a few words each, under the description. Sized in em, so they follow
+   whatever text size the description has (character select, battle, phone, news). Tapping one shows it in full. */
+.ff-items-line { margin: .25em 0 .5em; }
+.ff-items { display: flex; flex-wrap: wrap; gap: .35em; }
+.ff-item {
+  flex: 1 1 0; min-width: 0; max-width: 7em; display: inline-flex; flex-direction: column; align-items: center; gap: .15em;
+  padding: .3em .15em .25em; border: 1px solid rgba(238, 241, 250, .35); border-radius: .45em; background: rgba(5, 10, 50, .55);
+  color: inherit; font: inherit; cursor: pointer;
+}
+.ff-item:hover, .ff-item:focus-visible, .ff-item[aria-pressed="true"] { border-color: #4fd2dc; box-shadow: 0 0 6px rgba(79, 210, 220, .7); outline: none; }
+.ff-items-line .ff-item img, .ff-news .ff-news-skill .ff-item img { width: 2.6em; height: 2.6em; image-rendering: pixelated; border: 0; border-radius: 0; }
+.ff-item small { font-size: .78em; line-height: 1.15; text-align: center; color: #e7ecff; }
+.ff-items-line .ff-item small .ff-crystal { width: .95em; height: 1.1em; vertical-align: -.2em; }
+.ff-item-detail:not(:empty) { display: block; margin-top: .35em; }
+.ff-stolen img { width: 1.8em; height: 1.8em; image-rendering: pixelated; vertical-align: middle; margin-right: .4em; }
+.ff-item .ff-nowrap { white-space: nowrap; }
