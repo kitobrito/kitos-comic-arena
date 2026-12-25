@@ -79,7 +79,7 @@ test('the announcement is ready but held back while the arena is private', async
   // The starter kits post comes second and lists every new skill in full.
   const kits = saved[1].update.$set;
   assert.equal(saved[1].query._id.id, '6a211c1100000000000000f2');
-  assert.match(kits.title, /Warrior, Black Belt, Thief, Red Mage, White Mage and Black Mage/);
+  assert.match(kits.title, /Warrior, Black Belt, Thief, Red Mage, White Mage, Black Mage and the Vampire Lord/);
   const kitText = kits.paragraphs.join(' ');
   for (const line of ['Sword Slash. The Warrior slashes one enemy with his sword, dealing 20 damage. Cost: 1 Strength. Cooldown: 0. Classes: Physical, Instant.',
     'Passive: Combo.', 'Strong Uppercut', 'Flurry of Punches', 'Evasive Dodge', 'Dual Wield Mode', 'Sword Parry',
@@ -87,7 +87,9 @@ test('the announcement is ready but held back while the arena is private', async
     'Passive: Luck.', 'Dagger Stab.', 'Pickpocket.', 'Thief Gloves.', 'Backflip.',
     'Passive: Jack of All Trades.', 'Sword Slice.', 'Cure.', 'Temper.', 'Haste.', 'Fira.', 'Thundera.', 'Blizzard.',
     'Silence.', 'Regen. For 2 turns, heals your entire team 15HP and cleanses their harmful affliction skills each turn. Cost: 1 Random, 1 Random. Cooldown: 3. Classes: Tactical, Control.',
-    'Life.', 'Blink.', 'cleanses all affliction skills from them', 'maximum of 10 combo points']) assert.ok(kitText.includes(line), line);
+    'Life.', 'Blink.', 'cleanses all affliction skills from them', 'maximum of 10 combo points',
+    'Vampire Lord, Unlock: Win 8 battles against the computer with a hero on your team.', 'Vampire Claw.', 'Gaze (Dazzle).', 'Vampire Bite.', 'Flee.',
+    'Swarm of Bats. Vampire Lord becomes invulnerable for 2 turns']) assert.ok(kitText.includes(line), line);
   assert.ok(!/ [-–—] /.test(kitText), 'no dashes');
   assert.ok(!/\bMonk\b/.test(kitText.replace('under the name Monk', '')), 'the post calls him the Black Belt');
   const ids = ['6a211c1100000000000000f1', '6a211c1100000000000000f2'];
@@ -240,4 +242,56 @@ test('Pickpocket shows its five items as pictures with a few words each', () => 
   assert.match(fs.readFileSync(path.join(folder, 'home.js'), 'utf8'), /itemsLine\(skill\.items\)/);
   const site = require('../prototypes/final-fantasy-arena/publish-news.cjs');
   assert.equal(typeof site, 'function');
+});
+
+test('the Vampire Lord is locked behind his mission: 8 practice wins with a hero, kept in this browser', () => {
+  const M = require('../prototypes/final-fantasy-arena/missions.js');
+  const { roster } = require('../prototypes/final-fantasy-arena/roster.js');
+  const lord = roster.find(fighter => fighter.id === 'vampire-lord');
+  const state = M.fresh();
+  assert.equal(M.unlocked(state, lord), false);
+  assert.ok(roster.filter(fighter => fighter.group === 'hero').every(fighter => M.unlocked(state, fighter)));
+  // Local games, losses and a team with no hero don't count.
+  assert.deepEqual(M.recordBattle(state, { roster, team: ['warrior', 'monk', 'thief'], mode: 'local', won: true }), []);
+  assert.deepEqual(M.recordBattle(state, { roster, team: ['warrior', 'monk', 'thief'], mode: 'bot', won: false }), []);
+  for (let win = 1; win <= 7; win++) {
+    const [moved] = M.recordBattle(state, { roster, team: ['warrior', 'monk', 'thief'], mode: 'bot', won: true });
+    assert.equal(moved.count, win);
+    assert.equal(moved.justDone, false);
+  }
+  // A loss in between doesn't reset it: the wins don't have to be in a row.
+  M.recordBattle(state, { roster, team: ['red-mage', 'white-mage', 'black-mage'], mode: 'bot', won: false });
+  const [last] = M.recordBattle(state, { roster, team: ['red-mage', 'white-mage', 'black-mage'], mode: 'bot', won: true });
+  assert.ok(last.justDone);
+  assert.ok(M.unlocked(state, lord));
+  assert.deepEqual(M.recordBattle(state, { roster, team: ['warrior', 'monk', 'vampire-lord'], mode: 'bot', won: true }), [], 'done is done');
+  // Saved and read back through the browser's storage.
+  const store = new Map();
+  const storage = { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) };
+  M.save(state, storage);
+  assert.ok(M.unlocked(M.load(storage), lord));
+  assert.equal(M.unlocked(M.load({ getItem: () => 'not json' }), lord), false);
+  // The arena loads missions.js and has a Missions window; locked fighters can't join a team.
+  const html = fs.readFileSync(path.join(folder, 'index.html'), 'utf8');
+  assert.match(html, /<script defer src="missions\.js\?v=\d+"><\/script>/);
+  assert.match(html, /id="open-missions"/);
+  const app = fs.readFileSync(path.join(folder, 'app.js'), 'utf8');
+  assert.match(app, /else if \(pick\.team\.length < 3 && !isLocked\(byId\.get\(id\)\)\) pick\.team\.push\(id\);/);
+  assert.match(app, /M\.recordBattle\(missionState/);
+  // His art and every animation sheet are in place.
+  for (const file of [lord.portrait, lord.render, ...lord.skills.map(skill => skill.icon), lord.skills[3].swap.icon,
+    ...Object.keys(lord.sprite.frames).map(name => `${lord.sprite.base}${name}.png`)]) assert.ok(fs.existsSync(path.join(folder, file)), file);
+  const [post] = require('../prototypes/final-fantasy-arena/news.js');
+  assert.ok(post.sections.some(section => section.character === 'vampire-lord'));
+});
+
+test('a skill on cooldown shows its turns left in the middle of its picture, on phones and computers', () => {
+  const app = fs.readFileSync(path.join(folder, 'app.js'), 'utf8');
+  // Computer: the number over the picture. Phone: the same number, laid over the picture in its grid cell.
+  assert.match(app, /el\('span', \{ class: 'ff-cd'/);
+  assert.match(app, /cooling \? el\('span', \{ class: 'pb-cd'/);
+  const css = fs.readFileSync(path.join(folder, 'ff-arena.css'), 'utf8');
+  assert.match(css, /\.pb-cd \{\s*grid-column: 1; grid-row: 1 \/ 3; place-self: center;/);
+  const [post] = require('../prototypes/final-fantasy-arena/news.js');
+  assert.match(postText(post), /turns left as a big number in the middle of its picture/);
 });

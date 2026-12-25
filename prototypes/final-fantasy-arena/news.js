@@ -15,11 +15,11 @@
     key: 'ff-arena-starter-kits-v1',
     id: '6a211c1100000000000000f2',
     date: '2026-12-24',
-    title: 'Final Fantasy Arena: Warrior, Black Belt, Thief, Red Mage, White Mage and Black Mage',
+    title: 'Final Fantasy Arena: Warrior, Black Belt, Thief, Red Mage, White Mage, Black Mage and the Vampire Lord',
     // Kept short on purpose (kito, Dec 25): one or two sentences per section, the pictures do the rest.
     // A section with `character` shows that fighter's full body picture and every skill, as character select does.
     paragraphs: [
-      'All six starters now have their full kits, and all six are unlocked from the start. Cleanse is the new word for taking effects off someone.',
+      'All six starters now have their full kits, and all six are unlocked from the start. The Vampire Lord is the first mission character. Cleanse is the new word for taking effects off someone.',
     ],
     sections: [
       { character: 'warrior', text: 'Big single hits, or Dual Wield Mode: for 3 turns Sword Slash and Sword Stab strike twice and cost less. Sword Stab has a 1 turn cooldown.' },
@@ -28,10 +28,11 @@
       { character: 'red-mage', text: 'Her first skill changes with her aether: Sword Slice for green, Fira for red, Thundera for blue, Blizzard for white (1 turn cooldown). Damage skills improve her other skills next turn and the others improve her damage. Cure now cleanses afflictions.' },
       { character: 'white-mage', text: 'The healer: Silence shuts down an enemy\'s non-damage effects, Regen heals and cleanses your whole team for 2 turns (3 turn cooldown), Life can bring back a fallen ally and Blink makes her or an ally invulnerable.' },
       { character: 'black-mage', text: 'Rolls a new affinity every turn, Fire, Frost or Lightning, and a spell that matches it hits 10 harder.' },
+      { character: 'vampire-lord', text: 'The first villain and the first mission character. The new Missions button shows how far you are. He steals health, and enemies at 50 health or less suffer more from his skills.' },
       {
         title: 'Character select',
         image: { src: 'art/news-character-select.jpg', alt: 'Character select on a phone, with the Warrior\'s full body picture and skills' },
-        text: 'Every starter has pixel art: a face, a full body picture and a picture for every skill. Character select has a new pixel look on phones and on computers.',
+        text: 'Every starter has pixel art: a face, a full body picture and a picture for every skill. Character select has a new pixel look. On computers the character details now scroll, so long kits can be read in full, and all seven faces fit in one row.',
       },
       {
         title: 'Battles',
@@ -42,6 +43,7 @@
           'Aim a skill and that character\'s other skills grey out. Its picture waits on the target with a gold edge until you press Confirm.',
           'Health bars fade from green through yellow to red.',
           'Random aether is a black crystal, cooldowns count only your own turns and pictures stay loaded.',
+          'A skill on cooldown shows the turns left as a big number in the middle of its picture.',
           'Numbers and game terms stand out in every description.',
           'On computers, each character\'s six effect boxes sit in one row.',
         ],

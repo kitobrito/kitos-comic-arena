@@ -157,3 +157,7 @@ html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .main .ff-home-item-detail { margin: 4px 0 0 !important; font-size: 11px !important; }
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .main .ff-home-item-detail:empty { display: none; }
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-home-nowrap { white-space: nowrap; }
+/* Missions: the Vampire Lord's unlock line in his kit, and a Mission tag on his New Drops face. */
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-home-kit-head p.ff-home-unlock { color: #ffd6e0 !important; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-drop { position: relative; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-drop-mission { position: absolute; top: 2px; left: 2px; padding: 0 3px; border-radius: 3px; background: #7a0f2a; color: #fff; font: 8px/1.3 var(--ff-pixel, monospace); }

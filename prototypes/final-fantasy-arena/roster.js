@@ -36,13 +36,27 @@
  *   { type: 'heal', amount, revives }          `revives`: can be used on a fallen ally and brings them back
  *                                              (each revive adds `cooldownUp` turns to the skill's cooldown for good)
  *   { type: 'stun', turns, only }              `only: 'harmful'` or 'helpful' stuns just those skills
+ *   { type: 'leech', amount, low, turns }      steals health: takes `amount` (+`low` if they're at 50 health or less) and
+ *                                              heals the user that much, now and on each of the user's next turns
+ *                                              (`turns` times in all); ignores damage reduction and destructible defense
+ *   { type: 'freeze', turns }                  paralyzes their cooldowns: every skill already cooling down waits 1 turn more
+ *   { type: 'mark', amount, turns }            the next new skill the user uses on them in that time steals `amount` health
+ *   { type: 'expose', turns }                  their damage reduction and invulnerability don't work
+ *   { type: 'busy', turns }                    the user can't use new skills (Swarm of Bats)
+ *   { type: 'burnAether', from }               removes 1 aether of one of the `from` colours from their team
+ *   channel takes `healMissing` (the user heals that share of their missing health on the last hit) and
+ *   `lowCooldownUp` (each hit on a target at 50 health or less adds that many turns to their cooldowns).
+ *   Any effect can take `below: 50`: it only works on a target at 50 health or less.
  *   afflict can take `now` (a different first hit) or `once` (all at once, nothing after);
  *   `lingers: true` keeps a 1 turn effect on the user through their next turn.
  * Targets also take 'other' (one ally, not the user) and 'others' (both allies).
  * A fighter can have a render (full body picture), shown on character select.
  * Skill extras: modes (cost or hits while a mode is on), bonus (extra damage per stack of a mode),
  * requires ({ combo: n }), ignoresInvulnerable, affinity (Black Mage's Spellbook), fx (animation sprites),
- * jack (Red Mage: the skill this slot becomes for each aether she generates).
+ * jack (Red Mage: the skill this slot becomes for each aether she generates), swap (Flee: the skill this slot shows
+ * while its own skill is cooling down).
+ * Fighters have a group: 'hero' or 'villain'. A fighter with a `mission` is locked until the player completes it
+ * (missions.js keeps the count in the browser).
  */
 (function (root, factory) {
   const roster = factory();
@@ -102,6 +116,7 @@
 
   const warrior = {
     id: 'warrior',
+    group: 'hero', // Final Fantasy's heroes count for the Vampire Lord's mission
     name: 'Warrior',
     job: 'Job',
     description: 'A job focused on powerful melee attacks and survivability, the Warrior is a fierce combatant capable of wielding two blades to overwhelm enemies.',
@@ -147,6 +162,7 @@
 
   const monk = {
     id: 'monk',
+    group: 'hero', // Final Fantasy's heroes count for the Vampire Lord's mission
     name: 'Black Belt',
     job: 'Job',
     description: 'A master of unarmed combat, the Black Belt overwhelms enemies with consecutive strikes, building momentum before unleashing powerful finishing attacks.',
@@ -196,6 +212,7 @@
 
   const blackMage = {
     id: 'black-mage',
+    group: 'hero', // Final Fantasy's heroes count for the Vampire Lord's mission
     name: 'Black Mage',
     job: 'Job',
     description: 'A master of the black arts, the Black Mage calls on fire, frost and lightning to burn, freeze and strike down enemies, and can lull a foe to sleep before following up with a devastating spell.',
@@ -247,6 +264,7 @@
 
   const thief = {
     id: 'thief',
+    group: 'hero', // Final Fantasy's heroes count for the Vampire Lord's mission
     name: 'Thief',
     job: 'Job',
     description: 'A cunning fighter who relies on swiftness, evasion, and luck rather than raw offensive power. The Thief disrupts enemies and steals valuable items to gain an advantage in battle.',
@@ -345,6 +363,7 @@
   };
   const redMage = {
     id: 'red-mage',
+    group: 'hero', // Final Fantasy's heroes count for the Vampire Lord's mission
     name: 'Red Mage',
     job: 'Job',
     description: 'A jack of all trades who mixes swordplay with both black and white magic. Every spell she casts sharpens the other kind: her attacks improve her support skills for a turn, and her support skills improve her attacks.',
@@ -389,6 +408,7 @@
 
   const whiteMage = {
     id: 'white-mage',
+    group: 'hero', // Final Fantasy's heroes count for the Vampire Lord's mission
     name: 'White Mage',
     job: 'Job',
     description: 'A healer of the white arts who keeps her team standing. She silences enemy casters, heals and cleanses her whole team over time, brings fallen allies back with Life and blinks herself or an ally out of harm\'s way.',
@@ -432,6 +452,69 @@
     ],
   };
 
+  // Vampire Lord: the first mission character. A villain, unlocked by winning with Final Fantasy's heroes.
+  const swarmOfBats = {
+    id: 'vampire-lord-swarm-of-bats', anim: 'swarm', name: 'Swarm of Bats', icon: 'art/vampire-lord-swarm-of-bats-px36.png',
+    description: 'Vampire Lord becomes invulnerable for 2 turns and steals 5HP from the enemy team each turn. During this time, Vampire Lord cannot use a new skill. If they are at 50HP or below, this steals 5 additional health from them.',
+    cost: ['vitality', 'wisdom', 'random'], cooldown: 5, classes: ['Physical', 'Action'], target: 'enemies',
+    effects: [{ type: 'leech', amount: 5, low: 5, turns: 2 }, { type: 'invulnerable', turns: 2, on: 'self' },
+      { type: 'busy', label: 'Swarm of Bats', turns: 2, on: 'self' }],
+    // His second steal, at the start of his next turn, plays the aerial swarm.
+    again: 'aerial',
+    fx: { delivery: 'area', impact: 'impacts/symmetrical_impact_001' },
+  };
+  const vampireLord = {
+    id: 'vampire-lord',
+    name: 'Vampire Lord',
+    group: 'villain',
+    job: 'Villain',
+    description: 'A lord of the night who drinks the blood of his prey. The weaker his enemies grow, the harder his claws, gaze and fangs bite, and when he is in danger he scatters into mist or a swarm of bats.',
+    unlock: 'Mission: win 8 battles with a hero',
+    // Locked until the player wins 8 practice battles with a hero on their team (they don't have to be in a row).
+    mission: { id: 'vampire-lord', name: 'The Vampire Lord', wins: 8, group: 'hero',
+      text: 'Win 8 battles against the computer with a hero on your team. They don\'t have to be in a row.' },
+    portrait: 'art/vampire-lord-face-pixel.png',
+    render: 'art/vampire-lord-full-body-pixel.png',
+    // Battlefield sprite cut from kito's Vampire Lord sheet. Gaze is the cast and eye beam rows together;
+    // heavy plays instead of hurt for a hit of 30 or more. His death is the 8 frame Death row kito sent after the first sheet.
+    sprite: { base: 'art/sprites/vampire-lord-', w: 300, h: 160, ax: 150, feet: 150, faces: 'right', heavy: 30,
+      frames: { idle: 5, slash: 6, claw: 6, gaze: 9, mist: 6, swarm: 6, aerial: 9, hurt: 4, heavy: 4, ko: 8, victory: 4 } },
+    mainAether: 'vitality', // the diamond beside the name in the wide-screen character list
+    skills: [
+      {
+        id: 'vampire-lord-vampire-claw', anim: 'claw', name: 'Vampire Claw', icon: 'art/vampire-lord-vampire-claw-px36.png',
+        description: 'Deals 15 damage to one enemy each turn for 2 turns. On the second hit, Vampire Lord heals 30% of his missing HP. If target is at 50HP or below, their cooldowns are increased by 1 turn each turn.',
+        cost: ['vitality'], cooldown: 1, classes: ['Physical', 'Control'], target: 'enemy',
+        effects: [{ type: 'channel', amount: 15, turns: 2, healMissing: 0.3, lowCooldownUp: 1 }],
+        fx: { delivery: 'melee', impact: 'impacts/directional_impact_004' },
+      },
+      {
+        id: 'vampire-lord-gaze', anim: 'gaze', name: 'Gaze (Dazzle)', icon: 'art/vampire-lord-gaze-px36.png',
+        description: 'Stuns one enemy\'s skills and paralyzes their cooldowns for 1 turn. Vampire Lord will steal 10HP from this target if he uses a new skill on them next turn. If they are at 50HP or below, they also become unable to reduce damage or become invulnerable for 2 turns.',
+        cost: ['wisdom'], cooldown: 2, classes: ['Tactical', 'Instant'], target: 'enemy',
+        effects: [{ type: 'stun', turns: 1 }, { type: 'freeze', turns: 1 }, { type: 'mark', amount: 10, turns: 1, lingers: true },
+          { type: 'expose', turns: 2, below: 50 }],
+        // The beam is drawn in his own frames, so nothing flies across.
+        fx: { delivery: 'beam', impact: 'magic-bursts/round_sparkle_burst_003' },
+      },
+      {
+        id: 'vampire-lord-vampire-bite', anim: 'slash', name: 'Vampire Bite', icon: 'art/vampire-lord-vampire-bite-px36.png',
+        description: 'Deals 35 piercing damage to one enemy and heals Vampire Lord 15HP. If the target is at 50HP or below, removes 1 Red or Blue Aether.',
+        cost: ['vitality', 'wisdom'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemy',
+        effects: [{ type: 'damage', amount: 35, piercing: true }, { type: 'burnAether', from: ['strength', 'intelligence'], below: 50 },
+          { type: 'heal', amount: 15, on: 'self' }],
+        fx: { delivery: 'melee', impact: 'impacts/directional_impact_003' },
+      },
+      {
+        id: 'vampire-lord-flee', anim: 'mist', name: 'Flee', icon: 'art/vampire-lord-flee-px36.png',
+        description: 'This skill makes Vampire Lord invulnerable for 1 turn. Swaps to Swarm of Bats on cooldown.',
+        cost: ['random'], cooldown: 4, classes: ['Tactical', 'Instant'], target: 'self',
+        effects: [{ type: 'invulnerable', turns: 1 }],
+        swap: swarmOfBats,
+      },
+    ],
+  };
+
   const roster = [
     warrior,
     monk,
@@ -439,6 +522,7 @@
     redMage,
     whiteMage,
     blackMage,
+    vampireLord,
   ];
 
   const aether = {
