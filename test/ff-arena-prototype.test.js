@@ -115,3 +115,16 @@ test('phones list the last four moves under the skill text', () => {
   const css = fs.readFileSync(path.join(folder, 'ff-arena.css'), 'utf8');
   assert.match(css, /\.pb-recent \{ display: none; \}/);
 });
+
+test('an aimed skill greys out its character and waits in its target\'s effect boxes', () => {
+  const app = fs.readFileSync(path.join(folder, 'app.js'), 'utf8');
+  const css = fs.readFileSync(path.join(folder, 'ff-arena.css'), 'utf8');
+  assert.match(app, /pb-slot is-pending/);
+  assert.match(app, /const locked = !enemyView && battle\.queue\.some/);
+  assert.match(app, /is already using .* this turn/);
+  assert.match(css, /\.pb-slot\.is-pending \{/);
+  // On tall screens the six boxes share the space beside the face instead of a fixed width that runs over it.
+  assert.match(css, /\.pb \.pb-card \.pb-slots \{[^}]*repeat\(3, minmax\(0, 1fr\)\)/);
+  const { paragraphs } = require('../prototypes/final-fantasy-arena/news.js')[0];
+  assert.ok(paragraphs.join(' ').includes('waits in the target\'s effect boxes'));
+});

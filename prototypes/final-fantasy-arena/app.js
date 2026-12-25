@@ -329,7 +329,7 @@
           const pool2 = game.aether[me];
           const check = mine ? E.usable(game, fighterUnit, index) : { ok: false };
           const live = E.effectiveSkill(game, fighterUnit, index);
-          const affordableNow = check.ok && E.affordable(pool2, [...queuedCosts(fighterUnit.slot), ...live.cost]);
+          const affordableNow = check.ok && !queued && E.affordable(pool2, [...queuedCosts(fighterUnit.slot), ...live.cost]);
           const cooldown = E.cooldownLeft(game, fighterUnit, index);
           return el('button', {
             type: 'button', class: `ff-skill${affordableNow ? '' : ' is-off'}${E.affinityMatch(fighterUnit, skill) ? ' is-boosted' : ''}${live !== skill ? ' is-changed' : ''}`, 'aria-label': skill.name,
@@ -476,13 +476,19 @@
       ...lines.filter(Boolean));
   }
 
-  function phoneCard(fighterUnit, targetable, focused, queuedSkill, onQueued) {
+  function phoneCard(fighterUnit, targetable, focused, queuedSkill, onQueued, pending = []) {
     const game = battle.game;
     const statuses = E.statusesOf(game, fighterUnit);
     const slots = [];
     if (queuedSkill) {
       slots.push(el('button', { type: 'button', class: 'pb-slot is-queued', 'aria-label': `Cancel ${queuedSkill.name}`,
         onclick: event => { event.stopPropagation(); onQueued(); } }, el('img', { src: queuedSkill.icon, alt: '' })));
+    }
+    // Skills aimed at this character this turn wait here until the turn is confirmed.
+    for (const { actor, index } of pending) {
+      const aimed = actor.fighter.skills[index];
+      slots.push(el('button', { type: 'button', class: 'pb-slot is-pending', 'aria-label': `${aimed.name} from ${actor.fighter.name}, used when you confirm`,
+        onclick: event => { event.stopPropagation(); showSkill(actor, index); } }, el('img', { src: aimed.icon, alt: '' })));
     }
     for (const status of statuses) {
       const left = Math.max(1, Math.ceil((status.until - game.turn) / 2));
@@ -556,13 +562,22 @@
     const enemies = game.teams[them];
     battle.focus.ally = Math.min(battle.focus.ally, allies.length - 1);
     battle.focus.enemy = Math.min(battle.focus.enemy, enemies.length - 1);
+    // Who each skill picked this turn will hit: the chosen target, or everyone a group skill reaches.
+    const pendingOn = target => (E.active(game) !== me ? [] : battle.queue.flatMap(entry => {
+      const actor = allies[entry.slot];
+      if (!actor || actor === target) return [];
+      const { mode, candidates } = E.targets(game, actor, entry.skill);
+      const hit = mode === 'one' ? candidates.filter(unit => unit.side === entry.target.side && unit.slot === entry.target.slot) : candidates;
+      return hit.includes(target) ? [{ actor, index: entry.skill }] : [];
+    }));
     $('#pb-allies').replaceChildren(...allies.map(fighterUnit => {
       const queued = battle.queue.find(entry => entry.slot === fighterUnit.slot);
       return phoneCard(fighterUnit, candidates.has(fighterUnit), battle.view === 'ally' && battle.focus.ally === fighterUnit.slot,
-        queued && fighterUnit.fighter.skills[queued.skill], () => { battle.queue = battle.queue.filter(entry => entry !== queued); renderBattle(); });
+        queued && fighterUnit.fighter.skills[queued.skill], () => { battle.queue = battle.queue.filter(entry => entry !== queued); renderBattle(); },
+        pendingOn(fighterUnit));
     }));
     $('#pb-enemies').replaceChildren(...enemies.map(fighterUnit => phoneCard(fighterUnit, candidates.has(fighterUnit),
-      battle.view === 'enemy' && battle.focus.enemy === fighterUnit.slot)));
+      battle.view === 'enemy' && battle.focus.enemy === fighterUnit.slot, null, null, pendingOn(fighterUnit))));
 
     Scene.update(me, them);
 
@@ -573,7 +588,8 @@
       const live = E.effectiveSkill(game, fighterUnit, index);
       const cooldown = E.cooldownLeft(game, fighterUnit, index);
       let usable = false;
-      if (!enemyView && mine) {
+      const locked = !enemyView && battle.queue.some(entry => entry.slot === fighterUnit.slot);
+      if (!enemyView && mine && !locked) {
         const check = E.usable(game, fighterUnit, index);
         usable = check.ok && E.affordable(game.aether[me], [...queuedCosts(fighterUnit.slot), ...live.cost]);
       }
@@ -776,6 +792,11 @@
     if (battle.picking && battle.picking.slot === fighterUnit.slot && battle.picking.skill === index) {
       battle.picking = null;
       return renderBattle();
+    }
+    const ready = battle.queue.find(entry => entry.slot === fighterUnit.slot);
+    if (ready) {
+      infoHint(`${fighterUnit.fighter.name} is already using ${fighterUnit.fighter.skills[ready.skill].name} this turn. Press its icon in ${fighterUnit.fighter.name}'s boxes to cancel it.`);
+      return;
     }
     const skill = E.effectiveSkill(game, fighterUnit, index);
     const check = E.usable(game, fighterUnit, index);
