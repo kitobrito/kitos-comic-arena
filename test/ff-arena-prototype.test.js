@@ -216,3 +216,12 @@ test('the held news post is short sections with pictures, not long paragraphs', 
   const css = fs.readFileSync(path.join(folder, 'ff-arena.css'), 'utf8') + fs.readFileSync(path.join(folder, 'ff-home.css'), 'utf8');
   assert.doesNotMatch(css, /repeating-linear-gradient/, 'no line pattern on the blue menus');
 });
+
+test('an effect a character put on themselves reads "From self" in their effects list', () => {
+  const app = fs.readFileSync(path.join(folder, 'app.js'), 'utf8');
+  assert.match(app, /const own = status\.casterSide === fighterUnit\.side && status\.casterSlot === fighterUnit\.slot;/);
+  assert.match(app, /own \? el\('b', \{ class: 'pb-effect-self' \}, 'self'\) : status\.source/);
+  const [post] = require('../prototypes/final-fantasy-arena/news.js');
+  const lines = [...post.paragraphs, ...(post.sections || []).flatMap(section => [section.text || '', ...(section.items || [])])];
+  assert.ok(lines.some(text => text.includes('Effects they put on themselves say From self.')));
+});

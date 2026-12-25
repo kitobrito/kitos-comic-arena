@@ -468,7 +468,7 @@
     const rows = [];
     const row = (kind, icon, name, text, left) => el('li', { class: `pb-recent-row pb-effect-row ${kind}` },
       el('img', { class: 'pb-recent-icon', src: icon, alt: '' }),
-      el('span', { class: 'pb-effect-text' }, el('b', {}, name), el('small', {}, text)),
+      el('span', { class: 'pb-effect-text' }, el('b', {}, name), el('small', {}, ...[].concat(text))),
       el('span', { class: 'pb-recent-amount' }, left));
     const queued = fighterUnit.side === me && E.active(game) === me && battle.queue.find(entry => entry.slot === fighterUnit.slot);
     if (queued) {
@@ -482,8 +482,11 @@
     }
     for (const status of E.statusesOf(game, fighterUnit)) {
       const left = Math.max(1, Math.ceil((status.until - game.turn) / 2));
+      // An effect the character put on themselves reads "From self", with self in bold.
+      const own = status.casterSide === fighterUnit.side && status.casterSlot === fighterUnit.slot;
       rows.push(row(status.harmful ? 'is-theirs' : 'is-mine', status.icon, status.skill,
-        `${STATUS_TEXT[status.kind]?.(status) || status.kind} From ${status.source}.`, `${left} turn${left === 1 ? '' : 's'}`));
+        [`${STATUS_TEXT[status.kind]?.(status) || status.kind} From `, own ? el('b', { class: 'pb-effect-self' }, 'self') : status.source, '.'],
+        `${left} turn${left === 1 ? '' : 's'}`));
     }
     const back = el('button', { type: 'button', class: 'pb-recent-back', onclick: () => { battle.effectsOf = null; renderRecent(); } }, 'Recent moves');
     return [el('h4', {}, el('span', {}, `${fighterUnit.fighter.name}'s effects`), back),
