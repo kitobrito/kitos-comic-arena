@@ -1354,7 +1354,7 @@
     const solo = battle.mode !== 'local';
     const won = solo ? game.winner === viewSide() : true;
     if (battle.mode === 'bot') { const record = readRecord(); record[won ? 'wins' : 'losses'] += 1; saveRecord(record); }
-    // Missions: a practice, Quick or Ranked win with a hero on your team counts toward the Vampire Lord.
+    // Missions: a practice, Quick or Ranked win with a job character on your team counts toward the Vampire Lord.
     const moved = M ? M.recordBattle(missionState, { roster, team: game.teams[viewSide()].map(fighterUnit => fighterUnit.id), mode: battle.mode, won }) : [];
     if (moved.length) M.save(missionState);
     defaultInfo();

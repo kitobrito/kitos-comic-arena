@@ -2,7 +2,7 @@
 
 /* Final Fantasy Arena missions. A fighter with a `mission` in roster.js is locked until the player completes it.
  * The arena has no accounts yet, so progress is kept in this browser (localStorage). The first mission: win 8
- * practice battles against the computer with a hero on your team (they don't have to be in a row) to unlock the
+ * practice battles with a job character on your team (they don't have to be in a row) to unlock the
  * Vampire Lord. Local two-player games don't count, because both players share one device.
  *
  * Pure logic plus a small storage wrapper, so it runs in the browser (window.FFArenaMissions) and in Node tests. */
@@ -38,7 +38,7 @@
   const unlocked = (state, fighter) => !fighter.mission || progress(state, fighter).done;
 
   /**
-   * A finished battle. Only a practice, Quick or Ranked win counts (not a local game, where both players are you), and only for missions whose group (heroes) was on the winning
+   * A finished battle. Only a practice, Quick or Ranked win counts (not a local game, where both players are you), and only for missions whose group (job characters) was on the winning
    * team. Returns what moved: [{ fighter, count, goal, done, justDone }].
    */
   const COUNTED_MODES = ['bot', 'quick', 'ranked'];
