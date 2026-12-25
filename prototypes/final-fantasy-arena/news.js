@@ -19,6 +19,7 @@
     // Kept short on purpose (kito, Dec 25): one or two sentences per section, the pictures do the rest.
     // A section with `character` shows that fighter's full body picture and every skill, as character select does.
     paragraphs: [
+      'Admins can select the Vampire Lord right away. His mission still tracks progress separately.',
       'All six starters now have their full kits, and all six are unlocked from the start. The Vampire Lord is the first mission character. Ranked and Quick games are in. Skills now have three kinds of class. Cleanse is the new word for taking effects off someone.',
     ],
     sections: [

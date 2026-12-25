@@ -52,7 +52,10 @@ module.exports = function createFinalFantasyArenaHandler({ resolveUser, reposito
             if (['.png', '.jpg', '.webp', '.svg', '.woff2'].includes(ext) || (['.js', '.css'].includes(ext) && url.searchParams.has('v'))) {
                 res.setHeader('Cache-Control', 'private, max-age=86400');
             }
-            res.end(req.method === 'HEAD' ? undefined : content);
+            const page = name === 'index.html'
+                ? content.toString('utf8').replace('data-arena-admin="false"', 'data-arena-admin="true"')
+                : content;
+            res.end(req.method === 'HEAD' ? undefined : page);
         } catch (error) {
             res.statusCode = error.code === 'ENOENT' ? 404 : 503;
             res.end(error.code === 'ENOENT' ? 'Not found.' : 'Preview unavailable.');

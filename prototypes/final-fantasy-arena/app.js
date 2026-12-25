@@ -14,7 +14,11 @@
   // Missions (missions.js): a fighter with a mission stays locked until it's done. Kept in this browser for now.
   const M = window.FFArenaMissions;
   let missionState = M ? M.load() : { wins: {}, done: [] };
-  const isLocked = fighter => Boolean(M && fighter.mission && !M.unlocked(missionState, fighter));
+  const canSkipMission = fighter => fighter.id === 'vampire-lord' && document.body.dataset.arenaAdmin === 'true';
+  const isLocked = fighter => Boolean(M && fighter.mission && !canSkipMission(fighter) && !M.unlocked(missionState, fighter));
+  const missionText = fighter => canSkipMission(fighter)
+    ? `${fighter.name} is unlocked for admins. ${fighter.mission.text}`
+    : fighter.mission.text;
   const byId = new Map(roster.map(fighter => [fighter.id, fighter]));
   // The shared aether-orb animation knows the arena's four energy slots by these names.
   const FX_TYPE = { strength: 'bloodline', intelligence: 'ninjutsu', vitality: 'taijutsu', wisdom: 'genjutsu' };
@@ -135,7 +139,7 @@
         el('p', { class: 'ff-detail-job' },
           el('span', {}, `Job: ${fighter.name}`), el('span', {}, `Max Health: ${E.MAX_HP}`),
           fighter.blank ? el('span', { class: 'ff-detail-extra' }, `Main Aether: ${AETHER_INFO[fighter.mainAether].name}`)
-            : fighter.unlock ? el('span', { class: 'ff-detail-extra' }, `Unlock: ${fighter.unlock}`) : null),
+            : fighter.unlock && !canSkipMission(fighter) ? el('span', { class: 'ff-detail-extra' }, `Unlock: ${fighter.unlock}`) : null),
         el('p', { class: 'ff-detail-text ff-rich' }, rich(fighter.description)),
         fighter.blank ? el('span', { class: 'ff-tag' }, 'BLANK STARTER') : null,
         missionBox(fighter),
@@ -204,7 +208,7 @@
     const now = M.progress(missionState, fighter);
     return el('div', { class: `ff-mission${now.done ? ' is-done' : ''}` },
       el('p', { class: 'ff-mission-title' }, el('span', {}, now.done ? 'Mission complete' : 'Mission'), el('b', {}, fighter.mission.name)),
-      el('p', { class: 'ff-mission-text' }, now.done ? `${fighter.name} is unlocked.` : fighter.mission.text),
+      el('p', { class: 'ff-mission-text' }, now.done ? `${fighter.name} is unlocked.` : missionText(fighter)),
       now.done ? null : missionBar(now));
   }
   function renderMissions() {
@@ -213,7 +217,7 @@
       const now = M.progress(missionState, fighter);
       return el('section', { class: `ff-mission-row${now.done ? ' is-done' : ''}` },
         el('img', { src: fighter.portrait, alt: '' }),
-        el('div', {}, el('h3', {}, mission.name), el('p', {}, now.done ? `Complete: ${fighter.name} is unlocked.` : mission.text),
+        el('div', {}, el('h3', {}, mission.name), el('p', {}, now.done ? `Complete: ${fighter.name} is unlocked.` : missionText(fighter)),
           el('p', { class: 'ff-hint' }, `Reward: ${fighter.name}`), missionBar(now)));
     }) : [el('p', {}, 'No missions yet.')]),
     el('p', { class: 'ff-hint' }, 'Mission progress is saved in this browser until the arena has accounts.'));
