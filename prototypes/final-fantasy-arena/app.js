@@ -713,7 +713,12 @@
     function show(actor, name, frame) {
       const count = actor.spec.frames[name];
       if (!count) return;
-      if (actor.sheet !== name) { actor.img.src = `${actor.spec.base}${name}.png`; actor.sheet = name; actor.img.style.width = `${count * 100}%`; }
+      if (actor.sheet !== name) {
+        actor.img.src = `${actor.spec.base}${name}.png`; actor.sheet = name; actor.img.style.width = `${count * 100}%`;
+        // Turn the drawing to face the other team. A sheet drawn the other way round names it in spec.facing.
+        const drawn = actor.spec.facing?.[name] || actor.spec.faces;
+        actor.node.style.transform = (actor.facesLeft ? drawn === 'right' : drawn === 'left') ? 'scaleX(-1)' : '';
+      }
       actor.img.style.left = `${-frame * 100}%`;
     }
     function tick() {
@@ -738,7 +743,7 @@
     function build(fighterUnit, row, facesLeft) {
       const spec = fighterUnit.fighter.sprite || null;
       const node = el('div', { class: `pb-actor ${facesLeft ? 'is-enemy' : 'is-ally'}`, dataset: { row: String(row) } });
-      const actor = { unit: fighterUnit, spec, node, img: null, sheet: null, once: null, loop: null, frame: 0, next: 0 };
+      const actor = { unit: fighterUnit, spec, node, facesLeft, img: null, sheet: null, once: null, loop: null, frame: 0, next: 0 };
       if (spec) {
         // The box is --sprite-h tall (a share of the battlefield's height); the feet sit on the actor's point.
         const H = 'var(--sprite-h)';
@@ -746,8 +751,6 @@
         actor.img = el('img', { alt: '' });
         box.append(actor.img);
         node.append(box);
-        const flip = facesLeft ? spec.faces === 'right' : spec.faces === 'left';
-        if (flip) node.style.transform = 'scaleX(-1)';
         show(actor, idleName(actor), 0);
       } else {
         const picture = fighterUnit.fighter.render || fighterUnit.fighter.portrait;
