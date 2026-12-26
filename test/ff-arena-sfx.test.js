@@ -1,0 +1,78 @@
+'use strict';
+
+// Final Fantasy Arena UI sounds (kito, Dec 26): Final Fantasy I sounds for taps, windows, the team, battle start
+// and end, under the same mute button and volume bar as the music.
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.join(__dirname, '..');
+const folder = path.join(root, 'prototypes/final-fantasy-arena');
+const access = require('../prototypes/final-fantasy-arena/access.cjs');
+const read = name => fs.readFileSync(path.join(folder, name), 'utf8');
+
+// The sound list in sfx.js: name -> [file, loudness, rank].
+function soundList() {
+  const source = read('sfx.js');
+  const block = source.slice(source.indexOf('const SOUNDS = {'), source.indexOf('};', source.indexOf('const SOUNDS = {')));
+  return Object.fromEntries([...block.matchAll(/^\s+(\w+):\s+\['([\w-]+)',\s+([\d.]+),\s+(\d)\]/gm)].map(m => [m[1], { file: m[2], loudness: Number(m[3]), rank: Number(m[4]) }]));
+}
+
+test('every UI sound is a small file in audio/sfx', () => {
+  const sounds = soundList();
+  assert.equal(Object.keys(sounds).length, 15);
+  let total = 0;
+  for (const [name, { file, loudness }] of Object.entries(sounds)) {
+    const size = fs.statSync(path.join(folder, 'audio/sfx', `${file}.mp3`)).size;
+    assert.ok(size > 1000 && size < 60_000, `${name} is ${size} bytes`);
+    assert.ok(loudness > 0 && loudness <= 1, name);
+    total += size;
+  }
+  assert.ok(total < 200_000, `all sounds together are ${total} bytes`);
+  // No stray files nobody plays.
+  const used = new Set(Object.values(sounds).map(sound => `${sound.file}.mp3`));
+  for (const name of fs.readdirSync(path.join(folder, 'audio/sfx'))) assert.ok(used.has(name), name);
+});
+
+test('the private arena serves the sounds', async () => {
+  const handler = access({ resolveUser: async () => ({ role: 'admin' }), repositoryRoot: root });
+  const res = { statusCode: 200, headers: {}, body: null, setHeader(k, v) { this.headers[k.toLowerCase()] = v; }, end(body) { this.body = body; } };
+  await handler({ url: '/audio/sfx/cursor.mp3?v=1', originalUrl: '/final-fantasy-arena/audio/sfx/cursor.mp3?v=1', method: 'GET', headers: {} }, res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.headers['content-type'], 'audio/mpeg');
+  assert.equal(res.body.length, fs.statSync(path.join(folder, 'audio/sfx/cursor.mp3')).size);
+});
+
+test('sfx.js loads after music.js and before app.js, and follows the music\'s mute and volume', () => {
+  const html = read('index.html');
+  assert.ok(html.indexOf('music.js?v=') < html.indexOf('sfx.js?v=') && html.indexOf('sfx.js?v=') < html.indexOf('app.js?v='));
+  const sfx = read('sfx.js');
+  assert.match(sfx, /window\.FFArenaMusic\?\.settings/);
+  assert.match(sfx, /if \(!sound \|\| silent\(\)\) return;/);
+  assert.match(sfx, /music\(\)\.volume \/ 100/);
+  // One button for both, and it says so.
+  assert.match(read('music.js'), /Mute music and sounds/);
+  assert.match(html, /aria-label="Mute music and sounds"/);
+});
+
+test('app.js asks only for sounds that exist, at the moments only it knows about', () => {
+  const sounds = soundList();
+  const app = read('app.js');
+  const asked = [...app.matchAll(/sfx\('(\w+)'/g)].map(m => m[1]);
+  for (const name of asked) assert.ok(sounds[name], name);
+  for (const name of ['addToTeam', 'removeFromTeam', 'deny', 'battleStart', 'yourTurn', 'confirm', 'cancel', 'exchange', 'surrender', 'missionComplete']) {
+    assert.ok(asked.includes(name), name);
+  }
+  assert.match(app, /sfx\(won \? 'victory' : 'defeat'\)/);
+  // The specific sounds outrank a plain tap, so a press makes one sound.
+  assert.ok(sounds.deny.rank > sounds.confirm.rank && sounds.confirm.rank > sounds.cursor.rank);
+  assert.ok(sounds.battleStart.rank > sounds.confirm.rank);
+});
+
+test('the held news post has a Sounds section', () => {
+  const [post] = require('../prototypes/final-fantasy-arena/news.js');
+  const section = post.sections.find(entry => entry.title === 'Sounds');
+  assert.ok(section && /Final Fantasy I sounds/.test(section.text));
+  assert.ok(fs.existsSync(path.join(folder, section.image.src)));
+});
