@@ -38,7 +38,7 @@ test('an enemy\'s stun, sleep, silence and the rest show by name over the charac
   ]);
   // Most important first: the silence, then the higher costs, then the bleeding.
   assert.deepEqual(names(game, me[0]), ['Silenced', 'Costs Up', 'Bleeding']);
-  assert.deepEqual(names(game, me[1]), ['Asleep']);
+  assert.deepEqual(names(game, me[1]), ['Stunned']);
   assert.deepEqual(names(game, me[2]), []);
   // Gaze: a stun, paralyzed cooldowns and a mark on the Thief.
   turn(0, [{ slot: 2, skill: skillIndex(me[2], 'vampire-lord-gaze'), target: { side: 1, slot: 0 } }]);
@@ -49,11 +49,11 @@ test('the names stay until the effect ends, and go when it does', () => {
   const { game, turn, me, them } = battle();
   turn(1, [{ slot: 1, skill: skillIndex(them[1], 'black-mage-sleep'), target: { side: 0, slot: 1 } }]);
   // Sleep lasts 2 turns: through your next turn and the one after it.
-  assert.deepEqual(names(game, me[1]), ['Asleep']);
+  assert.deepEqual(names(game, me[1]), ['Stunned']);
   turn(0);
-  assert.deepEqual(names(game, me[1]), ['Asleep']);
+  assert.deepEqual(names(game, me[1]), ['Stunned']);
   turn(1);
-  assert.deepEqual(names(game, me[1]), ['Asleep']);
+  assert.deepEqual(names(game, me[1]), ['Stunned']);
   turn(0);
   assert.deepEqual(names(game, me[1]), []);
 });
@@ -63,7 +63,7 @@ test('damage wakes a sleeping character, and the name goes with it', () => {
   turn(1, [{ slot: 1, skill: skillIndex(them[1], 'black-mage-sleep'), target: { side: 0, slot: 1 } }]);
   turn(0);
   turn(1, [{ slot: 0, skill: skillIndex(them[0], 'thief-dagger-stab'), target: { side: 0, slot: 1 } }]);
-  assert.ok(!names(game, me[1]).includes('Asleep'));
+  assert.ok(!names(game, me[1]).includes('Stunned'));
 });
 
 test('helpful effects, your own team\'s effects and fallen characters show nothing', () => {
@@ -80,6 +80,9 @@ test('helpful effects, your own team\'s effects and fallen characters show nothi
   assert.deepEqual(names(game, them[0]), ['Harmful Stun']);
   them[0].statuses.push(status('stun', 0));
   assert.deepEqual(names(game, them[0]), ['Stunned']);
+  // Sleep shows as Stunned (kito), once even with a stun on top.
+  them[2].statuses.push(status('sleep', 0, { bonus: 10 }), status('stun', 0));
+  assert.deepEqual(names(game, them[2]), ['Stunned']);
   // Two afflictions show one name.
   them[1].statuses.push(status('afflict', 0, { amount: 5 }), status('afflict', 0, { amount: 5 }));
   assert.deepEqual(names(game, them[1]), ['Afflicted']);
@@ -102,5 +105,5 @@ test('the held news post has an Effect names over heads section', () => {
   const section = post.sections.find(entry => entry.title === 'Effect names over heads');
   assert.ok(section, 'section is there');
   assert.ok(fs.existsSync(path.join(dir, section.image.src)), 'its picture is there');
-  assert.match(section.text, /stuns a character/);
+  assert.match(section.text, /sleep shows as Stunned/);
 });

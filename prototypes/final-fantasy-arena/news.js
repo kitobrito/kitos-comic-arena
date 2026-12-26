@@ -58,8 +58,8 @@
       },
       {
         title: 'Effect names over heads',
-        image: { src: 'art/news-effect-names.jpg', alt: 'A battle on a phone: Costs Up over the Warrior, Asleep over the Red Mage and Stunned over the enemy Thief' },
-        text: 'When an enemy stuns a character or puts another harmful effect on them, like Asleep, Silenced or Bleeding, its name now pops up over their head and stays until it ends. With more than one, the names take turns, marked 1/3, 2/3 and so on.',
+        image: { src: 'art/news-effect-names.jpg', alt: 'A battle on a phone: Costs Up over the Warrior, and Stunned over the sleeping Red Mage and the enemy Thief' },
+        text: 'When an enemy puts a harmful effect on a character, like Stunned (sleep shows as Stunned too), Silenced or Bleeding, its name now pops up over their head and stays until it ends. With more than one, the names take turns, marked 1/3, 2/3.',
       },
       {
         title: 'Skill classes',
