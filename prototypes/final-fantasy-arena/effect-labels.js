@@ -20,7 +20,8 @@
 }(typeof globalThis !== 'undefined' ? globalThis : this, () => {
   // Each status kind's name over the head, most important first (the order they stack in).
   const NAMES = {
-    sleep: () => 'Asleep',
+    // Sleep is a stun with extra damage on top, so it reads as one (kito, Dec 26: "Change to Stunned").
+    sleep: () => 'Stunned',
     stun: status => (status.only === 'harmful' ? 'Harmful Stun' : status.only === 'helpful' ? 'Helpful Stun' : 'Stunned'),
     silence: () => 'Silenced',
     expose: () => 'Exposed',
@@ -55,7 +56,7 @@
       shown.set(text, { key: text, text, kind: status.kind, halted: Boolean(status.halted), source: status.source, skill: status.skill });
     }
     // A full stun already says everything a stun on only harmful or only helpful skills would.
-    if (shown.has('Stunned') || shown.has('Asleep')) { shown.delete('Harmful Stun'); shown.delete('Helpful Stun'); }
+    if (shown.has('Stunned')) { shown.delete('Harmful Stun'); shown.delete('Helpful Stun'); }
     return [...shown.values()];
   }
 
