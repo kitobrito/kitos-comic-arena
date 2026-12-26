@@ -48,17 +48,27 @@ test('the private arena serves its music in parts, as iPhones need', async () =>
   assert.equal(res.statusCode, 401);
 });
 
-test('character select and battle each have a sound box with a music row and a sounds row', () => {
+test('character select, battle and the phone sound window each have a music row and a sounds row', () => {
   const html = read('index.html');
   const boxes = html.match(/<div class="ff-sound" role="group"/g) || [];
-  assert.equal(boxes.length, 2);
+  assert.equal(boxes.length, 3);
   assert.match(html, /<div class="ff-note">[\s\S]*?<div class="ff-sound"[\s\S]*?data-ff-sound>[\s\S]*?data-ff-sfx>[\s\S]*?<\/div>\s*<\/div>\s*<\/div>\s*<h1/);
   assert.match(html, /<div class="pb-move-head"><h2 class="pb-move-title">Selected Move<\/h2>\s*<div class="ff-sound" role="group"[^>]*>\s*<div class="ff-sound-row" data-ff-sound>/);
-  assert.equal((html.match(/class="ff-sound-row" data-ff-sound>/g) || []).length, 2);
-  assert.equal((html.match(/class="ff-sound-row" data-ff-sfx>/g) || []).length, 2);
-  assert.equal((html.match(/class="ff-sound-mute"/g) || []).length, 4);
-  assert.equal((html.match(/type="range" class="ff-sound-volume" min="0" max="100"/g) || []).length, 4);
+  assert.match(html, /<dialog id="sound-dialog"[\s\S]*?<div class="ff-sound" role="group"[\s\S]*?data-ff-sound>[\s\S]*?data-ff-sfx>[\s\S]*?<\/dialog>/);
+  assert.equal((html.match(/class="ff-sound-row" data-ff-sound>/g) || []).length, 3);
+  assert.equal((html.match(/class="ff-sound-row" data-ff-sfx>/g) || []).length, 3);
+  assert.equal((html.match(/class="ff-sound-mute"/g) || []).length, 6);
+  assert.equal((html.match(/type="range" class="ff-sound-volume" min="0" max="100"/g) || []).length, 6);
   assert.ok(html.indexOf('music.js?v=') < html.indexOf('app.js?v='), 'music.js loads before app.js');
+});
+
+test('on phones the battle sound box gives way to a small button that opens the sound window (kito: it covered the effects)', () => {
+  const html = read('index.html');
+  assert.match(html, /<button type="button" class="pb-sound-btn" id="pb-sound-open"/);
+  assert.match(read('app.js'), /\$\('#pb-sound-open'\)\?\.addEventListener\('click', \(\) => \$\('#sound-dialog'\)\.showModal\(\)\)/);
+  const css = read('ff-arena.css');
+  assert.match(css, /\.pb-sound-btn \{ display: none; \}/);
+  assert.match(css, /@media \(max-aspect-ratio: 3\/4\) \{[^}]*?\.pb-move-head \.ff-sound \{ display: none; \}/);
 });
 
 test('the battle theme plays in battle and the select music back on character select', () => {

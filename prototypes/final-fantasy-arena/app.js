@@ -1770,6 +1770,8 @@
       if (event.key === 'Escape' && battle.picking) { battle.picking = null; sfx('cancel'); renderBattle(); }
     });
     $('#pb-confirm').addEventListener('click', pressReady);
+    // Phones: the music and sound controls open in their own window (the Selected Move box keeps its room).
+    $('#pb-sound-open')?.addEventListener('click', () => $('#sound-dialog').showModal());
     $('#pb-view-ally').addEventListener('click', () => { battle.view = 'ally'; renderBattle(); });
     $('#pb-view-enemy').addEventListener('click', () => { battle.view = 'enemy'; renderBattle(); });
     const menuDo = button => () => { $('#pb-menu').close(); $(button).click(); };

@@ -996,6 +996,9 @@ body:has(#select:not([hidden]))::before { display: none; }
   /* The list takes whatever room the box has left under the text and scrolls past that. */
   .pb-recent.is-effects { min-height: 0; max-height: 100%; display: flex; flex-direction: column; box-sizing: border-box; }
   .pb-recent.is-effects ol { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+  /* While the effects show, the character's text above them keeps to a few lines (it scrolls), so the effects always have
+     room: on tablets the text used to push them out of the box (kito, Dec 26). */
+  .pb-move:has(.pb-recent.is-effects) .pb-move-body { max-height: calc(13 * var(--u)); overflow-y: auto; }
   .pb-effect-row { grid-template-columns: calc(5.4 * var(--u)) minmax(0, 1fr) auto; }
   .pb-effect-row.is-pending { border-left-color: #ffd36e; border-left-style: dashed; }
   .pb-effect-text { min-width: 0; font-size: calc(2.1 * var(--u)); }
@@ -1005,6 +1008,11 @@ body:has(#select:not([hidden]))::before { display: none; }
   .pb-effect-row .pb-recent-amount { color: #fff; }
   .pb-effect-row.is-theirs .pb-recent-amount { color: #ffd36e; }
   .pb-effect-row.is-mine .pb-recent-amount { color: #9fe8ef; }
+}
+@media (max-aspect-ratio: 3/4) and (min-aspect-ratio: 5/8) {
+  /* Tablets held upright: the Selected Move box is too short for both, so the effects take the whole box (the list
+     names the character) until you tap Recent moves or the character again. */
+  .pb-move:has(.pb-recent.is-effects) .pb-move-body, .pb-move:has(.pb-recent.is-effects) .pb-move-icon { display: none; }
 }
 .ff-number.small.heal { color: #7dff9c; }
 .pb-overlay { z-index: 2; }
@@ -1162,8 +1170,20 @@ body:has(#select:not([hidden]))::before { display: none; }
 .pb-move-head .pb-move-title { border-bottom: 0; padding-bottom: 0; white-space: nowrap; }
 .pb-move-head .ff-sound { --s: max(26px, calc(4 * var(--u))); flex-direction: row; gap: calc(.5 * var(--s)); }
 .pb-move-head .ff-sound-volume { width: calc(2.6 * var(--s)); }
+.pb-sound-btn { display: none; }
 @media (max-aspect-ratio: 3/4) {
-  /* Phones: music above sounds, each with a full-size bar (the box has room for the extra row). */
-  .pb-move-head .ff-sound { --s: max(36px, calc(9 * var(--u))); flex-direction: column; gap: calc(.14 * var(--s)); }
-  .pb-move-head .ff-sound-volume { width: calc(3.6 * var(--s)); }
+  /* Phones and tall tablets: the two rows took most of the Selected Move box and squeezed the effects list (kito, Dec 26),
+     so the title row only has a small button that opens the same controls in the Music and sounds window. */
+  .pb-move-head .ff-sound { display: none; }
+  .pb-sound-btn {
+    display: inline-flex; align-items: center; gap: calc(.6 * var(--u)); flex: none; cursor: pointer;
+    height: max(34px, calc(5.6 * var(--u))); padding: 0 calc(1.2 * var(--u)); color: #fff;
+    border: max(2px, calc(.35 * var(--u))) solid #f3f5ff; border-radius: calc(1.2 * var(--u));
+    background: linear-gradient(180deg, #1b2ab6 0%, #0d168a 55%, #080f6a 100%); box-shadow: 0 0 0 1px #000;
+  }
+  .pb-sound-btn .ff-sound-icon { width: max(22px, calc(4 * var(--u))); height: max(22px, calc(4 * var(--u))); }
+  .pb-sound-btn:focus-visible { outline: 2px solid var(--ff-teal); outline-offset: 2px; }
 }
+/* The Music and sounds window (phones): both rows, full size. */
+.ff-sound-dialog .ff-sound { --s: 44px; display: flex; margin: 0 auto 16px; width: max-content; }
+.ff-sound-dialog .ff-sound-volume { width: calc(3.6 * var(--s)); }
