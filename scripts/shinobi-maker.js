@@ -321,6 +321,35 @@
     return { node: set, read: read };
   }
 
+  function missionEditor(m) {
+    var set = el('fieldset', 'am-skill');
+    set.appendChild(el('legend', '', 'How players get this character'));
+    var on = check('Unlock with a mission', m.on, 'Unticked: everyone has this character. Ticked: players unlock them only by finishing this mission (admins always have every character).');
+    var rows = el('div', 'am-mission');
+    var name = input(m.name || ''); name.maxLength = 80;
+    var category = select(C.missionCategories.map(function (c) { return { value: c, name: c }; }), m.category || C.missionCategories[0]);
+    var rank = select(C.ranks.map(function (r, i) { return { value: String(i), name: r }; }), String(m.rank != null ? m.rank : 1));
+    var kind = select([{ value: 'wins', name: 'Win battles' }, { value: 'streak', name: 'Win battles in a row' }], m.streak ? 'streak' : 'wins');
+    var goal = input(m.goal || 4, 'number'); goal.min = 1; goal.max = 20;
+    var choices = [{ value: '', name: '(none)' }].concat(state.roster.filter(function (c) { return c.playable; }).map(function (c) { return { value: c.id, name: c.name }; }));
+    var picks = [0, 1, 2].map(function (i) { return select(choices, (m.fighters || [])[i] || ''); });
+    var pickBox = el('div', 'am-energy');
+    picks.forEach(function (p) { pickBox.appendChild(p); });
+    rows.append(field('Mission name', name), field('Category', category, '', 'Where it is listed on the Missions page.'),
+      field('Rank needed', rank, '', 'Players below this rank can see the mission but can\'t make progress on it.'),
+      field('Goal', kind, '', '"In a row" starts over when the player loses a battle with one of the characters below.'),
+      field('How many battles', goal, '1 to 20.'),
+      field('Won with any of these characters (up to three)', pickBox, '', 'A win counts when one of these characters is in the player\'s team at the start of the battle.'));
+    function show() { rows.hidden = !on.box.checked; }
+    on.box.addEventListener('change', show);
+    set.append(on, rows);
+    show();
+    return { node: set, read: function () {
+      return { on: on.box.checked, name: name.value, category: category.value, rank: rank.value, streak: kind.value === 'streak', goal: goal.value,
+        fighters: picks.map(function (p) { return p.value; }).filter(Boolean) };
+    } };
+  }
+
   function openEntry(id) {
     say('Loading…');
     return api('/entries/' + encodeURIComponent(id)).then(function (json) { say(''); drawEntry(json.entry, json.base); }).catch(function (e) { say(e.message, true); });
@@ -356,6 +385,17 @@
     var canKeep = rework && base && base.canKeep;
     var skills = (draft.skills || []).map(function (s, i) { return skillEditor(s, i, marks, base && base.skills[i], canKeep); });
     skills.forEach(function (s) { form.appendChild(s.node); });
+    // How players get the character: everyone has it, or an unlock mission (characters made here only; a character
+    // from the code keeps the mission the code gives it).
+    var mission = null;
+    if (!rework || (base && !base.canKeep)) {
+      mission = missionEditor(draft.mission || {});
+      form.appendChild(mission.node);
+    } else {
+      var kept = el('fieldset', 'am-skill'); kept.appendChild(el('legend', '', 'Unlocking'));
+      kept.appendChild(el('p', 'am-help', 'This character keeps the mission or store price it has now. Unlock missions can be set for characters made here.'));
+      form.appendChild(kept);
+    }
     var newsSet = el('fieldset', 'am-skill'); newsSet.appendChild(el('legend', '', 'News post'));
     var news = area(entry.newsText, 2);
     newsSet.appendChild(field('What the launch news post says', news, 'Blank: written for you. Every launch gets a news post with the skills shown as on the Characters & Skills page.'));
@@ -363,7 +403,8 @@
     if (!editable) form.querySelectorAll('input, select, textarea, .am-effect button, .am-energy button, .am-build button').forEach(function (n) { n.disabled = true; });
 
     function read() {
-      return { draft: { name: name.value, face: face, bio: bio.value, skills: skills.map(function (s) { return s.read(); }) }, newsText: news.value };
+      return { draft: { name: name.value, face: face, bio: bio.value, skills: skills.map(function (s) { return s.read(); }),
+        mission: mission ? mission.read() : null }, newsText: news.value };
     }
     function save() {
       return api('/entries/' + encodeURIComponent(entry.id), 'PUT', read()).then(function (json) {

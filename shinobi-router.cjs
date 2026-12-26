@@ -95,6 +95,13 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
     const missionProgressById = new Map(missionById);
     const characterUnlocks = new Map();
     const missionRanks = {};
+    // The mission tables. Built again when the Character Maker launches or takes out a character with an unlock
+    // mission (each table keeps its identity: other parts hold them).
+    function indexMissions() {
+    for (const table of [missionById, missionProgressById, characterUnlocks]) table.clear();
+    for (const key of Object.keys(missionRanks)) delete missionRanks[key];
+    for (const mission of globalThis.shinobiMissions) missionById.set(mission.id, mission);
+    for (const [key, mission] of missionById) missionProgressById.set(key, mission);
     for (const mission of missionById.values()) {
         const rank = globalThis.ShinobiMissions.rankOf(mission);
         if (mission.progressKey) missionProgressById.set(mission.progressKey, mission);
@@ -111,6 +118,8 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
             }
         }
     }
+    }
+    indexMissions();
     const offers = new Map([...characterUnlocks].filter(([id]) => !missionOnlyCharacters.has(id)));
     // Paired fighters (Fukasaku (S) and Shima (S)) are bought together, for twice a normal character's price.
     for (const [id, offer] of offers) {
@@ -508,10 +517,14 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         rankOf: globalThis.ShinobiMissions.rankOf, defaultAvatar: bots?.defaultAvatar,
     });
     const unlockMissions = new Map();
-    for (const mission of siteMissions) for (const id of mission.unlocks) {
-        if (!unlockMissions.has(id)) unlockMissions.set(id, []);
-        unlockMissions.get(id).push(mission.name);
+    function indexUnlockMissions() {
+        unlockMissions.clear();
+        for (const mission of siteMissions) for (const id of mission.unlocks) {
+            if (!unlockMissions.has(id)) unlockMissions.set(id, []);
+            unlockMissions.get(id).push(mission.name);
+        }
     }
+    indexUnlockMissions();
     let rosterJson;
     function siteRosterPayload() {
         rosterJson ??= JSON.stringify({ characters: characterEditor.arrange(siteRoster).map(fighter => ({
@@ -557,7 +570,14 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
     // The Character Maker (admins): made characters and Reworks, launched straight into the game.
     const characterMaker = require('./shinobi-maker.cjs')(router, {
         directory, engine, requireSession, getCollection,
-        onChange: () => { refreshSiteRoster(); rosterJson = undefined; missionsJson = undefined; },
+        onChange: () => {
+            refreshSiteRoster();
+            // Made characters can bring unlock missions: the mission list and every table built from it follow.
+            globalThis.ShinobiMissions.rebuild();
+            indexMissions();
+            indexUnlockMissions();
+            rosterJson = undefined; missionsJson = undefined;
+        },
     });
     router.loadMadeCharacters = characterMaker.load;
     router.botPlayers = botPlayers;

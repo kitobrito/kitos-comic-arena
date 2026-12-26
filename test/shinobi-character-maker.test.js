@@ -383,14 +383,66 @@ test('make, launch, rework, roll back and take out through the maker\'s server',
     assert.equal(collections.news_posts.docs.at(-1).title, 'Shinobi Arena: Kirigakure Shade taken out');
 });
 
-test('the Character Maker news post goes up once', async () => {
+test('the Character Maker news posts go up once each', async () => {
     const { ObjectId } = require('mongodb');
     const news = fakeCollection();
     const appState = fakeCollection();
-    const publish = require('../shinobi-character-maker-news.cjs');
-    await publish(news, appState, ObjectId);
-    await publish(news, appState, ObjectId);
-    assert.equal(news.docs.length, 1);
+    for (const file of ['../shinobi-character-maker-news.cjs', '../shinobi-maker-missions-news.cjs']) {
+        await require(file)(news, appState, ObjectId);
+        await require(file)(news, appState, ObjectId);
+    }
+    assert.equal(news.docs.length, 2);
+    assert.equal(news.docs[1].title, 'Shinobi Arena: Character Maker missions');
     assert.equal(news.docs[0].title, 'Shinobi Arena: The Character Maker');
     assert.equal(news.docs[0].arena, 'shinobi');
+});
+
+test('a made character can come with an unlock mission, which the mission list, the website and progress follow', async (t) => {
+    const server = await serve();
+    t.after(() => { server.close(); cleanUp(); globalThis.ShinobiMissions.rebuild(); });
+    await router.loadMadeCharacters();
+    const art = await call(server, 'POST', '/shinobi/maker/art', Buffer.from('another picture'), 'image/png');
+    const created = await call(server, 'POST', '/shinobi/maker/entries', { kind: 'new' });
+    const entryId = created.json.entry.id;
+    const draft = {
+        name: 'Mission Tester', face: art.json.path,
+        skills: [0, 1, 2, 3].map(i => ({ name: `Move ${i}`, classes: ['Physical', 'Melee', 'Instant'], cost: ['taijutsu'], target: 'enemy', effects: [{ type: 'damage', amount: 20 }] })),
+        mission: { on: true, name: 'The Tester Trial', category: 'Tales Missions', rank: 0, streak: false, goal: 2, fighters: [starters[0], starters[1]] },
+    };
+    const saved = await call(server, 'PUT', `/shinobi/maker/entries/${entryId}`, { draft });
+    assert.deepEqual(saved.json.entry.problems, []);
+    assert.equal(saved.json.entry.draft.mission.on, true, 'the mission stays ticked when the draft is opened again');
+    const launched = await call(server, 'POST', `/shinobi/maker/entries/${entryId}/launch`);
+    assert.equal(launched.status, 200, launched.text);
+    const madeId = launched.json.characterId;
+
+    const Missions = globalThis.ShinobiMissions;
+    const mission = Missions.missions.find(m => m.unlocks.includes(madeId));
+    assert.ok(mission, 'the mission list has it');
+    assert.equal(mission.name, 'The Tester Trial');
+    assert.deepEqual(mission.displayObjectives, ['Win 2 battles with Uzumaki Naruto or Haruno Sakura.']);
+    assert.deepEqual(mission.rules, [{ type: 'wins', goal: 2, fighters: [starters[0], starters[1]] }]);
+    assert.ok(Missions.newCharacters.has(madeId) && Missions.missionOnlyCharacters.has(madeId), 'only the mission unlocks them');
+    assert.equal(Missions.unlocked(madeId), false);
+
+    const site = JSON.parse((await call(server, 'GET', '/shinobi/catalog/missions.json')).text);
+    const listed = site.missions.find(m => m.name === 'The Tester Trial');
+    assert.ok(listed, 'the Missions page lists it');
+    assert.equal(listed.rank, 'Academy Student');
+    assert.deepEqual(listed.unlocks.map(u => u.id), [madeId]);
+    const roster = JSON.parse((await call(server, 'GET', '/shinobi/catalog/roster.json')).text);
+    assert.deepEqual(roster.characters.find(c => c.id === madeId).missions, ['The Tester Trial']);
+    assert.match(collections.news_posts.docs.at(-1).paragraphs[0], /To unlock them, reach Academy Student and finish the mission The Tester Trial: Win 2 battles with Uzumaki Naruto or Haruno Sakura/);
+
+    // Two wins with Naruto in the team finish it, and the character is unlocked.
+    const win = () => ({ winner: 0, missionSide: 0, startingTeams: [[starters[0], starters[2], starters[3]], starters.slice(4, 7)], missionActions: [] });
+    Missions.record(win());
+    assert.equal(Missions.complete(mission), false);
+    const done = Missions.record(win());
+    assert.deepEqual(done.map(m => m.name), ['The Tester Trial']);
+    assert.equal(Missions.unlocked(madeId), true, 'unlocked once the mission is done');
+
+    await call(server, 'POST', `/shinobi/maker/entries/${entryId}/retire`);
+    assert.equal(Missions.missions.some(m => m.unlocks.includes(madeId)), false, 'taking the character out takes the mission out too');
+    assert.equal(globalThis.shinobiMissions.some(m => m.unlocks.includes(madeId)), false);
 });

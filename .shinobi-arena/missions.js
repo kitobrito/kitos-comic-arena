@@ -1,6 +1,9 @@
 'use strict';
 
 globalThis.ShinobiMissions = (() => {
+  // Built again (rebuild) when the Character Maker launches or takes out a character with an unlock mission
+  // (made-characters.js), so the server's mission list follows without a restart.
+  function build() {
   const { roster } = globalThis.shinobiRoster;
   const missionName = fighter => fighter.previousName ?? fighter.name;
   const names = new Map(roster.map(fighter => [fighter.name.toLowerCase(), fighter.id]));
@@ -123,7 +126,9 @@ globalThis.ShinobiMissions = (() => {
     'sasori-of-the-red-sand-(s)',
     // True Form Sasori (S) (December 12 rework): Perfection Achieved again.
     'true-form-sasori']
-    .map(slug => '/chars/' + slug));
+    .map(slug => '/chars/' + slug)
+    // Characters made in the Character Maker with an unlock mission: only that mission unlocks them.
+    .concat(globalThis.ShinobiMade?.missionUnlocks?.() ?? []));
   const newCharacters = new Set(['5th-gate-rock-lee', 'edo-tensei-torune-aburame-(s)', 'edo-tensei-susanoo-madara-(s)',
     'shinobi-alliance-darui-(s)', 'hoshigaki-kisame-(s)', 'samehada-fusion-kisame-(s)', 'uchiha-obito-(s)',
     'rehabilitated-obito-(s)', 'uchiha-itachi', 'goofy-tobi-(s)', 'chiriku-(s)', 'ten-tailed-obito-(s)', 'tobi-(s)',
@@ -207,6 +212,10 @@ globalThis.ShinobiMissions = (() => {
       const [goal] = goalFor(mission);
       const rules = mission.eachInARow.map(id => ({ type: 'streak', goal, fighters: [id] }));
       return { ...mission, displayObjectives: mission.objectives.map(displayText), displayRewards, rules, available: true };
+    }
+    // A mission made in the Character Maker: its own goal and characters, as the admin set them.
+    if (mission.madeRule) {
+      return { ...mission, displayObjectives: mission.objectives.map(displayText), displayRewards, rules: [{ ...mission.madeRule }], available: true };
     }
     if (!mission.unlocks.length) {
       const rules = mission.objectives.map(objective);
@@ -334,4 +343,15 @@ globalThis.ShinobiMissions = (() => {
 
   return { newCharacters, missionOnlyCharacters, missions, progressKey, rankOf, required, owned, unlocked, count, record, track, untrack, trackedMissions, equippedBorder, toggleBorder,
     complete };
+  }
+  const api = build();
+  // The same object and mission array stay (other code holds them); their contents are refreshed.
+  api.rebuild = () => {
+    const fresh = build();
+    const list = api.missions;
+    list.splice(0, list.length, ...fresh.missions);
+    Object.assign(api, fresh, { missions: list });
+    return api;
+  };
+  return api;
 })();
