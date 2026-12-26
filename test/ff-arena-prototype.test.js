@@ -280,7 +280,7 @@ test('the Vampire Lord is locked behind his mission: 8 wins with a job character
   assert.match(html, /<script defer src="missions\.js\?v=\d+"><\/script>/);
   assert.match(html, /id="open-missions"/);
   const app = fs.readFileSync(path.join(folder, 'app.js'), 'utf8');
-  assert.match(app, /else if \(pick\.team\.length < 3 && !isLocked\(byId\.get\(id\)\)\) pick\.team\.push\(id\);/);
+  assert.match(app, /else if \(pick\.team\.length < 3 && !isLocked\(byId\.get\(id\)\)\) \{ pick\.team\.push\(id\);/);
   assert.match(app, /M\.recordBattle\(missionState/);
   // His art and every animation sheet are in place.
   for (const file of [lord.portrait, lord.render, ...lord.skills.map(skill => skill.icon), lord.skills[3].swap.icon,

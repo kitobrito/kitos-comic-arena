@@ -42,6 +42,11 @@
         text: 'Character select now plays Moonwell Sanctuary and battles play Those Who Fight, both on a loop. A mute button and volume bar sit on character select and in the Selected Move box in battle, and the game remembers your choice.',
       },
       {
+        title: 'Sounds',
+        image: { src: 'art/news-sounds.jpg', alt: 'The sound box on character select and the victory screen with a finished mission, both of which now play Final Fantasy I sounds' },
+        text: 'Buttons and menus now play Final Fantasy I sounds: taps, the equip sound as someone joins your team, a buzz for what you can\'t do, the encounter sound as a battle starts, and victory, defeat and mission sounds. The music\'s mute and volume cover them too.',
+      },
+      {
         title: 'Skill classes',
         image: { src: 'art/news-classes.jpg', alt: 'The Vampire Lord\'s effects paused while he is stunned, and the class picker in the character editor' },
         items: [

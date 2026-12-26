@@ -28,6 +28,8 @@
   const within = (promise, ms) => Promise.race([Promise.resolve(promise).catch(() => {}), wait(ms)]);
   // The shared animations are extras: if one fails, the battle carries on without it.
   const fx = run => { try { return run(); } catch (error) { return null; } };
+  // UI sounds (sfx.js): app.js asks for the ones a button alone can't tell, like a skill you can't use.
+  const sfx = (name, delay) => fx(() => window.FFArenaSfx?.play(name, delay));
   const el = (tag, props = {}, ...children) => {
     const node = document.createElement(tag);
     for (const [key, value] of Object.entries(props)) {
@@ -215,8 +217,9 @@
   }
 
   function toggleTeam(id) {
-    if (pick.team.includes(id)) pick.team = pick.team.filter(member => member !== id);
-    else if (pick.team.length < 3 && !isLocked(byId.get(id))) pick.team.push(id);
+    if (pick.team.includes(id)) { pick.team = pick.team.filter(member => member !== id); sfx('removeFromTeam'); }
+    else if (pick.team.length < 3 && !isLocked(byId.get(id))) { pick.team.push(id); sfx('addToTeam'); }
+    else sfx('deny');
     renderSelect();
   }
 
@@ -290,6 +293,7 @@
     $('#battle-end').hidden = true;
     window.scrollTo(0, 0);
     fx(() => window.FFArenaMusic?.play('battle')); // the battle theme (music.js)
+    sfx('battleStart');
     renderBattle();
     fx(() => window.BattleFX?.reset?.([...document.querySelectorAll('.ff-card')]));
     fx(() => window.BattleFX?.enter?.([...document.querySelectorAll('.ff-card')]));
@@ -1049,17 +1053,20 @@
     if (!humanTurn() || battle.busy || fighterUnit.side !== E.active(game)) return;
     if (battle.picking && battle.picking.slot === fighterUnit.slot && battle.picking.skill === index) {
       battle.picking = null;
+      sfx('cancel');
       return renderBattle();
     }
     const ready = battle.queue.find(entry => entry.slot === fighterUnit.slot);
     if (ready) {
       infoHint(`${fighterUnit.fighter.name} is already using ${E.skillAt(game, fighterUnit, ready.skill).name} this turn. Press its icon in ${fighterUnit.fighter.name}'s boxes to cancel it.`);
+      sfx('deny');
       return;
     }
     const skill = E.effectiveSkill(game, fighterUnit, index);
     const check = E.usable(game, fighterUnit, index);
     if (!check.ok || !E.affordable(game.aether[fighterUnit.side], [...queuedCosts(fighterUnit.slot), ...skill.cost])) {
       infoHint(check.ok ? 'Not enough aether left this turn.' : check.reason);
+      sfx('deny');
       return;
     }
     battle.queue = battle.queue.filter(entry => entry.slot !== fighterUnit.slot);
@@ -1088,12 +1095,14 @@
           }
           battle.queue.push({ slot: battle.picking.slot, skill: battle.picking.skill, target: first, target2: here });
           battle.picking = null;
+          sfx('confirm');
           renderBattle();
           defaultInfo();
           return;
         }
         battle.queue.push({ slot: battle.picking.slot, skill: battle.picking.skill, target: here });
         battle.picking = null;
+        sfx('confirm');
         renderBattle();
         defaultInfo();
         return;
@@ -1143,6 +1152,7 @@
     battle.busy = false;
     renderBattle();
     defaultInfo();
+    sfx('yourTurn');
     fx(() => window.EnergyFX?.play({ gains: game.lastGain[side].map(type => FX_TYPE[type]), losses: [] }));
     // Online, the server's clock decides; the page sends the turn a moment before the server passes it.
     const seconds = isOnline(battle.mode) ? Math.max(3, Math.min(TURN_SECONDS, (battle.online.endsAt - Date.now()) / 1000 - 1)) : TURN_SECONDS;
@@ -1171,11 +1181,11 @@
 
   function pressReady() {
     const game = battle.game;
-    if (!game || battle.busy || !humanTurn()) return;
+    if (!game || battle.busy || !humanTurn()) { if (game && game.winner === null) sfx('deny'); return; }
     battle.picking = null;
     const side = E.active(game);
     const problem = E.checkPlan(game, side, battle.queue);
-    if (problem) { info(el('h3', {}, 'Can\'t end the turn yet'), el('p', {}, problem)); return; }
+    if (problem) { info(el('h3', {}, 'Can\'t end the turn yet'), el('p', {}, problem)); sfx('deny'); return; }
     const costs = E.planCosts(game, side, battle.queue);
     const random = costs.filter(cost => cost === 'random').length;
     if (!random) return finishTurn(battle.queue, []);
@@ -1448,7 +1458,11 @@
         : `Mission: ${entry.count} of ${entry.goal} wins toward ${entry.fighter.name}.`,
       entry.justDone ? null : missionBar(entry))));
     $('.ff-end-panel').classList.toggle('won', won);
-    setTimeout(() => { $('#battle-end').hidden = false; $('#end-continue').focus(); }, 900);
+    setTimeout(() => {
+      $('#battle-end').hidden = false; $('#end-continue').focus();
+      sfx(won ? 'victory' : 'defeat');
+      if (moved.some(entry => entry.justDone)) sfx('missionComplete', 1700);
+    }, 900);
   }
 
   // ---- Ranked and Quick games ----------------------------------------------------------------
@@ -1658,8 +1672,10 @@
       const to = $('#exchange-to').value;
       if (!E.exchange(game, side, from, to)) {
         $('#exchange-status').textContent = from === to ? 'Pick two different aether.' : `You need 2 ${AETHER_INFO[from].name}.`;
+        sfx('deny');
         return;
       }
+      sfx('exchange');
       battle.exchanges.push([from, to]);
       // Drop picked skills that can no longer be paid for.
       while (battle.queue.length && E.checkPlan(game, side, battle.queue)) battle.queue.pop();
@@ -1730,6 +1746,7 @@
     });
     $('#surrender-ok').addEventListener('click', async () => {
       $('#surrender-confirm').close();
+      sfx('surrender');
       const game = battle.game;
       if (!game || game.winner !== null) return;
       if (isOnline(battle.mode)) {
@@ -1748,7 +1765,7 @@
     $('#open-missions').addEventListener('click', () => { renderMissions(); $('#missions-dialog').showModal(); });
     document.querySelectorAll('dialog [data-close]').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));
     document.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && battle.picking) { battle.picking = null; renderBattle(); }
+      if (event.key === 'Escape' && battle.picking) { battle.picking = null; sfx('cancel'); renderBattle(); }
     });
     $('#pb-confirm').addEventListener('click', pressReady);
     $('#pb-view-ally').addEventListener('click', () => { battle.view = 'ally'; renderBattle(); });

@@ -72,8 +72,9 @@
       box.style.setProperty('--level', `${off ? 0 : settings.volume}%`);
       if (button) {
         button.setAttribute('aria-pressed', String(off));
-        button.setAttribute('aria-label', off ? 'Turn music on' : 'Mute music');
-        button.title = off ? 'Music off: press to turn it on' : 'Music on: press to mute';
+        // One button for the music and the UI sounds (sfx.js).
+        button.setAttribute('aria-label', off ? 'Turn music and sounds on' : 'Mute music and sounds');
+        button.title = off ? 'Sound off: press to turn it on' : 'Sound on: press to mute';
       }
       if (bar && document.activeElement !== bar) bar.value = String(settings.volume);
       if (bar) bar.setAttribute('aria-valuetext', off ? `Muted (${settings.volume}%)` : `${settings.volume}%`);
