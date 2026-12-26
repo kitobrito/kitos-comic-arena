@@ -1,0 +1,35 @@
+/* Final Fantasy Arena character maker (maker.html). Builds on the editor's form styles in ff-characters.css. */
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 6px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-rework { max-width: 240px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-help { margin: 4px 0 8px; color: #c9d3f5; font: 12px/1.4 'Trebuchet MS', Verdana, sans-serif; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-list { margin: 12px 0; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-list h3 { margin: 0 0 6px; color: var(--ff-teal); font: 12px/1.3 var(--ff-pixel); letter-spacing: .5px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-empty { margin: 0; color: #c9d3f5; font: 12px 'Trebuchet MS', Verdana, sans-serif; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-card { display: flex; gap: 10px; align-items: center; width: 100%; margin: 0 0 6px; text-align: left; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-card img { width: 40px; height: 40px; image-rendering: pixelated; border: 1px solid #c9d3f5; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-card span { display: grid; gap: 2px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-card small { color: #c9d3f5; font: 11px 'Trebuchet MS', Verdana, sans-serif; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-problems { margin: 0; padding-left: 18px; color: #ffb3bf; font: 12.5px/1.4 'Trebuchet MS', Verdana, sans-serif; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-problems:empty { display: none; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-effects { display: grid; gap: 8px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-effect { display: grid; gap: 6px; padding: 8px; border: 1px solid #c9d3f580; border-radius: 6px; background: #0a1a6e; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-effect-head { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 6px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-params { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 6px 10px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-moves, html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-bar { display: flex; flex-wrap: wrap; gap: 6px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-conditions summary, html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-modes summary, html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-sheets summary { cursor: pointer; color: var(--ff-teal); font: 11px/1.6 var(--ff-pixel); }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-conditions[open], html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-modes[open], html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-sheets[open] { display: grid; gap: 6px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-mode { display: grid; gap: 6px; padding: 8px; border: 1px dashed #c9d3f580; border-radius: 6px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-multi { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-multi > .ff-ed-label { flex-basis: 100%; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-multi .ff-ed-tag { grid-template-columns: auto auto; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-pic { display: grid; grid-template-columns: 1fr 48px; gap: 4px 8px; align-items: center; color: #fff; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-pic img { grid-row: span 2; width: 48px; height: 48px; object-fit: contain; image-rendering: pixelated; border: 1px solid #c9d3f580; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-pic input[type=file] { color: #fff; font: 11px 'Trebuchet MS', Verdana, sans-serif; max-width: 100%; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-sheet { display: grid; grid-template-columns: minmax(0, 1fr) 90px; gap: 6px; align-items: end; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-skill-pic { width: 40px; height: 40px; image-rendering: pixelated; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-note { color: #c9d3f5; font: 11px 'Trebuchet MS', Verdana, sans-serif; align-self: center; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-status.is-bad { color: #ffb3bf; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-form [hidden] { display: none !important; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-buttons-help ul { margin: 0; padding-left: 18px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-buttons-help li { margin: 0 0 4px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-moves .ff-maker-note { flex-basis: 100%; }

@@ -80,3 +80,8 @@ html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-classes dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 10px; margin: 0; color: #fff; font: 12.5px/1.4 'Trebuchet MS', Verdana, sans-serif; }
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-classes dt { font-weight: bold; }
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-classes dd { margin: 0; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-tip-head { display: flex; align-items: center; gap: 6px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-tip { flex: none; width: 22px; height: 22px; padding: 0; border: 1px solid var(--ff-teal); border-radius: 50%; background: #0a1a6e; color: var(--ff-teal); font: bold 12px/20px 'Trebuchet MS', Verdana, sans-serif; text-align: center; cursor: pointer; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-tip[aria-expanded="true"] { background: var(--ff-teal); color: #0a1a6e; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-tip-text { margin: 0 0 2px; padding: 6px 8px; border-left: 3px solid var(--ff-teal); background: #06125299; color: #fff; font: 12px/1.4 'Trebuchet MS', Verdana, sans-serif; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-footer .ff-maker-tip-text { flex-basis: 100%; margin: 0; }
