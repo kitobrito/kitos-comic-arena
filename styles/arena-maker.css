@@ -1,0 +1,54 @@
+/* Character Maker for Comic Arena and Pokémon Arena (character-maker.html, pokemon-character-maker.html). */
+.am-page { --am-bg: #10131c; --am-panel: #1a1f2e; --am-edge: #3a4360; --am-text: #eef1f8; --am-soft: #b8c0d6; --am-accent: #e23b3b; --am-accent-text: #fff;
+  margin: 0; background: var(--am-bg); color: var(--am-text); font: 15px/1.45 Arial, Helvetica, sans-serif; }
+.am-page[data-maker-arena="pokemon"] { --am-bg: #0f1a2e; --am-panel: #17284a; --am-edge: #34508a; --am-accent: #ffcb05; --am-accent-text: #1d2c5e; }
+.am-main { max-width: 860px; margin: 0 auto; padding: 16px 12px 60px; }
+.am-header h1 { margin: 6px 0; font-size: 24px; }
+.am-home { color: var(--am-soft); font-size: 13px; }
+.am-intro, .am-help { color: var(--am-soft); }
+.am-badge { display: inline-block; padding: 1px 6px; border-radius: 4px; background: var(--am-accent); color: var(--am-accent-text); font-size: 12px; font-weight: bold; }
+.am-box { background: var(--am-panel); border: 1px solid var(--am-edge); border-radius: 10px; padding: 12px; }
+.am-status { min-height: 1.2em; margin: 0 0 8px; color: var(--am-soft); }
+.am-status.is-bad, .am-problems { color: #ffb3bf; }
+.am-problems:empty { display: none; }
+.am-tools, .am-bar, .am-moves { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.am-moves .am-note { flex-basis: 100%; color: var(--am-soft); font-size: 13px; }
+.am-button { padding: 9px 14px; border: 1px solid var(--am-edge); border-radius: 8px; background: #0c0f17; color: var(--am-text); font: inherit; cursor: pointer; }
+.am-button:disabled { opacity: .5; cursor: default; }
+.am-primary { background: var(--am-accent); color: var(--am-accent-text); border-color: var(--am-accent); font-weight: bold; }
+.am-danger { border-color: #ff8a9a; color: #ffb3bf; }
+.am-small { padding: 4px 10px; font-size: 13px; }
+.am-input { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid var(--am-edge); border-radius: 6px; background: #0b0e16; color: var(--am-text); font: inherit; }
+.am-tools .am-input { width: auto; max-width: 240px; }
+.am-field { display: grid; gap: 4px; margin: 8px 0; }
+.am-label-row { display: flex; align-items: center; gap: 6px; }
+.am-label { color: var(--am-soft); font-size: 13px; font-weight: bold; }
+.am-hint { color: var(--am-soft); font-size: 12.5px; }
+.am-hint:empty { display: none; }
+.am-tip { width: 22px; height: 22px; padding: 0; border: 1px solid var(--am-accent); border-radius: 50%; background: transparent; color: var(--am-accent); font: bold 12px/20px Arial, sans-serif; cursor: pointer; }
+.am-tip[aria-expanded="true"] { background: var(--am-accent); color: var(--am-accent-text); }
+.am-tip-text { margin: 0; padding: 6px 8px; border-left: 3px solid var(--am-accent); background: #0b0e16; font-size: 13px; }
+.am-check { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; align-items: start; margin: 4px 0; }
+.am-check .am-hint { grid-column: 2; }
+.am-multi { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 8px 0; }
+.am-multi > .am-label, .am-multi > .am-hint { flex-basis: 100%; }
+.am-skill { margin: 14px 0; padding: 10px; border: 1px solid var(--am-edge); border-radius: 8px; }
+.am-skill legend { padding: 0 6px; font-weight: bold; color: var(--am-accent); }
+.am-effects { display: grid; gap: 8px; margin: 6px 0; }
+.am-effect { padding: 10px; border: 1px solid var(--am-edge); border-radius: 8px; background: #121725; }
+.am-effect.is-kept { border-style: dashed; }
+.am-params { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 12px; }
+.am-details summary { cursor: pointer; color: var(--am-accent); margin: 6px 0; }
+.am-picture { display: grid; grid-template-columns: 1fr 56px; gap: 4px 10px; align-items: center; margin: 8px 0; }
+.am-picture img { grid-row: span 3; grid-column: 2; width: 56px; height: 56px; object-fit: cover; border: 1px solid var(--am-edge); border-radius: 6px; }
+.am-picture input[type=file] { color: var(--am-soft); max-width: 100%; }
+.am-energy { display: grid; gap: 6px; }
+.am-energy-row { display: flex; gap: 6px; }
+.am-classes { padding: 6px 0; }
+.am-group h3 { margin: 14px 0 6px; font-size: 14px; color: var(--am-accent); }
+.am-empty { margin: 0; color: var(--am-soft); }
+.am-card { display: flex; gap: 10px; align-items: center; width: 100%; margin: 0 0 6px; text-align: left; }
+.am-card img { width: 42px; height: 42px; object-fit: cover; border-radius: 6px; }
+.am-card span { display: grid; }
+.am-card small { color: var(--am-soft); }
+[hidden] { display: none !important; }

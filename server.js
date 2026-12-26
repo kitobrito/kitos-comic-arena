@@ -9114,13 +9114,14 @@ const applyCharacterOverrides = (baseCharacters = []) => {
             (entry) => getCharacterRecordId(entry) === characterId
         );
         if (existingIndex === -1) {
-            nextCharacters.push(overrideCharacter);
+            nextCharacters.push(overrideCharacter.made ? JSON.parse(JSON.stringify(overrideCharacter)) : overrideCharacter);
             return;
         }
-        nextCharacters[existingIndex] = mergeCharacterOverrideRecord(
-            nextCharacters[existingIndex],
-            overrideCharacter
-        );
+        // A Character Maker Rework is the whole character as it should play, so it replaces the one in code
+        // instead of being merged onto it (a merge would keep effects the Rework took out).
+        nextCharacters[existingIndex] = overrideCharacter.made
+            ? JSON.parse(JSON.stringify(overrideCharacter))
+            : mergeCharacterOverrideRecord(nextCharacters[existingIndex], overrideCharacter);
     });
     return applyPokemonTypeSystem(
         applyCanonicalCharacterAssetPaths(
@@ -9225,6 +9226,28 @@ const saveCharacterOverride = async ({ character, previousCharacterId = '', upda
                 overrides,
                 updatedAt: now,
                 updatedBy: updatedBy || '',
+            },
+        },
+        { upsert: true }
+    );
+};
+
+// Takes one stored character override away (Character Maker roll back / take out), for every page and new battle.
+const removeCharacterOverride = async ({ characterId, updatedBy = '' }) => {
+    if (!characterId || !characterOverrideCache.has(characterId)) return;
+    characterOverrideCache.delete(characterId);
+    if (!appStateCollection) return;
+    const now = new Date();
+    await appStateCollection.updateOne(
+        { key: CHARACTER_OVERRIDES_STATE_KEY },
+        {
+            $set: {
+                key: CHARACTER_OVERRIDES_STATE_KEY,
+                overrides: Array.from(characterOverrideCache.entries()).map(([id, overrideCharacter]) => ({
+                    characterId: id, character: overrideCharacter, updatedAt: now, updatedBy,
+                })),
+                updatedAt: now,
+                updatedBy,
             },
         },
         { upsert: true }
@@ -10211,6 +10234,11 @@ app.use(async (req, res, next) => {
     }
 });
 const noIndexPagePaths = new Set([
+    // Character Maker pages (admins only, see arena-maker.cjs).
+    '/character-maker',
+    '/character-maker.html',
+    '/pokemon-character-maker',
+    '/pokemon-character-maker.html',
     '/character-builder',
     '/character-builder.html',
     '/charactereditor',
@@ -10481,6 +10509,26 @@ app.use((req, res, next) => {
 });
 app.use(express.json());
 app.use(cookieParser());
+// Character Maker for Comic Arena and Pokémon Arena (arena-maker.cjs): admins build or rework characters on the
+// site, and Launch puts them straight into the game through the stored character overrides above.
+app.get(['/character-maker', '/pokemon-character-maker'], (req, res) => res.sendFile(path.join(__dirname, `${req.path.slice(1)}.html`)));
+app.use('/api/arena-maker', require('./arena-maker.cjs')({
+    resolveUser: getSessionUserFromRequest,
+    getCollection: (name) => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null),
+    getCharacters: () => charactersData,
+    getStoredOverride: (characterId) => characterOverrideCache.get(characterId),
+    saveOverride: ({ character, updatedBy }) => saveCharacterOverride({ character, updatedBy }),
+    removeOverride: (characterId) => removeCharacterOverride({ characterId }),
+    rebuild: () => rebuildCharacterCatalog(applyCharacterOverrides(loadCharactersDataFromFile())),
+    postNews: async ({ title, arena, paragraphs, changes, author }) => {
+        const now = new Date();
+        const result = await newsPostsCollection.insertOne({
+            title, arena: normalizeArenaMode(arena), paragraphs: normalizeNewsParagraphs(paragraphs), changes: normalizeNewsChanges(changes),
+            blocks: [], author: author || 'Character Maker', createdAt: now, updatedAt: now,
+        });
+        return result && result.insertedId ? String(result.insertedId) : null;
+    },
+}));
 app.use(
     morgan('combined', {
         skip: () => process.env.NODE_ENV === 'test',
