@@ -7,16 +7,18 @@
  *
  * How long an effect keeps working (its "action class"):
  *   Instant    keeps working until it ends, even if its user is stunned, dies, or the target becomes invulnerable.
- *   Action     pauses while its user is stunned (for that kind of skill) or while a harmful one's target is
+ *   Action     (Shinobi: Ongoing) pauses while its user is stunned (for that kind of skill) or while a harmful one's target is
  *              invulnerable to it (unless the skill is Bypassing); ends when its user dies.
  *   Control    ends when its user is stunned, dies, or a harmful one's target becomes invulnerable.
- *   Channeled  (Comic, Pokemon) like Control, and also ends when its user uses a new skill.
+ *   Channeled  like Control, and also ends when its user uses a new skill.
  *   Soulbound  (Shinobi) an Instant skill whose lasting effects end when its user dies.
  */
 (() => {
     const RULES = {
         instant: { name: 'Instant', pauses: [], ends: [] },
         action: { name: 'Action', pauses: ['stunned', 'invulnerable'], ends: ['dead'] },
+        // Shinobi's name for Action (Dec 2026); the Final Fantasy arena uses it too.
+        ongoing: { name: 'Ongoing', pauses: ['stunned', 'invulnerable'], ends: ['dead'] },
         control: { name: 'Control', pauses: [], ends: ['stunned', 'invulnerable', 'dead'] },
         channeled: { name: 'Channeled', pauses: [], ends: ['stunned', 'invulnerable', 'dead', 'newSkill'] },
         soulbound: { name: 'Soulbound', pauses: [], ends: ['dead'] },
@@ -57,15 +59,17 @@
         Melee: 'Melee range.',
         Ranged: 'Ranged range.',
         Instant: 'Its lasting effects keep working until they end, even if its user is stunned or dies, or the target becomes invulnerable.',
-        Action: 'Its lasting effects pause while its user is stunned or a harmful target is invulnerable, and end when its user dies.',
+        Ongoing: 'Its lasting effects pause (are interrupted, not cancelled) while its user is stunned or a harmful target is invulnerable, and end when its user dies. Called Action before.',
         Control: 'Its lasting effects end if its user is stunned or dies, or a harmful target becomes invulnerable.',
+        Channeled: 'Like Control, and its lasting effects also end when its user uses a new skill.',
         Soulbound: 'An Instant skill whose lasting effects end when its user dies.',
     };
 
     const ARENAS = {
         comic: { actions: ['channeled', 'control', 'action', 'instant'], texts: COMIC_TEXTS },
         pokemon: { actions: ['channeled', 'control', 'action', 'instant'], texts: POKEMON_TEXTS },
-        shinobi: { actions: ['control', 'action', 'soulbound', 'instant'], texts: SHINOBI_TEXTS },
+        // Shinobi: Action was renamed Ongoing; old classes that still say Action (saved edits) work the same.
+        shinobi: { actions: ['channeled', 'control', 'ongoing', 'action', 'soulbound', 'instant'], texts: SHINOBI_TEXTS },
     };
 
     const normalize = (value) => String(value || '').trim().toLowerCase().replace(/[^a-z-]/g, '');

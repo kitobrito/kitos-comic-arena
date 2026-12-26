@@ -31,7 +31,7 @@ test('Naruto (Kurama Chakra Mode II) follows the other Narutos and unlocks by hi
   assert.equal(fighter.unlock, 'Mission: Naruto and Kurama');
   assert.deepEqual(fighter.skills.map(skill => [skill.name, skill.cooldown, skill.classes]), [
     ['Kurama Chakra Share', '1', 'Chakra, Instant.'],
-    ['Repeated Rasenshuriken', 'None', 'Chakra, Action.'],
+    ['Repeated Rasenshuriken', 'None', 'Chakra, Ongoing.'],
     ['Tailed Beast Avatar Protection', '5', 'Chakra, Instant.'],
     ['Kurama Chakra Mode', '3', 'Chakra, Instant.'],
     ['Kurama Tailed Beast Bomb', '5', 'Affliction, Instant.'],

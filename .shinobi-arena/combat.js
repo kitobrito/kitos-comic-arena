@@ -1328,6 +1328,16 @@ globalThis.ShinobiCombat = (() => {
       : move.target === 'any' ? target.side !== unit.side : isHarmful(move);
     game.context.harmful = harmful;
     game.context.rules.harmful = harmful;
+    // Channeled: the user's channeled skills end when they use a new skill (using the same one again keeps it going).
+    if (!game.legacyClassRules && classRules) {
+      const channeled = new Set();
+      for (const entry of [...game.teams.flat().flatMap(other => Object.values(other.effects)), ...game.ticks.map(tick => ({ origin: { rules: tick.context?.rules } }))]) {
+        const rules = entry?.origin?.rules;
+        if (rules?.actionClass === 'channeled' && rules.side === unit.side && rules.slot === unit.slot && rules.name !== name &&
+            rules.castId !== game.context.rules.castId) channeled.add(rules.castId);
+      }
+      for (const castId of channeled) endCast(game, castId);
+    }
     const taunter = harmful && monsterTauntTarget(game, unit);
     if (taunter) {
       game.context.tauntTargets = new Set([taunter]);
@@ -1589,7 +1599,7 @@ globalThis.ShinobiCombat = (() => {
             for (const [recipient, list] of helpedInfections) {
               for (const [owner, stacks] of list) kitOf(owner)?.onInfectedCast?.(game, owner, recipient, [unit], stacks);
             }
-            if (harmful && (dealsDamage(skill.description) || classes.includes('action'))) {
+            if (harmful && (dealsDamage(skill.description) || classes.includes('action') || classes.includes('ongoing'))) {
               if (eligible.some(recipient => effect(game, recipient, 'insectCoffin'))) heal(game, unit, 15);
             }
             const copy = harmful && effect(game, unit, 'shisuiKoto');
@@ -1739,14 +1749,16 @@ globalThis.ShinobiCombat = (() => {
   const actionClassCache = new WeakMap();
   function actionClassOfSkill(skill, fighter) {
     if (!skill) return 'instant';
-    if (actionClassCache.has(skill)) return actionClassCache.get(skill);
+    const cached = actionClassCache.get(skill);
+    // Keyed by the class text too, so a class the character editor changes takes effect at once.
+    if (cached && cached.classes === skill.classes && cached.description === skill.description) return cached.result;
     let result = classRules?.actionClassOf('shinobi', skill.classes) ?? 'instant';
     // "This skill ends if <its user> dies" on an Instant skill: Soulbound.
     const name = String(fighter?.name ?? '').split(/[\s(]/)[0].toLowerCase();
     const deathEnd = /\b(?:will\s+)?ends?\s+(?:if|when)\s+(\S+(?:\s+\S+)?)\s+(?:dies|is killed)\b/i.exec(skill.description ?? '');
     if (result === 'instant' && deathEnd &&
         (/^(?:he|she|they|the user)$/i.test(deathEnd[1]) || (name && deathEnd[1].toLowerCase().startsWith(name)))) result = 'soulbound';
-    actionClassCache.set(skill, result);
+    actionClassCache.set(skill, { classes: skill.classes, description: skill.description, result });
     return result;
   }
   // Is `unit` stopped from using a skill of these classes by a stun right now?

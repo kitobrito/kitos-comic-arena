@@ -4619,7 +4619,7 @@ globalThis.buildShinobiKits = ({
           (t.oilOwners ??= new Set()).add(u);
           displayWhile(g, u, t, () => t.oilOwners?.has(u));
           if (marked(g, t, u, 'lionMane')) {
-            g.ticks = g.ticks.filter(entry => entry.source !== t || !/action|control/.test(entry.context?.classes ?? ''));
+            g.ticks = g.ticks.filter(entry => entry.source !== t || !/action|ongoing|control|channeled/.test(entry.context?.classes ?? ''));
           }
         }
         u.readyKaton = true;

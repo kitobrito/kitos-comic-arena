@@ -33,7 +33,7 @@
       8, 'dance-of-100-puppets.jpg', 'Affliction, Ranged, Instant.', 'bloodline', 'ninjutsu', 'random'),
     skill('High-Pressure Water Jets',
       'Deals 15 affliction damage to one enemy and 10 piercing damage to a different random enemy each turn for 2 turns, 5 more against stunned enemies. Becomes Flamethrower Jets when out of charges.',
-      '2 charges', 'high-pressure-water-jets.jpg', 'Physical, Ranged, Action.', 'ninjutsu'),
+      '2 charges', 'high-pressure-water-jets.jpg', 'Physical, Ranged, Ongoing.', 'ninjutsu'),
   ];
 
   const mission = globalThis.shinobiMissions.find(entry => entry.id === '/mission/perfection-achieved');

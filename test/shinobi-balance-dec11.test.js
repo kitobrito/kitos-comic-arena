@@ -47,7 +47,7 @@ test('Tenten: skill costs, cooldowns and classes', () => {
   assert.equal(skillOf('tenten', 'Weapon Scroll: Single Volley').cooldown, '1');
   const release = skillOf('tenten', 'Twin Rising Dragons Full Release');
   assert.equal(release.cooldown, '4');
-  assert.equal(release.classes, 'Physical, Action, Ranged.');
+  assert.equal(release.classes, 'Physical, Ongoing, Ranged.');
 });
 
 test('Tenten: Endless Arsenal throws 1 weapon at each enemy a turn for 3 turns', () => {

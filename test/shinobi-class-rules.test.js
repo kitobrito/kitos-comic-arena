@@ -23,7 +23,7 @@ const pass = game => { engine.end(game); game.chakra = [full(), full()]; };
 const skill = (unit, name) => unit.fighter.skills.findIndex(entry => entry.name === name);
 const cast = (game, unit, name, target) => assert.ok(engine.cast(game, unit, skill(unit, name), target), `${unit.fighter.name} used ${name}`);
 
-test('Action: Double Headed Wolf pauses while Kiba is stunned for physical skills, and picks up again after', () => {
+test('Ongoing: Double Headed Wolf pauses while Kiba is stunned for physical skills, and picks up again after', () => {
   const { game, a: [kiba], b: [sakura, , enemy] } = battle(['inuzuka-kiba', 'aburame-shino', 'hyuuga-hinata'],
     ['haruno-sakura', 'uchiha-sasuke', 'nara-shikamaru']);
   cast(game, kiba, 'Double Headed Wolf', 'all enemies');
@@ -138,5 +138,62 @@ test('the news post goes out at startup with its own id and real skills', async 
   assert.ok(fs.readFileSync(path.join(root, 'server.js'), 'utf8').includes("require('./shinobi-class-rules-news.cjs')"));
   const others = fs.readdirSync(root).filter(file => file.endsWith('.cjs') && file !== 'shinobi-class-rules-news.cjs')
     .filter(file => fs.readFileSync(path.join(root, file), 'utf8').includes('6a211c1100000000000000b2'));
+  assert.deepEqual(others, []);
+});
+
+test('Ongoing is the new name for Action, and skills and saved edits that still say Action work the same', () => {
+  const kiba = globalThis.shinobiRoster.roster.find(entry => entry.id === id('inuzuka-kiba'));
+  assert.equal(kiba.skills.find(entry => entry.name === 'Double Headed Wolf').classes, 'Physical, Ongoing, Melee.');
+  assert.ok(!globalThis.shinobiRoster.roster.some(fighter => fighter.skills.some(entry => /\bAction\b/.test(entry.classes))),
+    'no skill is classed Action any more');
+  const rules = require('../scripts/arena-class-rules');
+  assert.equal(rules.actionClassOf('shinobi', 'Physical, Action, Melee.'), 'action');
+  assert.equal(rules.verdict('action', 'stunned'), rules.verdict('ongoing', 'stunned'));
+  const glossary = {};
+  require('node:vm').runInNewContext(require('node:fs').readFileSync(path.join(arena, 'glossary.js'), 'utf8'),
+    { window: glossary, document: { addEventListener() {} } });
+  const terms = glossary.ShinobiGlossary.TERMS.map(([term]) => term);
+  assert.ok(terms.includes('Ongoing') && terms.includes('Channeled') && !terms.includes('Action'));
+});
+
+test('Channeled: a channeled skill ends when its user uses a new skill', () => {
+  const { game, a: [kiba], b: [, , enemy] } = battle(['inuzuka-kiba', 'aburame-shino', 'hyuuga-hinata'],
+    ['haruno-sakura', 'uchiha-sasuke', 'nara-shikamaru']);
+  const wolf = kiba.fighter.skills.find(entry => entry.name === 'Double Headed Wolf');
+  const saved = wolf.classes;
+  wolf.classes = 'Physical, Channeled, Melee.'; // as if set in the character editor
+  try {
+    cast(game, kiba, 'Double Headed Wolf', 'all enemies');
+    assert.equal(engine.effect(game, kiba, 'hardGuard'), 10);
+    pass(game);
+    pass(game);
+    const before = enemy.hp;
+    assert.equal(engine.effect(game, kiba, 'hardGuard'), 10, 'still channeling');
+    cast(game, kiba, 'Garouga', enemy);
+    assert.equal(engine.effect(game, kiba, 'hardGuard'), undefined, 'a new skill ended the channel');
+    const afterGarouga = enemy.hp;
+    pass(game);
+    pass(game);
+    assert.equal(enemy.hp, afterGarouga, 'no more wolf damage');
+    assert.ok(afterGarouga < before);
+  } finally {
+    wolf.classes = saved;
+  }
+});
+
+test('the Ongoing and Channeled news post goes out at startup with its own id', async () => {
+  const fs = require('node:fs');
+  const saved = [];
+  const queries = [];
+  const news = { updateOne: async (query, update) => { queries.push(query); saved.push(update); } };
+  await require('../shinobi-ongoing-channeled-news.cjs')(news, { findOne: async () => null, updateOne: async () => {} },
+    function ObjectId(value) { this.id = value; });
+  assert.equal(queries[0]._id.id, '6a211c1100000000000000c8');
+  const text = saved[0].$set.paragraphs.join(' ');
+  for (const part of ['Ongoing', 'Channeled', 'new skill']) assert.ok(text.includes(part), part);
+  const root = path.join(__dirname, '..');
+  assert.ok(fs.readFileSync(path.join(root, 'server.js'), 'utf8').includes("require('./shinobi-ongoing-channeled-news.cjs')"));
+  const others = fs.readdirSync(root).filter(file => file.endsWith('.cjs') && file !== 'shinobi-ongoing-channeled-news.cjs')
+    .filter(file => fs.readFileSync(path.join(root, file), 'utf8').includes('6a211c1100000000000000c8'));
   assert.deepEqual(others, []);
 });

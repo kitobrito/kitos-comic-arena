@@ -28,8 +28,9 @@ globalThis.ShinobiMade = (() => {
     ],
     actions: [
       { name: 'Instant', text: 'Happens at once. Any effect it leaves keeps working even if the user is stunned or dies.' },
-      { name: 'Action', text: 'An effect that lasts. It pauses while the user is stunned, and ends if the user dies.' },
+      { name: 'Ongoing', text: 'An effect that lasts. It pauses while the user is stunned, and ends if the user dies. (Called Action before.)' },
       { name: 'Control', text: 'An effect that lasts. It ends at once if the user is stunned or dies, or if the target becomes invulnerable.' },
+      { name: 'Channeled', text: 'Like Control, and it also ends when the user uses a new skill.' },
       { name: 'Soulbound', text: 'Like Instant, but its lasting effects end when the user dies.' },
     ],
     tags: [
@@ -316,7 +317,9 @@ globalThis.ShinobiMade = (() => {
       const skill = {
         name: text(raw?.name, 60),
         description: text(raw?.description, 1000),
-        classes: (Array.isArray(raw?.classes) ? raw.classes : []).filter((c, i, list) => allowed.includes(c) && list.indexOf(c) === i),
+        // Action is the old name for Ongoing: drafts saved before the rename keep working.
+        classes: (Array.isArray(raw?.classes) ? raw.classes : []).map(c => (c === 'Action' ? 'Ongoing' : c))
+          .filter((c, i, list) => allowed.includes(c) && list.indexOf(c) === i),
         cost: (Array.isArray(raw?.cost) ? raw.cost : []).filter(type => chakraIcons[type] !== undefined).slice(0, 5),
         cooldown: cleanNumber({ min: 0, max: 10, default: 0 }, raw?.cooldown),
         target: CATALOG.targets.some(t => t.id === raw?.target) ? raw.target : 'enemy',
@@ -326,7 +329,7 @@ globalThis.ShinobiMade = (() => {
       };
       if (!skill.name) problems.push(`${label} needs a name.`);
       const actions = skill.classes.filter(c => CATALOG.actions.some(a => a.name === c));
-      if (actions.length !== 1) problems.push(`${label} (${skill.name || 'no name'}) needs exactly one of Instant, Action, Control or Soulbound.`);
+      if (actions.length !== 1) problems.push(`${label} (${skill.name || 'no name'}) needs exactly one of Instant, Ongoing, Control, Channeled or Soulbound.`);
       if (skill.classes.filter(c => CATALOG.damage.some(d => d.name === c)).length > 1) problems.push(`${label} (${skill.name || 'no name'}) can only have one of Physical, Chakra, Mental or Affliction.`);
       if (skill.classes.filter(c => CATALOG.range.some(d => d.name === c)).length > 1) problems.push(`${label} (${skill.name || 'no name'}) can only be Melee or Ranged, not both.`);
       // Classes in the order Shinobi writes them: damage, range, action, then the rest.

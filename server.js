@@ -15015,6 +15015,7 @@ async function initDb() {
         await require('./shinobi-bot-profiles-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-class-rules-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-character-maker-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-ongoing-channeled-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         // Retire Chiriku's two balance posts while keeping the launch announcement public.
         await newsPostsCollection.updateMany(
             { _id: { $in: ['6a211c110000000000000018', '6a211c110000000000000019'].map(id => new ObjectId(id)) },

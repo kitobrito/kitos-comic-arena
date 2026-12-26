@@ -24,7 +24,7 @@
         1, 'chakra-share', 'Chakra, Instant.', 'bloodline', 'random'),
       skill('Repeated Rasenshuriken',
         'Deals 20 piercing damage to one enemy and lowers all of their damage by 25% for 1 turn, then deals 15 piercing damage to them and lowers all of their damage by another 25% for 1 turn.',
-        0, 'repeated-rasenshuriken', 'Chakra, Action.', 'genjutsu', 'random'),
+        0, 'repeated-rasenshuriken', 'Chakra, Ongoing.', 'genjutsu', 'random'),
       skill('Tailed Beast Avatar Protection',
         'Naruto applies Kurama Chakra Share to his allies, then makes his entire team invulnerable for 1 turn. This skill swaps to Kurama Tailed Beast Bomb until it is used.',
         5, 'tailed-beast-avatar-protection', 'Chakra, Instant.', 'bloodline', 'bloodline', 'bloodline'),

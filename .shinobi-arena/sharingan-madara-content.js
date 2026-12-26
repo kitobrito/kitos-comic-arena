@@ -27,7 +27,7 @@
     skills: [
       skill('One Shinobi Army',
         'For the rest of the match, Madara gains 5 unpierceable damage reduction and 10% evasion, and deals 10 damage to all enemies every turn. Each time one of his allies dies, the reduction and damage go up by 5 for good (twice at most). This skill is replaced by Battlefield Assassinate.',
-        0, 'one-shinobi-army.jpg', 'Physical, Action, Melee.', 'random', 'random', 'random'),
+        0, 'one-shinobi-army.jpg', 'Physical, Ongoing, Melee.', 'random', 'random', 'random'),
       skill('Spinning Staff Smash',
         'For 2 turns, Madara gains 30% evasion, ignores stuns, and One Shinobi Army deals piercing damage. At the end of the 2nd turn, all enemies take 15 piercing damage.',
         3, 'spinning-staff-smash.jpg', 'Physical, Control, Instant.', 'taijutsu'),
