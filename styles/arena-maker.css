@@ -2,6 +2,8 @@
 html body.am-page { --am-bg: transparent; --am-panel: #ffffff; --am-edge: #cfd5e2; --am-text: #1b1f2a; --am-soft: #4a5368; --am-accent: #c8202f; --am-accent-text: #fff;
   color: var(--am-text); }
 html body.am-page[data-maker-arena="pokemon"] { --am-accent: #2a5dbf; --am-accent-text: #fff; }
+html body.am-page[data-maker-arena="shinobi"] { --am-accent: #c0561a; --am-accent-text: #fff; }
+html body.am-page .am-kept-note { margin: 6px 0; padding: 8px 10px; border-left: 3px solid var(--am-accent); background: #fff8f2; color: var(--am-text); font-size: 13.5px; }
 html body.am-page .am-main { max-width: 860px; margin: 0 auto; padding: 16px 12px 60px; }
 html body.am-page .am-header h1 { margin: 6px 0; font-size: 24px; }
 html body.am-page .am-home { color: var(--am-soft); font-size: 13px; }

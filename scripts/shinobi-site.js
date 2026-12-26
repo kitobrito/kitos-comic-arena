@@ -397,7 +397,11 @@
       }).sort().forEach(function (role) { roleSelect.appendChild(new Option(role, role)); });
       if (params.get('search')) search.value = params.get('search');
       draw();
-      me().then(function (user) { if (isAdmin(user)) tools.appendChild(arrangeButton); });
+      me().then(function (user) {
+        if (isAdmin(user)) tools.appendChild(arrangeButton);
+        // Admins: build a new character or rework one (shinobi-character-maker.html).
+        if (isAdmin(user)) tools.appendChild(link('/shinobi-character-maker', 'Character Maker', 'shinobi-filter shinobi-arrange-button'));
+      });
       var wanted = params.get('characterId');
       var fighter = wanted && all.find(function (f) { return f.slug === wanted || f.id === wanted; });
       if (fighter) show(fighter);
@@ -1024,6 +1028,9 @@
     function start(list, tools) {
       var intro = el('p', 'shinobi-edit-intro', 'Pick a character, change anything, then press Save changes. Saved changes go live straight away: ' +
         'new battles and the Characters & Skills page use them at once, and players see the new text and pictures the next time the game loads.');
+      intro.appendChild(doc.createTextNode(' To make a new character, or rebuild what a skill does from effects, use the '));
+      intro.appendChild(link('/shinobi-character-maker', 'Character Maker'));
+      intro.appendChild(doc.createTextNode('.'));
       var search = el('input', 'shinobi-search'); search.type = 'search'; search.placeholder = 'Find a character...'; search.setAttribute('aria-label', 'Find a character');
       var onlyEdited = el('label', 'shinobi-buyable shinobi-edit-only');
       var onlyBox = el('input'); onlyBox.type = 'checkbox';

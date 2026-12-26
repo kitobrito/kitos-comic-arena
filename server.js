@@ -10240,6 +10240,8 @@ const noIndexPagePaths = new Set([
     '/character-maker.html',
     '/pokemon-character-maker',
     '/pokemon-character-maker.html',
+    '/shinobi-character-maker',
+    '/shinobi-character-maker.html',
     '/character-builder',
     '/character-builder.html',
     '/charactereditor',
@@ -10420,6 +10422,7 @@ const PUBLIC_SCRIPTS_FILES = new Set([
     // Character Maker pages (character-maker.html, pokemon-character-maker.html); its server checks admins.
     '/scripts/arena-maker-catalog.js',
     '/scripts/arena-maker.js',
+    '/scripts/shinobi-maker.js',
     '/scripts/index.js',
     '/scripts/events.js',
     '/scripts/register.js',
@@ -10811,6 +10814,7 @@ const SHINOBI_SITE_PAGES = {
     '/shinobi-profile': 'shinobi-profile.html',
     '/shinobi-resetaccount': 'shinobi-resetaccount.html',
     '/shinobi-editor': 'shinobi-editor.html',
+    '/shinobi-character-maker': 'shinobi-character-maker.html',
 };
 Object.entries(SHINOBI_SITE_PAGES).forEach(([route, file]) => {
     app.get([route, `${route}.html`], (req, res) => {
@@ -15010,6 +15014,7 @@ async function initDb() {
         await require('./shinobi-kinkaku-taunt-heal-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-bot-profiles-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-class-rules-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-character-maker-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         // Retire Chiriku's two balance posts while keeping the launch announcement public.
         await newsPostsCollection.updateMany(
             { _id: { $in: ['6a211c110000000000000018', '6a211c110000000000000019'].map(id => new ObjectId(id)) },
@@ -21084,6 +21089,11 @@ const startServer = async () => {
         await shinobiRouterInstance?.loadCharacterEdits?.();
     } catch (error) {
         console.error('Failed to load Shinobi character edits during startup:', error);
+    }
+    try {
+        await shinobiRouterInstance?.loadMadeCharacters?.();
+    } catch (error) {
+        console.error('Failed to load Shinobi Character Maker characters during startup:', error);
     }
 
     try {
