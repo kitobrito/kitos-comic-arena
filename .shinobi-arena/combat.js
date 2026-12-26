@@ -3,6 +3,8 @@
 globalThis.ShinobiCombat = (() => {
   const resolution = typeof module === 'object' && module.exports
     ? require('../scripts/battle-resolution') : globalThis.BattleResolution;
+  const classRules = typeof module === 'object' && module.exports
+    ? require('../scripts/arena-class-rules') : globalThis.ArenaClassRules;
   const { roster } = globalThis.shinobiRoster;
   const fighterIds = ['uzumaki-naruto', 'haruno-sakura', 'uchiha-sasuke', 'inuzuka-kiba',
     'aburame-shino', 'hyuuga-hinata', 'nara-shikamaru'].map(slug => '/chars/' + slug);
@@ -120,7 +122,10 @@ globalThis.ShinobiCombat = (() => {
   const toxic = game => game.teams.flat().find(unit => unit.hp && extra[unit.fighter.id]?.toxicField);
   const effect = (game, unit, key) => {
     const entry = unit.effects[key];
-    return entry?.until >= game.turn && (entry.from ?? -1) <= game.turn ? entry.value : undefined;
+    if (!(entry?.until >= game.turn && (entry.from ?? -1) <= game.turn)) return undefined;
+    // Skill class rules: an Action skill's effect does nothing while it is paused, a Control one while it is ending.
+    if (entry.origin?.rules && classHalt(game, unit, entry.origin.rules)) return undefined;
+    return entry.value;
   };
 
   // A character that ignores every skill and effect but its own for as long as its kit says (Gedo Mazo's Titan Statue
@@ -132,12 +137,69 @@ globalThis.ShinobiCombat = (() => {
     effect(game, unit, 'pretaEnergyReversal') && source === game.context?.source &&
     game.context?.classes && !game.context.classes.split(/[^a-z-]+/).includes('physical');
 
-  // Which skill put an effect or mark on a character, for the status icons beside each portrait.
-  // Display only: nothing in the rules reads it.
+  // Which skill put an effect or mark on a character, for the status icons beside each portrait. Its hidden `rules`
+  // (the cast it came from and that skill's classes) is what the skill class rules read; the icons never show it.
   function statusOrigin(game, harmful) {
     const context = game.statusContext ?? game.context;
     if (!context?.source || !Number.isInteger(context.index)) return undefined;
-    return { side: context.source.side, slot: context.source.slot, index: context.index, name: context.name, harmful: Boolean(harmful) };
+    const origin = { side: context.source.side, slot: context.source.slot, index: context.index, name: context.name, harmful: Boolean(harmful) };
+    const rules = context.rules ?? (context === game.context ? game.context?.rules : undefined);
+    if (rules && rules.actionClass !== 'instant') {
+      Object.defineProperty(origin, 'rules', { value: { ...rules, onEnemy: Boolean(harmful) }, enumerable: false });
+    }
+    return origin;
+  }
+
+  // Skill class rules (../scripts/arena-class-rules.js) in Shinobi's own terms. Why an effect from a skill isn't
+  // working right now ('dead', 'stunned', 'invulnerable'), or null. Instant effects always work until they end;
+  // Action, Control and Soulbound ones follow the table (Action pauses, Control ends, all three end on death).
+  function classHalt(game, unit, rules) {
+    if (!rules || !classRules || game.legacyClassRules || rules.actionClass === 'instant' || (game.classDepth ?? 0) >= 2) return null;
+    const source = game.teams[rules.side]?.[rules.slot];
+    game.classDepth = (game.classDepth ?? 0) + 1;
+    try {
+      const userDead = !source?.hp;
+      const userStunned = !userDead && stunnedForClasses(game, source, rules.classes, rules.harmful);
+      const targetInvulnerable = rules.onEnemy && !rules.bypassing && unit.side !== rules.side &&
+        Boolean(effect(game, unit, 'invulnerable')) && !effect(game, unit, 'exposed');
+      return classRules.haltReason(rules.actionClass, { userDead, userStunned, targetInvulnerable });
+    } finally {
+      game.classDepth--;
+    }
+  }
+
+  // Ends every effect, mark and turn-by-turn effect a cast left (a Control skill whose user was stunned, say).
+  function endCast(game, castId) {
+    // Turn-by-turn checks a kit set to run through stuns and defeat are its own watchers (a chant that cancels itself,
+    // say): they stay and do their own ending.
+    game.ticks = game.ticks.filter(entry => entry.context?.rules?.castId !== castId || entry.ignoresStun || entry.resolveWhileDefeated);
+    for (const unit of game.teams.flat()) {
+      for (const [key, entry] of Object.entries(unit.effects)) {
+        if (entry?.origin?.rules?.castId === castId) delete unit.effects[key];
+      }
+      for (const [markKey, statusMark] of unit.statusMarks ?? []) {
+        if (statusMark.origin?.rules?.castId !== castId) continue;
+        const entries = unit.marks.get(statusMark.source);
+        if (entries) delete entries[statusMark.name];
+        unit.statusMarks.delete(markKey);
+      }
+    }
+  }
+
+  // After every skill and at each turn change: Control effects that are halted end for good, and so does every
+  // Action, Control or Soulbound effect whose user is dead. (Action effects that are only paused stay.)
+  function sweepClassRules(game) {
+    if (game.legacyClassRules || !classRules) return;
+    const ended = new Set();
+    for (const unit of game.teams.flat()) {
+      for (const entry of Object.values(unit.effects)) {
+        const rules = entry?.origin?.rules;
+        if (!rules || ended.has(rules.castId) || !(entry.until >= game.turn)) continue;
+        const verdict = classRules.verdict(rules.actionClass, classHalt(game, unit, rules));
+        if (verdict === 'end') ended.add(rules.castId);
+      }
+    }
+    for (const castId of ended) endCast(game, castId);
   }
 
   // Runs `run` with status icons credited to `origin` ({ source, index, name }) instead of the skill being cast.
@@ -1224,11 +1286,17 @@ globalThis.ShinobiCombat = (() => {
     game.missionActions.push({ side: unit.side, id: unit.fighter.id, name,
       sharingan: starterKit(unit)?.sharinganTarget?.(game, unit, target) ?? false });
     const classes = skill.classes.toLowerCase();
+    game.castCount = (game.castCount ?? 0) + 1;
     game.context = { source: unit, classes, name, index, move, randomPayment, costs: skillCosts(game, unit, index) };
+    game.context.rules = {
+      castId: game.castCount, side: unit.side, slot: unit.slot, name, classes, actionClass: actionClassOfSkill(skill, unit.fighter),
+      harmful: true, bypassing: /\bbypassing\b/.test(classes) || ignoresInvulnerability(game, unit, index, move),
+    };
     if (effect(game, unit, 'granite') || effect(game, unit, 'daruiSoulNullification')) game.context.noEffects = true;
     const harmful = move.target === 'either team' ? target === 'all enemies'
       : move.target === 'any' ? target.side !== unit.side : isHarmful(move);
     game.context.harmful = harmful;
+    game.context.rules.harmful = harmful;
     const taunter = harmful && monsterTauntTarget(game, unit);
     if (taunter) {
       game.context.tauntTargets = new Set([taunter]);
@@ -1569,6 +1637,7 @@ globalThis.ShinobiCombat = (() => {
       ally.lastDiscount = unit;
     }
     game.context = null;
+    sweepClassRules(game);
     resolution.recordCommittedCast(unit, { skill, move, historyEntry: { turn: game.turn, index, name } });
     checkWinner(game);
     return true;
@@ -1634,8 +1703,56 @@ globalThis.ShinobiCombat = (() => {
     }
   }
 
+  // Skill class rules (../scripts/arena-class-rules.js), in Shinobi's own terms: Instant, Action, Control and
+  // Soulbound (an Instant skill whose lasting effects end when its user dies, as Settings > Terms classes it).
+  const actionClassCache = new WeakMap();
+  function actionClassOfSkill(skill, fighter) {
+    if (!skill) return 'instant';
+    if (actionClassCache.has(skill)) return actionClassCache.get(skill);
+    let result = classRules?.actionClassOf('shinobi', skill.classes) ?? 'instant';
+    // "This skill ends if <its user> dies" on an Instant skill: Soulbound.
+    const name = String(fighter?.name ?? '').split(/[\s(]/)[0].toLowerCase();
+    const deathEnd = /\b(?:will\s+)?ends?\s+(?:if|when)\s+(\S+(?:\s+\S+)?)\s+(?:dies|is killed)\b/i.exec(skill.description ?? '');
+    if (result === 'instant' && deathEnd &&
+        (/^(?:he|she|they|the user)$/i.test(deathEnd[1]) || (name && deathEnd[1].toLowerCase().startsWith(name)))) result = 'soulbound';
+    actionClassCache.set(skill, result);
+    return result;
+  }
+  // Is `unit` stopped from using a skill of these classes by a stun right now?
+  function stunnedForClasses(game, unit, classes = '', harmful = true) {
+    if (effect(game, unit, 'chirikuRage') || effect(game, unit, 'stunIgnore')) return false;
+    // A stun the user's own team put on them (Chomei's Cocoon) doesn't stop their skills' lasting effects.
+    if (unit.effects.stun?.origin && unit.effects.stun.origin.side === unit.side &&
+        !effect(game, unit, 'harmStun') && !effect(game, unit, 'supportStun') && !effect(game, unit, 'nonMentalHarmStun')) return false;
+    if (harmful && effect(game, unit, 'harmStun')) return true;
+    if (!harmful && effect(game, unit, 'supportStun')) return true;
+    if (harmful && effect(game, unit, 'nonMentalHarmStun') && !classes.includes('mental')) return true;
+    const stunTypes = effect(game, unit, 'stunImmune') || effect(game, unit, 'guySeventhGate') ? [] : effect(game, unit, 'stun') ?? [];
+    return resolution.skillClassIsBlocked(classes.split(/[^a-z-]+/).filter(Boolean), stunTypes, { allowNegation: true });
+  }
+  // What the class rules say about a lasting effect that is due now: 'run', 'skip' (Action, paused this turn) or
+  // 'cancel' (it ends for good). Effects a kit marked to go on after its user's defeat or through stuns keep doing so.
+  function ongoingVerdict(game, entry) {
+    const context = entry.context;
+    const actionClass = game.legacyClassRules || !classRules ? undefined : context?.rules?.actionClass;
+    const source = entry.source;
+    const dead = !source.hp && !entry.resolveWhileDefeated;
+    const stunned = !entry.ignoresStun && Boolean(source.hp) &&
+      stunnedForClasses(game, source, context?.classes ?? '', context?.harmful !== false);
+    if (!actionClass) {
+      // Not from a skill (passives and the like): the old rule, which stops for a full stun or a defeat.
+      if (dead) return 'cancel';
+      return !entry.ignoresStun && !effect(game, source, 'stunImmune') && !effect(game, source, 'chirikuRage') &&
+        effect(game, source, 'stun')?.includes('all') ? 'skip' : 'run';
+    }
+    const why = classRules.haltReason(actionClass, { userDead: dead, userStunned: stunned });
+    const verdict = classRules.verdict(actionClass, why);
+    return verdict === 'end' ? 'cancel' : verdict === 'pause' ? 'skip' : 'run';
+  }
+
   function resolveOngoingEffects(game) {
     game.turn++;
+    sweepClassRules(game);
     const due = game.ticks.filter(entry => entry.turn === game.turn);
     game.ticks = game.ticks.filter(entry => entry.turn > game.turn);
     resolution.resolveSkillEffects(due, {
@@ -1643,9 +1760,17 @@ globalThis.ShinobiCombat = (() => {
         game.context = entry.context ? { ...entry.context, delayed: true } : null;
         return entry;
       },
-      canApply: entry => (entry.resolveWhileDefeated || entry.source.hp) &&
-        (entry.ignoresStun || effect(game, entry.source, 'stunImmune') || effect(game, entry.source, 'chirikuRage') ||
-          !effect(game, entry.source, 'stun')?.includes('all')) && entry.shouldContinue(),
+      canApply: entry => {
+        const verdict = ongoingVerdict(game, entry);
+        if (verdict === 'cancel') {
+          // A Control (or dead user's Action) skill ends for good: its later turns and its other effects go too.
+          if (entry.context?.rules?.castId) endCast(game, entry.context.rules.castId);
+          else game.ticks = game.ticks.filter(other => other.action !== entry.action || other.source !== entry.source);
+          return false;
+        }
+        return verdict === 'run' && (entry.source.hp || entry.resolveWhileDefeated || entry.context?.rules?.actionClass === 'instant') &&
+          entry.shouldContinue();
+      },
       apply: entry => safely(game, `${entry.source.fighter.name}'s ongoing effect`, () => entry.action()),
     });
     game.context = null;
@@ -1777,7 +1902,12 @@ globalThis.ShinobiCombat = (() => {
         [`Cloak stacks: ${unit.hiashiCloak}.`]);
     }
     for (const entry of Object.values(unit.effects)) {
-      if (entry?.origin && entry.until >= game.turn && (entry.from ?? -1) <= game.turn + 1) add(entry.origin, entry.until, entry.lines);
+      if (entry?.origin && entry.until >= game.turn && (entry.from ?? -1) <= game.turn + 1) {
+        // An Action skill's effect paused by the class rules says so.
+        const why = entry.origin.rules && classHalt(game, unit, entry.origin.rules);
+        const paused = why ? [why === 'invulnerable' ? 'Paused while this character is invulnerable.' : 'Paused while its user is stunned.'] : [];
+        add(entry.origin, entry.until, [...(entry.lines ?? []), ...paused]);
+      }
       if (entry?.displayOrigin && (entry.from ?? -1) <= game.turn) addDocumented(entry.displayOrigin, entry.until);
     }
     for (const { origin, source, name } of unit.statusMarks?.values() ?? []) {

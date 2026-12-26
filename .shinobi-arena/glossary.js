@@ -8,6 +8,7 @@
 
   // [term, meaning]. Kept in alphabetical order so players can scan it.
   var TERMS = [
+    ['Action', 'A class. The skill\'s lasting effects pause while its user is stunned for that kind of skill, or while a harmful one\'s target is invulnerable, and end when its user dies.'],
     ['Affliction damage', 'Damage that goes straight past damage reduction and destructible defense. A character who is immune to affliction damage takes none.'],
     ['Banish', 'A banished character is treated as if they were dead until it ends: they are out of the battle, so they can\'t use skills and skills can\'t reach them. A team whose members are all dead or banished at the same time loses.'],
     ['Barrier', 'Points that soak up the damage a character deals, rather than the damage they take. Their non-affliction damage goes into the Barrier first until it runs out.'],
@@ -15,6 +16,7 @@
     ['Cannot be countered', 'Counter effects can\'t stop this skill.'],
     ['Cannot be reflected', 'Reflect effects can\'t send this skill back.'],
     ['Chakra removal', 'Removing chakra takes it out of the enemy team\'s pool. Stealing chakra takes it and gives it to the user\'s team.'],
+    ['Control', 'A class. The skill\'s lasting effects end the moment its user is stunned for that kind of skill or a harmful one\'s target becomes invulnerable, and when its user dies.'],
     ['Cooldown', 'The number of turns before a skill can be used again.'],
     ['Counter', 'A counter waits for an enemy to use a skill on the character. That skill is stopped, and the counter\'s own effect happens instead.'],
     ['Damage reduction', 'Takes points (or a percentage) off each hit of non-affliction damage. Piercing damage goes past it unless it is unpierceable.'],
@@ -26,6 +28,7 @@
     ['Harmful and helpful', 'Harmful skills are used on enemies (damage, stuns and the like). Helpful skills are used on yourself or allies (healing, defense, buffs).'],
     ['Heal', 'Gives back health, up to the character\'s maximum health.'],
     ['Ignore', 'A character who ignores an effect (such as stuns, or non-damage effects) is not affected by it while that lasts. "Ignores helpful effects" means helpful skills do nothing for them.'],
+    ['Instant', 'A class. The skill\'s lasting effects keep working until they run out, even if its user is stunned or dies, or the target becomes invulnerable.'],
     ['Invisible', 'The enemy team can\'t see this skill or its effects until it is revealed or triggered.'],
     ['Invulnerable', 'An invulnerable character can\'t be targeted by new enemy skills (or by the kind of skills named, such as "invulnerable to helpful skills"). Skills that ignore invulnerability still reach them.'],
     ['Isolate', 'An isolated character can only be reached by, and only reach, the character they are isolated with.'],

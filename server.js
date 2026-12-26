@@ -10406,6 +10406,7 @@ const PUBLIC_SCRIPTS_FILES = new Set([
     '/scripts/battle-clock.js',
     '/scripts/battle-recovery.js',
     '/scripts/battle-resolution.js',
+    '/scripts/arena-class-rules.js',
     '/scripts/battle-scroll-panel.js',
     '/scripts/energy-fx.js',
     '/scripts/ui-poll.js',
@@ -14955,6 +14956,7 @@ async function initDb() {
         await require('./shinobi-kinkaku-rage-hits-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-kinkaku-taunt-heal-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-bot-profiles-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-class-rules-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         // Retire Chiriku's two balance posts while keeping the launch announcement public.
         await newsPostsCollection.updateMany(
             { _id: { $in: ['6a211c110000000000000018', '6a211c110000000000000019'].map(id => new ObjectId(id)) },
