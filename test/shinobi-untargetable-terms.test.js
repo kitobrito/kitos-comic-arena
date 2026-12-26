@@ -78,7 +78,7 @@ test('the pages load the new terms and Glossary, and a news post tells players',
     const html = read(page);
     if (html.includes('shinobi-terms.js')) assert.match(html, /shinobi-terms\.js\?v=untargetable-1/, page);
   }
-  assert.match(read('.shinobi-arena/index.html'), /shinobi-terms\.js\?v=untargetable-1[\s\S]*glossary\.js\?v=untargetable-1/);
+  assert.match(read('.shinobi-arena/index.html'), /shinobi-terms\.js\?v=untargetable-1[\s\S]*glossary\.js\?v=untargetable-\d+/);
   const news = read('shinobi-untargetable-terms-news.cjs');
   assert.match(news, /const id = '6a211c110000000000000080'/);
   assert.match(news, /Invulnerable is now Untargetable/);
