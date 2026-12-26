@@ -10881,7 +10881,9 @@ if (shinobiEnabled) {
             defaultAvatar: DEFAULT_PROFILE_AVATAR,
         } : null, undefined, () => shinobiMatchesCollection, requireShinobiPageSession,
         // The character editor's saved changes and uploaded pictures.
-        (name) => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null)));
+        (name) => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null),
+        // Who is looking (or nobody): the ladder marks the stand-in players for admins only.
+        getSessionUserFromRequest));
 }
 
 const parseCookieHeader = (cookieHeader = '') => {
@@ -15038,6 +15040,7 @@ async function initDb() {
         await require('./shinobi-character-maker-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-maker-missions-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-ongoing-channeled-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-admin-bot-tags-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         // Retire Chiriku's two balance posts while keeping the launch announcement public.
         await newsPostsCollection.updateMany(
             { _id: { $in: ['6a211c110000000000000018', '6a211c110000000000000019'].map(id => new ObjectId(id)) },
