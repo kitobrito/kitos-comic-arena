@@ -37,6 +37,32 @@
     return node;
   };
 
+  // ---- Character names that fit ---------------------------------------------------------------------
+  // Names can end in a game tag, like "Warrior (FFI)" (kito, Dec 26: every Final Fantasy I character). A name in a
+  // one line spot shrinks until it fits instead of being cut off; small tiles put the tag on a line of its own.
+  const splitName = name => { const match = /^(.*\S)\s+(\([^()]+\))$/.exec(name || ''); return match ? [match[1], match[2]] : [name || '', '']; };
+  let fitQueued = false;
+  function fitNames() {
+    fitQueued = false;
+    const nodes = [...document.querySelectorAll('[data-fit]')];
+    nodes.forEach(node => { node.style.fontSize = ''; });
+    const sizes = nodes.map(node => (node.clientWidth && node.scrollWidth > node.clientWidth + 1
+      ? Math.max(0.6, (node.clientWidth / node.scrollWidth) * 0.98) * parseFloat(getComputedStyle(node).fontSize) : 0));
+    nodes.forEach((node, index) => { if (sizes[index]) node.style.fontSize = `${sizes[index].toFixed(2)}px`; });
+  }
+  const queueFit = () => { if (!fitQueued) { fitQueued = true; requestAnimationFrame(fitNames); } };
+  addEventListener('resize', queueFit);
+  document.fonts?.ready?.then(queueFit);
+  // One line: the whole name, shrunk to fit.
+  const nameLine = (name, props = {}) => { queueFit(); return el('span', { ...props, dataset: { ...(props.dataset || {}), fit: '' } }, name); };
+  // Two lines: the name, then its tag.
+  const nameTile = name => {
+    const [base, tag] = splitName(name);
+    queueFit();
+    return el('span', { class: 'ff-tile-name' }, el('span', { class: 'ff-tile-base', dataset: { fit: '' } }, base),
+      tag ? el('span', { class: 'ff-tile-tag', dataset: { fit: '' } }, tag) : null);
+  };
+
   // ---- Descriptions: key words in brighter, bolder white ---------------------------------------------
   // Numbers with what they count (20 damage, 3 turns, 1 combo point), skill and passive names, and the
   // game's terms. Everything else in a description is a softer white.
@@ -159,7 +185,7 @@
       'aria-selected': String(entry.id === pick.selected), dataset: { id: entry.id }, 'aria-label': `${entry.name}${isLocked(entry) ? ', locked' : ''}`,
       onclick: () => { pick.selected = entry.id; pick.skill = 0; renderSelect(); },
       ondblclick: () => { if (!pick.team.includes(entry.id)) toggleTeam(entry.id); },
-    }, el('img', { src: entry.portrait, alt: '' }), el('span', {}, entry.name), lockBadge(entry))));
+    }, el('img', { src: entry.portrait, alt: '' }), nameTile(entry.name), lockBadge(entry))));
 
     // Wide screens: the scrolling list in the Select a Character box (face, name, main aether).
     $('#char-list').replaceChildren(...roster.map(entry => el('button', {
@@ -167,7 +193,7 @@
       'aria-selected': String(entry.id === pick.selected), dataset: { id: entry.id }, 'aria-label': `${entry.name}${isLocked(entry) ? ', locked' : ''}`,
       onclick: () => { pick.selected = entry.id; pick.skill = 0; renderSelect(); },
       ondblclick: () => { if (!pick.team.includes(entry.id)) toggleTeam(entry.id); },
-    }, el('img', { src: entry.portrait, alt: '' }), el('span', {}, entry.name), lockBadge(entry), entry.mainAether ? crystal(entry.mainAether) : null)));
+    }, el('img', { src: entry.portrait, alt: '' }), nameLine(entry.name), lockBadge(entry), entry.mainAether ? crystal(entry.mainAether) : null)));
 
     $('#team').replaceChildren(...[0, 1, 2].map(slot => {
       const id = pick.team[slot];
@@ -304,7 +330,7 @@
       'aria-label': `${fighterUnit.fighter.name}, ${fighterUnit.hp} health${targetable ? ', can be targeted' : ''}`,
       onclick: () => clickCard(fighterUnit),
     }, el('img', { class: 'character-face', src: fighterUnit.fighter.portrait, alt: '' }),
-    el('span', { class: 'ff-card-name' }, fighterUnit.fighter.name), passiveBadge(fighterUnit), hpBox(fighterUnit));
+    nameLine(fighterUnit.fighter.name, { class: 'ff-card-name' }), passiveBadge(fighterUnit), hpBox(fighterUnit));
   }
 
   // Combo points and the Black Mage's affinity, shown under the name.
@@ -481,7 +507,7 @@
     lines.push(stats, el('div', { class: 'pb-opp-team' }, ...team.map(fighterUnit => el('button', {
       type: 'button', class: `pb-opp-char${fighterUnit.alive ? '' : ' is-dead'}`, 'aria-label': `Read about ${fighterUnit.fighter.name}`,
       onclick: () => phoneCardClick(fighterUnit),
-    }, el('img', { src: fighterUnit.fighter.portrait, alt: '' }), el('span', {}, fighterUnit.fighter.name),
+    }, el('img', { src: fighterUnit.fighter.portrait, alt: '' }), nameTile(fighterUnit.fighter.name),
     el('small', {}, fighterUnit.alive ? `HP ${fighterUnit.hp}/${E.MAX_HP}` : 'KO')))));
     return lines;
   }
@@ -690,7 +716,7 @@
       'aria-label': `${fighterUnit.fighter.name}, ${fighterUnit.hp} health${targetable ? ', can be targeted' : ''}`,
       onclick: open, onkeydown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } },
     }, el('img', { class: 'character-face', src: fighterUnit.fighter.portrait, alt: '' }),
-    el('span', { class: 'ff-card-name' }, fighterUnit.fighter.name), passiveBadge(fighterUnit),
+    nameLine(fighterUnit.fighter.name, { class: 'ff-card-name' }), passiveBadge(fighterUnit),
     el('span', { class: 'pb-slots' }, slots.slice(0, 6)), hpBox(fighterUnit));
   }
 

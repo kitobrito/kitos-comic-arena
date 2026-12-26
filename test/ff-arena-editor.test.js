@@ -72,7 +72,7 @@ test('every skill lists the numbers the engine reads, labelled in words', () => 
 test('an edit keeps only what differs from the code, and refuses anything out of bounds', () => {
   tools.apply(roster, []);
   const edit = tools.clean('warrior', {
-    name: 'Warrior', description: '  ', portrait: 'art/hack.png',
+    name: 'Warrior (FFI)', description: '  ', portrait: 'art/hack.png',
     skills: {
       'warrior-sword-slash': { name: 'Sword Slash', cost: ['strength', 'gold', 'random'], cooldown: '2', classes: 'Physical, Instant',
         numbers: { 'effects.0.amount': '25', 'modes.dual-wield.scale': '0.5', 'effects.0.type': 3, 'effects.9.amount': 50 } },
@@ -82,7 +82,7 @@ test('an edit keeps only what differs from the code, and refuses anything out of
   });
   assert.deepEqual(edit, { id: 'warrior', skills: { 'warrior-sword-slash': { cost: ['strength', 'random'], cooldown: 2, numbers: { 'effects.0.amount': 25 } } } });
   assert.equal(tools.clean('nobody', {}), null);
-  assert.ok(tools.isEmpty(tools.clean('warrior', { name: 'Warrior' })));
+  assert.ok(tools.isEmpty(tools.clean('warrior', { name: 'Warrior (FFI)' })));
 });
 
 test('saved numbers change the battle, and putting a character back restores the code', () => {
@@ -95,7 +95,7 @@ test('saved numbers change the battle, and putting a character back restores the
   engine.execute(game, [{ slot: 0, skill: 0, target: { side: 1, slot: 0 } }], engine.autoPayment(game.aether[0], ['wisdom']));
   assert.equal(game.teams[1][0].hp, 100 - 33);
   tools.apply(roster, []);
-  assert.equal(byId('warrior').name, 'Warrior');
+  assert.equal(byId('warrior').name, 'Warrior (FFI)');
   assert.equal(byId('warrior').skills[0].effects[0].amount, 20);
   assert.deepEqual(byId('warrior').skills[0].cost, ['strength']);
 });
@@ -111,7 +111,7 @@ test('a number shared between Red Mage skills changes only the skill it was edit
 test('the editor saves to the database, lays the change on for battles, and serves it to pages', async () => {
   const { db, editor } = setup();
   const saved = await call(editor, 'PUT', '/characters/black-mage', {
-    name: 'Black Mage', skills: { 'black-mage-ice': { numbers: { 'effects.0.amount': 20 }, description: 'Freezes one enemy for 20 damage.' } },
+    name: 'Black Mage (FFI)', skills: { 'black-mage-ice': { numbers: { 'effects.0.amount': 20 }, description: 'Freezes one enemy for 20 damage.' } },
   });
   assert.equal(saved.status, 200);
   assert.deepEqual(saved.json().edit, { id: 'black-mage', skills: { 'black-mage-ice': { description: 'Freezes one enemy for 20 damage.', numbers: { 'effects.0.amount': 20 } } } });
@@ -159,7 +159,7 @@ test('only administrators can use the editor or load its changes', async () => {
   assert.equal(player.status, 403);
   const nobody = await call(editor, 'GET', '/edits.js', undefined, { user: null });
   assert.equal(nobody.status, 401);
-  assert.equal(byId('warrior').name, 'Warrior');
+  assert.equal(byId('warrior').name, 'Warrior (FFI)');
   assert.equal((await call(editor, 'PUT', '/characters/nobody', {})).status, 404);
 });
 
