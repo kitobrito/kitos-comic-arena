@@ -261,7 +261,7 @@
 
   // ---- Battle state ----------------------------------------------------------------------------
   const battle = { game: null, mode: 'bot', queue: [], picking: null, busy: false, timer: null, turnEndsAt: 0, names: [],
-    view: 'ally', focus: { ally: 0, enemy: 0 }, effectsOf: null };
+    view: 'ally', focus: { ally: 0, enemy: 0 }, effectsOf: null, shown: null };
   // Ranked and Quick games are against other players (or a stand-in from the shared bot list), through the server.
   const isOnline = mode => mode === 'ranked' || mode === 'quick';
   const viewSide = () => (battle.mode === 'bot' ? 0 : isOnline(battle.mode) ? battle.side : E.active(battle.game));
@@ -285,7 +285,7 @@
 
   // The battle screen for a new battle (practice, local or online), with battle.game already made.
   function enterBattle() {
-    battle.queue = []; battle.exchanges = []; battle.picking = null; battle.busy = false; battle.recent = []; battle.effectsOf = null; renderRecent();
+    battle.queue = []; battle.exchanges = []; battle.picking = null; battle.busy = false; battle.recent = []; battle.effectsOf = null; battle.shown = null; renderRecent();
     closeConfirm();
     battle.view = 'ally'; battle.focus = { ally: 0, enemy: 0 }; battle.enemyPick = null;
     Scene.reset();
@@ -313,10 +313,33 @@
   }
 
   // ---- Battle drawing --------------------------------------------------------------------------
+  // The engine works out a whole turn before it plays. While it plays, cards and sprites show each fighter's
+  // health and whether they're standing as far as the animations have got, so nobody falls before the hit
+  // that finishes them lands (kito, Dec 26). battle.shown is null between turns: then it's the real state.
+  const shownKey = ref => `${ref.side}-${ref.slot}`;
+  const shownOf = fighterUnit => battle.shown?.get(shownKey(fighterUnit)) || fighterUnit;
+  const hpOf = fighterUnit => shownOf(fighterUnit).hp;
+  const standing = fighterUnit => shownOf(fighterUnit).alive;
+  function setShown(ref, change) {
+    const now = battle.shown?.get(shownKey(ref));
+    if (now) Object.assign(now, change);
+  }
+  /** Works out one step of a turn (run gives its events) and plays it, showing health and falls as they happen. */
+  async function playStep(game, run) {
+    const shown = new Map(game.teams.flat().map(fighterUnit => [shownKey(fighterUnit), { hp: fighterUnit.hp, alive: fighterUnit.alive }]));
+    battle.shown = shown;
+    try {
+      await playEvents(run());
+    } finally {
+      if (battle.shown === shown) battle.shown = null;
+    }
+  }
+
   function hpBox(fighterUnit) {
-    const box = el('div', { class: 'ff-hp' }, el('span', {}, 'HP'), el('b', {}, `${fighterUnit.hp}/${E.MAX_HP}`),
-      el('div', { class: 'ff-gauge' }, el('i', { style: `width:${fighterUnit.hp}%` })));
-    hpColor(box, fighterUnit.hp);
+    const hp = hpOf(fighterUnit);
+    const box = el('div', { class: 'ff-hp' }, el('span', {}, 'HP'), el('b', {}, `${hp}/${E.MAX_HP}`),
+      el('div', { class: 'ff-gauge' }, el('i', { style: `width:${hp}%` })));
+    hpColor(box, hp);
     return box;
   }
   // Health bar colour blends with health: green at full, yellow at half, red near 0 (hue 120 down to 0).
@@ -339,9 +362,9 @@
     const game = battle.game;
     return el('button', {
       type: 'button',
-      class: `ff-card character-card${fighterUnit.alive ? '' : ' is-dead'}${targetable ? ' is-targetable' : ''}${E.stunned(game, fighterUnit) ? ' is-stunned' : ''}`,
+      class: `ff-card character-card${standing(fighterUnit) ? '' : ' is-dead'}${targetable ? ' is-targetable' : ''}${E.stunned(game, fighterUnit) ? ' is-stunned' : ''}`,
       dataset: { characterId: fighterUnit.id, sideIndex: String(fighterUnit.side), slot: String(fighterUnit.slot) },
-      'aria-label': `${fighterUnit.fighter.name}, ${fighterUnit.hp} health${targetable ? ', can be targeted' : ''}`,
+      'aria-label': `${fighterUnit.fighter.name}, ${hpOf(fighterUnit)} health${targetable ? ', can be targeted' : ''}`,
       onclick: () => clickCard(fighterUnit),
     }, el('img', { class: 'character-face', src: fighterUnit.fighter.portrait, alt: '' }),
     nameLine(fighterUnit.fighter.name, { class: 'ff-card-name' }), passiveBadge(fighterUnit), hpBox(fighterUnit));
@@ -350,7 +373,7 @@
   // Combo points and the Black Mage's affinity, shown under the name.
   function passiveBadge(fighterUnit) {
     const passive = fighterUnit.fighter.passive;
-    if (!passive || !fighterUnit.alive) return null;
+    if (!passive || !standing(fighterUnit)) return null;
     if (passive.comboMax) {
       return el('span', { class: 'ff-badge ff-combo', dataset: { combo: String(fighterUnit.combo) }, title: passive.name },
         'COMBO ', ...Array.from({ length: passive.comboMax }, (_, i) => el('i', { class: i < fighterUnit.combo ? 'on' : '' })));
@@ -500,8 +523,8 @@
   function opponentLines(side) {
     const game = battle.game;
     const team = game.teams[side];
-    const standing = team.filter(fighterUnit => fighterUnit.alive).length;
-    const health = team.reduce((sum, fighterUnit) => sum + fighterUnit.hp, 0);
+    const up = team.filter(standing).length;
+    const health = team.reduce((sum, fighterUnit) => sum + hpOf(fighterUnit), 0);
     const lines = [];
     const stats = el('div', { class: 'pb-opp-stats' });
     if (isOnline(battle.mode) && battle.players?.[side]) {
@@ -515,14 +538,14 @@
       stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Record vs you'), el('b', {}, `${record.losses} W · ${record.wins} L`)));
     }
     stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Team health'), el('b', {}, `${health}/${team.length * E.MAX_HP}`)));
-    stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Standing'), el('b', {}, `${standing} of ${team.length}`)));
+    stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Standing'), el('b', {}, `${up} of ${team.length}`)));
     stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Aether'), el('b', { class: 'pb-opp-aether' },
       ...E.AETHER.map(type => el('span', { title: AETHER_INFO[type].name }, crystal(type), String(game.aether[side][type]))))));
     lines.push(stats, el('div', { class: 'pb-opp-team' }, ...team.map(fighterUnit => el('button', {
-      type: 'button', class: `pb-opp-char${fighterUnit.alive ? '' : ' is-dead'}`, 'aria-label': `Read about ${fighterUnit.fighter.name}`,
+      type: 'button', class: `pb-opp-char${standing(fighterUnit) ? '' : ' is-dead'}`, 'aria-label': `Read about ${fighterUnit.fighter.name}`,
       onclick: () => phoneCardClick(fighterUnit),
     }, el('img', { src: fighterUnit.fighter.portrait, alt: '' }), nameTile(fighterUnit.fighter.name),
-    el('small', {}, fighterUnit.alive ? `HP ${fighterUnit.hp}/${E.MAX_HP}` : 'KO')))));
+    el('small', {}, standing(fighterUnit) ? `HP ${hpOf(fighterUnit)}/${E.MAX_HP}` : 'KO')))));
     return lines;
   }
   function showOpponent() {
@@ -724,10 +747,10 @@
     while (slots.length < 6) slots.push(el('span', { class: 'pb-slot', 'aria-hidden': 'true' }));
     const open = () => phoneCardClick(fighterUnit);
     return el('div', {
-      class: `ff-card character-card pb-card${fighterUnit.alive ? '' : ' is-dead'}${targetable ? ' is-targetable' : ''}${E.stunned(game, fighterUnit) ? ' is-stunned' : ''}${focused ? ' is-focus' : ''}`,
+      class: `ff-card character-card pb-card${standing(fighterUnit) ? '' : ' is-dead'}${targetable ? ' is-targetable' : ''}${E.stunned(game, fighterUnit) ? ' is-stunned' : ''}${focused ? ' is-focus' : ''}`,
       role: 'button', tabindex: '0',
       dataset: { characterId: fighterUnit.id, sideIndex: String(fighterUnit.side), slot: String(fighterUnit.slot) },
-      'aria-label': `${fighterUnit.fighter.name}, ${fighterUnit.hp} health${targetable ? ', can be targeted' : ''}`,
+      'aria-label': `${fighterUnit.fighter.name}, ${hpOf(fighterUnit)} health${targetable ? ', can be targeted' : ''}`,
       onclick: open, onkeydown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } },
     }, el('img', { class: 'character-face', src: fighterUnit.fighter.portrait, alt: '' }),
     nameLine(fighterUnit.fighter.name, { class: 'ff-card-name' }), passiveBadge(fighterUnit),
@@ -856,7 +879,7 @@
     const variant = (actor, name) => (dualOn(actor.unit, actor.spec) && actor.spec.frames[`${name}2`] ? `${name}2` : name);
     function idleName(actor) {
       const { unit: fighterUnit, spec } = actor;
-      if (!fighterUnit.alive && spec.frames.ko) return 'ko';
+      if (!standing(fighterUnit) && spec.frames.ko) return 'ko';
       if (battle.game && E.stunned(battle.game, fighterUnit) && spec.frames.stun) return 'stun';
       return variant(actor, 'idle');
     }
@@ -879,7 +902,10 @@
           const { name, frame, hold, done } = actor.once;
           if (frame < actor.spec.frames[name]) { show(actor, name, frame); actor.once.frame += 1; actor.next = now + 95; continue; }
           if (hold) { actor.next = Infinity; done(); continue; }
-          actor.once = null; done();
+          // An animation waiting its turn (a fall after the hurt one) starts straight away, with no idle frame between.
+          const after = actor.after;
+          actor.once = after || null; actor.after = null; done();
+          if (after) { actor.next = 0; continue; }
         }
         const name = idleName(actor);
         if (actor.loop !== name) { actor.loop = name; actor.frame = 0; }
@@ -893,7 +919,7 @@
     function build(fighterUnit, row, facesLeft) {
       const spec = fighterUnit.fighter.sprite || null;
       const node = el('div', { class: `pb-actor ${facesLeft ? 'is-enemy' : 'is-ally'}`, dataset: { row: String(row) } });
-      const actor = { unit: fighterUnit, spec, node, facesLeft, img: null, sheet: null, once: null, loop: null, frame: 0, next: 0 };
+      const actor = { unit: fighterUnit, spec, node, facesLeft, img: null, sheet: null, once: null, after: null, loop: null, frame: 0, next: 0 };
       if (spec) {
         // The box is --sprite-h tall (a share of the battlefield's height); the feet sit on the actor's point.
         const H = 'var(--sprite-h)';
@@ -979,7 +1005,9 @@
       revive(ref) {
         const actor = actors.get(key(ref));
         if (!actor) return;
+        actor.after?.done();
         actor.once = null;
+        actor.after = null;
         actor.loop = null;
         actor.next = 0;
         actor.node.classList.remove('is-dead');
@@ -996,23 +1024,29 @@
             ...game.teams[them].map((fighterUnit, i) => build(fighterUnit, i, true)));
         }
         for (const actor of actors.values()) {
-          actor.node.classList.toggle('is-dead', !actor.unit.alive);
+          actor.node.classList.toggle('is-dead', !standing(actor.unit));
           actor.node.classList.toggle('is-stunned', E.stunned(battle.game, actor.unit));
           actor.node.classList.toggle('is-focus', battle.view === (actor.unit.side === me ? 'ally' : 'enemy')
             && (actor.unit.side === me ? battle.focus.ally : battle.focus.enemy) === actor.unit.slot);
-          if (!actor.once && actor.unit.alive && actor.next === Infinity) actor.next = 0;
+          if (!actor.once && standing(actor.unit) && actor.next === Infinity) actor.next = 0;
         }
         if (!ticker) ticker = setInterval(tick, 40);
       },
-      /** Plays one animation, then goes back to standing (or holds the last frame). */
-      play(ref, name, { hold = false } = {}) {
+      /**
+       * Plays one animation, then goes back to standing (or holds the last frame). With afterCurrent it waits
+       * for the animation already playing to finish instead of cutting it short.
+       */
+      play(ref, name, { hold = false, afterCurrent = false } = {}) {
         const actor = actors.get(key(ref));
         if (!actor || !actor.spec) return Promise.resolve();
         const sheet = variant(actor, name);
         if (!actor.spec.frames[sheet]) return Promise.resolve();
         return new Promise(resolve => {
+          const next = { name: sheet, frame: 0, hold, done: resolve };
+          if (afterCurrent && actor.once && !actor.once.hold) { actor.after?.done(); actor.after = next; return; }
+          if (actor.after) { actor.after.done(); actor.after = null; }
           if (actor.once) actor.once.done();
-          actor.once = { name: sheet, frame: 0, hold, done: resolve };
+          actor.once = next;
           actor.next = 0;
         });
       },
@@ -1110,9 +1144,9 @@
         return;
       }
     }
-    if (fighterUnit.fighter.passive && fighterUnit.alive) return showPassive(fighterUnit);
+    if (fighterUnit.fighter.passive && standing(fighterUnit)) return showPassive(fighterUnit);
     info(el('h3', {}, fighterUnit.fighter.name), el('p', { class: 'ff-rich' }, rich(fighterUnit.fighter.description)),
-      el('p', { class: 'ff-hint' }, `${fighterUnit.hp}/${E.MAX_HP} health${fighterUnit.alive ? '' : ' · defeated'}`));
+      el('p', { class: 'ff-hint' }, `${hpOf(fighterUnit)}/${E.MAX_HP} health${standing(fighterUnit) ? '' : ' · defeated'}`));
   }
 
   // ---- Turns -----------------------------------------------------------------------------------
@@ -1360,11 +1394,9 @@
       battle.online.endsAt = Date.now() + (sent.body.match?.turnEndsIn ?? TURN_SECONDS * 1000);
     }
     battle.exchanges = [];
-    let events = [];
-    try { events = E.execute(game, plan, payment); } catch (error) { events = []; }
     battle.queue = [];
-    await playEvents(events);
-    if (game.winner === null) await playEvents(E.endTurn(game));
+    await playStep(game, () => { try { return E.execute(game, plan, payment); } catch (error) { return []; } });
+    if (game.winner === null && battle.game === game) await playStep(game, () => E.endTurn(game));
     if (battle.game !== game) return;
     renderBattle();
     if (game.winner !== null) return endMatch();
@@ -1412,6 +1444,7 @@
     let recentMove = null;
     let chained = false;
     const ticks = new Map();
+    const hurting = new Map(); // each fighter's hurt animation, so a fall waits for the hit to finish
     for (const event of events) {
       if (battle.game !== game) return;
       switch (event.type) {
@@ -1441,18 +1474,20 @@
         case 'damage':
           recordHit(recentMove, event, false, ticks);
           if (chained) recentMove = null;
+          setShown(event.target, { hp: event.hp });
           setHp(event.target, event.hp);
           number(event.target, String(event.amount));
           if (event.amount) fx(() => window.BattleFX?.recoil(cardOf(event.target), -event.amount, { affliction: event.affliction }));
           // A sprite with a heavy hit animation (the Vampire Lord) plays it for a big hit.
           if (event.amount) {
             const spec = unit(event.target)?.fighter.sprite;
-            fx(() => Scene.play(event.target, spec?.heavy && event.amount >= spec.heavy ? 'heavy' : 'hurt'));
+            hurting.set(shownKey(event.target), fx(() => Scene.play(event.target, spec?.heavy && event.amount >= spec.heavy ? 'heavy' : 'hurt')));
           }
           await wait(260);
           break;
         case 'heal':
           recordHit(recentMove, event, true, ticks);
+          setShown(event.target, { hp: event.hp });
           setHp(event.target, event.hp);
           if (event.amount) number(event.target, String(event.amount), 'heal');
           if (event.amount) fx(() => window.BattleFX?.recoil(cardOf(event.target), event.amount));
@@ -1508,6 +1543,7 @@
           break;
         case 'revive':
           // Life: they stand back up (the heal that follows brings their health back).
+          setShown(event.target, { alive: true, hp: 0 });
           fx(() => Scene.revive(event.target));
           cardsOf(event.target).forEach(node => node.classList.remove('is-dead'));
           fx(() => window.BattleFX?.reset(cardsOf(event.target)));
@@ -1543,8 +1579,11 @@
           if (event.why !== 'dead') { number(event.target, 'ENDED', 'small'); await wait(220); }
           break;
         case 'death': {
+          // They fall once the killing hit has shown: the hit's own animation finishes, then the fall follows on.
+          fx(() => Scene.play(event.target, 'ko', { hold: true, afterCurrent: true }));
+          await within(hurting.get(shownKey(event.target)), 900);
+          setShown(event.target, { alive: false });
           const target = cardOf(event.target);
-          fx(() => Scene.play(event.target, 'ko', { hold: true }));
           await within(fx(() => window.BattleFX?.death(target, { killerId: event.killerId, skillId: event.skillId })), 2600);
           cardsOf(event.target).forEach(node => node.classList.add('is-dead'));
           break;
@@ -1714,8 +1753,8 @@
     for (const [from, to] of action.exchanges || []) {
       if (!E.exchange(game, E.active(game), from, to)) throw new Error('Out of step with the server.');
     }
-    await playEvents(E.execute(game, action.plan || [], action.payment || []));
-    if (game.winner === null) await playEvents(E.endTurn(game));
+    await playStep(game, () => E.execute(game, action.plan || [], action.payment || []));
+    if (game.winner === null && battle.game === game) await playStep(game, () => E.endTurn(game));
   }
   async function catchUp(view) {
     const game = battle.game;
@@ -1753,7 +1792,7 @@
     if (!battle.online.roster) battle.online.roster = await matchRoster(view);
     battle.game = E.replay({ teams: view.teams, roster: battle.online.roster, seed: view.seed, firstSide: view.firstSide, actions: view.actions });
     Object.assign(battle.online, { revision: view.actions.length, endsAt: Date.now() + view.turnEndsIn });
-    battle.queue = []; battle.exchanges = []; battle.picking = null; battle.busy = false;
+    battle.queue = []; battle.exchanges = []; battle.picking = null; battle.busy = false; battle.shown = null;
     Scene.reset();
     renderBattle();
     if (battle.game.winner !== null) return endMatch();
