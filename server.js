@@ -74,6 +74,7 @@ const { syncCyndaquilWarmingUpNews } = require('./sync_cyndaquil_warming_up_news
 const { syncNeganBattleFramesNews } = require('./sync_negan_battle_frames_news');
 const { syncComicBattleAuditNews } = require('./sync_comic_battle_audit_news');
 const { syncPokemonBattleAuditNews } = require('./sync_pokemon_battle_audit_news');
+const { syncClassRulesNews } = require('./sync_class_rules_news');
 const { syncNewsSkillPicturesNews } = require('./sync_news_skill_pictures_news');
 const { syncHulkRageMeterNews } = require('./sync_hulk_rage_meter_news');
 const { syncPokemonArenaClassicKitsNews } = require('./sync_pokemon_arena_classic_kits_news');
@@ -11069,6 +11070,15 @@ const shouldHideStatusFromViewer = ({ status, unitUsername, viewerUsername }) =>
     if (viewerUsername !== unitUsername && Boolean(metadata.hideTooltipFromEnemy)) {
         return true;
     }
+    // Invisible class: only the user's own team sees the effects an invisible skill put on anyone.
+    if (
+        Boolean(metadata._invisible) &&
+        typeof status?.sourceUsername === 'string' &&
+        status.sourceUsername &&
+        !usernamesEqual(status.sourceUsername, viewerUsername)
+    ) {
+        return true;
+    }
     if (
         viewerUsername === unitUsername &&
         (Boolean(metadata.hideTooltipFromOwner) || Boolean(metadata.hideTooltipFromUnitOwner))
@@ -11089,6 +11099,7 @@ const sanitizeStatusForViewer = ({ status, unitUsername, viewerUsername }) => {
         sourceSkillId: typeof status.sourceSkillId === 'string' ? status.sourceSkillId : null,
         sourceUsername: typeof status.sourceUsername === 'string' ? status.sourceUsername : null,
         sourceSlot: Number.isInteger(status.sourceSlot) ? status.sourceSlot : null,
+        ...(status.halted ? { halted: true } : {}),
         metadata: sanitizeStatusMetadataForClient(status.metadata),
     };
 };
@@ -15039,6 +15050,8 @@ async function initDb() {
     await syncComicBattleAuditNews(db);
     await syncPokemonBattleAuditNews(db);
     console.log('Synced the Comic Arena and Pokemon Arena battle bug fixes news posts.');
+    await syncClassRulesNews(db);
+    console.log('Synced the Comic Arena and Pokemon Arena skill class news posts.');
     await syncNewsSkillPicturesNews(db);
     console.log('Synced the news skill pictures news posts.');
     await syncHulkRageMeterNews(db);

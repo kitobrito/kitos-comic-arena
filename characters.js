@@ -20,7 +20,7 @@ const characters = [
                 "classes": [
                     "Energy",
                     "Ranged",
-                    "Control"
+                    "Action"
                 ],
                 "effects": [
                     {
@@ -213,7 +213,7 @@ const characters = [
                 "classes": [
                     "Energy",
                     "Ranged",
-                    "Control"
+                    "Action"
                 ],
                 "effects": [
                     {
@@ -3503,7 +3503,7 @@ const characters = [
                 "classes": [
                     "Physical",
                     "Ranged",
-                    "Instant"
+                    "Action"
                 ],
                 "effects": [
                     {
@@ -3571,7 +3571,7 @@ const characters = [
                 "classes": [
                     "Physical",
                     "Ranged",
-                    "Instant",
+                    "Action",
                     "Affliction"
                 ],
                 "effects": [
@@ -3824,7 +3824,7 @@ const characters = [
                 "classes": [
                     "Physical",
                     "Ranged",
-                    "Instant"
+                    "Action"
                 ],
                 "effects": [
                     {
@@ -4941,7 +4941,7 @@ const characters = [
                 "classes": [
                     "Physical",
                     "Melee",
-                    "Instant"
+                    "Action"
                 ],
                 "effects": [
                     {
@@ -5149,7 +5149,7 @@ const characters = [
                 "classes": [
                     "Physical",
                     "Melee",
-                    "Instant"
+                    "Action"
                 ],
                 "effects": [
                     {
@@ -11134,7 +11134,7 @@ const characters = [
                 "classes": [
                     "Physical",
                     "Ranged",
-                    "Instant"
+                    "Action"
                 ],
                 "effects": [
                     {
