@@ -1,0 +1,496 @@
+'use strict';
+
+/* Final Fantasy Arena character maker: everything an administrator can build a character from (kito, Dec 25).
+ *
+ * The maker page (maker.js) draws its choices from these lists, the server (maker.cjs) checks every saved character
+ * against them, and the battle engine (engine.js) plays the result. Each choice has a short text that says what it
+ * does, so whoever makes a character knows what they are picking. Nothing here is code a maker can type: only these
+ * effects, targets, conditions and numbers, inside these limits.
+ *
+ * A character: { id, name, description, job, group, mainAether, portrait, render, passive, skills: [4], mission }.
+ * A skill: { id, name, description, icon, cost, cooldown, classes, target, count, hits, scale, requires, bonus,
+ *   modes, effects }. An effect: { type, ...its numbers, on, count, below, above, userBelow, ifHas, ifNot, chance }.
+ *
+ * Pure data and checks, no page code: runs in the browser (window.FFArenaMaker) and in Node.
+ */
+(function (root, factory) {
+  const catalog = factory();
+  if (typeof module === 'object' && module.exports) module.exports = catalog;
+  else root.FFArenaMaker = catalog;
+}(typeof globalThis !== 'undefined' ? globalThis : this, () => {
+  const AETHER = ['strength', 'intelligence', 'vitality', 'wisdom'];
+  const COST_TYPES = [...AETHER, 'random'];
+  const DAMAGE_CLASSES = ['Physical', 'Magical', 'Mental', 'Affliction', 'Tactical'];
+  const ACTION_TYPES = ['Instant', 'Ongoing', 'Control', 'Channeled'];
+  const TAGS = ['Soulbound', 'Bypassing', 'Uncounterable', 'Unreflectable', 'True', 'Invisible'];
+  const GROUPS = [{ id: 'job', name: 'Job character' }, { id: 'villain', name: 'Villain' }];
+  const MODES = [{ id: 'bot', name: 'Practice' }, { id: 'quick', name: 'Quick' }, { id: 'ranked', name: 'Ranked' }];
+  // Uploaded pictures (editor.cjs) or the arena's own placeholder art.
+  const ART = /^(editor\/art\/[a-f0-9]{24}\.(png|jpg|webp|gif)|art\/[a-z0-9-]+\.(png|jpg|svg|webp))$/;
+  const PLACEHOLDER = { portrait: 'art/made-portrait.svg', icon: 'art/skill-empty.svg' };
+
+  /** Who the user picks when they use the skill. */
+  const TARGETS = [
+    { id: 'enemy', name: 'One enemy', text: 'Pick one enemy.' },
+    { id: 'twoEnemies', name: 'Two enemies', text: 'Pick two different enemies (one, if only one can be targeted).' },
+    { id: 'randomEnemy', name: 'A random enemy', text: 'Hits one enemy at random. Nobody is picked.' },
+    { id: 'randomEnemies', name: 'Random enemies', text: 'Hits "How many" different enemies at random. Nobody is picked.' },
+    { id: 'enemies', name: 'All enemies', text: 'Hits the whole enemy team.' },
+    { id: 'self', name: 'Yourself', text: 'Only the user.' },
+    { id: 'ally', name: 'One ally or yourself', text: 'Pick anyone on your team, the user included.' },
+    { id: 'other', name: 'One ally (not yourself)', text: 'Pick one of the user\'s teammates.' },
+    { id: 'twoAllies', name: 'Two allies', text: 'Pick two different characters on your team.' },
+    { id: 'randomAlly', name: 'A random ally', text: 'One character on your team at random, the user included.' },
+    { id: 'randomOther', name: 'A random ally (not yourself)', text: 'One of the user\'s teammates at random.' },
+    { id: 'allies', name: 'Your whole team', text: 'Every character on your team, the user included.' },
+    { id: 'others', name: 'Both allies', text: 'The user\'s teammates, not the user.' },
+    { id: 'everyone', name: 'Everyone', text: 'Every living character on both teams.' },
+  ];
+
+  /** Who one effect lands on. Most effects land on the target; these send one somewhere else. */
+  const RECIPIENTS = [
+    { id: 'target', name: 'The target', text: 'Whoever the skill targets.' },
+    { id: 'self', name: 'The user', text: 'The character using the skill.' },
+    { id: 'randomEnemy', name: 'A random enemy', text: 'One enemy at random (can be the target).' },
+    { id: 'otherEnemy', name: 'A random different enemy', text: 'An enemy at random who isn\'t the target.' },
+    { id: 'otherEnemies', name: 'The other enemies', text: 'Every enemy who isn\'t the target.' },
+    { id: 'enemies', name: 'All enemies', text: 'The whole enemy team.' },
+    { id: 'allies', name: 'The user\'s whole team', text: 'Every character on the user\'s team.' },
+    { id: 'otherAllies', name: 'The user\'s teammates', text: 'Both of the user\'s allies, not the user.' },
+    { id: 'randomAlly', name: 'A random ally', text: 'One character on the user\'s team at random.' },
+    { id: 'otherAlly', name: 'A random teammate', text: 'One of the user\'s allies at random, not the user.' },
+  ];
+
+  // Effect kinds a condition can look for on the target.
+  const STATUS_KINDS = [
+    ['stun', 'stunned'], ['sleep', 'asleep'], ['invulnerable', 'invulnerable'], ['defense', 'destructible defense'],
+    ['reduce', 'damage reduction'], ['afflict', 'an affliction'], ['bleed', 'bleeding'], ['channel', 'a damage-over-time hit'],
+    ['tax', 'higher skill costs'], ['silence', 'silenced'], ['mark', 'marked'], ['expose', 'exposed'], ['boost', 'extra damage'],
+    ['regen', 'regen'], ['counter', 'a counter'], ['reflect', 'a reflect'], ['ignore', 'ignoring effects'], ['freeze', 'paralyzed cooldowns'],
+    ['mode', 'a state'], ['leech', 'being drained'],
+  ].map(([id, name]) => ({ id, name }));
+
+  const n = (key, label, min, max, extra = {}) => ({ key, label, kind: 'int', min, max, ...extra });
+  const turns = (max = 10) => n('turns', 'Turns', 1, max, { default: 1 });
+  const against = { key: 'against', label: 'Only against these damage classes', kind: 'classes',
+    help: 'Leave all unticked for every skill.' };
+
+  /**
+   * Every effect the battle engine plays. `harmful` effects are harmful skills (they need an enemy, invulnerability stops
+   * them unless the skill is Bypassing). `needs` names a passive the effect only works with.
+   */
+  const EFFECTS = {
+    damage: { name: 'Damage', harmful: true, text: 'Deals damage. Damage reduction and destructible defense take some of it, unless it is piercing.',
+      params: [n('amount', 'Damage', 0, 200, { default: 20 }), { key: 'piercing', label: 'Piercing (ignores damage reduction)', kind: 'bool' }] },
+    afflict: { name: 'Affliction damage over time', harmful: true, text: 'Affliction damage now and on each of the user\'s next turns. Goes through damage reduction and destructible defense.',
+      params: [n('amount', 'Damage each turn', 0, 100, { default: 5 }), n('turns', 'Hits in all (turns)', 1, 10, { default: 3 }),
+        n('now', 'First hit (blank: same as the others)', 0, 100, { optional: true }), { key: 'once', label: 'All at once (one hit, nothing after)', kind: 'bool' }] },
+    channel: { name: 'Damage each turn', harmful: true, text: 'Damage now and on each of the user\'s next turns, `turns` hits in all. Its class decides if a stun or invulnerability stops it.',
+      params: [n('amount', 'Damage each hit', 0, 100, { default: 10 }), n('turns', 'Hits in all (turns)', 1, 10, { default: 2 }),
+        { key: 'piercing', label: 'Piercing', kind: 'bool' }, n('combo', 'Combo points for the user each hit', 0, 5, { optional: true, needs: 'combo' }),
+        { key: 'healMissing', label: 'Heals the user this share of their missing health on the last hit (%)', kind: 'percent', optional: true },
+        n('lowCooldownUp', 'Each hit on a target at 50 health or less adds this many turns to their cooldowns', 0, 3, { optional: true })] },
+    chain: { name: 'Chain', harmful: true, text: 'Hits now, then jumps to a different enemy on each of the user\'s next turns until every enemy has been hit once.',
+      params: [n('amount', 'Damage each hit', 0, 100, { default: 15 }), { key: 'piercing', label: 'Piercing', kind: 'bool' }] },
+    leech: { name: 'Steal health', harmful: true, text: 'Takes health straight from them and heals the user that much, now and on each of the user\'s next turns. Ignores damage reduction and destructible defense.',
+      params: [n('amount', 'Health stolen', 0, 100, { default: 10 }), n('low', 'More at 50 health or less', 0, 50, { optional: true }), turns(5)] },
+    bleed: { name: 'Bleed (spends Luck)', harmful: true, needs: 'luck', text: 'Spends the user\'s Luck points, if they have them, to make the target take piercing damage on each of the user\'s next turns.',
+      params: [n('amount', 'Damage each turn', 0, 50, { default: 5 }), turns(5), n('luck', 'Luck points it spends', 0, 3, { default: 1 })] },
+    comboStrike: { name: 'Combo finisher', harmful: true, needs: 'combo', text: 'Spends all the user\'s combo points: this much damage for each point.',
+      params: [n('perPoint', 'Damage per combo point', 1, 50, { default: 10 }), { key: 'piercing', label: 'Piercing', kind: 'bool' }] },
+    stun: { name: 'Stun', harmful: true, text: 'They can\'t use skills. Can stop only their harmful or only their helpful skills.',
+      params: [turns(5), { key: 'only', label: 'Stuns', kind: 'select', options: [{ value: '', name: 'Every skill' }, { value: 'harmful', name: 'Only harmful skills' }, { value: 'helpful', name: 'Only helpful skills' }] }] },
+    sleep: { name: 'Sleep', harmful: true, text: 'Stunned; the next skill that damages them deals extra damage, and any damage wakes them.',
+      params: [turns(5), n('bonus', 'Extra damage on the hit that wakes them', 0, 100, { default: 10 })] },
+    tax: { name: 'Raise their skill costs', harmful: true, text: 'Their skills cost more random aether. Doesn\'t stack; using it again refreshes it.',
+      params: [n('amount', 'More random aether', 1, 5, { default: 1 }), turns(5)] },
+    silence: { name: 'Silence', harmful: true, text: 'Their skills keep only their damage, and every new skill they use deals them extra damage.',
+      params: [turns(5), n('extra', 'Damage to them for each new skill', 0, 100, { default: 15 })] },
+    freeze: { name: 'Paralyze cooldowns', harmful: true, text: 'Every skill of theirs that is cooling down waits this many more turns.', params: [turns(5)] },
+    mark: { name: 'Mark', harmful: true, text: 'The next new skill the user uses on them in that time steals this much health from them.',
+      params: [n('amount', 'Health stolen', 0, 100, { default: 10 }), turns(5), { key: 'lingers', label: 'Lasts through the user\'s next turn', kind: 'bool' }] },
+    expose: { name: 'Expose', harmful: true, text: 'Their damage reduction and invulnerability don\'t work.', params: [turns(5)] },
+    burnAether: { name: 'Remove aether', harmful: true, text: 'Removes 1 aether of one of these colours from their team, if they have one.',
+      params: [{ key: 'from', label: 'Colours it can take', kind: 'aethers' }] },
+    steal: { name: 'Pickpocket items', harmful: true, text: 'Steals different random items, like the Thief: Health Potion, Mana Potion, Knife Sharpener, Iron Ring or Lucky Coin.',
+      params: [n('count', 'Items', 1, 5, { default: 1 })] },
+    heal: { name: 'Heal', text: 'Restores health. Can bring a fallen ally back, which can make the skill\'s cooldown longer for good.',
+      params: [n('amount', 'Health', 0, 200, { default: 20 }), { key: 'revives', label: 'Can be used on a fallen ally', kind: 'bool' },
+        n('cooldownUp', 'Turns added to the cooldown for every revive', 0, 10, { optional: true })] },
+    regen: { name: 'Regen', text: 'Heals and cleanses afflictions now and on each of the user\'s next turns.',
+      params: [n('amount', 'Health each turn', 0, 100, { default: 15 }), turns(5)] },
+    defense: { name: 'Destructible defense', text: 'Absorbs damage until it is used up or runs out.',
+      params: [n('amount', 'Defense', 0, 200, { default: 20 }), turns(10)] },
+    reduce: { name: 'Damage reduction', text: 'They take this much less damage from each hit (not affliction or piercing damage).',
+      params: [n('amount', 'Less damage', 0, 100, { default: 10 }), turns(10), against] },
+    invulnerable: { name: 'Invulnerable', text: 'Harmful skills can\'t target them (Bypassing skills still can).',
+      params: [turns(5), against, n('luckOnEnd', 'Luck points for the user when it ends', 0, 3, { optional: true, needs: 'luck' })] },
+    counter: { name: 'Counter', text: 'The first harmful skill used on them does nothing (Uncounterable skills get through). Can hurt and stun its user.',
+      params: [turns(5), n('amount', 'Damage to the countered user', 0, 100, { optional: true }), n('stun', 'Turns the countered user is stunned', 0, 3, { optional: true }), against] },
+    reflect: { name: 'Reflect', text: 'The first harmful skill used on them lands on its user instead (Unreflectable skills get through).',
+      params: [turns(5), against] },
+    ignore: { name: 'Ignore', text: 'They ignore stuns, damage or other harmful effects from the enemy team (True skills can\'t be ignored).',
+      params: [turns(5), { key: 'what', label: 'Ignores', kind: 'select', options: [{ value: 'stun', name: 'Stuns and sleep' }, { value: 'damage', name: 'Damage' },
+        { value: 'nonDamage', name: 'Harmful non-damage effects' }, { value: 'harmful', name: 'Every harmful effect' }] }] },
+    boost: { name: 'Extra damage', text: 'Their skills deal this much more damage (not affliction damage). Stacks.',
+      params: [n('amount', 'More damage', 0, 50, { default: 5 }), turns(10)] },
+    cleanse: { name: 'Cleanse', text: 'Takes effects off them: every harmful one, every helpful one, or every one of a kind.',
+      params: [{ key: 'kind', label: 'Takes off', kind: 'select', options: [{ value: 'harmful', name: 'Every harmful effect from enemies' },
+        { value: 'helpful', name: 'Every helpful effect from their own team' }, ...STATUS_KINDS.map(kind => ({ value: kind.id, name: `Every ${kind.name} effect` }))] }] },
+    mode: { name: 'State', text: 'Puts the user (or target) in a named state for a while. Other skills can change while it is on (see "While a state is on").',
+      params: [{ key: 'label', label: 'State name', kind: 'text', max: 30 }, turns(10), { key: 'lingers', label: 'Lasts through the user\'s next turn', kind: 'bool' }] },
+    busy: { name: 'Can\'t use new skills', text: 'They can\'t use a new skill while it lasts (Swarm of Bats puts it on the user).', params: [turns(5)] },
+    combo: { name: 'Combo points', needs: 'combo', text: 'Gives combo points, up to the passive\'s most.', params: [n('amount', 'Points', 1, 10, { default: 1 })] },
+  };
+
+  /** Conditions any effect can have. */
+  const CONDITIONS = [
+    n('below', 'Only if the target has this much health or less', 1, 99, { optional: true }),
+    n('above', 'Only if the target has more health than this', 1, 99, { optional: true }),
+    n('userBelow', 'Only if the user has this much health or less', 1, 99, { optional: true }),
+    { key: 'ifHas', label: 'Only if the target is', kind: 'status', optional: true },
+    { key: 'ifNot', label: 'Only if the target is not', kind: 'status', optional: true },
+    n('chance', 'Chance it happens (%)', 1, 100, { optional: true }),
+  ];
+
+  const SKILL_FIELDS = {
+    count: n('count', 'How many (random targets)', 1, 3, { default: 2 }),
+    hits: n('hits', 'Times it is used each turn', 1, 3, { default: 1 }),
+    combo: n('combo', 'Combo points it needs to be used', 0, 10, { optional: true, needs: 'combo' }),
+  };
+
+  // ---- Checking what a maker saved. Every function returns clean data plus a list of problems in plain words.
+  const text = (value, max) => String(value ?? '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+  const slug = value => text(value, 60).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+  function int(value, min, max) {
+    if (value === '' || value === null || value === undefined) return undefined;
+    const number = Math.round(Number(value));
+    if (!Number.isFinite(number)) return undefined;
+    return Math.max(min, Math.min(max, number));
+  }
+  const art = (value, fallback) => (typeof value === 'string' && ART.test(value) ? value : fallback);
+  const classesOf = list => {
+    const names = new Set((Array.isArray(list) ? list : String(list || '').split(',')).map(name => text(name, 24)).map(name => (name === 'Action' ? 'Ongoing' : name)));
+    return [DAMAGE_CLASSES.find(name => names.has(name)) || 'Tactical', ACTION_TYPES.find(name => names.has(name)) || 'Instant',
+      ...TAGS.filter(name => names.has(name))];
+  };
+
+  function cleanEffect(raw, where, problems, passive) {
+    const type = String(raw?.type || '');
+    const spec = EFFECTS[type];
+    if (!spec) { problems.push(`${where}: pick what the effect does.`); return null; }
+    if (spec.needs === 'combo' && !passive?.comboMax) problems.push(`${where}: ${spec.name} needs a passive that stores combo points.`);
+    if (spec.needs === 'luck' && !passive?.luckMax) problems.push(`${where}: ${spec.name} needs a passive that stores Luck points.`);
+    const effect = { type };
+    for (const param of [...spec.params, ...CONDITIONS]) {
+      const value = raw?.[param.key];
+      if (param.kind === 'int') {
+        const number = int(value, param.min, param.max);
+        if (number === undefined) { if (!param.optional) effect[param.key] = param.default ?? param.min; continue; }
+        if (param.optional && number === 0 && param.key !== 'now') continue;
+        if (param.needs === 'combo' && !passive?.comboMax) continue;
+        if (param.needs === 'luck' && !passive?.luckMax) continue;
+        effect[param.key] = number;
+      } else if (param.kind === 'percent') {
+        const number = int(value, 0, 100);
+        if (number) effect[param.key] = number / 100;
+      } else if (param.kind === 'bool') {
+        if (value === true || value === 'true' || value === 'on') effect[param.key] = true;
+      } else if (param.kind === 'select') {
+        const option = param.options.find(entry => entry.value === value);
+        if (option?.value) effect[param.key] = option.value;
+        else if (!param.options.some(entry => entry.value === '')) effect[param.key] = param.options[0].value;
+      } else if (param.kind === 'status') {
+        if (STATUS_KINDS.some(kind => kind.id === value)) effect[param.key] = value;
+      } else if (param.kind === 'classes') {
+        const list = (Array.isArray(value) ? value : []).filter(name => DAMAGE_CLASSES.includes(name));
+        if (list.length) effect[param.key] = [...new Set(list)];
+      } else if (param.kind === 'aethers') {
+        const list = (Array.isArray(value) ? value : []).filter(name => AETHER.includes(name));
+        effect[param.key] = list.length ? [...new Set(list)] : [...AETHER];
+      } else if (param.kind === 'text') {
+        const name = text(value, param.max || 30);
+        if (name) effect[param.key] = name;
+      }
+    }
+    if (type === 'mode') {
+      // The state's name shows in battle; its id (kept by a Rework) links it to the skills that change while it is on.
+      if (!effect.label) problems.push(`${where}: give the state a name.`);
+      effect.mode = slug(raw?.mode || effect.label) || 'state';
+      if (!effect.label) effect.label = effect.mode;
+    }
+    if (type === 'busy') effect.label = text(raw?.label, 40) || undefined;
+    const on = RECIPIENTS.find(entry => entry.id === raw?.on)?.id;
+    if (on && on !== 'target') effect.on = on;
+    if (['randomEnemy', 'otherEnemy', 'randomAlly', 'otherAlly'].includes(on)) {
+      const count = int(raw?.count, 1, 3);
+      if (count && count > 1) effect.count = count;
+    }
+    if (type === 'combo' && !effect.on) effect.on = 'self';
+    if (type === 'afflict' && effect.once) delete effect.turns;
+    return effect;
+  }
+
+  const MODE_KEYS = ['cost', 'cooldown', 'hits', 'scale', 'target', 'classes', 'effects', 'steals'];
+  function cleanCost(list) {
+    return (Array.isArray(list) ? list : []).filter(type => COST_TYPES.includes(type)).slice(0, 5);
+  }
+
+  /** One skill. `base` is the skill as it was (Rework): what the maker can't change is kept from it. */
+  function cleanSkill(raw, where, problems, passive, base = null) {
+    const skill = base ? JSON.parse(JSON.stringify(base)) : {};
+    skill.name = text(raw?.name, 40);
+    if (!skill.name) problems.push(`${where}: give the skill a name.`);
+    skill.icon = art(raw?.icon, base?.icon || PLACEHOLDER.icon);
+    skill.cost = cleanCost(raw?.cost);
+    skill.cooldown = int(raw?.cooldown, 0, 10) ?? 0;
+    skill.classes = classesOf(raw?.classes);
+    skill.target = TARGETS.find(entry => entry.id === raw?.target)?.id || 'enemy';
+    delete skill.count; delete skill.hits; delete skill.requires; delete skill.bonus; delete skill.revives; delete skill.ignoresInvulnerable;
+    if (['randomEnemies'].includes(skill.target)) skill.count = int(raw?.count, 1, 3) ?? 2;
+    const hits = int(raw?.hits, 1, 3);
+    if (hits > 1) skill.hits = hits;
+    const combo = int(raw?.requires?.combo, 0, 10);
+    if (combo && passive?.comboMax) skill.requires = { combo };
+    const effects = (Array.isArray(raw?.effects) ? raw.effects : []).slice(0, 8)
+      .map((effect, i) => cleanEffect(effect, `${where}, effect ${i + 1}`, problems, passive)).filter(Boolean);
+    if (!effects.length) problems.push(`${where}: add at least one effect.`);
+    skill.effects = effects;
+    if (effects.some(effect => effect.type === 'heal' && effect.revives)) {
+      skill.revives = true;
+      if (!['ally', 'other'].includes(skill.target)) problems.push(`${where}: a heal that brings back fallen allies needs the target "One ally or yourself" or "One ally (not yourself)".`);
+    }
+    if (skill.classes[0] === 'Tactical' && effects.some(effect => ['damage', 'afflict', 'channel', 'chain', 'comboStrike', 'bleed', 'leech'].includes(effect.type) && effect.on !== 'self')) {
+      problems.push(`${where}: Tactical skills deal no damage. Pick Physical, Magical, Mental or Affliction, or take out its damage.`);
+    }
+    if (raw?.bonus?.mode && int(raw.bonus.damage, 1, 50)) skill.bonus = { mode: slug(raw.bonus.mode), damage: int(raw.bonus.damage, 1, 50) };
+    // While a state is on: the skill's cost, cooldown, hits, target, classes or effects can change.
+    const modes = {};
+    for (const [name, change] of Object.entries(raw?.modes && typeof raw.modes === 'object' ? raw.modes : {}).slice(0, 3)) {
+      const key = slug(name);
+      if (!key) continue;
+      const out = {};
+      if (Array.isArray(change?.cost)) out.cost = cleanCost(change.cost);
+      if (change?.cooldown !== undefined && change.cooldown !== '') out.cooldown = int(change.cooldown, 0, 10);
+      if (int(change?.hits, 1, 3) > 1) out.hits = int(change.hits, 1, 3);
+      if (change?.scale !== undefined && change.scale !== '') out.scale = (int(change.scale, 10, 100) ?? 100) / 100;
+      if (TARGETS.some(entry => entry.id === change?.target)) out.target = change.target;
+      if (Array.isArray(change?.classes) && change.classes.length) out.classes = classesOf(change.classes);
+      if (int(change?.steals, 1, 5)) out.steals = int(change.steals, 1, 5);
+      if (Array.isArray(change?.effects) && change.effects.length) {
+        out.effects = change.effects.slice(0, 8).map((effect, i) => cleanEffect(effect, `${where}, "${name}" effect ${i + 1}`, problems, passive)).filter(Boolean);
+      }
+      // A Rework keeps the parts of a state change the maker doesn't show (none today; kept for safety).
+      const kept = base?.modes?.[key] ? Object.fromEntries(Object.entries(base.modes[key]).filter(([k]) => !MODE_KEYS.includes(k))) : {};
+      if (Object.keys(out).length) modes[key] = { ...kept, ...out };
+    }
+    if (Object.keys(modes).length) skill.modes = modes; else delete skill.modes;
+    const description = text(raw?.description, 700);
+    skill.description = description || describe(skill);
+    return skill;
+  }
+
+  function cleanPassive(raw, base = null) {
+    // 'keep': a Rework keeps the passive as it works now (Spellbook, Jack of All Trades) and only changes its words.
+    const kind = raw?.kind === 'keep' ? undefined : raw?.kind;
+    if (!raw || (!kind && !base) || kind === 'none') return null;
+    const passive = base ? JSON.parse(JSON.stringify(base)) : {};
+    passive.name = text(raw.name, 40) || passive.name || 'Passive';
+    passive.description = text(raw.description, 600) || passive.description || '';
+    passive.icon = art(raw.icon, passive.icon || PLACEHOLDER.icon);
+    delete passive.comboMax; delete passive.luckMax; delete passive.luckStart;
+    if (kind === 'combo' || (!kind && base?.comboMax)) passive.comboMax = int(raw.comboMax, 1, 10) ?? base?.comboMax ?? 5;
+    if (kind === 'luck' || (!kind && base?.luckMax)) {
+      passive.luckMax = int(raw.luckMax, 1, 5) ?? base?.luckMax ?? 3;
+      passive.luckStart = Math.min(passive.luckMax, int(raw.luckStart, 0, 5) ?? base?.luckStart ?? 0);
+    }
+    if (!passive.description) {
+      passive.description = passive.comboMax ? `Stores up to ${passive.comboMax} combo points.`
+        : passive.luckMax ? `Begins battle with ${passive.luckStart} Luck point${passive.luckStart === 1 ? '' : 's'} and can store up to ${passive.luckMax}.` : '';
+    }
+    return passive;
+  }
+
+  /**
+   * The unlock mission. { wins, inRow, groups, characters, need ('any' or 'all'), modes }: win `wins` battles (in a row,
+   * if `inRow`) in these modes with a team that has a character of these groups or these characters.
+   */
+  function cleanMission(raw, fighter, rosterIds = []) {
+    if (!raw || raw.none) return null;
+    const wins = int(raw.wins, 1, 100) ?? 5;
+    const groups = (Array.isArray(raw.groups) ? raw.groups : []).filter(id => GROUPS.some(group => group.id === id));
+    const characters = (Array.isArray(raw.characters) ? raw.characters : []).filter(id => rosterIds.includes(id) && id !== fighter.id).slice(0, 6);
+    const modes = (Array.isArray(raw.modes) ? raw.modes : []).filter(id => MODES.some(mode => mode.id === id));
+    const mission = {
+      id: fighter.id, name: text(raw.name, 60) || `Unlock ${fighter.name}`, wins, inRow: Boolean(raw.inRow),
+      groups, characters, need: raw.need === 'all' && characters.length > 1 ? 'all' : 'any', modes: modes.length ? modes : MODES.map(mode => mode.id),
+    };
+    mission.text = text(raw.text, 300) || missionText(mission);
+    return mission;
+  }
+  function missionText(mission, names = id => id) {
+    const who = [...mission.groups.map(id => (id === 'job' ? 'a job character' : 'a villain')),
+      ...(mission.need === 'all' && mission.characters.length > 1 ? [mission.characters.map(names).join(' and ')] : mission.characters.map(names))];
+    const modeNames = mission.modes.map(id => MODES.find(mode => mode.id === id).name);
+    const allModes = modeNames.length === MODES.length;
+    return `Win ${mission.wins} battle${mission.wins === 1 ? '' : 's'}${mission.inRow ? ' in a row' : ''}${who.length ? ` with ${who.join(' or ')} on your team` : ''}` +
+      `${allModes ? '' : ` in ${modeNames.join(' or ')} games`}.${allModes ? ' Practice, Quick and Ranked wins all count.' : ''}${mission.inRow ? ' A loss starts the count again.' : ''}`;
+  }
+
+  /**
+   * A whole character as the maker sent it. `base` is the live character for a Rework (its id, art and the parts the maker
+   * can't show stay). Returns { fighter, problems }.
+   */
+  function cleanCharacter(body, { base = null, rosterIds = [] } = {}) {
+    const problems = [];
+    const name = text(body?.name, 30);
+    if (!name) problems.push('Give the character a name.');
+    const fighter = base ? JSON.parse(JSON.stringify(base)) : { id: `made-${slug(name) || 'character'}` };
+    fighter.name = name || fighter.name || 'New character';
+    fighter.description = text(body?.description, 700) || fighter.description || '';
+    fighter.job = text(body?.job, 30) || fighter.job || 'Job';
+    fighter.group = GROUPS.find(group => group.id === body?.group)?.id || fighter.group || 'job';
+    fighter.mainAether = AETHER.includes(body?.mainAether) ? body.mainAether : fighter.mainAether || 'strength';
+    fighter.portrait = art(body?.portrait, fighter.portrait || PLACEHOLDER.portrait);
+    const render = art(body?.render, fighter.render || '');
+    if (render) fighter.render = render; else delete fighter.render;
+    fighter.unlock = fighter.unlock || 'None';
+    const passive = cleanPassive(body?.passive, base?.passive || null);
+    if (passive) fighter.passive = passive; else delete fighter.passive;
+    const rawSkills = Array.isArray(body?.skills) ? body.skills : [];
+    if (base) {
+      // Rework: every skill the character has (the four slots and their alternate versions), matched by id.
+      const byId = new Map(rawSkills.filter(skill => skill && typeof skill.id === 'string').map(skill => [skill.id, skill]));
+      const rework = (skill, where) => (byId.has(skill.id) ? cleanSkill(byId.get(skill.id), where, problems, fighter.passive, skill) : skill);
+      fighter.skills = fighter.skills.map((skill, i) => {
+        const next = rework(skill, `Skill ${i + 1}`);
+        if (skill.jack) next.jack = Object.fromEntries(Object.entries(skill.jack).map(([key, alt]) => [key, rework(alt, `${skill.name} (${key})`)]));
+        if (skill.swap) next.swap = rework(skill.swap, `${skill.name} (swap)`);
+        return next;
+      });
+    } else {
+      if (rawSkills.length !== 4) problems.push('A character has exactly four skills.');
+      fighter.skills = rawSkills.slice(0, 4).map((skill, i) => {
+        const clean = cleanSkill(skill, `Skill ${i + 1}`, problems, fighter.passive);
+        clean.id = `${fighter.id}-${slug(clean.name) || `skill-${i + 1}`}`;
+        return clean;
+      });
+      const ids = fighter.skills.map(skill => skill.id);
+      fighter.skills.forEach((skill, i) => { if (ids.indexOf(skill.id) !== i) skill.id = `${skill.id}-${i + 1}`; });
+    }
+    const mission = cleanMission(body?.mission, fighter, rosterIds);
+    if (mission) {
+      fighter.mission = mission;
+      fighter.unlock = base?.mission && base.unlock && mission.text === base.mission.text ? base.unlock : `Mission: ${mission.name}`;
+    } else if (!base?.mission) { delete fighter.mission; fighter.unlock = 'None'; }
+    return { fighter, problems };
+  }
+
+  // ---- Plain sentences for a skill the maker didn't describe.
+  const RECIPIENT_WORDS = { self: 'the user', randomEnemy: 'a random enemy', otherEnemy: 'a different random enemy', otherEnemies: 'the other enemies',
+    enemies: 'all enemies', allies: 'the user\'s team', otherAllies: 'the user\'s allies', randomAlly: 'a random ally', otherAlly: 'a random teammate' };
+  const TARGET_WORDS = { enemy: 'one enemy', twoEnemies: 'two enemies', randomEnemy: 'a random enemy', randomEnemies: 'random enemies', enemies: 'all enemies',
+    self: 'the user', ally: 'one ally', other: 'one ally', twoAllies: 'two allies', randomAlly: 'a random ally', randomOther: 'a random ally',
+    allies: 'the user\'s team', others: 'the user\'s allies', everyone: 'everyone' };
+  const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+  function sentence(effect, who) {
+    const t = effect.turns || 1;
+    switch (effect.type) {
+      case 'damage': return `Deals ${effect.amount}${effect.piercing ? ' piercing' : ''} damage to ${who}.`;
+      case 'afflict': return effect.once ? `Deals ${effect.amount} affliction damage to ${who}.`
+        : `Deals ${effect.now ?? effect.amount} affliction damage to ${who}, then ${effect.amount} each turn for ${plural(t - 1, 'turn')}.`;
+      case 'channel': return `Deals ${effect.amount}${effect.piercing ? ' piercing' : ''} damage to ${who} each turn for ${plural(t, 'turn')}.`;
+      case 'chain': return `Deals ${effect.amount}${effect.piercing ? ' piercing' : ''} damage to ${who}, then jumps to a different enemy each turn until every enemy has been hit.`;
+      case 'leech': return `Steals ${effect.amount} health from ${who}${t > 1 ? ` each turn for ${plural(t, 'turn')}` : ''}${effect.low ? ` (${effect.amount + effect.low} at 50 health or less)` : ''}.`;
+      case 'bleed': return `Spends ${plural(effect.luck || 0, 'Luck point')} to make ${who} bleed for ${effect.amount} piercing damage each turn for ${plural(t, 'turn')}.`;
+      case 'comboStrike': return `Spends all combo points to deal ${effect.perPoint} damage per point to ${who}.`;
+      case 'stun': return `Stuns ${effect.only ? `the ${effect.only} skills of ` : ''}${who} for ${plural(t, 'turn')}.`;
+      case 'sleep': return `Puts ${who} to sleep for ${plural(t, 'turn')}: the next damaging skill on them deals ${effect.bonus} more and wakes them.`;
+      case 'tax': return `${who[0].toUpperCase()}${who.slice(1)}'s skills cost ${effect.amount} more random aether for ${plural(t, 'turn')}.`;
+      case 'silence': return `Silences ${who} for ${plural(t, 'turn')}: their skills keep only their damage and each new skill they use deals them ${effect.extra} damage.`;
+      case 'freeze': return `Paralyzes ${who}'s cooldowns for ${plural(t, 'turn')}.`;
+      case 'mark': return `The next new skill the user uses on ${who} steals ${effect.amount} health from them.`;
+      case 'expose': return `${who[0].toUpperCase()}${who.slice(1)} can't reduce damage or become invulnerable for ${plural(t, 'turn')}.`;
+      case 'burnAether': return `Removes 1 aether from ${who}'s team.`;
+      case 'steal': return `Steals ${plural(effect.count || 1, 'random item')} from ${who}.`;
+      case 'heal': return `Heals ${who} ${effect.amount} health${effect.revives ? '. Can bring back a fallen ally' : ''}.`;
+      case 'regen': return `Heals ${who} ${effect.amount} health and cleanses their afflictions each turn for ${plural(t, 'turn')}.`;
+      case 'defense': return `Gives ${who} ${effect.amount} destructible defense for ${plural(t, 'turn')}.`;
+      case 'reduce': return `Gives ${who} ${effect.amount} damage reduction${effect.against ? ` against ${effect.against.join(' and ')} skills` : ''} for ${plural(t, 'turn')}.`;
+      case 'invulnerable': return `Makes ${who} invulnerable${effect.against ? ` to ${effect.against.join(' and ')} skills` : ''} for ${plural(t, 'turn')}.`;
+      case 'counter': return `${who[0].toUpperCase()}${who.slice(1)} counters the first harmful skill used on them for ${plural(t, 'turn')}.`;
+      case 'reflect': return `${who[0].toUpperCase()}${who.slice(1)} reflects the first harmful skill used on them for ${plural(t, 'turn')}.`;
+      case 'ignore': return `${who[0].toUpperCase()}${who.slice(1)} ignores ${{ stun: 'stuns', damage: 'damage', nonDamage: 'harmful non-damage effects' }[effect.what] || 'harmful effects'} for ${plural(t, 'turn')}.`;
+      case 'boost': return `${who[0].toUpperCase()}${who.slice(1)} deals ${effect.amount} more damage for ${plural(t, 'turn')}.`;
+      case 'cleanse': return `Cleanses ${effect.kind === 'helpful' ? 'helpful' : effect.kind === 'harmful' ? 'harmful' : (STATUS_KINDS.find(k => k.id === effect.kind)?.name || effect.kind)} effects from ${who}.`;
+      case 'mode': return `${who[0].toUpperCase()}${who.slice(1)} enters ${effect.label || effect.mode} for ${plural(t, 'turn')}.`;
+      case 'busy': return `${who[0].toUpperCase()}${who.slice(1)} can't use a new skill for ${plural(t, 'turn')}.`;
+      case 'combo': return `The user gains ${plural(effect.amount, 'combo point')}.`;
+      default: return '';
+    }
+  }
+  function describe(skill) {
+    const target = TARGET_WORDS[skill.target] || 'one enemy';
+    const lines = (skill.effects || []).map(effect => {
+      let line = sentence(effect, effect.on ? RECIPIENT_WORDS[effect.on] : target);
+      if (effect.below) line = line.replace(/\.$/, ` if they have ${effect.below} health or less.`);
+      if (effect.chance) line = line.replace(/\.$/, ` (${effect.chance}% chance).`);
+      return line;
+    });
+    if (skill.hits > 1) lines.push(`Used ${skill.hits} times.`);
+    return lines.join(' ');
+  }
+
+  // ---- A live character as the maker's form holds it (Rework starts here). cleanCharacter turns it back.
+  function effectToBody(effect) {
+    const out = JSON.parse(JSON.stringify(effect));
+    if (typeof out.healMissing === 'number') out.healMissing = Math.round(out.healMissing * 100);
+    return out;
+  }
+  function skillToBody(skill) {
+    const body = {
+      id: skill.id, name: skill.name, description: skill.description, icon: skill.icon, cost: [...(skill.cost || [])], cooldown: skill.cooldown || 0,
+      classes: [...(skill.classes || [])], target: skill.target || 'self', count: skill.count, hits: skill.hits,
+      requires: skill.requires ? { ...skill.requires } : undefined, bonus: skill.bonus ? { ...skill.bonus } : undefined,
+      effects: (skill.effects || []).map(effectToBody),
+    };
+    if (skill.modes) {
+      body.modes = {};
+      for (const [key, change] of Object.entries(skill.modes)) {
+        body.modes[key] = { ...JSON.parse(JSON.stringify(change)) };
+        if (typeof change.scale === 'number') body.modes[key].scale = Math.round(change.scale * 100);
+        if (change.effects) body.modes[key].effects = change.effects.map(effectToBody);
+      }
+    }
+    return body;
+  }
+  function allSkills(fighter) {
+    const extra = [];
+    for (const skill of fighter.skills || []) {
+      for (const alt of Object.values(skill.jack || {})) extra.push(alt);
+      if (skill.swap) extra.push(skill.swap);
+    }
+    return [...(fighter.skills || []), ...extra];
+  }
+  function toBody(fighter) {
+    const passive = fighter.passive;
+    return {
+      name: fighter.name, description: fighter.description, job: fighter.job, group: fighter.group || 'job', mainAether: fighter.mainAether,
+      portrait: fighter.portrait, render: fighter.render,
+      passive: !passive ? { kind: 'none' } : passive.comboMax ? { kind: 'combo', name: passive.name, description: passive.description, icon: passive.icon, comboMax: passive.comboMax }
+        : passive.luckMax ? { kind: 'luck', name: passive.name, description: passive.description, icon: passive.icon, luckMax: passive.luckMax, luckStart: passive.luckStart }
+          : { kind: 'keep', name: passive.name, description: passive.description, icon: passive.icon },
+      skills: allSkills(fighter).map(skillToBody),
+      mission: fighter.mission ? {
+        name: fighter.mission.name, text: fighter.mission.text, wins: fighter.mission.wins, inRow: Boolean(fighter.mission.inRow),
+        groups: fighter.mission.groups || (fighter.mission.group ? [fighter.mission.group] : []), characters: fighter.mission.characters || [],
+        need: fighter.mission.need || 'any', modes: fighter.mission.modes || MODES.map(mode => mode.id),
+      } : { none: true },
+    };
+  }
+
+  return {
+    AETHER, COST_TYPES, DAMAGE_CLASSES, ACTION_TYPES, TAGS, GROUPS, MODES, TARGETS, RECIPIENTS, STATUS_KINDS, EFFECTS, CONDITIONS, SKILL_FIELDS,
+    ART, PLACEHOLDER, toBody, skillToBody, allSkills, cleanCharacter, cleanSkill, cleanEffect, cleanMission, missionText, describe, slug,
+  };
+}));

@@ -10302,6 +10302,12 @@ const finalFantasyEditor = require('./prototypes/final-fantasy-arena/editor.cjs'
     getCollection: (name) => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null),
 });
 app.use('/final-fantasy-arena/editor', finalFantasyEditor);
+// Its character maker: administrators build characters on the site; kito adds their art and launches them (maker.cjs).
+app.use('/final-fantasy-arena/maker', require('./prototypes/final-fantasy-arena/maker.cjs')({
+    resolveUser: getSessionUserFromRequest,
+    getCollection: (name) => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null),
+    editor: finalFantasyEditor,
+}));
 // Private Final Fantasy Arena prototype: administrators only until it is announced.
 app.use('/final-fantasy-arena', require('./prototypes/final-fantasy-arena/access.cjs')({
     resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname,
@@ -10312,6 +10318,9 @@ app.get(['/final-fantasy', '/final-fantasy.html'], require('./prototypes/final-f
 // Its Characters & Skills page (and the character editor on it), behind the same check.
 app.get(['/final-fantasy/characters', '/final-fantasy/characters.html'], require('./prototypes/final-fantasy-arena/access.cjs').homePage(
     require('./prototypes/final-fantasy-arena/access.cjs')({ resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname }), 'characters.html'));
+// Its character maker page, behind the same check.
+app.get(['/final-fantasy/maker', '/final-fantasy/maker.html'], require('./prototypes/final-fantasy-arena/access.cjs').homePage(
+    require('./prototypes/final-fantasy-arena/access.cjs')({ resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname }), 'maker.html'));
 
 app.get(POKEMON_UNISON_PREVIEW_PATH, (req, res, next) => {
     const requestedPath = String(req.originalUrl || '').split('?')[0];

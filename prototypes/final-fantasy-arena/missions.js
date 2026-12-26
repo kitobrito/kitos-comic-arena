@@ -42,12 +42,31 @@
    * team. Returns what moved: [{ fighter, count, goal, done, justDone }].
    */
   const COUNTED_MODES = ['bot', 'quick', 'ranked'];
+  /**
+   * Whether a team counts for a mission. A mission names a `group` (the Vampire Lord's: job characters), or, made in the
+   * character maker, `groups` and `characters` (any one of them on the team, or all of the characters with need: 'all').
+   * A mission that names nobody counts any team.
+   */
+  function counts(mission, roster, team) {
+    const groups = [...(mission.groups || []), ...(mission.group ? [mission.group] : [])];
+    const characters = mission.characters || [];
+    if (!groups.length && !characters.length) return true;
+    const teamGroups = new Set(team.map(id => roster.find(fighter => fighter.id === id)?.group).filter(Boolean));
+    if (groups.some(group => teamGroups.has(group))) return true;
+    if (!characters.length) return false;
+    return mission.need === 'all' ? characters.every(id => team.includes(id)) : characters.some(id => team.includes(id));
+  }
   function recordBattle(state, { roster, team, mode, won }) {
-    if (!COUNTED_MODES.includes(mode) || !won) return [];
-    const groups = new Set(team.map(id => roster.find(fighter => fighter.id === id)?.group).filter(Boolean));
+    if (!COUNTED_MODES.includes(mode)) return [];
     const moved = [];
     for (const { fighter, mission } of list(roster)) {
-      if (state.done.includes(mission.id) || !groups.has(mission.group)) continue;
+      if (state.done.includes(mission.id) || !(mission.modes || COUNTED_MODES).includes(mode)) continue;
+      // "In a row": a loss in a mode that counts starts the count again.
+      if (!won) {
+        if (mission.inRow && state.wins[mission.id]) { state.wins[mission.id] = 0; moved.push({ fighter, ...progress(state, fighter), justDone: false, reset: true }); }
+        continue;
+      }
+      if (!counts(mission, roster, team)) continue;
       state.wins[mission.id] = Math.min(mission.wins, (state.wins[mission.id] || 0) + 1);
       const now = progress(state, fighter);
       if (now.count >= mission.wins) state.done.push(mission.id);
@@ -63,5 +82,5 @@
     try { storage?.setItem(KEY, JSON.stringify(state)); } catch { /* private mode */ }
   }
 
-  return { KEY, fresh, normalize, list, progress, unlocked, recordBattle, load, save };
+  return { KEY, fresh, normalize, list, progress, unlocked, counts, recordBattle, load, save };
 }));

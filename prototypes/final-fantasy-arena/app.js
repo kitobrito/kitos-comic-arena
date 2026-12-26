@@ -649,7 +649,8 @@
       const actor = allies[entry.slot];
       if (!actor || actor === target) return [];
       const { mode, candidates } = E.targets(game, actor, entry.skill);
-      const hit = mode === 'one' ? candidates.filter(other => other.side === entry.target.side && other.slot === entry.target.slot) : candidates;
+      const chosen = [entry.target, entry.target2].filter(Boolean);
+      const hit = mode === 'one' || mode === 'two' ? candidates.filter(other => chosen.some(at => other.side === at.side && other.slot === at.slot)) : candidates;
       return hit.includes(target) ? [{ actor, index: entry.skill }] : [];
     });
   }
@@ -823,7 +824,7 @@
       const count = actor.spec.frames[name];
       if (!count) return;
       if (actor.sheet !== name) {
-        actor.img.src = `${actor.spec.base}${name}.png`; actor.sheet = name; actor.img.style.width = `${count * 100}%`;
+        actor.img.src = actor.spec.sheets?.[name] || `${actor.spec.base}${name}.png`; actor.sheet = name; actor.img.style.width = `${count * 100}%`;
         // Turn the drawing to face the other team. A sheet drawn the other way round names it in spec.facing.
         const drawn = actor.spec.facing?.[name] || actor.spec.faces;
         actor.node.style.transform = (actor.facesLeft ? drawn === 'right' : drawn === 'left') ? 'scaleX(-1)' : '';
@@ -896,7 +897,7 @@
       const count = spec?.frames[name];
       if (!count || !actor) return Promise.resolve();
       const H = 'var(--sprite-h)';
-      const img = el('img', { alt: '', src: `${spec.base}${name}.png`, style: `width:${count * 100}%` });
+      const img = el('img', { alt: '', src: spec.sheets?.[name] || `${spec.base}${name}.png`, style: `width:${count * 100}%` });
       const box = el('div', { class: 'pb-sheet pb-overlay', style: `height:${H};width:calc(${H} * ${spec.w / spec.h});left:calc(${H} * ${-spec.ax / spec.h});top:calc(${H} * ${-spec.feet / spec.h})` }, img);
       actor.node.append(box);
       return new Promise(resolve => {
@@ -1030,17 +1031,34 @@
     battle.queue = battle.queue.filter(entry => entry.slot !== fighterUnit.slot);
     battle.picking = { slot: fighterUnit.slot, skill: index };
     renderBattle();
-    infoHint(E.targets(game, fighterUnit, index).mode === 'all'
-      ? 'Pick any highlighted character to use it.' : 'Pick a highlighted character to target them.');
+    const aim = E.targets(game, fighterUnit, index).mode;
+    infoHint(aim === 'two' ? 'Pick two highlighted characters to target them.'
+      : aim === 'all' || aim === 'random' ? 'Pick any highlighted character to use it.' : 'Pick a highlighted character to target them.');
   }
 
   function clickCard(fighterUnit) {
     const game = battle.game;
     if (battle.picking && humanTurn()) {
       const actor = game.teams[E.active(game)][battle.picking.slot];
-      const { candidates } = E.targets(game, actor, battle.picking.skill);
+      const { candidates, mode } = E.targets(game, actor, battle.picking.skill);
       if (candidates.includes(fighterUnit)) {
-        battle.queue.push({ slot: battle.picking.slot, skill: battle.picking.skill, target: { side: fighterUnit.side, slot: fighterUnit.slot } });
+        const here = { side: fighterUnit.side, slot: fighterUnit.slot };
+        // A skill that hits two chosen characters (character maker): the first press keeps the first target.
+        if (mode === 'two' && candidates.length > 1) {
+          const first = battle.picking.first;
+          if (!first || (first.side === here.side && first.slot === here.slot)) {
+            battle.picking = { ...battle.picking, first: first ? null : here };
+            renderBattle();
+            infoHint(first ? 'Pick a highlighted character to target them.' : `${fighterUnit.fighter.name} is the first target. Pick a second one.`);
+            return;
+          }
+          battle.queue.push({ slot: battle.picking.slot, skill: battle.picking.skill, target: first, target2: here });
+          battle.picking = null;
+          renderBattle();
+          defaultInfo();
+          return;
+        }
+        battle.queue.push({ slot: battle.picking.slot, skill: battle.picking.skill, target: here });
         battle.picking = null;
         renderBattle();
         defaultInfo();
@@ -1167,7 +1185,7 @@
     if (isOnline(battle.mode)) {
       // Send the turn first: the server checks it, and both players' battles take it in the same order.
       const sent = await api('turn', { match: battle.online.id, revision: battle.online.revision,
-        action: { exchanges: battle.exchanges, plan: plan.map(entry => ({ slot: entry.slot, skill: entry.skill, target: entry.target })), payment } });
+        action: { exchanges: battle.exchanges, plan: plan.map(entry => ({ slot: entry.slot, skill: entry.skill, target: entry.target, ...(entry.target2 ? { target2: entry.target2 } : {}) })), payment } });
       if (battle.game !== game) return;
       if (!sent.ok) return resync(sent.body?.state?.match);
       battle.online.revision += 1;
@@ -1392,7 +1410,8 @@
     $('#end-ranked').replaceChildren();
     if (battle.mode === 'ranked') showRankedResult(battle.online?.id);
     $('#end-mission').replaceChildren(...moved.map(entry => el('p', { class: `ff-end-mission${entry.justDone ? ' is-done' : ''}` },
-      entry.justDone ? `Mission complete! ${entry.fighter.name} is unlocked.` : `Mission: ${entry.count} of ${entry.goal} wins toward ${entry.fighter.name}.`,
+      entry.justDone ? `Mission complete! ${entry.fighter.name} is unlocked.` : entry.reset ? `Mission: the wins in a row toward ${entry.fighter.name} start again.`
+        : `Mission: ${entry.count} of ${entry.goal} wins toward ${entry.fighter.name}.`,
       entry.justDone ? null : missionBar(entry))));
     $('.ff-end-panel').classList.toggle('won', won);
     setTimeout(() => { $('#battle-end').hidden = false; $('#end-continue').focus(); }, 900);
@@ -1460,13 +1479,26 @@
     if (result.ok) showOnlineState(result.body); else renderSelect();
   }
 
-  function startOnlineMatch(view) {
+  // The characters exactly as the server had them when this battle began. They can differ from
+  // this page's copy when a character launched or was reworked after the page loaded.
+  async function matchRoster(view) {
+    if (view.roster) return view.roster;
+    const result = await api('state?roster=1');
+    const match = result.body?.match;
+    return match && match.id === view.id && Array.isArray(match.roster) ? match.roster : roster;
+  }
+
+  async function startOnlineMatch(view) {
+    if (online.starting === view.id) return;
+    online.starting = view.id;
+    const fighters = await matchRoster(view).finally(() => { online.starting = null; });
+    if (battle.game) return;
     battle.mode = view.mode;
     battle.side = view.side;
     battle.players = view.players;
     battle.names = view.players.map(player => player.name);
-    battle.online = { id: view.id, revision: view.actions.length, endsAt: Date.now() + view.turnEndsIn };
-    battle.game = E.replay({ teams: view.teams, roster, seed: view.seed, firstSide: view.firstSide, actions: view.actions });
+    battle.online = { id: view.id, revision: view.actions.length, endsAt: Date.now() + view.turnEndsIn, roster: fighters };
+    battle.game = E.replay({ teams: view.teams, roster: fighters, seed: view.seed, firstSide: view.firstSide, actions: view.actions });
     enterBattle();
   }
 
@@ -1544,7 +1576,8 @@
       $('#battle-end').hidden = false;
       return;
     }
-    battle.game = E.replay({ teams: view.teams, roster, seed: view.seed, firstSide: view.firstSide, actions: view.actions });
+    if (!battle.online.roster) battle.online.roster = await matchRoster(view);
+    battle.game = E.replay({ teams: view.teams, roster: battle.online.roster, seed: view.seed, firstSide: view.firstSide, actions: view.actions });
     Object.assign(battle.online, { revision: view.actions.length, endsAt: Date.now() + view.turnEndsIn });
     battle.queue = []; battle.exchanges = []; battle.picking = null; battle.busy = false;
     Scene.reset();
@@ -1605,10 +1638,12 @@
   }
 
   // A character's kit in a news post, laid out like the character select shows it.
-  function kitCard(id) {
+  // `only`: a list of skill ids (a Rework's news post shows only the skills it changed).
+  function kitCard(id, only = null) {
     const fighter = byId.get(id);
     if (!fighter) return null;
-    const entries = [...(fighter.passive ? [{ ...fighter.passive, passive: true }] : []), ...allSkills(fighter)];
+    const entries = only ? allSkills(fighter).filter(skill => only.includes(skill.id))
+      : [...(fighter.passive ? [{ ...fighter.passive, passive: true }] : []), ...allSkills(fighter)];
     return el('section', { class: 'ff-news-kit' },
       fighter.render ? el('img', { class: 'ff-news-render', src: fighter.render, alt: fighter.name }) : null,
       el('div', { class: 'ff-news-kit-head' }, el('img', { src: fighter.portrait, alt: '' }),
@@ -1621,7 +1656,7 @@
   // A short part of a post: a title and a line or a few points, with a picture or a character's kit.
   function newsSection(section) {
     if (section.character) {
-      const card = kitCard(section.character);
+      const card = kitCard(section.character, section.skills);
       // The section's short line takes the place of the character's longer description.
       if (card && section.text) card.querySelector('.ff-news-kit-head p:not(.ff-news-unlock)').textContent = section.text;
       return card;
@@ -1689,6 +1724,34 @@
     $('#pb-log').addEventListener('click', menuDo('#open-log'));
     $('#pb-surrender').addEventListener('click', menuDo('#surrender'));
     fx(() => window.BattleFX?.ready?.());
+    tryMade();
+  }
+
+  /**
+   * ?try=<entry>: a practice battle with a character from the character maker as it was last saved (maker.js), before it
+   * is launched. It joins this page's roster only (a Rework stands in for the character it reworks), on your team.
+   */
+  async function tryMade() {
+    const id = new URLSearchParams(location.search).get('try');
+    if (!id) return;
+    try {
+      const response = await fetch(`maker/entries/${encodeURIComponent(id)}`, { credentials: 'same-origin', cache: 'no-store' });
+      const json = await response.json();
+      const fighter = json.entry?.fighter;
+      if (!response.ok || !fighter) throw new Error(json.error || 'That character could not be loaded.');
+      const art = json.entry.art || {};
+      const made = JSON.parse(JSON.stringify(fighter));
+      if (art.portrait) made.portrait = art.portrait;
+      if (art.render) made.render = art.render;
+      delete made.mission;
+      const at = roster.findIndex(other => other.id === made.id);
+      if (at >= 0) roster[at] = made; else roster.push(made);
+      pick.team = [made.id, ...roster.filter(other => other.id !== made.id && !isLocked(other)).slice(0, 2).map(other => other.id)];
+      pick.mode = 'bot';
+      startMatch();
+    } catch (error) {
+      window.alert(`Try it: ${error.message}`);
+    }
   }
 
   window.FFArena = { battle, pick, startMatch, renderBattle, missions: () => missionState };
