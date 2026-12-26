@@ -59,6 +59,7 @@
           'Every character has a page of their own at Characters & Skills: their story, how to unlock them, their passive and every skill with its aether, cooldown and classes. Open it from Characters on the homepage or SKILLS in the arena.',
           'Administrators can edit any character there: pictures, names, descriptions, aether costs, cooldowns, classes and the numbers skills use, like damage, healing and turns.',
           'Saved changes reach new battles and every page straight away. Changing a number changes it in the description too, and Undo all saved changes puts a character back as they were first made.',
+          'Every mission character has an Unlocked for admins switch there. Switched on, administrators can play that character without doing the mission, while everyone else still unlocks them with it. The Vampire Lord starts switched on.',
         ],
       },
       {
