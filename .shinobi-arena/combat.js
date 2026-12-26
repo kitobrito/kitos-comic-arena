@@ -14,8 +14,13 @@ globalThis.ShinobiCombat = (() => {
   // Numbers changed in the website character editor (character-edits.js); unchanged numbers pass straight through.
   const edited = (game, source, kind, value) => globalThis.ShinobiCharacterEdits?.number(game, source, kind, value) ?? value;
   function createFighter(id, side, slot) {
+    // A character made in the Character Maker (made-characters.js) plays its own kit, even if it replaces one in code.
+    // A Rework (madeNew false) keeps the code's kit for the skills it didn't rebuild.
+    const made = globalThis.ShinobiMade?.isMade(id) ? globalThis.ShinobiMade : null;
+    const madeNew = Boolean(made && !made.original(id));
     const unit = {
-      side, slot, fighter: ready.get(id), kind: fighterIds.indexOf(id),
+      side, slot, fighter: made ? made.fighter(id) : ready.get(id), kind: madeNew ? -1 : fighterIds.indexOf(id),
+      madeKit: made ? made.kitFor(id, madeTools) : null, madeNew,
       hp: 100, shields: 0, acted: -1, effects: {}, marks: new Map(), cooldown: [0, 0, 0, 0],
       history: [], counters: new Map(), modifiers: [], traps: [],
       reserveHealth: 0, whiteClones: null, jionguHearts: 0,
@@ -45,7 +50,7 @@ globalThis.ShinobiCombat = (() => {
         const gained = next - shields;
         const game = unit.game;
         // The Reaper of Death's Ethereal Being: only he can give himself destructible defense.
-        if (gained > 0 && extra[unit.fighter?.id]?.ethereal && game?.context?.source !== unit) return;
+        if (gained > 0 && kitOf(unit)?.ethereal && game?.context?.source !== unit) return;
         if (gained > 0 && game?.context?.source) next = shields + edited(game, game.context.source, 'defense', gained);
         if (next > shields) {
           const context = game?.context;
@@ -63,7 +68,7 @@ globalThis.ShinobiCombat = (() => {
         shields = next;
       },
     });
-    extra[id]?.initialize?.(unit);
+    if (!madeNew) extra[id]?.initialize?.(unit);
     return unit;
   }
 
@@ -119,7 +124,7 @@ globalThis.ShinobiCombat = (() => {
   const active = game => game.turn % 2;
   // A fighter under 'forgotten' (Rehabilitated Obito) is treated as if dead: out of the battle but not defeated.
   const living = (game, side) => game.teams[side].filter(unit => unit.hp > 0 && !(unit.effects.forgotten?.until >= game.turn));
-  const toxic = game => game.teams.flat().find(unit => unit.hp && extra[unit.fighter.id]?.toxicField);
+  const toxic = game => game.teams.flat().find(unit => unit.hp && kitOf(unit)?.toxicField);
   const effect = (game, unit, key) => {
     const entry = unit.effects[key];
     if (!(entry?.until >= game.turn && (entry.from ?? -1) <= game.turn)) return undefined;
@@ -131,7 +136,7 @@ globalThis.ShinobiCombat = (() => {
   // A character that ignores every skill and effect but its own for as long as its kit says (Gedo Mazo's Titan Statue
   // (Dormant)): nothing can target it, area skills pass over it, and no damage, healing, effect, mark, stun, chakra
   // loss or instant kill from anyone else reaches it, Bypassing and Unignorable ones included.
-  const ignoresAll = (game, unit) => Boolean(unit?.hp > 0 && extra[unit.fighter?.id]?.ignoresAll?.(game, unit));
+  const ignoresAll = (game, unit) => Boolean(unit?.hp > 0 && kitOf(unit)?.ignoresAll?.(game, unit));
   const ignoredBy = (game, unit, source = game.context?.source) => ignoresAll(game, unit) && source !== unit;
   const reversedEffect = (game, unit, source = game.context?.source) =>
     effect(game, unit, 'pretaEnergyReversal') && source === game.context?.source &&
@@ -250,7 +255,7 @@ globalThis.ShinobiCombat = (() => {
     if (!unit.hp || amount <= 0) return;
     const partner = bloodCursePartner(game, unit);
     const minimum = effect(game, unit, 'survival') ||
-      (partner && partner.side !== unit.side && extra[unit.fighter.id]?.cannotDieTo?.(game, unit, partner)) ? 1 : 0;
+      (partner && partner.side !== unit.side && kitOf(unit)?.cannotDieTo?.(game, unit, partner)) ? 1 : 0;
     const { hpLost } = resolution.applyResolvedDamage(unit, Math.round(amount), minimum);
     game.log.push(`${nameOf(unit)} took ${hpLost} damage through Blood Curse Ritual.`);
     if (!unit.hp) defeat(game, unit);
@@ -321,7 +326,7 @@ globalThis.ShinobiCombat = (() => {
     for (const unit of living(game, side)) {
       // Eight Trigrams 128-Palms: a character with closed chakra points adds no chakra.
       if (!effect(game, unit, 'noChakraGain')) gainChakra(game, side);
-      extra[unit.fighter.id]?.startTurn?.(game, unit);
+      kitOf(unit)?.startTurn?.(game, unit);
       if (unit.pills === 3 || unit.manda) gainChakra(game, side);
       if (effect(game, unit, 'kunaiIncome')) gainChakra(game, side);
       if (unit.reincarnated) gainChakra(game, side);
@@ -334,7 +339,7 @@ globalThis.ShinobiCombat = (() => {
     if (!Number.isFinite(value) || ignoredBy(game, unit) || reversedEffect(game, unit)) return;
     if (toxic(game) || kamuiTransportBlocks(game, game.context?.source, unit)) return;
     value = edited(game, game.context?.source, 'heal', value);
-    if (extra[unit.fighter.id]?.ethereal && game.context?.source !== unit) return;
+    if (kitOf(unit)?.ethereal && game.context?.source !== unit) return;
     if (!unit.hp || unit.mangekyo || effect(game, unit, 'friendlyGuard') || effect(game, unit, 'healBlock') ||
         effect(game, unit, 'guySixthGate')) return;
     game.context?.repeatingTargets?.add(unit);
@@ -355,7 +360,7 @@ globalThis.ShinobiCombat = (() => {
 
   // Classes of skills a fighter's own kit ignores right now (Chomei's Cocoon and Seven Tails).
   function kitClassGuard(game, target, source) {
-    return extra[target.fighter.id]?.classGuard?.(game, target, source) ?? [];
+    return kitOf(target)?.classGuard?.(game, target, source) ?? [];
   }
 
   // A damage skill: its text deals damage, or drains or steals health (the glossary counts draining and stealing
@@ -417,7 +422,7 @@ globalThis.ShinobiCombat = (() => {
 
   function defeat(game, unit) {
     if (unit.hp > 0 && ignoredBy(game, unit)) return;
-    if (unit.hp > 0 && extra[unit.fighter.id]?.ethereal) {
+    if (unit.hp > 0 && kitOf(unit)?.ethereal) {
       game.log.push(`${nameOf(unit)} can't be killed instantly.`);
       return;
     }
@@ -475,7 +480,7 @@ globalThis.ShinobiCombat = (() => {
       return;
     }
     for (const owner of unit.nanoInfections?.keys() ?? []) {
-      if (owner.side !== unit.side && owner.hp) extra[owner.fighter.id]?.onEnemyDefeat?.(game, owner, unit);
+      if (owner.side !== unit.side && owner.hp) kitOf(owner)?.onEnemyDefeat?.(game, owner, unit);
     }
     unit.nanoInfections?.clear();
     for (const [owner] of unit.marks) if (owner.hp && marked(game, unit, owner, 'kabutoEdo') && !owner.edoUsed) {
@@ -498,7 +503,7 @@ globalThis.ShinobiCombat = (() => {
       defeat(game, linked);
     }
     // Kits that answer an ally's death (Gedo Mazo awakens once his allies are dead).
-    for (const ally of living(game, unit.side)) extra[ally.fighter.id]?.onAllyDefeat?.(game, ally, unit);
+    for (const ally of living(game, unit.side)) kitOf(ally)?.onAllyDefeat?.(game, ally, unit);
   }
 
   // Swaps everything about `unit` for `replacement`'s, keeping `unit`'s health, defense and maximum-health
@@ -534,7 +539,7 @@ globalThis.ShinobiCombat = (() => {
     if (game.context?.source === source) game.context?.repeatingTargets?.add(target);
     // The Reaper of Death's Ethereal Being: all damage to him is normal damage that can't be increased, and only his
     // own damage reduction (Reaper's Hand) and destructible defense (Soul Snatch) reduce it.
-    const ethereal = Boolean(extra[target.fighter.id]?.ethereal);
+    const ethereal = Boolean(kitOf(target)?.ethereal);
     if (ethereal) type = 'fixed';
     const unignorable = type === 'unignorableAffliction';
     const afflictionIgnoresGuard = type === 'afflictionIgnoresGuard';
@@ -592,7 +597,7 @@ globalThis.ShinobiCombat = (() => {
     if (source.releasedGates && source !== target && game.context?.source === source && !game.context.delayed) {
       value += 5 * source.releasedGates;
     }
-    value += extra[source.fighter.id]?.damageBonus?.(game, source, target) ?? 0;
+    value += kitOf(source)?.damageBonus?.(game, source, target) ?? 0;
     // The Kyuubi sealed: Three-Tailed Kyuubi and Massive Chakra Influx add damage to all of the host's skills.
     if (source.kyuubi && source !== target && game.context?.source === source) value += kurama?.hostDamageBonus(game, source) ?? 0;
     if (marked(game, target, source, 'imbuedKunai')) value += 10;
@@ -683,7 +688,7 @@ globalThis.ShinobiCombat = (() => {
       if (!exposed && !ethereal && !effect(game, target, 'ignoreHelpful')) {
         const reduction = (effect(game, target, 'hardGuard') || 0) +
           (starterKit(target)?.damageReduction?.(game, target) ?? 0) +
-          (extra[target.fighter.id]?.damageReduction?.(game, target) ?? 0) +
+          (kitOf(target)?.damageReduction?.(game, target) ?? 0) +
           // The Kyuubi sealed: Three-Tailed Kyuubi and Kurama Chakra Share (unpierceable).
           (target.kyuubi ? kurama?.hostDamageReduction(game, target) ?? 0 : 0) + (effect(game, target, 'kuramaShare') || 0) +
           // The Matatabi sealed: 15 unpierceable damage reduction.
@@ -782,9 +787,9 @@ globalThis.ShinobiCombat = (() => {
     }
     // Might Guy (8th Gate)'s Death Gate Rage: enemy damage can't kill him (kit hook).
     const minimum = effect(game, target, 'survival') ||
-      (source.side !== target.side && extra[target.fighter.id]?.cannotDieTo?.(game, target, source)) ? 1 : 0;
+      (source.side !== target.side && kitOf(target)?.cannotDieTo?.(game, target, source)) ? 1 : 0;
     // Kurama Chakra Mode II Naruto's Kurama Chakra Mode: damage dealt to him lands in thirds over 3 turns.
-    const spread = extra[target.fighter.id]?.spreadDamage;
+    const spread = kitOf(target)?.spreadDamage;
     if (spread && Math.round(value) > 0) value = spread(game, target, source, Math.round(value));
     // Drunken Lee's Drunken Frenzy: damage dealt to him lands over 2 turns (half now, the rest a turn later).
     if (effect(game, target, 'drunkenFrenzy') && Math.round(value) > 1) {
@@ -825,7 +830,7 @@ globalThis.ShinobiCombat = (() => {
     }
     // Health lost to a skill the enemy has just used (not to an effect still running from an earlier turn).
     if (damage && source.side !== target.side && game.context?.source === source && !game.context.delayed) {
-      extra[target.fighter.id]?.onHealthLost?.(game, target, source);
+      kitOf(target)?.onHealthLost?.(game, target, source);
     }
     if (damage && source.side !== target.side && type !== 'affliction' && classes.includes('physical') &&
         effect(game, target, 'nunchukuDefense')?.reflect && !exposed) {
@@ -873,13 +878,13 @@ globalThis.ShinobiCombat = (() => {
       target.awakened = true;
       game.log.push(`${nameOf(target)} awakened.`);
     }
-    if (target.hp > 0 && target.hp <= 50) extra[target.fighter.id]?.onLowHealth?.(game, target);
-    if (damage && target.hp > 0) extra[target.fighter.id]?.onDamageTaken?.(game, target, damage);
+    if (target.hp > 0 && target.hp <= 50) kitOf(target)?.onLowHealth?.(game, target);
+    if (damage && target.hp > 0) kitOf(target)?.onDamageTaken?.(game, target, damage);
     // Any hit that reached this character, even one their defenses soaked up entirely.
-    if ((damage || soaked) && target.hp > 0) extra[target.fighter.id]?.onHitTaken?.(game, target, source, { damage, soaked, type });
+    if ((damage || soaked) && target.hp > 0) kitOf(target)?.onHitTaken?.(game, target, source, { damage, soaked, type });
     if (damage && target.hp && source.side !== target.side && game.context?.source === source &&
         Number.isInteger(game.context.index) && !game.context.noEffects) {
-      extra[source.fighter.id]?.onSkillDamage?.(game, source, target);
+      kitOf(source)?.onSkillDamage?.(game, source, target);
     }
     // Effects that react whenever this character takes affliction damage (True Form Sasori (S)'s Poison-Drenched Wire).
     if (damage && target.hp > 0 && type === 'affliction') {
@@ -894,7 +899,7 @@ globalThis.ShinobiCombat = (() => {
     if (effect(game, source, 'drainSuppressed')) return;
     if (effect(game, unit, 'chakraShelter') || effect(game, unit, 'madaraWoodClones') ||
         (source.side !== unit.side && unit.hiashiCloak > 0) ||
-        (source.side !== unit.side && extra[unit.fighter.id]?.chakraShelter) ||
+        (source.side !== unit.side && kitOf(unit)?.chakraShelter) ||
         (source.side !== unit.side && effect(game, unit, 'kuramaShare')) ||
         (source.side !== unit.side && effect(game, unit, 'perfectSusanoo'))) return;
     if (game.context?.convert && unit.side !== source.side) return;
@@ -910,7 +915,7 @@ globalThis.ShinobiCombat = (() => {
     });
     if (living(game, unit.side).some(ally => effect(game, ally, 'adaptivePainting'))) gainChakra(game, unit.side);
     game.log.push(`${nameOf(unit)} lost one ${type} chakra.`);
-    for (const owner of living(game, 1 - unit.side)) extra[owner.fighter.id]?.onChakraLoss?.(game, owner, unit, source);
+    for (const owner of living(game, 1 - unit.side)) kitOf(owner)?.onChakraLoss?.(game, owner, unit, source);
   }
 
   function stun(game, unit, type, rounds, ignoreGuard = false) {
@@ -1002,11 +1007,35 @@ globalThis.ShinobiCombat = (() => {
     }),
   });
   const ready = new Map([...fighterIds, ...Object.keys(extra)].map(id => [id, catalog.get(id)]));
+  // The kit written in code for this fighter (none for a new character made in the Character Maker).
+  function kitOf(unit) {
+    return unit?.madeNew ? undefined : extra[unit?.fighter?.id];
+  }
+  // What a made character's skills can do (made-characters.js turns each effect into these).
+  const madeTools = { apply, chakraTypes, disrupt, gainChakra, harm, heal, living, mark, marked, stun, tick };
+  // Characters launched or taken back in the Character Maker: battles started from now on use the new list.
+  const codeReady = new Set(ready.keys());
+  const madeIds = new Set();
+  function syncMade() {
+    const made = globalThis.ShinobiMade;
+    if (!made) return;
+    for (const id of [...madeIds]) {
+      if (made.isMade(id)) continue;
+      madeIds.delete(id);
+      if (codeReady.has(id)) ready.set(id, catalog.get(id));
+      else ready.delete(id);
+    }
+    for (const id of made.specs.keys()) {
+      madeIds.add(id);
+      ready.set(id, made.fighter(id));
+    }
+  }
+  syncMade();
   // Kurama sealed inside an ally (The Fox Sealed): that ally's sealed skill slots and lasting bonuses.
   const kurama = extra['/chars/kurama'];
   // How many skill boxes a fighter has in battle (Kurama has only two until he picks a form).
   function slotCount(game, unit) {
-    return extra[unit.fighter.id]?.slots?.(game, unit) ?? Math.min(4, unit.fighter.skills.length);
+    return kitOf(unit)?.slots?.(game, unit) ?? Math.min(4, unit.fighter.skills.length);
   }
 
   function moveFor(game, unit, index) {
@@ -1016,7 +1045,9 @@ globalThis.ShinobiCombat = (() => {
     if (rift) return riftMove(unit, index, rift);
     const sealed = unit.kyuubi && kurama?.hostMove(game, unit, index);
     if (sealed) return sealed;
-    const extension = extra[unit.fighter.id]?.[index];
+    if (unit.madeKit?.[index]) return { ...unit.madeKit[index] };
+    if (unit.madeNew) return null;
+    const extension = kitOf(unit)?.[index];
     if (extension) return resolution.resolveSkillReplacement(extension, move => move.replace?.(game, unit));
     const starterMove = starterKit(unit)?.moves[index];
     return starterMove ? { ...starterMove } : null;
@@ -1268,7 +1299,7 @@ globalThis.ShinobiCombat = (() => {
     if (!move.overrideCooldown) {
       const spiderTax = living(game, 1 - unit.side).some(enemy => effect(game, enemy, 'spiderTax')) ? 1 : 0;
       const moveTax = (move.cooldownTax?.(game, unit) ?? 0) + (effect(game, unit, 'ashCloud') ? 1 : 0)
-        + (extra[unit.fighter.id]?.cooldownTax?.(game, unit) ?? 0)
+        + (kitOf(unit)?.cooldownTax?.(game, unit) ?? 0)
         + (effect(game, unit, 'waterShockTax') ? 1 : 0)
         + (effect(game, unit, 'bloodshedTax') ? 1 : 0)
         + (effect(game, unit, 'lightningTax') || 0) + (unit.fusionTax ?? 0)
@@ -1392,7 +1423,7 @@ globalThis.ShinobiCombat = (() => {
         const evasion = lastingEvasion(game, recipient);
         if (harmful && recipient.side !== unit.side && evasion > 0 && game.random() < evasion) {
           game.log.push(`${nameOf(recipient)} evaded ${name}.`);
-          extra[recipient.fighter.id]?.onDodge?.(game, recipient, unit);
+          kitOf(recipient)?.onDodge?.(game, recipient, unit);
           return false;
         }
         return true;
@@ -1526,9 +1557,9 @@ globalThis.ShinobiCombat = (() => {
             // Infections on the fighters a helpful skill lands on (they spread back to its user).
             helpedInfections = harmful ? [] : eligible.filter(recipient => recipient !== unit && recipient.nanoInfections?.size)
               .map(recipient => [recipient, [...recipient.nanoInfections].map(([owner, stacks]) => [owner, [...stacks]])]);
-            if (harmful) extra[unit.fighter.id]?.onHarmfulCast?.(game, unit, eligible.filter(target => target.side !== unit.side));
+            if (harmful) kitOf(unit)?.onHarmfulCast?.(game, unit, eligible.filter(target => target.side !== unit.side));
             for (const target of eligible) {
-              if (harmful && target.side !== unit.side) extra[target.fighter.id]?.onTargeted?.(game, target, unit, classes);
+              if (harmful && target.side !== unit.side) kitOf(target)?.onTargeted?.(game, target, unit, classes);
             }
           },
           apply: effect => safely(game, `${unit.fighter.name}'s ${name}`,
@@ -1544,7 +1575,7 @@ globalThis.ShinobiCombat = (() => {
             if (harmful) for (const recipient of eligible) {
               if (recipient.side === unit.side) continue;
               effect(game, recipient, 'obitoStyleBarrier')?.(game, unit);
-              extra[recipient.fighter.id]?.afterReceivingHarmfulSkill?.(game, recipient, unit);
+              kitOf(recipient)?.afterReceivingHarmfulSkill?.(game, recipient, unit);
               if (!game.context.noEffects && !game.context.convert && recipient.hp) {
                 effect(game, unit, 'sonGokuFourTails')?.strike(game, recipient);
               }
@@ -1553,10 +1584,10 @@ globalThis.ShinobiCombat = (() => {
             // and from an infected fighter who receives a helpful skill (to the skill's user).
             if (classes.includes('melee')) {
               const targets = eligible.filter(recipient => recipient !== unit);
-              for (const [owner, stacks] of infections) extra[owner.fighter.id]?.onInfectedCast?.(game, owner, unit, targets, stacks);
+              for (const [owner, stacks] of infections) kitOf(owner)?.onInfectedCast?.(game, owner, unit, targets, stacks);
             }
             for (const [recipient, list] of helpedInfections) {
-              for (const [owner, stacks] of list) extra[owner.fighter.id]?.onInfectedCast?.(game, owner, recipient, [unit], stacks);
+              for (const [owner, stacks] of list) kitOf(owner)?.onInfectedCast?.(game, owner, recipient, [unit], stacks);
             }
             if (harmful && (dealsDamage(skill.description) || classes.includes('action'))) {
               if (eligible.some(recipient => effect(game, recipient, 'insectCoffin'))) heal(game, unit, 15);
@@ -1621,7 +1652,7 @@ globalThis.ShinobiCombat = (() => {
         if (recipient.side !== unit.side && recipient.hiashiCloak > 0) recipient.hiashiCloak--;
       }
     }
-    extra[unit.fighter.id]?.afterCast?.(game, unit, { harmful, targets: allowed });
+    kitOf(unit)?.afterCast?.(game, unit, { harmful, targets: allowed });
     // The Son Goku sealed: the host's new harmful skills burn their target once.
     if (unit.beastHost) extra[unit.beastHost]?.hostAfterCast?.(game, unit, { harmful, targets: allowed });
     if (unit.kyuubi) kurama?.hostAfterCast(game, unit);
@@ -1671,7 +1702,7 @@ globalThis.ShinobiCombat = (() => {
     for (const unit of living(game, active(game))) {
       starterKit(unit)?.endTurn?.(game, unit);
       // Kits that answer the end of their own turn (Kinkaku (Edo Tensei Kyuubi) loses rage if he used no new skill).
-      extra[unit.fighter.id]?.endTurn?.(game, unit);
+      kitOf(unit)?.endTurn?.(game, unit);
       if (effect(game, unit, 'punishIdle') && unit.acted !== game.turn) {
         const owner = effect(game, unit, 'punishIdle');
         if (owner.hp) harm(game, owner, unit, 10);
@@ -1799,7 +1830,7 @@ globalThis.ShinobiCombat = (() => {
       if (living(game, unit.side).some(ally => ally.katsuyu)) heal(game, unit, 5);
       if (effect(game, unit, 'spiderTax')) unit.shields += 10;
       if (unit.lightningStarted) unit.lightningStacks++;
-      extra[unit.fighter.id]?.beforeTurn?.(game, unit);
+      kitOf(unit)?.beforeTurn?.(game, unit);
       // Eight-Headed Serpent Unleashed: 1 extra random chakra each turn while the Serpent hides in this ally.
       if (unit.revivesAs?.bonusChakra) gainChakra(game, unit.side);
       // The Kyuubi sealed: 1 extra random chakra every turn, and Kurama Chakra Mode's heal.
@@ -1987,7 +2018,7 @@ globalThis.ShinobiCombat = (() => {
   // cast() rolls (Version 2 Lightning Cloak's stacks and a character's lasting chance). Display only: nothing is rolled.
   // A character's lasting evasion: their own kit's chance, combined with Kurama Chakra Mode's when Kurama is sealed in them.
   function lastingEvasion(game, unit) {
-    const own = extra[unit.fighter.id]?.dodgeChance?.(game, unit) ?? 0;
+    const own = kitOf(unit)?.dodgeChance?.(game, unit) ?? 0;
     const sealed = unit.kyuubi ? kurama?.hostEvasion(game, unit) ?? 0 : 0;
     // The Chomei sealed: the host's Evasion.
     const beast = unit.beastHost ? extra[unit.beastHost]?.hostDodgeChance?.(game, unit) ?? 0 : 0;
@@ -2007,6 +2038,6 @@ globalThis.ShinobiCombat = (() => {
     return chance > 0 && chance < 1 ? chance : 0;
   }
 
-  return { create, active, cast, end, turnEnd, options, matchesTarget, skillName, skillFor, skillCosts, cooldownRemaining, ready, chakraTypes, effect, statuses, evasionChance, slotCount,
+  return { syncMade, create, active, cast, end, turnEnd, options, matchesTarget, skillName, skillFor, skillCosts, cooldownRemaining, ready, chakraTypes, effect, statuses, evasionChance, slotCount,
     pairOf, pairsTogether, squadOf, wholeSquad, validTeam, randomTeam, chouzaBlocksTarget };
 })();

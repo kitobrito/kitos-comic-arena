@@ -149,7 +149,9 @@ globalThis.ShinobiCharacterEdits = (() => {
   function apply(edits = []) {
     if (!store()?.roster) return 0; // the website pages load this file only for detect() and rewrite()
     snapshot();
-    const byId = new Map(store().roster.map(fighter => [fighter.id, fighter]));
+    // A character launched from the Character Maker (made-characters.js) is changed there, not here.
+    const made = id => Boolean(globalThis.ShinobiMade?.isMade(id));
+    const byId = new Map(store().roster.filter(fighter => !made(fighter.id)).map(fighter => [fighter.id, fighter]));
     const touched = new Set([...current, ...edits].map(edit => edit?.id).filter(id => byId.has(id)));
     for (const id of touched) restore(byId.get(id));
     numbers = new Map();
@@ -164,6 +166,7 @@ globalThis.ShinobiCharacterEdits = (() => {
     const context = game?.context;
     if (!context?.source || context.source !== source || context.move?.copiedSkill) return value;
     const index = context.move?.catalogIndex ?? context.index;
+    if (source.madeKit?.[index]) return value; // a skill rebuilt in the Character Maker already has its own numbers
     const swapped = numbers.get(`${source.fighter.id}|${index}|${kind}|${value}`);
     return swapped === undefined ? value : swapped;
   }

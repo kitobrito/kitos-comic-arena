@@ -81,7 +81,7 @@ const fighterContentFiles = [
 ];
 
 module.exports = function shinobiRouter(directory, requireSession, getUsers, bots = null, turnDurationMs = durationMs, getMatches = () => null, requirePageSession = requireSession, getCollection = () => null) {
-    for (const module of ['roster-data.js', 'skill-range.js', 'mission-data.js', ...fighterContentFiles, 'character-names.js', 'character-edits.js',
+    for (const module of ['roster-data.js', 'skill-range.js', 'mission-data.js', ...fighterContentFiles, 'character-names.js', 'character-edits.js', 'made-characters.js',
         'combat-kits.js', 'combat.js', 'match-protocol.js', 'missions.js']) {
         require(path.join(directory, module));
     }
@@ -491,7 +491,9 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
     // Same information the selection screen shows, without needing a session.
     for (const module of ['mission-art.js', 'missions.js', 'roles.js', 'effect-tips.js']) require(path.join(directory, module));
     const { roster, art: siteArt } = globalThis.shinobiRoster;
+    // Kept as one array (other parts hold it): the Character Maker's launches refresh it in place.
     const siteRoster = roster.filter(fighter => !fighter.retired);
+    const refreshSiteRoster = () => siteRoster.splice(0, siteRoster.length, ...roster.filter(fighter => !fighter.retired));
     const siteMissions = globalThis.ShinobiMissions.missions;
     // Art numbers shift when pictures are added, so each URL carries a fingerprint of the picture itself:
     // a phone that cached the old picture under that number fetches the new one.
@@ -552,6 +554,12 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         onChange: () => { rosterJson = undefined; missionsJson = undefined; },
     });
     router.loadCharacterEdits = characterEditor.load;
+    // The Character Maker (admins): made characters and Reworks, launched straight into the game.
+    const characterMaker = require('./shinobi-maker.cjs')(router, {
+        directory, engine, requireSession, getCollection,
+        onChange: () => { refreshSiteRoster(); rosterJson = undefined; missionsJson = undefined; },
+    });
+    router.loadMadeCharacters = characterMaker.load;
     router.botPlayers = botPlayers;
     function sitePlayer(user, titles = new Map()) {
         const { ranked, level } = getEconomy(user.shinobiArena);
