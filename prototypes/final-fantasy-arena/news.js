@@ -69,7 +69,7 @@
       {
         title: 'Smooth character art',
         image: { src: 'art/news-smooth-art.jpg', alt: 'The White Mage on character select on a phone, with Character art set to Pixel and then to Smooth' },
-        text: 'Pick Pixel or Smooth art under Match options, in the battle menu or on Characters & Skills. Smooth shows faces, skills, full bodies and rank hats from the original art, for now apart from the Thief, Red Mage and the Black Belt and Black Mage full bodies.',
+        text: 'Pick Pixel or Smooth art under Match options, in the battle menu or on Characters & Skills. Smooth shows faces, skill pictures, full bodies and rank hats from the original art. Battle animations stay pixel art.',
       },
       {
         title: 'Skill classes',
