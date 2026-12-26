@@ -10,6 +10,7 @@ const { resolveDittoTransformationFacePicture } = require('./pokemonDittoTransfo
 const { queuedSkills, resolveCastEffects, recordCommittedCast, resolveReactiveDefense, buildSkillReplacementMap, resolveCatalogSkill, absorbDamage, applyResolvedDamage, applyResolvedHealing, selectSkillTargets,
     tickCooldown, commitCastCooldown, skillClassIsBlocked, skillInterruptionRules, skillMatchesReflectRule, resolveCastRecipients, selectReflectedTarget } = require('./scripts/battle-resolution');
 const { refundReservedChakra } = require('./scripts/battle-chakra');
+const arenaClassRules = require('./scripts/arena-class-rules');
 const defaultCharacters = applyPokemonTypeSystem(require('./characters.js'), { strict: true });
 
 const defaultBattleRandom = () => Math.random();
@@ -706,6 +707,9 @@ const resolveEffectiveSkill = ({ characters, rosterIndex, skillIndex, actorState
 const isStatusActiveForMetadata = (status, ownerUnit = null) => {
     const remaining = Number(status?.remainingTurns) || 0;
     if (remaining <= 0) return false;
+    // An Action effect paused by its class (its user is stunned, or its harmful target is invulnerable) does nothing
+    // until it resumes; see sweepOngoingClassStatuses.
+    if (status?.halted) return false;
     const metadata = status?.metadata || {};
     if (ownerUnit) {
         const currentHp = Math.max(0, Number(ownerUnit?.hp) || 0);
@@ -6095,6 +6099,7 @@ const selectTurnStartChoiceTarget = ({ match, actingUsername, choice = {}, manua
 
 const processTurnStartStatusEffects = ({ match, startingUsername }) => {
     if (!match || !startingUsername) return;
+    sweepOngoingClassStatuses(match);
     const sweetScentClasses = ['physical', 'special', 'affliction'];
     const turnSequence = Object.values(match?.economy?.turnCounts || {}).reduce(
         (sum, value) => sum + Math.max(0, Number(value) || 0),
@@ -6956,6 +6961,86 @@ const cleanseEnemyAfflictionStatuses = (unit, ownerUsername, count = 0) => {
 const getSkillByIndices = (characters, rosterIndex, skillIndex, actorState = null) =>
     resolveEffectiveSkill({ characters, rosterIndex, skillIndex, actorState });
 
+// Skill class rules (scripts/arena-class-rules.js): whether a lasting effect from an Action, Control or Channeled
+// skill should keep working right now. Returns { why, verdict } where why is 'dead', 'stunned' or 'invulnerable'
+// and verdict is 'end' (Control/Channeled, and all three when the user dies) or 'pause' (Action), or null.
+const isSourceStunnedForSkill = (sourceState, skillClasses, skillIsHarmful) => {
+    const statuses = Array.isArray(sourceState?.statuses) ? sourceState.statuses : [];
+    const isMental = hasSkillClass(skillClasses, 'mental');
+    return statuses.some((entry) => {
+        if (!isStatusActiveForMetadata(entry)) return false;
+        const metadata = entry?.metadata || {};
+        if (metadata.cannotUseSkills) return true;
+        if (metadata.cannotUseHarmfulSkills && skillIsHarmful) return true;
+        if (metadata.cannotUseHelpfulSkills && !skillIsHarmful) return true;
+        if (metadata.cannotUseNonMentalSkills && !isMental) return true;
+        const blocked = Array.isArray(metadata.cannotUseSkillClasses) ? metadata.cannotUseSkillClasses : [];
+        return blocked.length > 0 && skillClassIsBlocked(skillClasses, blocked);
+    });
+};
+
+const getOngoingClassHalt = ({ match, status, ownerUnit, ownerUsername }) => {
+    const ongoingClass =
+        typeof status?.metadata?.ongoingClass === 'string' ? status.metadata.ongoingClass.trim().toLowerCase() : '';
+    if (!ongoingClass || ongoingClass === 'instant') return { why: null, verdict: null };
+    if (!status?.sourceUsername || !Number.isInteger(Number(status?.sourceSlot)) || status.sourceSlot === null) {
+        return { why: null, verdict: null };
+    }
+    const sourceUnit = match?.board?.[status.sourceUsername]?.[Number(status.sourceSlot)] || null;
+    const userDead = !sourceUnit || sourceUnit.alive === false || (Number(sourceUnit.hp) || 0) <= 0;
+    const metadata = status.metadata || {};
+    const skillClasses = Array.isArray(metadata._sourceSkillClasses) ? metadata._sourceSkillClasses : [];
+    const skillIsHarmful =
+        typeof metadata._sourceSkillHarmful === 'boolean' ? metadata._sourceSkillHarmful : Boolean(metadata.harmful);
+    const userStunned =
+        !userDead && isSourceStunnedForSkill(ensureUnitStateShape(sourceUnit), skillClasses, skillIsHarmful);
+    // Only a harmful effect on the other team stops for invulnerability, and never a Bypassing one.
+    const targetInvulnerable =
+        Boolean(metadata.harmful) &&
+        Boolean(ownerUsername) &&
+        status.sourceUsername !== ownerUsername &&
+        !hasSkillClass(skillClasses, 'bypassing') &&
+        Boolean(ownerUnit) &&
+        isUnitInvulnerableForSkill(ownerUnit, skillClasses);
+    const why = arenaClassRules.haltReason(ongoingClass, { userDead, userStunned, targetInvulnerable });
+    return { why, verdict: arenaClassRules.verdict(ongoingClass, why) };
+};
+
+// Applies the class rules to every lasting effect on the board: Control and Channeled effects whose user is stunned
+// (for that kind of skill), or whose harmful target became invulnerable, end at once; Action effects pause instead
+// (status.halted) and resume when it passes; all three end when their user dies. Instant effects are never touched.
+// Runs before and after each skill a turn resolves, and at the start and end of each turn's effects.
+const sweepOngoingClassStatuses = (match) => {
+    if (!match?.board) return;
+    for (let pass = 0; pass < 3; pass += 1) {
+        let changed = false;
+        Object.entries(match.board).forEach(([ownerUsername, units]) => {
+            (Array.isArray(units) ? units : []).forEach((unit) => {
+                if (!unit || unit.alive === false) return;
+                const state = ensureUnitStateShape(unit);
+                const before = state.statuses.length;
+                state.statuses = state.statuses.filter((status) => {
+                    if (!status || !status?.metadata?.ongoingClass) return true;
+                    const { verdict } = getOngoingClassHalt({ match, status, ownerUnit: unit, ownerUsername });
+                    if (verdict === 'end') return false;
+                    const halted = verdict === 'pause';
+                    if (Boolean(status.halted) !== halted) {
+                        changed = true;
+                        if (halted) status.halted = true;
+                        else delete status.halted;
+                    }
+                    return true;
+                });
+                if (state.statuses.length !== before) {
+                    changed = true;
+                    refreshDerivedStatusTooltips(state);
+                }
+            });
+        });
+        if (!changed) return;
+    }
+};
+
 const cancelChanneledStatusesForActor = ({ match, sourceUsername, sourceSlot, nextSkillId }) => {
     if (!match || !sourceUsername || !Number.isInteger(sourceSlot)) return;
     const nextId = typeof nextSkillId === 'string' ? nextSkillId : '';
@@ -7142,6 +7227,8 @@ const resolvePendingTurnSkills = ({ match, actingUsername, characters }) => {
     const turnMarker = `${actingUsername}:${Number(match?.economy?.turnCounts?.[actingUsername]) || 0}`;
 
     for (const { action: queued, actorSlot } of queuedSkills(queuedActions)) {
+        // Each skill sees the class rules as they stand after the one before it (a stun or invulnerability it gave).
+        sweepOngoingClassStatuses(match);
 
         // A manually-queued skill had its chakra reserved back when it was queued
         // (server.js queueSkillForActorSlot). If it turns out to be unusable by the
@@ -11159,6 +11246,15 @@ const resolvePendingTurnSkills = ({ match, actingUsername, characters }) => {
                         runtimeMetadata = {
                             ...(runtimeMetadata || {}),
                             _sourceSkillClasses: sourceSkillClassesSnapshot,
+                            _sourceSkillHarmful: skillHasHarmfulEffects(skill),
+                        };
+                    }
+                    // Invisible class: the effects this cast puts on anyone are hidden from the user's enemies
+                    // (server.js shouldHideStatusFromViewer).
+                    if (hasSkillClass(skill?.classes || [], 'invisible')) {
+                        runtimeMetadata = {
+                            ...(runtimeMetadata || {}),
+                            _invisible: true,
                         };
                     }
                     if (hasSkillClass(skill?.classes || [], 'unremovable')) {
@@ -11270,19 +11366,16 @@ const resolvePendingTurnSkills = ({ match, actingUsername, characters }) => {
                             runtimeMetadata = nextMetadata;
                         }
                     }
-                    if (
-                        (!runtimeMetadata || typeof runtimeMetadata !== 'object' || !runtimeMetadata.ongoingClass) &&
-                        Array.isArray(skill?.classes)
-                    ) {
-                        const inferredOngoingClass = skill.classes
-                            .map((entry) => (typeof entry === 'string' ? entry.trim().toLowerCase() : ''))
-                            .find((entry) => entry === 'action' || entry === 'control' || entry === 'channeled');
-                        if (inferredOngoingClass) {
-                            runtimeMetadata = {
-                                ...(runtimeMetadata && typeof runtimeMetadata === 'object' ? runtimeMetadata : {}),
-                                ongoingClass: inferredOngoingClass,
-                            };
-                        }
+                    // Skill class rules: the skill's own classes (as shown on it, and as the character editor sets
+                    // them) decide how its lasting effects behave, over any class written into the effect itself.
+                    if (Array.isArray(skill?.classes) && skill.classes.length > 0) {
+                        const classOngoing = arenaClassRules.actionClassOf(match?.arena, skill.classes);
+                        const nextMetadata = {
+                            ...(runtimeMetadata && typeof runtimeMetadata === 'object' ? runtimeMetadata : {}),
+                        };
+                        if (classOngoing === 'instant') delete nextMetadata.ongoingClass;
+                        else nextMetadata.ongoingClass = classOngoing;
+                        runtimeMetadata = nextMetadata;
                     }
                     if (runtimeMetadata?.uniqueEnemyMarkFromSource && recipient.username !== actingUsername) {
                         const enemyUnits = Array.isArray(match.board?.[recipient.username])
@@ -13235,6 +13328,7 @@ const resolvePendingTurnSkills = ({ match, actingUsername, characters }) => {
             });
         });
     }
+    sweepOngoingClassStatuses(match);
 
     (match.players || []).forEach((player) => {
         const units = match.board?.[player.username] || [];
@@ -13246,6 +13340,7 @@ const resolvePendingTurnSkills = ({ match, actingUsername, characters }) => {
 };
 
 const tickStatusesForTurnEnd = ({ match, endingUsername }) => {
+    sweepOngoingClassStatuses(match);
     if (!match || !endingUsername) return;
     const players = Array.isArray(match.players) ? match.players : [];
     const turnEndUnpierceableBudgetByRecipient = new Map();
@@ -13324,9 +13419,6 @@ const tickStatusesForTurnEnd = ({ match, endingUsername }) => {
                     Boolean(status?.sourceUsername) &&
                     Number.isInteger(status?.sourceSlot) &&
                     (!sourceUnit || sourceUnit.alive === false);
-                const sourceStunned = sourceState
-                    ? Boolean(getStatusMetadataTotals(sourceState).cannotUseSkills)
-                    : false;
                 const sourceDamageBonusFlat = sourceState
                     ? Number(getStatusMetadataTotals(sourceState).damageBonusFlat) || 0
                     : 0;
@@ -13339,12 +13431,10 @@ const tickStatusesForTurnEnd = ({ match, endingUsername }) => {
                 const sourceNonAfflictionDamageDebuffFlat = sourceState
                     ? Number(getStatusMetadataTotals(sourceState).nonAfflictionDamageDebuffFlat) || 0
                     : 0;
-                const targetInvulnerable = isUnitInvulnerable(unit);
-                if (
-                    (ongoingClass === 'control' || ongoingClass === 'action' || ongoingClass === 'channeled') &&
-                    sourceDead &&
-                    status?.id
-                ) {
+                // Skill class rules (scripts/arena-class-rules.js): Control/Channeled end, Action pauses, and all
+                // three end when their user dies. A paused Action effect skips its turn-end effects below.
+                const ongoingHalt = getOngoingClassHalt({ match, status, ownerUnit: unit, ownerUsername: username });
+                if (ongoingHalt.verdict === 'end' && status?.id) {
                     endedOngoingStatuses.add(status.id);
                     return;
                 }
@@ -13352,15 +13442,7 @@ const tickStatusesForTurnEnd = ({ match, endingUsername }) => {
                     endedOngoingStatuses.add(status.id);
                     return;
                 }
-                if (
-                    (ongoingClass === 'control' || ongoingClass === 'channeled') &&
-                    (sourceStunned || targetInvulnerable)
-                ) {
-                    if (status?.id) {
-                        endedOngoingStatuses.add(status.id);
-                    }
-                    return;
-                }
+
                 const triggerAnchor =
                     status?.metadata?.turnEndTrigger === 'source_turn' ? 'source_turn' : 'owner_turn';
                 const shouldTrigger =
@@ -13785,7 +13867,9 @@ const tickStatusesForTurnEnd = ({ match, endingUsername }) => {
                         status?.metadata?.removeEnemyAfflictionStatusesOnTurnEndCount
                     );
                 }
-                if (ongoingClass === 'action' && (sourceStunned || targetInvulnerable)) return;
+                // Paused by the sweep at the start of this turn end, or now: a stun that covered this turn wears
+                // off during the turn end, but the effect still skips this turn.
+                if (ongoingHalt.verdict === 'pause' || status.halted) return;
                 const skipTurnEndDamageAfterCast = Boolean(
                     status?.metadata?._skipNextTurnEndDamageAfterCast
                 );
