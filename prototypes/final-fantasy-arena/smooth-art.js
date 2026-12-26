@@ -14,7 +14,7 @@
   var KEY = 'ff-arena-art-v1';
   var SMOOTH = {
     'lich-face-pixel.png': 'smooth/lich-face.jpg',
-    'lich-full-body-pixel.png': 'smooth/lich-full-body.jpg',
+    'lich-full-body-platform-pixel.png': 'smooth/lich-full-body-platform.jpg',
     'lich-drain-px36.png': 'smooth/lich-drain.jpg',
     'lich-decay-px36.png': 'smooth/lich-decay.jpg',
     'lich-deathfrost-px36.png': 'smooth/lich-deathfrost.jpg',
