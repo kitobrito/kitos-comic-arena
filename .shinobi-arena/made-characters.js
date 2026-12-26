@@ -124,6 +124,10 @@ globalThis.ShinobiMade = (() => {
         params: [turns, { key: 'label', label: 'Name of the mark', kind: 'text', max: 30, default: 'Mark' }],
         say: (p, who) => `marks ${who} with "${p.label || 'Mark'}" for ${turnsWord(p.turns)}` },
     },
+    // Unlock missions (a made character with one is unlocked only by finishing it; without one everyone has them).
+    ranks: ['Academy Student', 'Genin', 'Chuunin', 'Missing-Nin', 'ANBU', 'Jounin', 'Sannin', 'Jinchuuriki', 'Akatsuki', 'Kage'],
+    missionCategories: ['Tales Missions', 'Shippuuden Missions', 'Five Kage Summit Missions', 'Fourth Shinobi World War Pt. 1 Missions',
+      'B Rank Missions', 'A Rank Missions', 'S Rank Missions'],
     conditions: [
       { key: 'ifMarked', label: 'Only if they have this mark', kind: 'mark',
         text: 'Type the name of a mark one of this character\'s skills puts on (with the Mark effect). The effect only happens to characters who have it.' },
@@ -301,7 +305,7 @@ globalThis.ShinobiMade = (() => {
   }
   // Returns { spec, problems }. `base` is the character a Rework starts from (null for a new character); `names`
   // are the other characters' names (a made character can't take a name already in the game).
-  function clean(body, { base = null, names = [] } = {}) {
+  function clean(body, { base = null, names = [], fighterIds = [] } = {}) {
     const problems = [];
     const spec = { name: text(body?.name, 80), bio: text(body?.bio, 2000), face: PICTURE.test(body?.face) ? body.face : '' };
     if (!spec.name) problems.push('Give the character a name.');
@@ -340,8 +344,43 @@ globalThis.ShinobiMade = (() => {
       if (!skill.picture && !base) skill.picture = spec.face;
       return skill;
     });
+    // The unlock mission: a name, category, rank and one goal (win battles, or win them in a row, with any of up to
+    // three characters). `fighterIds` are the characters a mission can name.
+    const raw = body?.mission;
+    if (raw && raw.on) {
+      const mission = {
+        on: true,
+        name: text(raw.name, 80),
+        category: CATALOG.missionCategories.includes(raw.category) ? raw.category : CATALOG.missionCategories[0],
+        rank: cleanNumber({ min: 0, max: 9, default: 1 }, raw.rank),
+        streak: Boolean(raw.streak),
+        goal: cleanNumber({ min: 1, max: 20, default: 4 }, raw.goal),
+        fighters: (Array.isArray(raw.fighters) ? raw.fighters : []).filter((id, i, list) => fighterIds.includes(id) && list.indexOf(id) === i).slice(0, 3),
+      };
+      if (!mission.name) problems.push('Give the unlock mission a name.');
+      if (!mission.fighters.length) problems.push('Pick at least one character the mission\'s battles have to be won with.');
+      spec.mission = mission;
+    }
     return { spec, problems };
   }
+  const missionId = spec => '/mission/made-' + String(spec.id).replace(/^\/chars\/(made-)?/, '');
+  // The mission in the form content files write them (missions.js reads globalThis.shinobiMissions).
+  function missionOf(spec, fighter) {
+    const m = spec.mission;
+    if (!m) return null;
+    const face = fighter.images.find(ref => ref.kind === 'pageborda') ?? fighter.images[0];
+    const names = m.fighters.map(id => globalThis.shinobiRoster.roster.find(f => f.id === id)?.name).filter(Boolean);
+    const who = names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names[0];
+    return {
+      id: missionId(spec), name: m.name, category: m.category, made: true, rankGated: true,
+      requirements: [`Rank: At least ${CATALOG.ranks[m.rank]}`],
+      objectives: [`Win ${m.goal} battles${m.streak ? ' in a row' : ''} with ${who}.`],
+      rewards: [spec.name], unlocks: [spec.id], image: face ? { ...face, kind: 'mission' } : undefined,
+      madeRule: { type: m.streak ? 'streak' : 'wins', goal: m.goal, fighters: m.fighters.slice() },
+    };
+  }
+  // Characters that need their made mission (missions.js treats them like the newest characters: mission only).
+  const missionUnlocks = () => [...specs.values()].filter(spec => spec.mission).map(spec => spec.id);
 
   // A made character's kit for one battle: a move for each skill, or null where a Rework keeps the skill as the code
   // plays it (combat.js then uses the code's move for that slot).
@@ -405,6 +444,7 @@ globalThis.ShinobiMade = (() => {
       fighters.set(spec.id, fighter);
       if (at >= 0) roster[at] = fighter;
       else roster.push(fighter);
+      setMission(spec.id, missionOf(spec, fighter));
       ids.push(spec.id);
     }
     return ids;
@@ -412,6 +452,7 @@ globalThis.ShinobiMade = (() => {
   // Take a made character out again (or put the code's version back after a Rework).
   function unregister(id) {
     const { roster } = globalThis.shinobiRoster;
+    if (specs.has(id)) setMission(id, null);
     specs.delete(id);
     fighters.delete(id);
     const at = roster.findIndex(f => f.id === id);
@@ -421,10 +462,17 @@ globalThis.ShinobiMade = (() => {
     if (original) roster[at] = original;
     else roster.splice(at, 1);
   }
+  // Swap the made mission that unlocks this character in the mission list (none: just take it out).
+  function setMission(id, mission) {
+    const list = globalThis.shinobiMissions;
+    if (!Array.isArray(list)) return;
+    for (let i = list.length - 1; i >= 0; i--) if (list[i].made && list[i].unlocks.includes(id)) list.splice(i, 1);
+    if (mission) list.push(mission);
+  }
   const isMade = id => specs.has(id);
   const fighter = id => fighters.get(id);
   const original = id => originals.get(id);
 
-  return { CATALOG, clean, describe, cleanEffect, chakraIcons, register, unregister, kitFor, isMade, fighter, original, fighterOf, markKey, specs };
+  return { CATALOG, missionUnlocks, missionOf, clean, describe, cleanEffect, chakraIcons, register, unregister, kitFor, isMade, fighter, original, fighterOf, markKey, specs };
 })();
 if (typeof module === 'object' && module.exports) module.exports = globalThis.ShinobiMade;
