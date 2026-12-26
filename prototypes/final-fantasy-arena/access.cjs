@@ -15,6 +15,7 @@ const TYPES = {
     '.png': 'image/png',
     '.woff2': 'font/woff2',
     '.webp': 'image/webp',
+    '.mp3': 'audio/mpeg',
 };
 
 module.exports = function createFinalFantasyArenaHandler({ resolveUser, repositoryRoot = join(__dirname, '..', '..') }) {
@@ -46,6 +47,27 @@ module.exports = function createFinalFantasyArenaHandler({ resolveUser, reposito
             }
             const content = await readFile(file);
             res.setHeader('Content-Type', TYPES[ext]);
+            // Music (audio/): phones, iPhones above all, only play audio from a server that sends it in parts
+            // (Range requests). It stays in this browser's cache like the pictures.
+            if (ext === '.mp3') {
+                res.setHeader('Cache-Control', 'private, max-age=86400');
+                res.setHeader('Accept-Ranges', 'bytes');
+                const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers?.range || '').trim());
+                if (range && (range[1] || range[2])) {
+                    const size = content.length;
+                    let start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+                    let end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+                    if (start >= size || start > end) {
+                        res.statusCode = 416; res.setHeader('Content-Range', `bytes */${size}`); res.end(); return;
+                    }
+                    res.statusCode = 206;
+                    res.setHeader('Content-Range', `bytes ${start}-${end}/${size}`);
+                    res.setHeader('Content-Length', String(end - start + 1));
+                    res.end(req.method === 'HEAD' ? undefined : content.subarray(start, end + 1));
+                    return;
+                }
+                res.setHeader('Content-Length', String(content.length));
+            }
             // Pictures and versioned scripts can stay in this browser's own cache: the battle screen redraws
             // its cards often, and without this every redraw downloaded every picture again (and showed broken
             // pictures for the minute a new deploy was starting). The page itself is never cached.

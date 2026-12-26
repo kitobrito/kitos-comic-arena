@@ -1,0 +1,82 @@
+'use strict';
+
+// Final Fantasy Arena music (kito, Dec 26): Moonwell Sanctuary on character select, Those Who Fight in battle,
+// with a mute button and a volume bar on both screens.
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.join(__dirname, '..');
+const folder = path.join(root, 'prototypes/final-fantasy-arena');
+const access = require('../prototypes/final-fantasy-arena/access.cjs');
+const read = name => fs.readFileSync(path.join(folder, name), 'utf8');
+
+async function visit(url, headers = {}, method = 'GET') {
+  const handler = access({ resolveUser: async () => ({ role: 'admin' }), repositoryRoot: root });
+  const res = { statusCode: 200, headers: {}, body: null, setHeader(k, v) { this.headers[k.toLowerCase()] = v; }, end(body) { this.body = body; } };
+  await handler({ url, originalUrl: `/final-fantasy-arena${url}`, method, headers }, res);
+  return res;
+}
+
+test('both tracks are in the arena folder and small enough for phones', () => {
+  for (const name of ['moonwell-sanctuary.mp3', 'those-who-fight.mp3']) {
+    const size = fs.statSync(path.join(folder, 'audio', name)).size;
+    assert.ok(size > 500_000 && size < 3_500_000, `${name} is ${size} bytes`);
+  }
+});
+
+test('the private arena serves its music in parts, as iPhones need', async () => {
+  const whole = await visit('/audio/moonwell-sanctuary.mp3');
+  assert.equal(whole.statusCode, 200);
+  assert.equal(whole.headers['content-type'], 'audio/mpeg');
+  assert.equal(whole.headers['accept-ranges'], 'bytes');
+  assert.equal(whole.headers['cache-control'], 'private, max-age=86400');
+  const size = whole.body.length;
+  const start = await visit('/audio/moonwell-sanctuary.mp3', { range: 'bytes=0-1' });
+  assert.equal(start.statusCode, 206);
+  assert.equal(start.headers['content-range'], `bytes 0-1/${size}`);
+  assert.equal(start.body.length, 2);
+  const tail = await visit('/audio/those-who-fight.mp3', { range: 'bytes=-100' });
+  assert.equal(tail.statusCode, 206);
+  assert.equal(tail.body.length, 100);
+  assert.equal((await visit('/audio/those-who-fight.mp3', { range: 'bytes=99999999-' })).statusCode, 416);
+  // Signed-out players still get nothing.
+  const handler = access({ resolveUser: async () => null, repositoryRoot: root });
+  const res = { statusCode: 200, headers: {}, setHeader(k, v) { this.headers[k] = v; }, end() {} };
+  await handler({ url: '/audio/those-who-fight.mp3', originalUrl: '/final-fantasy-arena/audio/those-who-fight.mp3', method: 'GET', headers: {} }, res);
+  assert.equal(res.statusCode, 401);
+});
+
+test('character select and battle each have a mute button and a volume bar', () => {
+  const html = read('index.html');
+  const boxes = html.match(/<div class="ff-sound" data-ff-sound/g) || [];
+  assert.equal(boxes.length, 2);
+  assert.match(html, /<div class="ff-note">[\s\S]*?data-ff-sound[\s\S]*?<\/div>\s*<\/div>\s*<h1/);
+  assert.match(html, /<div class="pb-move-head"><h2 class="pb-move-title">Selected Move<\/h2>\s*<div class="ff-sound" data-ff-sound/);
+  assert.equal((html.match(/class="ff-sound-mute"/g) || []).length, 2);
+  assert.equal((html.match(/type="range" class="ff-sound-volume" min="0" max="100"/g) || []).length, 2);
+  assert.ok(html.indexOf('music.js?v=') < html.indexOf('app.js?v='), 'music.js loads before app.js');
+});
+
+test('the battle theme plays in battle and the select music back on character select', () => {
+  const music = read('music.js');
+  assert.match(music, /select: 'audio\/moonwell-sanctuary\.mp3'/);
+  assert.match(music, /battle: 'audio\/those-who-fight\.mp3'/);
+  assert.match(music, /audio\.loop = true/);
+  assert.match(music, /createMediaElementSource/); // the volume works on iPhones
+  assert.match(music, /localStorage\.setItem\(KEY/);
+  const app = read('app.js');
+  assert.match(app, /FFArenaMusic\?\.play\('battle'\)/);
+  assert.match(app, /FFArenaMusic\?\.play\('select'\)/);
+});
+
+test('the held news post tells players about the music', () => {
+  const news = require('../prototypes/final-fantasy-arena/news.js');
+  const post = news.find(entry => entry.key === 'ff-arena-starter-kits-v1');
+  const section = post.sections.find(entry => entry.title === 'Music');
+  assert.ok(section);
+  assert.match(section.text, /Moonwell Sanctuary/);
+  assert.match(section.text, /Those Who Fight/);
+  assert.ok(fs.existsSync(path.join(folder, section.image.src)));
+});

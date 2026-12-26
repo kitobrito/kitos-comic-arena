@@ -283,6 +283,7 @@
     $('#battle').hidden = false;
     $('#battle-end').hidden = true;
     window.scrollTo(0, 0);
+    fx(() => window.FFArenaMusic?.play('battle')); // the battle theme (music.js)
     renderBattle();
     fx(() => window.BattleFX?.reset?.([...document.querySelectorAll('.ff-card')]));
     fx(() => window.BattleFX?.enter?.([...document.querySelectorAll('.ff-card')]));
@@ -296,6 +297,7 @@
     $('#battle').hidden = true;
     $('#select').hidden = false;
     renderSelect();
+    fx(() => window.FFArenaMusic?.play('select')); // back to the character select music
   }
 
   // ---- Battle drawing --------------------------------------------------------------------------
