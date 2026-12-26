@@ -48,17 +48,18 @@ test('the private arena serves its music in parts, as iPhones need', async () =>
   assert.equal(res.statusCode, 401);
 });
 
-test('character select, battle and the phone sound window each have a music row and a sounds row', () => {
+test('character select, battle, the phone sound window and the classic layout\'s menu each have a music row and a sounds row', () => {
   const html = read('index.html');
   const boxes = html.match(/<div class="ff-sound" role="group"/g) || [];
-  assert.equal(boxes.length, 3);
+  assert.equal(boxes.length, 4);
   assert.match(html, /<div class="ff-note">[\s\S]*?<div class="ff-sound"[\s\S]*?data-ff-sound>[\s\S]*?data-ff-sfx>[\s\S]*?<\/div>\s*<\/div>\s*<\/div>\s*<h1/);
   assert.match(html, /<div class="pb-move-head"><h2 class="pb-move-title">Selected Move<\/h2>\s*<div class="ff-sound" role="group"[^>]*>\s*<div class="ff-sound-row" data-ff-sound>/);
   assert.match(html, /<dialog id="sound-dialog"[\s\S]*?<div class="ff-sound" role="group"[\s\S]*?data-ff-sound>[\s\S]*?data-ff-sfx>[\s\S]*?<\/dialog>/);
-  assert.equal((html.match(/class="ff-sound-row" data-ff-sound>/g) || []).length, 3);
-  assert.equal((html.match(/class="ff-sound-row" data-ff-sfx>/g) || []).length, 3);
-  assert.equal((html.match(/class="ff-sound-mute"/g) || []).length, 6);
-  assert.equal((html.match(/type="range" class="ff-sound-volume" min="0" max="100"/g) || []).length, 6);
+  assert.match(html, /<div class="ff-panel cl-menu">[\s\S]*?<div class="ff-sound" role="group"[\s\S]*?data-ff-sound>[\s\S]*?data-ff-sfx>/);
+  assert.equal((html.match(/class="ff-sound-row" data-ff-sound>/g) || []).length, 4);
+  assert.equal((html.match(/class="ff-sound-row" data-ff-sfx>/g) || []).length, 4);
+  assert.equal((html.match(/class="ff-sound-mute"/g) || []).length, 8);
+  assert.equal((html.match(/type="range" class="ff-sound-volume" min="0" max="100"/g) || []).length, 8);
   assert.ok(html.indexOf('music.js?v=') < html.indexOf('app.js?v='), 'music.js loads before app.js');
 });
 

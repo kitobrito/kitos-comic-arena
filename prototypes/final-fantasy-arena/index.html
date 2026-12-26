@@ -10,13 +10,13 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&display=swap">
   <link rel="stylesheet" href="../styles/battle-fx.css">
   <link rel="stylesheet" href="../styles/energy-fx.css?v=energy-fx-ff-1">
-  <link rel="stylesheet" href="ff-arena.css?v=47">
+  <link rel="stylesheet" href="ff-arena.css?v=48">
   <script defer src="roster.js?v=38"></script>
   <!-- The character editor's saved changes (Characters & Skills page), laid on roster.js. -->
   <script defer src="editor/edits.js"></script>
   <script defer src="missions.js?v=4"></script>
   <script defer src="engine.js?v=13"></script>
-  <script defer src="news.js?v=60"></script>
+  <script defer src="news.js?v=61"></script>
   <script defer src="../scripts/battle-fx.js" data-asset-root="../"></script>
   <script defer src="../scripts/energy-fx.js?v=energy-fx-ff-1"></script>
   <script defer src="music.js?v=3"></script>
@@ -24,7 +24,7 @@
   <script defer src="sfx.js?v=3"></script>
   <!-- Status effect names over a character's head in battle (any battle layout can use it). -->
   <script defer src="effect-labels.js?v=1"></script>
-  <script defer src="app.js?v=42"></script>
+  <script defer src="app.js?v=43"></script>
 </head>
 <body class="arena-mode-ff" data-energy-word="AETHER">
   <main id="select" class="ff-screen ff-select" aria-label="Character select">
@@ -91,6 +91,12 @@
         <li><button type="button" data-mode="bot" aria-pressed="true">Practice vs Computer</button></li>
         <li><button type="button" data-mode="local" aria-pressed="false">Local Game (2 players)</button></li>
       </ul>
+      <!-- Battle layout (kito, Dec 26): Modern is the layout below the battlefield; Classic is the classic arena screen. Kept in this browser. -->
+      <div class="ff-layout-pick" role="group" aria-label="Battle layout">
+        <span class="ff-label">Battle layout</span>
+        <button type="button" data-layout="modern" aria-pressed="true">Modern</button>
+        <button type="button" data-layout="classic" aria-pressed="false">Classic</button>
+      </div>
       <div class="ff-online" id="online-info" aria-live="polite">
         <p class="ff-online-record" id="online-record"></p>
         <p class="ff-online-error" id="online-error" role="alert"></p>
@@ -171,6 +177,55 @@
         <div class="ff-panel pb-confirm-box"><button type="button" class="pb-btn" id="pb-confirm">Confirm</button></div>
       </div>
     </div>
+    <!-- Classic layout (kito, Dec 26): the classic arena battle screen in Final Fantasy blue boxes. Picked on character
+         select or from the battle menu; body.ff-layout-classic shows it instead of the layout above. -->
+    <div class="cl" id="cl">
+      <div class="cl-top">
+        <div class="ff-panel cl-who" id="cl-me"></div>
+        <div class="ff-panel cl-center">
+          <button type="button" class="cl-ready" id="cl-ready">PRESS WHEN READY</button>
+          <div class="ff-gauge cl-timer" aria-hidden="true"><i id="cl-timer-fill"></i></div>
+          <div class="cl-aether" id="cl-aether" aria-label="Your aether"></div>
+          <button type="button" class="cl-exchange" id="cl-exchange">EXCHANGE AETHER</button>
+        </div>
+        <div class="ff-panel cl-who cl-them" id="cl-them"></div>
+      </div>
+      <div class="cl-allies" id="cl-allies" aria-label="Your team"></div>
+      <div class="cl-mid" id="cl-mid">
+        <div class="cl-scene-slot" id="cl-scene-slot"></div>
+        <div class="ff-panel cl-peek" id="cl-peek" aria-label="Skills"></div>
+      </div>
+      <div class="cl-enemies" id="cl-enemies" aria-label="Enemy team"></div>
+      <div class="cl-foot">
+        <div class="ff-panel cl-menu">
+          <button type="button" class="cl-btn" id="cl-surrender">SURRENDER</button>
+          <button type="button" class="cl-btn" id="cl-log">BATTLE LOG</button>
+          <button type="button" class="cl-btn" id="cl-layout">MODERN LAYOUT</button>
+          <button type="button" class="cl-btn cl-sound-btn" id="cl-sound-open" aria-label="Music and sound volume">SOUND</button>
+          <div class="ff-sound" role="group" aria-label="Music and sounds">
+        <div class="ff-sound-row" data-ff-sound>
+          <button type="button" class="ff-sound-mute" aria-pressed="false" aria-label="Mute music" title="Music on: press to mute">
+            <svg class="ff-sound-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="ff-sound-note" d="M9 18V6.2l11-2.6v12.2"/><ellipse class="ff-sound-spk" cx="6.4" cy="18" rx="3" ry="2.3"/><ellipse class="ff-sound-spk" cx="17.4" cy="15.8" rx="3" ry="2.3"/><path class="ff-sound-cross ff-sound-slash" d="M3 3l18 18"/></svg>
+          </button>
+          <input type="range" class="ff-sound-volume" min="0" max="100" step="5" value="50" aria-label="Music volume (classic battle)">
+          <span class="ff-sound-level" aria-hidden="true">50%</span>
+        </div>
+        <div class="ff-sound-row" data-ff-sfx>
+          <button type="button" class="ff-sound-mute" aria-pressed="false" aria-label="Mute sounds" title="Sounds on: press to mute">
+            <svg class="ff-sound-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="ff-sound-spk" d="M3 9h4l5-4v14l-5-4H3z"/><path class="ff-sound-waves" d="M15.5 8.6a4.6 4.6 0 0 1 0 6.8M18.4 5.8a8.6 8.6 0 0 1 0 12.4"/><path class="ff-sound-cross" d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg>
+          </button>
+          <input type="range" class="ff-sound-volume" min="0" max="100" step="5" value="50" aria-label="Sound volume (classic battle)">
+          <span class="ff-sound-level" aria-hidden="true">50%</span>
+        </div>
+      </div>
+        </div>
+        <section class="ff-panel cl-info" aria-live="polite">
+          <img class="cl-move-icon" id="cl-move-icon" alt="" hidden>
+          <div class="cl-move-body pb-move-body" id="cl-move-body"></div>
+          <div class="cl-recent" id="cl-recent" aria-label="Recent moves"></div>
+        </section>
+      </div>
+    </div>
     <p id="announce" class="visually-hidden" role="status"></p>
     <div class="ff-end" id="battle-end" hidden>
       <div class="ff-panel ff-end-panel" role="dialog" aria-labelledby="end-title">
@@ -239,6 +294,7 @@
     <button type="button" class="pb-btn" id="pb-exchange">Exchange Aether</button>
     <button type="button" class="pb-btn" id="pb-log">Battle Log</button>
     <button type="button" class="pb-btn" id="pb-surrender">Surrender</button>
+    <button type="button" class="pb-btn" id="pb-layout">Classic Layout</button>
     <button type="button" class="pb-btn" data-close>Close</button>
   </dialog>
   <dialog id="sound-dialog" class="ff-panel ff-dialog ff-sound-dialog" aria-labelledby="sound-title">
