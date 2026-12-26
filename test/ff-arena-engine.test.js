@@ -61,7 +61,7 @@ test('the roster has Warrior, Black Belt, Thief, Red Mage, White Mage, Black Mag
   assert.equal(byId('red-mage').passive.name, 'Jack of All Trades');
   assert.equal(byId('thief').passive.name, 'Luck');
   assert.equal(byId('monk').passive.name, 'Combo');
-  assert.equal(byId('monk').name, 'Black Belt');
+  assert.equal(byId('monk').name, 'Black Belt (FFI)');
   assert.ok(!JSON.stringify(byId('monk')).match(/"[^"]*\bMonk\b[^"]*"/), 'no player-facing text calls him the Monk');
   assert.equal(byId('black-mage').passive.name, 'Mage\'s Spellbook');
   assert.doesNotMatch(byId('black-mage').passive.description, /chakra/i);

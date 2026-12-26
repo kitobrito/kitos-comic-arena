@@ -898,6 +898,11 @@ body:has(#select:not([hidden]))::before { display: none; }
   .ff-roster-item { padding: calc(.6 * var(--u)) calc(.6 * var(--u)) calc(.3 * var(--u)); border-width: calc(.3 * var(--u)); border-radius: calc(1 * var(--u)); }
   .ff-roster-item span { font-size: calc(1.6 * var(--u)); padding: calc(.5 * var(--u)) 0 0; min-height: calc(4 * var(--u)); }
   .ff-roster-item[aria-selected="true"] { border-width: calc(.45 * var(--u)); }
+  /* Seven faces in a row leave no room for a third line, so the name wraps as before and its game tag, like (FFI),
+     sits on the bottom corner of the face. */
+  .ff-roster-item .ff-tile-name { position: relative; }
+  .ff-roster-item .ff-tile-name > .ff-tile-tag { position: absolute; right: 0; bottom: 100%; padding: 0 calc(.3 * var(--u)); font-size: calc(1.25 * var(--u));
+    line-height: 1.3; opacity: 1; background: rgba(5, 10, 50, .85); border-radius: calc(.4 * var(--u)); }
   .ff-legend { font-size: calc(1.65 * var(--u)); gap: calc(.6 * var(--u)) calc(2 * var(--u)); margin-top: calc(1.4 * var(--u)); }
   .ff-legend .ff-crystal { width: calc(1.6 * var(--u)); height: calc(1.9 * var(--u)); }
   .ff-team, .ff-options { padding: calc(1.2 * var(--u)) calc(1.6 * var(--u)); }
@@ -1069,3 +1074,14 @@ body:has(#select:not([hidden]))::before { display: none; }
 /* Class rules (kito, Dec 25): an Ongoing effect that is paused (its user stunned or its target invulnerable) shows faded. */
 .ff-effect.is-halted img, .pb-slot.is-halted img { opacity: .45; filter: grayscale(.7); }
 .ff-skill-meta abbr, .pb-meta abbr { text-decoration: none; border-bottom: 1px dotted currentColor; cursor: help; }
+
+/* Character names that fit (app.js nameLine / nameTile). A long name shrinks instead of being cut off, and tiles
+   put a game tag like (FFI) on a line of its own under the name. */
+[data-fit] { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.ff-roster-item { min-width: 0; }
+.ff-tile-name { display: flex; flex-direction: column; align-items: center; justify-content: center; align-self: stretch; min-width: 0; max-width: 100%; }
+.ff-roster-item .ff-tile-name, .pb-opp-char .ff-tile-name { flex-direction: column; text-align: center; }
+.ff-tile-name > .ff-tile-base, .ff-tile-name > .ff-tile-tag { display: block; position: static; min-height: 0; padding: 0; background: none; font-size: inherit; line-height: 1.15; }
+.ff-tile-name > .ff-tile-tag { font-size: .85em; opacity: .85; }
+/* Character select tiles: a long name wraps, as it did before tags. */
+.ff-roster-item .ff-tile-name > .ff-tile-base { white-space: normal; overflow: visible; text-align: center; }

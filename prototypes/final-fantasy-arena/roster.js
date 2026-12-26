@@ -127,7 +127,7 @@
   const warrior = {
     id: 'warrior',
     group: 'job', // job characters count for the Vampire Lord's mission
-    name: 'Warrior',
+    name: 'Warrior (FFI)',
     job: 'Job',
     description: 'A job focused on powerful melee attacks and survivability, the Warrior is a fierce combatant capable of wielding two blades to overwhelm enemies.',
     unlock: 'None',
@@ -173,7 +173,7 @@
   const monk = {
     id: 'monk',
     group: 'job', // job characters count for the Vampire Lord's mission
-    name: 'Black Belt',
+    name: 'Black Belt (FFI)',
     job: 'Job',
     description: 'A master of unarmed combat, the Black Belt overwhelms enemies with consecutive strikes, building momentum before unleashing powerful finishing attacks.',
     unlock: 'None',
@@ -223,7 +223,7 @@
   const blackMage = {
     id: 'black-mage',
     group: 'job', // job characters count for the Vampire Lord's mission
-    name: 'Black Mage',
+    name: 'Black Mage (FFI)',
     job: 'Job',
     description: 'A master of the black arts, the Black Mage calls on fire, frost and lightning to burn, freeze and strike down enemies, and can lull a foe to sleep before following up with a devastating spell.',
     unlock: 'None',
@@ -274,7 +274,7 @@
   const thief = {
     id: 'thief',
     group: 'job', // job characters count for the Vampire Lord's mission
-    name: 'Thief',
+    name: 'Thief (FFI)',
     job: 'Job',
     description: 'A cunning fighter who relies on swiftness, evasion, and luck rather than raw offensive power. The Thief disrupts enemies and steals valuable items to gain an advantage in battle.',
     unlock: 'None',
@@ -373,7 +373,7 @@
   const redMage = {
     id: 'red-mage',
     group: 'job', // job characters count for the Vampire Lord's mission
-    name: 'Red Mage',
+    name: 'Red Mage (FFI)',
     job: 'Job',
     description: 'A jack of all trades who mixes swordplay with both black and white magic. Every spell she casts sharpens the other kind: her attacks improve her support skills for a turn, and her support skills improve her attacks.',
     unlock: 'None',
@@ -418,7 +418,7 @@
   const whiteMage = {
     id: 'white-mage',
     group: 'job', // job characters count for the Vampire Lord's mission
-    name: 'White Mage',
+    name: 'White Mage (FFI)',
     job: 'Job',
     description: 'A healer of the white arts who keeps her team standing. She silences enemy casters, heals and cleanses her whole team over time, brings fallen allies back with Life and blinks herself or an ally out of harm\'s way.',
     unlock: 'None',
@@ -474,7 +474,7 @@
   };
   const vampireLord = {
     id: 'vampire-lord',
-    name: 'Vampire Lord',
+    name: 'Vampire Lord (FFI)',
     group: 'villain',
     job: 'Villain',
     description: 'A lord of the night who drinks the blood of his prey. The weaker his enemies grow, the harder his claws, gaze and fangs bite, and when he is in danger he scatters into mist or a swarm of bats.',

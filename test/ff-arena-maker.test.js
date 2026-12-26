@@ -204,7 +204,7 @@ test('its mission: 2 wins in a row in Practice or Ranked with both the Warrior a
 test('Rework: the live Warrior stays until launch, then changes; roll back puts him back with his editor changes', async () => {
   // An editor change to the Warrior first.
   const warrior = () => roster.find(f => f.id === 'warrior');
-  const edited = await call(editor, 'PUT', '/characters/warrior', { name: 'Warrior', skills: { 'warrior-sword-slash': { numbers: { 'effects.0.amount': 25 } } } });
+  const edited = await call(editor, 'PUT', '/characters/warrior', { name: 'Warrior (FFI)', skills: { 'warrior-sword-slash': { numbers: { 'effects.0.amount': 25 } } } });
   assert.equal(edited.status, 200);
   assert.equal(warrior().skills[0].effects[0].amount, 25);
   const created = await json('POST', '/entries', { kind: 'rework', reworkOf: 'warrior' });
@@ -228,7 +228,7 @@ test('Rework: the live Warrior stays until launch, then changes; roll back puts 
   assert.match(warrior().skills[0].description, /Deals 30 damage/);
   // Its news post shows only the skill it changed.
   const news = (await json('GET', '/launched.json')).launched.find(e => e.kind === 'rework').news;
-  assert.equal(news.title, 'Final Fantasy Arena: Warrior reworked');
+  assert.equal(news.title, 'Final Fantasy Arena: Warrior (FFI) reworked');
   assert.deepEqual(news.sections[0].skills, ['warrior-sword-slash']);
   // The editor won't change a reworked character.
   assert.equal((await call(editor, 'PUT', '/characters/warrior', { name: 'X' })).status, 409);

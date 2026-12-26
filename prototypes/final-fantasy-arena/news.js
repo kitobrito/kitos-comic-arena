@@ -32,6 +32,11 @@
       { character: 'black-mage', text: 'Rolls a new affinity every turn, Fire, Frost or Lightning, and a spell that matches it hits 10 harder.' },
       { character: 'vampire-lord', text: 'The first villain and the first mission character. The new Missions button shows how far you are. He steals health, and enemies at 50 health or less suffer more from his skills.' },
       {
+        title: 'Final Fantasy I names',
+        image: { src: 'art/news-ffi-names.jpg', alt: 'Character select and a battle on a phone, with (FFI) after every Final Fantasy I name' },
+        text: 'Every character from Final Fantasy I now has (FFI) at the end of their name, so the six job characters are Warrior (FFI), Black Belt (FFI), Thief (FFI), Red Mage (FFI), White Mage (FFI) and Black Mage (FFI), and the villain is Vampire Lord (FFI).',
+      },
+      {
         title: 'Skill classes',
         image: { src: 'art/news-classes.jpg', alt: 'The Vampire Lord\'s effects paused while he is stunned, and the class picker in the character editor' },
         items: [
