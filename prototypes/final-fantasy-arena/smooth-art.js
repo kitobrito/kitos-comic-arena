@@ -1,0 +1,165 @@
+/**
+ * Smooth art (kito, Dec 26): a setting that shows character faces, skill pictures, full bodies and rank hats without
+ * the pixel look. The pixel pictures in art/ are pixelated copies of kito's original art, so turning the setting on
+ * swaps each one for a smooth copy made from the original (art/smooth/), cropped and framed the same way. Pictures
+ * with no smooth copy yet keep their pixel look. Pictures added through the character editor or the Character Maker
+ * are drawn without pixelating. Battle animations (art/sprites/) are not touched.
+ *
+ * The choice is kept in this browser. Any button with data-ff-art="pixel" or data-ff-art="smooth" picks it, and any
+ * button with data-ff-art-toggle switches it (its text comes from data-label-pixel / data-label-smooth).
+ * window.FFArt: { smooth(), set(on), toggle(), map(src) }.
+ */
+(function () {
+  'use strict';
+  var KEY = 'ff-arena-art-v1';
+  var SMOOTH = {
+    'warrior-face-pixel.png': 'smooth/warrior-face.jpg',
+    'warrior-sword-slash-px36.png': 'smooth/warrior-sword-slash.jpg',
+    'warrior-sword-stab-px36.png': 'smooth/warrior-sword-stab.jpg',
+    'warrior-dual-wield-px36.png': 'smooth/warrior-dual-wield.jpg',
+    'warrior-sword-parry-px36.png': 'smooth/warrior-sword-parry.jpg',
+    'warrior-render-pixel.png': 'smooth/warrior-render.jpg',
+    'monk-face-pixel.png': 'smooth/monk-face.jpg',
+    'monk-combo-px36.png': 'smooth/monk-combo.jpg',
+    'monk-punch-px36.png': 'smooth/monk-punch.jpg',
+    'monk-strong-uppercut-px36.png': 'smooth/monk-strong-uppercut.jpg',
+    'monk-flurry-of-punches-px36.png': 'smooth/monk-flurry-of-punches.jpg',
+    'monk-evasive-dodge-px36.png': 'smooth/monk-evasive-dodge.jpg',
+    'black-mage-face-pixel.png': 'smooth/black-mage-face.jpg',
+    'black-mage-spellbook-px36.png': 'smooth/black-mage-spellbook.jpg',
+    'black-mage-fire-px36.png': 'smooth/black-mage-fire.jpg',
+    'black-mage-ice-px36.png': 'smooth/black-mage-ice.jpg',
+    'black-mage-thunder-px36.png': 'smooth/black-mage-thunder.jpg',
+    'black-mage-sleep-px36.png': 'smooth/black-mage-sleep.jpg',
+    'white-mage-face-pixel.png': 'smooth/white-mage-face.jpg',
+    'white-mage-silence-px36.png': 'smooth/white-mage-silence.jpg',
+    'white-mage-regen-px36.png': 'smooth/white-mage-regen.jpg',
+    'white-mage-life-px36.png': 'smooth/white-mage-life.jpg',
+    'white-mage-blink-px36.png': 'smooth/white-mage-blink.jpg',
+    'vampire-lord-face-pixel.png': 'smooth/vampire-lord-face.jpg',
+    'vampire-lord-vampire-claw-px36.png': 'smooth/vampire-lord-vampire-claw.jpg',
+    'vampire-lord-gaze-px36.png': 'smooth/vampire-lord-gaze.jpg',
+    'vampire-lord-vampire-bite-px36.png': 'smooth/vampire-lord-vampire-bite.jpg',
+    'vampire-lord-flee-px36.png': 'smooth/vampire-lord-flee.jpg',
+    'vampire-lord-swarm-of-bats-px36.png': 'smooth/vampire-lord-swarm-of-bats.jpg',
+    'red-mage-face-pixel.png': 'smooth/red-mage-face.jpg',
+    'red-mage-sword-slice-px36.png': 'smooth/red-mage-sword-slice.jpg',
+    'red-mage-fira-px36.png': 'smooth/red-mage-fira.jpg',
+    'red-mage-thundera-px36.png': 'smooth/red-mage-thundera.jpg',
+    'red-mage-blizzard-px36.png': 'smooth/red-mage-blizzard.jpg',
+    'red-mage-temper-px36.png': 'smooth/red-mage-temper.jpg',
+    'red-mage-haste-px36.png': 'smooth/red-mage-haste.jpg',
+    'red-mage-jack-of-all-trades-px36.png': 'smooth/red-mage-jack-of-all-trades.jpg',
+    'thief-face-pixel.png': 'smooth/thief-face.jpg',
+    'thief-dagger-stab-px36.png': 'smooth/thief-dagger-stab.jpg',
+    'thief-pickpocket-px36.png': 'smooth/thief-pickpocket.jpg',
+    'thief-gloves-px36.png': 'smooth/thief-gloves.jpg',
+    'thief-backflip-px36.png': 'smooth/thief-backflip.jpg',
+    'thief-luck-px36.png': 'smooth/thief-luck.jpg',
+    'black-mage-chibi-pixel.png': 'smooth/black-mage-full-body.jpg',
+    'monk-body-pixel.png': 'smooth/monk-full-body.jpg',
+    'vampire-lord-full-body-pixel.png': 'smooth/vampire-lord-full-body.jpg',
+    'white-mage-full-body-pixel.png': 'smooth/white-mage-full-body.jpg',
+    'red-mage-full-body-pixel.png': 'smooth/red-mage-full-body.jpg',
+    'thief-full-body-hair-pixel.png': 'smooth/thief-full-body.jpg',
+    'rank-hats/adventurer.png': 'smooth/rank-hats/adventurer.png',
+    'rank-hats/black-mage.png': 'smooth/rank-hats/black-mage.png',
+    'rank-hats/crystal-sovereign.png': 'smooth/rank-hats/crystal-sovereign.png',
+    'rank-hats/dark-knight.png': 'smooth/rank-hats/dark-knight.png',
+    'rank-hats/dragoon.png': 'smooth/rank-hats/dragoon.png',
+    'rank-hats/holy-paladin.png': 'smooth/rank-hats/holy-paladin.png',
+    'rank-hats/red-mage.png': 'smooth/rank-hats/red-mage.png',
+    'rank-hats/samurai.png': 'smooth/rank-hats/samurai.png',
+    'rank-hats/summoner.png': 'smooth/rank-hats/summoner.png',
+    'rank-hats/thief.png': 'smooth/rank-hats/thief.png',
+    'rank-hats/white-mage.png': 'smooth/rank-hats/white-mage.png'
+  };
+  var STATIC = /^(?:(?:https?:\/\/[^/]+)?\/final-fantasy-arena\/|(?:\.\/)?)art\/([^?#]+)/;
+  var SKIP = '.ff-ed-preview, .ff-maker-pic img';
+
+  var on = false;
+  try { on = localStorage.getItem(KEY) === 'smooth'; } catch (e) { /* private mode */ }
+
+  // The smooth copy for a picture's src, or null when it has none.
+  function map(src) {
+    var m = STATIC.exec(src || '');
+    if (!m || !SMOOTH[m[1]]) return null;
+    return src.slice(0, m.index) + src.slice(m.index).replace(/art\/[^?#]+/, 'art/' + SMOOTH[m[1]]);
+  }
+  // Pictures from outside the arena's own art folder (the editor and the Character Maker): kito's own art, drawn smooth.
+  function uploaded(src) {
+    return !!src && !STATIC.test(src) && !/^data:image\/svg|\.svg(\?|#|$)/i.test(src) && !/\/sprites\//.test(src);
+  }
+
+  function fix(img) {
+    if (!img || img.tagName !== 'IMG' || (img.matches && img.matches(SKIP))) return;
+    var src = img.getAttribute('src');
+    if (!src) return;
+    if (on) {
+      var smooth = map(src);
+      if (smooth) { img.setAttribute('data-ff-pixel-src', src); img.setAttribute('src', smooth); img.classList.add('ff-art-smooth'); }
+      else if (src === img.getAttribute('data-ff-smooth-src')) img.classList.add('ff-art-smooth');
+      else if (uploaded(src)) img.classList.add('ff-art-smooth');
+      else img.classList.remove('ff-art-smooth');
+      if (smooth) img.setAttribute('data-ff-smooth-src', smooth);
+    } else {
+      var pixel = img.getAttribute('data-ff-pixel-src');
+      if (pixel && src === img.getAttribute('data-ff-smooth-src')) img.setAttribute('src', pixel);
+      img.removeAttribute('data-ff-pixel-src'); img.removeAttribute('data-ff-smooth-src');
+      img.classList.remove('ff-art-smooth');
+    }
+  }
+  function fixAll(root) {
+    if (!root || !root.querySelectorAll) return;
+    if (root.tagName === 'IMG') fix(root);
+    var imgs = root.querySelectorAll('img');
+    for (var i = 0; i < imgs.length; i++) fix(imgs[i]);
+  }
+
+  // Watches for pictures being added or changed anywhere on the page.
+  var observer = new MutationObserver(function (records) {
+    for (var i = 0; i < records.length; i++) {
+      var r = records[i];
+      if (r.type === 'attributes') fix(r.target);
+      else for (var j = 0; j < r.addedNodes.length; j++) if (r.addedNodes[j].nodeType === 1) fixAll(r.addedNodes[j]);
+    }
+  });
+  observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['src'] });
+
+  var style = document.createElement('style');
+  style.textContent = 'html img.ff-art-smooth { image-rendering: auto !important; }';
+  document.documentElement.appendChild(style);
+
+  function syncButtons() {
+    document.documentElement.classList.toggle('ff-smooth-art', on);
+    var picks = document.querySelectorAll('[data-ff-art]');
+    for (var i = 0; i < picks.length; i++) picks[i].setAttribute('aria-pressed', String((picks[i].getAttribute('data-ff-art') === 'smooth') === on));
+    var toggles = document.querySelectorAll('[data-ff-art-toggle]');
+    for (var j = 0; j < toggles.length; j++) {
+      var t = toggles[j];
+      t.textContent = on ? (t.getAttribute('data-label-smooth') || 'Pixel Art') : (t.getAttribute('data-label-pixel') || 'Smooth Art');
+      t.title = on ? 'Character art is smooth: press for the pixel look' : 'Character art has the pixel look: press for smooth art';
+    }
+  }
+  function set(next) {
+    on = !!next;
+    try { localStorage.setItem(KEY, on ? 'smooth' : 'pixel'); } catch (e) { /* private mode: kept until the page closes */ }
+    observer.takeRecords();
+    fixAll(document);
+    syncButtons();
+    try { window.dispatchEvent(new CustomEvent('ff-art-change', { detail: { smooth: on } })); } catch (e) { /* old browser */ }
+  }
+
+  document.addEventListener('click', function (event) {
+    var pick = event.target.closest && event.target.closest('[data-ff-art], [data-ff-art-toggle]');
+    if (!pick) return;
+    if (pick.hasAttribute('data-ff-art-toggle')) set(!on);
+    else set(pick.getAttribute('data-ff-art') === 'smooth');
+    var menu = pick.closest('dialog#pb-menu');
+    if (menu && menu.open) menu.close();
+  });
+  function start() { fixAll(document); syncButtons(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+
+  window.FFArt = { smooth: function () { return on; }, set: set, toggle: function () { set(!on); }, map: map };
+}());

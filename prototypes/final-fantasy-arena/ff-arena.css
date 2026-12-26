@@ -1516,6 +1516,12 @@ body.ff-layout-classic .ff-battle { background: #02031a url('art/character-selec
 .pb-actor.is-dead .ff-tags { display: none; }
 @media (prefers-reduced-motion: reduce) { .ff-tag.is-new { animation: none; } }
 
+/* Character art setting (smooth-art.js, kito Dec 26): its own switch on character select, under Battle layout. */
+.ff-art-pick { margin-top: .4em; }
+/* Classic battle menu: the art switch gets its own row on computers, and a fifth button on phones. */
+#cl-art { grid-column: 1 / -1; }
+@media (max-aspect-ratio: 3/4) { #cl-art { grid-column: auto; } }
+
 /* ---- Battlefield hidden (kito, Dec 26) -----------------------------------------------------------
    The characters fighting on the battlefield can be switched off (Battlefield: Show / Hide on character select, or in the
    battle menus). Only the characters go: both layouts stay as they are, with the empty battlefield in its place. The
@@ -1555,3 +1561,9 @@ body.ff-hide-field .ff-card.is-dead .ff-card-tags { display: none; }
   .ff-select .ff-layout-pick .ff-label { min-width: calc(9.6 * var(--u)); }
   .ff-select .ff-field-pick { margin-top: calc(.4 * var(--u)); }
 }
+
+/* Classic menu on phones with both switches (battlefield and character art): six buttons in two rows of three. */
+@media (max-aspect-ratio: 3/4) {
+  .cl-menu:has(#cl-art):has(#cl-field) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media not all and (max-aspect-ratio: 3/4) { .ff-select .ff-art-pick { margin-top: calc(.4 * var(--u)); } }

@@ -10,13 +10,16 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&display=swap">
   <link rel="stylesheet" href="../styles/battle-fx.css">
   <link rel="stylesheet" href="../styles/energy-fx.css?v=energy-fx-ff-1">
-  <link rel="stylesheet" href="ff-arena.css?v=49">
+  <link rel="stylesheet" href="ff-arena.css?v=50">
+  <!-- Smooth art setting (kito, Dec 26): swaps the pixel pictures for smooth copies of kito's art. Not deferred, so
+       pictures swap as they appear. -->
+  <script src="smooth-art.js?v=1"></script>
   <script defer src="roster.js?v=38"></script>
   <!-- The character editor's saved changes (Characters & Skills page), laid on roster.js. -->
   <script defer src="editor/edits.js"></script>
   <script defer src="missions.js?v=4"></script>
   <script defer src="engine.js?v=13"></script>
-  <script defer src="news.js?v=63"></script>
+  <script defer src="news.js?v=64"></script>
   <script defer src="../scripts/battle-fx.js" data-asset-root="../"></script>
   <script defer src="../scripts/energy-fx.js?v=energy-fx-ff-1"></script>
   <script defer src="music.js?v=3"></script>
@@ -102,6 +105,12 @@
         <span class="ff-label">Battlefield</span>
         <button type="button" data-field="show" aria-pressed="true">Show</button>
         <button type="button" data-field="hide" aria-pressed="false">Hide</button>
+      </div>
+      <!-- Character art (kito, Dec 26): Pixel is the pixel look; Smooth shows kito's art without it. Kept in this browser (smooth-art.js). -->
+      <div class="ff-layout-pick ff-art-pick" role="group" aria-label="Character art">
+        <span class="ff-label">Character art</span>
+        <button type="button" data-ff-art="pixel" aria-pressed="true">Pixel</button>
+        <button type="button" data-ff-art="smooth" aria-pressed="false">Smooth</button>
       </div>
       <div class="ff-online" id="online-info" aria-live="polite">
         <p class="ff-online-record" id="online-record"></p>
@@ -208,6 +217,7 @@
           <button type="button" class="cl-btn" id="cl-log">BATTLE LOG</button>
           <button type="button" class="cl-btn" id="cl-layout">MODERN LAYOUT</button>
           <button type="button" class="cl-btn" id="cl-field" aria-pressed="false">HIDE BATTLEFIELD</button>
+          <button type="button" class="cl-btn" id="cl-art" data-ff-art-toggle data-label-pixel="SMOOTH ART" data-label-smooth="PIXEL ART">SMOOTH ART</button>
           <button type="button" class="cl-btn cl-sound-btn" id="cl-sound-open" aria-label="Music and sound volume">SOUND</button>
           <div class="ff-sound" role="group" aria-label="Music and sounds">
         <div class="ff-sound-row" data-ff-sound>
@@ -303,6 +313,7 @@
     <button type="button" class="pb-btn" id="pb-surrender">Surrender</button>
     <button type="button" class="pb-btn" id="pb-layout">Classic Layout</button>
     <button type="button" class="pb-btn" id="pb-field" aria-pressed="false">Hide Battlefield</button>
+    <button type="button" class="pb-btn" id="pb-art" data-ff-art-toggle data-label-pixel="Smooth Art" data-label-smooth="Pixel Art">Smooth Art</button>
     <button type="button" class="pb-btn" data-close>Close</button>
   </dialog>
   <dialog id="sound-dialog" class="ff-panel ff-dialog ff-sound-dialog" aria-labelledby="sound-title">

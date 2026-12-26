@@ -49,7 +49,7 @@ test('the held news post has the change and its picture', () => {
   const section = post.sections.find(entry => entry.title === 'Hide the battlefield');
   assert.ok(section, 'news section');
   assert.ok(fs.existsSync(path.join(dir, section.image.src)), section.image.src);
-  assert.match(html, /news\.js\?v=63/);
+  assert.match(html, /news\.js\?v=\d+/);
   assert.match(html, /app\.js\?v=44/);
-  assert.match(html, /ff-arena\.css\?v=49/);
+  assert.match(html, /ff-arena\.css\?v=\d+/);
 });
