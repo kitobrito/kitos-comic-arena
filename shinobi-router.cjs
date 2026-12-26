@@ -80,7 +80,8 @@ const fighterContentFiles = [
     'orochimaru-horde-content.js', 'hachibi-bee-defense-content.js', 'retired-fighters.js',
 ];
 
-module.exports = function shinobiRouter(directory, requireSession, getUsers, bots = null, turnDurationMs = durationMs, getMatches = () => null, requirePageSession = requireSession, getCollection = () => null) {
+module.exports = function shinobiRouter(directory, requireSession, getUsers, bots = null, turnDurationMs = durationMs, getMatches = () => null, requirePageSession = requireSession, getCollection = () => null,
+    resolveViewer = async () => null) {
     for (const module of ['roster-data.js', 'skill-range.js', 'mission-data.js', ...fighterContentFiles, 'character-names.js', 'character-edits.js', 'made-characters.js',
         'combat-kits.js', 'combat.js', 'match-protocol.js', 'missions.js']) {
         require(path.join(directory, module));
@@ -602,11 +603,18 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         res.set('Cache-Control', req.query.v === artVersion(req.params.asset) ? 'public, max-age=31536000, immutable' : 'public, max-age=86400')
             .type(data[1]).send(Buffer.from(data[2], 'base64'));
     });
-    router.get('/catalog/ladder.json', async (_req, res) => {
+    router.get('/catalog/ladder.json', async (req, res) => {
         // The stand-in players take about a hundred places, so the ladder lists 150 to keep real players on it.
         const players = (await rankedPlayers()).slice(0, 150);
         const titles = await kageTitles();
-        res.set('Cache-Control', 'no-store').json({ players: players.map(({ user }) => sitePlayer(user, titles)) });
+        // Only a signed-in admin is told which places are stand-in players (kito, December 26); everyone else
+        // gets the same list with no sign of them.
+        const admin = hasAdminUnlock(await Promise.resolve(resolveViewer(req)).catch(() => null));
+        res.set('Cache-Control', 'no-store').json({ players: players.map(({ user }) => {
+            const player = sitePlayer(user, titles);
+            if (admin && user.bot) player.bot = true;
+            return player;
+        }) });
     });
     router.get('/catalog/player/:username', async (req, res) => {
         const users = getUsers();

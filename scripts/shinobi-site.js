@@ -600,6 +600,13 @@
         a.append(img(player.avatarUrl, '', 'shinobi-ladder-avatar'), el('span', '', player.username));
         who.appendChild(a);
         if (player.clan) who.appendChild(el('small', '', ' [' + player.clan + ']'));
+        // Admins only: the server marks the stand-in players for them and for no one else.
+        if (player.bot) {
+          var tag = el('span', 'shinobi-bot-tag', 'BOT');
+          tag.title = 'Computer opponent (only admins see this)';
+          tag.style.cssText = 'display:inline-block;margin-left:6px;padding:0 4px;border-radius:3px;background:#b3261e;color:#fff;font-size:10px;font-weight:700;letter-spacing:.5px;line-height:15px;vertical-align:6px';
+          who.appendChild(tag);
+        }
         row.appendChild(who);
         var rank = el('td', 'shinobi-ladder-rank'); rank.append(img(hatFor(player.rank), '', 'shinobi-hat-icon'), player.rank); row.appendChild(rank);
         row.append(el('td', '', String(player.level)), el('td', '', String(player.ranked.wins)), el('td', '', String(player.ranked.losses)), el('td', '', ratio(player.ranked)));
