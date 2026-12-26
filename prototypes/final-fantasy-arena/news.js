@@ -115,6 +115,7 @@
           'A skill on cooldown shows the turns left as a big number in the middle of its picture.',
           'Numbers and game terms stand out in every description.',
           'On computers, each character\'s six effect boxes sit in one row.',
+          'A character now falls only after the hit that finishes them has landed and their health bar has dropped.',
         ],
       },
       {
