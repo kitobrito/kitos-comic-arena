@@ -37,6 +37,11 @@
         text: 'Every character from Final Fantasy I now has (FFI) at the end of their name, so the six job characters are Warrior (FFI), Black Belt (FFI), Thief (FFI), Red Mage (FFI), White Mage (FFI) and Black Mage (FFI), and the villain is Vampire Lord (FFI).',
       },
       {
+        title: 'Music',
+        image: { src: 'art/news-music.jpg', alt: 'The music box on a phone: a mute button and a volume bar on character select and in the Selected Move box in battle' },
+        text: 'Character select now plays Moonwell Sanctuary and battles play Those Who Fight, both on a loop. A mute button and volume bar sit on character select and in the Selected Move box in battle, and the game remembers your choice.',
+      },
+      {
         title: 'Skill classes',
         image: { src: 'art/news-classes.jpg', alt: 'The Vampire Lord\'s effects paused while he is stunned, and the class picker in the character editor' },
         items: [
