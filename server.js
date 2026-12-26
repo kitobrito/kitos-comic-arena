@@ -74,6 +74,7 @@ const { syncCyndaquilWarmingUpNews } = require('./sync_cyndaquil_warming_up_news
 const { syncNeganBattleFramesNews } = require('./sync_negan_battle_frames_news');
 const { syncComicBattleAuditNews } = require('./sync_comic_battle_audit_news');
 const { syncPokemonBattleAuditNews } = require('./sync_pokemon_battle_audit_news');
+const { syncClassRulesNews } = require('./sync_class_rules_news');
 const { syncNewsSkillPicturesNews } = require('./sync_news_skill_pictures_news');
 const { syncHulkRageMeterNews } = require('./sync_hulk_rage_meter_news');
 const { syncPokemonArenaClassicKitsNews } = require('./sync_pokemon_arena_classic_kits_news');
@@ -10302,6 +10303,12 @@ const finalFantasyEditor = require('./prototypes/final-fantasy-arena/editor.cjs'
     getCollection: (name) => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null),
 });
 app.use('/final-fantasy-arena/editor', finalFantasyEditor);
+// Its character maker: administrators build characters on the site; kito adds their art and launches them (maker.cjs).
+app.use('/final-fantasy-arena/maker', require('./prototypes/final-fantasy-arena/maker.cjs')({
+    resolveUser: getSessionUserFromRequest,
+    getCollection: (name) => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null),
+    editor: finalFantasyEditor,
+}));
 // Private Final Fantasy Arena prototype: administrators only until it is announced.
 app.use('/final-fantasy-arena', require('./prototypes/final-fantasy-arena/access.cjs')({
     resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname,
@@ -10312,6 +10319,9 @@ app.get(['/final-fantasy', '/final-fantasy.html'], require('./prototypes/final-f
 // Its Characters & Skills page (and the character editor on it), behind the same check.
 app.get(['/final-fantasy/characters', '/final-fantasy/characters.html'], require('./prototypes/final-fantasy-arena/access.cjs').homePage(
     require('./prototypes/final-fantasy-arena/access.cjs')({ resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname }), 'characters.html'));
+// Its character maker page, behind the same check.
+app.get(['/final-fantasy/maker', '/final-fantasy/maker.html'], require('./prototypes/final-fantasy-arena/access.cjs').homePage(
+    require('./prototypes/final-fantasy-arena/access.cjs')({ resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname }), 'maker.html'));
 
 app.get(POKEMON_UNISON_PREVIEW_PATH, (req, res, next) => {
     const requestedPath = String(req.originalUrl || '').split('?')[0];
@@ -11070,6 +11080,15 @@ const shouldHideStatusFromViewer = ({ status, unitUsername, viewerUsername }) =>
     if (viewerUsername !== unitUsername && Boolean(metadata.hideTooltipFromEnemy)) {
         return true;
     }
+    // Invisible class: only the user's own team sees the effects an invisible skill put on anyone.
+    if (
+        Boolean(metadata._invisible) &&
+        typeof status?.sourceUsername === 'string' &&
+        status.sourceUsername &&
+        !usernamesEqual(status.sourceUsername, viewerUsername)
+    ) {
+        return true;
+    }
     if (
         viewerUsername === unitUsername &&
         (Boolean(metadata.hideTooltipFromOwner) || Boolean(metadata.hideTooltipFromUnitOwner))
@@ -11090,6 +11109,7 @@ const sanitizeStatusForViewer = ({ status, unitUsername, viewerUsername }) => {
         sourceSkillId: typeof status.sourceSkillId === 'string' ? status.sourceSkillId : null,
         sourceUsername: typeof status.sourceUsername === 'string' ? status.sourceUsername : null,
         sourceSlot: Number.isInteger(status.sourceSlot) ? status.sourceSlot : null,
+        ...(status.halted ? { halted: true } : {}),
         metadata: sanitizeStatusMetadataForClient(status.metadata),
     };
 };
@@ -15041,6 +15061,8 @@ async function initDb() {
     await syncComicBattleAuditNews(db);
     await syncPokemonBattleAuditNews(db);
     console.log('Synced the Comic Arena and Pokemon Arena battle bug fixes news posts.');
+    await syncClassRulesNews(db);
+    console.log('Synced the Comic Arena and Pokemon Arena skill class news posts.');
     await syncNewsSkillPicturesNews(db);
     console.log('Synced the news skill pictures news posts.');
     await syncHulkRageMeterNews(db);

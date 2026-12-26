@@ -31,7 +31,11 @@
   const EXCHANGE_COST = 2;
 
   const emptyPool = () => Object.fromEntries(AETHER.map(type => [type, 0]));
-  const isHarmful = skill => (skill?.effects || []).some(effect => effect.on !== 'self' && HARMFUL.has(effect.type));
+  // Who an effect lands on besides the skill's target (character maker, kito Dec 25). Effects without `on` land on the target.
+  const ALLY_SIDE = new Set(['self', 'allies', 'otherAllies', 'randomAlly', 'otherAlly']);
+  // Cleanse with kind 'helpful' takes helpful effects off an enemy, so it counts as harmful.
+  const harmfulEffect = effect => HARMFUL.has(effect.type) || (effect.type === 'cleanse' && effect.kind === 'helpful');
+  const isHarmful = skill => (skill?.effects || []).some(effect => !ALLY_SIDE.has(effect.on) && harmfulEffect(effect));
   const other = side => 1 - side;
   const ref = unit => ({ side: unit.side, slot: unit.slot });
   const pickOne = (game, list) => list[Math.floor(game.random() * list.length) % list.length];
@@ -261,7 +265,10 @@
     return payment;
   }
 
-  /** Who a skill can be used on right now: { mode: 'one' | 'all', candidates }. */
+  /**
+   * Who a skill can be used on right now: { mode, candidates }. mode 'one' picks one of the candidates, 'two' picks
+   * two different ones, 'random' hits `count` of them at random when used, and 'all' hits every one.
+   */
   function targets(game, unit, index) {
     const skill = effectiveSkill(game, unit, index);
     if (!skill || skill.empty) return { mode: 'one', candidates: [] };
@@ -276,6 +283,12 @@
       case 'allies': return { mode: 'all', candidates: allies };
       case 'other': return { mode: 'one', candidates: allies.filter(ally => ally !== unit) };
       case 'others': return { mode: 'all', candidates: allies.filter(ally => ally !== unit) };
+      case 'twoEnemies': return { mode: 'two', candidates: enemies };
+      case 'twoAllies': return { mode: 'two', candidates: allies };
+      case 'randomEnemy': case 'randomEnemies': return { mode: 'random', candidates: enemies };
+      case 'randomAlly': case 'randomAllies': return { mode: 'random', candidates: allies };
+      case 'randomOther': return { mode: 'random', candidates: allies.filter(ally => ally !== unit) };
+      case 'everyone': return { mode: 'all', candidates: [...allies, ...enemies] };
       default: return { mode: 'all', candidates: unit.alive ? [unit] : [] };
     }
   }
@@ -350,7 +363,12 @@
       const check = usable(game, unit, entry.skill, game.aether[side]);
       if (!check.ok) return check.reason;
       const { mode, candidates } = targets(game, unit, entry.skill);
-      if (mode === 'one' && !candidates.includes(unitAt(game, entry.target))) return 'That target can\'t be chosen.';
+      if ((mode === 'one' || mode === 'two') && !candidates.includes(unitAt(game, entry.target))) return 'That target can\'t be chosen.';
+      // Two targets: the second must be another candidate, unless only one can be chosen.
+      if (mode === 'two' && candidates.length > 1) {
+        const second = unitAt(game, entry.target2);
+        if (!second || second === unitAt(game, entry.target) || !candidates.includes(second)) return 'Pick a second target.';
+      }
     }
     if (!affordable(game.aether[side], planCosts(game, side, plan))) return 'Not enough aether for all of these skills.';
     return null;
@@ -495,6 +513,15 @@
     if (effect.below != null && target.hp > effect.below) return;
     // `above`: only on a target with more health than that.
     if (effect.above != null && target.hp <= effect.above) return;
+    // Character maker conditions: only while the target has (or hasn't) an effect of a kind, only while the user is at
+    // that much health or less, or only some of the time (`chance` out of 100, rolled with the battle's own numbers).
+    if (effect.ifHas && !has(game, target, effect.ifHas)) return;
+    if (effect.ifNot && has(game, target, effect.ifNot)) return;
+    if (effect.userBelow != null && source.hp > effect.userBelow) return;
+    if (effect.chance != null && effect.chance < 100 && game.random() * 100 >= effect.chance) {
+      events.push({ type: 'missed', target: ref(target), skill: skill.name });
+      return;
+    }
     // An ignored harmful effect from the other team doesn't land, unless the skill is True (unignorable).
     if (source.side !== target.side && HARMFUL.has(effect.type) && !tagged(skill, 'True') && ignores(game, target, effect.type)) {
       events.push({ type: 'ignored', target: ref(target), skill: skill.name });
@@ -571,9 +598,11 @@
         break;
       case 'steal': steal(game, source, target, ctx.steals || effect.count || 1, skill, events); break;
       case 'cleanse': {
-        // Cure: takes off every affliction on them.
+        // Cleanse: takes off every effect of that kind on them ('harmful' or 'helpful' for all of those).
         const before = target.statuses.length;
-        target.statuses = target.statuses.filter(status => status.kind !== effect.kind);
+        const goes = status => (effect.kind === 'harmful' ? status.harmful && status.casterSide !== target.side
+          : effect.kind === 'helpful' ? !status.harmful && status.casterSide === target.side : status.kind === effect.kind);
+        target.statuses = target.statuses.filter(status => !goes(status));
         if (target.statuses.length !== before) events.push({ type: 'cleanse', target: ref(target), kind: effect.kind, skill: skill.name });
         break;
       }
@@ -610,6 +639,38 @@
         game.log.push(`${source.fighter.name}'s ${skill.name} affects ${target.fighter.name}.`);
         break;
       default: break;
+    }
+  }
+
+  /** `count` different characters from a list, at random (the battle's own random numbers, so online replays match). */
+  function pickSome(game, list, count) {
+    const left = [...list];
+    const out = [];
+    while (out.length < count && left.length) out.push(left.splice(Math.floor(game.random() * left.length) % left.length, 1)[0]);
+    return out;
+  }
+
+  /**
+   * Who an effect with `on` lands on (character maker): 'randomEnemy', 'otherEnemy' (a random enemy who wasn't targeted),
+   * 'otherEnemies' (every enemy who wasn't targeted), 'enemies', 'allies', 'otherAllies' (the user's team but the user),
+   * 'randomAlly', 'otherAlly' (a random ally who isn't the user). `count` picks more than one at random.
+   * Harmful effects skip invulnerable enemies unless the skill is Bypassing.
+   */
+  function recipients(game, unit, effect, hit, skill) {
+    const harmful = harmfulEffect(effect);
+    const enemies = living(game, other(unit.side)).filter(enemy => !harmful || bypassing(skill) || !invulnerable(game, enemy, skill));
+    const allies = living(game, unit.side);
+    const count = Math.max(1, effect.count || 1);
+    switch (effect.on) {
+      case 'randomEnemy': return pickSome(game, enemies, count);
+      case 'otherEnemy': return pickSome(game, enemies.filter(enemy => !hit.includes(enemy)), count);
+      case 'otherEnemies': return enemies.filter(enemy => !hit.includes(enemy));
+      case 'enemies': return enemies;
+      case 'allies': return allies;
+      case 'otherAllies': return allies.filter(ally => ally !== unit);
+      case 'randomAlly': return pickSome(game, allies, count);
+      case 'otherAlly': return pickSome(game, allies.filter(ally => ally !== unit), count);
+      default: return [];
     }
   }
 
@@ -673,7 +734,9 @@
           events.push({ type: 'cancel', target: ref(other), skill: status.skill, kind: status.kind, why: 'new skill' });
         }
       }
-      const hit = mode === 'one' ? candidates.filter(candidate => candidate === unitAt(game, entry.target)) : candidates;
+      const chosen = [unitAt(game, entry.target), mode === 'two' ? unitAt(game, entry.target2) : null];
+      const hit = mode === 'one' || mode === 'two' ? candidates.filter(candidate => chosen.includes(candidate))
+        : mode === 'random' ? pickSome(game, candidates, skill.count || 1) : candidates;
       const boosted = affinityMatch(unit, skill);
       events.push({ type: 'cast', actor: ref(unit), skill: entry.skill, skillId: skill.id, characterId: unit.id,
         name: skill.name, harmful: isHarmful(skill), targets: hit.map(ref), boosted });
@@ -694,7 +757,7 @@
       };
       // Silence: the skill keeps only its damage, and using it costs them more health afterwards.
       const silence = statusesOf(game, unit, 'silence')[0];
-      const effects = silence ? skill.effects.filter(effect => effect.on !== 'self' && DAMAGING.has(effect.type)) : skill.effects;
+      const effects = silence ? skill.effects.filter(effect => !ALLY_SIDE.has(effect.on) && DAMAGING.has(effect.type)) : skill.effects;
       if (silence) events.push({ type: 'silenced', actor: ref(unit), name: skill.name });
       const harmful = isHarmful(skill);
       const owner = status => game.teams[status.casterSide]?.[status.casterSlot] || unit;
@@ -732,7 +795,12 @@
         }
       }
       for (let cast = 0; cast < (skill.hits || 1); cast++) {
-        for (const target of hit) for (const effect of effects) if (effect.on !== 'self') apply(game, unit, landsOn.get(target) || target, effect, skill, events, ctx);
+        for (const target of hit) for (const effect of effects) if (!effect.on || effect.on === 'target') apply(game, unit, landsOn.get(target) || target, effect, skill, events, ctx);
+        // Effects that land on someone else: a random enemy, the enemies who weren't targeted, the whole team...
+        for (const effect of effects) {
+          if (!effect.on || effect.on === 'target' || effect.on === 'self') continue;
+          for (const other of recipients(game, unit, effect, hit, skill)) apply(game, unit, other, effect, skill, events, ctx);
+        }
         for (const effect of effects) if (effect.on === 'self') apply(game, unit, unit, effect, skill, events, ctx);
         checkWinner(game);
         if (game.winner !== null) break;
@@ -863,7 +931,8 @@
       if (effect.type === 'leech') score += effect.amount * (effect.turns || 1);
       if (effect.type === 'freeze' || effect.type === 'mark') score += 6;
     }
-    if (skill.target === 'enemies') score *= 1.5;
+    if (skill.target === 'enemies' || skill.target === 'everyone') score *= 1.5;
+    if (skill.target === 'twoEnemies' || skill.target === 'randomEnemies') score *= 1.3;
     if (skill.bonus) score += skill.bonus.damage * modeStacks(game, unit, skill.bonus.mode);
     if (affinityMatch(unit, skill)) score += 20;
     return score;
@@ -873,11 +942,11 @@
   function botPlan(game, side = active(game)) {
     const plan = [];
     const costs = [];
-    const tryAdd = (unit, index, target) => {
+    const tryAdd = (unit, index, target, target2 = null) => {
       const skill = effectiveSkill(game, unit, index);
       if (!usable(game, unit, index).ok || !affordable(game.aether[side], [...costs, ...skill.cost])) return false;
       costs.push(...skill.cost);
-      plan.push({ slot: unit.slot, skill: index, target: target ? ref(target) : ref(unit) });
+      plan.push({ slot: unit.slot, skill: index, target: target ? ref(target) : ref(unit), ...(target2 ? { target2: ref(target2) } : {}) });
       return true;
     };
     for (const unit of living(game, side)) {
@@ -888,8 +957,9 @@
       for (const { index } of attacks) {
         const { mode, candidates } = targets(game, unit, index);
         if (!candidates.length) continue;
-        const target = mode === 'one' ? [...candidates].sort((a, b) => a.hp - b.hp)[0] : null;
-        if (tryAdd(unit, index, target)) break;
+        const weakest = [...candidates].sort((a, b) => a.hp - b.hp);
+        const target = mode === 'one' || mode === 'two' ? weakest[0] : null;
+        if (tryAdd(unit, index, target, mode === 'two' ? weakest[1] : null)) break;
       }
     }
     return { plan, payment: autoPayment(game.aether[side], costs) || [] };

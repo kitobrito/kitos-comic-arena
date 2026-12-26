@@ -151,3 +151,25 @@ test('the same seed always gives the same battle', () => {
   assert.deepEqual(a.teams.map(team => team.map(unit => [unit.hp, unit.statuses.length])), b.teams.map(team => team.map(unit => [unit.hp, unit.statuses.length])));
   assert.deepEqual(a.aether, b.aether);
 });
+
+test('a page opened before a character launched can still replay a battle with that character', async () => {
+  const made = { ...JSON.parse(JSON.stringify(roster.find(fighter => fighter.id === 'warrior'))), id: 'made-knight', name: 'Knight' };
+  roster.push(made);
+  try {
+    const { call } = setup();
+    await call('kito', 'POST', '/queue', { mode: 'quick', team: ['made-knight', 'monk', 'thief'] });
+    await call('ash', 'POST', '/queue', { mode: 'quick', team: ['warrior', 'monk', 'thief'] });
+    const plain = (await call('kito', 'GET', '/state')).body.match;
+    assert.ok(plain, 'the two were matched');
+    assert.equal(plain.roster, undefined, 'the characters are not sent with every check');
+    const full = (await call('kito', 'GET', '/state?roster=1')).body.match;
+    assert.ok(full.roster.some(fighter => fighter.id === 'made-knight'));
+    // The old page's copy has no Knight; the server's copy is enough to rebuild the battle.
+    const oldPage = roster.filter(fighter => fighter.id !== 'made-knight');
+    assert.throws(() => E.replay({ ...plain, roster: oldPage }));
+    const game = E.replay({ ...full, roster: full.roster });
+    assert.ok(game.teams.flat().some(unit => unit.fighter.id === 'made-knight'));
+  } finally {
+    roster.splice(roster.indexOf(made), 1);
+  }
+});

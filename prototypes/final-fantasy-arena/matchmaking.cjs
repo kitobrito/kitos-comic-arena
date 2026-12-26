@@ -65,7 +65,8 @@ const avatarOf = url => (typeof url === 'string' && /^(?:https?:\/\/|\/?assets\/
     ? (url.startsWith('assets/') ? `/${url}` : url) : null);
 
 module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers = () => null, bots = null, now = () => Date.now(), turnMs = TURN_MS } = {}) {
-    const fighters = roster.map(fighter => fighter.id);
+    // Read each time: characters launched from the character maker join the roster while the server runs.
+    const fighterIds = () => roster.map(fighter => fighter.id);
     const botAccounts = (bots?.accounts || []).filter(account => /^[A-Za-z0-9_]{3,16}$/.test(String(account?.username || '')));
     const waiting = new Map(); // username -> { mode, team, queuedAt, seen, profile }
     const matches = new Map(); // id -> match
@@ -83,12 +84,12 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
             wins: Math.max(0, Number(account.wins) || 0), losses: Math.max(0, Number(account.losses) || 0), bot: true };
     }
     function randomTeam() {
-        const pool = fighters.slice();
+        const pool = fighterIds();
         const team = [];
         while (team.length < 3) team.push(pool.splice(randomBytes(4).readUInt32LE(0) % pool.length, 1)[0]);
         return team;
     }
-    const validTeam = team => Array.isArray(team) && team.length === 3 && new Set(team).size === 3 && team.every(id => fighters.includes(id));
+    const validTeam = team => Array.isArray(team) && team.length === 3 && new Set(team).size === 3 && team.every(id => fighterIds().includes(id));
 
     function createMatch(mode, players, teams) {
         const id = randomUUID();
@@ -178,19 +179,22 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         createMatch(entry.mode, [entry.profile, botProfile(account)], [entry.team, randomTeam()]);
     }
 
-    function view(name, match) {
+    function view(name, match, withRoster = false) {
         const side = match.players.findIndex(player => !player.bot && player.name === name);
         return {
             id: match.id, mode: match.mode, side,
             // Who is a stand-in stays hidden, as in the other arenas.
             players: match.players.map(({ bot, ...player }) => player),
             teams: match.teams, seed: match.seed, firstSide: match.firstSide, actions: match.actions,
+            // The characters as they were when the match began, sent only when asked, so a page
+            // opened before a character launched or was reworked can still replay the battle.
+            ...(withRoster ? { roster: match.roster } : {}),
             winner: match.game.winner, turnEndsIn: match.game.winner === null ? Math.max(0, match.turnStartedAt + turnMs - now()) : 0,
             result: match.result && { winner: match.result.winner, change: match.result.changes[side] },
         };
     }
 
-    async function state(user) {
+    async function state(user, withRoster = false) {
         const name = user.username;
         fillWithBot(name);
         const entry = waiting.get(name);
@@ -204,7 +208,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         return {
             me: { name, ...rankedOf(await getUsers()?.findOne?.({ username: name }) || user) },
             queue: entry ? { mode: entry.mode, waited: now() - entry.queuedAt } : null,
-            match: match ? view(name, match) : null,
+            match: match ? view(name, match, withRoster) : null,
         };
     }
 
@@ -235,7 +239,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
             !Array.isArray(action.exchanges || []) || (action.exchanges || []).length > 30) return null;
         return {
             exchanges: (action.exchanges || []).map(pair => [String(pair?.[0]), String(pair?.[1])]),
-            plan: action.plan.map(entry => ({ slot: Number(entry?.slot), skill: Number(entry?.skill), target: cleanTarget(entry?.target) })),
+            plan: action.plan.map(entry => ({ slot: Number(entry?.slot), skill: Number(entry?.skill), target: cleanTarget(entry?.target), ...(cleanTarget(entry?.target2) ? { target2: cleanTarget(entry?.target2) } : {}) })),
             payment: action.payment.map(String),
         };
     }
@@ -302,7 +306,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
             const body = req.method === 'POST' ? await readBody(req) : {};
             const result = await serial(async () => {
                 tidy();
-                if (req.method === 'GET' && path === '/state') return { status: 200, body: await state(user) };
+                if (req.method === 'GET' && path === '/state') return { status: 200, body: await state(user, new URL(req.url, 'http://localhost').searchParams.get('roster') === '1') };
                 if (req.method === 'POST' && path === '/queue') return join(user, body);
                 if (req.method === 'POST' && path === '/turn') return turn(user, body);
                 if (req.method === 'POST' && path === '/surrender') return surrender(user, body);

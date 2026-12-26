@@ -54,9 +54,13 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
     let loaded = false;
     let loading = null;
 
-    function layOn(list) {
-        tools.apply(roster, list);
-        version = createHash('sha1').update(JSON.stringify(tools.edits())).digest('base64url').slice(0, 16);
+    let madeNews = [];
+    // Every saved edit, also those set aside while a Rework of that character is live (a roll back brings them back).
+    let stored = [];
+    function layOn(list, launched) {
+        stored = list;
+        tools.apply(roster, list, launched);
+        version = createHash('sha1').update(JSON.stringify([tools.edits(), tools.launched(), madeNews])).digest('base64url').slice(0, 16);
     }
     tools.apply(roster, []);
 
@@ -100,7 +104,7 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
         if (method === 'GET' && parts[0] === 'edits.js' && parts.length === 1) {
             const etag = `"${moduleVersion}-${version}"`;
             if (req.headers['if-none-match'] === etag) { res.statusCode = 304; res.setHeader('ETag', etag); return res.end(); }
-            return send(res, 200, `${moduleText}\nglobalThis.FFArenaEdits.apply(globalThis.FFArenaRoster.roster, ${JSON.stringify(tools.edits())});\n`,
+            return send(res, 200, `${moduleText}\nglobalThis.FFArenaMadeNews = ${JSON.stringify(madeNews)};\nglobalThis.FFArenaEdits.apply(globalThis.FFArenaRoster.roster, ${JSON.stringify(tools.edits())}, ${JSON.stringify(tools.launched())});\n`,
                 { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'private, no-cache', ETag: etag });
         }
         if (method === 'GET' && parts[0] === 'art' && parts.length === 2) {
@@ -122,6 +126,9 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
             if (!store) return send(res, 503, { error: 'The database is not connected, so changes cannot be saved.' });
             const id = parts[1];
             if (!tools.original(id)) return send(res, 404, { error: 'Character not found.' });
+            if (tools.launched().some((fighter) => fighter.id === id)) {
+                return send(res, 409, { error: 'This character was reworked in the character maker. Change them there.' });
+            }
             let edit = { id };
             if (method === 'PUT') {
                 let body;
@@ -132,7 +139,7 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
             }
             if (tools.isEmpty(edit)) await store.deleteOne({ id });
             else await store.replaceOne({ id }, { ...edit, updatedBy: user.username, updatedAt: new Date() }, { upsert: true });
-            layOn(tools.edits().filter((entry) => entry.id !== id).concat(tools.isEmpty(edit) ? [] : [edit]));
+            layOn(stored.filter((entry) => entry.id !== id).concat(tools.isEmpty(edit) ? [] : [edit]));
             return send(res, 200, { ok: true, edit: tools.edits().find((entry) => entry.id === id) || null, edits: tools.edits() });
         }
         if (method === 'POST' && parts[0] === 'art' && parts.length === 1) {
@@ -160,5 +167,15 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
         });
     };
     handler.load = load;
+    // The character maker (maker.cjs) hands over the characters it has launched, to lay on the roster with the edits.
+    // Their news posts (one per launch) go out with them, for news.js to show first.
+    handler.setLaunched = (list, news = madeNews) => { madeNews = news; layOn(stored, list); };
+    handler.reload = () => { loaded = false; return load(); };
+    // Launching a Rework starts from the character as it was edited, so their saved edits are folded in and cleared.
+    handler.clearEdit = async (id) => {
+        const store = collection(EDITS);
+        if (store) await store.deleteOne({ id });
+        layOn(stored.filter((entry) => entry.id !== id));
+    };
     return handler;
 };
