@@ -890,7 +890,10 @@
         actor.img.src = actor.spec.sheets?.[name] || `${actor.spec.base}${name}.png`; actor.sheet = name; actor.img.style.width = `${count * 100}%`;
         // Turn the drawing to face the other team. A sheet drawn the other way round names it in spec.facing.
         const drawn = actor.spec.facing?.[name] || actor.spec.faces;
-        actor.node.style.transform = (actor.facesLeft ? drawn === 'right' : drawn === 'left') ? 'scaleX(-1)' : '';
+        const flipped = actor.facesLeft ? drawn === 'right' : drawn === 'left';
+        actor.node.style.transform = flipped ? 'scaleX(-1)' : '';
+        // The names over their head turn back, so they always read left to right.
+        actor.tags.style.scale = flipped ? '-1 1' : '';
       }
       actor.img.style.left = `${-frame * 100}%`;
     }
@@ -919,7 +922,9 @@
     function build(fighterUnit, row, facesLeft) {
       const spec = fighterUnit.fighter.sprite || null;
       const node = el('div', { class: `pb-actor ${facesLeft ? 'is-enemy' : 'is-ally'}`, dataset: { row: String(row) } });
-      const actor = { unit: fighterUnit, spec, node, facesLeft, img: null, sheet: null, once: null, after: null, loop: null, frame: 0, next: 0 };
+      // Status effect names over their head (effect-labels.js). --head is how high the head is, as a share of --sprite-h.
+      const tags = el('div', { class: 'ff-tags', role: 'status', style: `--head:${spec ? 0.84 : fighterUnit.fighter.render ? 0.78 : 0.52}` });
+      const actor = { unit: fighterUnit, spec, node, tags, announced: new Set(), facesLeft, img: null, sheet: null, once: null, after: null, loop: null, frame: 0, next: 0 };
       if (spec) {
         // The box is --sprite-h tall (a share of the battlefield's height); the feet sit on the actor's point.
         const H = 'var(--sprite-h)';
@@ -932,6 +937,7 @@
         const picture = fighterUnit.fighter.render || fighterUnit.fighter.portrait;
         node.append(el('img', { class: `pb-still${fighterUnit.fighter.render ? '' : ' is-face'}`, src: picture, alt: '' }));
       }
+      node.append(tags);
       actors.set(key(fighterUnit), actor);
       return node;
     }
@@ -999,8 +1005,27 @@
         if (run && run.finished) run.finished.then(done, done); else setTimeout(done, 420);
       });
     }
+    /**
+     * The names over one fighter's head. While a turn plays (battle.shown) the engine already knows how it ends, so a
+     * name only appears once its effect has landed in the replay (announce); between turns it is the real state.
+     */
+    function drawTags(actor) {
+      const Labels = window.FFArenaEffectLabels;
+      if (!Labels || !battle.game) return;
+      const playing = Boolean(battle.shown);
+      if (!playing) actor.announced.clear();
+      const labels = Labels.labelsFor(E, battle.game, actor.unit, viewSide(), standing(actor.unit));
+      Labels.render(actor.tags, labels, { only: playing ? actor.announced : null });
+    }
     return {
       reset() { actors.clear(); game = null; },
+      /** An effect of this kind just landed on them in the replay: its name can show now. */
+      announce(ref, kind) {
+        const actor = actors.get(key(ref));
+        if (!actor) return;
+        if (kind) actor.announced.add(kind);
+        drawTags(actor);
+      },
       /** Life: a fallen fighter stands back up. */
       revive(ref) {
         const actor = actors.get(key(ref));
@@ -1029,6 +1054,7 @@
           actor.node.classList.toggle('is-focus', battle.view === (actor.unit.side === me ? 'ally' : 'enemy')
             && (actor.unit.side === me ? battle.focus.ally : battle.focus.enemy) === actor.unit.slot);
           if (!actor.once && standing(actor.unit) && actor.next === Infinity) actor.next = 0;
+          fx(() => drawTags(actor));
         }
         if (!ticker) ticker = setInterval(tick, 40);
       },
@@ -1516,6 +1542,7 @@
           break;
         case 'status':
           fx(() => window.BattleFX?.status(cardOf(event.target), event.harmful));
+          fx(() => Scene.announce(event.target, event.kind)); // its name over their head (effect-labels.js)
           await wait(180);
           break;
         case 'combo': {
@@ -1561,6 +1588,7 @@
           break;
         case 'wake':
           number(event.target, 'AWAKE', 'small');
+          fx(() => Scene.announce(event.target));
           break;
         case 'revive':
           // Life: they stand back up (the heal that follows brings their health back).
@@ -1573,6 +1601,7 @@
           break;
         case 'cleanse':
           number(event.target, 'CLEANSE', 'small heal');
+          fx(() => Scene.announce(event.target));
           await wait(220);
           break;
         case 'silenced':
@@ -1597,6 +1626,7 @@
           await wait(220);
           break;
         case 'cancel':
+          fx(() => Scene.announce(event.target));
           if (event.why !== 'dead') { number(event.target, 'ENDED', 'small'); await wait(220); }
           break;
         case 'death': {
@@ -1604,6 +1634,7 @@
           fx(() => Scene.play(event.target, 'ko', { hold: true, afterCurrent: true }));
           await within(hurting.get(shownKey(event.target)), 900);
           setShown(event.target, { alive: false });
+          fx(() => Scene.announce(event.target)); // nothing stays over a fallen fighter's head
           const target = cardOf(event.target);
           await within(fx(() => window.BattleFX?.death(target, { killerId: event.killerId, skillId: event.skillId })), 2600);
           cardsOf(event.target).forEach(node => node.classList.add('is-dead'));

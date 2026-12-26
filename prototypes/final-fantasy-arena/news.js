@@ -57,6 +57,11 @@
         text: 'Ending a turn now always opens the Confirm turn window. You pick which aether pays each random cost yourself (press a picked one to put it back), and drag your skills left or right to set their order: the one on the left is used first.',
       },
       {
+        title: 'Effect names over heads',
+        image: { src: 'art/news-effect-names.jpg', alt: 'A battle on a phone: Costs Up over the Warrior, Asleep over the Red Mage and Stunned over the enemy Thief' },
+        text: 'When an enemy stuns a character or puts another harmful effect on them, like Asleep, Silenced or Bleeding, its name now pops up over their head and stays until it ends. With more than one, the names take turns, marked 1/3, 2/3 and so on.',
+      },
+      {
         title: 'Skill classes',
         image: { src: 'art/news-classes.jpg', alt: 'The Vampire Lord\'s effects paused while he is stunned, and the class picker in the character editor' },
         items: [

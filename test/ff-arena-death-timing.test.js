@@ -32,6 +32,7 @@ function harness() {
   context.Scene = {
     cast: async () => look('cast'),
     play: async (ref, name, options = {}) => { if (ref.side === 1 && ref.slot === 0) look(`${name}${options.afterCurrent ? ' after hurt' : ''}`); },
+    announce: noop, // status effect names over heads (effect-labels.js)
   };
   const helpers = app.slice(app.indexOf('  const shownKey ='), app.indexOf('  function hpBox('));
   const playback = app.slice(app.indexOf('  async function playEvents('), app.indexOf('  function endMatch()'));
