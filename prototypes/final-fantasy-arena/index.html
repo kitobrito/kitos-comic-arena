@@ -156,7 +156,10 @@
           <input type="range" class="ff-sound-volume" min="0" max="100" step="5" value="50" aria-label="Sound volume (battle)">
           <span class="ff-sound-level" aria-hidden="true">50%</span>
         </div>
-      </div></div><img class="pb-move-icon" id="pb-move-icon" alt="" hidden><div class="pb-move-body is-wide" id="pb-move-body"></div><div class="pb-recent" id="pb-recent" aria-label="Recent moves"></div></section>
+      </div>
+      <!-- Phones: the box above takes too much of the Selected Move box (it squeezed the effects list, kito Dec 26), so a small
+           button opens the same controls in a window instead. -->
+      <button type="button" class="pb-sound-btn" id="pb-sound-open" aria-label="Music and sound volume" title="Music and sound volume"><svg class="ff-sound-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="ff-sound-note" d="M9 18V6.2l11-2.6v12.2"/><ellipse class="ff-sound-spk" cx="6.4" cy="18" rx="3" ry="2.3"/><ellipse class="ff-sound-spk" cx="17.4" cy="15.8" rx="3" ry="2.3"/></svg><svg class="ff-sound-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="ff-sound-spk" d="M3 9h4l5-4v14l-5-4H3z"/><path class="ff-sound-waves" d="M15.5 8.6a4.6 4.6 0 0 1 0 6.8M18.4 5.8a8.6 8.6 0 0 1 0 12.4"/></svg></button></div><img class="pb-move-icon" id="pb-move-icon" alt="" hidden><div class="pb-move-body is-wide" id="pb-move-body"></div><div class="pb-recent" id="pb-recent" aria-label="Recent moves"></div></section>
       <section class="ff-panel pb-skills" id="pb-skills" aria-label="Skills"></section>
       <div class="pb-actions">
         <div class="ff-panel pb-views">
@@ -235,6 +238,26 @@
     <button type="button" class="pb-btn" id="pb-log">Battle Log</button>
     <button type="button" class="pb-btn" id="pb-surrender">Surrender</button>
     <button type="button" class="pb-btn" data-close>Close</button>
+  </dialog>
+  <dialog id="sound-dialog" class="ff-panel ff-dialog ff-sound-dialog" aria-labelledby="sound-title">
+    <h2 class="ff-heading" id="sound-title">Music and sounds</h2>
+    <div class="ff-sound" role="group" aria-label="Music and sounds">
+        <div class="ff-sound-row" data-ff-sound>
+          <button type="button" class="ff-sound-mute" aria-pressed="false" aria-label="Mute music" title="Music on: press to mute">
+            <svg class="ff-sound-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="ff-sound-note" d="M9 18V6.2l11-2.6v12.2"/><ellipse class="ff-sound-spk" cx="6.4" cy="18" rx="3" ry="2.3"/><ellipse class="ff-sound-spk" cx="17.4" cy="15.8" rx="3" ry="2.3"/><path class="ff-sound-cross ff-sound-slash" d="M3 3l18 18"/></svg>
+          </button>
+          <input type="range" class="ff-sound-volume" min="0" max="100" step="5" value="50" aria-label="Music volume">
+          <span class="ff-sound-level" aria-hidden="true">50%</span>
+        </div>
+        <div class="ff-sound-row" data-ff-sfx>
+          <button type="button" class="ff-sound-mute" aria-pressed="false" aria-label="Mute sounds" title="Sounds on: press to mute">
+            <svg class="ff-sound-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="ff-sound-spk" d="M3 9h4l5-4v14l-5-4H3z"/><path class="ff-sound-waves" d="M15.5 8.6a4.6 4.6 0 0 1 0 6.8M18.4 5.8a8.6 8.6 0 0 1 0 12.4"/><path class="ff-sound-cross" d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg>
+          </button>
+          <input type="range" class="ff-sound-volume" min="0" max="100" step="5" value="50" aria-label="Sound volume">
+          <span class="ff-sound-level" aria-hidden="true">50%</span>
+        </div>
+      </div>
+    <div class="ff-dialog-buttons"><button type="button" class="ff-button" data-close>CLOSE</button></div>
   </dialog>
   <dialog id="missions-dialog" class="ff-panel ff-dialog ff-missions" aria-labelledby="missions-title">
     <h2 class="ff-heading" id="missions-title">Missions</h2>
