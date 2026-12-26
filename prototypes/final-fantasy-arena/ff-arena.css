@@ -1520,8 +1520,50 @@ body.ff-layout-classic .ff-battle { background: #02031a url('art/character-selec
 .ff-art-pick { margin-top: .4em; }
 /* Classic battle menu: the art switch gets its own row on computers, and a fifth button on phones. */
 #cl-art { grid-column: 1 / -1; }
-@media (max-aspect-ratio: 3/4) {
-  .cl-menu { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .cl-btn { font-size: calc(2.4 * var(--c)); }
-  #cl-art { grid-column: auto; }
+@media (max-aspect-ratio: 3/4) { #cl-art { grid-column: auto; } }
+
+/* ---- Battlefield hidden (kito, Dec 26) -----------------------------------------------------------
+   The characters fighting on the battlefield can be switched off (Battlefield: Show / Hide on character select, or in the
+   battle menus). Only the characters go: both layouts stay as they are, with the empty battlefield in its place. The
+   effect names that floated over a fighter's head show on their card instead (.ff-card-tags). */
+body.ff-hide-field .pb-actor, body.ff-hide-field .pb-bolt { display: none; }
+.ff-card-tags { display: none; }
+body.ff-hide-field .ff-card-tags {
+  display: flex; left: var(--tag-x, 0%); top: var(--tag-y, 60%); bottom: auto; z-index: 4; translate: var(--tag-shift, 0%) 0;
+  font-size: max(10px, calc(1.6 * var(--u, 6px)));
 }
+body.ff-hide-field .ff-card.is-dead .ff-card-tags { display: none; }
+/* Where the name sits on each card: over the bottom of the face, lined up with its left edge (the right edge for the
+   classic layout's enemy faces, which sit at the screen's edge). */
+.pb .ff-card.pb-card { --tag-x: calc(.4 * var(--u)); --tag-y: calc(5.4 * var(--u)); }
+@media (max-aspect-ratio: 3/4) { .pb .ff-card.pb-card { --tag-x: calc(.3 * var(--u)); --tag-y: calc(4.4 * var(--u)); } }
+.cl .ff-card.cl-card { --tag-y: calc(9.4 * var(--c)); }
+.cl .cl-foe .ff-card.cl-card { --tag-x: 100%; --tag-shift: -100%; }
+@media (max-aspect-ratio: 3/4) {
+  .cl .ff-card.cl-card { --tag-y: calc(12.4 * var(--c)); }
+  .cl-menu { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+/* Classic menu box: the battlefield switch beside the layout switch. */
+#cl-field { grid-column: 1 / -1; }
+@media not all and (max-aspect-ratio: 3/4) {
+  #cl-layout, #cl-field { grid-column: auto; font-size: calc(1.45 * var(--c)); padding-inline: calc(.3 * var(--c)); }
+}
+@media (max-aspect-ratio: 3/4) { #cl-field { grid-column: auto; } }
+.cl-btn[aria-pressed="true"] { border-color: #ffd34d; }
+.ff-select .ff-field-pick { margin-top: .35em; }
+/* Wide screens: the two switches (layout and battlefield) take two short rows, so the match modes sit closer together to
+   leave Your characters its height. */
+@media not all and (max-aspect-ratio: 3/4) {
+  .ff-select .ff-options .ff-menu li { margin: calc(.25 * var(--u)) 0; }
+  .ff-select .ff-options .ff-menu li:has(button[data-mode="quick"]) + li { margin-top: calc(.9 * var(--u)); }
+  .ff-select .ff-options .ff-menu button { padding-top: calc(.35 * var(--u)); padding-bottom: calc(.35 * var(--u)); font-size: calc(1.6 * var(--u)); letter-spacing: calc(.08 * var(--u)); white-space: nowrap; display: block; }
+  .ff-select .ff-layout-pick { margin-top: calc(.5 * var(--u)); gap: calc(.5 * var(--u)); }
+  .ff-select .ff-layout-pick .ff-label { min-width: calc(9.6 * var(--u)); }
+  .ff-select .ff-field-pick { margin-top: calc(.4 * var(--u)); }
+}
+
+/* Classic menu on phones with both switches (battlefield and character art): six buttons in two rows of three. */
+@media (max-aspect-ratio: 3/4) {
+  .cl-menu:has(#cl-art):has(#cl-field) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media not all and (max-aspect-ratio: 3/4) { .ff-select .ff-art-pick { margin-top: calc(.4 * var(--u)); } }
