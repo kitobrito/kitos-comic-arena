@@ -73,7 +73,7 @@ test('app.js asks only for sounds that exist, at the moments only it knows about
 });
 
 test('the held news post has a Sounds section', () => {
-  const [post] = require('../prototypes/final-fantasy-arena/news.js');
+  const post = require('../prototypes/final-fantasy-arena/news.js').find(entry => entry.key === 'ff-arena-starter-kits-v1');
   const section = post.sections.find(entry => entry.title === 'Sounds');
   assert.ok(section && /Final Fantasy I sounds/.test(section.text));
   assert.ok(fs.existsSync(path.join(folder, section.image.src)));
@@ -93,7 +93,8 @@ test('every skill in the roster has its own sound, and every sound file is there
   const { roster } = require('../prototypes/final-fantasy-arena/roster.js');
   const all = roster.flatMap(fighter => [...fighter.skills, ...fighter.skills.flatMap(skill => [...Object.values(skill.jack || {}), ...(skill.swap ? [skill.swap] : [])])]);
   for (const skill of all) assert.ok(skills[skill.id], `${skill.id} has a sound`);
-  for (const id of Object.keys(skills)) assert.ok(all.some(skill => skill.id === id), `${id} is a real skill`);
+  const passives = roster.map(fighter => fighter.passive).filter(Boolean);
+  for (const id of Object.keys(skills)) assert.ok([...all, ...passives].some(skill => skill.id === id), `${id} is a real skill`);
   for (const name of ['Physical', 'Magical', 'Affliction', 'Mental', 'Tactical']) assert.ok(classes[name], name);
   const files = new Set([...Object.values(skills), ...Object.values(classes)]);
   for (const file of files) {
@@ -111,7 +112,7 @@ test('a skill plays its sound as it is used, and the battle loads its skills\' s
 });
 
 test('the held news post has a Skill sounds section', () => {
-  const [post] = require('../prototypes/final-fantasy-arena/news.js');
+  const post = require('../prototypes/final-fantasy-arena/news.js').find(entry => entry.key === 'ff-arena-starter-kits-v1');
   const section = post.sections.find(entry => entry.title === 'Skill sounds');
   assert.ok(section && /Every skill now plays its own Final Fantasy I sound/.test(section.text));
   assert.ok(fs.existsSync(path.join(folder, section.image.src)));

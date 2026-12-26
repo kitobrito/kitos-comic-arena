@@ -1,0 +1,117 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const engine = require('../prototypes/final-fantasy-arena/engine');
+const missions = require('../prototypes/final-fantasy-arena/missions');
+const { roster } = require('../prototypes/final-fantasy-arena/roster');
+const lich = roster.find(fighter => fighter.id === 'lich');
+
+function setup() {
+  const game = engine.create({ teams: [['lich', 'warrior', 'monk'], ['warrior', 'white-mage', 'black-mage']], roster, random: () => 0 });
+  for (const pool of game.aether) for (const color of engine.AETHER) pool[color] = 10;
+  return { game, caster: game.teams[0][0], victim: game.teams[1][0] };
+}
+
+function cast(game, slot, skill, target) {
+  const source = game.teams[engine.active(game)][slot];
+  const costs = engine.effectiveSkill(game, source, skill).cost;
+  return engine.execute(game, [{ slot, skill, target }], engine.autoPayment(game.aether[source.side], costs));
+}
+
+function round(game) {
+  engine.endTurn(game);
+  return engine.endTurn(game);
+}
+const target = { side: 1, slot: 0 };
+
+test('Lich Drain steals health three times, blocks heals, and steals Aether on completion', () => {
+  const { game, caster, victim } = setup();
+  caster.hp = 40;
+  cast(game, 0, 0, target);
+  assert.equal(victim.hp, 90);
+  assert.equal(caster.hp, 50);
+  assert.equal(engine.has(game, victim, 'healBlock'), true);
+  engine.endTurn(game);
+  cast(game, 1, 1);
+  assert.equal(victim.hp, 90, 'Regen cannot heal a target affected by Rotting Earth');
+  assert.equal(engine.endTurn(game).some(event => event.type === 'drain'), false);
+  assert.equal(victim.hp, 80);
+  assert.equal(round(game).filter(event => event.type === 'drain').length, 1);
+  assert.equal(victim.hp, 70);
+  assert.equal(caster.hp, 70);
+  assert.equal(engine.statusesOf(game, victim, 'vulnerable')[0].amount, 5);
+  assert.equal(engine.has(game, victim, 'channel'), false);
+});
+
+test('a new skill interrupts a channel without awarding Rotting Earth or its finisher', () => {
+  const { game, victim } = setup();
+  cast(game, 0, 1, target);
+  round(game);
+  cast(game, 0, 2, { side: 1, slot: 1 });
+  round(game);
+  assert.equal(victim.hp, 80);
+  assert.equal(engine.has(game, victim, 'damageDown'), false);
+  assert.equal(engine.has(game, victim, 'vulnerable'), false);
+});
+
+test('completed Decays stack permanent damage changes, and only Lich benefits from Rotting Earth', () => {
+  const { game, caster, victim } = setup();
+  cast(game, 0, 1, target);
+  round(game);
+  round(game);
+  assert.equal(victim.hp, 70);
+  cast(game, 0, 1, target);
+  round(game);
+  round(game);
+  assert.equal(victim.hp, 25);
+  assert.equal(engine.statusesOf(game, victim, 'damageDown')[0].amount, 20);
+  assert.equal(engine.statusesOf(game, victim, 'vulnerable')[0].amount, 10);
+  cast(game, 1, 0, target);
+  assert.equal(victim.hp, 5, 'Lich’s teammate still deals 20');
+  engine.endTurn(game);
+  cast(game, 0, 0, { side: 0, slot: 0 });
+  assert.equal(caster.hp, 100, 'Decay reduces outgoing non-affliction damage');
+});
+
+test('Stop Time bypasses invulnerability and front-loads Deathfrost without a lingering channel', () => {
+  const { game, caster, victim } = setup();
+  victim.statuses.push({ kind: 'invulnerable', until: 10 });
+  cast(game, 0, 3);
+  assert.equal(engine.stunned(game, caster), false);
+  for (const other of game.teams.flat().filter(unit => unit !== caster)) assert.equal(engine.stunned(game, other), true);
+  assert.equal(engine.has(game, caster, 'fastChannel'), true);
+  round(game);
+  victim.statuses = [];
+  const events = cast(game, 0, 2, target);
+  assert.deepEqual(events.filter(event => event.type === 'damage').map(event => event.amount), [10, 10, 10, 25]);
+  assert.equal(victim.hp, 45);
+  assert.equal(engine.stunned(game, victim), true);
+  assert.equal(engine.has(game, victim, 'channel'), false);
+  assert.equal(engine.has(game, victim, 'vulnerable'), false);
+  assert.equal(engine.has(game, caster, 'fastChannel'), false);
+});
+
+test('Lich’s mission requires four consecutive Vampire Lord wins and ten in total', () => {
+  const state = missions.fresh();
+  const team = ['vampire-lord', 'warrior', 'monk'];
+  const play = (won = true, party = team, mode = 'bot') => missions.recordBattle(state, { roster, team: party, mode, won });
+  for (let count = 0; count < 3; count++) play();
+  play(false, team, 'local');
+  assert.equal(missions.progress(state, lich).streak.count, 3);
+  play();
+  play(false);
+  assert.equal(missions.progress(state, lich).streak.count, 4, 'a completed streak is retained');
+  for (let count = 0; count < 5; count++) play();
+  assert.equal(missions.unlocked(state, lich), false);
+  assert.equal(play().find(entry => entry.fighter === lich).justDone, true);
+  assert.equal(missions.unlocked(state, lich), true);
+
+  const withoutStreak = missions.fresh();
+  for (let count = 0; count < 10; count++) {
+    missions.recordBattle(withoutStreak, { roster, team, mode: 'quick', won: true });
+    missions.recordBattle(withoutStreak, { roster, team: ['warrior', 'monk', 'thief'], mode: 'ranked', won: true });
+  }
+  assert.equal(missions.progress(withoutStreak, lich).count, 10);
+  assert.equal(missions.unlocked(withoutStreak, lich), false);
+});

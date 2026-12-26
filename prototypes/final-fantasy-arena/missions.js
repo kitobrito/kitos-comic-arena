@@ -31,7 +31,9 @@
     const mission = fighter.mission;
     if (!mission) return { count: 0, goal: 0, done: true };
     const count = Math.min(mission.wins, state.wins[mission.id] || 0);
-    return { count, goal: mission.wins, done: state.done.includes(mission.id) || count >= mission.wins };
+    const streak = mission.streak ? { count: Math.min(mission.streak, state.wins[`${mission.id}:streak`] || 0), goal: mission.streak } : null;
+    return { count, goal: mission.wins, ...(streak ? { streak } : {}),
+      done: state.done.includes(mission.id) || (count >= mission.wins && (!streak || streak.count >= streak.goal)) };
   }
 
   /** Whether a fighter can be picked: no mission, or its mission is done. */
@@ -61,15 +63,25 @@
     const moved = [];
     for (const { fighter, mission } of list(roster)) {
       if (state.done.includes(mission.id) || !(mission.modes || COUNTED_MODES).includes(mode)) continue;
+      const qualifies = counts(mission, roster, team);
+      if (mission.streak) {
+        const key = `${mission.id}:streak`;
+        const before = state.wins[key] || 0;
+        if (won && qualifies) state.wins[key] = Math.min(mission.streak, before + 1);
+        else if (before && before < mission.streak) {
+          state.wins[key] = 0;
+          moved.push({ fighter, ...progress(state, fighter), justDone: false, reset: true });
+        }
+      }
       // "In a row": a loss in a mode that counts starts the count again.
       if (!won) {
         if (mission.inRow && state.wins[mission.id]) { state.wins[mission.id] = 0; moved.push({ fighter, ...progress(state, fighter), justDone: false, reset: true }); }
         continue;
       }
-      if (!counts(mission, roster, team)) continue;
+      if (!qualifies) continue;
       state.wins[mission.id] = Math.min(mission.wins, (state.wins[mission.id] || 0) + 1);
       const now = progress(state, fighter);
-      if (now.count >= mission.wins) state.done.push(mission.id);
+      if (now.done) state.done.push(mission.id);
       moved.push({ fighter, ...now, done: state.done.includes(mission.id), justDone: state.done.includes(mission.id) });
     }
     return moved;

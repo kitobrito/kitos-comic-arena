@@ -127,8 +127,8 @@
     var card = el('section', 'ff-home-kit');
     card.id = 'ff-kit-' + fighter.id;
     var head = el('div', 'ff-home-kit-head');
-    var face = link(ROOT, '', 'ff-home-kit-face');
-    face.setAttribute('aria-label', 'Play ' + fighter.name);
+    var face = link(CHARACTERS + '?character=' + encodeURIComponent(fighter.id), '', 'ff-home-kit-face');
+    face.setAttribute('aria-label', 'View ' + fighter.name + ' in Characters & Skills');
     face.appendChild(img(fighter.portrait, fighter.name));
     head.appendChild(face);
     var copy = el('div');
