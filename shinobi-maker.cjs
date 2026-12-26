@@ -109,7 +109,9 @@ module.exports = function shinobiMaker(router, deps) {
         if (entry.kind === 'rework' && !current(entry.of)) return { spec: null, problems: ['The character being reworked is no longer in the game.'] };
         const own = entry.kind === 'rework' ? entry.of : entry.characterId;
         const names = roster.filter(fighter => fighter.id !== own).map(fighter => fighter.name);
-        const result = Made.clean(body, { base, names });
+        const fighterIds = roster.filter(fighter => fighter.id !== own && !fighter.retired && !fighter.squadOf).map(fighter => fighter.id);
+        // A character in the code keeps the mission the code gives it; only characters made here get one from the maker.
+        const result = Made.clean(base ? { ...body, mission: null } : body, { base, names, fighterIds });
         // Classes the code wrote on a kept skill (Unique and the like) stay as they were.
         if (base) {
             result.spec.skills.forEach((skill, index) => {
@@ -270,6 +272,12 @@ module.exports = function shinobiMaker(router, deps) {
     const skillKey = skill => JSON.stringify({ name: skill.name, description: skill.description, classes: [...(skill.classes || [])].sort(),
         cost: skill.cost, cooldown: Number(skill.cooldown) || 0, picture: skill.picture || '', keep: Boolean(skill.keep),
         ...(skill.keep ? {} : { target: skill.target, effects: skill.effects }) });
+    // How players get a new character, for its launch post.
+    function unlockWords(spec) {
+        const mission = Made.missionOf(spec, Made.fighter(spec.id) ?? current(spec.id));
+        if (!mission) return ' and is available to everyone';
+        return `. To unlock them, reach ${Made.CATALOG.ranks[spec.mission.rank]} and finish the mission ${mission.name}: ${mission.objectives[0].replace(/\.$/, '')}`;
+    }
     const changedSkillNames = (before, after) => after.skills.filter((skill, index) => {
         const old = before?.skills?.[index];
         return !old || skillKey(old) !== skillKey(skill);
@@ -321,7 +329,7 @@ module.exports = function shinobiMaker(router, deps) {
                 title: entry.kind === 'rework' ? `Shinobi Arena: ${name} reworked` : `Shinobi Arena: ${name} joins the battle`,
                 paragraphs: [entry.newsText || (entry.kind === 'rework'
                     ? `${name} has been reworked.${changed.length ? ' Here are the changed skills.' : ''}`
-                    : `${name} joins Shinobi Arena and is available to everyone. Here is the full kit.`)],
+                    : `${name} joins Shinobi Arena${unlockWords(spec)}. Here is the full kit.`)],
                 block: entry.kind === 'rework'
                     ? (changed.length ? { type: 'character', id, skills: changed } : { type: 'character', id, allSkills: true })
                     : { type: 'character', id, allSkills: true },

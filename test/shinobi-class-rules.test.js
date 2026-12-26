@@ -188,12 +188,12 @@ test('the Ongoing and Channeled news post goes out at startup with its own id', 
   const news = { updateOne: async (query, update) => { queries.push(query); saved.push(update); } };
   await require('../shinobi-ongoing-channeled-news.cjs')(news, { findOne: async () => null, updateOne: async () => {} },
     function ObjectId(value) { this.id = value; });
-  assert.equal(queries[0]._id.id, '6a211c1100000000000000c8');
+  assert.equal(queries[0]._id.id, '6a211c1100000000000000c9');
   const text = saved[0].$set.paragraphs.join(' ');
   for (const part of ['Ongoing', 'Channeled', 'new skill']) assert.ok(text.includes(part), part);
   const root = path.join(__dirname, '..');
   assert.ok(fs.readFileSync(path.join(root, 'server.js'), 'utf8').includes("require('./shinobi-ongoing-channeled-news.cjs')"));
   const others = fs.readdirSync(root).filter(file => file.endsWith('.cjs') && file !== 'shinobi-ongoing-channeled-news.cjs')
-    .filter(file => fs.readFileSync(path.join(root, file), 'utf8').includes('6a211c1100000000000000c8'));
+    .filter(file => fs.readFileSync(path.join(root, file), 'utf8').includes('6a211c1100000000000000c9'));
   assert.deepEqual(others, []);
 });
