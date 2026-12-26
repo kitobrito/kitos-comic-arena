@@ -75,6 +75,7 @@ const { syncNeganBattleFramesNews } = require('./sync_negan_battle_frames_news')
 const { syncComicBattleAuditNews } = require('./sync_comic_battle_audit_news');
 const { syncPokemonBattleAuditNews } = require('./sync_pokemon_battle_audit_news');
 const { syncClassRulesNews } = require('./sync_class_rules_news');
+const { syncOngoingClassNews } = require('./sync_ongoing_class_news');
 const { syncCharacterMakerNews } = require('./sync_character_maker_news');
 const { syncNewsSkillPicturesNews } = require('./sync_news_skill_pictures_news');
 const { syncHulkRageMeterNews } = require('./sync_hulk_rage_meter_news');
@@ -9132,7 +9133,27 @@ const applyCharacterOverrides = (baseCharacters = []) => {
     );
 };
 
+// The Action skill class is called Ongoing (Dec 2026). Characters saved in the editor or the Character Maker
+// before that still say Action; this shows and plays them as Ongoing (classes arrays and classesHtml, at any depth).
+const renameActionSkillClass = (value, depth = 0) => {
+    if (!value || typeof value !== 'object' || depth > 12) return;
+    if (Array.isArray(value)) {
+        value.forEach((entry) => renameActionSkillClass(entry, depth + 1));
+        return;
+    }
+    if (Array.isArray(value.classes) && value.classes.includes('Action')) {
+        value.classes = require('./scripts/arena-class-rules').renameActionClass(value.classes);
+    }
+    if (typeof value.classesHtml === 'string' && /\bAction\b/.test(value.classesHtml)) {
+        value.classesHtml = require('./scripts/arena-class-rules').renameActionClass(value.classesHtml);
+    }
+    Object.keys(value).forEach((key) => {
+        if (key !== 'classes' && value[key] && typeof value[key] === 'object') renameActionSkillClass(value[key], depth + 1);
+    });
+};
+
 const rebuildCharacterCatalog = (nextCharacters) => {
+    renameActionSkillClass(nextCharacters);
     charactersData = rewriteMirroredExternalImageUrls(
         Array.isArray(nextCharacters) ? nextCharacters : []
     );
@@ -15122,6 +15143,8 @@ async function initDb() {
     console.log('Synced the Comic Arena and Pokemon Arena battle bug fixes news posts.');
     await syncClassRulesNews(db);
     console.log('Synced the Comic Arena and Pokemon Arena skill class news posts.');
+    await syncOngoingClassNews(db);
+    console.log('Synced the Comic Arena and Pokemon Arena Ongoing class news posts.');
     await syncCharacterMakerNews(db);
     console.log('Synced the Comic Arena and Pokemon Arena Character Maker news posts.');
     await syncNewsSkillPicturesNews(db);

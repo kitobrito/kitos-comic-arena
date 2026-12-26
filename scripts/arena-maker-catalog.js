@@ -18,7 +18,7 @@
 
   const ACTION_TEXT = {
     Instant: 'Happens at once. Any effect it leaves keeps going even if the user is stunned or the target becomes invulnerable.',
-    Action: 'An effect that lasts. It pauses while the user is stunned or the target is invulnerable, and picks up again after.',
+    Ongoing: 'An effect that lasts. It pauses while the user is stunned or the target is invulnerable, and picks up again after. (Called Action before.)',
     Control: 'An effect that lasts. It ends for good if the user is stunned or the target becomes invulnerable.',
     Channeled: 'Like Control, and it also ends if the user uses another skill while it is going.',
   };
@@ -413,7 +413,8 @@
 
   function cleanClasses(raw, arenaId) {
     const allowed = classesFor(arenaId);
-    const list = Array.isArray(raw) ? raw.map(String) : [];
+    // Action is the old name for Ongoing (Dec 2026).
+    const list = Array.isArray(raw) ? raw.map(String).map(x => (x === 'Action' ? 'Ongoing' : x)) : [];
     const pick = (names, one) => { const found = names.filter(x => list.indexOf(x) !== -1); return one ? found.slice(0, 1) : found; };
     const damage = pick(allowed.damage, true);
     const action = pick(allowed.actions, true);
