@@ -47,6 +47,11 @@
         text: 'Buttons and menus now play Final Fantasy I sounds: taps, the equip sound as someone joins your team, a buzz for what you can\'t do, the encounter sound as a battle starts, and victory, defeat and mission sounds. The music\'s mute and volume cover them too.',
       },
       {
+        title: 'Skill sounds',
+        image: { src: 'art/news-skill-sounds.jpg', alt: 'The Warrior using Sword Slash in a battle on a phone' },
+        text: 'Every skill now plays its own Final Fantasy I sound as it\'s used: Fire, Blizzard, Thunder, Cure, Life and the other spells sound like the originals, swords slash, fists hit and the Vampire Lord turns into bats.',
+      },
+      {
         title: 'Skill classes',
         image: { src: 'art/news-classes.jpg', alt: 'The Vampire Lord\'s effects paused while he is stunned, and the class picker in the character editor' },
         items: [
