@@ -1041,6 +1041,8 @@ body:has(#select:not([hidden]))::before { display: none; }
 .ff-mission-title span { color: #ffd6e0; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; }
 .ff-mission.is-done .ff-mission-title span { color: #9fe8ef; }
 .ff-mission-text { font-size: 13px; color: #e7ecff; }
+/* A mission character switched on for administrators on the Characters & Skills page (kito, Dec 26). */
+.ff-mission p.ff-mission-admin, .ff-mission-row p.ff-mission-admin { margin: 6px 0 0; color: #ffe98a; font-size: 12px; }
 .ff-mission-bar { position: relative; display: block; height: 14px; border: 2px solid #eef1fa; border-radius: 4px; background: #05082e; overflow: hidden; }
 .ff-mission-bar i { display: block; height: 100%; background: linear-gradient(180deg, #ff9db8, #b0123d); }
 .ff-mission-bar b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #fff; text-shadow: 1px 1px 0 #000; }
