@@ -110,6 +110,7 @@
           'Both teams face each other on a castle battlefield and act out every skill.',
           'Classic blue menus in a pixel font, with the timer and your aether at the top.',
           'Aim a skill and that character\'s other skills grey out. Its picture waits on the target with a gold edge until you press Confirm.',
+          'While you aim a skill, press anywhere on a character\'s card to pick them: their face, effect boxes, name or health bar.',
           'Health bars fade from green through yellow to red.',
           'Random aether is a black crystal, cooldowns count only your own turns and pictures stay loaded.',
           'A skill on cooldown shows the turns left as a big number in the middle of its picture.',

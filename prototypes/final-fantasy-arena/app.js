@@ -472,10 +472,10 @@
 
     const rows = [me, them].map(side => game.teams[side].map(fighterUnit => {
       const targetable = candidates.has(fighterUnit);
-      if (side === them) return el('div', { class: 'ff-panel ff-row' }, effects(fighterUnit), card(fighterUnit, targetable));
+      if (side === them) return pickAnywhere(el('div', { class: 'ff-panel ff-row' }, effects(fighterUnit), card(fighterUnit, targetable)), fighterUnit);
       const queued = battle.queue.find(entry => entry.slot === fighterUnit.slot);
       const queuedSkill = queued && E.skillAt(game, fighterUnit, queued.skill);
-      return el('div', { class: 'ff-panel ff-row' },
+      return pickAnywhere(el('div', { class: 'ff-panel ff-row' },
         card(fighterUnit, targetable),
         el('button', { type: 'button', class: `ff-queued${queued ? ' filled' : ''}`, 'aria-label': queued ? `Cancel ${queuedSkill.name}` : 'No skill picked',
           onclick: () => { if (queued) { battle.queue = battle.queue.filter(entry => entry !== queued); renderBattle(); } } },
@@ -494,7 +494,7 @@
           }, el('img', { src: skill.icon, alt: '' }), cooldown && fighterUnit.alive
             ? el('span', { class: 'ff-cd', 'aria-label': `${cooldown} turn${cooldown === 1 ? '' : 's'} of cooldown left` }, String(cooldown)) : null);
         })),
-        effects(fighterUnit));
+        effects(fighterUnit)), fighterUnit, '.ff-skills, .ff-queued');
     }));
     $('#side-left').replaceChildren(...rows[0]);
     $('#side-right').replaceChildren(...rows[1]);
@@ -746,7 +746,7 @@
     }
     while (slots.length < 6) slots.push(el('span', { class: 'pb-slot', 'aria-hidden': 'true' }));
     const open = () => phoneCardClick(fighterUnit);
-    return el('div', {
+    return pickAnywhere(el('div', {
       class: `ff-card character-card pb-card${standing(fighterUnit) ? '' : ' is-dead'}${targetable ? ' is-targetable' : ''}${E.stunned(game, fighterUnit) ? ' is-stunned' : ''}${focused ? ' is-focus' : ''}`,
       role: 'button', tabindex: '0',
       dataset: { characterId: fighterUnit.id, sideIndex: String(fighterUnit.side), slot: String(fighterUnit.slot) },
@@ -754,7 +754,7 @@
       onclick: open, onkeydown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } },
     }, el('img', { class: 'character-face', src: fighterUnit.fighter.portrait, alt: '' }),
     nameLine(fighterUnit.fighter.name, { class: 'ff-card-name' }), passiveBadge(fighterUnit),
-    el('span', { class: 'pb-slots' }, slots.slice(0, 6)), hpBox(fighterUnit));
+    el('span', { class: 'pb-slots' }, slots.slice(0, 6)), hpBox(fighterUnit)), fighterUnit);
   }
 
   function showAllEffects(fighterUnit) {
@@ -1111,6 +1111,27 @@
     const aim = E.targets(game, fighterUnit, index).mode;
     infoHint(aim === 'two' ? 'Pick two highlighted characters to target them.'
       : aim === 'all' || aim === 'random' ? 'Pick any highlighted character to use it.' : 'Pick a highlighted character to target them.');
+  }
+
+  // While a skill is being aimed, can this character be picked as its target?
+  function aimable(fighterUnit) {
+    const game = battle.game;
+    if (!game || !battle.picking || !humanTurn()) return false;
+    const actor = game.teams[E.active(game)][battle.picking.slot];
+    return Boolean(actor) && E.targets(game, actor, battle.picking.skill).candidates.includes(fighterUnit);
+  }
+
+  // While aiming, a press anywhere on a character's card picks them, effect boxes, name and health bar included
+  // (kito, Dec 26), not only the portrait. Runs before the boxes' own presses, which still open an effect otherwise.
+  // `skip` names parts that keep their own press, like your character's skill buttons on a computer.
+  function pickAnywhere(node, fighterUnit, skip = null) {
+    node.addEventListener('click', event => {
+      if (!aimable(fighterUnit) || (skip && event.target.closest(skip))) return;
+      event.stopPropagation();
+      event.preventDefault();
+      clickCard(fighterUnit);
+    }, true);
+    return node;
   }
 
   function clickCard(fighterUnit) {
