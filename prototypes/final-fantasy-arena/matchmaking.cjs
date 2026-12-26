@@ -78,6 +78,18 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         const ranked = rankedOf(user);
         return { name: user.username, avatarUrl: avatarOf(user?.profile?.avatarUrl), level: ranked.level, wins: ranked.wins, losses: ranked.losses, bot: false };
     }
+    // The arena's number one: the real player with the most ranked experience. Their battles show the Crystal Sovereign
+    // rank hat in the classic layout (kito, Dec 26). Players with no experience yet are never number one.
+    async function isTopPlayer(user) {
+        const mine = rankedOf(user).experience;
+        if (!mine) return false;
+        try {
+            const cursor = getUsers()?.find?.({ 'finalFantasyArena.ranked.experience': { $gt: mine } }, { projection: { _id: 1 } });
+            if (!cursor?.toArray) return false;
+            const above = await (cursor.limit ? cursor.limit(1) : cursor).toArray();
+            return above.length === 0;
+        } catch { return false; }
+    }
     function botProfile(account) {
         // The shared list goes up to level 50, like the ladders it comes from.
         return { name: account.username, avatarUrl: avatarOf(account.avatarUrl), level: Math.min(MAX_LEVEL, Math.max(1, Math.floor(Number(account.level) || 1))),
@@ -222,6 +234,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         waiting.delete(name);
         const fresh = await getUsers()?.findOne?.({ username: name }) || user;
         const profile = profileOf(fresh);
+        if (await isTopPlayer(fresh)) profile.top = true;
         const other = [...waiting.entries()].find(([otherName, entry]) => otherName !== name && entry.mode === body.mode);
         if (other) {
             const [otherName, entry] = other;

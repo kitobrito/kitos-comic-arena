@@ -1213,3 +1213,277 @@ body:has(#select:not([hidden]))::before { display: none; }
 /* The Music and sounds window (phones): both rows, full size. */
 .ff-sound-dialog .ff-sound { --s: 44px; display: flex; margin: 0 auto 16px; width: max-content; }
 .ff-sound-dialog .ff-sound-volume { width: calc(3.6 * var(--s)); }
+
+/* ---- Classic layout (kito, Dec 26) ----------------------------------------------------------------
+   The classic arena battle screen in Final Fantasy blue boxes, picked on character select or from the battle menu.
+   A 150 x 108 stage (--c is one unit) that fits the screen: names and aether across the top, your three characters
+   down the left (face and health, effect icons, then a blue box with the skill picked this turn and their skills),
+   the enemy's faces down the right, the battlefield between them and the menu and info boxes along the bottom. */
+.cl { display: none; }
+body.ff-layout-classic .ff-battle > .pb { display: none; }
+body.ff-layout-classic .ff-battle > .cl { display: grid; }
+.cl {
+  --c: min(calc(100vw / 150), calc(100vh / 108));
+  --u: calc(.95 * var(--c)); /* the shared info and recent move styles size from --u */
+  position: relative; box-sizing: border-box; width: calc(150 * var(--c)); height: calc(108 * var(--c));
+  padding: calc(1.4 * var(--c)); gap: calc(1.2 * var(--c));
+  grid-template-columns: calc(82 * var(--c)) minmax(0, 1fr) calc(26 * var(--c));
+  grid-template-rows: calc(15 * var(--c)) minmax(0, 1fr) calc(24 * var(--c));
+  grid-template-areas: "top top top" "allies mid enemies" "foot foot foot";
+  font-family: 'DotGothic16', var(--ff-font); color: #fff;
+  text-shadow: calc(.22 * var(--c)) calc(.22 * var(--c)) 0 rgba(0, 0, 0, .65);
+  background: linear-gradient(180deg, rgba(4, 8, 40, .45), rgba(4, 8, 40, .25) 40%, rgba(4, 8, 40, .6)),
+    url('art/character-select-background.jpg') center / cover no-repeat;
+}
+@supports (height: 1dvh) { .cl { --c: min(calc(100vw / 150), calc(100dvh / 108)); } }
+body.ff-layout-classic .ff-battle { background: #02031a url('art/character-select-background.jpg') center / cover no-repeat; }
+.cl button { font-family: inherit; color: #fff; text-shadow: inherit; }
+.cl .ff-panel {
+  background: linear-gradient(180deg, #1b2ab6 0%, #0f1a8c 55%, #080f6a 100%);
+  border: calc(.45 * var(--c)) solid #fff; border-radius: calc(1.2 * var(--c));
+  box-shadow: 0 0 0 calc(.28 * var(--c)) #02031a, 0 calc(.6 * var(--c)) calc(1.4 * var(--c)) rgba(0, 0, 0, .5);
+}
+
+/* Top: you, the ready button with the time and your aether, them */
+.cl-top { grid-area: top; display: grid; grid-template-columns: minmax(0, 1fr) calc(54 * var(--c)) minmax(0, 1fr); gap: calc(1.2 * var(--c)); min-height: 0; }
+.cl-who { display: flex; align-items: center; gap: calc(1.2 * var(--c)); padding: calc(.8 * var(--c)) calc(1.2 * var(--c)); min-width: 0; }
+.cl-them { flex-direction: row-reverse; text-align: right; cursor: pointer; }
+.cl-avatar { flex: none; width: calc(10.5 * var(--c)); height: calc(10.5 * var(--c)); object-fit: cover; border: calc(.4 * var(--c)) solid #fff; border-radius: calc(.8 * var(--c)); background: #0a1050; image-rendering: pixelated; box-sizing: border-box; }
+.cl-who-text { min-width: 0; }
+.cl-who h2 { margin: 0; font-size: calc(3.2 * var(--c)); font-weight: 400; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cl-who p { margin: calc(.4 * var(--c)) 0 0; font-size: calc(1.9 * var(--c)); letter-spacing: calc(.2 * var(--c)); color: var(--ff-teal); }
+.cl-who.is-turn { border-color: #ffd34d; }
+.cl-who.is-turn p { color: #ffd34d; }
+.cl-center { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto auto; gap: calc(.5 * var(--c)) calc(1 * var(--c)); align-content: center; padding: calc(.7 * var(--c)) calc(1.2 * var(--c)); }
+.cl-ready {
+  grid-column: 1 / -1; padding: calc(.5 * var(--c)); font-size: calc(2.6 * var(--c)); letter-spacing: calc(.35 * var(--c)); line-height: 1.1;
+  border: calc(.35 * var(--c)) solid #8aa0e6; border-radius: calc(.9 * var(--c)); background: rgba(2, 3, 26, .45); cursor: pointer;
+}
+.cl-ready:not(:disabled) { border-color: #ffd34d; background: linear-gradient(180deg, #4f6ae0, #1c2c92); box-shadow: 0 0 calc(1.2 * var(--c)) rgba(255, 211, 77, .6); }
+.cl-ready:not(:disabled):hover { filter: brightness(1.15); }
+.cl-ready:disabled { color: #cfd8ff; cursor: default; }
+.cl-timer { grid-column: 1 / -1; height: calc(1 * var(--c)); border-width: calc(.2 * var(--c)); border-radius: calc(.5 * var(--c)); }
+.cl-aether { display: flex; align-items: center; justify-content: space-between; gap: calc(1 * var(--c)); font-size: calc(2.1 * var(--c)); min-width: 0; }
+.cl-aether .ff-aether-count { display: inline-flex; align-items: center; gap: calc(.3 * var(--c)); }
+.cl-aether .chakra-box { display: inline-block; width: calc(2.2 * var(--c)); height: calc(2.5 * var(--c)); }
+.cl-aether .ff-crystal { width: 100%; height: 100%; vertical-align: 0; }
+.cl-aether b { font-weight: 400; }
+.cl-aether .is-reserved b { color: #ffd34d; }
+.cl-aether-total { color: #cfd8ff; white-space: nowrap; }
+.cl-exchange {
+  padding: calc(.3 * var(--c)) calc(1 * var(--c)); font-size: calc(1.6 * var(--c)); letter-spacing: calc(.15 * var(--c)); white-space: nowrap;
+  border: calc(.3 * var(--c)) solid #8aa0e6; border-radius: calc(.7 * var(--c)); background: rgba(2, 3, 26, .45); cursor: pointer;
+}
+.cl-exchange:not(:disabled):hover { border-color: #fff; }
+.cl-exchange:disabled { opacity: .45; cursor: default; }
+
+/* Your characters */
+.cl-allies { grid-area: allies; display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: calc(1.2 * var(--c)); min-height: 0; }
+.cl-row { display: grid; grid-template-columns: calc(15 * var(--c)) minmax(0, 1fr); grid-template-rows: calc(3.8 * var(--c)) minmax(0, 1fr); gap: calc(.5 * var(--c)) calc(1.2 * var(--c)); align-items: center; min-height: 0; }
+.cl-row > .cl-card { grid-row: 1 / 3; }
+.cl-row > .cl-icons { grid-column: 2; grid-row: 1; }
+.cl-skillbar { grid-column: 2; grid-row: 2; align-self: stretch; display: flex; align-items: center; gap: calc(1.1 * var(--c)); padding: calc(.8 * var(--c)) calc(1.2 * var(--c)); min-width: 0; }
+.cl-queued, .cl-skill {
+  position: relative; flex: 0 1 calc(11 * var(--c)); max-height: 100%; aspect-ratio: 1; padding: 0; overflow: hidden;
+  border: calc(.3 * var(--c)) solid #fff; border-radius: calc(.6 * var(--c)); background: #0a1050; cursor: pointer;
+}
+.cl-queued img, .cl-skill img, .cl-icon img, .cl-peek-skill img { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.cl-queued { margin-right: calc(.8 * var(--c)); border-style: dashed; border-color: #8aa0e6; background: rgba(2, 3, 26, .55); cursor: default; }
+.cl-queued > span { display: grid; place-items: center; height: 100%; font-size: calc(5.6 * var(--c)); color: rgba(207, 216, 255, .45); }
+.cl-queued.is-filled { border-style: solid; border-color: #ffd34d; box-shadow: 0 0 calc(1 * var(--c)) rgba(255, 211, 77, .8); cursor: pointer; }
+.cl-skill:not(.is-off):hover { box-shadow: 0 0 calc(1 * var(--c)) rgba(255, 255, 255, .6); }
+.cl-skill[aria-pressed="true"] { border-color: #ffd34d; box-shadow: 0 0 calc(1.3 * var(--c)) rgba(255, 211, 77, .9); }
+.cl-skill.is-queued { border-color: #ffd34d; }
+.cl-skill.is-boosted { border-color: #6fd2ff; }
+.cl-skill.is-off img { filter: grayscale(.85) brightness(.6); }
+.cl-skill.is-cooling img, .cl-peek-skill.is-cooling img { filter: grayscale(1) brightness(.45); }
+.cl-cd {
+  position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
+  font-size: calc(6 * var(--c)); line-height: 1; color: #fff;
+  --o: calc(.4 * var(--c));
+  text-shadow: var(--o) 0 0 #000, calc(-1 * var(--o)) 0 0 #000, 0 var(--o) 0 #000, 0 calc(-1 * var(--o)) 0 #000,
+    var(--o) var(--o) 0 #000, calc(-1 * var(--o)) var(--o) 0 #000, var(--o) calc(-1 * var(--o)) 0 #000, calc(-1 * var(--o)) calc(-1 * var(--o)) 0 #000;
+}
+.cl-row.is-dead .cl-skillbar { filter: grayscale(.7) brightness(.7); }
+
+/* Faces with health (both teams) */
+.cl .ff-card.cl-card { display: grid; gap: calc(.5 * var(--c)); width: calc(15 * var(--c)); padding: 0; background: none; border: 0; cursor: pointer; }
+.cl .cl-card .character-face { width: calc(15 * var(--c)); height: calc(14 * var(--c)); object-fit: cover; border: calc(.4 * var(--c)) solid #fff; border-radius: calc(.9 * var(--c)); box-sizing: border-box; background: #0a1050; image-rendering: pixelated; }
+.cl .cl-card.is-focus .character-face { border-color: #ffd34d; }
+.cl .cl-card .ff-hp { position: relative; display: block; height: calc(3 * var(--c)); margin: 0; }
+.cl .cl-card .ff-hp > span { display: none; }
+.cl .cl-card .ff-hp .ff-gauge { position: absolute; inset: 0; height: auto; border: calc(.25 * var(--c)) solid #fff; border-radius: calc(.5 * var(--c)); }
+.cl .cl-card .ff-hp b { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; font-size: calc(1.9 * var(--c)); font-weight: 400; line-height: 1; }
+.cl .ff-card.cl-card.is-dead::after { width: calc(15 * var(--c)); height: calc(14 * var(--c)); font-size: calc(5 * var(--c)); }
+.cl .ff-card.cl-card.is-targetable::before { left: calc(-1.4 * var(--c)); top: calc(5 * var(--c)); width: calc(4.4 * var(--c)); height: calc(2.9 * var(--c)); }
+.cl-foe .cl-card .character-face { scale: -1 1; }
+
+/* Effect icons beside each face */
+.cl-icons { display: flex; flex-wrap: wrap; align-content: flex-start; gap: calc(.5 * var(--c)); min-width: 0; min-height: 0; }
+.cl-icon {
+  position: relative; width: calc(3.6 * var(--c)); height: calc(3.6 * var(--c)); padding: 0; overflow: hidden; flex: none;
+  border: calc(.22 * var(--c)) solid #8aa0e6; border-radius: calc(.45 * var(--c)); background: rgba(2, 3, 26, .6); cursor: pointer;
+}
+.cl-icon.harmful { border-color: #ff9db8; }
+.cl-icon.is-halted img { filter: grayscale(1); }
+.cl-icon.is-pending { border-style: dashed; border-color: #ffd34d; animation: pb-pending 1.2s ease-in-out infinite; }
+.cl-icon b { position: absolute; right: 0; bottom: 0; padding: 0 calc(.2 * var(--c)); font-size: calc(1.3 * var(--c)); font-weight: 400; line-height: 1; background: rgba(0, 0, 0, .75); }
+.cl-icon.cl-more { display: grid; place-items: center; color: #ffd34d; font-size: calc(1.4 * var(--c)); }
+
+/* The enemy's characters: effect icons to the left of each face */
+.cl-enemies { grid-area: enemies; display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: calc(1.2 * var(--c)); min-height: 0; }
+.cl-foe { display: grid; grid-template-columns: minmax(0, 1fr) calc(15 * var(--c)); gap: calc(.8 * var(--c)); align-items: center; min-height: 0; }
+.cl-foe > .cl-icons { justify-content: flex-end; align-self: start; padding-top: calc(.6 * var(--c)); }
+
+/* The battlefield between the teams, and the skills of whoever was pressed last under it */
+.cl-mid { grid-area: mid; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: calc(1 * var(--c)); min-width: 0; min-height: 0; }
+.cl-scene-slot { position: relative; display: grid; min-height: 0; }
+.cl .pb-scene {
+  grid-row: auto; grid-column: auto; width: 100%; height: 100%; box-sizing: border-box;
+  border: calc(.45 * var(--c)) solid #fff; border-radius: calc(1.2 * var(--c)); box-shadow: 0 0 0 calc(.28 * var(--c)) #02031a;
+  --sprite-h: min(20cqh, 38cqw); --row0: 42%; --row1: 67%; --row2: 92%; --ally-x: 27%; --enemy-x: 73%;
+}
+.cl-peek { padding: calc(.6 * var(--c)) calc(.8 * var(--c)) calc(.8 * var(--c)); }
+.cl-peek-hint { margin: 0 0 calc(.5 * var(--c)); font-size: calc(1.7 * var(--c)); text-align: center; color: #cfd8ff; }
+.cl-peek-row { display: flex; justify-content: center; gap: calc(.6 * var(--c)); }
+.cl-peek-skill {
+  position: relative; flex: 0 1 calc(6 * var(--c)); aspect-ratio: 1; padding: 0; overflow: hidden;
+  border: calc(.25 * var(--c)) solid #8aa0e6; border-radius: calc(.5 * var(--c)); background: #0a1050; cursor: pointer;
+}
+.cl-peek-skill:hover { border-color: #fff; }
+.cl-peek-skill .cl-cd { font-size: calc(3.4 * var(--c)); --o: calc(.25 * var(--c)); }
+.cl-peek-skill.is-passive { border-color: #4fd2dc; }
+.cl-peek-skill.is-passive b { position: absolute; right: 0; bottom: 0; padding: 0 calc(.25 * var(--c)); font-size: calc(1.3 * var(--c)); font-weight: 400; color: #4fd2dc; background: rgba(0, 0, 0, .75); line-height: 1.1; }
+
+/* Bottom: menu, then the info box (picture, text, recent moves or a character's effects) */
+.cl-foot { grid-area: foot; display: grid; grid-template-columns: calc(30 * var(--c)) minmax(0, 1fr); gap: calc(1.2 * var(--c)); min-height: 0; }
+.cl-menu { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: min-content; align-content: center; gap: calc(.6 * var(--c)); padding: calc(1 * var(--c)); min-height: 0; }
+.cl-btn {
+  padding: calc(.5 * var(--c)) calc(.6 * var(--c)); font-size: calc(1.8 * var(--c)); letter-spacing: calc(.15 * var(--c)); line-height: 1.15;
+  border: calc(.3 * var(--c)) solid #8aa0e6; border-radius: calc(.7 * var(--c)); background: rgba(2, 3, 26, .45); cursor: pointer;
+}
+.cl-btn:hover:not(:disabled) { border-color: #fff; }
+.cl-btn:disabled { opacity: .45; cursor: default; }
+#cl-layout { grid-column: 1 / -1; }
+.cl-sound-btn { display: none; }
+.cl-menu .ff-sound { grid-column: 1 / -1; --s: calc(3.2 * var(--c)); flex-direction: column; gap: calc(.35 * var(--c)); padding: 0; background: none; border: 0; box-shadow: none; }
+.cl-menu .ff-sound-row { gap: calc(.6 * var(--c)); }
+.cl-menu .ff-sound-volume { flex: 1 1 auto; width: auto; min-width: 0; }
+.cl-menu .ff-sound-level { font-size: calc(1.5 * var(--c)); }
+.cl-info { display: grid; grid-template-columns: calc(16 * var(--c)) minmax(0, 1fr) calc(42 * var(--c)); gap: calc(1.6 * var(--c)); padding: calc(1.2 * var(--c)) calc(1.6 * var(--c)); min-height: 0; }
+.cl-move-icon { grid-column: 1; width: calc(16 * var(--c)); height: calc(16 * var(--c)); border: calc(.4 * var(--c)) solid #fff; border-radius: calc(.9 * var(--c)); box-sizing: border-box; background: #0a1050; image-rendering: pixelated; object-fit: cover; }
+.cl .cl-move-body { grid-column: 2; min-width: 0; min-height: 0; overflow-y: auto; }
+.cl .cl-move-body.is-wide { grid-column: 1 / 3; }
+.cl .cl-move-body h3 { font-size: calc(2.7 * var(--c)); margin-bottom: calc(.5 * var(--c)); }
+.cl .cl-move-body h3 small { font-size: calc(1.7 * var(--c)); }
+.cl .cl-move-body p, .cl .cl-move-body .ff-hint { font-size: calc(1.85 * var(--c)); margin-bottom: calc(.5 * var(--c)); line-height: 1.3; }
+.cl .cl-move-body .pb-meta { font-size: calc(1.7 * var(--c)); }
+.cl-recent { grid-column: 3; min-width: 0; min-height: 0; overflow-y: auto; padding-left: calc(1.4 * var(--c)); border-left: calc(.3 * var(--c)) solid rgba(255, 255, 255, .35); }
+.cl-recent h4 { display: flex; align-items: center; justify-content: space-between; gap: calc(1 * var(--c)); margin: 0 0 calc(.6 * var(--c)); font: inherit; font-size: calc(1.9 * var(--c)); letter-spacing: calc(.2 * var(--c)); color: #cfd8ff; }
+.cl-recent ol { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(.5 * var(--c)); }
+.cl-recent .pb-recent-row { display: grid; grid-template-columns: calc(4 * var(--c)) calc(4 * var(--c)) minmax(0, 1fr) auto; align-items: center; gap: calc(.7 * var(--c));
+  padding: calc(.3 * var(--c)) calc(.6 * var(--c)); border-left: calc(.4 * var(--c)) solid #4fd2dc; background: rgba(2, 3, 26, .35); }
+.cl-recent .pb-recent-row.is-theirs { border-left-color: #ff7d7d; }
+.cl-recent .pb-recent-row img { width: calc(4 * var(--c)); height: calc(4 * var(--c)); border: calc(.2 * var(--c)) solid #fff; border-radius: calc(.4 * var(--c)); image-rendering: pixelated; box-sizing: border-box; }
+.cl-recent .pb-recent-text { min-width: 0; font-size: calc(1.6 * var(--c)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cl-recent .pb-recent-hits { display: block; font-size: calc(1.4 * var(--c)); color: #ffd36e; white-space: normal; }
+.cl-recent .pb-recent-row.is-mine .pb-recent-hits { color: #9fe8ef; }
+.cl-recent .pb-recent-amount { font-size: calc(1.6 * var(--c)); color: #ffd36e; white-space: nowrap; }
+.cl-recent .pb-recent-row.is-mine .pb-recent-amount { color: #9fe8ef; }
+.cl-recent .ff-hint { margin: 0; font-size: calc(1.6 * var(--c)); color: #9fe8ef; }
+.cl-recent .pb-recent-back { font-size: calc(1.5 * var(--c)); padding: calc(.2 * var(--c)) calc(.8 * var(--c)); background: rgba(10, 16, 80, .8); border: calc(.22 * var(--c)) solid #fff; border-radius: calc(.6 * var(--c)); cursor: pointer; }
+.cl-recent .pb-effect-row { grid-template-columns: calc(4 * var(--c)) minmax(0, 1fr) auto; }
+.cl-recent .pb-effect-row.is-pending { border-left-color: #ffd36e; border-left-style: dashed; }
+.cl-recent .pb-effect-text { min-width: 0; font-size: calc(1.6 * var(--c)); }
+.cl-recent .pb-effect-text small { display: block; font-size: calc(1.4 * var(--c)); line-height: 1.3; color: #cfd8ff; }
+.cl-recent .pb-effect-text small .pb-effect-self { color: #fff; font-weight: 700; }
+.cl-recent .pb-effect-row .pb-recent-amount { color: #fff; }
+.cl-recent .pb-effect-row.is-theirs .pb-recent-amount { color: #ffd36e; }
+.cl-recent .pb-effect-row.is-mine .pb-recent-amount { color: #9fe8ef; }
+.cl :is(button, [role="button"]):focus-visible { outline: calc(.4 * var(--c)) solid #4fd2dc; outline-offset: calc(.2 * var(--c)); }
+
+/* Character select: the battle layout switch, under the match modes */
+.ff-layout-pick { display: flex; align-items: center; flex-wrap: wrap; gap: .5em; margin-top: .6em; font-size: 12px; letter-spacing: .05em; }
+.ff-layout-pick .ff-label { margin-right: .2em; text-transform: uppercase; font-weight: 700; white-space: nowrap; }
+.ff-layout-pick button { padding: .25em .8em; border: 2px solid var(--ff-border-soft); border-radius: .5em; background: rgba(8, 14, 60, .65); color: #fff; font-size: inherit; cursor: pointer; }
+@media not all and (max-aspect-ratio: 3/4) { .ff-select .ff-layout-pick { flex-wrap: nowrap; font-size: calc(1.45 * var(--u)); } }
+@media (max-aspect-ratio: 3/4) { .ff-select .ff-layout-pick { font-size: calc(2.6 * var(--u)); } }
+.ff-layout-pick button[aria-pressed="true"] { border-color: #ffd34d; background: linear-gradient(180deg, #4f6ae0, #1c2c92); }
+
+/* Phones held upright: the same arrangement across the width of the screen, like the classic arena on a phone,
+   with the room left under it going to bigger menu and info boxes. Music and sounds open in their own window. */
+@media (max-aspect-ratio: 3/4) {
+  .cl {
+    --c: calc(100vw / 150); --u: calc(1.45 * var(--c));
+    width: 100vw; height: 100vh; padding: calc(1.4 * var(--c)) calc(2.2 * var(--c));
+    grid-template-columns: minmax(0, 1fr) calc(28 * var(--c));
+    grid-template-rows: calc(17 * var(--c)) calc(78 * var(--c)) calc(66 * var(--c)) minmax(0, 1fr);
+    grid-template-areas: "top top" "allies enemies" "mid mid" "foot foot";
+  }
+  @supports (height: 1dvh) { .cl { height: 100dvh; } }
+  /* Bigger faces and skills: the battlefield moves under the teams, so they get the whole width. */
+  .cl-top { grid-template-columns: minmax(0, 1fr) calc(60 * var(--c)) minmax(0, 1fr); }
+  .cl-avatar { width: calc(11 * var(--c)); height: calc(11 * var(--c)); }
+  .cl-who { padding: calc(.8 * var(--c)); gap: calc(1 * var(--c)); }
+  .cl-who h2 { font-size: calc(3.4 * var(--c)); }
+  .cl-who p { font-size: calc(2.2 * var(--c)); letter-spacing: 0; }
+  .cl-ready { font-size: calc(3 * var(--c)); letter-spacing: calc(.2 * var(--c)); }
+  .cl-aether { font-size: calc(2.5 * var(--c)); gap: calc(.6 * var(--c)); }
+  .cl-aether .chakra-box { width: calc(2.6 * var(--c)); height: calc(3 * var(--c)); }
+  .cl-exchange { font-size: calc(2 * var(--c)); padding: calc(.3 * var(--c)) calc(.7 * var(--c)); }
+  .cl-aether-total { display: none; }
+  .cl-row { grid-template-columns: calc(19 * var(--c)) minmax(0, 1fr); grid-template-rows: calc(4.6 * var(--c)) minmax(0, 1fr); }
+  .cl-queued, .cl-skill { flex-basis: calc(16.5 * var(--c)); border-width: calc(.4 * var(--c)); }
+  .cl-queued > span { font-size: calc(8 * var(--c)); }
+  .cl-cd { font-size: calc(8.5 * var(--c)); --o: calc(.5 * var(--c)); }
+  .cl-skillbar { padding: calc(.8 * var(--c)) calc(1 * var(--c)); gap: calc(1 * var(--c)); }
+  .cl .ff-card.cl-card, .cl .cl-card .character-face { width: calc(19 * var(--c)); }
+  .cl .cl-card .character-face { height: calc(18 * var(--c)); }
+  .cl .cl-card .ff-hp { height: calc(4 * var(--c)); }
+  .cl .cl-card .ff-hp b { font-size: calc(2.6 * var(--c)); }
+  .cl .ff-card.cl-card.is-dead::after { width: calc(19 * var(--c)); height: calc(18 * var(--c)); font-size: calc(6 * var(--c)); }
+  .cl-icon { width: calc(4.4 * var(--c)); height: calc(4.4 * var(--c)); }
+  .cl-icon b { font-size: calc(1.8 * var(--c)); }
+  .cl-foe { grid-template-columns: minmax(0, 1fr) calc(19 * var(--c)); gap: calc(.6 * var(--c)); }
+  .cl-foe > .cl-icons { padding-top: 0; }
+  /* The battlefield as a strip across the screen, the skills to read beside it. */
+  .cl-mid { grid-template-columns: minmax(0, 1fr) calc(34 * var(--c)); grid-template-rows: minmax(0, 1fr); }
+  .cl .pb-scene { --sprite-h: min(30cqh, 22cqw); --row0: 40%; --row1: 68%; --row2: 96%; --ally-x: 30%; --enemy-x: 70%; }
+  .cl-peek { display: grid; align-content: center; padding: calc(1 * var(--c)); }
+  .cl-peek-hint { font-size: calc(2.6 * var(--c)); margin-bottom: calc(1 * var(--c)); }
+  .cl-peek-row { display: grid; grid-template-columns: repeat(2, calc(13 * var(--c))); justify-content: center; gap: calc(1 * var(--c)); }
+  .cl-peek-skill .cl-cd { font-size: calc(6 * var(--c)); }
+  .cl-peek-skill.is-passive b { font-size: calc(2 * var(--c)); }
+  .cl-foot { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .cl-menu { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: calc(1.2 * var(--c)); gap: calc(1 * var(--c)); }
+  .cl-btn { min-height: calc(8.5 * var(--c)); font-size: calc(2.7 * var(--c)); }
+  #cl-layout { grid-column: auto; }
+  .cl-sound-btn { display: block; }
+  .cl-menu .ff-sound { display: none; }
+  .cl-info { grid-template-columns: calc(22 * var(--c)) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: calc(1.6 * var(--c)) calc(2.4 * var(--c)); padding: calc(2 * var(--c)) calc(2.4 * var(--c)); }
+  .cl-move-icon { width: calc(22 * var(--c)); height: calc(22 * var(--c)); }
+  .cl .cl-move-body h3 { font-size: calc(4.4 * var(--c)); }
+  .cl .cl-move-body h3 small { font-size: calc(2.8 * var(--c)); }
+  .cl .cl-move-body p, .cl .cl-move-body .ff-hint { font-size: calc(3.2 * var(--c)); }
+  .cl .cl-move-body .pb-meta { font-size: calc(2.8 * var(--c)); }
+  .cl-recent { grid-column: 1 / -1; grid-row: 2; padding: calc(1.4 * var(--c)) 0 0; border-left: 0; border-top: calc(.4 * var(--c)) solid rgba(255, 255, 255, .35); }
+  .cl-recent h4 { font-size: calc(3 * var(--c)); }
+  .cl-recent ol { gap: calc(.9 * var(--c)); }
+  .cl-recent .pb-recent-row { grid-template-columns: calc(6.4 * var(--c)) calc(6.4 * var(--c)) minmax(0, 1fr) auto; gap: calc(1.2 * var(--c)); padding: calc(.5 * var(--c)) calc(1 * var(--c)); }
+  .cl-recent .pb-effect-row { grid-template-columns: calc(6.4 * var(--c)) minmax(0, 1fr) auto; }
+  .cl-recent .pb-recent-row img { width: calc(6.4 * var(--c)); height: calc(6.4 * var(--c)); }
+  .cl-recent .pb-recent-text, .cl-recent .pb-recent-amount, .cl-recent .pb-effect-text, .cl-recent .ff-hint { font-size: calc(2.8 * var(--c)); }
+  .cl-recent .pb-recent-hits, .cl-recent .pb-effect-text small { font-size: calc(2.4 * var(--c)); }
+  .cl-recent .pb-recent-back { font-size: calc(2.5 * var(--c)); }
+}
+.cl-aether-total.is-reserved { color: #ffd34d; }
+
+/* Rank hats: over the top left of your characters' faces, mirrored over the top right of the enemy's. */
+.cl .ff-card.cl-card { --face: calc(15 * var(--c)); }
+.cl-hat {
+  position: absolute; z-index: 2; pointer-events: none; image-rendering: pixelated;
+  width: calc(var(--face) * 1.22); height: calc(var(--face) * 1.22); left: calc(var(--face) * -.08); top: calc(var(--face) * -.18);
+  filter: drop-shadow(calc(.25 * var(--c)) calc(.3 * var(--c)) 0 rgba(0, 0, 0, .55));
+}
+.cl-foe .cl-hat { left: auto; right: calc(var(--face) * -.08); transform: scaleX(-1); }
+@media (max-aspect-ratio: 3/4) { .cl .ff-card.cl-card { --face: calc(19 * var(--c)); } }
