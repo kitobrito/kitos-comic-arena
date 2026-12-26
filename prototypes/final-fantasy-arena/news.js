@@ -38,13 +38,13 @@
       },
       {
         title: 'Music',
-        image: { src: 'art/news-music.jpg', alt: 'The music box on a phone: a mute button and a volume bar on character select and in the Selected Move box in battle' },
-        text: 'Character select now plays Moonwell Sanctuary and battles play Those Who Fight, both on a loop. A mute button and volume bar sit on character select and in the Selected Move box in battle, and the game remembers your choice.',
+        image: { src: 'art/news-music.jpg', alt: 'The sound box on a phone, on character select and in the Selected Move box in battle: a mute button and volume bar for the music, and another for the sounds' },
+        text: 'Character select now plays Moonwell Sanctuary and battles play Those Who Fight, both on a loop. The sound box on character select and in battle has a mute button and volume bar for the music and another for the sounds, and the game remembers both.',
       },
       {
         title: 'Sounds',
         image: { src: 'art/news-sounds.jpg', alt: 'The sound box on character select and the victory screen with a finished mission, both of which now play Final Fantasy I sounds' },
-        text: 'Buttons and menus now play Final Fantasy I sounds: taps, the equip sound as someone joins your team, a buzz for what you can\'t do, the encounter sound as a battle starts, and victory, defeat and mission sounds. The music\'s mute and volume cover them too.',
+        text: 'Buttons and menus now play Final Fantasy I sounds: taps, the equip sound as someone joins your team, a buzz for what you can\'t do, the encounter sound as a battle starts, and victory, defeat and mission sounds.',
       },
       {
         title: 'Skill sounds',

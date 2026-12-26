@@ -44,16 +44,18 @@ test('the private arena serves the sounds', async () => {
   assert.equal(res.body.length, fs.statSync(path.join(folder, 'audio/sfx/cursor.mp3')).size);
 });
 
-test('sfx.js loads after music.js and before app.js, and follows the music\'s mute and volume', () => {
+test('sfx.js loads after music.js and before app.js, with its own mute and volume (kito: "Split them")', () => {
   const html = read('index.html');
   assert.ok(html.indexOf('music.js?v=') < html.indexOf('sfx.js?v=') && html.indexOf('sfx.js?v=') < html.indexOf('app.js?v='));
   const sfx = read('sfx.js');
-  assert.match(sfx, /window\.FFArenaMusic\?\.settings/);
+  assert.match(sfx, /const KEY = 'ff-arena-sfx-v1';/);
+  assert.match(sfx, /document\.querySelectorAll\('\[data-ff-sfx\]'\)\.forEach\(wire\)/);
   assert.match(sfx, /if \(!sound \|\| silent\(\)\) return;/);
-  assert.match(sfx, /music\(\)\.volume \/ 100/);
-  // One button for both, and it says so.
-  assert.match(read('music.js'), /Mute music and sounds/);
-  assert.match(html, /aria-label="Mute music and sounds"/);
+  assert.match(sfx, /settings\.volume \/ 100/);
+  assert.doesNotMatch(sfx, /FFArenaMusic\?\.settings/);
+  assert.match(read('music.js'), /'Mute music'/);
+  assert.match(html, /aria-label="Mute music"/);
+  assert.match(html, /aria-label="Mute sounds"/);
 });
 
 test('app.js asks only for sounds that exist, at the moments only it knows about', () => {

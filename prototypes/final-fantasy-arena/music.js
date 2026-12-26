@@ -2,7 +2,8 @@
 
 /* Final Fantasy Arena music (kito's tracks, Dec 26): "Moonwell Sanctuary" loops on character select and
  * "Those Who Fight" loops in battle. Each starts from the top when its screen opens. Every [data-ff-sound] box on the
- * page (one on character select, one in the battle's Selected Move box) has a mute button and a volume bar, kept in
+ * page (the music row of the sound box on character select and in the battle's Selected Move box; the sounds row below it
+ * is sfx.js's) has a mute button and a volume bar, kept in
  * step with each other; the choice is kept in this browser. Browsers only start sound after the player touches the
  * page, so the music starts on the first tap or key. The volume goes through Web Audio where the browser has it,
  * because iPhones ignore an audio element's own volume. */
@@ -72,9 +73,9 @@
       box.style.setProperty('--level', `${off ? 0 : settings.volume}%`);
       if (button) {
         button.setAttribute('aria-pressed', String(off));
-        // One button for the music and the UI sounds (sfx.js).
-        button.setAttribute('aria-label', off ? 'Turn music and sounds on' : 'Mute music and sounds');
-        button.title = off ? 'Sound off: press to turn it on' : 'Sound on: press to mute';
+        // The music's own button; the sounds have theirs on the row below (sfx.js).
+        button.setAttribute('aria-label', off ? 'Turn music on' : 'Mute music');
+        button.title = off ? 'Music off: press to turn it on' : 'Music on: press to mute';
       }
       if (bar && document.activeElement !== bar) bar.value = String(settings.volume);
       if (bar) bar.setAttribute('aria-valuetext', off ? `Muted (${settings.volume}%)` : `${settings.volume}%`);
@@ -126,7 +127,7 @@
     // The first touch anywhere starts the music (the controls' own presses are handled above, so pressing mute first
     // keeps it quiet).
     const first = event => {
-      if (event.target instanceof Element && event.target.closest('[data-ff-sound]')) return;
+      if (event.target instanceof Element && event.target.closest('.ff-sound')) return;
       start();
     };
     for (const type of ['pointerdown', 'keydown', 'touchend']) document.addEventListener(type, first, { capture: true, passive: true });

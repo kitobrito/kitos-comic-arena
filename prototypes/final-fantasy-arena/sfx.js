@@ -1,7 +1,8 @@
 'use strict';
 
-/* Final Fantasy Arena UI sounds (kito's Final Fantasy I sound pack, Dec 26). They follow the music's mute button and
- * volume bar (music.js), so one setting covers both. Each sound is a file in audio/sfx/, named for what it does; the
+/* Final Fantasy Arena UI sounds (kito's Final Fantasy I sound pack, Dec 26). They have their own mute button and volume
+ * bar, the sounds row ([data-ff-sfx]) under the music's in each sound box, so the music can be off with the sounds on
+ * and the other way round (kito, Dec 26: "Split them"). The choice is kept in this browser. Each sound is a file in audio/sfx/, named for what it does; the
  * pack's own label for it is beside it below, so any of them can be swapped for another file from the pack.
  *
  * Most presses are worked out here from the button pressed (a tap is the cursor sound, CANCEL the cancel sound, and so
@@ -76,8 +77,17 @@
   };
   const SKILL_LOUDNESS = 0.7;
 
-  const music = () => window.FFArenaMusic?.settings || { volume: 50, muted: false };
-  const silent = () => { const s = music(); return Boolean(s.muted) || !s.volume; };
+  // The sounds' own setting. Someone who had muted everything before the split starts with the sounds muted too.
+  const KEY = 'ff-arena-sfx-v1';
+  const DEFAULT_VOLUME = 50;
+  const settings = { volume: DEFAULT_VOLUME, muted: false };
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('ff-arena-music-v1') || '{}');
+    if (Number.isFinite(saved.volume)) settings.volume = Math.max(0, Math.min(100, Math.round(saved.volume)));
+    if (typeof saved.muted === 'boolean') settings.muted = saved.muted;
+  } catch { /* private mode or a broken value: keep the defaults */ }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* private mode */ } };
+  const silent = () => settings.muted || !settings.volume;
 
   // Web Audio plays short sounds straight away. Made at once (it waits, quiet, until the first touch) so the sounds
   // are ready by the time anyone presses anything.
@@ -107,7 +117,7 @@
   function playNow(name) {
     const sound = SOUNDS[name];
     if (!sound || silent()) return;
-    const level = Math.min(1, (music().volume / 100) * sound[1]);
+    const level = Math.min(1, (settings.volume / 100) * sound[1]);
     const now = performance.now();
     // The "your turn" ping waits out the battle start sound instead of playing on top of it.
     if (name === 'yourTurn' && now - (played.battleStart || -1e9) < 2600) return;
@@ -165,7 +175,7 @@
     const asked = performance.now();
     const go = sound => {
       if (!sound || silent() || performance.now() - asked > 600) return;
-      const level = Math.min(1, (music().volume / 100) * SKILL_LOUDNESS);
+      const level = Math.min(1, (settings.volume / 100) * SKILL_LOUDNESS);
       history.push(`skill:${file}`); if (history.length > 30) history.shift();
       if (context) playBuffer(sound, level); else playElement(sound, level);
     };
@@ -199,7 +209,8 @@
     if (!pressed) return null;
     // Links leave the page before a sound could play; the music box makes its own (below).
     if (pressed.closest('a[href]')) return null;
-    if (pressed.closest('[data-ff-sound]')) return pressed.matches('.ff-sound-mute') ? 'cursor' : null;
+    // The sound box: a mute button taps (so turning the sounds on lets you hear them); the bars make their own (below).
+    if (pressed.closest('.ff-sound')) return pressed.matches('.ff-sound-mute') ? 'cursor' : null;
     if (pressed.matches(CONFIRM)) return 'confirm';
     if (pressed.matches(CANCEL)) return 'cancel';
     if (pressed.matches(CLOSE)) return 'windowClose';
@@ -215,12 +226,11 @@
     // A button that's greyed out can't be pressed: it gets the "can't do that" sound.
     document.addEventListener('pointerdown', event => {
       const button = event.target instanceof Element && event.target.closest('button:disabled');
-      if (button && !button.closest('[data-ff-sound]')) request('deny');
+      if (button && !button.closest('.ff-sound')) request('deny');
     }, { capture: true });
-    // Moving the volume bar plays a tap at the new level, so you can hear how loud it is.
-    document.addEventListener('change', event => {
-      if (event.target instanceof Element && event.target.matches('[data-ff-sound] .ff-sound-volume')) request('cursor');
-    });
+    // The sounds row in each sound box: its mute button and volume bar, kept in step with each other.
+    document.querySelectorAll('[data-ff-sfx]').forEach(wire);
+    draw();
     // The first touch lets the browser play sound.
     const wake = () => { if (context && context.state !== 'running') context.resume().catch(() => {}); };
     for (const type of ['pointerdown', 'keydown', 'touchend']) document.addEventListener(type, wake, { capture: true, passive: true });
@@ -231,6 +241,43 @@
     }
   }
 
+  // ---- The sounds' mute button and volume bar ------------------------------------------------------------
+  function draw() {
+    for (const row of document.querySelectorAll('[data-ff-sfx]')) {
+      const button = row.querySelector('.ff-sound-mute');
+      const bar = row.querySelector('.ff-sound-volume');
+      const label = row.querySelector('.ff-sound-level');
+      const off = silent();
+      row.classList.toggle('is-muted', off);
+      row.style.setProperty('--level', `${off ? 0 : settings.volume}%`);
+      if (button) {
+        button.setAttribute('aria-pressed', String(off));
+        button.setAttribute('aria-label', off ? 'Turn sounds on' : 'Mute sounds');
+        button.title = off ? 'Sounds off: press to turn them on' : 'Sounds on: press to mute';
+      }
+      if (bar && document.activeElement !== bar) bar.value = String(settings.volume);
+      if (bar) bar.setAttribute('aria-valuetext', off ? `Muted (${settings.volume}%)` : `${settings.volume}%`);
+      if (label) label.textContent = off ? 'OFF' : `${settings.volume}%`;
+    }
+  }
+  function wire(row) {
+    const button = row.querySelector('.ff-sound-mute');
+    const bar = row.querySelector('.ff-sound-volume');
+    button?.addEventListener('click', () => {
+      // Turning them on from 0 brings them back to a level you can hear.
+      if (silent()) { settings.muted = false; if (!settings.volume) settings.volume = DEFAULT_VOLUME; }
+      else settings.muted = true;
+      save(); draw();
+    });
+    bar?.addEventListener('input', () => {
+      settings.volume = Math.max(0, Math.min(100, Math.round(Number(bar.value) || 0)));
+      if (settings.volume > 0) settings.muted = false; // moving the bar turns the sounds back on
+      save(); draw();
+    });
+    // Letting go of the bar plays a tap at the new level, so you can hear how loud it is.
+    bar?.addEventListener('change', () => { draw(); request('cursor'); });
+  }
+
   if (window.HTMLDialogElement?.prototype?.showModal) {
     const showModal = HTMLDialogElement.prototype.showModal;
     HTMLDialogElement.prototype.showModal = function () {
@@ -239,7 +286,7 @@
     };
   }
 
-  window.FFArenaSfx = { play: request, sounds: SOUNDS, history, skill: playSkill, loadSkills, skillFile, loaded: () => Object.keys(context ? buffers : fallback) };
+  window.FFArenaSfx = { play: request, sounds: SOUNDS, history, settings, refresh: draw, skill: playSkill, loadSkills, skillFile, loaded: () => Object.keys(context ? buffers : fallback) };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();

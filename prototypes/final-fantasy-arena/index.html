@@ -10,18 +10,18 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&display=swap">
   <link rel="stylesheet" href="../styles/battle-fx.css">
   <link rel="stylesheet" href="../styles/energy-fx.css?v=energy-fx-ff-1">
-  <link rel="stylesheet" href="ff-arena.css?v=43">
+  <link rel="stylesheet" href="ff-arena.css?v=44">
   <script defer src="roster.js?v=38"></script>
   <!-- The character editor's saved changes (Characters & Skills page), laid on roster.js. -->
   <script defer src="editor/edits.js"></script>
   <script defer src="missions.js?v=4"></script>
   <script defer src="engine.js?v=13"></script>
-  <script defer src="news.js?v=54"></script>
+  <script defer src="news.js?v=55"></script>
   <script defer src="../scripts/battle-fx.js" data-asset-root="../"></script>
   <script defer src="../scripts/energy-fx.js?v=energy-fx-ff-1"></script>
-  <script defer src="music.js?v=2"></script>
+  <script defer src="music.js?v=3"></script>
   <!-- UI sounds (sfx.js): taps, windows, battle start and end, under the same mute button and volume bar. -->
-  <script defer src="sfx.js?v=2"></script>
+  <script defer src="sfx.js?v=3"></script>
   <script defer src="app.js?v=37"></script>
 </head>
 <body class="arena-mode-ff" data-energy-word="AETHER">
@@ -43,13 +43,22 @@
     </header>
     <div class="ff-note">
       <p class="ff-prototype">Prototype build · Ranked, Quick, practice and local games</p>
-      <!-- Music and sounds: mute button and volume bar (music.js, sfx.js), kept in step with the one in battle. -->
-      <div class="ff-sound" data-ff-sound role="group" aria-label="Music and sounds">
-        <button type="button" class="ff-sound-mute" aria-pressed="false" aria-label="Mute music and sounds" title="Sound on: press to mute">
-          <svg class="ff-sound-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="ff-sound-spk" d="M3 9h4l5-4v14l-5-4H3z"/><path class="ff-sound-waves" d="M15.5 8.6a4.6 4.6 0 0 1 0 6.8M18.4 5.8a8.6 8.6 0 0 1 0 12.4"/><path class="ff-sound-cross" d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg>
-        </button>
-        <input type="range" class="ff-sound-volume" min="0" max="100" step="5" value="50" aria-label="Music and sound volume (character select)">
-        <span class="ff-sound-level" aria-hidden="true">50%</span>
+      <!-- Music and sounds: a mute button and volume bar for each (music.js, sfx.js), kept in step with the ones in battle. -->
+      <div class="ff-sound" role="group" aria-label="Music and sounds">
+        <div class="ff-sound-row" data-ff-sound>
+          <button type="button" class="ff-sound-mute" aria-pressed="false" aria-label="Mute music" title="Music on: press to mute">
+            <svg class="ff-sound-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="ff-sound-note" d="M9 18V6.2l11-2.6v12.2"/><ellipse class="ff-sound-spk" cx="6.4" cy="18" rx="3" ry="2.3"/><ellipse class="ff-sound-spk" cx="17.4" cy="15.8" rx="3" ry="2.3"/><path class="ff-sound-cross ff-sound-slash" d="M3 3l18 18"/></svg>
+          </button>
+          <input type="range" class="ff-sound-volume" min="0" max="100" step="5" value="50" aria-label="Music volume (character select)">
+          <span class="ff-sound-level" aria-hidden="true">50%</span>
+        </div>
+        <div class="ff-sound-row" data-ff-sfx>
+          <button type="button" class="ff-sound-mute" aria-pressed="false" aria-label="Mute sounds" title="Sounds on: press to mute">
+            <svg class="ff-sound-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="ff-sound-spk" d="M3 9h4l5-4v14l-5-4H3z"/><path class="ff-sound-waves" d="M15.5 8.6a4.6 4.6 0 0 1 0 6.8M18.4 5.8a8.6 8.6 0 0 1 0 12.4"/><path class="ff-sound-cross" d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg>
+          </button>
+          <input type="range" class="ff-sound-volume" min="0" max="100" step="5" value="50" aria-label="Sound volume (character select)">
+          <span class="ff-sound-level" aria-hidden="true">50%</span>
+        </div>
       </div>
     </div>
     <h1 class="ff-panel ff-select-title">Select a Character.</h1>
@@ -132,13 +141,22 @@
         <div class="ff-panel pb-team pb-enemy" id="pb-enemies" aria-label="Enemy team"></div>
       </div>
       <section class="ff-panel pb-move" aria-live="polite"><div class="pb-move-head"><h2 class="pb-move-title">Selected Move</h2>
-      <div class="ff-sound" data-ff-sound role="group" aria-label="Music and sounds">
-          <button type="button" class="ff-sound-mute" aria-pressed="false" aria-label="Mute music and sounds" title="Sound on: press to mute">
+      <div class="ff-sound" role="group" aria-label="Music and sounds">
+        <div class="ff-sound-row" data-ff-sound>
+          <button type="button" class="ff-sound-mute" aria-pressed="false" aria-label="Mute music" title="Music on: press to mute">
+            <svg class="ff-sound-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="ff-sound-note" d="M9 18V6.2l11-2.6v12.2"/><ellipse class="ff-sound-spk" cx="6.4" cy="18" rx="3" ry="2.3"/><ellipse class="ff-sound-spk" cx="17.4" cy="15.8" rx="3" ry="2.3"/><path class="ff-sound-cross ff-sound-slash" d="M3 3l18 18"/></svg>
+          </button>
+          <input type="range" class="ff-sound-volume" min="0" max="100" step="5" value="50" aria-label="Music volume (battle)">
+          <span class="ff-sound-level" aria-hidden="true">50%</span>
+        </div>
+        <div class="ff-sound-row" data-ff-sfx>
+          <button type="button" class="ff-sound-mute" aria-pressed="false" aria-label="Mute sounds" title="Sounds on: press to mute">
             <svg class="ff-sound-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="ff-sound-spk" d="M3 9h4l5-4v14l-5-4H3z"/><path class="ff-sound-waves" d="M15.5 8.6a4.6 4.6 0 0 1 0 6.8M18.4 5.8a8.6 8.6 0 0 1 0 12.4"/><path class="ff-sound-cross" d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg>
           </button>
-          <input type="range" class="ff-sound-volume" min="0" max="100" step="5" value="50" aria-label="Music and sound volume (battle)">
+          <input type="range" class="ff-sound-volume" min="0" max="100" step="5" value="50" aria-label="Sound volume (battle)">
           <span class="ff-sound-level" aria-hidden="true">50%</span>
-        </div></div><img class="pb-move-icon" id="pb-move-icon" alt="" hidden><div class="pb-move-body is-wide" id="pb-move-body"></div><div class="pb-recent" id="pb-recent" aria-label="Recent moves"></div></section>
+        </div>
+      </div></div><img class="pb-move-icon" id="pb-move-icon" alt="" hidden><div class="pb-move-body is-wide" id="pb-move-body"></div><div class="pb-recent" id="pb-recent" aria-label="Recent moves"></div></section>
       <section class="ff-panel pb-skills" id="pb-skills" aria-label="Skills"></section>
       <div class="pb-actions">
         <div class="ff-panel pb-views">

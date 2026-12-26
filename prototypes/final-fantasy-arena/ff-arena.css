@@ -1088,18 +1088,20 @@ body:has(#select:not([hidden]))::before { display: none; }
 /* Character select tiles: a long name wraps, as it did before tags. */
 .ff-roster-item .ff-tile-name > .ff-tile-base { white-space: normal; overflow: visible; text-align: center; }
 
-/* ---- Music: mute button and volume bar (music.js) -------------------------------------------------------------
-   One on character select (beside the prototype line) and one in battle (in the Selected Move box's title row).
+/* ---- Music and sounds: a mute button and volume bar for each (music.js, sfx.js) ----------------------------------
+   One box on character select (beside the prototype line) and one in battle (in the Selected Move box's title row).
+   Each box has two rows: music (a note) and sounds (a speaker), each muted and set on its own (kito, Dec 26).
    --s is the button's size: never under 34px, so it is easy to press on a phone. */
 .ff-sound {
   --s: max(34px, calc(5 * var(--u, 8px)));
-  display: inline-flex; align-items: center; gap: calc(.22 * var(--s)); flex: none;
+  display: inline-flex; flex-direction: column; align-items: stretch; gap: calc(.14 * var(--s)); flex: none;
   padding: calc(.1 * var(--s)) calc(.28 * var(--s)) calc(.1 * var(--s)) calc(.1 * var(--s));
   border: max(2px, calc(.06 * var(--s))) solid #f3f5ff; border-radius: calc(.3 * var(--s));
   background: linear-gradient(180deg, #1b2ab6 0%, #0d168a 55%, #080f6a 100%);
   box-shadow: inset 0 0 0 max(1px, calc(.04 * var(--s))) #0a1060, 0 0 0 1px #000;
   font-family: 'DotGothic16', var(--ff-font); color: #fff; text-shadow: 1px 1px 0 rgba(0, 0, 0, .6); letter-spacing: 0;
 }
+.ff-sound-row { display: flex; align-items: center; gap: calc(.22 * var(--s)); }
 .ff-sound-mute {
   width: var(--s); height: var(--s); padding: calc(.14 * var(--s)); margin: 0; display: grid; place-items: center; cursor: pointer;
   border: max(2px, calc(.05 * var(--s))) solid rgba(243, 245, 255, .85); border-radius: calc(.22 * var(--s));
@@ -1109,11 +1111,12 @@ body:has(#select:not([hidden]))::before { display: none; }
 .ff-sound-mute:focus-visible, .ff-sound-volume:focus-visible { outline: 2px solid var(--ff-teal); outline-offset: 2px; }
 .ff-sound-icon { width: 100%; height: 100%; overflow: visible; }
 .ff-sound-spk { fill: currentColor; }
-.ff-sound-waves, .ff-sound-cross { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.ff-sound-waves, .ff-sound-cross, .ff-sound-note { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .ff-sound-cross { display: none; stroke: var(--ff-pink); }
-.ff-sound.is-muted .ff-sound-waves { display: none; }
-.ff-sound.is-muted .ff-sound-cross { display: inline; }
-.ff-sound.is-muted .ff-sound-mute { border-color: var(--ff-pink); background: #3a0b3e; }
+.ff-sound-slash { stroke-width: 2.8; }
+.ff-sound-row.is-muted .ff-sound-waves { display: none; }
+.ff-sound-row.is-muted .ff-sound-cross { display: inline; }
+.ff-sound-row.is-muted .ff-sound-mute { border-color: var(--ff-pink); background: #3a0b3e; }
 
 /* The bar: teal up to the volume, a big white handle. */
 .ff-sound-volume {
@@ -1135,18 +1138,19 @@ body:has(#select:not([hidden]))::before { display: none; }
 .ff-sound-volume::-moz-range-thumb {
   width: calc(.5 * var(--s)); height: calc(.66 * var(--s)); border-radius: calc(.12 * var(--s)); border: 2px solid #0a1060; background: #fff; box-shadow: 0 0 0 1px #000;
 }
-.ff-sound.is-muted .ff-sound-volume { opacity: .6; }
+.ff-sound-row.is-muted .ff-sound-volume { opacity: .6; }
 .ff-sound-level { min-width: 3.2em; text-align: right; font-size: calc(.4 * var(--s)); line-height: 1; }
-.ff-sound.is-muted .ff-sound-level { color: var(--ff-pink); }
+.ff-sound-row.is-muted .ff-sound-level { color: var(--ff-pink); }
 
 /* Character select: on computers (and phones on their side) the box sits at the right end of the prototype line, in the
    gap between the arena buttons and the panels, so the panels below keep all their height (Your characters needs it). */
 .ff-note { grid-area: note; position: relative; display: flex; justify-content: center; align-items: center; min-width: 0; }
-.ff-note .ff-sound { position: absolute; right: 0; top: 50%; transform: translateY(-50%); z-index: 2; --s: max(20px, calc(3.4 * var(--u))); }
+.ff-note .ff-sound { position: absolute; right: 0; top: 50%; transform: translateY(-50%); z-index: 2; --s: max(20px, calc(3.4 * var(--u))); flex-direction: row; gap: calc(.5 * var(--s)); }
+.ff-note .ff-sound-volume { width: calc(2.8 * var(--s)); }
 @media (max-aspect-ratio: 3/4) {
   /* Phones: its own row under the prototype line, centred and big enough for a thumb. */
   .ff-note { flex-direction: column; gap: calc(1.4 * var(--u)); }
-  .ff-note .ff-sound { position: static; transform: none; --s: max(36px, calc(9.5 * var(--u))); }
+  .ff-note .ff-sound { position: static; transform: none; --s: max(36px, calc(9.5 * var(--u))); flex-direction: column; gap: calc(.14 * var(--s)); }
   .ff-note .ff-sound-volume { width: calc(4.4 * var(--s)); }
 }
 
@@ -1156,7 +1160,10 @@ body:has(#select:not([hidden]))::before { display: none; }
   padding-bottom: calc(.6 * var(--u)); border-bottom: calc(.3 * var(--u)) solid rgba(255, 255, 255, .35);
 }
 .pb-move-head .pb-move-title { border-bottom: 0; padding-bottom: 0; white-space: nowrap; }
-.pb-move-head .ff-sound { --s: max(26px, calc(4 * var(--u))); }
+.pb-move-head .ff-sound { --s: max(26px, calc(4 * var(--u))); flex-direction: row; gap: calc(.5 * var(--s)); }
+.pb-move-head .ff-sound-volume { width: calc(2.6 * var(--s)); }
 @media (max-aspect-ratio: 3/4) {
-  .pb-move-head .ff-sound { --s: max(36px, calc(9 * var(--u))); }
+  /* Phones: music above sounds, each with a full-size bar (the box has room for the extra row). */
+  .pb-move-head .ff-sound { --s: max(36px, calc(9 * var(--u))); flex-direction: column; gap: calc(.14 * var(--s)); }
+  .pb-move-head .ff-sound-volume { width: calc(3.6 * var(--s)); }
 }
