@@ -65,7 +65,8 @@ const avatarOf = url => (typeof url === 'string' && /^(?:https?:\/\/|\/?assets\/
     ? (url.startsWith('assets/') ? `/${url}` : url) : null);
 
 module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers = () => null, bots = null, now = () => Date.now(), turnMs = TURN_MS } = {}) {
-    const fighters = roster.map(fighter => fighter.id);
+    // Read each time: characters launched from the character maker join the roster while the server runs.
+    const fighterIds = () => roster.map(fighter => fighter.id);
     const botAccounts = (bots?.accounts || []).filter(account => /^[A-Za-z0-9_]{3,16}$/.test(String(account?.username || '')));
     const waiting = new Map(); // username -> { mode, team, queuedAt, seen, profile }
     const matches = new Map(); // id -> match
@@ -83,12 +84,12 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
             wins: Math.max(0, Number(account.wins) || 0), losses: Math.max(0, Number(account.losses) || 0), bot: true };
     }
     function randomTeam() {
-        const pool = fighters.slice();
+        const pool = fighterIds();
         const team = [];
         while (team.length < 3) team.push(pool.splice(randomBytes(4).readUInt32LE(0) % pool.length, 1)[0]);
         return team;
     }
-    const validTeam = team => Array.isArray(team) && team.length === 3 && new Set(team).size === 3 && team.every(id => fighters.includes(id));
+    const validTeam = team => Array.isArray(team) && team.length === 3 && new Set(team).size === 3 && team.every(id => fighterIds().includes(id));
 
     function createMatch(mode, players, teams) {
         const id = randomUUID();
@@ -235,7 +236,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
             !Array.isArray(action.exchanges || []) || (action.exchanges || []).length > 30) return null;
         return {
             exchanges: (action.exchanges || []).map(pair => [String(pair?.[0]), String(pair?.[1])]),
-            plan: action.plan.map(entry => ({ slot: Number(entry?.slot), skill: Number(entry?.skill), target: cleanTarget(entry?.target) })),
+            plan: action.plan.map(entry => ({ slot: Number(entry?.slot), skill: Number(entry?.skill), target: cleanTarget(entry?.target), ...(cleanTarget(entry?.target2) ? { target2: cleanTarget(entry?.target2) } : {}) })),
             payment: action.payment.map(String),
         };
     }

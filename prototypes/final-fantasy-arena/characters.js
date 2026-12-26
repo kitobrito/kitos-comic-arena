@@ -131,6 +131,14 @@
     var edit = button('Edit this character', 'ff-chars-primary');
     edit.addEventListener('click', function () { openEditor(id); });
     if (!T) { edit.disabled = true; bar.appendChild(el('span', 'ff-chars-note', 'The editor could not load. Refresh the page to try again.')); }
+    // Characters launched or reworked in the character maker are changed there, with a Rework.
+    if (fighter.made || fighter.reworked) {
+      edit.disabled = true;
+      bar.appendChild(el('span', 'ff-chars-note', (fighter.made ? 'Made' : 'Reworked') + ' in the character maker: change them there with a Rework.'));
+    }
+    var maker = el('a', 'ff-chars-button', 'Rework in the maker');
+    maker.href = '/final-fantasy/maker';
+    bar.appendChild(maker);
     var close = button('Close');
     close.addEventListener('click', function () { detail.hidden = true; state.selected = null; history.replaceState(null, '', href()); drawGrid(); });
     bar.prepend(edit, close);

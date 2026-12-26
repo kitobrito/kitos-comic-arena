@@ -267,20 +267,42 @@
       for (const [index, item] of Object.entries(change.items || {})) if (skill.items?.[index]) Object.assign(skill.items[index], item);
     }
   }
-  /** Puts every character back as the code wrote it, then lays these edits on (in place: pages keep their references). */
-  function apply(roster, edits) {
+  let launched = [];
+  /**
+   * Puts every character back as the code wrote them, then lays on the characters launched from the character maker
+   * (maker.cjs: new ones join the roster, a Rework replaces the character it reworks), then these edits (in place: pages
+   * keep their references to each character). A launched or reworked character is changed in the maker, not here.
+   */
+  function apply(roster, edits, made = launched) {
     snapshot(roster);
-    saved = clone((edits || []).filter((edit) => edit && original(edit.id))) || [];
+    launched = clone((made || []).filter((fighter) => fighter && typeof fighter.id === 'string')) || [];
+    const madeIds = new Set(launched.map((fighter) => fighter.id));
+    saved = clone((edits || []).filter((edit) => edit && original(edit.id) && !madeIds.has(edit.id))) || [];
     const byId = new Map(saved.map((edit) => [edit.id, edit]));
+    // Characters added by an earlier call that are no longer launched leave the roster.
+    for (let i = roster.length - 1; i >= 0; i--) if (!original(roster[i].id) && !madeIds.has(roster[i].id)) roster.splice(i, 1);
     for (const fighter of roster) {
+      if (madeIds.has(fighter.id) || !original(fighter.id)) continue;
+      if (fighter.reworked) replace(fighter, original(fighter.id));
       restore(fighter);
       if (byId.has(fighter.id)) layOn(fighter, byId.get(fighter.id));
     }
+    for (const made of launched) {
+      const here = roster.find((fighter) => fighter.id === made.id);
+      const next = { ...clone(made), made: !original(made.id), reworked: Boolean(original(made.id)) };
+      if (here) replace(here, next); else roster.push(next);
+    }
     return roster;
+  }
+  /** Swaps every field of a character for another version's, keeping the same object. */
+  function replace(fighter, next) {
+    for (const key of Object.keys(fighter)) delete fighter[key];
+    Object.assign(fighter, clone(next));
   }
 
   return {
     COST_TYPES, ART, DAMAGE_CLASSES, ACTION_TYPES, TAGS, cleanClasses, apply, clean, isEmpty, original, originalSkill, skillsOf, numbers, passiveNumbers, get,
     edits: () => clone(saved),
+    launched: () => clone(launched),
   };
 }));

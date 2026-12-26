@@ -11,6 +11,8 @@
   if (typeof module === 'object' && module.exports) module.exports = news;
   else root.FFArenaNews = news;
 }(typeof globalThis !== 'undefined' ? globalThis : this, () => [
+  // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
+  ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
     key: 'ff-arena-starter-kits-v1',
     id: '6a211c1100000000000000f2',
