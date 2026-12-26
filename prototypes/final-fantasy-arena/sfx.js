@@ -29,6 +29,53 @@
   const FOLDER = 'audio/sfx/';
   const VERSION = 1;
 
+  // Skill sounds (kito, Dec 26: "add sounds to the skills it has in the pack"). Each skill plays a sound from the pack
+  // as it's used; the files in audio/sfx/skills are named for the pack's label. A skill not listed here (a character
+  // from the Character Maker, say) plays the sound for its damage class.
+  const SKILL_FOLDER = 'audio/sfx/skills/';
+  const SKILL_SOUNDS = {
+    'warrior-sword-slash': 'big-slash',            // big slash (100_se09)
+    'warrior-sword-stab': 'stab',                  // stab and strike (107_se09)
+    'warrior-dual-wield-mode': 'equip',            // equip (000_se10)
+    'warrior-sword-parry': 'shield-guard',         // shield guard (108_se04)
+    'monk-punch': 'hit',                           // medium hit (100_se04)
+    'monk-strong-uppercut': 'big-hit',             // big hit (100_se05)
+    'monk-flurry-of-punches': 'rapid-hits',        // rapid hits (100_se17)
+    'monk-evasive-dodge': 'cloak-guard',           // cloak guard (108_se11)
+    'thief-dagger-stab': 'knife-slash',            // knife slash (100_se07)
+    'thief-pickpocket': 'item-get',                // item get (000_se04)
+    'thief-gloves': 'equip',                       // equip (000_se10)
+    'thief-backflip': 'run-away',                  // running away (200_se09)
+    'red-mage-sword-slice': 'small-slash',         // small slash (100_se08)
+    'red-mage-fira': 'fira',                       // Fira (105_se01)
+    'red-mage-thundera': 'thundara',               // Thundara (105_se04)
+    'red-mage-blizzard': 'blizzara',               // Blizzara (105_se07), as it hits the whole team
+    'red-mage-cure': 'cure',                       // Cure (103_se00)
+    'red-mage-temper': 'strength-up',              // Temper (106_se03)
+    'red-mage-haste': 'haste',                     // Haste (106_se05)
+    'white-mage-silence': 'silence',               // Silence (104_se07)
+    'white-mage-regen': 'heal',                    // Heal, the party heal (103_se04)
+    'white-mage-life': 'life',                     // Life (103_se11)
+    'white-mage-blink': 'blink',                   // Blink (104_se05)
+    'black-mage-fire': 'fire',                     // Fire (105_se00)
+    'black-mage-ice': 'blizzard',                  // Blizzard (105_se06)
+    'black-mage-thunder': 'thunder',               // Thunder (105_se03)
+    'black-mage-sleep': 'sleep',                   // Sleep (105_se09)
+    'vampire-lord-vampire-claw': 'big-claw',       // big claw (107_se03)
+    'vampire-lord-gaze': 'paralyzing-gaze',        // paralyzing gaze (107_se14)
+    'vampire-lord-vampire-bite': 'fang',           // fang (107_se04)
+    'vampire-lord-flee': 'enemy-runs-away',        // enemy runs away (108_se02)
+    'vampire-lord-swarm-of-bats': 'bats',          // turning into bats (023_se00), first 3 seconds
+  };
+  const CLASS_SOUNDS = {
+    Physical: 'small-hit',                         // small hit (100_se03)
+    Magical: 'black-magic',                        // black magic chant (100_se00)
+    Affliction: 'poison-gas',                      // poison gas damage (107_se25)
+    Mental: 'mind-blast',                          // mind blast (107_se24)
+    Tactical: 'white-magic',                       // white magic chant (100_se01)
+  };
+  const SKILL_LOUDNESS = 0.7;
+
   const music = () => window.FFArenaMusic?.settings || { volume: 50, muted: false };
   const silent = () => { const s = music(); return Boolean(s.muted) || !s.volume; };
 
@@ -67,22 +114,62 @@
     played[name] = now;
     lastAt = now;
     history.push(name); if (history.length > 30) history.shift();
-    if (context) {
-      if (context.state !== 'running') context.resume().catch(() => {});
-      const buffer = buffers[name];
-      if (!buffer) return;
-      const source = context.createBufferSource();
-      const gain = context.createGain();
-      gain.gain.value = level;
-      source.buffer = buffer;
-      source.connect(gain);
-      gain.connect(context.destination);
-      source.start();
-    } else if (fallback[name]) {
-      const audio = fallback[name].cloneNode();
-      audio.volume = level;
-      audio.play().catch(() => {});
+    if (context) playBuffer(buffers[name], level);
+    else if (fallback[name]) playElement(fallback[name], level);
+  }
+  function playBuffer(buffer, level) {
+    if (context.state !== 'running') context.resume().catch(() => {});
+    if (!buffer) return;
+    const source = context.createBufferSource();
+    const gain = context.createGain();
+    gain.gain.value = level;
+    source.buffer = buffer;
+    source.connect(gain);
+    gain.connect(context.destination);
+    source.start();
+  }
+  function playElement(audio, level) {
+    const copy = audio.cloneNode();
+    copy.volume = level;
+    copy.play().catch(() => {});
+  }
+
+  // ---- Skill sounds -----------------------------------------------------------------------------------
+  const skillFile = skill => SKILL_SOUNDS[skill?.id]
+    || CLASS_SOUNDS[(skill?.classes || []).find(name => CLASS_SOUNDS[name])] || CLASS_SOUNDS.Physical;
+  const skillSounds = {}; // file -> decoded sound, or an audio element without Web Audio
+  const skillLoads = {};
+  function loadSkillFile(file) {
+    if (!skillLoads[file]) {
+      const src = `${SKILL_FOLDER}${file}.mp3?v=${VERSION}`;
+      if (context) {
+        skillLoads[file] = fetch(src).then(response => (response.ok ? response.arrayBuffer() : Promise.reject(new Error(response.status))))
+          .then(bytes => new Promise((resolve, reject) => context.decodeAudioData(bytes, resolve, reject)))
+          .then(buffer => { skillSounds[file] = buffer; return buffer; }, () => null);
+      } else {
+        const audio = new Audio();
+        audio.preload = 'auto';
+        audio.src = src;
+        skillSounds[file] = audio;
+        skillLoads[file] = Promise.resolve(audio);
+      }
     }
+    return skillLoads[file];
+  }
+  // app.js loads the sounds of the skills in a battle when it starts, so the first use plays straight away.
+  function loadSkills(skills) { for (const skill of skills || []) loadSkillFile(skillFile(skill)); }
+  // A skill being used: its sound plays now (or as soon as it has loaded, if that's quick).
+  function playSkill(skill) {
+    if (!skill || silent()) return;
+    const file = skillFile(skill);
+    const asked = performance.now();
+    const go = sound => {
+      if (!sound || silent() || performance.now() - asked > 600) return;
+      const level = Math.min(1, (music().volume / 100) * SKILL_LOUDNESS);
+      history.push(`skill:${file}`); if (history.length > 30) history.shift();
+      if (context) playBuffer(sound, level); else playElement(sound, level);
+    };
+    if (skillSounds[file]) go(skillSounds[file]); else loadSkillFile(file).then(go);
   }
 
   // Everything asked for during one press is gathered, and the most specific sound plays once the press is handled.
@@ -152,7 +239,7 @@
     };
   }
 
-  window.FFArenaSfx = { play: request, sounds: SOUNDS, history, loaded: () => Object.keys(context ? buffers : fallback) };
+  window.FFArenaSfx = { play: request, sounds: SOUNDS, history, skill: playSkill, loadSkills, skillFile, loaded: () => Object.keys(context ? buffers : fallback) };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();

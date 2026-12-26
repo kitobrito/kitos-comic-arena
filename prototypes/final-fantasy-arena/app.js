@@ -294,6 +294,7 @@
     window.scrollTo(0, 0);
     fx(() => window.FFArenaMusic?.play('battle')); // the battle theme (music.js)
     sfx('battleStart');
+    fx(() => window.FFArenaSfx?.loadSkills(battle.game.teams.flat().flatMap(member => allSkills(member.fighter)))); // skill sounds
     renderBattle();
     fx(() => window.BattleFX?.reset?.([...document.querySelectorAll('.ff-card')]));
     fx(() => window.BattleFX?.enter?.([...document.querySelectorAll('.ff-card')]));
@@ -1304,6 +1305,7 @@
           battle.recent.push(recentMove);
           renderRecent();
           $('#announce').textContent = `${actor.fighter.name} uses ${skill.name}.`;
+          fx(() => window.FFArenaSfx?.skill(skill)); // the skill's sound from the pack (sfx.js)
           // Swarm of Bats' second steal plays its own animation (the aerial swarm).
           const moves = fx(() => Scene.cast(actor, skill, event.targets, { anim: event.again ? skill.again : null }));
           await within(fx(() => window.BattleFX?.cast({

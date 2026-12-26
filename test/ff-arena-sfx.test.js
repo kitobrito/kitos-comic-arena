@@ -32,7 +32,7 @@ test('every UI sound is a small file in audio/sfx', () => {
   assert.ok(total < 200_000, `all sounds together are ${total} bytes`);
   // No stray files nobody plays.
   const used = new Set(Object.values(sounds).map(sound => `${sound.file}.mp3`));
-  for (const name of fs.readdirSync(path.join(folder, 'audio/sfx'))) assert.ok(used.has(name), name);
+  for (const name of fs.readdirSync(path.join(folder, 'audio/sfx'))) if (name !== 'skills') assert.ok(used.has(name), name);
 });
 
 test('the private arena serves the sounds', async () => {
@@ -74,5 +74,43 @@ test('the held news post has a Sounds section', () => {
   const [post] = require('../prototypes/final-fantasy-arena/news.js');
   const section = post.sections.find(entry => entry.title === 'Sounds');
   assert.ok(section && /Final Fantasy I sounds/.test(section.text));
+  assert.ok(fs.existsSync(path.join(folder, section.image.src)));
+});
+
+// Skill sounds (kito, Dec 26): every skill plays a sound from the pack as it's used.
+function skillTable(name) {
+  const source = read('sfx.js');
+  const start = source.indexOf(`const ${name} = {`);
+  const block = source.slice(start, source.indexOf('};', start));
+  return Object.fromEntries([...block.matchAll(/^\s+'?([\w-]+)'?:\s+'([\w-]+)',/gm)].map(m => [m[1], m[2]]));
+}
+
+test('every skill in the roster has its own sound, and every sound file is there and small', () => {
+  const skills = skillTable('SKILL_SOUNDS');
+  const classes = skillTable('CLASS_SOUNDS');
+  const { roster } = require('../prototypes/final-fantasy-arena/roster.js');
+  const all = roster.flatMap(fighter => [...fighter.skills, ...fighter.skills.flatMap(skill => [...Object.values(skill.jack || {}), ...(skill.swap ? [skill.swap] : [])])]);
+  for (const skill of all) assert.ok(skills[skill.id], `${skill.id} has a sound`);
+  for (const id of Object.keys(skills)) assert.ok(all.some(skill => skill.id === id), `${id} is a real skill`);
+  for (const name of ['Physical', 'Magical', 'Affliction', 'Mental', 'Tactical']) assert.ok(classes[name], name);
+  const files = new Set([...Object.values(skills), ...Object.values(classes)]);
+  for (const file of files) {
+    const size = fs.statSync(path.join(folder, 'audio/sfx/skills', `${file}.mp3`)).size;
+    assert.ok(size > 1000 && size < 80_000, `${file} is ${size} bytes`);
+  }
+  for (const name of fs.readdirSync(path.join(folder, 'audio/sfx/skills'))) assert.ok(files.has(name.replace(/\.mp3$/, '')), `${name} is used`);
+});
+
+test('a skill plays its sound as it is used, and the battle loads its skills\' sounds when it starts', () => {
+  const app = read('app.js');
+  assert.match(app, /\$\('#announce'\)\.textContent = `\$\{actor\.fighter\.name\} uses \$\{skill\.name\}\.`;\n\s+fx\(\(\) => window\.FFArenaSfx\?\.skill\(skill\)\);/);
+  assert.match(app, /window\.FFArenaSfx\?\.loadSkills\(battle\.game\.teams\.flat\(\)\.flatMap\(member => allSkills\(member\.fighter\)\)\)/);
+  assert.match(read('sfx.js'), /if \(!skill \|\| silent\(\)\) return;/);
+});
+
+test('the held news post has a Skill sounds section', () => {
+  const [post] = require('../prototypes/final-fantasy-arena/news.js');
+  const section = post.sections.find(entry => entry.title === 'Skill sounds');
+  assert.ok(section && /Every skill now plays its own Final Fantasy I sound/.test(section.text));
   assert.ok(fs.existsSync(path.join(folder, section.image.src)));
 });
