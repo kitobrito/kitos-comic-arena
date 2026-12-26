@@ -244,7 +244,7 @@
     if (range) wrap.appendChild(field('Range', range, '', 'Melee or Ranged. Some effects only stop one of them.'));
     wrap.append(field('Action type', action, '', 'How long its effects last and what stops them.'), actionHint);
     var tagBox = el('div', 'am-multi'); tagBox.appendChild(el('span', 'am-label', 'Extra classes'));
-    tags.forEach(function (t) { tagBox.appendChild(t.row); });
+    tags.forEach(function (t) { if (t.name !== 'Passive' || has('Passive')) tagBox.appendChild(t.row); });
     wrap.appendChild(tagBox);
     showDamage(damage.value); showAction(action.value);
     return { node: wrap, read: function () {

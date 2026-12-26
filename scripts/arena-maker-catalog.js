@@ -27,8 +27,8 @@
     Bypassing: 'Ignores invulnerability: it lands on a target that is invulnerable.',
     Uncounterable: 'Counter effects can\'t stop it.',
     Unreflectable: 'Reflect effects can\'t send it back.',
-    Unremovable: 'Its effects can\'t be cleansed off.',
-    Passive: 'Not used by hand: it is always on, or starts by itself.',
+    Unremovable: 'Its harmful effects can\'t be cleansed off.',
+    Passive: 'Not used by hand: it is always on, or starts by itself. Only skills already passive in the game have it; the maker can\'t make a new passive.',
   };
 
   // Each arena's own words for the same engine.
@@ -88,6 +88,7 @@
     { id: 'single-ally', name: 'One ally (not themselves)', text: 'The player picks a teammate other than the user.' },
     { id: 'self-or-single-ally', name: 'Themselves or one ally', text: 'The player picks the user or a teammate.' },
     { id: 'all-allies', name: 'Their whole team', text: 'The user and every teammate at once.' },
+    { id: 'single-ally-or-dead-ally', name: 'One ally, standing or fallen', text: 'The player picks a teammate, including one who has been defeated. Use it with Bring back.' },
     { id: 'single-character', name: 'Anyone', text: 'The player picks any one character, enemy or ally.' },
     { id: 'single-enemy-or-ally', name: 'One enemy or one ally', text: 'The player picks one enemy or one teammate.' },
   ];
@@ -150,7 +151,7 @@
       say: p => `loses ${p.amount} health`,
     },
     revive: {
-      name: 'Bring back', text: 'Brings a defeated ally back with this much health. Aim the skill at "One ally" so a fallen ally can be picked.',
+      name: 'Bring back', text: 'Brings a defeated ally back with this much health. Aim the skill at "One ally, standing or fallen" so a defeated ally can be picked.',
       params: [n('amount', 'Health', 1, 100, { default: 30 })],
       build: p => effect('revive', { amount: p.amount }),
       say: p => `brings them back with ${p.amount} health`,
@@ -161,7 +162,7 @@
       lasting: true,
       build: (p, s) => p.classes && p.classes.length
         ? status(s, p, Object.assign({ cannotUseSkillClasses: p.classes.map(c => c.toLowerCase()), stunLikeEffect: true }, harmful), `This character can't use ${p.classes.join(' or ')} skills.`)
-        : effect('apply_status', { statusId: 'stunned', duration: p.duration }, { harmful: true, tooltipText: 'This character is stunned.' }),
+        : effect('apply_status', { statusId: 'stunned', duration: p.duration }, { harmful: true, cannotUseSkills: true, tooltipText: 'This character is stunned.' }),
       say: p => `stuns ${p.classes && p.classes.length ? p.classes.join(' and ') + ' skills' : 'them'} for ${turnsWord(p.duration)}`,
     },
     stopHarmful: {
@@ -226,7 +227,7 @@
     weaker: {
       name: 'Deal less damage', text: 'Their skills that deal damage deal this much less.',
       params: [turns, n('amount', 'Less damage', 1, 50, { default: 10 })], lasting: true,
-      build: (p, s) => status(s, p, Object.assign({ damageDebuffFlat: p.amount }, harmful), `This character deals ${p.amount} less damage.`),
+      build: (p, s) => status(s, p, Object.assign({ DamageDebuff: p.amount }, harmful), `This character deals ${p.amount} less damage.`),
       say: p => `makes their damaging skills deal ${p.amount} less for ${turnsWord(p.duration)}`,
     },
     exposed: {
@@ -282,7 +283,7 @@
       params: [{ key: 'kind', label: 'What it removes', kind: 'select', options: [{ value: 'harmful', name: 'Harmful effects (on allies)' }, { value: 'helpful', name: 'Helpful effects (on enemies)' }] }],
       build: p => p.kind === 'helpful'
         ? effect('cleanse_statuses', { count: 0, helpfulOnly: true })
-        : effect('cleanse_statuses', { count: 0, harmfulOnly: true, sourceRelation: 'enemy' }),
+        : effect('cleanse_harmful', { count: 99 }),
       say: p => `removes ${p.kind === 'helpful' ? 'helpful' : 'harmful'} effects`,
     },
     breakDefense: {
@@ -307,7 +308,7 @@
       say: p => `gives ${p.amount} energy`,
     },
     cooldowns: {
-      name: 'Change cooldowns', text: 'Raises or lowers the cooldowns of their skills that are cooling down.',
+      name: 'Change cooldowns', text: 'Longer adds turns to the cooldown of every one of their skills, so even a ready skill has to wait. Shorter takes turns off, and Back to 0 makes every skill ready now.',
       params: [n('amount', 'Turns', 1, 5, { default: 1 }), { key: 'operation', label: 'Change', kind: 'select', options: [{ value: 'increase', name: 'Longer (on enemies)' }, { value: 'decrease', name: 'Shorter (on allies)' }, { value: 'set', name: 'Back to 0 (ready now)' }] }],
       build: p => effect('modify_cooldowns', { operation: p.operation || 'increase', amount: p.operation === 'set' ? 0 : p.amount, includeAllCharacterSkills: true }, p.operation === 'increase' || !p.operation ? harmful : {}),
       say: p => p.operation === 'set' ? 'makes their skills ready again' : `makes their cooldowns ${p.amount} ${p.operation === 'decrease' ? 'shorter' : 'longer'}`,
@@ -388,10 +389,13 @@
       else if (value !== '' && value != null) p[cond.key] = int(value, cond.min, cond.max, cond.min);
     }
     // Every lasting effect writes its own status, named after the character, skill and place, so states can be checked.
-    const statusId = (raw.statusId && /^made-[a-z0-9-]+$/.test(raw.statusId)) ? raw.statusId : `made-${ctx.characterId}-${ctx.skillIndex + 1}-${ctx.effectIndex + 1}`;
+    const statusId = (raw.statusId && /^made-[a-z0-9-]+$/.test(raw.statusId)) ? raw.statusId : `made-${slug(ctx.characterId).replace(/^made-/, '')}-${ctx.skillIndex + 1}-${ctx.effectIndex + 1}`;
     if (p.type === 'mark' && SCOPES.find(s => s.id === p.scope) && !['self', 'all-allies', 'all-allies-except-target'].includes(p.scope)) p.onEnemy = true;
     const built = spec.build(p, { statusId, skillName: ctx.skillName, ongoing: spec.lasting && ctx.action !== 'Instant' ? ctx.action.toLowerCase() : null });
-    built.scope = p.scope;
+    // An Unremovable skill's lasting effects can't be cleansed.
+    if (built.type === 'apply_status' && (ctx.classes || []).indexOf('Unremovable') !== -1) built.metadata = Object.assign({}, built.metadata, { unremovable: true });
+    // For a skill aimed at a whole team, "the target" means every one of them, as the engine writes it.
+    built.scope = p.scope === 'target' && (ctx.target === 'all-enemy' || ctx.target === 'all-allies') ? ctx.target : p.scope;
     const condition = {};
     if (p.ifHas || p.ifNot) {
       condition.scope = p.checkUser ? 'self' : 'target';
@@ -441,7 +445,7 @@
         if (kept) { effects.push(JSON.parse(JSON.stringify(kept))); maker.push({ type: 'keep', index: e.index }); }
         return;
       }
-      const made = cleanEffect(e, Object.assign({}, ctx, { effectIndex: i, skillName: name, action }));
+      const made = cleanEffect(e, Object.assign({}, ctx, { effectIndex: i, skillName: name, action, target, classes }));
       if (typeof made === 'string') { problems.push(`${where}: ${made}`); return; }
       effects.push(made.engine); maker.push(made.maker);
     });

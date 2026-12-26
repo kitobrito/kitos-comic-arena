@@ -75,6 +75,7 @@ const { syncNeganBattleFramesNews } = require('./sync_negan_battle_frames_news')
 const { syncComicBattleAuditNews } = require('./sync_comic_battle_audit_news');
 const { syncPokemonBattleAuditNews } = require('./sync_pokemon_battle_audit_news');
 const { syncClassRulesNews } = require('./sync_class_rules_news');
+const { syncCharacterMakerNews } = require('./sync_character_maker_news');
 const { syncNewsSkillPicturesNews } = require('./sync_news_skill_pictures_news');
 const { syncHulkRageMeterNews } = require('./sync_hulk_rage_meter_news');
 const { syncPokemonArenaClassicKitsNews } = require('./sync_pokemon_arena_classic_kits_news');
@@ -10416,6 +10417,9 @@ const PUBLIC_ROOT_JAVASCRIPT_FILES = new Set([
 // (Mongo migration/backfill scripts, image mirroring tools, etc.). Only the
 // bundles the client actually <script src>'s may be served from it.
 const PUBLIC_SCRIPTS_FILES = new Set([
+    // Character Maker pages (character-maker.html, pokemon-character-maker.html); its server checks admins.
+    '/scripts/arena-maker-catalog.js',
+    '/scripts/arena-maker.js',
     '/scripts/index.js',
     '/scripts/events.js',
     '/scripts/register.js',
@@ -10512,7 +10516,7 @@ app.use(cookieParser());
 // Character Maker for Comic Arena and Pokémon Arena (arena-maker.cjs): admins build or rework characters on the
 // site, and Launch puts them straight into the game through the stored character overrides above.
 app.get(['/character-maker', '/pokemon-character-maker'], (req, res) => res.sendFile(path.join(__dirname, `${req.path.slice(1)}.html`)));
-app.use('/api/arena-maker', require('./arena-maker.cjs')({
+const arenaMakerDeps = {
     resolveUser: getSessionUserFromRequest,
     getCollection: (name) => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null),
     getCharacters: () => charactersData,
@@ -10528,7 +10532,8 @@ app.use('/api/arena-maker', require('./arena-maker.cjs')({
         });
         return result && result.insertedId ? String(result.insertedId) : null;
     },
-}));
+};
+app.use('/api/arena-maker', require('./arena-maker.cjs')(arenaMakerDeps));
 app.use(
     morgan('combined', {
         skip: () => process.env.NODE_ENV === 'test',
@@ -15111,6 +15116,8 @@ async function initDb() {
     console.log('Synced the Comic Arena and Pokemon Arena battle bug fixes news posts.');
     await syncClassRulesNews(db);
     console.log('Synced the Comic Arena and Pokemon Arena skill class news posts.');
+    await syncCharacterMakerNews(db);
+    console.log('Synced the Comic Arena and Pokemon Arena Character Maker news posts.');
     await syncNewsSkillPicturesNews(db);
     console.log('Synced the news skill pictures news posts.');
     await syncHulkRageMeterNews(db);
@@ -21212,10 +21219,12 @@ const getUserMatchForTests = (username) => userToMatch.get(username) || null;
 
 const compactFinishedMatchesForTests = (now) => compactFinishedMatches(now);
 
-const setPersistenceCollectionsForTests = ({ matches = null, shinobiMatches = null, users = null } = {}) => {
+const setPersistenceCollectionsForTests = ({ matches = null, shinobiMatches = null, users = null, appState, news } = {}) => {
     matchesCollection = matches;
     shinobiMatchesCollection = shinobiMatches;
     usersCollection = users;
+    if (appState !== undefined) appStateCollection = appState;
+    if (news !== undefined) newsPostsCollection = news;
 };
 
 if (require.main === module) {
@@ -21226,6 +21235,7 @@ if (require.main === module) {
 } else {
     module.exports = {
         app,
+        arenaMakerDepsForTests: arenaMakerDeps,
         attachWebSocketSupport,
         createAdminSceneMatch,
         applyMatchCompletionRewards,
