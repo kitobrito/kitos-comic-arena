@@ -1,0 +1,143 @@
+'use strict';
+
+/* Final Fantasy Arena: status effect names over a character's head (kito, Dec 26).
+ *
+ * "If you are stunned or affected with a status effect by a character, can you have the name of that effect pop up
+ * over the head of your character and linger there until the effect subsides."
+ *
+ * Which effects count: the harmful ones an enemy put on the character that change what they can do or what happens to
+ * them, like stun, sleep, silence, afflictions and bleeding. Plain repeating hits (a Channeled attack, Swarm of Bats'
+ * drain) are the attacker's move, not a condition, so they get no name. Helpful effects never show here. An effect
+ * the character is ignoring shows nothing; one that is paused (its user is stunned) shows faded.
+ *
+ * Kept apart from app.js so any battle layout can use it: give `render` an element that sits over the character's
+ * head and call it whenever the battle redraws. Nothing here knows about the battlefield's own markup.
+ */
+(function (root, factory) {
+  const labels = factory();
+  if (typeof module === 'object' && module.exports) module.exports = labels;
+  else root.FFArenaEffectLabels = labels;
+}(typeof globalThis !== 'undefined' ? globalThis : this, () => {
+  // Each status kind's name over the head, most important first (the order they stack in).
+  const NAMES = {
+    sleep: () => 'Asleep',
+    stun: status => (status.only === 'harmful' ? 'Harmful Stun' : status.only === 'helpful' ? 'Helpful Stun' : 'Stunned'),
+    silence: () => 'Silenced',
+    expose: () => 'Exposed',
+    mark: () => 'Marked',
+    freeze: () => 'Paralyzed',
+    tax: () => 'Costs Up',
+    afflict: () => 'Afflicted',
+    bleed: () => 'Bleeding',
+  };
+  const ORDER = Object.keys(NAMES);
+  // How many names stand over one head at once; past that the last place takes turns through the rest.
+  // One: the battlefield's top row has no room for a second line. A layout with more room can pass `max`.
+  const MAX_SHOWN = 1;
+
+  /**
+   * The names to show over a character, in order, one per name (two afflictions show "Afflicted" once).
+   * `engine` is FFArenaEngine; `viewer` is the side looking at the screen (Invisible effects stay hidden from the
+   * other team, as in the effect boxes). `alive` lets a layout that replays a turn say the character is still standing
+   * until the hit that finishes them has shown. Each label: { key, text, kind, halted, source, skill }.
+   */
+  function labelsFor(engine, game, unit, viewer = null, alive = unit?.alive) {
+    if (!game || !unit || !alive) return [];
+    const shown = new Map();
+    const list = engine.effectsOn(game, unit, viewer)
+      .filter(status => status.harmful && status.casterSide !== unit.side && NAMES[status.kind] && !status.ignored)
+      .sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
+    for (const status of list) {
+      const text = NAMES[status.kind](status);
+      const old = shown.get(text);
+      // The same name twice (two afflictions): it only fades when every one of them is paused.
+      if (old) { old.halted = old.halted && Boolean(status.halted); continue; }
+      shown.set(text, { key: text, text, kind: status.kind, halted: Boolean(status.halted), source: status.source, skill: status.skill });
+    }
+    // A full stun already says everything a stun on only harmful or only helpful skills would.
+    if (shown.has('Stunned') || shown.has('Asleep')) { shown.delete('Harmful Stun'); shown.delete('Helpful Stun'); }
+    return [...shown.values()];
+  }
+
+  // Over-full holders take turns: every CYCLE_MS the last slot moves on to the next name (one timer for all of them).
+  const CYCLE_MS = 1800;
+  const cycling = new Set();
+  let timer = null;
+  function tickCycles() {
+    for (const holder of cycling) {
+      const state = holder.ffTagCycle;
+      if (!holder.isConnected || !state) { cycling.delete(holder); continue; }
+      state.index = (state.index + 1) % state.labels.length;
+      draw(holder, state);
+    }
+    if (!cycling.size) { clearInterval(timer); timer = null; }
+  }
+
+  function tagNode(doc, label, current) {
+    let node = current.get(label.key);
+    if (!node) {
+      node = doc.createElement('span');
+      node.className = 'ff-tag is-new';
+      node.dataset.key = label.key;
+      node.append(label.text);
+      node.addEventListener('animationend', () => node.classList.remove('is-new'), { once: true });
+    }
+    node.dataset.kind = label.kind;
+    node.classList.toggle('is-halted', label.halted);
+    node.title = `${label.skill} (from ${label.source})${label.halted ? ', paused' : ''}`;
+    return node;
+  }
+
+  function draw(holder, state) {
+    const doc = holder.ownerDocument;
+    const current = new Map([...holder.querySelectorAll('.ff-tag[data-key]')].map(node => [node.dataset.key, node]));
+    const nodes = state.fixed.map(label => {
+      const node = tagNode(doc, label, current);
+      node.classList.remove('ff-tag-cycle');
+      node.querySelector('small')?.remove();
+      return node;
+    });
+    if (state.labels.length) {
+      // The turn-taking slot: its name and which of how many it is ("2/3").
+      const label = state.labels[state.index];
+      const node = tagNode(doc, label, current);
+      node.classList.add('ff-tag-cycle');
+      let count = node.querySelector('small');
+      if (!count) { count = doc.createElement('small'); node.append(count); }
+      count.textContent = `${state.index + 1}/${state.labels.length}`;
+      nodes.push(node);
+    }
+    holder.replaceChildren(...nodes);
+  }
+
+  /**
+   * Draws `labels` into `holder` (any element over the character's head). Names already there stay put; new ones
+   * pop in. Up to `max` names show at once; with more, the first `max - 1` stay and the last place takes turns
+   * through the rest, marked "1/3", "2/3"... (with the usual one name, they all take turns, most important first). `only` (a Set of status
+   * kinds or names) adds just those to the names already shown, so a name can appear the moment its effect lands in
+   * the turn's replay rather than when the whole turn has been worked out.
+   */
+  function render(holder, labels, { only = null, max = MAX_SHOWN } = {}) {
+    if (!holder) return;
+    const shownKeys = new Set([...holder.querySelectorAll('.ff-tag[data-key]')].map(node => node.dataset.key));
+    const old = holder.ffTagCycle;
+    (old?.labels || []).forEach(label => shownKeys.add(label.key));
+    const wanted = only ? labels.filter(label => shownKeys.has(label.key) || only.has(label.key) || only.has(label.kind)) : labels;
+    const room = Math.max(1, max);
+    const fixed = wanted.length > room ? wanted.slice(0, room - 1) : wanted;
+    const turns = wanted.length > room ? wanted.slice(room - 1) : [];
+    // Keep the name that's showing in the turn-taking slot if it's still there, so a redraw doesn't jump.
+    const showing = old?.labels[old.index]?.key;
+    const index = Math.max(0, turns.findIndex(label => label.key === showing));
+    const state = { fixed, labels: turns, index };
+    holder.ffTagCycle = turns.length ? state : null;
+    draw(holder, state);
+    holder.setAttribute('aria-label', wanted.map(label => label.text).join(', '));
+    if (turns.length) {
+      cycling.add(holder);
+      if (!timer) timer = setInterval(tickCycles, CYCLE_MS);
+    } else cycling.delete(holder);
+  }
+
+  return { NAMES, ORDER, MAX_SHOWN, CYCLE_MS, labelsFor, render };
+}));
