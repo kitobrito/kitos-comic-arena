@@ -469,12 +469,13 @@ const applyPokemonTypeSystem = (characters = [], { strict = false } = {}) => {
     const errors = [];
     const applyCharacterType = (character) => {
         const characterId = String(character?.characterId || character?.id || '').trim();
-        const types = normalizePokemonTypes(POKEMON_CHARACTER_TYPES[characterId]);
+        // Pokémon made in the Character Maker carry their own typing (madeTypes / madeType).
+        const types = normalizePokemonTypes(POKEMON_CHARACTER_TYPES[characterId] || character.madeTypes);
         if (!types.length) errors.push(`Missing Pokemon typing for character: ${characterId || '(unknown)'}`);
         character.pokemonTypes = types;
         const applySkillType = (skill) => {
             const skillId = String(skill?.id || '').trim();
-            const moveType = normalizePokemonType(POKEMON_SKILL_TYPES[skillId]);
+            const moveType = normalizePokemonType(POKEMON_SKILL_TYPES[skillId] || skill.madeType);
             if (!moveType) errors.push(`Missing Pokemon move type for skill: ${skillId || '(unknown)'}`);
             const retainedClasses = (Array.isArray(skill.classes) ? skill.classes : []).filter((entry) => {
                 const normalized = typeof entry === 'string' ? entry.trim().toLowerCase() : '';
