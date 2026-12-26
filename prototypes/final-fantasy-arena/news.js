@@ -67,6 +67,11 @@
         text: 'Battles have a second layout: the classic arena screen in blue boxes. Pick Modern or Classic under Match options or in the battle menu. Faces wear their player\'s rank hat, a new one every 5 levels, and the Crystal Sovereign for the number one player.',
       },
       {
+        title: 'Smooth character art',
+        image: { src: 'art/news-smooth-art.jpg', alt: 'The White Mage on character select on a phone, with Character art set to Pixel and then to Smooth' },
+        text: 'Pick Pixel or Smooth art under Match options, in the battle menu or on Characters & Skills. Smooth shows faces, skills, full bodies and rank hats from the original art, for now apart from the Thief, Red Mage and the Black Belt and Black Mage full bodies.',
+      },
+      {
         title: 'Skill classes',
         image: { src: 'art/news-classes.jpg', alt: 'The Vampire Lord\'s effects paused while he is stunned, and the class picker in the character editor' },
         items: [

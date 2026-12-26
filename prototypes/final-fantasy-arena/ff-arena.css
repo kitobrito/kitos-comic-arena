@@ -1515,3 +1515,13 @@ body.ff-layout-classic .ff-battle { background: #02031a url('art/character-selec
 @keyframes ff-tag-pop { 0% { transform: translateY(40%) scale(.3); opacity: 0; } 100% { transform: none; opacity: 1; } }
 .pb-actor.is-dead .ff-tags { display: none; }
 @media (prefers-reduced-motion: reduce) { .ff-tag.is-new { animation: none; } }
+
+/* Character art setting (smooth-art.js, kito Dec 26): its own switch on character select, under Battle layout. */
+.ff-art-pick { margin-top: .4em; }
+/* Classic battle menu: the art switch gets its own row on computers, and a fifth button on phones. */
+#cl-art { grid-column: 1 / -1; }
+@media (max-aspect-ratio: 3/4) {
+  .cl-menu { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .cl-btn { font-size: calc(2.4 * var(--c)); }
+  #cl-art { grid-column: auto; }
+}

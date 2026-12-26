@@ -98,3 +98,8 @@ html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-tip[aria-expanded="true"] { background: var(--ff-teal); color: #0a1a6e; }
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-tip-text { margin: 0 0 2px; padding: 6px 8px; border-left: 3px solid var(--ff-teal); background: #06125299; color: #fff; font: 12px/1.4 'Trebuchet MS', Verdana, sans-serif; }
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-footer .ff-maker-tip-text { flex-basis: 100%; margin: 0; }
+
+/* Character art setting (smooth-art.js, kito Dec 26): Pixel or Smooth pictures on this page, kept in this browser. */
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-art-pick { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-art-pick button { padding: 3px 12px; border: 2px solid var(--ff-border); border-radius: 6px; background: #0a1050; color: #fff; font: inherit; cursor: pointer; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-art-pick button[aria-pressed="true"] { border-color: #ffd34d; background: linear-gradient(180deg, #4f6ae0, #1c2c92); }
