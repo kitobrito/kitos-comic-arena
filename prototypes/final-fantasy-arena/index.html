@@ -10,19 +10,19 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&display=swap">
   <link rel="stylesheet" href="../styles/battle-fx.css">
   <link rel="stylesheet" href="../styles/energy-fx.css?v=energy-fx-ff-1">
-  <link rel="stylesheet" href="ff-arena.css?v=44">
+  <link rel="stylesheet" href="ff-arena.css?v=46">
   <script defer src="roster.js?v=38"></script>
   <!-- The character editor's saved changes (Characters & Skills page), laid on roster.js. -->
   <script defer src="editor/edits.js"></script>
   <script defer src="missions.js?v=4"></script>
   <script defer src="engine.js?v=13"></script>
-  <script defer src="news.js?v=55"></script>
+  <script defer src="news.js?v=57"></script>
   <script defer src="../scripts/battle-fx.js" data-asset-root="../"></script>
   <script defer src="../scripts/energy-fx.js?v=energy-fx-ff-1"></script>
   <script defer src="music.js?v=3"></script>
   <!-- UI sounds (sfx.js): taps, windows, battle start and end, under the same mute button and volume bar. -->
   <script defer src="sfx.js?v=3"></script>
-  <script defer src="app.js?v=37"></script>
+  <script defer src="app.js?v=39"></script>
 </head>
 <body class="arena-mode-ff" data-energy-word="AETHER">
   <main id="select" class="ff-screen ff-select" aria-label="Character select">
@@ -178,10 +178,17 @@
     </div>
   </main>
 
-  <dialog id="turn-confirmation" class="ff-panel ff-dialog" aria-labelledby="pay-title">
-    <h2 class="ff-heading" id="pay-title">Choose aether</h2>
-    <p id="pay-note"></p>
-    <div id="pay-rows" class="ff-pay-rows"></div>
+  <dialog id="turn-confirmation" class="ff-panel ff-dialog ff-confirm" aria-labelledby="pay-title">
+    <h2 class="ff-heading" id="pay-title">Confirm turn</h2>
+    <section id="pay-section" class="ff-confirm-part" aria-labelledby="pay-note">
+      <p id="pay-note"></p>
+      <div id="pay-slots" class="ff-pay-slots"></div>
+      <div id="pay-pool" class="ff-pay-pool"></div>
+    </section>
+    <section id="order-section" class="ff-confirm-part" aria-labelledby="order-note">
+      <p id="order-note"></p>
+      <div id="order-row" class="ff-order-row" role="list"></div>
+    </section>
     <div class="ff-dialog-buttons">
       <button type="button" class="ff-button" id="pay-ok">OK</button>
       <button type="button" class="ff-button" id="pay-cancel">CANCEL</button>

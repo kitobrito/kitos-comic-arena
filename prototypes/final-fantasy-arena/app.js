@@ -286,6 +286,7 @@
   // The battle screen for a new battle (practice, local or online), with battle.game already made.
   function enterBattle() {
     battle.queue = []; battle.exchanges = []; battle.picking = null; battle.busy = false; battle.recent = []; battle.effectsOf = null; renderRecent();
+    closeConfirm();
     battle.view = 'ally'; battle.focus = { ally: 0, enemy: 0 }; battle.enemyPick = null;
     Scene.reset();
     $('#select').hidden = true;
@@ -1171,12 +1172,21 @@
     await finishTurn(plan, payment);
   }
 
+  // Time ran out: the turn goes with what's picked so far. With the Confirm turn window open, its skill order and the
+  // aether already picked are kept, and any random cost still unpaid takes the aether there's most of.
   function autoReady() {
     const game = battle.game;
     if (!game || battle.busy || !humanTurn()) return;
-    if (E.checkPlan(game, E.active(game), battle.queue)) battle.queue = [];
-    const payment = E.autoPayment(game.aether[E.active(game)], E.planCosts(game, E.active(game), battle.queue)) || [];
-    if ($('#turn-confirmation').open) $('#turn-confirmation').close();
+    const side = E.active(game);
+    const open = battle.confirming;
+    if (open) battle.queue = open.order.slice();
+    if (E.checkPlan(game, side, battle.queue)) battle.queue = [];
+    const costs = E.planCosts(game, side, battle.queue);
+    const picked = open && !E.checkPlan(game, side, battle.queue) ? open.picks.filter(Boolean) : [];
+    const rest = E.autoPayment(game.aether[side], [...costs.filter(cost => cost !== 'random'), ...picked,
+      ...Array(Math.max(0, costs.filter(cost => cost === 'random').length - picked.length)).fill('random')]);
+    const payment = rest ? [...picked, ...rest] : E.autoPayment(game.aether[side], costs) || [];
+    closeConfirm();
     finishTurn(battle.queue, payment);
   }
 
@@ -1187,36 +1197,149 @@
     const side = E.active(game);
     const problem = E.checkPlan(game, side, battle.queue);
     if (problem) { info(el('h3', {}, 'Can\'t end the turn yet'), el('p', {}, problem)); sfx('deny'); return; }
-    const costs = E.planCosts(game, side, battle.queue);
-    const random = costs.filter(cost => cost === 'random').length;
-    if (!random) return finishTurn(battle.queue, []);
-    openPayment(costs, random);
+    openConfirm();
   }
 
-  function openPayment(costs, random) {
+  function closeConfirm() {
+    battle.confirming = null;
+    if ($('#turn-confirmation').open) $('#turn-confirmation').close();
+  }
+
+  // The Confirm turn window (kito, Dec 26): every turn ends here, even with no random cost to pay. Random costs are paid
+  // with aether the player picks (nothing is picked for them; a picked one is pressed again to put it back), and the
+  // turn's skills sit in a row the player drags left or right: the one furthest left is used first.
+  function openConfirm() {
     const game = battle.game;
     const side = E.active(game);
+    const state = { order: battle.queue.slice(), picks: [] };
+    const costs = E.planCosts(game, side, state.order);
+    const random = costs.filter(cost => cost === 'random').length;
+    state.picks = Array(random).fill(null);
+    battle.confirming = state;
     const left = { ...game.aether[side] };
     costs.filter(cost => cost !== 'random').forEach(cost => { left[cost] -= 1; });
-    const chosen = Object.fromEntries(E.AETHER.map(type => [type, 0]));
-    (E.autoPayment(game.aether[side], costs) || []).forEach(type => { chosen[type] += 1; });
     const dialog = $('#turn-confirmation');
+    const used = type => state.picks.filter(pick => pick === type).length;
+    const count = () => state.picks.filter(Boolean).length;
+
+    const drawPay = () => {
+      $('#pay-section').hidden = !random;
+      if (!random) return;
+      const picked = count();
+      $('#pay-note').textContent = picked === random
+        ? `Random cost${random === 1 ? '' : 's'} paid. Press a picked aether to put it back.`
+        : `Pick ${random - picked} more aether for your random cost${random === 1 ? '' : 's'} (${picked}/${random}).`;
+      $('#pay-slots').replaceChildren(...state.picks.map((type, index) => type
+        ? el('button', { type: 'button', class: 'ff-pay-slot is-filled', 'aria-label': `Put back ${AETHER_INFO[type].name}`,
+          onclick: () => { state.picks[index] = null; sfx('cancel'); draw(); } }, crystal(type))
+        : el('span', { class: 'ff-pay-slot', 'aria-label': 'Random cost, not paid yet' }, crystal('random'))));
+      $('#pay-pool').replaceChildren(...E.AETHER.map(type => {
+        const have = left[type] - used(type);
+        return el('button', { type: 'button', class: 'ff-pay-pick', disabled: have <= 0 || picked >= random,
+          'aria-label': `Pay with ${AETHER_INFO[type].name}, ${have} left`,
+          onclick: () => { const free = state.picks.indexOf(null); if (free < 0) return; state.picks[free] = type; sfx('confirm'); draw(); } },
+        crystal(type), el('span', {}, AETHER_INFO[type].name), el('b', {}, `×${have}`));
+      }));
+    };
+
+    const tile = (entry, index) => {
+      const unit = game.teams[side][entry.slot];
+      const skill = E.skillAt(game, unit, entry.skill);
+      const node = el('div', { class: 'ff-order-tile', role: 'listitem', tabindex: '0', dataset: { slot: String(entry.slot) },
+        'aria-label': `${index + 1}: ${skill.name} (${unit.fighter.name}). Use the arrow keys to move it.` },
+      el('b', { class: 'ff-order-number' }, String(index + 1)),
+      el('img', { src: skill.icon, alt: '', draggable: 'false' }),
+      el('span', { class: 'ff-order-name' }, skill.name));
+      node.addEventListener('keydown', event => {
+        const step = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
+        if (!step) return;
+        event.preventDefault();
+        const to = index + step;
+        if (to < 0 || to >= state.order.length) return;
+        const [moved] = state.order.splice(index, 1);
+        state.order.splice(to, 0, moved);
+        sfx('cursor');
+        drawOrder();
+        $(`#order-row [data-slot="${entry.slot}"]`)?.focus();
+      });
+      node.addEventListener('pointerdown', event => startDrag(event, node));
+      return node;
+    };
+
+    const drawOrder = () => {
+      const many = state.order.length > 1;
+      $('#order-note').textContent = !state.order.length ? 'No skills this turn. Press OK to end your turn without using any.'
+        : many ? 'Drag the skills left or right. The one on the left goes first.' : 'One skill this turn.';
+      $('#order-row').replaceChildren(...state.order.map(tile));
+      $('#order-row').classList.toggle('is-single', !many);
+    };
+
+    // Dragging a skill: it follows the finger or mouse, and passing the middle of the one beside it swaps the two.
+    const startDrag = (event, node) => {
+      if (state.order.length < 2 || (event.pointerType === 'mouse' && event.button !== 0)) return;
+      event.preventDefault();
+      const row = $('#order-row');
+      let originX = event.clientX;
+      let moved = false;
+      node.setPointerCapture?.(event.pointerId);
+      node.classList.add('is-dragging');
+      const place = x => { node.style.transform = `translateX(${x - originX}px)`; };
+      const onMove = move => {
+        if (move.pointerId !== event.pointerId) return;
+        if (Math.abs(move.clientX - event.clientX) > 4) moved = true;
+        place(move.clientX);
+        const box = node.getBoundingClientRect();
+        const middle = box.left + box.width / 2;
+        const before = node.previousElementSibling, after = node.nextElementSibling;
+        const swap = putBefore => {
+          const was = node.getBoundingClientRect().left - (move.clientX - originX);
+          row.insertBefore(node, putBefore);
+          const now = node.getBoundingClientRect().left - (move.clientX - originX);
+          originX += now - was;
+          place(move.clientX);
+          [...row.children].forEach((child, at) => { const badge = child.querySelector('.ff-order-number'); if (badge) badge.textContent = String(at + 1); });
+          sfx('cursor');
+        };
+        if (before && middle < before.getBoundingClientRect().left + before.getBoundingClientRect().width / 2) swap(before);
+        else if (after && middle > after.getBoundingClientRect().left + after.getBoundingClientRect().width / 2) swap(after.nextElementSibling);
+      };
+      const onUp = up => {
+        if (up.pointerId !== event.pointerId) return;
+        node.removeEventListener('pointermove', onMove);
+        node.removeEventListener('pointerup', onUp);
+        node.removeEventListener('pointercancel', onUp);
+        node.classList.remove('is-dragging');
+        node.style.transform = '';
+        if (!moved) return;
+        const slots = [...row.children].map(child => Number(child.dataset.slot));
+        state.order = slots.map(slot => state.order.find(entry => entry.slot === slot));
+        drawOrder();
+      };
+      node.addEventListener('pointermove', onMove);
+      node.addEventListener('pointerup', onUp);
+      node.addEventListener('pointercancel', onUp);
+    };
+
     const draw = () => {
-      const picked = E.AETHER.reduce((sum, type) => sum + chosen[type], 0);
-      $('#pay-note').textContent = `Pick ${random} aether for your random cost${random === 1 ? '' : 's'}. ${picked}/${random} picked.`;
-      $('#pay-rows').replaceChildren(...E.AETHER.map(type => el('div', { class: 'ff-pay-row' },
-        crystal(type), el('span', {}, `${AETHER_INFO[type].name} (${left[type] - chosen[type]} left)`),
-        el('button', { type: 'button', 'aria-label': `Less ${AETHER_INFO[type].name}`, disabled: chosen[type] === 0, onclick: () => { chosen[type] -= 1; draw(); } }, '−'),
-        el('output', {}, String(chosen[type])),
-        el('button', { type: 'button', 'aria-label': `More ${AETHER_INFO[type].name}`, disabled: chosen[type] >= left[type] || picked >= random, onclick: () => { chosen[type] += 1; draw(); } }, '+'))));
-      $('#pay-ok').disabled = picked !== random;
+      drawPay();
+      drawOrder();
+      $('#pay-ok').disabled = count() !== random;
     };
     $('#pay-ok').onclick = () => {
-      const payment = E.AETHER.flatMap(type => Array(chosen[type]).fill(type));
-      dialog.close();
-      finishTurn(battle.queue, payment);
+      if (count() !== random) return;
+      const payment = state.picks.slice();
+      const plan = state.order.slice();
+      battle.queue = plan;
+      closeConfirm();
+      finishTurn(plan, payment);
     };
-    $('#pay-cancel').onclick = () => dialog.close();
+    $('#pay-cancel').onclick = () => {
+      // The new order stays for when the turn is confirmed; the picked aether goes back.
+      battle.queue = state.order.slice();
+      closeConfirm();
+      renderBattle();
+    };
+    dialog.onclose = () => { if (battle.confirming === state) { battle.queue = state.order.slice(); battle.confirming = null; } };
     draw();
     dialog.showModal();
   }
@@ -1614,6 +1737,7 @@
   // Build the battle again from the server's copy, when this page and the server disagree.
   async function resync(view) {
     stopTimer();
+    closeConfirm();
     if (!view) view = (await api('state')).body?.match || null;
     if (!battle.online) return;
     if (!view || view.id !== battle.online.id) {

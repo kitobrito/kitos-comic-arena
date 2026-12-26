@@ -290,10 +290,36 @@ body:has(#battle:not([hidden])) {
 .ff-dialog::backdrop { background: rgba(2, 4, 20, .6); }
 .ff-dialog p { font-size: 14px; color: #e7ecff; }
 .ff-dialog-buttons { display: flex; gap: 10px; justify-content: flex-end; margin-top: 12px; }
-.ff-pay-rows { display: grid; gap: 8px; }
-.ff-pay-row { display: grid; grid-template-columns: 22px 1fr auto auto auto; align-items: center; gap: 8px; font-size: 15px; }
-.ff-pay-row button { width: 28px; height: 26px; border-radius: 5px; border: 2px solid var(--ff-border-soft); background: rgba(5, 10, 50, .6); cursor: pointer; }
-.ff-pay-row output { min-width: 18px; text-align: center; font-weight: 700; color: var(--ff-pink); }
+/* Confirm turn (kito, Dec 26): pick the aether for random costs, then drag the turn's skills into order. */
+.ff-confirm { width: min(440px, 92vw); box-sizing: border-box; }
+.ff-confirm-part + .ff-confirm-part { margin-top: 12px; padding-top: 10px; border-top: 2px solid rgba(138, 160, 230, .35); }
+.ff-confirm-part p { margin: 0 0 8px; }
+.ff-pay-slots { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.ff-pay-slot { display: grid; place-items: center; width: 38px; height: 38px; padding: 0; box-sizing: border-box;
+  border: 2px dashed var(--ff-border-soft); border-radius: 6px; background: rgba(2, 3, 26, .55); }
+.ff-pay-slot .ff-crystal { width: 20px; height: 22px; vertical-align: 0; opacity: .45; }
+.ff-pay-slot.is-filled { border: 2px solid #ffd34d; box-shadow: 0 0 8px rgba(255, 211, 77, .6); cursor: pointer; }
+.ff-pay-slot.is-filled .ff-crystal { opacity: 1; }
+.ff-pay-slot.is-filled:focus-visible, .ff-pay-pick:focus-visible { outline: 2px solid var(--ff-teal); outline-offset: 2px; }
+.ff-pay-pool { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.ff-pay-pick { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 6px; cursor: pointer;
+  border: 2px solid var(--ff-border-soft); background: rgba(5, 10, 50, .6); color: #fff; font: 14px var(--ff-font); text-shadow: var(--ff-shadow); text-align: left; }
+.ff-pay-pick .ff-crystal { width: 18px; height: 20px; vertical-align: 0; flex: none; }
+.ff-pay-pick span { flex: 1; }
+.ff-pay-pick b { color: var(--ff-pink); }
+.ff-pay-pick:not(:disabled):hover { border-color: #ffd34d; }
+.ff-pay-pick:disabled { opacity: .45; cursor: default; }
+.ff-order-row { display: flex; gap: 8px; justify-content: center; touch-action: none; }
+.ff-order-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 92px; flex: 0 1 92px;
+  padding: 8px 4px 6px; box-sizing: border-box; border: 2px solid #ffd34d; border-radius: 8px; background: rgba(2, 3, 26, .55);
+  cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.ff-order-row.is-single .ff-order-tile { cursor: default; }
+.ff-order-tile img { width: 52px; height: 52px; border: 2px solid #8aa0e6; border-radius: 6px; image-rendering: pixelated; pointer-events: none; }
+.ff-order-name { font-size: 12px; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
+.ff-order-number { position: absolute; top: -9px; left: -7px; min-width: 22px; height: 22px; display: grid; place-items: center;
+  border-radius: 50%; background: #ffd34d; color: #0b1145; text-shadow: none; font-size: 13px; border: 2px solid #0b1145; }
+.ff-order-tile:focus-visible { outline: 2px solid var(--ff-teal); outline-offset: 2px; }
+.ff-order-tile.is-dragging { z-index: 2; cursor: grabbing; box-shadow: 0 6px 16px rgba(0, 0, 0, .6), 0 0 10px rgba(255, 211, 77, .8); scale: 1.06; }
 .ff-exchange { display: grid; gap: 8px; }
 .ff-exchange select { margin-left: 6px; padding: 4px; border-radius: 5px; background: #0a1050; border: 2px solid var(--ff-border-soft); }
 .ff-log { max-height: 50vh; overflow: auto; padding-left: 20px; font-size: 13px; line-height: 1.5; }

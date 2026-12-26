@@ -52,6 +52,11 @@
         text: 'Every skill now plays its own Final Fantasy I sound as it\'s used: Fire, Blizzard, Thunder, Cure, Life and the other spells sound like the originals, swords slash, fists hit and the Vampire Lord turns into bats.',
       },
       {
+        title: 'Confirm turn',
+        image: { src: 'art/news-confirm-turn.jpg', alt: 'The Confirm turn window on a phone: two random costs paid with aether picked by hand, and three skills in a row in the order they will be used' },
+        text: 'Ending a turn now always opens the Confirm turn window. You pick which aether pays each random cost yourself (press a picked one to put it back), and drag your skills left or right to set their order: the one on the left is used first.',
+      },
+      {
         title: 'Skill classes',
         image: { src: 'art/news-classes.jpg', alt: 'The Vampire Lord\'s effects paused while he is stunned, and the class picker in the character editor' },
         items: [

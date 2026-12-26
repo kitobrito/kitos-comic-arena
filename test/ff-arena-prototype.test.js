@@ -299,3 +299,44 @@ test('a skill on cooldown shows its turns left in the middle of its picture, on 
   const [post] = require('../prototypes/final-fantasy-arena/news.js');
   assert.match(postText(post), /turns left as a big number in the middle of its picture/);
 });
+
+// Confirm turn (kito, Dec 26): you pick the aether for random costs yourself, every turn goes through the window,
+// and the turn's skills are used in the order they're dragged into (furthest left first).
+test('the Confirm turn window always opens, picks no aether for you and sets the skill order', () => {
+  const source = fs.readFileSync(path.join(folder, 'app.js'), 'utf8');
+  const html = fs.readFileSync(path.join(folder, 'index.html'), 'utf8');
+  const press = source.slice(source.indexOf('function pressReady()'), source.indexOf('function closeConfirm()'));
+  assert.match(press, /openConfirm\(\);/);
+  assert.doesNotMatch(press, /finishTurn/, 'no way round the window');
+  const confirm = source.slice(source.indexOf('function openConfirm()'), source.indexOf('async function finishTurn('));
+  assert.doesNotMatch(confirm, /autoPayment/, 'nothing is picked for the player');
+  assert.match(confirm, /state\.picks = Array\(random\)\.fill\(null\);/);
+  assert.match(confirm, /state\.picks\[index\] = null;/, 'a picked aether can be put back');
+  assert.match(confirm, /\$\('#pay-ok'\)\.disabled = count\(\) !== random;/);
+  assert.match(confirm, /finishTurn\(plan, payment\);/);
+  assert.match(confirm, /addEventListener\('pointerdown', event => startDrag\(event, node\)\)/, 'touch and mouse drag');
+  assert.match(confirm, /event\.key === 'ArrowLeft'/, 'keyboard too');
+  for (const id of ['pay-slots', 'pay-pool', 'order-row', 'order-note', 'pay-ok', 'pay-cancel']) assert.match(html, new RegExp(`id="${id}"`));
+});
+
+test('a turn\'s skills are used in the order the player set', () => {
+  const engine = require('../prototypes/final-fantasy-arena/engine.js');
+  const { roster } = require('../prototypes/final-fantasy-arena/roster.js');
+  const run = order => {
+    const game = engine.create({ teams: [['monk', 'thief', 'white-mage'], ['warrior', 'black-mage', 'red-mage']], roster, random: engine.seeded(7), firstSide: 0 });
+    game.aether[0] = { strength: 1, intelligence: 1, vitality: 1, wisdom: 0 };
+    const plan = { punch: { slot: 0, skill: 0, target: { side: 1, slot: 0 } }, blink: { slot: 2, skill: 3, target: { side: 0, slot: 2 } } };
+    engine.execute(game, order.map(name => plan[name]), ['intelligence', 'vitality']);
+    assert.deepEqual(game.aether[0], { strength: 1, intelligence: 0, vitality: 0, wisdom: 0 }, 'paid with the aether picked');
+    return game.log.map(line => line.split('\'s ')[1].split(' ')[0]);
+  };
+  assert.deepEqual(run(['punch', 'blink']), ['Punch', 'Blink']);
+  assert.deepEqual(run(['blink', 'punch']), ['Blink', 'Punch']);
+});
+
+test('the held news post has a Confirm turn section', () => {
+  const [post] = require('../prototypes/final-fantasy-arena/news.js');
+  const section = post.sections.find(entry => entry.title === 'Confirm turn');
+  assert.ok(section && /drag your skills left or right/.test(section.text) && /pick which aether pays/.test(section.text));
+  assert.ok(fs.existsSync(path.join(folder, section.image.src)));
+});
