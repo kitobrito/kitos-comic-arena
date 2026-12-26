@@ -62,6 +62,11 @@
         text: 'When an enemy puts a harmful effect on a character, like Stunned (sleep shows as Stunned too), Silenced or Bleeding, its name now pops up over their head and stays until it ends. With more than one, the names take turns, marked 1/3, 2/3.',
       },
       {
+        title: 'Classic battle layout and rank hats',
+        image: { src: 'art/news-classic-layout.jpg', alt: 'The classic battle layout on a phone and a computer, with rank hats on every face, and the eleven rank hats' },
+        text: 'Battles have a second layout: the classic arena screen in blue boxes. Pick Modern or Classic under Match options or in the battle menu. Faces wear their player\'s rank hat, a new one every 5 levels, and the Crystal Sovereign for the number one player.',
+      },
+      {
         title: 'Skill classes',
         image: { src: 'art/news-classes.jpg', alt: 'The Vampire Lord\'s effects paused while he is stunned, and the class picker in the character editor' },
         items: [

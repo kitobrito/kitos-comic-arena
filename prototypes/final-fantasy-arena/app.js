@@ -287,7 +287,7 @@
   function enterBattle() {
     battle.queue = []; battle.exchanges = []; battle.picking = null; battle.busy = false; battle.recent = []; battle.effectsOf = null; battle.shown = null; renderRecent();
     closeConfirm();
-    battle.view = 'ally'; battle.focus = { ally: 0, enemy: 0 }; battle.enemyPick = null;
+    battle.view = 'ally'; battle.focus = { ally: 0, enemy: 0 }; battle.enemyPick = null; battle.peek = null;
     Scene.reset();
     $('#select').hidden = true;
     $('#battle').hidden = false;
@@ -502,6 +502,7 @@
     $('#open-exchange').disabled = !mine || battle.busy;
     $('#surrender').disabled = game.winner !== null || (!isOnline(battle.mode) && (battle.busy || !humanTurn()));
     renderPhone({ me, them, turn, mine, candidates, pool, randomReserved });
+    renderClassic({ me, them, turn, mine, candidates, pool, randomReserved });
   }
 
   function info(...children) {
@@ -511,6 +512,7 @@
   function infoHint(text) {
     $('#info').append(el('p', { class: 'ff-hint' }, text));
     $('#pb-move-body').append(el('p', { class: 'ff-hint' }, text));
+    $('#cl-move-body')?.append(el('p', { class: 'ff-hint' }, text));
   }
   // Until a skill or character is picked, the info box shows who you are up against: their avatar,
   // name, record against you, their team's health and aether, and their three characters (press one
@@ -558,9 +560,8 @@
       : isOnline(battle.mode) ? (humanTurn() ? `${battle.mode === 'ranked' ? 'Ranked' : 'Quick game'} opponent` : 'Taking their turn')
       : 'Local player';
     $('#info').replaceChildren(el('h3', {}, battle.names[side]), el('p', { class: 'ff-hint' }, tag), ...opponentLines(side));
-    phoneMove({ icon: avatar, title: battle.names[side], tag, lines: opponentLines(side) });
-    $('#pb-move-icon')?.classList.add('is-avatar');
-    $('#pb-move-body')?.classList.add('is-opp');
+    phoneMove({ icon: avatar, title: battle.names[side], tag, lines: () => opponentLines(side) });
+    for (const [bodyAt, iconAt] of MOVE_BOXES) { $(iconAt)?.classList.add('is-avatar'); $(bodyAt)?.classList.add('is-opp'); }
   }
   function defaultInfo() {
     if (!battle.game) return;
@@ -604,7 +605,9 @@
   // Recent moves: the last four skills used, newest first, with who used them and what they did.
   // Each row shows the health change as "before - damage (after)", one line per character hit.
   function renderRecent() {
-    const box = document.getElementById('pb-recent');
+    for (const id of ['pb-recent', 'cl-recent']) renderRecentIn(document.getElementById(id));
+  }
+  function renderRecentIn(box) {
     if (!box) return;
     const tapped = battle.game && battle.effectsOf && unit(battle.effectsOf);
     box.classList.toggle('is-effects', Boolean(tapped));
@@ -689,17 +692,23 @@
       el('b', {}, 'Cooldown'), skill.cooldown ? String(skill.cooldown) : 'None', el('i', {}, '|'),
       el('b', {}, 'Classes'), classList(skill));
   }
+  // The Selected Move box (modern layout) and the classic layout's info box show the same thing. `lines` is a list of
+  // nodes (copied for the second box) or a function that makes them, for lines with buttons in them.
+  const MOVE_BOXES = [['#pb-move-body', '#pb-move-icon'], ['#cl-move-body', '#cl-move-icon']];
   function phoneMove({ icon = null, title = null, tag = '', lines = [] }) {
-    const body = $('#pb-move-body');
-    const picture = $('#pb-move-icon');
-    if (!body) return;
-    picture.hidden = !icon;
-    picture.classList.remove('is-avatar');
-    body.classList.remove('is-opp');
-    if (icon) picture.src = icon;
-    body.classList.toggle('is-wide', !icon);
-    body.replaceChildren(...(title ? [el('h3', {}, el('span', {}, title), tag ? el('small', {}, tag) : null)] : []),
-      ...lines.filter(Boolean));
+    MOVE_BOXES.forEach(([bodyAt, iconAt], index) => {
+      const body = $(bodyAt);
+      const picture = $(iconAt);
+      if (!body) return;
+      picture.hidden = !icon;
+      picture.classList.remove('is-avatar');
+      body.classList.remove('is-opp');
+      if (icon) picture.src = icon;
+      body.classList.toggle('is-wide', !icon);
+      const made = typeof lines === 'function' ? lines() : index ? lines.filter(Boolean).map(node => node.cloneNode(true)) : lines;
+      body.replaceChildren(...(title ? [el('h3', {}, el('span', {}, title), tag ? el('small', {}, tag) : null)] : []),
+        ...made.filter(Boolean));
+    });
   }
 
   // Who each skill picked this turn will hit: the chosen target, or everyone a group skill reaches.
@@ -865,6 +874,193 @@
     $('#pb-view-enemy').setAttribute('aria-pressed', String(enemyView));
     $('#pb-confirm').disabled = !mine || battle.busy;
     renderRecent();
+  }
+
+  // ---- Classic layout -------------------------------------------------------------------------------
+  // The classic arena battle screen (kito's screenshot, Dec 26) in Final Fantasy blue boxes: your three characters down
+  // the left, each with their face, health, effects and a row of skills (the first box holds the skill picked this
+  // turn); the enemy's faces down the right; the ready button, timer and aether at the top; the battlefield between the
+  // teams; menu and info boxes along the bottom. It's drawn from the same state as the modern layout, and the choice is
+  // kept in this browser (picked on character select or from the battle menu).
+  const LAYOUT_KEY = 'ff-arena-layout-v1';
+  let layout = (() => { try { return localStorage.getItem(LAYOUT_KEY) === 'classic' ? 'classic' : 'modern'; } catch { return 'modern'; } })();
+  function setLayout(next) {
+    layout = next === 'classic' ? 'classic' : 'modern';
+    try { localStorage.setItem(LAYOUT_KEY, layout); } catch { /* private mode: kept until the page closes */ }
+    applyLayout();
+  }
+  function applyLayout() {
+    const classic = layout === 'classic';
+    document.body.classList.toggle('ff-layout-classic', classic);
+    // One battlefield (with its sprites) is shown at a time, so it moves into whichever layout is on.
+    const scene = $('#pb-scene');
+    const slot = $('#cl-scene-slot');
+    const allies = $('#pb-allies');
+    if (scene && slot && allies) {
+      if (classic && scene.parentElement !== slot) slot.append(scene);
+      if (!classic && scene.parentElement === slot) allies.after(scene);
+    }
+    document.querySelectorAll('[data-layout]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.layout === layout)));
+    if ($('#pb-layout')) $('#pb-layout').textContent = classic ? 'Modern Layout' : 'Classic Layout';
+    if (battle.game) { renderBattle(); queueFit(); }
+  }
+
+  // Effects on a character, as small icons beside their face: skills aimed at them that wait for the turn to be
+  // confirmed (dashed gold), then every effect with its turns left. Past eight, the last icon lists the rest.
+  function classicIcons(fighterUnit) {
+    const game = battle.game;
+    const icons = [];
+    for (const { actor, index } of aimedAt(fighterUnit)) {
+      const aimed = E.skillAt(game, actor, index);
+      icons.push(el('button', { type: 'button', class: 'cl-icon is-pending', title: aimed.name, 'aria-label': `${aimed.name} from ${actor.fighter.name}, used when you confirm`,
+        onclick: event => { event.stopPropagation(); showSkill(actor, index); } }, el('img', { src: aimed.icon, alt: '' })));
+    }
+    for (const status of shownEffects(fighterUnit)) {
+      const left = Math.max(1, Math.ceil((status.until - game.turn) / 2));
+      icons.push(el('button', { type: 'button', class: `cl-icon${status.harmful ? ' harmful' : ''}${status.halted ? ' is-halted' : ''}`, title: status.skill, 'aria-label': `${status.skill}: ${status.kind}`,
+        onclick: event => { event.stopPropagation(); showStatus(status, left); } }, el('img', { src: status.icon, alt: '' }), el('b', {}, String(left))));
+    }
+    if (icons.length > 8) {
+      const extra = icons.length - 7;
+      icons.splice(7, icons.length, el('button', { type: 'button', class: 'cl-icon cl-more', 'aria-label': `${extra} more effects`,
+        onclick: event => { event.stopPropagation(); showAllEffects(fighterUnit); } }, `+${extra}`));
+    }
+    return icons;
+  }
+  // Rank hats (kito, Dec 26): a pixel-art frame over the top left of your characters' faces (mirrored to the top right of
+  // the enemy's), picked by each player's level: a new hat every 5 levels, the Holy Paladin from 45, and the Crystal
+  // Sovereign for the arena's number one ranked player. The computer in practice and local games have no rank.
+  const RANK_HATS = [[5, 'adventurer', 'Adventurer'], [10, 'thief', 'Thief'], [15, 'white-mage', 'White Mage'], [20, 'black-mage', 'Black Mage'],
+    [25, 'red-mage', 'Red Mage'], [30, 'dragoon', 'Dragoon'], [35, 'samurai', 'Samurai'], [40, 'summoner', 'Summoner'],
+    [44, 'dark-knight', 'Dark Knight'], [Infinity, 'holy-paladin', 'Holy Paladin']];
+  const TOP_HAT = [0, 'crystal-sovereign', 'Crystal Sovereign'];
+  function rankOfSide(side) {
+    if (isOnline(battle.mode)) {
+      const player = battle.players?.[side];
+      return player ? { level: player.level, top: Boolean(player.top) } : null;
+    }
+    // Practice: you have your Ranked level (level 1 until you've played one); the computer has none.
+    if (battle.mode === 'bot' && side === 0) return { level: online.me?.level || 1, top: false };
+    return null;
+  }
+  function rankHat(side) {
+    const rank = rankOfSide(side);
+    if (!rank) return null;
+    const level = Math.max(1, Math.floor(Number(rank.level) || 1));
+    const [, file, name] = rank.top ? TOP_HAT : RANK_HATS.find(([last]) => level <= last);
+    return el('img', { class: 'cl-hat', src: `art/rank-hats/${file}.png`, alt: '', title: `${name} rank` });
+  }
+  function classicCardClick(fighterUnit) {
+    if (aimable(fighterUnit)) return clickCard(fighterUnit);
+    battle.peek = { side: fighterUnit.side, slot: fighterUnit.slot };
+    phoneCardClick(fighterUnit);
+  }
+  function classicCard(fighterUnit, targetable) {
+    const game = battle.game;
+    const open = () => classicCardClick(fighterUnit);
+    const peeked = battle.peek && battle.peek.side === fighterUnit.side && battle.peek.slot === fighterUnit.slot;
+    return el('div', {
+      class: `ff-card character-card cl-card${standing(fighterUnit) ? '' : ' is-dead'}${targetable ? ' is-targetable' : ''}${E.stunned(game, fighterUnit) ? ' is-stunned' : ''}${peeked ? ' is-focus' : ''}`,
+      role: 'button', tabindex: '0', title: fighterUnit.fighter.name,
+      dataset: { characterId: fighterUnit.id, sideIndex: String(fighterUnit.side), slot: String(fighterUnit.slot) },
+      'aria-label': `${fighterUnit.fighter.name}, ${hpOf(fighterUnit)} health${targetable ? ', can be targeted' : ''}`,
+      onclick: open, onkeydown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } },
+    }, el('img', { class: 'character-face', src: fighterUnit.fighter.portrait, alt: '' }), rankHat(fighterUnit.side), hpBox(fighterUnit));
+  }
+  function classicSkill(fighterUnit, index, mine, queued) {
+    const game = battle.game;
+    const me = viewSide();
+    const skill = E.skillAt(game, fighterUnit, index);
+    const live = E.effectiveSkill(game, fighterUnit, index);
+    const cooldown = E.cooldownLeft(game, fighterUnit, index);
+    const cooling = cooldown > 0 && fighterUnit.alive;
+    let usable = false;
+    if (mine && !queued) {
+      const check = E.usable(game, fighterUnit, index);
+      usable = check.ok && E.affordable(game.aether[me], [...queuedCosts(fighterUnit.slot), ...live.cost]);
+    }
+    const pressed = Boolean(battle.picking && battle.picking.slot === fighterUnit.slot && battle.picking.skill === index);
+    const isQueued = Boolean(queued && queued.skill === index);
+    return el('button', {
+      type: 'button', 'aria-pressed': String(pressed), 'aria-label': skill.name, title: skill.name,
+      class: `cl-skill${usable ? '' : ' is-off'}${cooling ? ' is-cooling' : ''}${isQueued ? ' is-queued' : ''}${E.affinityMatch(fighterUnit, skill) ? ' is-boosted' : ''}${live !== skill ? ' is-changed' : ''}`,
+      onclick: () => {
+        battle.effectsOf = null;
+        renderRecent();
+        clickSkill(fighterUnit, index);
+        if (!battle.picking) renderBattle();
+      },
+    }, el('img', { src: skill.icon, alt: '' }),
+    cooling ? el('span', { class: 'cl-cd', 'aria-label': `${cooldown} turn${cooldown === 1 ? '' : 's'} of cooldown left` }, String(cooldown)) : null);
+  }
+
+  function renderClassic({ me, them, turn, mine, candidates, pool, randomReserved }) {
+    const game = battle.game;
+    if (!$('#cl')) return;
+    const avatarOf = side => (battle.mode === 'bot' && side === 1 ? 'art/avatar-computer.png' : battle.players?.[side]?.avatarUrl || 'art/avatar-player.png');
+    const rankOf = side => {
+      if (game.winner !== null) return game.winner === side ? 'WINNER' : 'DEFEATED';
+      const player = isOnline(battle.mode) && battle.players?.[side];
+      if (player) return `LEVEL ${player.level}`;
+      if (battle.mode === 'bot') return side === 1 ? 'COMPUTER' : 'PRACTICE';
+      return 'LOCAL GAME';
+    };
+    const who = (box, side) => {
+      box.replaceChildren(el('img', { class: 'cl-avatar', src: avatarOf(side), alt: '' }),
+        el('div', { class: 'cl-who-text' }, el('h2', {}, battle.names[side]), el('p', {}, rankOf(side))));
+      box.classList.toggle('is-turn', turn === side && game.winner === null);
+    };
+    who($('#cl-me'), me);
+    who($('#cl-them'), them);
+    $('#cl-them').onclick = () => { battle.effectsOf = null; battle.peek = null; showOpponent(); renderBattle(); };
+
+    const ready = $('#cl-ready');
+    ready.disabled = !mine || battle.busy;
+    ready.textContent = game.winner !== null ? 'BATTLE OVER' : mine && !battle.busy ? 'PRESS WHEN READY' : turn === me ? 'PLEASE WAIT' : 'OPPONENT\'S TURN';
+    $('#cl-exchange').disabled = !mine || battle.busy;
+    $('#cl-aether').replaceChildren(...E.AETHER.map(type => el('span', {
+      class: `ff-aether-count chakra-item${pool[type] < game.aether[me][type] ? ' is-reserved' : ''}`,
+      dataset: { energyCounter: FX_TYPE[type], aether: type }, title: AETHER_INFO[type].name,
+    }, el('span', { class: 'chakra-box' }, crystal(type)), el('b', {}, `x${pool[type]}`))),
+    el('span', { class: `cl-aether-total${randomReserved ? ' is-reserved' : ''}`, title: randomReserved ? `Total, with ${randomReserved} random cost${randomReserved === 1 ? '' : 's'} still to pay` : 'Total' },
+      `T x${E.total(pool)}`));
+
+    $('#cl-allies').replaceChildren(...game.teams[me].map(fighterUnit => {
+      const queued = battle.queue.find(entry => entry.slot === fighterUnit.slot);
+      const queuedSkill = queued && E.skillAt(game, fighterUnit, queued.skill);
+      return pickAnywhere(el('div', { class: `cl-row${standing(fighterUnit) ? '' : ' is-dead'}`, dataset: { slot: String(fighterUnit.slot) } },
+        classicCard(fighterUnit, candidates.has(fighterUnit)),
+        el('div', { class: 'cl-icons' }, classicIcons(fighterUnit)),
+        el('div', { class: 'ff-panel cl-skillbar' },
+          el('button', {
+            type: 'button', class: `cl-queued${queued ? ' is-filled' : ''}`, title: queued ? `${queuedSkill.name}: press to cancel` : 'The skill picked this turn',
+            'aria-label': queued ? `Cancel ${queuedSkill.name}` : 'No skill picked',
+            onclick: () => { if (queued) { battle.queue = battle.queue.filter(entry => entry !== queued); sfx('cancel'); renderBattle(); } },
+          }, queued ? el('img', { src: queuedSkill.icon, alt: '' }) : el('span', { 'aria-hidden': 'true' }, '?')),
+          ...fighterUnit.fighter.skills.map((_, index) => classicSkill(fighterUnit, index, mine, queued)))), fighterUnit, '.cl-skill, .cl-queued');
+    }));
+    $('#cl-enemies').replaceChildren(...game.teams[them].map(fighterUnit => pickAnywhere(el('div', { class: 'cl-foe' },
+      el('div', { class: 'cl-icons' }, classicIcons(fighterUnit)), classicCard(fighterUnit, candidates.has(fighterUnit))), fighterUnit)));
+
+    // The skills of the last character pressed (either team), to read: "Click on a skill".
+    const peeked = battle.peek && unit(battle.peek);
+    const peek = $('#cl-peek');
+    if (!peeked) peek.replaceChildren(el('p', { class: 'cl-peek-hint' }, 'Click on a character'));
+    else {
+      const passive = peeked.fighter.passive;
+      peek.replaceChildren(el('p', { class: 'cl-peek-hint' }, 'Click on a skill'), el('div', { class: 'cl-peek-row' },
+        ...peeked.fighter.skills.map((_, index) => {
+          const skill = E.skillAt(game, peeked, index);
+          const cooldown = E.cooldownLeft(game, peeked, index);
+          const cooling = cooldown > 0 && peeked.alive;
+          return el('button', { type: 'button', class: `cl-peek-skill${cooling ? ' is-cooling' : ''}`, title: skill.name, 'aria-label': `${peeked.fighter.name}: ${skill.name}`,
+            onclick: () => showSkill(peeked, index) }, el('img', { src: skill.icon, alt: '' }),
+          cooling ? el('span', { class: 'cl-cd' }, String(cooldown)) : null);
+        }),
+        passive ? el('button', { type: 'button', class: 'cl-peek-skill is-passive', title: `Passive: ${passive.name}`, 'aria-label': `${peeked.fighter.name}: passive ${passive.name}`,
+          onclick: () => showPassive(peeked) }, el('img', { src: passive.icon, alt: '' }), el('b', {}, 'P')) : null));
+    }
+    $('#cl-surrender').disabled = $('#surrender').disabled;
   }
 
   // ---- Battlefield sprites -------------------------------------------------------------------------
@@ -1203,10 +1399,12 @@
     const fill = $('#timer-fill');
     const phoneFill = $('#pb-timer-fill');
     const phoneTime = $('#pb-time');
+    const classicFill = $('#cl-timer-fill');
     const tick = () => {
       const left = Math.max(0, battle.turnEndsAt - performance.now());
       fill.style.width = `${(left / (seconds * 1000)) * 100}%`;
       phoneFill.style.width = fill.style.width;
+      if (classicFill) classicFill.style.width = fill.style.width;
       const secs = Math.ceil(left / 1000);
       phoneTime.textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
       phoneTime.classList.toggle('is-low', secs <= 10);
@@ -1993,6 +2191,17 @@
     $('#pb-exchange').addEventListener('click', menuDo('#open-exchange'));
     $('#pb-log').addEventListener('click', menuDo('#open-log'));
     $('#pb-surrender').addEventListener('click', menuDo('#surrender'));
+    // Classic layout: its buttons do what the battle's own buttons do. The layout switch is on character select and in
+    // the battle menu (and the classic layout's own Modern Layout button).
+    $('#cl-ready').addEventListener('click', pressReady);
+    $('#cl-exchange').addEventListener('click', openExchange);
+    $('#cl-surrender').addEventListener('click', () => $('#surrender').click());
+    $('#cl-log').addEventListener('click', () => $('#open-log').click());
+    $('#cl-layout').addEventListener('click', () => setLayout('modern'));
+    $('#cl-sound-open').addEventListener('click', () => $('#sound-dialog').showModal());
+    $('#pb-layout').addEventListener('click', () => { $('#pb-menu').close(); setLayout(layout === 'classic' ? 'modern' : 'classic'); });
+    document.querySelectorAll('.ff-layout-pick [data-layout]').forEach(button => button.addEventListener('click', () => setLayout(button.dataset.layout)));
+    applyLayout();
     fx(() => window.BattleFX?.ready?.());
     tryMade();
   }
