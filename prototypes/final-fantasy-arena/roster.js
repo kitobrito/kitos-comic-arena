@@ -534,7 +534,7 @@
     mission: { id: 'lich', name: 'Rotting Earth', wins: 10, streak: 4, characters: ['vampire-lord'],
       text: 'Win 10 battles with the Vampire Lord on your team, including a streak of 4 wins in a row. Practice, Quick and Ranked wins count.' },
     portrait: 'art/lich-face-pixel.png',
-    render: 'art/lich-full-body-pixel.png',
+    render: 'art/lich-full-body-platform-pixel.png',
     mainAether: 'intelligence',
     sprite: { base: 'art/sprites/lich-', w: 192, h: 200, ax: 96, feet: 194, faces: 'right',
       frames: { idle: 8, move: 8, cast: 8, hurt: 5, ko: 6, victory: 5, 'rotting-earth': 8 },
