@@ -20,7 +20,7 @@ const characters = [
                 "classes": [
                     "Energy",
                     "Ranged",
-                    "Action"
+                    "Ongoing"
                 ],
                 "effects": [
                     {
@@ -213,7 +213,7 @@ const characters = [
                 "classes": [
                     "Energy",
                     "Ranged",
-                    "Action"
+                    "Ongoing"
                 ],
                 "effects": [
                     {
@@ -3503,7 +3503,7 @@ const characters = [
                 "classes": [
                     "Physical",
                     "Ranged",
-                    "Action"
+                    "Ongoing"
                 ],
                 "effects": [
                     {
@@ -3571,7 +3571,7 @@ const characters = [
                 "classes": [
                     "Physical",
                     "Ranged",
-                    "Action",
+                    "Ongoing",
                     "Affliction"
                 ],
                 "effects": [
@@ -3824,7 +3824,7 @@ const characters = [
                 "classes": [
                     "Physical",
                     "Ranged",
-                    "Action"
+                    "Ongoing"
                 ],
                 "effects": [
                     {
@@ -4866,7 +4866,7 @@ const characters = [
                 "classes": [
                     "Physical",
                     "Melee",
-                    "Action",
+                    "Ongoing",
                     "Instant*"
                 ],
                 "maxUses": 3,
@@ -4941,7 +4941,7 @@ const characters = [
                 "classes": [
                     "Physical",
                     "Melee",
-                    "Action"
+                    "Ongoing"
                 ],
                 "effects": [
                     {
@@ -5149,7 +5149,7 @@ const characters = [
                 "classes": [
                     "Physical",
                     "Melee",
-                    "Action"
+                    "Ongoing"
                 ],
                 "effects": [
                     {
@@ -6565,7 +6565,7 @@ const characters = [
                 "classes": [
                     "Physical",
                     "Ranged",
-                    "Action"
+                    "Ongoing"
                 ],
                 "effects": [
                     {
@@ -6825,7 +6825,7 @@ const characters = [
                 "classes": [
                     "Physical",
                     "Ranged",
-                    "Action"
+                    "Ongoing"
                 ],
                 "effects": [
                     {
@@ -8011,7 +8011,7 @@ const characters = [
                 "classes": [
                     "Physical",
                     "Melee",
-                    "Action"
+                    "Ongoing"
                 ],
                 "effects": [
                     {
@@ -8800,7 +8800,7 @@ const characters = [
                 "cooldown": 0,
                 "classes": [
                     "Energy",
-                    "Action",
+                    "Ongoing",
                     "Ranged"
                 ],
                 "effects": [
@@ -11134,7 +11134,7 @@ const characters = [
                 "classes": [
                     "Physical",
                     "Ranged",
-                    "Action"
+                    "Ongoing"
                 ],
                 "effects": [
                     {
@@ -11428,9 +11428,9 @@ const characters = [
                 "classes": [
                     "Energy",
                     "Ranged",
-                    "Action"
+                    "Ongoing"
                 ],
-                "classesHtml": "Energy, Ranged, Action",
+                "classesHtml": "Energy, Ranged, Ongoing",
                 "effects": [
                     {
                         "type": "apply_status",
@@ -26033,7 +26033,7 @@ const characters = [
                     "Fire",
                     "Special",
                     "Affliction",
-                    "Action"
+                    "Ongoing"
                 ],
                 "effects": [
                     {
@@ -26506,7 +26506,7 @@ const characters = [
                 "classes": [
                     "Poison",
                     "Physical",
-                    "Action"
+                    "Ongoing"
                 ],
                 "effects": [
                     {
@@ -26794,7 +26794,7 @@ const characters = [
                 "classes": [
                     "Poison",
                     "Physical",
-                    "Action"
+                    "Ongoing"
                 ],
                 "effects": [
                     {
@@ -27798,7 +27798,7 @@ const characters = [
                 "classes": [
                     "Dragon",
                     "Special",
-                    "Action"
+                    "Ongoing"
                 ],
                 "effects": [
                     {
@@ -30105,7 +30105,7 @@ const characters = [
                     "Normal",
                     "Physical",
                     "Affliction",
-                    "Action"
+                    "Ongoing"
                 ],
                 "effects": [
                     {
@@ -30420,7 +30420,7 @@ const characters = [
                     "Normal",
                     "Physical",
                     "Affliction",
-                    "Action"
+                    "Ongoing"
                 ],
                 "effects": [
                     {
@@ -32629,7 +32629,7 @@ const characters = [
                 "classes": [
                     "Dragon",
                     "Physical",
-                    "Action"
+                    "Ongoing"
                 ],
                 "effects": [
                     {
@@ -34374,7 +34374,7 @@ const characters = [
                     "Physical",
                     "Affliction",
                     "Strategic",
-                    "Action"
+                    "Ongoing"
                 ],
                 "effects": [
                     {
@@ -34886,7 +34886,7 @@ const characters = [
                             "Dark",
                             "Physical",
                             "Strategic",
-                            "Action"
+                            "Ongoing"
                         ],
                         "effects": [
                             {

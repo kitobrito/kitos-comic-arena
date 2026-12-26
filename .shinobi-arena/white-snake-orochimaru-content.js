@@ -32,7 +32,7 @@
         0, 'white-snake-bite-2.jpg', 'Physical, Melee, Instant.', 'taijutsu', 'random'),
       skill('White Serpent Assault',
         'Deals 5 damage to all enemies for 2 turns. This skill deals an additional 5 affliction damage each turn for every Neurotoxin stack each enemy has.',
-        2, 'white-serpent-assault.png', 'Physical, Action, Ranged.', 'genjutsu'),
+        2, 'white-serpent-assault.png', 'Physical, Ongoing, Ranged.', 'genjutsu'),
       skill('Living Corpse Reanimation',
         'Orochimaru targets one enemy for 3 turns, stealing 15 health from them and applying 1 Neurotoxin stack each turn. The target’s helpful skills are stunned during this time. If this kills the target, their skills will randomly swap in this skill slot for the rest of the game.',
         5, 'living-corpse-reanimation.png', 'Affliction, Control, Melee.', 'bloodline', 'genjutsu', 'random'),

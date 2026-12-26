@@ -25,7 +25,7 @@
     unlock: 'Mission: ' + mission,
     skills: [
       skill('Deep Forest Emergence', 'For 3 turns, Madara’s team gains 5 permanent destructible defense and all enemies take 5 damage each turn. Replaced by Sleeping Forest Pollen while active.',
-        3, 'Physical, Action, Ranged.', 'deep-forest.jpg', 'bloodline', 'random'),
+        3, 'Physical, Ongoing, Ranged.', 'deep-forest.jpg', 'bloodline', 'random'),
       skill('Great Forest Fire', 'Deals 5 damage to all enemies. This damage cannot be increased. If Deep Forest Emergence is active, the damage repeats every turn for the rest of the match. This effect stacks.',
         1, 'Chakra, Instant, Ranged.', 'great-forest-fire.png', 'random'),
       skill('Wood Entanglement', 'Deals 15 piercing damage to one enemy and stuns their harmful skills for 1 turn. Hits all enemies during Deep Forest Emergence. Replaced by Madara’s Wood Dragon on the following turn.',

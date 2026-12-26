@@ -40,7 +40,7 @@
         0, 'orochimarus-resurrection.png', 'Chakra, Instant.', 'bloodline', 'genjutsu'),
       skill('Giant Serpent Regeneration',
         'The Serpent heals 15 health each turn for 3 turns. Any healing above 100 health becomes permanent destructible defense instead. At the end of the 3rd turn, the Serpent gains 1 random chakra.',
-        5, 'giant-serpent-regeneration.png', 'Physical, Action.', 'ninjutsu', 'genjutsu'),
+        5, 'giant-serpent-regeneration.png', 'Physical, Ongoing.', 'ninjutsu', 'genjutsu'),
       skill('Resurrected Kusanagi',
         'Destroys one enemy’s destructible defense, removes 1 random chakra from them and deals 40 damage to them.',
         1, 'resurrected-kusanagi.png', 'Physical, Melee, Instant.', 'taijutsu', 'bloodline'),

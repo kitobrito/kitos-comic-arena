@@ -21,7 +21,7 @@
   sasori.skills = [
     skill('Thousand Hands',
       'Gives the enemy team 5 Barrier each turn for 2 turns, and their cooldowns are 1 turn longer while they have it. Becomes Poison Gas Trap while active.',
-      2, 'thousand-hands.jpg', 'Physical, Action, Ranged.', 'random'),
+      2, 'thousand-hands.jpg', 'Physical, Ongoing, Ranged.', 'random'),
     skill('Chakra Overload',
       'For 2 turns, Sasori gains 20 Iron Sand stacks and can go above the limit of 30.',
       3, 'chakra-overload.jpg', 'Chakra, Instant.', 'ninjutsu'),

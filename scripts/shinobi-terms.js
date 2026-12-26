@@ -270,7 +270,7 @@
         else if (out.length) out[out.length - 1] = out[out.length - 1].replace(/;(\s*)$/, '.$1');
       });
       text = out.join('');
-      var instant = /(^|,\s*)\*?Instant\*?(?=\s*[,.]|$)/.test(classes) && !/(^|,\s*)\*?(Action|Control)\b/.test(classes);
+      var instant = /(^|,\s*)\*?Instant\*?(?=\s*[,.]|$)/.test(classes) && !/(^|,\s*)\*?(Action|Ongoing|Control|Channeled)\b/.test(classes);
       if (found.Soulbound && !instant) {
         // Only Instant skills become Soulbound: anything else keeps saying it ends when its user dies.
         delete found.Soulbound;

@@ -36,7 +36,7 @@
         0, 'heavy-cannon', 'Chakra, Instant, Ranged.', 'ninjutsu'),
       skill(unleashed, 'Kyuubi Devastation',
         'Destroys the enemy team\'s destructible defense and deals 15 damage to them. Every turn after, a random enemy has this effect cast on them again. This skill stacks, and it ends if Kurama dies.',
-        1, 'kyuubi-devastation', 'Physical, Melee, Action.', 'taijutsu', 'taijutsu'),
+        1, 'kyuubi-devastation', 'Physical, Melee, Ongoing.', 'taijutsu', 'taijutsu'),
       skill(unleashed, 'Mass Chakra Stockpile',
         'For 3 turns, Tailed Beast Bomb Heavy Cannon deals 20 more damage each turn (up to 60 more) and costs 1 more random chakra each turn (up to 3 more). This ends as soon as the Kyuubi uses another skill, Tailed Beast Bomb Heavy Cannon included.',
         0, 'mass-chakra-stockpile', 'Chakra, Control.', 'random'),

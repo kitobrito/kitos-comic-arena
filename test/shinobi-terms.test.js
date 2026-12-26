@@ -65,7 +65,7 @@ test('skills that ignore invulnerability, or cannot be countered, reflected or i
 test('invisible skills are classed Invisible; a skill invisible only at first, or only its target, keeps its words', () => {
   const { api } = terms();
   const invisible = roster.flatMap(entry => entry.skills.map(skill => [entry, skill]))
-    .filter(([entry, skill]) => /This skill is invisible\./.test(skill.description) && !/Action|Control/.test(skill.classes));
+    .filter(([entry, skill]) => /This skill is invisible\./.test(skill.description) && !/Action|Ongoing|Control|Channeled/.test(skill.classes));
   assert.ok(invisible.length > 20, `${invisible.length} skills say they are invisible`);
   for (const [entry, skill] of invisible) {
     const shown = api.skill(skill, entry);
@@ -86,7 +86,7 @@ test('Instant skills that end when their user dies are Soulbound; Action skills 
   assert.equal(hinata.description, "Hinata activates her Byakugan and gains 5 Armor for 3 turns. The following 3 turns, 'Byakugan' will reveal any invisible skills used by the enemy team. While active, Hinata's skills will be improved.");
   assert.equal(api.classes(skillOf('/chars/sandaime-hokage', 'Dead Demon Consuming Seal')), 'Affliction, Soulbound, Melee, Unignorable.');
   const devastation = api.skill(skillOf('/chars/kurama', 'Kyuubi Devastation'), fighter('/chars/kurama'));
-  assert.equal(devastation.classes, 'Physical, Melee, Action.');
+  assert.equal(devastation.classes, 'Physical, Melee, Ongoing.');
   assert.match(devastation.description, /it ends if Kurama dies\.$/);
   // "Ibiki or the target dies" is not only about its user.
   assert.match(api.description(skillOf('/chars/morino-ibiki-(s)', 'Payback')), /ends when Ibiki or the target dies/);

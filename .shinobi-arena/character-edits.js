@@ -75,8 +75,11 @@ globalThis.ShinobiCharacterEdits = (() => {
     if (field === 'cost') return costOf(skill).join(',');
     return skill[field] ?? '';
   };
+  // Action is the old name of the Ongoing class (Dec 2026): edits saved before the rename read as Ongoing.
+  const renamedClasses = classes => classes.replace(/\bAction\b/g, 'Ongoing');
   const asKept = (field, value) => (field === 'cooldown' ? String(Number(value) || 0)
-    : field === 'cost' ? (Array.isArray(value) ? value.join(',') : String(value ?? '')) : value);
+    : field === 'cost' ? (Array.isArray(value) ? value.join(',') : String(value ?? ''))
+      : field === 'classes' && typeof value === 'string' ? renamedClasses(value) : value);
   // Record what the code says right now for every field this edit changes.
   function stamp(edit) {
     const base = original(edit?.id);
@@ -122,7 +125,7 @@ globalThis.ShinobiCharacterEdits = (() => {
         if (typeof change[field] === 'string' && stillCurrent(edit, key, field)) skill[field] = change[field];
       }
       // The Unique class was removed from the game (Dec 2026); drop it from edits saved before that.
-      if (typeof skill.classes === 'string') skill.classes = withoutUnique(skill.classes);
+      if (typeof skill.classes === 'string') skill.classes = renamedClasses(withoutUnique(skill.classes));
       if (change.cooldown !== undefined && stillCurrent(edit, key, 'cooldown')) skill.cooldown = String(change.cooldown);
       if (typeof change.picture === 'string') setPicture(skill.images, change.picture, 'pageborda');
       if (Array.isArray(change.cost) && stillCurrent(edit, key, 'cost')) {

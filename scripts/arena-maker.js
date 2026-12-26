@@ -228,7 +228,7 @@
 
   function classPicker(classes) {
     var wrap = el('div', 'am-classes');
-    var list = classes || [];
+    var list = (classes || []).map(function (c) { return c === 'Action' ? 'Ongoing' : c; }); // Action is Ongoing's old name
     var has = function (name) { return list.indexOf(name) !== -1; };
     var damage = select(A.damage.map(function (d) { return { value: d.name, name: d.name }; }), A.damage.map(function (d) { return d.name; }).find(has) || A.damage[0].name, showDamage);
     var damageHint = hint('');

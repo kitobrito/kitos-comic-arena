@@ -27,7 +27,7 @@
       // Isobu's alternates, The Isobu Unleashed (after The Isobu Unleashed is used).
       skill('Spinning Razor Shell',
         'For 2 turns, Isobu gains 20 damage reduction and deals 20 damage per turn to one enemy. Enemies take 20 damage each time they use a new harmful skill on Isobu. Great Water Mass Bullet costs 1 less random chakra next turn.',
-        2, 'spinning-razor-shell.jpg', 'Physical, Melee, Action.', 'taijutsu', 'random'),
+        2, 'spinning-razor-shell.jpg', 'Physical, Melee, Ongoing.', 'taijutsu', 'random'),
       skill('Great Water Mass Bullet',
         'Deals 20 affliction damage to each of two different enemies. The first loses harmful skills for 1 turn. The second loses helpful skills for 1 turn. Spinning Razor Shell lasts 1 extra turn if used next turn.',
         2, 'great-water-mass-bullet.png', 'Affliction, Ranged, Instant.', 'ninjutsu', 'random'),

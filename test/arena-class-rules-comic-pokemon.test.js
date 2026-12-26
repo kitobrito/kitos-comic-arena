@@ -106,11 +106,11 @@ test('Comic: a Control skill (Crowbar) ends the moment The Joker is stunned, bef
     assert.equal(has(match, 'Beta', 0, 'the_joker_crowbar_mauling'), undefined, 'Crowbar ended at once');
 });
 
-test('Comic: the classes shown on a skill decide its effects; Repulsor Blast reads Action, as it has always played', async () => {
+test('Comic: the classes shown on a skill decide its effects; Repulsor Blast reads Ongoing (called Action before), as it has always played', async () => {
     const match = battle(['Iron Man'], ['Storm'], 'comic');
     queue(match, 'Alpha', 0, 'Repulsor Blast', { username: 'Beta', slot: 0 });
     await endTurn(match);
-    assert.equal(has(match, 'Beta', 0, 'iron_man_repulsor_blast_dot').metadata.ongoingClass, 'action');
+    assert.equal(has(match, 'Beta', 0, 'iron_man_repulsor_blast_dot').metadata.ongoingClass, 'ongoing');
     const ironMan = chars[indexOf('Iron Man')];
     const skill = ironMan.skills[skillOf(indexOf('Iron Man'), 'Repulsor Blast')];
     const saved = skill.classes;
@@ -238,10 +238,81 @@ test('the skill class news posts are published at startup for Comic and Pokemon 
             assert.ok(character.skills.some((skill) => skill.id === change.skillId), change.skillId);
         }
     }
-    // Every relabeled Comic skill now reads Action, matching how its effects play.
+    // Every relabeled Comic skill now reads Ongoing (called Action then), matching how its effects play.
     for (const change of comicNewsPost.changes) {
         const character = chars.find((c) => (c.characterId || c.id) === change.characterId);
         const skill = character.skills.find((s) => s.id === change.skillId);
-        assert.equal(classRules.actionClassOf('comic', skill.classes), 'action', skill.name);
+        assert.equal(classRules.actionClassOf('comic', skill.classes), 'ongoing', skill.name);
+    }
+});
+
+test('Action is now called Ongoing in Comic and Pokemon: same rules, old saved classes still work', () => {
+    assert.equal(classRules.actionClassOf('comic', ['Energy', 'Ranged', 'Ongoing']), 'ongoing');
+    assert.equal(classRules.actionClassOf('pokemon', ['Fire', 'Special', 'Ongoing']), 'ongoing');
+    assert.equal(classRules.actionClassOf('comic', ['Energy', 'Ranged', 'Action']), 'action', 'an old saved class still plays');
+    assert.deepEqual(classRules.ruleFor('ongoing').pauses, classRules.ruleFor('action').pauses);
+    assert.deepEqual(classRules.ruleFor('ongoing').ends, classRules.ruleFor('action').ends);
+    assert.equal(classRules.actionClassOf('pokemon', ['Mental', 'Ranged', 'Channeled']), 'channeled');
+    for (const arena of ['comic', 'pokemon']) {
+        const texts = classRules.classTexts(arena);
+        assert.ok(texts.Ongoing && texts.Channeled, arena);
+        assert.equal(texts.Action, undefined, arena);
+    }
+    assert.deepEqual(classRules.renameActionClass(['Physical', 'Action']), ['Physical', 'Ongoing']);
+    assert.equal(classRules.renameActionClass('Energy, Ranged, Action'), 'Energy, Ranged, Ongoing');
+    // No Comic or Pokemon skill says Action any more.
+    const stillAction = [];
+    const walk = (value, depth = 0) => {
+        if (!value || typeof value !== 'object' || depth > 12) return;
+        if (Array.isArray(value)) return value.forEach((entry) => walk(entry, depth + 1));
+        if (Array.isArray(value.classes) && value.classes.includes('Action')) stillAction.push(value.id || value.name);
+        if (typeof value.classesHtml === 'string' && /\bAction\b/.test(value.classesHtml)) stillAction.push(value.id || value.name);
+        Object.keys(value).forEach((key) => walk(value[key], depth + 1));
+    };
+    walk(chars);
+    walk(require('../characters'));
+    assert.deepEqual(stillAction, []);
+    const live = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pokemon-wave-2-live.js'), 'utf8');
+    assert.doesNotMatch(live, /'Action'/);
+});
+
+test('the Character Maker offers Ongoing and Channeled, and reads an old Action class as Ongoing', () => {
+    const Catalog = require('../scripts/arena-maker-catalog');
+    assert.deepEqual(Catalog.ACTIONS, ['Instant', 'Ongoing', 'Control', 'Channeled']);
+    const problems = [];
+    const skill = Catalog.cleanSkill({ name: 'Old Wing', skillimage: '/2.png', energy: ['Random'], target: 'single-enemy', cooldown: 2,
+        classes: ['Bug', 'Physical', 'Action'], effects: [{ type: 'overTime', duration: 2, amount: 10 }] },
+    { arena: 'pokemon', characterId: 'x', skillIndex: 0 }, problems);
+    assert.ok(skill.classes.includes('Ongoing'), JSON.stringify(skill.classes));
+    assert.ok(!skill.classes.includes('Action'));
+});
+
+test('the Game Manuals list the four action types', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    for (const page of ['manual.html', 'pokemon-manual.html']) {
+        const html = fs.readFileSync(path.join(__dirname, '..', page), 'utf8');
+        for (const name of ['Instant', 'Ongoing', 'Control', 'Channeled']) assert.match(html, new RegExp(`<strong>${name}</strong>`), `${page} ${name}`);
+    }
+});
+
+test('the Ongoing class news posts are published at startup for Comic and Pokemon and point at real skills that say Ongoing', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const { comicNewsPost, pokemonNewsPost } = require('../sync_ongoing_class_news');
+    const source = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+    assert.match(source, /await syncOngoingClassNews\(db\);/);
+    assert.equal(comicNewsPost.arena, 'comic');
+    assert.equal(pokemonNewsPost.arena, 'pokemon');
+    for (const post of [comicNewsPost, pokemonNewsPost]) {
+        assert.ok(post.paragraphs.some((text) => text.startsWith('Channeled:')));
+        for (const change of post.changes) {
+            const character = chars.find((c) => (c.characterId || c.id) === change.characterId);
+            assert.ok(character, change.characterId);
+            const skill = character.skills.find((s) => s.id === change.skillId)
+                || JSON.stringify(character).includes(`"id":"${change.skillId}"`);
+            assert.ok(skill, change.skillId);
+            if (skill.classes) assert.ok(skill.classes.includes('Ongoing'), change.skillId);
+        }
     }
 });

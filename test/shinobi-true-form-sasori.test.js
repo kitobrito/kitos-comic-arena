@@ -46,7 +46,7 @@ test('True Form Sasori (S): new name, skills, pictures and chakra', () => {
     ['Core Shift', '6', 'Physical, Instant.', ['random', 'random', 'random'], 'art/true-form-sasori/core-shift.jpg'],
     ['Red Secret Technique: Dance of 100 Puppets', '8', 'Affliction, Ranged, Instant.',
       ['bloodline', 'ninjutsu', 'random'], 'art/true-form-sasori/dance-of-100-puppets.jpg'],
-    ['High-Pressure Water Jets', '2 charges', 'Physical, Ranged, Action.', ['ninjutsu'],
+    ['High-Pressure Water Jets', '2 charges', 'Physical, Ranged, Ongoing.', ['ninjutsu'],
       'art/true-form-sasori/high-pressure-water-jets.jpg'],
   ]);
   for (const image of fighter.images.concat(fighter.skills.flatMap(skill => skill.images))) {

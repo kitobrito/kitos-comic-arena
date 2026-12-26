@@ -8,7 +8,6 @@
 
   // [term, meaning]. Kept in alphabetical order so players can scan it.
   var TERMS = [
-    ['Action', 'A class. The skill\'s lasting effects pause while its user is stunned for that kind of skill, or while a harmful one\'s target is invulnerable, and end when its user dies.'],
     ['Affliction damage', 'Damage that goes straight past damage reduction and destructible defense. A character who is immune to affliction damage takes none.'],
     ['Banish', 'A banished character is treated as if they were dead until it ends: they are out of the battle, so they can\'t use skills and skills can\'t reach them. A team whose members are all dead or banished at the same time loses.'],
     ['Barrier', 'Points that soak up the damage a character deals, rather than the damage they take. Their non-affliction damage goes into the Barrier first until it runs out.'],
@@ -16,6 +15,7 @@
     ['Cannot be countered', 'Counter effects can\'t stop this skill.'],
     ['Cannot be reflected', 'Reflect effects can\'t send this skill back.'],
     ['Chakra removal', 'Removing chakra takes it out of the enemy team\'s pool. Stealing chakra takes it and gives it to the user\'s team.'],
+    ['Channeled', 'A class. Like Control: the skill\'s lasting effects end the moment its user is stunned for that kind of skill or a harmful one\'s target becomes invulnerable, and when its user dies. They also end when its user uses a new skill.'],
     ['Control', 'A class. The skill\'s lasting effects end the moment its user is stunned for that kind of skill or a harmful one\'s target becomes invulnerable, and when its user dies.'],
     ['Cooldown', 'The number of turns before a skill can be used again.'],
     ['Counter', 'A counter waits for an enemy to use a skill on the character. That skill is stopped, and the counter\'s own effect happens instead.'],
@@ -34,6 +34,7 @@
     ['Isolate', 'An isolated character can only be reached by, and only reach, the character they are isolated with.'],
     ['Mark', 'A mark is a tag on a character that makes other skills work differently on them, as the marking skill says.'],
     ['Nullify', 'A guaranteed block: the nullified skill has no effect at all on that character. The skill says which skills it nullifies, such as the next harmful physical or chakra skill used on them.'],
+    ['Ongoing', 'A class. The skill\'s lasting effects pause (are interrupted, not cancelled) while its user is stunned for that kind of skill, or while a harmful one\'s target is invulnerable, and end when its user dies.'],
     ['Paralyze', 'Paralyzed cooldowns don\'t go down, so the character\'s skills stay on cooldown until it ends.'],
     ['Piercing damage', 'Damage that goes past damage reduction (but not unpierceable damage reduction). Destructible defense still soaks it up.'],
     ['Reflect', 'A reflected skill goes back to its user (or to whoever the reflecting skill names) instead of hitting its target.'],

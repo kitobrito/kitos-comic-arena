@@ -2677,7 +2677,7 @@ globalThis.shinobiEffectTips = {
   "Enemies who use a new skill on them take 10 piercing damage and deal 15 less non-affliction damage for 1 turn." ],
   "enemy": [
   "Deals 15 less non-affliction damage.",
-  "Marked: 'Toad Oil Projectile' ends their action and control skills; 'Jiraya's Rasengan' deals 10 more damage." ]
+  "Marked: 'Toad Oil Projectile' ends their Ongoing, Control and Channeled skills; 'Jiraya's Rasengan' deals 10 more damage." ]
   },
   "Summoning Gamaken": {
   "self": [

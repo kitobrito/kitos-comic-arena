@@ -38,7 +38,7 @@ test('Neji: new skills, costs, cooldowns, classes and pictures', () => {
     ['8-Trigrams 64-Palms', 'None', 'Physical, Instant, Melee.', ['random'], 'art/neji/64-palms.jpg'],
     ['8-Trigrams Circle', '4', 'Chakra, Instant, Ranged.', ['bloodline'], 'art/neji/circle.jpg'],
     ['Rotation', '5', 'Chakra, Instant, Melee.', ['random'], 'art/neji/rotation.jpg'],
-    ['8-Trigrams 128-Palms', 'None', 'Physical, Action, Melee.', ['bloodline', 'random'], 'art/neji/128-palms.jpg'],
+    ['8-Trigrams 128-Palms', 'None', 'Physical, Ongoing, Melee.', ['bloodline', 'random'], 'art/neji/128-palms.jpg'],
   ]);
   assert.equal(art[fighter.images.find(ref => ref.kind === 'pageborda').asset], 'art/neji/portrait.jpg');
   for (const file of ['portrait', 'chakra-chop', '64-palms', 'circle', 'rotation', '128-palms']) {

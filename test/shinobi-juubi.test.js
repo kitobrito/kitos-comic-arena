@@ -44,8 +44,8 @@ test('the Juubi and the Fissions have the skills of the two sheets, with their c
   assert.deepEqual(juubi.skills.map(skill => skill.name), ['Juubi Cutting Sprigs', 'Ten-Tailed Beast Bomb', 'Tailed Beast Bomb Laser',
     'Juubi Humanoid Transformation', 'Tailed Beast Bomb Artillery', 'Juubi Mature Transformation', 'Ultra Massive Tailed Beast Bomb']);
   assert.deepEqual(juubi.skills.map(skill => skill.cooldown), ['None', '4', '1', '4', '1', 'None', '3']);
-  assert.deepEqual(juubi.skills.map(skill => skill.classes), ['Physical, Instant, Ranged.', 'Chakra, Action, Ranged.',
-    'Chakra, Instant, Ranged.', 'Physical, Instant.', 'Chakra, Action, Ranged.', 'Physical, Instant.', 'Chakra, Action, Ranged.']);
+  assert.deepEqual(juubi.skills.map(skill => skill.classes), ['Physical, Instant, Ranged.', 'Chakra, Ongoing, Ranged.',
+    'Chakra, Instant, Ranged.', 'Physical, Instant.', 'Chakra, Ongoing, Ranged.', 'Physical, Instant.', 'Chakra, Ongoing, Ranged.']);
   assert.deepEqual(fission.skills.map(skill => [skill.name, skill.cooldown, skill.classes]), [
     ['Wood Javelin', 'None', 'Physical, Instant, Ranged.'], ['Spiked Flesh Barrier', '2', 'Physical, Instant.']]);
   const { game, top, juubi: unit } = battle();

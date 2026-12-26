@@ -31,14 +31,14 @@
       '(30%), Kunai 5 (25%), Sword 6 with a 35% chance of 16 (15%), Hooked Sword 6 plus 4 affliction for 2 turns ' +
       '(15%), Scythe 13 piercing (10%), Mace 18 and a 1-turn stun (5%). Becomes Single Volley while active. Cannot ' +
       'be countered.',
-      'None', 'Physical, Action, Ranged.', 'taijutsu');
+      'None', 'Physical, Ongoing, Ranged.', 'taijutsu');
     tenten.skills[4] = skill({ images: [tentenArt('single-volley.jpg')] }, 'Weapon Scroll: Single Volley',
       'Throws 1 random Endless Arsenal weapon at each enemy, adding 1 Trap stack (at most 1 per turn). Cannot be ' +
       'countered.',
       '1', 'Physical, Instant, Ranged.', 'random');
     edit('/chars/tenten', 'Twin Rising Dragons Trap', { description: 'Deals 15 piercing damage to all enemies, ' +
       'plus 5 for each Trap stack on them, then removes their stacks. Cannot be countered.' });
-    edit('/chars/tenten', 'Twin Rising Dragons Full Release', { classes: 'Physical, Action, Ranged.',
+    edit('/chars/tenten', 'Twin Rising Dragons Full Release', { classes: 'Physical, Ongoing, Ranged.',
       cost: ['random', 'random'], cooldown: '4',
       description: 'Endless Arsenal and Single Volley permanently throw 1 more weapon (this stacks). Tenten becomes ' +
       'invulnerable to non-mental skills for 1 turn. For 2 turns, she throws a weapon at 3 random enemies each turn, ' +

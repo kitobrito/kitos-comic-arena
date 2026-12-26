@@ -29,6 +29,6 @@
       '5', 'Chakra, Instant, Melee.', 'random'),
     skill('128-palms.jpg', '8-Trigrams 128-Palms',
       'Deals 32 piercing damage to one enemy each turn for 2 turns. The second hit stops their chakra gain for 3 turns. Then becomes 8-Trigrams 64-Palms again, starting at 2 damage.',
-      'None', 'Physical, Action, Melee.', 'bloodline', 'random'),
+      'None', 'Physical, Ongoing, Melee.', 'bloodline', 'random'),
   ];
 })();

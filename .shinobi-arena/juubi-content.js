@@ -37,7 +37,7 @@
         0, 'cutting-sprigs.jpg', 'Physical, Instant, Ranged.', 'taijutsu'),
       skill('Ten-Tailed Beast Bomb',
         'Juubi begins gathering chakra. The following turn, this skill deals 35 piercing damage to all enemies. While gathering chakra, Juubi gains 15 points of damage reduction.',
-        4, 'ten-tailed-beast-bomb.jpg', 'Chakra, Action, Ranged.', 'ninjutsu', 'random', 'random'),
+        4, 'ten-tailed-beast-bomb.jpg', 'Chakra, Ongoing, Ranged.', 'ninjutsu', 'random', 'random'),
       skill('Tailed Beast Bomb Laser',
         'Deals 30 piercing damage to one enemy and 10 piercing damage to all other enemies.',
         1, 'tailed-beast-bomb-laser.jpg', 'Chakra, Instant, Ranged.', 'ninjutsu', 'random'),
@@ -48,7 +48,7 @@
         4, 'humanoid-transformation.jpg', 'Physical, Instant.', 'random', 'random'),
       skill('Tailed Beast Bomb Artillery',
         'Deals 30 piercing damage to one enemy. The following turn, deals an additional 15 piercing damage to that enemy.',
-        1, 'tailed-beast-bomb-artillery.jpg', 'Chakra, Action, Ranged.', 'ninjutsu', 'random'),
+        1, 'tailed-beast-bomb-artillery.jpg', 'Chakra, Ongoing, Ranged.', 'ninjutsu', 'random'),
       skill('Juubi Mature Transformation',
         'Juubi permanently transforms into its third stage, reviving any dead Fissions with 30 health. Juubi and its Fissions lose the regeneration ' +
         'granted by the previous transformation but permanently deal 5 additional damage with their skills. Tailed Beast Bomb Artillery is replaced by ' +
@@ -57,7 +57,7 @@
       skill('Ultra Massive Tailed Beast Bomb',
         'Juubi begins charging an enormous Tailed Beast Bomb. The following turn, deals 50 piercing damage to one enemy and 25 piercing damage to all ' +
         'other enemies. For each living Fission when this damage occurs, this skill deals 5 additional damage to all enemies.',
-        3, 'ultra-massive-tailed-beast-bomb.jpg', 'Chakra, Action, Ranged.', 'ninjutsu', 'ninjutsu', 'random'),
+        3, 'ultra-massive-tailed-beast-bomb.jpg', 'Chakra, Ongoing, Ranged.', 'ninjutsu', 'ninjutsu', 'random'),
     ],
   };
   const fission = {

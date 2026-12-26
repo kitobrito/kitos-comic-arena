@@ -126,7 +126,7 @@ test('Kyuubi Devastation hits the enemy team and then a random enemy every turn'
 
 test('Kyuubi Devastation is an Action skill that ends when Kurama dies', () => {
   const { game, kurama } = battle();
-  assert.equal(globalThis.shinobiRoster.roster.find(f => f.id === id).skills[3].classes, 'Physical, Melee, Action.');
+  assert.equal(globalThis.shinobiRoster.roster.find(f => f.id === id).skills[3].classes, 'Physical, Melee, Ongoing.');
   cast(game, kurama, 0, kurama);
   nextRound(game);
   cast(game, kurama, 1, 'all enemies');

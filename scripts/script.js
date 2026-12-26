@@ -12496,9 +12496,9 @@ const POKEMON_SELECTION_FEATURED_RENDER_BY_ID = Object.freeze({
                     ) {
                         text = fallbackPokemonStatusDescription;
                     }
-                    // An Action skill's effect paused by its class (its user is stunned, or the target is invulnerable).
+                    // An Ongoing skill's effect paused by its class (its user is stunned, or the target is invulnerable).
                     if (status?.halted) {
-                        text = `${text} (Paused: Action effects stop while their user is stunned or the target is invulnerable.)`;
+                        text = `${text} (Paused: Ongoing effects stop while their user is stunned or the target is invulnerable.)`;
                     }
                     const remaining = Math.max(0, Number(status?.remainingTurns) || 0);
                     const key = `${text}::${remaining}`;
