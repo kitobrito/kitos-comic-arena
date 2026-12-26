@@ -503,6 +503,7 @@
     $('#surrender').disabled = game.winner !== null || (!isOnline(battle.mode) && (battle.busy || !humanTurn()));
     renderPhone({ me, them, turn, mine, candidates, pool, randomReserved });
     renderClassic({ me, them, turn, mine, candidates, pool, randomReserved });
+    Scene.mountCardTags();
   }
 
   function info(...children) {
@@ -889,9 +890,21 @@
     try { localStorage.setItem(LAYOUT_KEY, layout); } catch { /* private mode: kept until the page closes */ }
     applyLayout();
   }
+  // Hide the battlefield (kito, Dec 26): the characters fighting in the middle can be switched off. Only the characters go;
+  // both layouts stay as they are (kito: leave the rearranging for now). Kept in this browser like the layout, and switched
+  // on character select or in battle.
+  const FIELD_KEY = 'ff-arena-hide-field-v1';
+  let hideField = (() => { try { return localStorage.getItem(FIELD_KEY) === 'on'; } catch { return false; } })();
+  const fieldHidden = () => hideField;
+  function setHideField(next) {
+    hideField = Boolean(next);
+    try { localStorage.setItem(FIELD_KEY, hideField ? 'on' : 'off'); } catch { /* private mode: kept until the page closes */ }
+    applyLayout();
+  }
   function applyLayout() {
     const classic = layout === 'classic';
     document.body.classList.toggle('ff-layout-classic', classic);
+    document.body.classList.toggle('ff-hide-field', hideField);
     // One battlefield (with its sprites) is shown at a time, so it moves into whichever layout is on.
     const scene = $('#pb-scene');
     const slot = $('#cl-scene-slot');
@@ -901,7 +914,12 @@
       if (!classic && scene.parentElement === slot) allies.after(scene);
     }
     document.querySelectorAll('[data-layout]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.layout === layout)));
+    document.querySelectorAll('[data-field]').forEach(button => button.setAttribute('aria-pressed', String((button.dataset.field === 'hide') === hideField)));
     if ($('#pb-layout')) $('#pb-layout').textContent = classic ? 'Modern Layout' : 'Classic Layout';
+    for (const [id, words] of [['#pb-field', ['Hide Battlefield', 'Show Battlefield']], ['#cl-field', ['HIDE BATTLEFIELD', 'SHOW BATTLEFIELD']]]) {
+      const button = $(id);
+      if (button) { button.textContent = words[hideField ? 1 : 0]; button.setAttribute('aria-pressed', String(hideField)); }
+    }
     if (battle.game) { renderBattle(); queueFit(); }
   }
 
@@ -1120,7 +1138,10 @@
       const node = el('div', { class: `pb-actor ${facesLeft ? 'is-enemy' : 'is-ally'}`, dataset: { row: String(row) } });
       // Status effect names over their head (effect-labels.js). --head is how high the head is, as a share of --sprite-h.
       const tags = el('div', { class: 'ff-tags', role: 'status', style: `--head:${spec ? 0.84 : fighterUnit.fighter.render ? 0.78 : 0.52}` });
-      const actor = { unit: fighterUnit, spec, node, tags, announced: new Set(), facesLeft, img: null, sheet: null, once: null, after: null, loop: null, frame: 0, next: 0 };
+      // The same names on the character's card, for when the battlefield is hidden (one holder kept for the whole battle
+      // and moved onto each new drawing of the card, so a name that's showing stays put).
+      const cardTags = el('div', { class: 'ff-tags ff-card-tags', 'aria-hidden': 'true' });
+      const actor = { unit: fighterUnit, spec, node, tags, cardTags, announced: new Set(), facesLeft, img: null, sheet: null, once: null, after: null, loop: null, frame: 0, next: 0 };
       if (spec) {
         // The box is --sprite-h tall (a share of the battlefield's height); the feet sit on the actor's point.
         const H = 'var(--sprite-h)';
@@ -1211,10 +1232,18 @@
       const playing = Boolean(battle.shown);
       if (!playing) actor.announced.clear();
       const labels = Labels.labelsFor(E, battle.game, actor.unit, viewSide(), standing(actor.unit));
-      Labels.render(actor.tags, labels, { only: playing ? actor.announced : null });
+      for (const holder of [actor.tags, actor.cardTags]) Labels.render(holder, labels, { only: playing ? actor.announced : null });
     }
     return {
       reset() { actors.clear(); game = null; },
+      /** Puts each fighter's names onto their card in the layout that's showing (cards are drawn afresh each time). */
+      mountCardTags() {
+        const box = layout === 'classic' ? '#cl' : '#pb';
+        for (const actor of actors.values()) {
+          const host = document.querySelector(`${box} .ff-card[data-side-index="${actor.unit.side}"][data-slot="${actor.unit.slot}"]`);
+          if (host && actor.cardTags.parentElement !== host) host.append(actor.cardTags);
+        }
+      },
       /** An effect of this kind just landed on them in the replay: its name can show now. */
       announce(ref, kind) {
         const actor = actors.get(key(ref));
@@ -1260,7 +1289,8 @@
        */
       play(ref, name, { hold = false, afterCurrent = false } = {}) {
         const actor = actors.get(key(ref));
-        if (!actor || !actor.spec) return Promise.resolve();
+        // With the battlefield hidden nobody sees the sprites, so the turn doesn't wait for them (a fall shows on the card).
+        if (!actor || !actor.spec || fieldHidden()) return Promise.resolve();
         const sheet = variant(actor, name);
         if (!actor.spec.frames[sheet]) return Promise.resolve();
         return new Promise(resolve => {
@@ -1277,6 +1307,7 @@
        * strike there and come back; the Black Mage's spells fly across to whoever they're aimed at.
        */
       async cast(fighterUnit, skill, targets = [], { anim: animName } = {}) {
+        if (fieldHidden()) return;
         const actor = actors.get(key(fighterUnit));
         const aimed = targets.map(ref => actors.get(key(ref))).filter(other => other && other !== actor);
         if (fighterUnit.fighter.sprite?.frames.spellbook && E.affinityMatch(fighterUnit, skill)) await this.play(fighterUnit, 'spellbook');
@@ -2201,6 +2232,10 @@
     $('#cl-sound-open').addEventListener('click', () => $('#sound-dialog').showModal());
     $('#pb-layout').addEventListener('click', () => { $('#pb-menu').close(); setLayout(layout === 'classic' ? 'modern' : 'classic'); });
     document.querySelectorAll('.ff-layout-pick [data-layout]').forEach(button => button.addEventListener('click', () => setLayout(button.dataset.layout)));
+    // Show or hide the battlefield: on character select, in the battle menu and in the classic layout's menu box.
+    $('#pb-field').addEventListener('click', () => { $('#pb-menu').close(); setHideField(!hideField); });
+    $('#cl-field').addEventListener('click', () => setHideField(!hideField));
+    document.querySelectorAll('.ff-layout-pick [data-field]').forEach(button => button.addEventListener('click', () => setHideField(button.dataset.field === 'hide')));
     applyLayout();
     fx(() => window.BattleFX?.ready?.());
     tryMade();
