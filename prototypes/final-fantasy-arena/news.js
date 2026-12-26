@@ -67,6 +67,11 @@
         text: 'Battles have a second layout: the classic arena screen in blue boxes. Pick Modern or Classic under Match options or in the battle menu. Faces wear their player\'s rank hat, a new one every 5 levels, and the Crystal Sovereign for the number one player.',
       },
       {
+        title: 'Hide the battlefield',
+        image: { src: 'art/news-hide-battlefield.jpg', alt: 'Battles on phones with the battlefield hidden in the modern and classic layouts, and the Battlefield switch under Match options' },
+        text: 'Battles can now be played without the characters fighting on the battlefield: pick Battlefield Hide under Match options, or press Hide Battlefield in the battle menu. Effect names like Stunned then show on the character\'s face instead of over their head.',
+      },
+      {
         title: 'Skill classes',
         image: { src: 'art/news-classes.jpg', alt: 'The Vampire Lord\'s effects paused while he is stunned, and the class picker in the character editor' },
         items: [
