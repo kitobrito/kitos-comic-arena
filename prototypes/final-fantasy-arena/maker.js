@@ -99,14 +99,23 @@
   function drawList() {
     state.open = null;
     var tools = el('div', 'ff-maker-tools');
-    tools.appendChild(button('Make a new character', 'ff-chars-primary', function () {
-      api('', 'POST', { kind: 'new' }).then(function (json) { openEntry(json.entry); }).catch(function (error) { say(error.message, true); });
+    // One press makes one entry: the buttons wait while the server answers.
+    function once(node, run) {
+      node.addEventListener('click', function () {
+        if (node.disabled) return;
+        node.disabled = true;
+        run().catch(function (error) { say(error.message, true); }).then(function () { node.disabled = false; });
+      });
+      return node;
+    }
+    tools.appendChild(once(button('Make a new character', 'ff-chars-primary'), function () {
+      return api('', 'POST', { kind: 'new' }).then(function (json) { openEntry(json.entry); });
     }));
     var pick = select([{ value: '', name: 'Rework a character…' }].concat(data.roster.map(function (f) { return { value: f.id, name: f.name }; })), '');
     pick.classList.add('ff-maker-rework');
-    tools.append(pick, button('Start the Rework', '', function () {
-      if (!pick.value) return say('Pick the character to rework first.', true);
-      api('', 'POST', { kind: 'rework', reworkOf: pick.value }).then(function (json) { openEntry(json.entry); }).catch(function (error) { say(error.message, true); });
+    tools.append(pick, once(button('Start the Rework', ''), function () {
+      if (!pick.value) { say('Pick the character to rework first.', true); return Promise.resolve(); }
+      return api('', 'POST', { kind: 'rework', reworkOf: pick.value }).then(function (json) { openEntry(json.entry); });
     }));
     var help = el('p', 'ff-maker-help', 'A Rework starts from the character as they play now, art included. The game keeps the current version until kito launches the Rework, and kito can roll it back.');
     var groups = [['draft', 'Drafts'], ['art', 'Waiting for kito\'s art'], ['live', 'In the game from the maker'], ['old', 'Earlier versions']];

@@ -55,7 +55,10 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
     let loading = null;
 
     let madeNews = [];
+    // Every saved edit, also those set aside while a Rework of that character is live (a roll back brings them back).
+    let stored = [];
     function layOn(list, launched) {
+        stored = list;
         tools.apply(roster, list, launched);
         version = createHash('sha1').update(JSON.stringify([tools.edits(), tools.launched(), madeNews])).digest('base64url').slice(0, 16);
     }
@@ -136,7 +139,7 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
             }
             if (tools.isEmpty(edit)) await store.deleteOne({ id });
             else await store.replaceOne({ id }, { ...edit, updatedBy: user.username, updatedAt: new Date() }, { upsert: true });
-            layOn(tools.edits().filter((entry) => entry.id !== id).concat(tools.isEmpty(edit) ? [] : [edit]));
+            layOn(stored.filter((entry) => entry.id !== id).concat(tools.isEmpty(edit) ? [] : [edit]));
             return send(res, 200, { ok: true, edit: tools.edits().find((entry) => entry.id === id) || null, edits: tools.edits() });
         }
         if (method === 'POST' && parts[0] === 'art' && parts.length === 1) {
@@ -166,13 +169,13 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
     handler.load = load;
     // The character maker (maker.cjs) hands over the characters it has launched, to lay on the roster with the edits.
     // Their news posts (one per launch) go out with them, for news.js to show first.
-    handler.setLaunched = (list, news = madeNews) => { madeNews = news; layOn(tools.edits(), list); };
+    handler.setLaunched = (list, news = madeNews) => { madeNews = news; layOn(stored, list); };
     handler.reload = () => { loaded = false; return load(); };
     // Launching a Rework starts from the character as it was edited, so their saved edits are folded in and cleared.
     handler.clearEdit = async (id) => {
         const store = collection(EDITS);
         if (store) await store.deleteOne({ id });
-        layOn(tools.edits().filter((entry) => entry.id !== id));
+        layOn(stored.filter((entry) => entry.id !== id));
     };
     return handler;
 };

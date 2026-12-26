@@ -289,13 +289,18 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
     /** The news post a launch adds (kito's rule), shown on the arena's News and homepage while the arena is private. */
     function newsPost(entry, fighter, date) {
         const reworked = entry.kind === 'rework';
+        // A Rework's post shows only the skills it changed (like Shinobi Arena's skill-change posts).
+        const stable = (value) => (Array.isArray(value) ? `[${value.map(stable).join(',')}]` : value && typeof value === 'object'
+            ? `{${Object.keys(value).sort().map((key) => `${key}:${stable(value[key])}`).join(',')}}` : JSON.stringify(value));
+        const before = new Map(reworked ? tools.skillsOf(entry.base).map((skill) => [skill.id, stable(skill)]) : []);
+        const changed = reworked ? tools.skillsOf(fighter).filter((skill) => before.get(skill.id) !== stable(skill)).map((skill) => skill.id) : [];
         const text = String(entry.newsText || '').trim() || (reworked
             ? `${fighter.name} has been reworked. Their new skills are below.`
             : `${fighter.name} joins Final Fantasy Arena.${fighter.mission ? ` Unlock them with the mission ${fighter.mission.name}: ${fighter.mission.text}` : ' They are unlocked from the start.'}`);
         return {
             key: `ff-made-${entry._id}`, date: date.slice(0, 10),
             title: reworked ? `Final Fantasy Arena: ${fighter.name} reworked` : `Final Fantasy Arena: ${fighter.name} joins the arena`,
-            paragraphs: [text.slice(0, 260)], sections: [{ character: fighter.id, text: reworked ? 'Their kit as it plays now.' : 'Their full kit.' }],
+            paragraphs: [text.slice(0, 260)], sections: [{ character: fighter.id, text: reworked ? 'The skills this Rework changed.' : 'Their full kit.', ...(changed.length ? { skills: changed } : {}) }],
             link: { text: 'Play Final Fantasy Arena', href: '/final-fantasy-arena/' },
         };
     }

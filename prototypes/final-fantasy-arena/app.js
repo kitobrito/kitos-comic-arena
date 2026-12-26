@@ -1479,13 +1479,26 @@
     if (result.ok) showOnlineState(result.body); else renderSelect();
   }
 
-  function startOnlineMatch(view) {
+  // The characters exactly as the server had them when this battle began. They can differ from
+  // this page's copy when a character launched or was reworked after the page loaded.
+  async function matchRoster(view) {
+    if (view.roster) return view.roster;
+    const result = await api('state?roster=1');
+    const match = result.body?.match;
+    return match && match.id === view.id && Array.isArray(match.roster) ? match.roster : roster;
+  }
+
+  async function startOnlineMatch(view) {
+    if (online.starting === view.id) return;
+    online.starting = view.id;
+    const fighters = await matchRoster(view).finally(() => { online.starting = null; });
+    if (battle.game) return;
     battle.mode = view.mode;
     battle.side = view.side;
     battle.players = view.players;
     battle.names = view.players.map(player => player.name);
-    battle.online = { id: view.id, revision: view.actions.length, endsAt: Date.now() + view.turnEndsIn };
-    battle.game = E.replay({ teams: view.teams, roster, seed: view.seed, firstSide: view.firstSide, actions: view.actions });
+    battle.online = { id: view.id, revision: view.actions.length, endsAt: Date.now() + view.turnEndsIn, roster: fighters };
+    battle.game = E.replay({ teams: view.teams, roster: fighters, seed: view.seed, firstSide: view.firstSide, actions: view.actions });
     enterBattle();
   }
 
@@ -1563,7 +1576,8 @@
       $('#battle-end').hidden = false;
       return;
     }
-    battle.game = E.replay({ teams: view.teams, roster, seed: view.seed, firstSide: view.firstSide, actions: view.actions });
+    if (!battle.online.roster) battle.online.roster = await matchRoster(view);
+    battle.game = E.replay({ teams: view.teams, roster: battle.online.roster, seed: view.seed, firstSide: view.firstSide, actions: view.actions });
     Object.assign(battle.online, { revision: view.actions.length, endsAt: Date.now() + view.turnEndsIn });
     battle.queue = []; battle.exchanges = []; battle.picking = null; battle.busy = false;
     Scene.reset();
@@ -1624,10 +1638,12 @@
   }
 
   // A character's kit in a news post, laid out like the character select shows it.
-  function kitCard(id) {
+  // `only`: a list of skill ids (a Rework's news post shows only the skills it changed).
+  function kitCard(id, only = null) {
     const fighter = byId.get(id);
     if (!fighter) return null;
-    const entries = [...(fighter.passive ? [{ ...fighter.passive, passive: true }] : []), ...allSkills(fighter)];
+    const entries = only ? allSkills(fighter).filter(skill => only.includes(skill.id))
+      : [...(fighter.passive ? [{ ...fighter.passive, passive: true }] : []), ...allSkills(fighter)];
     return el('section', { class: 'ff-news-kit' },
       fighter.render ? el('img', { class: 'ff-news-render', src: fighter.render, alt: fighter.name }) : null,
       el('div', { class: 'ff-news-kit-head' }, el('img', { src: fighter.portrait, alt: '' }),
@@ -1640,7 +1656,7 @@
   // A short part of a post: a title and a line or a few points, with a picture or a character's kit.
   function newsSection(section) {
     if (section.character) {
-      const card = kitCard(section.character);
+      const card = kitCard(section.character, section.skills);
       // The section's short line takes the place of the character's longer description.
       if (card && section.text) card.querySelector('.ff-news-kit-head p:not(.ff-news-unlock)').textContent = section.text;
       return card;

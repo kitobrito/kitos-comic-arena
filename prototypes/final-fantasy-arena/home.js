@@ -120,7 +120,8 @@
     row.appendChild(copy);
     return row;
   }
-  function kitCard(id) {
+  // `only`: a list of skill ids (a Rework's news post shows only the skills it changed).
+  function kitCard(id, only) {
     var fighter = byId[id];
     if (!fighter) return null;
     var card = el('section', 'ff-home-kit');
@@ -137,8 +138,8 @@
     if (fighter.mission) copy.appendChild(el('p', 'ff-home-unlock', 'Unlock: ' + fighter.mission.text));
     head.appendChild(copy);
     card.appendChild(head);
-    if (fighter.passive) card.appendChild(skillRow(fighter.passive, true));
-    allSkills(fighter).forEach(function (skill) { card.appendChild(skillRow(skill, false)); });
+    if (fighter.passive && !only) card.appendChild(skillRow(fighter.passive, true));
+    allSkills(fighter).forEach(function (skill) { if (!only || only.indexOf(skill.id) !== -1) card.appendChild(skillRow(skill, false)); });
     return card;
   }
 
@@ -146,7 +147,7 @@
   function postSection(section) {
     if (section.character) {
       var fighter = byId[section.character];
-      var card = kitCard(section.character);
+      var card = kitCard(section.character, section.skills);
       if (!card) return null;
       card.classList.add('ff-home-section');
       if (fighter.render) card.insertBefore(img(fighter.render, fighter.name, 'ff-home-kit-render'), card.firstChild);

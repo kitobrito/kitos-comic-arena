@@ -226,6 +226,10 @@ test('Rework: the live Warrior stays until launch, then changes; roll back puts 
   assert.equal(warrior().sprite.base, 'art/sprites/warrior-', 'his animations are kept');
   assert.equal(warrior().reworked, true);
   assert.match(warrior().skills[0].description, /Deals 30 damage/);
+  // Its news post shows only the skill it changed.
+  const news = (await json('GET', '/launched.json')).launched.find(e => e.kind === 'rework').news;
+  assert.equal(news.title, 'Final Fantasy Arena: Warrior reworked');
+  assert.deepEqual(news.sections[0].skills, ['warrior-sword-slash']);
   // The editor won't change a reworked character.
   assert.equal((await call(editor, 'PUT', '/characters/warrior', { name: 'X' })).status, 409);
   const rolled = await json('POST', `/entries/${id}/rollback`);

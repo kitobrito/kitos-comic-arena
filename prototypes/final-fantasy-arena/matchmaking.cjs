@@ -179,19 +179,22 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         createMatch(entry.mode, [entry.profile, botProfile(account)], [entry.team, randomTeam()]);
     }
 
-    function view(name, match) {
+    function view(name, match, withRoster = false) {
         const side = match.players.findIndex(player => !player.bot && player.name === name);
         return {
             id: match.id, mode: match.mode, side,
             // Who is a stand-in stays hidden, as in the other arenas.
             players: match.players.map(({ bot, ...player }) => player),
             teams: match.teams, seed: match.seed, firstSide: match.firstSide, actions: match.actions,
+            // The characters as they were when the match began, sent only when asked, so a page
+            // opened before a character launched or was reworked can still replay the battle.
+            ...(withRoster ? { roster: match.roster } : {}),
             winner: match.game.winner, turnEndsIn: match.game.winner === null ? Math.max(0, match.turnStartedAt + turnMs - now()) : 0,
             result: match.result && { winner: match.result.winner, change: match.result.changes[side] },
         };
     }
 
-    async function state(user) {
+    async function state(user, withRoster = false) {
         const name = user.username;
         fillWithBot(name);
         const entry = waiting.get(name);
@@ -205,7 +208,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         return {
             me: { name, ...rankedOf(await getUsers()?.findOne?.({ username: name }) || user) },
             queue: entry ? { mode: entry.mode, waited: now() - entry.queuedAt } : null,
-            match: match ? view(name, match) : null,
+            match: match ? view(name, match, withRoster) : null,
         };
     }
 
@@ -303,7 +306,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
             const body = req.method === 'POST' ? await readBody(req) : {};
             const result = await serial(async () => {
                 tidy();
-                if (req.method === 'GET' && path === '/state') return { status: 200, body: await state(user) };
+                if (req.method === 'GET' && path === '/state') return { status: 200, body: await state(user, new URL(req.url, 'http://localhost').searchParams.get('roster') === '1') };
                 if (req.method === 'POST' && path === '/queue') return join(user, body);
                 if (req.method === 'POST' && path === '/turn') return turn(user, body);
                 if (req.method === 'POST' && path === '/surrender') return surrender(user, body);
