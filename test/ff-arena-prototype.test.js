@@ -135,7 +135,7 @@ test('an aimed skill greys out its character and waits in its target\'s effect b
   assert.match(css, /\.pb-slot\.is-pending \{/);
   // On tall screens the six boxes share the space beside the face instead of a fixed width that runs over it.
   assert.match(css, /\.pb \.pb-card \.pb-slots \{[^}]*repeat\(3, minmax\(0, 1fr\)\)/);
-  assert.ok(postText(require('../prototypes/final-fantasy-arena/news.js')[0]).includes('waits on the target with a gold edge until you press Confirm'));
+  assert.ok(postText(require('../prototypes/final-fantasy-arena/news.js').find(entry => entry.key === 'ff-arena-starter-kits-v1')).includes('waits on the target with a gold edge until you press Confirm'));
 });
 
 test('the Final Fantasy homepage is for administrators only, like the arena', async () => {
@@ -178,7 +178,7 @@ test('only administrators get the Final Fantasy button in the other arenas\' swi
 });
 
 test('the held news post mentions the new homepage', () => {
-  const [post] = require('../prototypes/final-fantasy-arena/news.js');
+  const post = require('../prototypes/final-fantasy-arena/news.js').find(entry => entry.key === 'ff-arena-starter-kits-v1');
   assert.equal(post.key, 'ff-arena-starter-kits-v1');
   assert.ok(postText(post).includes('its own homepage at /final-fantasy'));
 });
@@ -205,12 +205,12 @@ test('tapping a character lists their effects under the skills, and the news pos
   assert.match(app, /function effectsList\(fighterUnit\)/);
   assert.match(app, /battle\.effectsOf = again \? null : \{ side: fighterUnit\.side, slot: fighterUnit\.slot \};/);
   assert.match(app, /if \(tapped\) return box\.replaceChildren\(\.\.\.effectsList\(tapped\)\);/);
-  const [post] = require('../prototypes/final-fantasy-arena/news.js');
+  const post = require('../prototypes/final-fantasy-arena/news.js').find(entry => entry.key === 'ff-arena-starter-kits-v1');
   assert.ok(postText(post).includes('Press any character to see every effect on them'));
 });
 
 test('the held news post is short sections with pictures, not long paragraphs', () => {
-  const [post] = require('../prototypes/final-fantasy-arena/news.js');
+  const post = require('../prototypes/final-fantasy-arena/news.js').find(entry => entry.key === 'ff-arena-starter-kits-v1');
   for (const text of post.paragraphs) assert.ok(text.length <= 300, 'short intro');
   for (const section of post.sections) {
     for (const text of [section.text, ...(section.items || [])].filter(Boolean)) assert.ok(text.length <= 260, text);
@@ -227,7 +227,7 @@ test('an effect a character put on themselves reads "From self" in their effects
   const app = fs.readFileSync(path.join(folder, 'app.js'), 'utf8');
   assert.match(app, /const own = status\.casterSide === fighterUnit\.side && status\.casterSlot === fighterUnit\.slot;/);
   assert.match(app, /own \? el\('b', \{ class: 'pb-effect-self' \}, 'self'\) : status\.source/);
-  const [post] = require('../prototypes/final-fantasy-arena/news.js');
+  const post = require('../prototypes/final-fantasy-arena/news.js').find(entry => entry.key === 'ff-arena-starter-kits-v1');
   const lines = [...post.paragraphs, ...(post.sections || []).flatMap(section => [section.text || '', ...(section.items || [])])];
   assert.ok(lines.some(text => text.includes('Effects they put on themselves say From self.')));
 });
@@ -268,7 +268,8 @@ test('the Vampire Lord is locked behind his mission: 8 wins with a job character
   const [last] = M.recordBattle(state, { roster, team: ['red-mage', 'white-mage', 'black-mage'], mode: 'bot', won: true });
   assert.ok(last.justDone);
   assert.ok(M.unlocked(state, lord));
-  assert.deepEqual(M.recordBattle(state, { roster, team: ['warrior', 'monk', 'vampire-lord'], mode: 'bot', won: true }), [], 'done is done');
+  assert.ok(M.recordBattle(state, { roster, team: ['warrior', 'monk', 'vampire-lord'], mode: 'bot', won: true })
+    .every(entry => entry.fighter !== lord), 'the completed Vampire Lord mission stays done');
   // Saved and read back through the browser's storage.
   const store = new Map();
   const storage = { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) };
@@ -285,7 +286,7 @@ test('the Vampire Lord is locked behind his mission: 8 wins with a job character
   // His art and every animation sheet are in place.
   for (const file of [lord.portrait, lord.render, ...lord.skills.map(skill => skill.icon), lord.skills[3].swap.icon,
     ...Object.keys(lord.sprite.frames).map(name => `${lord.sprite.base}${name}.png`)]) assert.ok(fs.existsSync(path.join(folder, file)), file);
-  const [post] = require('../prototypes/final-fantasy-arena/news.js');
+  const post = require('../prototypes/final-fantasy-arena/news.js').find(entry => entry.key === 'ff-arena-starter-kits-v1');
   assert.ok(post.sections.some(section => section.character === 'vampire-lord'));
 });
 
@@ -296,7 +297,7 @@ test('a skill on cooldown shows its turns left in the middle of its picture, on 
   assert.match(app, /cooling \? el\('span', \{ class: 'pb-cd'/);
   const css = fs.readFileSync(path.join(folder, 'ff-arena.css'), 'utf8');
   assert.match(css, /\.pb-cd \{\s*grid-column: 1; grid-row: 1 \/ 3; place-self: center;/);
-  const [post] = require('../prototypes/final-fantasy-arena/news.js');
+  const post = require('../prototypes/final-fantasy-arena/news.js').find(entry => entry.key === 'ff-arena-starter-kits-v1');
   assert.match(postText(post), /turns left as a big number in the middle of its picture/);
 });
 
@@ -335,7 +336,7 @@ test('a turn\'s skills are used in the order the player set', () => {
 });
 
 test('the held news post has a Confirm turn section', () => {
-  const [post] = require('../prototypes/final-fantasy-arena/news.js');
+  const post = require('../prototypes/final-fantasy-arena/news.js').find(entry => entry.key === 'ff-arena-starter-kits-v1');
   const section = post.sections.find(entry => entry.title === 'Confirm turn');
   assert.ok(section && /drag your skills left or right/.test(section.text) && /pick which aether pays/.test(section.text));
   assert.ok(fs.existsSync(path.join(folder, section.image.src)));

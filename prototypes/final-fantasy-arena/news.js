@@ -14,6 +14,18 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-lich',
+    id: '6a211c1100000000000000f3',
+    date: '2026-12-26',
+    title: 'Lich joins Final Fantasy Arena',
+    paragraphs: [
+      'Lich drains health, weakens enemies with Decay, and freezes them with Deathfrost. Stop Time stuns everyone else and brings his next spell’s damage forward. His portrait, full-body art and skills support both Pixel and Smooth.',
+      'Unlock Lich by winning 10 battles with the Vampire Lord on your team, including four in a row. Admins can play Lich right away.',
+    ],
+    sections: [{ character: 'lich' }],
+    link: { text: 'View Lich in Characters & Skills', href: '/final-fantasy/characters?character=lich' },
+  },
+  {
     key: 'ff-arena-starter-kits-v1',
     id: '6a211c1100000000000000f2',
     date: '2026-12-24',

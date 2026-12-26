@@ -50,6 +50,6 @@ test('the held news post has the change and its picture', () => {
   assert.ok(section, 'news section');
   assert.ok(fs.existsSync(path.join(dir, section.image.src)), section.image.src);
   assert.match(html, /news\.js\?v=\d+/);
-  assert.match(html, /app\.js\?v=44/);
+  assert.match(html, /app\.js\?v=(?:4[4-9]|[5-9]\d|\d{3,})\b/);
   assert.match(html, /ff-arena\.css\?v=\d+/);
 });

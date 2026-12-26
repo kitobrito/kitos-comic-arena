@@ -66,6 +66,11 @@
     'vampire-lord-gaze': 'paralyzing-gaze',        // paralyzing gaze (107_se14)
     'vampire-lord-vampire-bite': 'fang',           // fang (107_se04)
     'vampire-lord-flee': 'enemy-runs-away',        // enemy runs away (108_se02)
+    'lich-drain': 'black-magic',                  // black magic chant (100_se00)
+    'lich-decay': 'poison-gas',                   // poison gas damage (107_se25)
+    'lich-deathfrost': 'blizzara',                // Blizzara (105_se07)
+    'lich-stop-time': 'paralyzing-gaze',          // paralyzing gaze (107_se14)
+    'lich-rotting-earth': 'poison-gas',           // poison gas damage (107_se25)
     'vampire-lord-swarm-of-bats': 'bats',          // turning into bats (023_se00), first 3 seconds
   };
   const CLASS_SOUNDS = {

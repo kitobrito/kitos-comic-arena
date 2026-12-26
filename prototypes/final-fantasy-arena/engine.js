@@ -20,7 +20,7 @@
   const AETHER = ['strength', 'intelligence', 'vitality', 'wisdom'];
   const COST_TYPES = [...AETHER, 'random'];
   const HARMFUL = new Set(['damage', 'afflict', 'stun', 'comboStrike', 'channel', 'chain', 'sleep', 'tax', 'bleed', 'steal', 'silence',
-    'leech', 'freeze', 'mark', 'expose', 'burnAether']);
+    'leech', 'freeze', 'mark', 'expose', 'burnAether', 'stealAether', 'healBlock', 'damageDown', 'vulnerable']);
   // White Mage's Silence: while it lasts, a skill the target uses keeps only these.
   const DAMAGING = new Set(['damage', 'afflict', 'comboStrike', 'channel', 'chain', 'bleed', 'leech']);
   // The Vampire Lord's skills that do more to a target at this much health or less.
@@ -288,6 +288,7 @@
       case 'randomEnemy': case 'randomEnemies': return { mode: 'random', candidates: enemies };
       case 'randomAlly': case 'randomAllies': return { mode: 'random', candidates: allies };
       case 'randomOther': return { mode: 'random', candidates: allies.filter(ally => ally !== unit) };
+      case 'everyoneElse': return { mode: 'all', candidates: [...allies.filter(ally => ally !== unit), ...enemies] };
       case 'everyone': return { mode: 'all', candidates: [...allies, ...enemies] };
       default: return { mode: 'all', candidates: unit.alive ? [unit] : [] };
     }
@@ -338,14 +339,19 @@
     game.log.push(`${skill.name}: ${target.fighter.name}'s cooldowns wait ${turns} more turn${turns === 1 ? '' : 's'}.`);
   }
 
+  function restoreHealth(game, target, amount) {
+    const before = target.hp;
+    if (!has(game, target, 'healBlock')) target.hp = Math.min(MAX_HP, target.hp + Math.max(0, amount));
+    return target.hp - before;
+  }
+
   /** Steals health: it's taken straight from them (no reduction or destructible defense) and heals the user. */
   function leech(game, source, target, amount, skill, events) {
     if (!target.alive || amount <= 0) return 0;
     const taken = hurt(game, source, target, amount, skill, events, { direct: true });
     if (taken && source.alive) {
-      const before = source.hp;
-      source.hp = Math.min(MAX_HP, source.hp + taken);
-      events.push({ type: 'heal', target: ref(source), amount: source.hp - before, hp: source.hp, skill: skill.name });
+      const healed = restoreHealth(game, source, taken);
+      events.push({ type: 'heal', target: ref(source), amount: healed, hp: source.hp, skill: skill.name });
     }
     return taken;
   }
@@ -394,8 +400,18 @@
       against: effect.against, what: effect.what, stunTurns: effect.stun || 0,
       ...extra,
     };
-    target.statuses.push(status);
-    events.push({ type: 'status', target: ref(target), kind: status.kind, harmful: status.harmful, skill: skill.name });
+    if (effect.permanent) {
+      status.permanent = true;
+      status.until = Number.MAX_SAFE_INTEGER;
+    }
+    if (effect.permanent && status.harmful) {
+      const stacked = live(game, target, status.kind).find(existing => existing.permanent &&
+        existing.casterSide === status.casterSide && existing.casterSlot === status.casterSlot);
+      if (stacked) stacked.amount += status.amount;
+      else target.statuses.push(status);
+    } else target.statuses.push(status);
+    events.push({ type: 'status', target: ref(target), kind: status.kind, harmful: status.harmful, skill: skill.name,
+      ...(status.kind === 'healBlock' ? { actor: ref(source) } : {}) });
     return status;
   }
 
@@ -425,9 +441,8 @@
     events.push({ type: 'steal', actor: ref(source), target: ref(target), items });
     for (const item of items) {
       if (item === 'health') {
-        const before = source.hp;
-        source.hp = Math.min(MAX_HP, source.hp + 15);
-        events.push({ type: 'heal', target: ref(source), amount: source.hp - before, hp: source.hp, skill: 'Health Potion' });
+        const healed = restoreHealth(game, source, 15);
+        events.push({ type: 'heal', target: ref(source), amount: healed, hp: source.hp, skill: 'Health Potion' });
       } else if (item === 'mana') {
         const pool = game.aether[target.side];
         const has = ['strength', 'wisdom'].filter(type => pool[type] > 0);
@@ -459,7 +474,11 @@
       events.push({ type: 'ignored', target: ref(target), skill: skill.name });
       return 0;
     }
-    let damage = Math.max(0, amount);
+    const vulnerable = statusesOf(game, target, 'vulnerable')
+      .filter(status => status.casterSide === source.side && status.casterSlot === source.slot)
+      .reduce((sum, status) => sum + status.amount, 0);
+    const damageDown = affliction ? 0 : statusesOf(game, source, 'damageDown').reduce((sum, status) => sum + status.amount, 0);
+    let damage = Math.max(0, amount + vulnerable - damageDown);
     // Sleep: the next skill that damages them hits harder, and any damage wakes them.
     const sleep = statusesOf(game, target, 'sleep')[0];
     if (sleep && fromSkill) damage += sleep.bonus;
@@ -487,9 +506,16 @@
     target.hp = Math.max(0, target.hp - damage);
     events.push({ type: 'damage', target: ref(target), amount: before - target.hp, hp: target.hp, absorbed, affliction, skill: skill.name });
     game.log.push(`${source.fighter.name}'s ${skill.name} deals ${before - target.hp} damage to ${target.fighter.name}.`);
+    const rotting = source.fighter.passive?.rottingEarth;
+    if (target.hp > 0 && target.hp < before && source.side !== target.side && rotting &&
+        !ignores(game, target, 'healBlock')) {
+      const current = live(game, target, 'healBlock').find(status => status.casterSide === source.side && status.casterSlot === source.slot);
+      if (current) current.until = game.turn + 2;
+      else addStatus(game, source, target, { type: 'healBlock', turns: 1 }, source.fighter.passive, events);
+    }
     if (target.hp <= 0) {
       target.alive = false;
-      target.statuses = [];
+      target.statuses = target.statuses.filter(status => status.permanent && status.harmful);
       target.combo = 0;
       events.push({ type: 'death', target: ref(target), killer: ref(source), killerId: source.id, skillId: skill.id });
       game.log.push(`${target.fighter.name} is defeated.`);
@@ -536,13 +562,20 @@
         if (!effect.once) addStatus(game, source, target, effect, skill, events);
         hurt(game, source, target, strike(effect.now ?? effect.amount, true), skill, events, { affliction: true, fromSkill: true });
         break;
-      case 'channel':
-        addStatus(game, source, target, effect, skill, events, { hitsLeft: (effect.turns || 1) - 1,
-          healMissing: effect.healMissing || 0, lowCooldownUp: effect.lowCooldownUp || 0 });
-        hurt(game, source, target, strike(effect.amount), skill, events, { piercing: effect.piercing, fromSkill: true });
-        addCombo(source, effect.combo || 0, events);
-        channelHit(game, source, target, { healMissing: effect.healMissing, lowCooldownUp: effect.lowCooldownUp, last: (effect.turns || 1) <= 1 }, skill, events);
+      case 'channel': {
+        const turns = effect.turns || 1;
+        if (ctx.fastChannel) {
+          for (let i = 0; i < turns && target.alive; i++) {
+            channelTick(game, source, target, effect, skill, events, i === turns - 1, { strike, accelerated: true, silence: ctx.silence });
+          }
+        } else {
+          addStatus(game, source, target, effect, skill, events, { hitsLeft: turns - 1, healMissing: effect.healMissing,
+            lowCooldownUp: effect.lowCooldownUp, drainHealth: effect.drainHealth, finalDamage: effect.finalDamage,
+            finish: ctx.silence ? [] : effect.finish, beam: skill.beam });
+          channelTick(game, source, target, effect, skill, events, turns <= 1, { strike, silence: ctx.silence });
+        }
         break;
+      }
       case 'leech':
         // Swarm of Bats: steals now, then again on each of the user's next turns.
         leech(game, source, target, effect.amount + (target.hp <= LOW_HP ? effect.low || 0 : 0), skill, events);
@@ -553,7 +586,18 @@
         addStatus(game, source, target, effect, skill, events);
         delayCooldowns(game, target, effect.turns || 1, events, skill);
         break;
-      case 'mark': case 'expose': case 'busy':
+      case 'stealAether': {
+        const pool = game.aether[target.side];
+        const owned = AETHER.filter(type => pool[type] > 0);
+        if (!owned.length || target.side === source.side) break;
+        const type = pickOne(game, owned);
+        pool[type] -= 1;
+        game.aether[source.side][type] += 1;
+        events.push({ type: 'drain', actor: ref(source), target: ref(target), from: target.side, to: source.side, aether: type });
+        game.log.push(`${source.fighter.name}'s ${skill.name} steals 1 ${type} aether from ${target.fighter.name}'s team.`);
+        break;
+      }
+      case 'mark': case 'expose': case 'busy': case 'fastChannel': case 'damageDown':
         addStatus(game, source, target, effect, skill, events);
         break;
       case 'burnAether': {
@@ -601,7 +645,7 @@
         // Cleanse: takes off every effect of that kind on them ('harmful' or 'helpful' for all of those).
         const before = target.statuses.length;
         const goes = status => (effect.kind === 'harmful' ? status.harmful && status.casterSide !== target.side
-          : effect.kind === 'helpful' ? !status.harmful && status.casterSide === target.side : status.kind === effect.kind);
+          : effect.kind === 'helpful' ? !status.harmful && status.casterSide === target.side : status.kind === effect.kind || (effect.kind === 'afflict' && status.kind === 'channel' && status.classes?.includes('Affliction')));
         target.statuses = target.statuses.filter(status => !goes(status));
         if (target.statuses.length !== before) events.push({ type: 'cleanse', target: ref(target), kind: effect.kind, skill: skill.name });
         break;
@@ -611,17 +655,16 @@
           // Life on a fallen ally: they stand back up with the heal as their health, and Life's cooldown grows for good.
           target.alive = true;
           target.hp = 0;
-          target.statuses = [];
+          target.statuses = target.statuses.filter(status => status.permanent && status.harmful);
           target.combo = 0;
           source.cooldownUp = { ...source.cooldownUp, [skill.id]: (source.cooldownUp?.[skill.id] || 0) + (effect.cooldownUp || 0) };
           ctx.revived = true;
           events.push({ type: 'revive', target: ref(target), skill: skill.name });
           game.log.push(`${source.fighter.name}'s ${skill.name} brings ${target.fighter.name} back.`);
         }
-        const before = target.hp;
-        target.hp = Math.min(MAX_HP, target.hp + Math.max(0, effect.amount));
-        events.push({ type: 'heal', target: ref(target), amount: target.hp - before, hp: target.hp, skill: skill.name });
-        game.log.push(`${source.fighter.name}'s ${skill.name} heals ${target.fighter.name} for ${target.hp - before}.`);
+        const healed = restoreHealth(game, target, effect.amount);
+        events.push({ type: 'heal', target: ref(target), amount: healed, hp: target.hp, skill: skill.name });
+        game.log.push(`${source.fighter.name}'s ${skill.name} heals ${target.fighter.name} for ${healed}.`);
         break;
       }
       case 'regen':
@@ -678,21 +721,39 @@
   function channelHit(game, source, target, { healMissing = 0, lowCooldownUp = 0, last = false }, skill, events) {
     if (lowCooldownUp && target.alive && target.hp <= LOW_HP) delayCooldowns(game, target, lowCooldownUp, events, skill);
     if (last && healMissing && source.alive) {
-      const before = source.hp;
-      source.hp = Math.min(MAX_HP, source.hp + Math.round((MAX_HP - source.hp) * healMissing));
-      events.push({ type: 'heal', target: ref(source), amount: source.hp - before, hp: source.hp, skill: skill.name });
-      game.log.push(`${source.fighter.name}'s ${skill.name} heals him for ${source.hp - before}.`);
+      const healed = restoreHealth(game, source, Math.round((MAX_HP - source.hp) * healMissing));
+      events.push({ type: 'heal', target: ref(source), amount: healed, hp: source.hp, skill: skill.name });
+      game.log.push(`${source.fighter.name}'s ${skill.name} heals him for ${healed}.`);
+    }
+  }
+
+  function channelTick(game, source, target, effect, skill, events, last, { strike = amount => amount, accelerated = false, silence = false } = {}) {
+    const amount = strike(effect.amount, classesOf(skill).includes('Affliction'));
+    if (effect.drainHealth) leech(game, source, target, amount, skill, events);
+    else hurt(game, source, target, amount, skill, events, { piercing: effect.piercing, fromSkill: true });
+    if (last && effect.finalDamage && target.alive) {
+      hurt(game, source, target, strike(effect.finalDamage), skill, events, { piercing: true, fromSkill: true });
+    }
+    addCombo(source, effect.combo || 0, events);
+    channelHit(game, source, target, { ...effect, last }, skill, events);
+    if (!last || !target.alive) return;
+    // Final effects are separate from the channel and last even after its final hit.
+    const finisher = { ...skill, classes: classesOf(skill).filter(kind => kind !== 'Channeled') };
+    if (!silence) for (const finish of effect.finish || []) apply(game, source, target, finish, finisher, events, {});
+    const bonus = source.fighter.passive?.rottingEarth;
+    if (bonus && !accelerated && source.side !== target.side && !ignores(game, target, 'vulnerable')) {
+      addStatus(game, source, target, { type: 'vulnerable', amount: bonus, permanent: true }, source.fighter.passive, events);
     }
   }
 
   /** Regen's heal and Cleanse: health back, and every affliction on them taken off. */
   function regen(game, source, target, amount, skill, events) {
     if (!target.alive) return;
-    const before = target.hp;
-    target.hp = Math.min(MAX_HP, target.hp + Math.max(0, amount));
-    events.push({ type: 'heal', target: ref(target), amount: target.hp - before, hp: target.hp, skill: skill.name });
+    const healed = restoreHealth(game, target, amount);
+    events.push({ type: 'heal', target: ref(target), amount: healed, hp: target.hp, skill: skill.name });
     const count = target.statuses.length;
-    target.statuses = target.statuses.filter(status => status.kind !== 'afflict');
+    target.statuses = target.statuses.filter(status => status.kind !== 'afflict' &&
+      !(status.kind === 'channel' && status.classes?.includes('Affliction')));
     if (target.statuses.length !== count) events.push({ type: 'cleanse', target: ref(target), kind: 'afflict', skill: skill.name });
   }
 
@@ -760,6 +821,10 @@
       const effects = silence ? skill.effects.filter(effect => !ALLY_SIDE.has(effect.on) && DAMAGING.has(effect.type)) : skill.effects;
       if (silence) events.push({ type: 'silenced', actor: ref(unit), name: skill.name });
       const harmful = isHarmful(skill);
+      const fast = harmful && statusesOf(game, unit, 'fastChannel')[0];
+      if (fast) fast.until = game.turn;
+      ctx.fastChannel = Boolean(fast);
+      ctx.silence = Boolean(silence);
       const owner = status => game.teams[status.casterSide]?.[status.casterSlot] || unit;
       const fromStatus = status => ({ name: status.skill, id: status.skillId, icon: status.icon, classes: status.classes });
       // Counter: the first harmful skill used on a countering enemy does nothing at all (unless it is Uncounterable).
@@ -838,15 +903,15 @@
         // Ongoing effects pause while their user is stunned or their target is invulnerable; Instant ones keep going.
         if (halted(game, status, unit)) continue;
         const source = game.teams[status.casterSide][status.casterSlot] || unit;
-        const skill = { name: status.skill, id: status.skillId, classes: status.classes, unignorable: status.unignorable };
+        const skill = { name: status.skill, id: status.skillId, icon: status.icon, classes: status.classes, unignorable: status.unignorable };
         if (status.kind === 'afflict') hurt(game, source, unit, status.amount, skill, events, { affliction: true });
         if (status.kind === 'regen') regen(game, source, unit, status.amount, skill, events);
         if (status.kind === 'bleed') hurt(game, source, unit, status.amount, skill, events, { piercing: true });
         if (status.kind === 'channel') {
-          hurt(game, source, unit, status.amount, skill, events, { piercing: status.piercing, fromSkill: true });
-          addCombo(source, status.combo, events);
+          if (status.beam) events.push({ type: 'channelPulse', actor: ref(source), target: ref(unit), skillId: status.skillId });
           status.hitsLeft = Math.max(0, (status.hitsLeft || 0) - 1);
-          channelHit(game, source, unit, { healMissing: status.healMissing, lowCooldownUp: status.lowCooldownUp, last: status.hitsLeft === 0 }, skill, events);
+          channelTick(game, source, unit, status, skill, events, status.hitsLeft === 0);
+          if (!status.hitsLeft) status.until = game.turn;
         }
         if (status.kind === 'leech') {
           // Swarm of Bats strikes again: once per caster, before the first steal.

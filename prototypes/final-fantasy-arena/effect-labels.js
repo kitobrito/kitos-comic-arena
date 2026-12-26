@@ -30,6 +30,10 @@
     tax: () => 'Costs Up',
     afflict: () => 'Afflicted',
     bleed: () => 'Bleeding',
+    healBlock: () => 'Healing Blocked',
+    damageDown: () => 'Damage Down',
+    vulnerable: () => 'Rotting Earth',
+    channel: status => status.classes?.includes('Affliction') ? 'Afflicted' : null,
   };
   const ORDER = Object.keys(NAMES);
   // How many names stand over one head at once; past that the last place takes turns through the rest.
@@ -50,6 +54,7 @@
       .sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
     for (const status of list) {
       const text = NAMES[status.kind](status);
+      if (!text) continue;
       const old = shown.get(text);
       // The same name twice (two afflictions): it only fades when every one of them is paused.
       if (old) { old.halted = old.halted && Boolean(status.halted); continue; }

@@ -13,6 +13,13 @@
   'use strict';
   var KEY = 'ff-arena-art-v1';
   var SMOOTH = {
+    'lich-face-pixel.png': 'smooth/lich-face.jpg',
+    'lich-full-body-pixel.png': 'smooth/lich-full-body.jpg',
+    'lich-drain-px36.png': 'smooth/lich-drain.jpg',
+    'lich-decay-px36.png': 'smooth/lich-decay.jpg',
+    'lich-deathfrost-px36.png': 'smooth/lich-deathfrost.jpg',
+    'lich-stop-time-px36.png': 'smooth/lich-stop-time.jpg',
+    'lich-rotting-earth-px36.png': 'smooth/lich-rotting-earth.jpg',
     'warrior-face-pixel.png': 'smooth/warrior-face.jpg',
     'warrior-sword-slash-px36.png': 'smooth/warrior-sword-slash.jpg',
     'warrior-sword-stab-px36.png': 'smooth/warrior-sword-stab.jpg',

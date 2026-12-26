@@ -524,6 +524,54 @@
     ],
   };
 
+  const lich = {
+    id: 'lich',
+    name: 'Lich',
+    job: 'Villain',
+    group: 'villain',
+    description: 'An undead sorcerer who drains the life from his enemies, spreads decay, and stops time to unleash his spells all at once.',
+    unlock: 'Mission: Rotting Earth',
+    mission: { id: 'lich', name: 'Rotting Earth', wins: 10, streak: 4, characters: ['vampire-lord'],
+      text: 'Win 10 battles with the Vampire Lord on your team, including a streak of 4 wins in a row. Practice, Quick and Ranked wins count.' },
+    portrait: 'art/lich-face-pixel.png',
+    render: 'art/lich-full-body-pixel.png',
+    mainAether: 'intelligence',
+    sprite: { base: 'art/sprites/lich-', w: 192, h: 200, ax: 96, feet: 194, faces: 'right',
+      frames: { idle: 8, move: 8, cast: 8, hurt: 5, ko: 6, victory: 5, 'rotting-earth': 8 },
+      overlays: { 'rotting-earth': { w: 112, h: 120 } } },
+    skills: [
+      {
+        id: 'lich-drain', name: 'Lich Drain', icon: 'art/lich-drain-px36.png', anim: 'cast', beam: 'drain-beam',
+        description: 'Steals 10 HP from one enemy each turn for 3 turns. On the last turn, also steals 1 random Aether from their team.',
+        cost: ['intelligence'], cooldown: 1, classes: ['Magical', 'Channeled'], target: 'enemy',
+        effects: [{ type: 'channel', amount: 10, turns: 3, drainHealth: true, finish: [{ type: 'stealAether' }] }],
+      },
+      {
+        id: 'lich-decay', name: 'Decay', icon: 'art/lich-decay-px36.png', anim: 'cast', beam: 'decay-beam',
+        description: 'Deals 10 affliction damage to one enemy each turn for 3 turns. On the last turn, that enemy permanently deals 10 less non-affliction damage. This stacks.',
+        cost: ['vitality'], cooldown: 1, classes: ['Affliction', 'Channeled'], target: 'enemy',
+        effects: [{ type: 'channel', amount: 10, turns: 3, finish: [{ type: 'damageDown', amount: 10, permanent: true }] }],
+      },
+      {
+        id: 'lich-deathfrost', name: 'Deathfrost', icon: 'art/lich-deathfrost-px36.png', anim: 'cast', beam: 'frost-beam',
+        description: 'Deals 10 damage to one enemy each turn for 3 turns. On the last turn, also deals 25 piercing damage and stuns all of their skills for 1 turn.',
+        cost: ['wisdom'], cooldown: 1, classes: ['Magical', 'Channeled'], target: 'enemy',
+        effects: [{ type: 'channel', amount: 10, turns: 3, finalDamage: 25, finish: [{ type: 'stun', turns: 1 }] }],
+      },
+      {
+        id: 'lich-stop-time', name: 'Stop Time', icon: 'art/lich-stop-time-px36.png', anim: 'cast', windup: 'move',
+        description: 'Fully stuns every other character for 1 turn. Lich’s next harmful skill deals all of its damage immediately and lasts 1 turn.',
+        cost: ['random', 'random', 'random'], cooldown: 4, classes: ['Tactical', 'Instant', 'Bypassing'], target: 'everyoneElse',
+        effects: [{ type: 'stun', turns: 1 }, { type: 'fastChannel', permanent: true, on: 'self' }],
+      },
+    ],
+    passive: {
+      id: 'lich-rotting-earth', name: 'Rotting Earth', icon: 'art/lich-rotting-earth-px36.png', classes: ['Passive', 'Instant'],
+      description: 'Enemies that take damage from Lich cannot be healed for 1 turn. If Lich channels a skill on an enemy for all 3 turns, they permanently take 5 additional damage from him. This stacks.',
+      rottingEarth: 5,
+    },
+  };
+
   const roster = [
     warrior,
     monk,
@@ -532,6 +580,7 @@
     whiteMage,
     blackMage,
     vampireLord,
+    lich,
   ];
 
   const aether = {

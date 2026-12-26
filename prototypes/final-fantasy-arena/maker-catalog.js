@@ -44,6 +44,7 @@
     { id: 'randomOther', name: 'A random ally (not yourself)', text: 'One of the user\'s teammates at random.' },
     { id: 'allies', name: 'Your whole team', text: 'Every character on your team, the user included.' },
     { id: 'others', name: 'Both allies', text: 'The user\'s teammates, not the user.' },
+    { id: 'everyoneElse', name: 'Everyone except the user', text: 'Every other living character on both teams.' },
     { id: 'everyone', name: 'Everyone', text: 'Every living character on both teams.' },
   ];
 
@@ -87,7 +88,8 @@
         n('now', 'First hit (blank: same as the others)', 0, 100, { optional: true }), { key: 'once', label: 'All at once (one hit, nothing after)', kind: 'bool' }] },
     channel: { name: 'Damage each turn', harmful: true, text: 'Damage now and on each of the user\'s next turns, `turns` hits in all. Its class decides if a stun or invulnerability stops it.',
       params: [n('amount', 'Damage each hit', 0, 100, { default: 10 }), n('turns', 'Hits in all (turns)', 1, 10, { default: 2 }),
-        { key: 'piercing', label: 'Piercing', kind: 'bool' }, n('combo', 'Combo points for the user each hit', 0, 5, { optional: true, needs: 'combo' }),
+        { key: 'piercing', label: 'Piercing', kind: 'bool' }, { key: 'drainHealth', label: 'Steals health instead of dealing damage', kind: 'bool' },
+        n('finalDamage', 'Extra piercing damage on the last hit', 0, 100, { optional: true }), n('combo', 'Combo points for the user each hit', 0, 5, { optional: true, needs: 'combo' }),
         { key: 'healMissing', label: 'Heals the user this share of their missing health on the last hit (%)', kind: 'percent', optional: true },
         n('lowCooldownUp', 'Each hit on a target at 50 health or less adds this many turns to their cooldowns', 0, 3, { optional: true })] },
     chain: { name: 'Chain', harmful: true, text: 'Hits now, then jumps to a different enemy on each of the user\'s next turns until every enemy has been hit once.',
@@ -139,6 +141,7 @@
         { value: 'helpful', name: 'Every helpful effect from their own team' }, ...STATUS_KINDS.map(kind => ({ value: kind.id, name: `Every ${kind.name} effect` }))] }] },
     mode: { name: 'State', text: 'Puts the user (or target) in a named state for a while. Other skills can change while it is on (see "While a state is on").',
       params: [{ key: 'label', label: 'State name', kind: 'text', max: 30 }, turns(10), { key: 'lingers', label: 'Lasts through the user\'s next turn', kind: 'bool' }] },
+    fastChannel: { name: 'Finish next channel instantly', text: 'The user’s next harmful channeled skill deals all hits immediately.', params: [] },
     busy: { name: 'Can\'t use new skills', text: 'They can\'t use a new skill while it lasts (Swarm of Bats puts it on the user).', params: [turns(5)] },
     combo: { name: 'Combo points', needs: 'combo', text: 'Gives combo points, up to the passive\'s most.', params: [n('amount', 'Points', 1, 10, { default: 1 })] },
   };
@@ -181,7 +184,7 @@
     if (!spec) { problems.push(`${where}: pick what the effect does.`); return null; }
     if (spec.needs === 'combo' && !passive?.comboMax) problems.push(`${where}: ${spec.name} needs a passive that stores combo points.`);
     if (spec.needs === 'luck' && !passive?.luckMax) problems.push(`${where}: ${spec.name} needs a passive that stores Luck points.`);
-    const effect = { type };
+    const effect = type === 'fastChannel' ? { type, permanent: true } : { type };
     for (const param of [...spec.params, ...CONDITIONS]) {
       const value = raw?.[param.key];
       if (param.kind === 'int') {
@@ -253,7 +256,12 @@
     const combo = int(raw?.requires?.combo, 0, 10);
     if (combo && passive?.comboMax) skill.requires = { combo };
     const effects = (Array.isArray(raw?.effects) ? raw.effects : []).slice(0, 8)
-      .map((effect, i) => cleanEffect(effect, `${where}, effect ${i + 1}`, problems, passive)).filter(Boolean);
+      .map((effect, i) => {
+        const cleaned = cleanEffect(effect, `${where}, effect ${i + 1}`, problems, passive);
+        const original = base?.effects?.[i];
+        if (cleaned?.type === 'channel' && original?.type === 'channel' && original.finish) cleaned.finish = structuredClone(original.finish);
+        return cleaned;
+      }).filter(Boolean);
     if (!effects.length) problems.push(`${where}: add at least one effect.`);
     skill.effects = effects;
     if (effects.some(effect => effect.type === 'heal' && effect.revives)) {
@@ -325,6 +333,7 @@
       id: fighter.id, name: text(raw.name, 60) || `Unlock ${fighter.name}`, wins, inRow: Boolean(raw.inRow),
       groups, characters, need: raw.need === 'all' && characters.length > 1 ? 'all' : 'any', modes: modes.length ? modes : MODES.map(mode => mode.id),
     };
+    if (fighter.mission?.streak) mission.streak = fighter.mission.streak;
     mission.text = text(raw.text, 300) || missionText(mission);
     return mission;
   }
@@ -424,6 +433,7 @@
       case 'boost': return `${who[0].toUpperCase()}${who.slice(1)} deals ${effect.amount} more damage for ${plural(t, 'turn')}.`;
       case 'cleanse': return `Cleanses ${effect.kind === 'helpful' ? 'helpful' : effect.kind === 'harmful' ? 'harmful' : (STATUS_KINDS.find(k => k.id === effect.kind)?.name || effect.kind)} effects from ${who}.`;
       case 'mode': return `${who[0].toUpperCase()}${who.slice(1)} enters ${effect.label || effect.mode} for ${plural(t, 'turn')}.`;
+      case 'fastChannel': return 'The next harmful channeled skill deals all hits immediately.';
       case 'busy': return `${who[0].toUpperCase()}${who.slice(1)} can't use a new skill for ${plural(t, 'turn')}.`;
       case 'combo': return `The user gains ${plural(effect.amount, 'combo point')}.`;
       default: return '';

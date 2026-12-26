@@ -232,13 +232,18 @@
     return el('span', { class: 'ff-mission-bar', role: 'img', 'aria-label': `${count} of ${goal}` },
       el('i', { style: `width:${Math.round((count / goal) * 100)}%` }), el('b', {}, `${count}/${goal}`));
   }
+  function missionBars(progress) {
+    if (!progress.streak) return missionBar(progress);
+    return [el('span', {}, 'Total wins', missionBar(progress)),
+      el('span', {}, 'Wins in a row', missionBar(progress.streak))];
+  }
   function missionBox(fighter) {
     if (!M || !fighter.mission) return null;
     const now = M.progress(missionState, fighter);
     return el('div', { class: `ff-mission${now.done ? ' is-done' : ''}` },
       el('p', { class: 'ff-mission-title' }, el('span', {}, now.done ? 'Mission complete' : 'Mission'), el('b', {}, fighter.mission.name)),
       el('p', { class: 'ff-mission-text' }, now.done ? `${fighter.name} is unlocked.` : fighter.mission.text),
-      now.done ? null : missionBar(now),
+      now.done ? null : missionBars(now),
       !now.done && adminFree(fighter) ? el('p', { class: 'ff-mission-admin' }, 'Unlocked for admins: you can play this character now.') : null);
   }
   function renderMissions() {
@@ -248,7 +253,7 @@
       return el('section', { class: `ff-mission-row${now.done ? ' is-done' : ''}` },
         el('img', { src: fighter.portrait, alt: '' }),
         el('div', {}, el('h3', {}, mission.name), el('p', {}, now.done ? `Complete: ${fighter.name} is unlocked.` : mission.text),
-          el('p', { class: 'ff-hint' }, `Reward: ${fighter.name}`), missionBar(now),
+          el('p', { class: 'ff-hint' }, `Reward: ${fighter.name}`), missionBars(now),
           !now.done && adminFree(fighter) ? el('p', { class: 'ff-mission-admin' }, 'Unlocked for admins: you can play this character now.') : null));
     }) : [el('p', {}, 'No missions yet.')]),
     el('p', { class: 'ff-hint' }, 'Mission progress is saved in this browser until the arena has accounts.'));
@@ -400,9 +405,14 @@
     counter: status => `Counters the first harmful ${status.against?.length ? `${status.against.join(' or ')} ` : ''}skill used on them${status.amount ? `, dealing ${status.amount} damage to its user` : ''}${status.stunTurns ? ` and stunning them for ${status.stunTurns} turn${status.stunTurns === 1 ? '' : 's'}` : ''}.`,
     reflect: status => `Reflects the first harmful ${status.against?.length ? `${status.against.join(' or ')} ` : ''}skill used on them back at its user.`,
     ignore: status => ({ stun: 'Ignores stuns.', damage: 'Ignores damage.', nonDamage: 'Ignores harmful non-damage effects.' }[status.what] || 'Ignores harmful effects.'),
+    healBlock: () => 'Cannot be healed.',
+    damageDown: status => `Deals ${status.amount} less non-affliction damage.`,
+    vulnerable: status => `Takes ${status.amount} additional damage from ${status.source}.`,
+    fastChannel: () => 'The next harmful skill deals all its damage immediately.',
     afflict: status => `Takes ${status.amount} affliction damage each turn.`,
     mode: status => `${status.label || status.skill} is active.`,
-    channel: status => `Takes ${status.amount} damage each turn from ${status.source}.`,
+    channel: status => status.drainHealth ? `Loses ${status.amount} health each turn to ${status.source}.`
+      : `Takes ${status.amount} ${status.classes?.includes('Affliction') ? 'affliction ' : ''}damage each turn from ${status.source}.`,
     chain: status => `The lightning will chain to an enemy it hasn't struck yet each turn.`,
     sleep: status => `Asleep: stunned, and the next skill that damages them deals ${status.bonus} more. Any damage wakes them.`,
     tax: status => `Their skills cost ${status.amount} more random aether.`,
@@ -421,22 +431,24 @@
   const statusLine = status => `${STATUS_TEXT[status.kind]?.(status) || status.kind}${HALTED[status.halted] || ''}${status.ignored ? ' Ignored.' : ''}`;
   // The effects the person looking at the screen can see (Invisible ones only show to their own team).
   const shownEffects = fighterUnit => E.effectsOn(battle.game, fighterUnit, viewSide());
+  const effectTime = (status, left) => status.kind === 'fastChannel' ? 'Until used' : status.permanent ? 'Permanent' : `${left} turn${left === 1 ? '' : 's'} left`;
+  const effectCounter = (status, left) => status.kind === 'fastChannel' ? '1×' : status.permanent ? '∞' : String(left);
   function effects(fighterUnit) {
     const game = battle.game;
     return el('div', { class: 'ff-effects' }, shownEffects(fighterUnit).map(status => {
       const left = Math.max(1, Math.ceil((status.until - game.turn) / 2));
       const show = () => showStatus(status, left);
       return el('button', { type: 'button', class: `ff-effect${status.harmful ? ' harmful' : ''}${status.halted ? ' is-halted' : ''}`, 'aria-label': `${status.skill}: ${status.kind}`,
-        onclick: show, onmouseenter: show }, el('img', { src: status.icon, alt: '' }), el('b', {}, String(left)));
+        onclick: show, onmouseenter: show }, el('img', { src: status.icon, alt: '' }), el('b', {}, effectCounter(status, left)));
     }));
   }
 
   function showStatus(status, left) {
     info(el('h3', {}, status.skill), el('p', {}, statusLine(status)),
-      el('p', { class: 'ff-hint' }, `From ${status.source}. ${left} turn${left === 1 ? '' : 's'} left.`));
+      el('p', { class: 'ff-hint' }, `From ${status.source}. ${effectTime(status, left)}.`));
     phoneMove({ icon: status.icon, title: status.skill, tag: status.harmful ? 'Harmful effect' : 'Effect',
       lines: [el('p', {}, statusLine(status)),
-        el('p', { class: 'ff-hint' }, `From ${status.source}. ${left} turn${left === 1 ? '' : 's'} left.`)] });
+        el('p', { class: 'ff-hint' }, `From ${status.source}. ${effectTime(status, left)}.`)] });
   }
 
   function renderBattle() {
@@ -652,7 +664,7 @@
       const own = status.casterSide === fighterUnit.side && status.casterSlot === fighterUnit.slot;
       rows.push(row(status.harmful ? 'is-theirs' : 'is-mine', status.icon, status.skill,
         [`${statusLine(status)} From `, own ? el('b', { class: 'pb-effect-self' }, 'self') : status.source, '.'],
-        `${left} turn${left === 1 ? '' : 's'}`));
+        effectTime(status, left)));
     }
     const back = el('button', { type: 'button', class: 'pb-recent-back', onclick: () => { battle.effectsOf = null; renderRecent(); } }, 'Recent moves');
     return [el('h4', {}, el('span', {}, `${fighterUnit.fighter.name}'s effects`), back),
@@ -745,7 +757,7 @@
     for (const status of statuses) {
       const left = Math.max(1, Math.ceil((status.until - game.turn) / 2));
       slots.push(el('button', { type: 'button', class: `pb-slot${status.harmful ? ' harmful' : ''}${status.halted ? ' is-halted' : ''}`, 'aria-label': `${status.skill}: ${status.kind}`,
-        onclick: event => { event.stopPropagation(); showStatus(status, left); } }, el('img', { src: status.icon, alt: '' }), el('b', {}, String(left))));
+        onclick: event => { event.stopPropagation(); showStatus(status, left); } }, el('img', { src: status.icon, alt: '' }), el('b', {}, effectCounter(status, left))));
     }
     // Six boxes (two rows of three): with more than six things on a character, the last box shows how
     // many more, and pressing it lists every effect in the Selected Move box.
@@ -771,7 +783,7 @@
     const game = battle.game;
     const lines = shownEffects(fighterUnit).map(status => {
       const left = Math.max(1, Math.ceil((status.until - game.turn) / 2));
-      return el('p', {}, `${status.skill}: ${statusLine(status)} (${left} turn${left === 1 ? '' : 's'} left)`);
+      return el('p', {}, `${status.skill}: ${statusLine(status)} (${effectTime(status, left)})`);
     });
     phoneMove({ title: `${fighterUnit.fighter.name}'s effects`, tag: `${lines.length} active`, lines });
   }
@@ -936,7 +948,7 @@
     for (const status of shownEffects(fighterUnit)) {
       const left = Math.max(1, Math.ceil((status.until - game.turn) / 2));
       icons.push(el('button', { type: 'button', class: `cl-icon${status.harmful ? ' harmful' : ''}${status.halted ? ' is-halted' : ''}`, title: status.skill, 'aria-label': `${status.skill}: ${status.kind}`,
-        onclick: event => { event.stopPropagation(); showStatus(status, left); } }, el('img', { src: status.icon, alt: '' }), el('b', {}, String(left))));
+        onclick: event => { event.stopPropagation(); showStatus(status, left); } }, el('img', { src: status.icon, alt: '' }), el('b', {}, effectCounter(status, left))));
     }
     if (icons.length > 8) {
       const extra = icons.length - 7;
@@ -1186,8 +1198,9 @@
       const count = spec?.frames[name];
       if (!count || !actor) return Promise.resolve();
       const H = 'var(--sprite-h)';
+      const { w, h, ax = w / 2, feet = h } = spec.overlays?.[name] || spec;
       const img = el('img', { alt: '', src: spec.sheets?.[name] || `${spec.base}${name}.png`, style: `width:${count * 100}%` });
-      const box = el('div', { class: 'pb-sheet pb-overlay', style: `height:${H};width:calc(${H} * ${spec.w / spec.h});left:calc(${H} * ${-spec.ax / spec.h});top:calc(${H} * ${-spec.feet / spec.h})` }, img);
+      const box = el('div', { class: 'pb-sheet pb-overlay', style: `height:calc(${H} * ${h / spec.h});width:calc(${H} * ${w / spec.h});left:calc(${H} * ${-ax / spec.h});top:calc(${H} * ${-feet / spec.h})` }, img);
       actor.node.append(box);
       return new Promise(resolve => {
         let frame = 0;
@@ -1196,6 +1209,29 @@
           img.style.left = `${-frame * 100}%`;
           frame += 1;
           setTimeout(step, 95);
+        };
+        step();
+      });
+    }
+    function beam(actor, target, skill) {
+      if (!actor?.spec || !target || actor === target || !skill.beam) return Promise.resolve();
+      const scene = actor.node.closest('.pb-scene');
+      if (!scene) return Promise.resolve();
+      const from = spot(actor);
+      const to = spot(target);
+      const dx = to.x - from.x;
+      const dy = to.y - to.size * 0.55 - (from.y - from.size * 0.55);
+      const strip = el('div', { class: 'pb-lich-beam', style: `left:${from.x}px;top:${from.y - from.size * 0.55}px;width:${Math.hypot(dx, dy)}px;height:${from.size}px;rotate:${Math.atan2(dy, dx)}rad` });
+      const sheet = el('img', { alt: '', src: `${actor.spec.base}${skill.beam}.png` });
+      strip.append(sheet);
+      scene.append(strip);
+      return new Promise(resolve => {
+        let frame = 0;
+        const step = () => {
+          if (frame === 8 || !strip.isConnected) { strip.remove(); resolve(); return; }
+          sheet.style.left = `${-frame * 100}%`;
+          frame += 1;
+          setTimeout(step, 65);
         };
         step();
       });
@@ -1236,6 +1272,9 @@
     }
     return {
       reset() { actors.clear(); game = null; },
+      rottingEarth(source, target) {
+        if (!fieldHidden()) return overlay(actors.get(key(source))?.spec, 'rotting-earth', actors.get(key(target)));
+      },
       /** Puts each fighter's names onto their card in the layout that's showing (cards are drawn afresh each time). */
       mountCardTags() {
         const box = layout === 'classic' ? '#cl' : '#pb';
@@ -1321,7 +1360,12 @@
         // White Mage's Blink on herself plays her own teleport; on an ally she casts and the effect lands on them.
         const onSelf = targets.length > 0 && !aimed.length;
         const name = animName || (onSelf && skill.selfAnim ? skill.selfAnim : skill.anim);
+        if (skill.windup) await this.play(fighterUnit, skill.windup);
         const anim = name ? this.play(fighterUnit, name) : Promise.resolve();
+        if (skill.beam && aimed.length) {
+          await wait(220);
+          await Promise.all(aimed.map(other => beam(actor, other, skill)));
+        }
         if (actor && (delivery === 'projectile' || delivery === 'area') && aimed.length) {
           await wait(240);
           await Promise.all(aimed.map(other => bolt(actor, other, skill)));
@@ -1769,7 +1813,21 @@
           if (event.amount) fx(() => window.BattleFX?.recoil(cardOf(event.target), event.amount));
           await wait(260);
           break;
+        case 'channelPulse': {
+          const actor = unit(event.actor);
+          const skill = allSkills(actor.fighter).find(entry => entry.id === event.skillId);
+          if (skill) {
+            fx(() => window.FFArenaSfx?.skill(skill));
+            await within(fx(() => Scene.cast(actor, skill, [event.target])), 1800);
+          }
+          break;
+        }
         case 'status':
+          if (event.kind === 'healBlock' && event.actor) {
+            const passive = unit(event.actor)?.fighter.passive;
+            if (passive) fx(() => window.FFArenaSfx?.skill(passive));
+            fx(() => Scene.rottingEarth(event.actor, event.target));
+          }
           fx(() => window.BattleFX?.status(cardOf(event.target), event.harmful));
           fx(() => Scene.announce(event.target, event.kind)); // its name over their head (effect-labels.js)
           await wait(180);
@@ -1901,7 +1959,7 @@
     $('#end-mission').replaceChildren(...moved.map(entry => el('p', { class: `ff-end-mission${entry.justDone ? ' is-done' : ''}` },
       entry.justDone ? `Mission complete! ${entry.fighter.name} is unlocked.` : entry.reset ? `Mission: the wins in a row toward ${entry.fighter.name} start again.`
         : `Mission: ${entry.count} of ${entry.goal} wins toward ${entry.fighter.name}.`,
-      entry.justDone ? null : missionBar(entry))));
+      entry.justDone ? null : missionBars(entry))));
     $('.ff-end-panel').classList.toggle('won', won);
     setTimeout(() => {
       $('#battle-end').hidden = false; $('#end-continue').focus();
@@ -2142,7 +2200,8 @@
       : [...(fighter.passive ? [{ ...fighter.passive, passive: true }] : []), ...allSkills(fighter)];
     return el('section', { class: 'ff-news-kit' },
       fighter.render ? el('img', { class: 'ff-news-render', src: fighter.render, alt: fighter.name }) : null,
-      el('div', { class: 'ff-news-kit-head' }, el('img', { src: fighter.portrait, alt: '' }),
+      el('div', { class: 'ff-news-kit-head' }, el('a', { href: `/final-fantasy/characters?character=${encodeURIComponent(fighter.id)}`,
+        'aria-label': `View ${fighter.name} in Characters & Skills` }, el('img', { src: fighter.portrait, alt: '' })),
         el('div', {}, el('h4', {}, fighter.name), el('p', {}, fighter.description),
           fighter.mission ? el('p', { class: 'ff-news-unlock' }, `Unlock: ${fighter.mission.text}`) : null)),
       entries.map(skill => el('div', { class: 'ff-news-skill' }, el('img', { src: skill.icon, alt: '' }),
