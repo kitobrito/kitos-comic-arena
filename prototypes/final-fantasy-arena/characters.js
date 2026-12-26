@@ -193,7 +193,8 @@
     side.appendChild(el('span', 'ff-ed-label', labelText));
     var file = el('input'); file.type = 'file'; file.accept = 'image/png,image/jpeg,image/webp,image/gif'; file.className = 'ff-ed-file';
     var change = button('Change picture');
-    var reset = button('Use the original');
+    var reset = button('Use the first picture');
+    reset.title = 'Go back to the picture this character was first made with.';
     var note = el('small', 'ff-ed-hint');
     function show() { preview.src = H.art(wrap.value); reset.hidden = wrap.value === base; }
     change.addEventListener('click', function () { file.click(); });
@@ -425,10 +426,21 @@
     var footer = el('div', 'ff-ed-footer');
     var save = button('Save', 'ff-chars-primary'); save.type = 'submit';
     var cancel = button('Cancel');
-    var reset = button('Put back as the code wrote it', 'ff-chars-danger');
+    var reset = button('Undo all saved changes', 'ff-chars-danger');
     reset.hidden = !editOf(id);
+    // A "?" beside it explains what it undoes (tap on phones, hover on computers).
+    var resetText = 'Throws away every change saved on this page for ' + fighter.name + ', for everyone. Their pictures, words and numbers go back to how they were first made in the game\'s files.';
+    reset.title = resetText;
+    var resetHelp = el('button', 'ff-maker-tip', '?');
+    resetHelp.type = 'button';
+    resetHelp.setAttribute('aria-label', 'What Undo all saved changes does');
+    resetHelp.setAttribute('aria-expanded', 'false');
+    resetHelp.hidden = reset.hidden;
+    var resetSaid = el('p', 'ff-maker-tip-text', resetText);
+    resetSaid.hidden = true;
+    resetHelp.addEventListener('click', function () { resetSaid.hidden = !resetSaid.hidden; resetHelp.setAttribute('aria-expanded', String(!resetSaid.hidden)); });
     var status = el('p', 'ff-ed-status'); status.setAttribute('role', 'status');
-    footer.append(save, cancel, reset, status);
+    footer.append(save, cancel, reset, resetHelp, resetSaid, status);
     form.appendChild(footer);
     form.addEventListener('input', function () { dirty = true; });
 
@@ -457,11 +469,11 @@
     });
     cancel.addEventListener('click', function () { if (leaveEditor()) open(id, true); });
     reset.addEventListener('click', function () {
-      if (!window.confirm('Put ' + fighter.name + ' back exactly as the code wrote them? This removes every saved change to them, for everyone.')) return;
+      if (!window.confirm('Undo every saved change to ' + fighter.name + '? They go back to how they were first made, for everyone.')) return;
       reset.disabled = true;
-      message(status, 'Putting it back…');
+      message(status, 'Undoing the saved changes…');
       request('DELETE', 'characters/' + encodeURIComponent(id))
-        .then(function (json) { done(json, fighter.name + ' is back as the code wrote them.'); })
+        .then(function (json) { done(json, 'Every saved change to ' + fighter.name + ' is undone.'); })
         .catch(function (error) { message(status, error.message, true); reset.disabled = false; });
     });
 

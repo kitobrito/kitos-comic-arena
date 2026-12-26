@@ -48,7 +48,7 @@
         items: [
           'Every character has a page of their own at Characters & Skills: their story, how to unlock them, their passive and every skill with its aether, cooldown and classes. Open it from Characters on the homepage or SKILLS in the arena.',
           'Administrators can edit any character there: pictures, names, descriptions, aether costs, cooldowns, classes and the numbers skills use, like damage, healing and turns.',
-          'Saved changes reach new battles and every page straight away. Changing a number changes it in the description too, and one button puts a character back as they were made.',
+          'Saved changes reach new battles and every page straight away. Changing a number changes it in the description too, and Undo all saved changes puts a character back as they were first made.',
         ],
       },
       {
@@ -56,7 +56,7 @@
         image: { src: 'art/news-maker.jpg', alt: 'The Character Maker on a phone: the list of characters, and a skill\'s effects with who each one lands on' },
         items: [
           'Administrators can build new characters at Character Maker: every effect in the game, who each one lands on (one enemy, two, a random enemy, a random different enemy, all enemies, your team, yourself and more) and the skill classes.',
-          'Every effect and target has a short explanation, and effects can wait on conditions, like the target having an effect or a chance to land. Skills can also aim at two enemies or at random enemies.',
+          'Every effect and target has a short explanation, and a ? beside a field explains it in more detail. Effects can wait on conditions, like the target having an effect, and skills can aim at two or random enemies.',
           'Try it starts a practice battle with the draft. When it is ready it waits for art, and kito adds the pictures and animations before launching it into the game with a news post.',
           'Rework any character in the game from how they play now. The game keeps the current version until the Rework launches, and kito can roll it back. Made characters can have a mission with objectives set right there.',
         ],

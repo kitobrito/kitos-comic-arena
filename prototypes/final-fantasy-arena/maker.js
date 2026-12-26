@@ -33,11 +33,38 @@
     return node;
   }
   function hint(text) { return el('small', 'ff-ed-hint', text || ''); }
-  function field(label, input, help) {
-    var row = el('label', 'ff-ed-field');
-    row.append(el('span', 'ff-ed-label', label), input);
-    if (help) row.appendChild(hint(help));
-    return row;
+  // A "?" beside a label that opens a longer explanation (tapping works on phones, unlike hovering).
+  function tip(text) {
+    var toggle = el('button', 'ff-maker-tip', '?');
+    toggle.type = 'button';
+    toggle.setAttribute('aria-label', 'What this means');
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.title = text;
+    var said = el('p', 'ff-maker-tip-text', text);
+    said.hidden = true;
+    toggle.addEventListener('click', function (event) {
+      event.preventDefault();
+      said.hidden = !said.hidden;
+      toggle.setAttribute('aria-expanded', String(!said.hidden));
+    });
+    return { toggle: toggle, text: said };
+  }
+  function field(label, input, help, explain) {
+    if (!explain) {
+      var row = el('label', 'ff-ed-field');
+      row.append(el('span', 'ff-ed-label', label), input);
+      if (help) row.appendChild(hint(help));
+      return row;
+    }
+    // With a "?", the row is not a <label> so the button doesn't count as the thing being labelled.
+    var box = el('div', 'ff-ed-field');
+    var head = el('span', 'ff-maker-tip-head');
+    var t = tip(explain);
+    head.append(el('span', 'ff-ed-label', label), t.toggle);
+    input.setAttribute('aria-label', label);
+    box.append(head, t.text, input);
+    if (help) box.appendChild(hint(help));
+    return box;
   }
   function input(value, type) {
     var node = el('input', 'ff-ed-input');
@@ -227,7 +254,7 @@
     var type = select(Object.keys(C.EFFECTS).map(function (key) { return { value: key, name: C.EFFECTS[key].name }; }), effect.type || 'damage', function () { effect = { type: type.value }; drawParams(); });
     var on = select(C.RECIPIENTS.map(function (r) { return { value: r.id, name: r.name }; }), effect.on || 'target', function (value) { showRecipient(value); });
     var count = input(effect.count || '', 'number'); count.min = 1; count.max = 3;
-    var countRow = field('How many (random)', count, '1 to 3');
+    var countRow = field('How many it picks at random', count, '1 to 3', 'For effects that land on random or different enemies or allies: how many of them get it.');
     function showRecipient(value) {
       var r = C.RECIPIENTS.find(function (x) { return x.id === value; });
       recipientHint.textContent = r ? r.text : '';
@@ -246,15 +273,19 @@
       params.replaceChildren.apply(params, parts.map(function (part) { return part.node; }));
     }
     var conds = C.CONDITIONS.map(function (param) { var made = paramField(param, effect[param.key]); made.key = param.key; return made; });
-    conditions.appendChild(el('summary', '', 'Conditions (optional)'));
+    conditions.appendChild(el('summary', '', 'Conditions: only do this effect when… (optional)'));
+    conditions.appendChild(el('p', 'ff-maker-help', 'Leave these blank and this effect always happens. Fill in one or more and it only happens when all of them are true. The skill\'s other effects still happen either way.'));
     conds.forEach(function (part) { conditions.appendChild(part.node); });
     if (C.CONDITIONS.some(function (param) { return effect[param.key] != null && effect[param.key] !== ''; })) conditions.open = true;
     var head = el('div', 'ff-maker-effect-head');
-    head.append(field('Effect', type), field('Lands on', on));
+    head.append(field('Effect', type, '', 'What this part of the skill does. Its explanation shows just below once picked, with the numbers it needs.'),
+      field('Lands on', on, '', 'Who gets this effect. The target is whoever the player aims the skill at. The other choices pick people around the target or from your own team, so one skill can hurt the target and heal your team.'));
     var moves = el('div', 'ff-maker-moves');
-    moves.append(button('Up', '', function () { var i = list.indexOf(item); if (i > 0) { list.splice(i, 1); list.splice(i - 1, 0, item); redraw(); touch(); } }),
-      button('Down', '', function () { var i = list.indexOf(item); if (i < list.length - 1) { list.splice(i, 1); list.splice(i + 1, 0, item); redraw(); touch(); } }),
-      button('Remove', 'ff-chars-danger', function () { list.splice(list.indexOf(item), 1); redraw(); touch(); }));
+    moves.appendChild(el('span', 'ff-maker-note', 'This effect:'));
+    moves.append(button('Move up', '', function () { var i = list.indexOf(item); if (i > 0) { list.splice(i, 1); list.splice(i - 1, 0, item); redraw(); touch(); } }),
+      button('Move down', '', function () { var i = list.indexOf(item); if (i < list.length - 1) { list.splice(i, 1); list.splice(i + 1, 0, item); redraw(); touch(); } }),
+      button('Remove effect', 'ff-chars-danger', function () { list.splice(list.indexOf(item), 1); redraw(); touch(); }));
+    moves.title = 'Effects happen from top to bottom. Move up and Move down change when this one happens; Remove effect deletes it from the skill.';
     wrap.append(head, typeHint, recipientHint, countRow, params, conditions, moves);
     drawParams();
     showRecipient(on.value);
@@ -275,13 +306,13 @@
 
   function effectsList(effects, title) {
     var wrap = el('div', 'ff-maker-effects');
-    wrap.appendChild(el('span', 'ff-ed-label', title || 'Effects (they happen in this order)'));
+    wrap.appendChild(el('span', 'ff-ed-label', title || 'Effects (they happen from top to bottom)'));
     var holder = el('div', '');
     var items = [];
     function redraw() { holder.replaceChildren.apply(holder, items.map(function (item) { return item.node; })); }
     (effects || []).forEach(function (effect) { items.push(effectEditor(effect, items, redraw)); });
     redraw();
-    var add = button('Add an effect', '', function () { if (items.length >= 8) return; items.push(effectEditor({ type: 'damage', amount: 20 }, items, redraw)); redraw(); touch(); });
+    var add = button('Add another effect', '', function () { if (items.length >= 8) return; items.push(effectEditor({ type: 'damage', amount: 20 }, items, redraw)); redraw(); touch(); });
     wrap.append(holder, add);
     return { node: wrap, read: function () { return items.map(function (item) { return item.read(); }); } };
   }
@@ -297,8 +328,8 @@
 
   function modesEditor(skill, states) {
     var wrap = el('details', 'ff-maker-modes');
-    wrap.appendChild(el('summary', '', 'While a state is on (optional)'));
-    wrap.appendChild(el('p', 'ff-maker-help', 'Make this skill cost, cool down, hit or target differently, or do something else, while the user is in a state another skill puts on them. Add a State effect to a skill first.'));
+    wrap.appendChild(el('summary', '', 'Changes while the user is in a state (optional)'));
+    wrap.appendChild(el('p', 'ff-maker-help', 'Make this skill cost, cool down, hit or target differently, or do something else, while the user is in a state another skill puts on them. Add a State effect to a skill first. For example, the Warrior\'s Dual Wield Mode makes Sword Slash hit twice and cost less while it is on.'));
     var rows = [];
     var holder = el('div', '');
     function addRow(id, change) {
@@ -315,9 +346,9 @@
       var effects = effectsList(change.effects || [], 'Effects while the state is on');
       var useClasses = check('Its classes become these instead', Boolean(change.classes));
       var classes = classField(change.classes || skill.classes);
-      row.append(field('State', which), useCost, cost.node, field('Cooldown (blank: same)', cooldown), field('Times used each turn (blank: same)', hits),
-        field('Each use deals this share of its damage (%)', scale, 'Blank: all of it'), field('Target', target), useClasses, classes.node, useEffects, effects.node,
-        button('Remove this', 'ff-chars-danger', function () { rows.splice(rows.indexOf(item), 1); holder.removeChild(row); touch(); }));
+      row.append(field('State', which), useCost, cost.node, field('Cooldown', cooldown, 'Blank: same as normal'), field('Times it hits', hits, 'Blank: same as normal'),
+        field('Each hit deals this share of its damage (%)', scale, 'Blank: all of it', 'Useful when a skill hits more than once in the state: 50 means each hit does half damage.'), field('Target', target, '', 'Blank keeps the skill\'s normal target.'), useClasses, classes.node, useEffects, effects.node,
+        button('Remove this change', 'ff-chars-danger', function () { rows.splice(rows.indexOf(item), 1); holder.removeChild(row); touch(); }));
       var item = { read: function () {
         if (!which.value) return null;
         var out = {};
@@ -338,8 +369,8 @@
     if (Object.keys(skill.modes || {}).length) wrap.open = true;
     var bonusState = select([{ value: '', name: '(none)' }].concat(states), skill.bonus ? skill.bonus.mode : '');
     var bonusDamage = input(skill.bonus ? skill.bonus.damage : '', 'number'); bonusDamage.min = 1; bonusDamage.max = 50;
-    wrap.append(holder, button('Add a state change', '', function () { addRow('', {}); touch(); }),
-      field('Extra damage for each copy of this state on the user', bonusDamage), field('State', bonusState));
+    wrap.append(holder, button('Add a change for a state', '', function () { addRow('', {}); touch(); }),
+      field('Extra damage for each copy of this state on the user', bonusDamage, '', 'Some states can stack. This adds damage to the skill for every copy of the picked state the user has.'), field('State that adds the extra damage', bonusState));
     return {
       node: wrap,
       read: function () {
@@ -355,7 +386,7 @@
     set.appendChild(el('legend', '', label + (skill.name ? ': ' + skill.name : '')));
     var name = input(skill.name || ''); name.maxLength = 40;
     var description = area(skill.description || '', 4);
-    var write = button('Write it from the effects', '', function () {
+    var write = button('Write the description for me', '', function () {
       var preview = C.cleanSkill(read(), 'Skill', [], { comboMax: 10, luckMax: 5 });
       description.value = C.describe(preview);
       touch();
@@ -365,7 +396,7 @@
     var classes = classField(skill.classes || ['Physical', 'Instant']);
     var targetHint = hint('');
     var count = input(skill.count || 2, 'number'); count.min = 1; count.max = 3;
-    var countRow = field('How many random targets', count, '1 to 3');
+    var countRow = field('How many random targets', count, '1 to 3', 'The skill hits this many enemies picked at random, without the player choosing.');
     var target = select(C.TARGETS.map(function (t) { return { value: t.id, name: t.name }; }), skill.target || 'enemy', showTarget);
     function showTarget(value) {
       var t = C.TARGETS.find(function (x) { return x.id === value; });
@@ -378,9 +409,11 @@
     var effects = effectsList(skill.effects || []);
     var modes = modesEditor(skill, states);
     var row = el('div', 'ff-ed-row');
-    row.append(field('Cooldown (turns)', cooldown), field('Times used each turn', hits, 'Each use repeats every effect'), field('Combo points it needs', combo, 'Only with a combo passive. Blank: none'));
+    row.append(field('Cooldown (turns)', cooldown, '', 'How many of your own turns the skill waits before it can be used again. 0 means it can be used every turn.'),
+      field('Times it hits', hits, '', 'Every effect of the skill happens this many times in one use, like a skill that strikes twice.'),
+      field('Combo points it needs', combo, 'Blank: none', 'The skill can only be used once the user has stored this many combo points. Needs a passive that stores combo points.'));
     set.append(field('Name', name), field('Description', description, 'Leave it blank and it is written from the effects.'), write, cost.node, row, classes.node,
-      field('Target', target), targetHint, countRow, effects.node, modes.node);
+      field('Target', target, '', 'Who the player aims the skill at. Each effect then lands on that target, or on whoever its Lands on says.'), targetHint, countRow, effects.node, modes.node);
     if (rework && skill.icon) { var pic = el('img', 'ff-maker-skill-pic'); pic.src = H.art(skill.icon); pic.alt = ''; set.insertBefore(pic, set.children[1]); }
     function read() {
       var m = modes.read();
@@ -410,7 +443,7 @@
     who.appendChild(hint('Tick nothing and any team counts.'));
     var where = el('div', 'ff-maker-multi'); where.appendChild(el('span', 'ff-ed-label', 'In these games'));
     modes.forEach(function (m) { where.appendChild(m.row); });
-    body.append(field('Mission name', name, 'Blank: "Unlock" and the character\'s name'), field('Wins needed', wins, '1 to 100'), inRow, who, field('Characters', need), where,
+    body.append(field('Mission name', name, 'Blank: "Unlock" and the character\'s name'), field('Wins needed', wins, '1 to 100', 'Battles won against the computer or other players. Local games on one screen never count.'), inRow, who, field('How the ticked characters count', need), where,
       field('What the mission says', text, 'Leave it blank and it is written from the objectives.'));
     function show() { body.hidden = !locked.box.checked; }
     locked.box.addEventListener('change', show); show();
@@ -481,16 +514,18 @@
       var count = input(art.frames[pair[0]] || '', 'number'); count.min = 1; count.max = 40;
       frameInputs[pair[0]] = count;
       var line = el('div', 'ff-maker-sheet');
-      line.append(pictureInput(pair[1], art.sheets[pair[0]], function (p) { art.sheets[pair[0]] = p; }), field('Frames', count));
+      line.append(pictureInput(pair[1], art.sheets[pair[0]], function (p) { art.sheets[pair[0]] = p; }), field('Frames', count, '', 'How many drawings sit side by side on this sheet.'));
       sheets.appendChild(line);
     });
     var size = {};
-    [['w', 'Frame width (px)'], ['h', 'Frame height (px)'], ['ax', 'Feet from the left (px)'], ['feet', 'Feet from the top (px)']].forEach(function (pair) {
+    [['w', 'Frame width (px)', 'The width of one drawing on a sheet, in pixels.'], ['h', 'Frame height (px)', 'The height of one drawing on a sheet, in pixels.'],
+      ['ax', 'Feet from the left (px)', 'How far from the left edge of one drawing the character\'s feet are, so they stand in the right spot.'],
+      ['feet', 'Feet from the top (px)', 'How far down one drawing the soles of the feet are, so they stand on the ground.']].forEach(function (pair) {
       size[pair[0]] = input(art.frame[pair[0]] || '', 'number');
-      sheets.appendChild(field(pair[1], size[pair[0]]));
+      sheets.appendChild(field(pair[1], size[pair[0]], '', pair[2]));
     });
     var faces = select([{ value: 'left', name: 'The drawings face left' }, { value: 'right', name: 'The drawings face right' }], art.frame.faces || 'left');
-    sheets.appendChild(field('Facing', faces));
+    sheets.appendChild(field('Facing', faces, '', 'Which way the character looks in your drawings. The game flips them for the other side.'));
     var animFor = {};
     C.allSkills(fighter).forEach(function (skill) {
       animFor[skill.id] = select([{ value: '', name: '(standing)' }].concat(ANIMATIONS.map(function (p) { return { value: p[0], name: p[1] }; })), art.anims[skill.id] || '');
@@ -535,7 +570,7 @@
     var who = el('fieldset', 'ff-ed-skill');
     who.appendChild(el('legend', '', 'Character'));
     who.append(field('Name', name), field('Description', description), field('Job', job, 'Shown under the name, like "Job" or "Villain".'),
-      field('Group', group, 'Missions can ask for a job character or a villain.'), field('Main aether', main, 'The diamond beside the name in the character list.'));
+      field('Group', group, '', 'Missions can ask for a character from a group, like the Vampire Lord\'s mission asking for job characters.'), field('Main aether', main, '', 'The colour of the diamond beside the name in the character list. It does not change what the skills cost.'));
     var passive = passiveEditor(body.passive);
     var states = statesOf(body);
     var skills = (body.skills || []).map(function (skill, i) {
@@ -568,7 +603,9 @@
       });
     }
     var bar = el('div', 'ff-ed-bar ff-maker-bar');
-    function act(label, className, run) {
+    var explained = [];
+    function act(label, className, run, about) {
+      if (about) explained.push([label, about]);
       return button(label, className, function () {
         say('Working…');
         Promise.resolve().then(run).then(function (message) { say(message || 'Done.'); })
@@ -576,30 +613,38 @@
       });
     }
     if (editable) {
-      bar.appendChild(act('Save', 'ff-chars-primary', function () { return save().then(function () { return entry.problems.length ? 'Saved. Fix the points at the top before sending it.' : 'Saved.'; }); }));
+      bar.appendChild(act('Save', 'ff-chars-primary', function () { return save().then(function () { return entry.problems.length ? 'Saved. Fix the points at the top before sending it.' : 'Saved.'; }); }, 'Keeps your changes. Nothing reaches the game until kito launches it.'));
       bar.appendChild(act('Try it in a practice battle', '', function () {
         return save().then(function () { if (entry.problems.length) throw new Error('Fix the points at the top first.'); window.open(ROOT + '?try=' + encodeURIComponent(entry.id), '_blank'); return 'Opened a practice battle in a new tab.'; });
-      }));
+      }, 'Saves, then opens a battle against the computer in a new tab with this version, so you can test it. Only you see it.'));
     }
     if (entry.status === 'draft') {
-      bar.appendChild(act('Send to kito for art', '', function () { return save().then(function () { return api(entry.id + '/send', 'POST', {}); }).then(function () { return load().then(drawList).then(function () { return 'Sent to the waiting area.'; }); }); }));
-      bar.appendChild(act('Throw away', 'ff-chars-danger', function () { if (!window.confirm('Throw this draft away?')) return 'Kept.'; return api(entry.id, 'DELETE').then(load).then(drawList).then(function () { return 'Thrown away.'; }); }));
+      bar.appendChild(act('Send to kito for art', '', function () { return save().then(function () { return api(entry.id + '/send', 'POST', {}); }).then(function () { return load().then(drawList).then(function () { return 'Sent to the waiting area.'; }); }); }, 'Moves it to the waiting area so kito can add pictures and animations. You can still change it there.'));
+      bar.appendChild(act('Throw away', 'ff-chars-danger', function () { if (!window.confirm('Throw this draft away?')) return 'Kept.'; return api(entry.id, 'DELETE').then(load).then(drawList).then(function () { return 'Thrown away.'; }); }, 'Deletes this draft for good.'));
     }
     if (entry.status === 'art') {
-      bar.appendChild(act('Back to draft', '', function () { return api(entry.id + '/back', 'POST', {}).then(load).then(drawList).then(function () { return 'Back in drafts.'; }); }));
+      bar.appendChild(act('Back to draft', '', function () { return api(entry.id + '/back', 'POST', {}).then(load).then(drawList).then(function () { return 'Back in drafts.'; }); }, 'Takes it out of the waiting area and back into the drafts.'));
       if (state.owner) {
         bar.appendChild(act('Launch into the game', 'ff-chars-primary', function () {
           return save().then(function () { return api(entry.id + '/launch', 'POST', {}); }).then(load).then(drawList).then(function () { return 'Launched. New battles have them now, and the news post is up.'; });
-        }));
+        }, 'Puts it in the game for everyone and writes a news post. A Rework replaces the version in the game now.'));
       }
     }
     if (entry.status === 'live' && state.owner) {
-      if (rework) bar.appendChild(act('Roll back to the version before', 'ff-chars-danger', function () { if (!window.confirm('Put the version before this Rework back in the game?')) return 'Kept.'; return api(entry.id + '/rollback', 'POST', {}).then(load).then(drawList).then(function () { return 'Rolled back.'; }); }));
-      else bar.appendChild(act('Take out of the game', 'ff-chars-danger', function () { if (!window.confirm('Take this character out of the game?')) return 'Kept.'; return api(entry.id + '/retire', 'POST', {}).then(load).then(drawList).then(function () { return 'Taken out of the game.'; }); }));
+      if (rework) bar.appendChild(act('Roll back to the version before', 'ff-chars-danger', function () { if (!window.confirm('Put the version before this Rework back in the game?')) return 'Kept.'; return api(entry.id + '/rollback', 'POST', {}).then(load).then(drawList).then(function () { return 'Rolled back.'; }); }, 'Puts the version from before this Rework back in the game. This Rework stays in the list.'));
+      else bar.appendChild(act('Take out of the game', 'ff-chars-danger', function () { if (!window.confirm('Take this character out of the game?')) return 'Kept.'; return api(entry.id + '/retire', 'POST', {}).then(load).then(drawList).then(function () { return 'Taken out of the game.'; }); }, 'Removes this made character from the game. It stays in the list.'));
     }
     bar.appendChild(button('Back to the list', '', function () { if (state.dirty && !window.confirm('Leave without saving?')) return; load().then(drawList); }));
     var top = bar.cloneNode(false);
     form.appendChild(bar);
+    if (explained.length) {
+      var guide = el('details', 'ff-maker-conditions ff-maker-buttons-help');
+      guide.appendChild(el('summary', '', 'What do these buttons do?'));
+      var list = el('ul', 'ff-maker-help');
+      explained.forEach(function (pair) { var li = el('li'); li.append(el('b', '', pair[0] + ': '), document.createTextNode(pair[1])); list.appendChild(li); });
+      guide.appendChild(list);
+      form.appendChild(guide);
+    }
     box.replaceChildren(status, form);
     form.insertBefore(top, form.children[2]);
     top.appendChild(el('span', 'ff-maker-note', 'Save and the buttons are at the bottom.'));

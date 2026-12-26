@@ -30,3 +30,6 @@ html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-note { color: #c9d3f5; font: 11px 'Trebuchet MS', Verdana, sans-serif; align-self: center; }
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-status.is-bad { color: #ffb3bf; }
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-form [hidden] { display: none !important; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-buttons-help ul { margin: 0; padding-left: 18px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-buttons-help li { margin: 0 0 4px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-moves .ff-maker-note { flex-basis: 100%; }
