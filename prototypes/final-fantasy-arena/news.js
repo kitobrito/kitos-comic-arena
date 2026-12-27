@@ -138,6 +138,7 @@
           'Every effect and target has a short explanation, and a ? beside a field explains it in more detail. Effects can wait on conditions, like the target having an effect, and skills can aim at two or random enemies.',
           'Try it starts a practice battle with the draft. When it is ready it waits for art, and kito adds the pictures and animations before launching it into the game with a news post.',
           'Rework any character in the game from how they play now. The game keeps the current version until the Rework launches, and kito can roll it back. Made characters can have a mission with objectives set right there.',
+          'Only kito can add the art, launch a character or a Rework, roll a Rework back or take a made character out. Other administrators can still make, rework, save and send characters to kito.',
         ],
       },
       {

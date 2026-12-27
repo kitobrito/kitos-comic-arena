@@ -257,12 +257,12 @@ test('made conditions: a state put on by another skill, and a chance', async () 
 });
 
 // The maker's server, with the game's real live layer and in-memory database.
-async function startMaker({ owners = '' } = {}) {
+async function startMaker({ owners = '*' } = {}) {
     const collections = {};
     const user = { username: 'kito', role: 'admin' };
     const app = express();
     app.use(express.json());
-    app.use('/api/arena-maker', createArenaMaker({ ...server.arenaMakerDepsForTests, owners, resolveUser: async () => user,
+    app.use('/api/arena-maker', createArenaMaker({ ...server.arenaMakerDepsForTests, ...(owners === undefined ? {} : { owners }), resolveUser: async () => user,
         getCollection: (name) => (collections[name] = collections[name] || fakeCollection()) }));
     const listener = await new Promise((done) => { const s = app.listen(0, () => done(s)); });
     const base = `http://127.0.0.1:${listener.address().port}/api/arena-maker`;
@@ -374,6 +374,21 @@ test('Pokémon: a made Pokémon with its own types launches past the strict type
         assert.equal(live.skills[0].classes[0], 'Electric', 'the move type leads its classes');
         assert.ok(news.docs.some((p) => p.title === 'New Pokémon: Voltmoth' && p.arena === 'pokemon'));
         await maker.call(`/pokemon/entries/${id}/retire`, 'POST', {});
+    } finally { await maker.close(); }
+});
+
+test('with no owner list set only kito can launch, roll back or take out; other admins can still build drafts', async () => {
+    const maker = await startMaker({ owners: undefined });
+    try {
+        maker.user.username = 'helper';
+        const created = await maker.call('/comic/entries', 'POST', { kind: 'new' });
+        assert.equal(created.status, 201, 'other admins can still make drafts');
+        assert.equal((await maker.call(`/comic/entries/${created.body.entry.id}/launch`, 'POST', {})).status, 403);
+        assert.equal((await maker.call(`/comic/entries/${created.body.entry.id}/rollback`, 'POST', {})).status, 403);
+        assert.equal((await maker.call(`/comic/entries/${created.body.entry.id}/retire`, 'POST', {})).status, 403);
+        assert.equal((await maker.call('/pokemon/entries')).body.owner, false);
+        maker.user.username = 'kito';
+        assert.equal((await maker.call('/pokemon/entries')).body.owner, true);
     } finally { await maker.close(); }
 });
 

@@ -365,10 +365,12 @@ test('make, launch, rework, roll back and take out through the maker\'s server',
     engine.cast(game, game.teams[0][0], 0, game.teams[1][0]);
     assert.equal(game.teams[1][0].hp, 80, 'back to the code: 20 damage');
 
-    // Admins who aren't owners can't launch when owners are set (ARENA_MAKER_OWNERS), but can still save.
+    // Only kito can launch, roll back or take out (unless ARENA_MAKER_OWNERS names others); other admins can still make drafts.
     signedIn = { username: 'helper', role: 'admin' };
     const other = await call(server, 'POST', '/shinobi/maker/entries', { kind: 'new' });
-    assert.equal((await call(server, 'POST', `/shinobi/maker/entries/${other.json.entry.id}/launch`)).status, 422, 'with no owners set, any admin may try (it has problems)');
+    assert.ok(other.json.entry, 'other admins can still make drafts');
+    assert.equal((await call(server, 'POST', `/shinobi/maker/entries/${other.json.entry.id}/launch`)).status, 403, 'only kito can launch');
+    assert.equal((await call(server, 'POST', `/shinobi/maker/entries/${entryId}/retire`)).status, 403, 'only kito can take characters out');
     signedIn = { username: 'kito', role: 'admin' };
 
     // After a restart the live characters come back from the database.

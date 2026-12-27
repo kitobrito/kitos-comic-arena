@@ -119,6 +119,7 @@
     }));
     wrap.appendChild(tools);
     wrap.appendChild(hint('A Rework starts from the character as they play now. The game keeps that version until the Rework is launched, and it can be rolled back.'));
+    if (!state.owner) wrap.appendChild(el('p', 'am-owner-note', 'Only kito can launch characters into the game, roll back a Rework or take a character out. You can make, rework and save drafts, and kito launches them.'));
     [['Drafts', function (e) { return e.status === 'draft'; }], ['In the game from the maker', function (e) { return e.status === 'live'; }],
       ['Earlier versions', function (e) { return e.status !== 'draft' && e.status !== 'live'; }]].forEach(function (group) {
       var list = state.entries.filter(group[1]);
@@ -416,6 +417,7 @@
       }, 'Removes this made character from the game, with a short news post. It stays in the list.'));
     }
     bar.appendChild(button('Back to the list', '', function () { if (state.dirty && !window.confirm('Leave without saving?')) return; load().then(drawList); }));
+    if (!state.owner && (editable || entry.status === 'live')) form.appendChild(el('p', 'am-owner-note', editable ? 'Only kito can launch this into the game. Save it and kito can launch it.' : 'Only kito can roll this back or take it out of the game.'));
     form.appendChild(bar);
     var guide = el('details', 'am-details');
     guide.appendChild(el('summary', '', 'What do these buttons do?'));

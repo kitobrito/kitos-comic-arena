@@ -58,3 +58,4 @@ html body.am-page .am-effect.is-kept > b, html body.am-page .am-effect.is-kept >
 .am-page select.am-input option { color: #111; }
 html body.am-page .am-check b, html body.am-page .am-effect b, html body.am-page .am-card b { color: var(--am-text); }
 html body.am-page .am-empty { color: var(--am-soft); }
+html body.am-page .am-owner-note { margin: 8px 0; padding: 6px 10px; border-left: 3px solid var(--am-accent); background: rgba(127, 127, 127, .12); font-size: 13px; }
