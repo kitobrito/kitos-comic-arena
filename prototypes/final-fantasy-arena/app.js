@@ -528,13 +528,16 @@
     $('#cl-move-body')?.append(el('p', { class: 'ff-hint' }, text));
   }
   // Until a skill or character is picked, the info box shows who you are up against: their avatar,
-  // name, record against you, their team's health and aether, and their three characters (press one
+  // name, record against you, their team's health (never their aether), and their three characters (press one
   // to read about it). Pressing their box at the top brings this back.
   const RECORD_KEY = 'ff-arena-record-v1';
   function readRecord() {
     try { return { wins: 0, losses: 0, ...JSON.parse(localStorage.getItem(RECORD_KEY) || '{}') }; } catch { return { wins: 0, losses: 0 }; }
   }
   function saveRecord(record) { try { localStorage.setItem(RECORD_KEY, JSON.stringify(record)); } catch { /* private mode */ } }
+  // Only your own side's aether is ever shown: the computer's, a Quick or Ranked opponent's and,
+  // in a local game, the other player's stay hidden.
+  function showsAetherOf(side) { return side === viewSide(); }
   function opponentLines(side) {
     const game = battle.game;
     const team = game.teams[side];
@@ -554,7 +557,8 @@
     }
     stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Team health'), el('b', {}, `${health}/${team.length * E.MAX_HP}`)));
     stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Standing'), el('b', {}, `${up} of ${team.length}`)));
-    stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Aether'), el('b', { class: 'pb-opp-aether' },
+    // The enemy's aether stays hidden (kito, Dec 27), so you can't read what they can afford.
+    if (showsAetherOf(side)) stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Aether'), el('b', { class: 'pb-opp-aether' },
       ...E.AETHER.map(type => el('span', { title: AETHER_INFO[type].name }, crystal(type), String(game.aether[side][type]))))));
     lines.push(stats, el('div', { class: 'pb-opp-team' }, ...team.map(fighterUnit => el('button', {
       type: 'button', class: `pb-opp-char${standing(fighterUnit) ? '' : ' is-dead'}`, 'aria-label': `Read about ${fighterUnit.fighter.name}`,
