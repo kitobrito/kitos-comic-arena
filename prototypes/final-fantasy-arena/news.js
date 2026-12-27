@@ -14,6 +14,17 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-lich-stop-time',
+    id: '6a211c1100000000000000f4',
+    date: '2026-12-27',
+    title: 'Lich: Stop Time makes his other skills cost more',
+    paragraphs: [
+      'While Stop Time is waiting for Lich’s next harmful skill, Lich Drain, Decay and Deathfrost each cost 1 extra random Aether. Their pictures show a gold +1 and their cost shows the extra Aether while it lasts. Stop Time itself costs the same.',
+    ],
+    sections: [{ character: 'lich', skills: ['lich-stop-time'], text: 'Stop Time now says that his other skills cost 1 extra random Aether until his next harmful skill.' }],
+    link: { text: 'View Lich in Characters & Skills', href: '/final-fantasy/characters?character=lich' },
+  },
+  {
     key: 'ff-arena-lich',
     id: '6a211c1100000000000000f3',
     date: '2026-12-26',
