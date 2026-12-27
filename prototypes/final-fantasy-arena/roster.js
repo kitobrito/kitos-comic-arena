@@ -560,9 +560,10 @@
       },
       {
         id: 'lich-stop-time', name: 'Stop Time', icon: 'art/lich-stop-time-px36.png', anim: 'cast', windup: 'move',
-        description: 'Fully stuns every other character for 1 turn. Lich’s next harmful skill deals all of its damage immediately and lasts 1 turn.',
+        description: 'Fully stuns every other character for 1 turn. Lich’s next harmful skill deals all of its damage immediately and lasts 1 turn. Until then, Lich’s other skills cost 1 extra random Aether.',
         cost: ['random', 'random', 'random'], cooldown: 4, classes: ['Tactical', 'Instant', 'Bypassing'], target: 'everyoneElse',
-        effects: [{ type: 'stun', turns: 1 }, { type: 'fastChannel', permanent: true, on: 'self' }],
+        // `tax`: while Stop Time is waiting, every other Lich skill costs this much more random Aether.
+        effects: [{ type: 'stun', turns: 1 }, { type: 'fastChannel', permanent: true, on: 'self', tax: 1 }],
       },
     ],
     passive: {

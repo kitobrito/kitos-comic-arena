@@ -92,6 +92,39 @@ test('Stop Time bypasses invulnerability and front-loads Deathfrost without a li
   assert.equal(engine.has(game, caster, 'fastChannel'), false);
 });
 
+test('while Stop Time waits, Lich’s other skills cost 1 extra random Aether, and only his', () => {
+  const { game, caster } = setup();
+  const base = [0, 1, 2].map(index => lich.skills[index].cost);
+  cast(game, 0, 3);
+  for (const index of [0, 1, 2]) {
+    assert.deepEqual(engine.effectiveSkill(game, caster, index).cost, [...base[index], 'random'], lich.skills[index].name);
+  }
+  assert.deepEqual(engine.effectiveSkill(game, caster, 3).cost, lich.skills[3].cost, 'Stop Time itself costs the same');
+  const ally = game.teams[0][1];
+  assert.deepEqual(engine.effectiveSkill(game, ally, 0).cost, ally.fighter.skills[0].cost, 'teammates pay their usual cost');
+  round(game);
+  // Still waiting on his next turn: the extra cost is paid out of the pool.
+  assert.deepEqual(engine.effectiveSkill(game, caster, 2).cost, [...base[2], 'random']);
+  const before = engine.AETHER.reduce((sum, color) => sum + game.aether[0][color], 0);
+  cast(game, 0, 2, target);
+  const after = engine.AETHER.reduce((sum, color) => sum + game.aether[0][color], 0);
+  assert.equal(before - after, base[2].length + 1);
+  // His next harmful skill used up Stop Time, so the costs go back to normal.
+  round(game);
+  for (const index of [0, 1, 2]) assert.deepEqual(engine.effectiveSkill(game, caster, index).cost, base[index]);
+});
+
+test('with too little Aether for the extra cost, Lich can’t use his other skills during Stop Time', () => {
+  const { game, caster } = setup();
+  cast(game, 0, 3);
+  round(game);
+  for (const color of engine.AETHER) game.aether[0][color] = 0;
+  game.aether[0][lich.skills[2].cost[0]] = 1;
+  assert.equal(engine.usable(game, caster, 2).ok, false);
+  game.aether[0].strength += 1;
+  assert.equal(engine.usable(game, caster, 2).ok, true);
+});
+
 test('Lich’s mission requires four consecutive Vampire Lord wins and ten in total', () => {
   const state = missions.fresh();
   const team = ['vampire-lord', 'warrior', 'monk'];

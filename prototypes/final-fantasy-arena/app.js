@@ -408,7 +408,7 @@
     healBlock: () => 'Cannot be healed.',
     damageDown: status => `Deals ${status.amount} less non-affliction damage.`,
     vulnerable: status => `Takes ${status.amount} additional damage from ${status.source}.`,
-    fastChannel: () => 'The next harmful skill deals all its damage immediately.',
+    fastChannel: status => `The next harmful skill deals all its damage immediately.${status.selfTax ? ` Until then, their other skills cost ${status.selfTax} extra random Aether.` : ''}`,
     afflict: status => `Takes ${status.amount} affliction damage each turn.`,
     mode: status => `${status.label || status.skill} is active.`,
     channel: status => status.drainHealth ? `Loses ${status.amount} health each turn to ${status.source}.`
@@ -500,11 +500,12 @@
           const affordableNow = check.ok && !queued && E.affordable(pool2, [...queuedCosts(fighterUnit.slot), ...live.cost]);
           const cooldown = E.cooldownLeft(game, fighterUnit, index);
           return el('button', {
-            type: 'button', class: `ff-skill${affordableNow ? '' : ' is-off'}${E.affinityMatch(fighterUnit, skill) ? ' is-boosted' : ''}${live !== skill ? ' is-changed' : ''}`, 'aria-label': skill.name,
+            type: 'button', class: `ff-skill${affordableNow ? '' : ' is-off'}${E.affinityMatch(fighterUnit, skill) ? ' is-boosted' : ''}${live !== skill && (live.hits > 1 || live.cost.length <= skill.cost.length) ? ' is-changed' : ''}`, 'aria-label': skill.name,
             'aria-pressed': String(Boolean(battle.picking && battle.picking.slot === fighterUnit.slot && battle.picking.skill === index)),
             onclick: () => clickSkill(fighterUnit, index), onmouseenter: () => showSkill(fighterUnit, index),
           }, el('img', { src: skill.icon, alt: '' }), cooldown && fighterUnit.alive
-            ? el('span', { class: 'ff-cd', 'aria-label': `${cooldown} turn${cooldown === 1 ? '' : 's'} of cooldown left` }, String(cooldown)) : null);
+            ? el('span', { class: 'ff-cd', 'aria-label': `${cooldown} turn${cooldown === 1 ? '' : 's'} of cooldown left` }, String(cooldown)) : null,
+          costUp(skill, live, 'is-desk'));
         })),
         effects(fighterUnit)), fighterUnit, '.ff-skills, .ff-queued');
     }));
@@ -698,6 +699,14 @@
   }
   // ---- Phone battle (tall screens) -----------------------------------------------------------------
   // Drawn alongside the desktop battle from the same state; CSS shows one or the other.
+  // A skill that costs more right now (Lich's other skills during Stop Time, anyone hit by Dagger Stab): "+1" in the
+  // corner of its picture, so the higher cost shows without opening the skill.
+  function costUp(skill, live, where) {
+    const extra = (live?.cost?.length || 0) - (skill?.cost?.length || 0);
+    if (!(extra > 0)) return null;
+    return el('span', { class: `ff-costup ${where}`, title: `Costs ${extra} extra random Aether right now`,
+      'aria-label': `Costs ${extra} extra random Aether right now` }, `+${extra}`);
+  }
   function phoneMeta(skill) {
     if (skill.empty || skill.passive) return null;
     return el('p', { class: 'pb-meta' },
@@ -870,6 +879,7 @@
         },
       }, el('img', { src: skill.icon, alt: '' }),
       cooling ? el('span', { class: 'pb-cd', 'aria-label': `${cooldown} turn${cooldown === 1 ? '' : 's'} of cooldown left` }, String(cooldown)) : null,
+      costUp(skill, live, 'is-phone'),
       el('span', { class: 'pb-skill-name' }, skill.name),
       el('span', { class: 'pb-skill-cost' }, costCrystals(live.cost),
         el('span', {}, cooldown && fighterUnit.alive ? `CD ${cooldown}` : live.cooldown ? `CD ${live.cooldown}` : '—')));
@@ -1021,7 +1031,8 @@
         if (!battle.picking) renderBattle();
       },
     }, el('img', { src: skill.icon, alt: '' }),
-    cooling ? el('span', { class: 'cl-cd', 'aria-label': `${cooldown} turn${cooldown === 1 ? '' : 's'} of cooldown left` }, String(cooldown)) : null);
+    cooling ? el('span', { class: 'cl-cd', 'aria-label': `${cooldown} turn${cooldown === 1 ? '' : 's'} of cooldown left` }, String(cooldown)) : null,
+    costUp(skill, live, 'is-classic'));
   }
 
   function renderClassic({ me, them, turn, mine, candidates, pool, randomReserved }) {

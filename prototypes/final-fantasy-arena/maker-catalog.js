@@ -141,7 +141,8 @@
         { value: 'helpful', name: 'Every helpful effect from their own team' }, ...STATUS_KINDS.map(kind => ({ value: kind.id, name: `Every ${kind.name} effect` }))] }] },
     mode: { name: 'State', text: 'Puts the user (or target) in a named state for a while. Other skills can change while it is on (see "While a state is on").',
       params: [{ key: 'label', label: 'State name', kind: 'text', max: 30 }, turns(10), { key: 'lingers', label: 'Lasts through the user\'s next turn', kind: 'bool' }] },
-    fastChannel: { name: 'Finish next channel instantly', text: 'The user’s next harmful channeled skill deals all hits immediately.', params: [] },
+    fastChannel: { name: 'Finish next channel instantly', text: 'The user’s next harmful channeled skill deals all hits immediately. Until then, the user’s other skills can cost more random aether (Stop Time).',
+      params: [n('tax', 'Extra random aether on the user\'s other skills until then', 0, 5, { optional: true })] },
     busy: { name: 'Can\'t use new skills', text: 'They can\'t use a new skill while it lasts (Swarm of Bats puts it on the user).', params: [turns(5)] },
     combo: { name: 'Combo points', needs: 'combo', text: 'Gives combo points, up to the passive\'s most.', params: [n('amount', 'Points', 1, 10, { default: 1 })] },
   };
@@ -433,7 +434,7 @@
       case 'boost': return `${who[0].toUpperCase()}${who.slice(1)} deals ${effect.amount} more damage for ${plural(t, 'turn')}.`;
       case 'cleanse': return `Cleanses ${effect.kind === 'helpful' ? 'helpful' : effect.kind === 'harmful' ? 'harmful' : (STATUS_KINDS.find(k => k.id === effect.kind)?.name || effect.kind)} effects from ${who}.`;
       case 'mode': return `${who[0].toUpperCase()}${who.slice(1)} enters ${effect.label || effect.mode} for ${plural(t, 'turn')}.`;
-      case 'fastChannel': return 'The next harmful channeled skill deals all hits immediately.';
+      case 'fastChannel': return `The next harmful channeled skill deals all hits immediately.${effect.tax ? ` Until then, the user's other skills cost ${effect.tax} extra random aether.` : ''}`;
       case 'busy': return `${who[0].toUpperCase()}${who.slice(1)} can't use a new skill for ${plural(t, 'turn')}.`;
       case 'combo': return `The user gains ${plural(effect.amount, 'combo point')}.`;
       default: return '';

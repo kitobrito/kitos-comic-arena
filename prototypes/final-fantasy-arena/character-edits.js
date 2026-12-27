@@ -62,7 +62,7 @@
     invulnerable: 'Invulnerable', stun: 'Stun', combo: 'Combo points', comboStrike: 'Combo strike', channel: 'Damage each turn',
     chain: 'Chain damage', sleep: 'Sleep', tax: 'Extra random aether', bleed: 'Bleed damage', steal: 'Items stolen',
     boost: 'Damage boost', regen: 'Regen heal', silence: 'Silence', leech: 'Health stolen', freeze: 'Freeze', mark: 'Mark health stolen',
-    expose: 'Expose', busy: 'Busy', cleanse: 'Cleanse', burnAether: 'Remove aether',
+    expose: 'Expose', busy: 'Busy', cleanse: 'Cleanse', burnAether: 'Remove aether', fastChannel: 'Next harmful skill all at once',
   };
   const FIELD = {
     turns: 'turns', now: 'first hit', bonus: 'bonus damage on the next hit', extra: 'damage for each new skill they use',
@@ -70,6 +70,7 @@
     luckOnEnd: 'Luck points when it ends', healMissing: 'share of missing health healed on the last hit',
     lowCooldownUp: 'cooldown delay on targets at 50 health or less', combo: 'combo points each hit',
     below: 'only on targets at this health or less', perPoint: 'damage per combo point', count: '', amount: '',
+    tax: 'extra random aether on the user\'s other skills until then',
   };
   function effectLabel(effect, field) {
     const kind = effect.type === 'mode' ? (effect.label || effect.mode) : (TYPE[effect.type] || effect.type);

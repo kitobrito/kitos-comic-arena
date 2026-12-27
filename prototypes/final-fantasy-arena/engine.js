@@ -224,7 +224,9 @@
     if (up) result = { ...result, cooldown: result.cooldown + up };
     for (const [mode, change] of Object.entries(skill.modes || {})) if (modeStacks(game, unit, mode)) result = { ...result, ...change };
     // Dagger Stab: every skill costs 1 more random aether while it lasts.
-    const tax = skill.empty ? 0 : Math.max(0, ...statusesOf(game, unit, 'tax').map(status => status.amount));
+    let tax = skill.empty ? 0 : Math.max(0, ...statusesOf(game, unit, 'tax').map(status => status.amount));
+    // Stop Time: while it waits for the next harmful skill, the user's other skills cost more random aether.
+    if (!skill.empty) tax += statusesOf(game, unit, 'fastChannel').filter(status => status.skillId !== skill.id).reduce((sum, status) => sum + (status.selfTax || 0), 0);
     if (tax) result = { ...result, cost: [...result.cost, ...Array(tax).fill('random')] };
     return result;
   }
@@ -597,8 +599,11 @@
         game.log.push(`${source.fighter.name}'s ${skill.name} steals 1 ${type} aether from ${target.fighter.name}'s team.`);
         break;
       }
-      case 'mark': case 'expose': case 'busy': case 'fastChannel': case 'damageDown':
+      case 'mark': case 'expose': case 'busy': case 'damageDown':
         addStatus(game, source, target, effect, skill, events);
+        break;
+      case 'fastChannel':
+        addStatus(game, source, target, effect, skill, events, { selfTax: effect.tax || 0 });
         break;
       case 'burnAether': {
         // Vampire Bite: 1 aether of one of these colours leaves their team's pool, if they have one.

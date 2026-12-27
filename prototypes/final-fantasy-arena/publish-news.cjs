@@ -13,10 +13,18 @@ const costText = costs => (costs.length ? costs.map(cost => `1 ${aether[cost].na
 const itemText = skill => (skill.items || []).map(item => ` ${item.name}: ${item.text}`).join('');
 
 // The site's news can't draw Final Fantasy characters, so a post that shows kits lists every skill in full.
-function kitParagraphs(id) {
+function kitParagraphs(id, only = null) {
     const fighter = roster.find(entry => entry.id === id);
     if (!fighter) return [];
     const lines = [`${fighter.name}: ${fighter.description}`];
+    // A post about a skill change (`skills` on its section) lists only the changed skills.
+    if (only) {
+        for (const skill of fighter.skills.filter(entry => only.includes(entry.id))) {
+            lines.push(`${fighter.name}, ${skill.name}. ${skill.description}${itemText(skill)} Cost: ${costText(skill.cost)}. ` +
+                `Cooldown: ${skill.cooldown}. Classes: ${skill.classes.join(', ')}.`);
+        }
+        return lines;
+    }
     if (fighter.passive) lines.push(`${fighter.name}, Passive: ${fighter.passive.name}. ${fighter.passive.description}`);
     if (fighter.mission) lines.push(`${fighter.name}, Unlock: ${fighter.mission.text}`);
     // Red Mage's other slot 1 skills and Flee's Swarm of Bats are listed after the four slots.
@@ -38,7 +46,7 @@ module.exports = async function publishFinalFantasyArenaNews(news, appState, Obj
                 ...(section.title || fighter ? [{ type: 'heading', text: section.title || fighter.name }] : []),
                 ...(section.text ? [{ type: 'paragraph', text: section.text }] : []),
                 ...(section.items ? [{ type: 'list', items: section.items }] : []),
-                ...(section.character ? kitParagraphs(section.character).map(text => ({ type: 'paragraph', text })) : []),
+                ...(section.character ? kitParagraphs(section.character, section.skills).map(text => ({ type: 'paragraph', text })) : []),
             ];
         });
         const kitBlocks = (post.characters || []).flatMap(kitParagraphs).map(text => ({ type: 'paragraph', text }));

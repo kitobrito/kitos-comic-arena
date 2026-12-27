@@ -1585,3 +1585,15 @@ body.ff-hide-field .ff-card.is-dead .ff-card-tags { display: none; }
   max-width: none;
   image-rendering: pixelated;
 }
+
+/* "+1" on a skill picture that costs more random Aether right now (Lich's other skills during Stop Time, Dagger Stab).
+   Gold pixel number with a black outline in the picture's top-right corner, like the cooldown number. */
+.ff-costup {
+  position: absolute; top: 1px; right: 2px; z-index: 2; pointer-events: none;
+  font: 400 16px/1 'DotGothic16', var(--ff-font); color: #ffd34d;
+  --o: 1px;
+  text-shadow: var(--o) 0 0 #000, calc(-1 * var(--o)) 0 0 #000, 0 var(--o) 0 #000, 0 calc(-1 * var(--o)) 0 #000,
+    var(--o) var(--o) 0 #000, calc(-1 * var(--o)) var(--o) 0 #000, var(--o) calc(-1 * var(--o)) 0 #000, calc(-1 * var(--o)) calc(-1 * var(--o)) 0 #000;
+}
+.ff-costup.is-phone { position: static; grid-column: 1; grid-row: 1 / 3; place-self: start end; margin: calc(.3 * var(--u)) calc(.5 * var(--u)) 0 0; font-size: calc(3 * var(--u)); --o: calc(.3 * var(--u)); }
+.ff-costup.is-classic { top: calc(.2 * var(--c)); right: calc(.4 * var(--c)); font-size: calc(3.6 * var(--c)); --o: calc(.3 * var(--c)); }
