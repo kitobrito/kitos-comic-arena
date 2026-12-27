@@ -80,6 +80,7 @@
       card.classList.toggle('active', state.selected === fighter.id);
       card.appendChild(img(fighter.portrait, '', 'ff-chars-face'));
       card.appendChild(el('span', 'ff-chars-name', fighter.name));
+      card.appendChild(el('span', 'ff-chars-title', fighter.job || 'Job'));
       if (fighter.mission) card.appendChild(el('span', 'ff-chars-tag', 'Mission'));
       if (fighter.mission && adminUnlocked(fighter.id)) card.appendChild(el('span', 'ff-chars-tag ff-chars-tag-admin', 'Admin'));
       if (editOf(fighter.id)) card.appendChild(el('span', 'ff-chars-tag ff-chars-tag-edited', 'Edited'));
@@ -130,7 +131,7 @@
     var card = H.kitCard(id);
     if (fighter.render) card.insertBefore(img(fighter.render, fighter.name, 'ff-home-kit-render'), card.firstChild);
     var head = card.querySelector('.ff-home-kit-head > div');
-    head.appendChild(el('p', 'ff-chars-meta', (fighter.job || 'Job') + ' · ' + (fighter.mission ? 'Unlocked by a mission' : 'Available from the start')));
+    head.appendChild(el('p', 'ff-chars-meta', fighter.mission ? 'Unlocked by a mission' : 'Available from the start'));
     var bar = el('div', 'ff-chars-bar');
     var edit = button('Edit this character', 'ff-chars-primary');
     edit.addEventListener('click', function () { openEditor(id); });

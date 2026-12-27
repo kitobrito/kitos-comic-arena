@@ -23,7 +23,7 @@
   const DAMAGE_CLASSES = ['Physical', 'Magical', 'Mental', 'Affliction', 'Tactical'];
   const ACTION_TYPES = ['Instant', 'Ongoing', 'Control', 'Channeled'];
   const TAGS = ['Soulbound', 'Bypassing', 'Uncounterable', 'Unreflectable', 'True', 'Invisible'];
-  const GROUPS = [{ id: 'job', name: 'Job character' }, { id: 'villain', name: 'Villain' }];
+  const GROUPS = [{ id: 'job', name: 'Job character' }, { id: 'villain', name: 'Boss' }];
   const MODES = [{ id: 'bot', name: 'Practice' }, { id: 'quick', name: 'Quick' }, { id: 'ranked', name: 'Ranked' }];
   // Uploaded pictures (editor.cjs) or the arena's own placeholder art.
   const ART = /^(editor\/art\/[a-f0-9]{24}\.(png|jpg|webp|gif)|art\/[a-z0-9-]+\.(png|jpg|svg|webp))$/;
@@ -339,7 +339,7 @@
     return mission;
   }
   function missionText(mission, names = id => id) {
-    const who = [...mission.groups.map(id => (id === 'job' ? 'a job character' : 'a villain')),
+    const who = [...mission.groups.map(id => (id === 'job' ? 'a job character' : 'a boss')),
       ...(mission.need === 'all' && mission.characters.length > 1 ? [mission.characters.map(names).join(' and ')] : mission.characters.map(names))];
     const modeNames = mission.modes.map(id => MODES.find(mode => mode.id === id).name);
     const allModes = modeNames.length === MODES.length;

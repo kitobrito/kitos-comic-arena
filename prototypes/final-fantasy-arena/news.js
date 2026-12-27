@@ -53,11 +53,11 @@
       { character: 'red-mage', text: 'Her first skill changes with her aether: Sword Slice for green, Fira for red, Thundera for blue, Blizzard for white (1 turn cooldown). Damage skills improve her other skills next turn and the others improve her damage. Cure now cleanses afflictions.' },
       { character: 'white-mage', text: 'The healer: Silence shuts down an enemy\'s non-damage effects, Regen heals and cleanses your whole team for 2 turns (3 turn cooldown), Life can bring back a fallen ally and Blink makes her or an ally invulnerable.' },
       { character: 'black-mage', text: 'Rolls a new affinity every turn, Fire, Frost or Lightning, and a spell that matches it hits 10 harder.' },
-      { character: 'vampire-lord', text: 'The first villain and the first mission character. The new Missions button shows how far you are. He steals health, and enemies at 50 health or less suffer more from his skills.' },
+      { character: 'vampire-lord', text: 'The first boss and the first mission character. The new Missions button shows how far you are. He steals health, and enemies at 50 health or less suffer more from his skills.' },
       {
         title: 'Final Fantasy I names',
         image: { src: 'art/news-ffi-names.jpg', alt: 'Character select and a battle on a phone, with (FFI) after every Final Fantasy I name' },
-        text: 'Every character from Final Fantasy I now has (FFI) at the end of their name, so the six job characters are Warrior (FFI), Black Belt (FFI), Thief (FFI), Red Mage (FFI), White Mage (FFI) and Black Mage (FFI), and the villain is Vampire Lord (FFI).',
+        text: 'Every character from Final Fantasy I now has (FFI) at the end of their name, so the six job characters are Warrior (FFI), Black Belt (FFI), Thief (FFI), Red Mage (FFI), White Mage (FFI) and Black Mage (FFI), and the boss is Vampire Lord (FFI).',
       },
       {
         title: 'Music',
@@ -103,6 +103,11 @@
         title: 'Enemy aether is hidden',
         image: { src: 'art/news-hidden-aether.jpg', alt: 'The opponent box on a phone in the modern and classic layouts, showing the enemy\'s record, team health and characters with no aether' },
         text: 'You no longer see how much aether your opponent has. Their box still shows their record, team health and characters, and your own aether shows as before.',
+      },
+      {
+        title: 'Titles: Job and Boss',
+        image: { src: 'art/news-titles.jpg', alt: 'Character select on a phone with Warrior titled Job, and Vampire Lord and Lich titled Boss under their names' },
+        text: 'Every character now has a title under their name: the six heroes are Job, and Vampire Lord and Lich are Boss. It shows on character select, in battle when you press a character, on Characters & Skills and in news posts. Missions now call them bosses too.',
       },
       {
         title: 'Skill classes',

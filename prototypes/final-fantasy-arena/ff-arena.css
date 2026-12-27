@@ -9,6 +9,7 @@
   --ff-border-soft: #8aa0e6;
   --ff-teal: #4fd2dc;
   --ff-pink: #ff9db8;
+  --ff-gold: #ffd86b;
   --ff-red: #e8506e;
   --ff-text: #ffffff;
   --ff-shadow: 2px 2px 0 rgba(0, 0, 0, .55);
@@ -125,6 +126,9 @@ body:has(#select:not([hidden]))::before {
 .ff-news .ff-news-render { display: block; width: auto; max-width: 100%; height: 260px; margin: 0 auto 8px; object-fit: contain; border: 0; }
 .ff-detail-name { margin: 0; font: 700 22px/1.1 var(--ff-title); }
 .ff-detail-job { margin: 2px 0 6px; color: var(--ff-teal); font-size: 13px; letter-spacing: 1px; }
+/* The title under a character's name: Job for the heroes, Boss for Vampire Lord and Lich (kito, Dec 27). */
+.ff-detail-title, .ff-info-title, .ff-news-title { margin: 2px 0 0; color: var(--ff-gold); font-size: 13px; letter-spacing: 2px; text-transform: uppercase; }
+.ff-news-title { display: block; margin: 0 0 4px; }
 .ff-detail-job span { display: block; }
 .ff-select-title { display: none; }
 .ff-detail-text { margin: 0; font-size: 13px; line-height: 1.45; color: #e7ecff; }
@@ -386,6 +390,7 @@ body:has(#battle:not([hidden])) {
   .ff-detail-render, .ff-detail-face { width: 34vw; height: 42vw; object-fit: cover; border-radius: 1vw; }
   .ff-detail-name { font-size: 5.4vw; }
   .ff-detail-job { font-size: 2.2vw; margin: .6vw 0 1.4vw; }
+  .ff-detail-title { font-size: 2.4vw; margin-top: .6vw; }
   .ff-detail-text { font-size: 2.7vw; }
   .ff-tag { font-size: 1.9vw; }
   .ff-detail-actions { margin-top: 1.8vw; }
@@ -605,6 +610,7 @@ body:has(#battle:not([hidden])) {
 .pb-move-body h3 { display: flex; align-items: baseline; justify-content: space-between; gap: calc(1 * var(--u)); margin: 0 0 calc(.8 * var(--u)); font: inherit; font-size: calc(3.6 * var(--u)); }
 .pb-move-body h3 small { font-size: calc(2.2 * var(--u)); color: #cfd8ff; white-space: nowrap; }
 .pb-move-body p { margin: 0 0 calc(.8 * var(--u)); font-size: calc(2.4 * var(--u)); line-height: 1.35; }
+.pb-move-body p.ff-info-title { margin-top: calc(-.4 * var(--u)); letter-spacing: calc(.4 * var(--u)); }
 .pb-move-body .ff-hint { color: #9fe8ef; font-size: calc(2.1 * var(--u)); }
 .pb-meta { display: flex; flex-wrap: wrap; align-items: center; gap: calc(.6 * var(--u)) calc(1.4 * var(--u)); font-size: calc(2.1 * var(--u)); }
 .pb-meta b { color: #4fd2dc; font-weight: 400; }
@@ -794,6 +800,8 @@ body:has(#select:not([hidden]))::before { display: none; }
 .ff-detail-name { font-size: calc(4.6 * var(--u)); font-weight: 400; letter-spacing: calc(.5 * var(--u)); font-family: inherit; margin-top: calc(.5 * var(--u)); }
 .ff-detail-job { color: #fff; font-size: calc(3 * var(--u)); letter-spacing: calc(.3 * var(--u)); margin: calc(1.6 * var(--u)) 0 calc(2.4 * var(--u)); line-height: 1.45; }
 .ff-detail-job .ff-detail-extra { display: none; }
+.ff-detail-title { font-size: calc(3 * var(--u)); letter-spacing: calc(.5 * var(--u)); margin: calc(1 * var(--u)) 0 0; }
+.ff-detail-title + .ff-detail-job { margin-top: calc(.8 * var(--u)); }
 .ff-detail-text { font-size: calc(2.9 * var(--u)); line-height: 1.45; letter-spacing: calc(.2 * var(--u)); color: #fff; }
 .ff-tag { font-size: calc(2.2 * var(--u)); }
 .ff-detail-actions { margin-top: calc(3 * var(--u)); }
@@ -902,6 +910,8 @@ body:has(#select:not([hidden]))::before { display: none; }
   .ff-detail-render, .ff-detail-face { width: calc(21 * var(--u)); height: calc(23 * var(--u)); border-width: calc(.45 * var(--u)); border-radius: calc(1 * var(--u)); }
   .ff-detail-name { font-size: calc(3.3 * var(--u)); margin-top: 0; }
   .ff-detail-job { font-size: calc(2 * var(--u)); margin: calc(.8 * var(--u)) 0 calc(1.2 * var(--u)); }
+  .ff-detail-title { font-size: calc(2 * var(--u)); margin-top: calc(.6 * var(--u)); }
+  .ff-detail-title + .ff-detail-job { margin-top: calc(.5 * var(--u)); }
   .ff-detail-text { font-size: calc(1.85 * var(--u)); line-height: 1.4; }
   .ff-tag { font-size: calc(1.6 * var(--u)); }
   .ff-detail-actions { margin-top: calc(1.6 * var(--u)); }
