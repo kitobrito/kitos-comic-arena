@@ -100,6 +100,11 @@
         text: 'Battles can now be played without the characters fighting on the battlefield: pick Battlefield Hide under Match options, or press Hide Battlefield in the battle menu. Effect names like Stunned then show on the character\'s face instead of over their head.',
       },
       {
+        title: 'Enemy aether is hidden',
+        image: { src: 'art/news-hidden-aether.jpg', alt: 'The opponent box on a phone in the modern and classic layouts, showing the enemy\'s record, team health and characters with no aether' },
+        text: 'You no longer see how much aether your opponent has. Their box still shows their record, team health and characters, and your own aether shows as before.',
+      },
+      {
         title: 'Skill classes',
         image: { src: 'art/news-classes.jpg', alt: 'The Vampire Lord\'s effects paused while he is stunned, and the class picker in the character editor' },
         items: [
@@ -170,7 +175,7 @@
           'The last four moves show under the Selected Move box, blue for yours and red for theirs.',
           'Recurring damage shows under the skill that caused it in Recent Moves. The Battle Log still records every hit.',
           'Press any character to see every effect on them, who it came from and how many turns are left. Effects they put on themselves say From self.',
-          'Before you pick, that box shows your opponent: their record, team health and aether.',
+          'Before you pick, that box shows your opponent: their record and team health.',
           'Every character, and the enemy team\'s faces, look toward the other team.',
         ],
       },
