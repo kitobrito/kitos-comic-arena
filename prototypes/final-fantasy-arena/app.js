@@ -418,7 +418,7 @@
     channel: status => status.drainHealth ? `Loses ${status.amount} health each turn to ${status.source}.`
       : `Takes ${status.amount} ${status.classes?.includes('Affliction') ? 'affliction ' : ''}damage each turn from ${status.source}.`,
     chain: status => `The lightning will chain to an enemy it hasn't struck yet each turn.`,
-    sleep: status => `Asleep: stunned, and the next skill that damages them deals ${status.bonus} more. Any damage wakes them.`,
+    sleep: status => `Asleep: their skills are stunned and their cooldowns are paralyzed, and the next skill that damages them deals ${status.bonus} more. Any damage wakes them.`,
     tax: status => `Their skills cost ${status.amount} more random aether.`,
     bleed: status => `Bleeding: takes ${status.amount} piercing damage each turn.`,
     boost: status => `Deals ${status.amount} more damage, except affliction damage.`,

@@ -110,6 +110,12 @@
         text: 'Every character now has a title under their name: the six heroes are Job, and Vampire Lord and Lich are Boss. It shows on character select, in battle when you press a character, on Characters & Skills and in news posts. Missions now call them bosses too.',
       },
       {
+        title: 'Sleep',
+        character: 'black-mage',
+        skills: ['black-mage-sleep'],
+        text: 'A sleeping character\'s skills are stunned and their cooldowns are paralyzed: turns spent asleep don\'t count, and cooldowns pick up where they stopped once they wake. The next damaging skill still deals 10 more, and any damage wakes them.',
+      },
+      {
         title: 'Skill classes',
         image: { src: 'art/news-classes.jpg', alt: 'The Vampire Lord\'s effects paused while he is stunned, and the class picker in the character editor' },
         items: [
