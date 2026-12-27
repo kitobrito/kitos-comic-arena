@@ -133,6 +133,8 @@
     head.appendChild(face);
     var copy = el('div');
     copy.appendChild(el('h3', 'ff-home-kit-name', fighter.name));
+    // The title under the name: Job for the heroes, Boss for Vampire Lord and Lich (kito, Dec 27).
+    copy.appendChild(el('span', 'ff-home-kit-title', fighter.job || 'Job'));
     copy.appendChild(el('p', '', fighter.description));
     // A mission character says how to unlock them.
     if (fighter.mission) copy.appendChild(el('p', 'ff-home-unlock', 'Unlock: ' + fighter.mission.text));

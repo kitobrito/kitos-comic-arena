@@ -149,6 +149,9 @@
       el('span', {}, el('b', {}, 'Classes: '), classList(skill)));
   }
 
+  // The title under a character's name: "Job" for the heroes, "Boss" for Vampire Lord and Lich (kito, Dec 27).
+  const titleOf = fighter => fighter.job || 'Job';
+
   // ---- Character select ------------------------------------------------------------------------
   const pick = { selected: roster[0].id, skill: 0, team: [], mode: 'bot' };
 
@@ -164,8 +167,9 @@
         : el('img', { class: 'ff-detail-face', src: fighter.portrait, alt: fighter.name }),
       el('div', {},
         el('h3', { class: 'ff-detail-name' }, fighter.name),
+        el('p', { class: 'ff-detail-title' }, titleOf(fighter)),
         el('p', { class: 'ff-detail-job' },
-          el('span', {}, `Job: ${fighter.name}`), el('span', {}, `Max Health: ${E.MAX_HP}`),
+          el('span', {}, `Max Health: ${E.MAX_HP}`),
           fighter.blank ? el('span', { class: 'ff-detail-extra' }, `Main Aether: ${AETHER_INFO[fighter.mainAether].name}`)
             : fighter.unlock ? el('span', { class: 'ff-detail-extra' }, `Unlock: ${fighter.unlock}`) : null),
         el('p', { class: 'ff-detail-text ff-rich' }, rich(fighter.description)),
@@ -1478,7 +1482,7 @@
       }
     }
     if (fighterUnit.fighter.passive && standing(fighterUnit)) return showPassive(fighterUnit);
-    info(el('h3', {}, fighterUnit.fighter.name), el('p', { class: 'ff-rich' }, rich(fighterUnit.fighter.description)),
+    info(el('h3', {}, fighterUnit.fighter.name), el('p', { class: 'ff-info-title' }, titleOf(fighterUnit.fighter)), el('p', { class: 'ff-rich' }, rich(fighterUnit.fighter.description)),
       el('p', { class: 'ff-hint' }, `${hpOf(fighterUnit)}/${E.MAX_HP} health${standing(fighterUnit) ? '' : ' · defeated'}`));
   }
 
@@ -2217,7 +2221,7 @@
       fighter.render ? el('img', { class: 'ff-news-render', src: fighter.render, alt: fighter.name }) : null,
       el('div', { class: 'ff-news-kit-head' }, el('a', { href: `/final-fantasy/characters?character=${encodeURIComponent(fighter.id)}`,
         'aria-label': `View ${fighter.name} in Characters & Skills` }, el('img', { src: fighter.portrait, alt: '' })),
-        el('div', {}, el('h4', {}, fighter.name), el('p', {}, fighter.description),
+        el('div', {}, el('h4', {}, fighter.name), el('span', { class: 'ff-news-title' }, titleOf(fighter)), el('p', {}, fighter.description),
           fighter.mission ? el('p', { class: 'ff-news-unlock' }, `Unlock: ${fighter.mission.text}`) : null)),
       entries.map(skill => el('div', { class: 'ff-news-skill' }, el('img', { src: skill.icon, alt: '' }),
         el('div', {}, el('h5', {}, skill.passive ? `Passive: ${skill.name}` : skill.name), el('p', {}, skill.description), itemsLine(skill), skillMeta(skill)))));

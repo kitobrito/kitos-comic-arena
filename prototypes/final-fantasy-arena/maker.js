@@ -569,7 +569,7 @@
     var description = area(body.description || '', 3);
     var who = el('fieldset', 'ff-ed-skill');
     who.appendChild(el('legend', '', 'Character'));
-    who.append(field('Name', name), field('Description', description), field('Job', job, 'Shown under the name, like "Job" or "Villain".'),
+    who.append(field('Name', name), field('Description', description), field('Title', job, 'Shown under the name, like "Job" or "Boss".'),
       field('Group', group, '', 'Missions can ask for a character from a group, like the Vampire Lord\'s mission asking for job characters.'), field('Main aether', main, '', 'The colour of the diamond beside the name in the character list. It does not change what the skills cost.'));
     var passive = passiveEditor(body.passive);
     var states = statesOf(body);

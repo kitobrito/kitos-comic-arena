@@ -65,7 +65,8 @@
  * requires ({ combo: n }), ignoresInvulnerable, affinity (Black Mage's Spellbook), fx (animation sprites),
  * jack (Red Mage: the skill this slot becomes for each aether she generates), swap (Flee: the skill this slot shows
  * while its own skill is cooling down).
- * Fighters have a group: 'job' (the six job characters) or 'villain'. A fighter with a `mission` is locked until the player completes it
+ * Fighters have a group: 'job' (the six job characters) or 'villain' (shown as Boss: missions call them bosses), and a `job`,
+ * the title shown under their name (kito, Dec 27: "Job" for the heroes, "Boss" for Vampire Lord and Lich). A fighter with a `mission` is locked until the player completes it
  * (missions.js keeps the count in the browser).
  */
 (function (root, factory) {
@@ -476,7 +477,7 @@
     id: 'vampire-lord',
     name: 'Vampire Lord (FFI)',
     group: 'villain',
-    job: 'Villain',
+    job: 'Boss', // the title under his name (kito, Dec 27)
     description: 'A lord of the night who drinks the blood of his prey. The weaker his enemies grow, the harder his claws, gaze and fangs bite, and when he is in danger he scatters into mist or a swarm of bats.',
     unlock: 'Mission: win 8 battles with a job character',
     // Locked until the player wins 8 battles (practice, Quick or Ranked) with a job character on their team (they don't have to be in a row).
@@ -527,7 +528,7 @@
   const lich = {
     id: 'lich',
     name: 'Lich',
-    job: 'Villain',
+    job: 'Boss', // the title under his name (kito, Dec 27)
     group: 'villain',
     description: 'An undead sorcerer who drains the life from his enemies, spreads decay, and stops time to unleash his spells all at once.',
     unlock: 'Mission: Rotting Earth',
