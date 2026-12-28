@@ -410,7 +410,7 @@
       classes: classesOf(skill), action: actionOf(skill), castHarmful: isHarmful(skill), cast: game.cast || 0,
       soulbound: tagged(skill, 'Soulbound'), bypassing: bypassing(skill), unignorable: tagged(skill, 'True'), invisible: tagged(skill, 'Invisible'),
       against: effect.against, what: effect.what, stunTurns: effect.stun || 0,
-      // Marlith's Coil: Cleanse and Regen can't take it off.
+      // Marilith's Coil: Cleanse and Regen can't take it off.
       ...(skill.uncleansable ? { uncleansable: true } : {}),
       ...extra,
     };
@@ -645,7 +645,7 @@
           addStatus(game, source, target, effect, skill, events, { hitsLeft: turns - 1, healMissing: effect.healMissing,
             lowCooldownUp: effect.lowCooldownUp, drainHealth: effect.drainHealth, finalDamage: effect.finalDamage,
             finish: ctx.silence ? [] : effect.finish, beam: skill.beam,
-            // `endless` (Marlith's Coil): it keeps hitting until its class or a new Coil ends it.
+            // `endless` (Marilith's Coil): it keeps hitting until its class or a new Coil ends it.
             ...(effect.endless ? { endless: true, hitsLeft: Infinity, until: Number.MAX_SAFE_INTEGER } : {}) });
           channelTick(game, source, target, effect, skill, events, !effect.endless && turns <= 1, { strike, silence: ctx.silence });
         }

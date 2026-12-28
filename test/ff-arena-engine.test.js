@@ -30,8 +30,8 @@ function use(game, slot, name, target, payment) {
 const fullRound = game => { engine.endTurn(game); engine.endTurn(game); };
 const enemy = slot => ({ side: 1, slot });
 
-test('the roster has Warrior, Black Belt, Thief, Red Mage, White Mage, Black Mage, the Vampire Lord, Lich, Marlith and Tiamat, and no blank starters', () => {
-  assert.deepEqual(roster.map(f => f.id), ['warrior', 'monk', 'thief', 'red-mage', 'white-mage', 'black-mage', 'vampire-lord', 'lich', 'marlith', 'tiamat']);
+test('the roster has Warrior, Black Belt, Thief, Red Mage, White Mage, Black Mage, the Vampire Lord, Lich, Marilith and Tiamat, and no blank starters', () => {
+  assert.deepEqual(roster.map(f => f.id), ['warrior', 'monk', 'thief', 'red-mage', 'white-mage', 'black-mage', 'vampire-lord', 'lich', 'marilith', 'tiamat']);
   assert.ok(roster.every(fighter => !fighter.blank && fighter.skills.every(s => !s.empty)), 'every starter has a full kit');
   const names = id => byId(id).skills.map(s => `${s.name}|${s.cost.join('+')}|${s.cooldown}|${s.classes.join(',')}`);
   assert.deepEqual(names('warrior'), [

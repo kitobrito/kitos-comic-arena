@@ -1,6 +1,6 @@
 'use strict';
 
-// Marlith (kito, Dec 27): Sword Slash, Coil, Flame Sword, Slither Away and Wrath of a Snake, her mission and her art.
+// Marilith (kito, Dec 27): Sword Slash, Coil, Flame Sword, Slither Away and Wrath of a Snake, her mission and her art.
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const fs = require('node:fs');
@@ -10,11 +10,11 @@ const missions = require('../prototypes/final-fantasy-arena/missions');
 const { roster } = require('../prototypes/final-fantasy-arena/roster');
 
 const folder = path.join(__dirname, '../prototypes/final-fantasy-arena');
-const marlith = roster.find(fighter => fighter.id === 'marlith');
+const marilith = roster.find(fighter => fighter.id === 'marilith');
 const SLASH = 0, COIL = 1, FLAME = 2, SLITHER = 3;
 
 function setup(enemies = ['warrior', 'white-mage', 'black-mage']) {
-  const game = engine.create({ teams: [['marlith', 'warrior', 'monk'], enemies], roster, random: () => 0 });
+  const game = engine.create({ teams: [['marilith', 'warrior', 'monk'], enemies], roster, random: () => 0 });
   for (const pool of game.aether) for (const color of engine.AETHER) pool[color] = 10;
   return { game, her: game.teams[0][0], foes: game.teams[1] };
 }
@@ -27,22 +27,22 @@ const round = game => { engine.endTurn(game); return engine.endTurn(game); };
 const foe = slot => ({ side: 1, slot });
 const hp = units => units.map(unit => unit.hp);
 
-test('Marlith is a Boss with the kit kito wrote, unlocked by 10 wins with Lich including 4 in a row', () => {
-  assert.equal(marlith.name, 'Marlith (FFI)');
-  assert.equal(marlith.job, 'Boss');
-  assert.equal(marlith.group, 'villain');
-  assert.deepEqual(marlith.skills.map(s => `${s.name}|${s.cost.join('+')}|${s.cooldown}|${s.classes.join(',')}`), [
+test('Marilith is a Boss with the kit kito wrote, unlocked by 10 wins with Lich including 4 in a row', () => {
+  assert.equal(marilith.name, 'Marilith (FFI)');
+  assert.equal(marilith.job, 'Boss');
+  assert.equal(marilith.group, 'villain');
+  assert.deepEqual(marilith.skills.map(s => `${s.name}|${s.cost.join('+')}|${s.cooldown}|${s.classes.join(',')}`), [
     'Sword Slash|random|0|Physical,Instant',
     'Coil|strength+random|2|Physical,Control,Bypassing',
     'Flame Sword|strength+strength|3|Tactical,Instant',
     'Slither Away|random|4|Tactical,Instant',
   ]);
-  assert.equal(marlith.passive.name, 'Wrath of a Snake');
-  assert.deepEqual(marlith.mission, { id: 'marlith', name: 'The Snake Queen', wins: 10, streak: 4, characters: ['lich'],
-    text: marlith.mission.text });
+  assert.equal(marilith.passive.name, 'Wrath of a Snake');
+  assert.deepEqual(marilith.mission, { id: 'marilith', name: 'The Snake Queen', wins: 10, streak: 4, characters: ['lich'],
+    text: marilith.mission.text });
   // kito, Dec 28: "Move Marilith before Tiamat".
   const ids = roster.map(f => f.id);
-  assert.equal(ids.indexOf('marlith') + 1, ids.indexOf('tiamat'));
+  assert.equal(ids.indexOf('marilith') + 1, ids.indexOf('tiamat'));
 });
 
 test('Sword Slash deals 10 to one enemy', () => {
@@ -88,7 +88,7 @@ test('Coil hits every turn and goes through invulnerability (Bypassing)', () => 
   for (let i = 1; i <= 5; i++) { round(game); assert.equal(foes[0].hp, 90 - 10 * i); }
 });
 
-test('Coil ends if Marlith is stunned, put to sleep or dies', () => {
+test('Coil ends if Marilith is stunned, put to sleep or dies', () => {
   for (const how of ['stun', 'sleep', 'die']) {
     const { game, her, foes } = setup();
     cast(game, 0, COIL, foe(0));
@@ -192,11 +192,11 @@ test('her mission counts wins with Lich on the team, and four in a row', () => {
   for (let i = 0; i < 3; i++) missions.recordBattle(state, { roster, team, mode: 'bot', won: true });
   missions.recordBattle(state, { roster, team, mode: 'bot', won: false });
   for (let i = 0; i < 3; i++) missions.recordBattle(state, { roster, team: ['warrior', 'monk', 'thief'], mode: 'bot', won: true });
-  let now = missions.progress(state, marlith);
+  let now = missions.progress(state, marilith);
   assert.equal(now.count, 3);
   assert.equal(now.streak.count, 0);
   for (let i = 0; i < 7; i++) missions.recordBattle(state, { roster, team, mode: 'quick', won: true });
-  now = missions.progress(state, marlith);
+  now = missions.progress(state, marilith);
   assert.equal(now.count, 10);
   assert.equal(now.done, true);
   assert.equal(missions.recordBattle(missions.fresh(), { roster, team, mode: 'local', won: true }).length, 0, 'local games don\'t count');
@@ -204,7 +204,7 @@ test('her mission counts wins with Lich on the team, and four in a row', () => {
 
 test('every picture has a pixel and a smooth copy, and every animation sheet is there', () => {
   const smooth = fs.readFileSync(path.join(folder, 'smooth-art.js'), 'utf8');
-  const pictures = [marlith.portrait, marlith.angryPortrait, marlith.render, marlith.passive.icon, ...marlith.skills.map(s => s.icon)];
+  const pictures = [marilith.portrait, marilith.angryPortrait, marilith.render, marilith.passive.icon, ...marilith.skills.map(s => s.icon)];
   for (const picture of pictures) {
     assert.ok(fs.existsSync(path.join(folder, picture)), picture);
     const file = picture.replace(/^art\//, '');
@@ -212,18 +212,25 @@ test('every picture has a pixel and a smooth copy, and every animation sheet is 
     assert.ok(match, `${file} has a smooth copy`);
     assert.ok(fs.existsSync(path.join(folder, 'art', match[1])), match[1]);
   }
-  for (const name of Object.keys(marlith.sprite.frames)) {
-    const file = marlith.sprite.sheets?.[name] || `${marlith.sprite.base}${name}.png`;
+  for (const name of Object.keys(marilith.sprite.frames)) {
+    const file = marilith.sprite.sheets?.[name] || `${marilith.sprite.base}${name}.png`;
     assert.ok(fs.existsSync(path.join(folder, file)), file);
   }
 });
 
 test('the held news post shows her full kit, her mission and a link to her page', () => {
   const news = require('../prototypes/final-fantasy-arena/news');
-  const post = news.find(entry => entry.key === 'ff-arena-marlith');
+  const post = news.find(entry => entry.key === 'ff-arena-marilith');
   assert.ok(post);
   assert.equal(news.filter(entry => entry.id === post.id).length, 1, 'its id is its own');
-  assert.deepEqual(post.sections, [{ character: 'marlith' }]);
+  assert.deepEqual(post.sections, [{ character: 'marilith' }]);
   assert.match(post.paragraphs.join(' '), /10 battles with Lich on your team, including four in a row/);
-  assert.equal(post.link.href, '/final-fantasy/characters?character=marlith');
+  assert.equal(post.link.href, '/final-fantasy/characters?character=marilith');
+});
+
+test('wins with Marilith count toward Tiamat, now that her id is marilith', () => {
+  const tiamat = roster.find(fighter => fighter.id === 'tiamat');
+  assert.equal(tiamat.name, 'Tiamat (FFI)');
+  assert.equal(marilith.name, 'Marilith (FFI)');
+  assert.equal(missions.counts(tiamat.mission, roster, ['marilith', 'warrior', 'monk']), true);
 });

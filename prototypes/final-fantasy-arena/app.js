@@ -329,7 +329,7 @@
   const shownOf = fighterUnit => battle.shown?.get(shownKey(fighterUnit)) || fighterUnit;
   const hpOf = fighterUnit => shownOf(fighterUnit).hp;
   const standing = fighterUnit => shownOf(fighterUnit).alive;
-  // Marlith's Wrath of a Snake: her sword stacks as far as the turn has played, and her angry face while she has any.
+  // Marilith's Wrath of a Snake: her sword stacks as far as the turn has played, and her angry face while she has any.
   const wrathOf = fighterUnit => (standing(fighterUnit) ? shownOf(fighterUnit).wrath ?? fighterUnit.wrath ?? 0 : 0);
   const faceOf = fighterUnit => (fighterUnit.fighter.angryPortrait && wrathOf(fighterUnit) > 0 ? fighterUnit.fighter.angryPortrait : fighterUnit.fighter.portrait);
   function setShown(ref, change) {

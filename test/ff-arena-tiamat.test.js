@@ -119,7 +119,8 @@ test('Tiamat unlocks after 10 counted Marilith wins including four in a row', ()
 test('reworking Tiamat before Marilith is launched preserves the mission requirements', () => {
   const body = catalog.toBody(tiamat);
   body.mission.characters = [];
-  const result = catalog.cleanCharacter(body, { base: tiamat, rosterIds: roster.map(fighter => fighter.id) });
+  // Marilith is in the roster now (id 'marilith'), so leave her out to stand for the time before she launched.
+  const result = catalog.cleanCharacter(body, { base: tiamat, rosterIds: roster.map(fighter => fighter.id).filter(id => id !== 'marilith') });
   assert.deepEqual(result.problems, []);
   assert.deepEqual(result.fighter.mission.characters, tiamat.mission.characters);
   assert.equal(result.fighter.mission.streak, 4);
