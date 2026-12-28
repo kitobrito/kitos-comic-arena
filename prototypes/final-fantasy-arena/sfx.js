@@ -66,6 +66,11 @@
     'vampire-lord-gaze': 'paralyzing-gaze',        // paralyzing gaze (107_se14)
     'vampire-lord-vampire-bite': 'fang',           // fang (107_se04)
     'vampire-lord-flee': 'enemy-runs-away',        // enemy runs away (108_se02)
+    'tiamat-hydra-strike': 'big-claw',
+    'tiamat-tri-attack': 'thundara',
+    'tiamat-poison-gas': 'poison-gas',
+    'tiamat-magic-resistance': 'shield-guard',
+    'tiamat-wind-crystal': 'mind-blast',
     'lich-drain': 'black-magic',                  // black magic chant (100_se00)
     'lich-decay': 'poison-gas',                   // poison gas damage (107_se25)
     'lich-deathfrost': 'blizzara',                // Blizzara (105_se07)

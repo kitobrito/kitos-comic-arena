@@ -85,9 +85,11 @@
       params: [n('amount', 'Damage', 0, 200, { default: 20 }), { key: 'piercing', label: 'Piercing (ignores damage reduction)', kind: 'bool' }] },
     afflict: { name: 'Affliction damage over time', harmful: true, text: 'Affliction damage now and on each of the user\'s next turns. Goes through damage reduction and destructible defense.',
       params: [n('amount', 'Damage each turn', 0, 100, { default: 5 }), n('turns', 'Hits in all (turns)', 1, 10, { default: 3 }),
-        n('now', 'First hit (blank: same as the others)', 0, 100, { optional: true }), { key: 'once', label: 'All at once (one hit, nothing after)', kind: 'bool' },
+        n('damageDown', 'Lower non-affliction damage after each hit', 0, 100, { optional: true }), n('now', 'First hit (blank: same as the others)', 0, 100, { optional: true }), { key: 'once', label: 'All at once (one hit, nothing after)', kind: 'bool' },
         { key: 'delay', label: 'No hit now: the hits start on the user\'s next turn', kind: 'bool' },
         { key: 'noWrath', label: 'Gets no bonus from Wrath of a Snake stacks', kind: 'bool' }] },
+    randomFollowup: { name: 'Random follow-up hits', text: 'The user hits a random enemy on each of their next turns.',
+      params: [n('amount', 'Damage each hit', 0, 100, { default: 10 }), n('turns', 'Duration including the cast turn', 2, 10, { default: 3 })] },
     channel: { name: 'Damage each turn', harmful: true, text: 'Damage now and on each of the user\'s next turns, `turns` hits in all. Its class decides if a stun or invulnerability stops it.',
       params: [n('amount', 'Damage each hit', 0, 100, { default: 10 }), n('turns', 'Hits in all (turns)', 1, 10, { default: 2 }),
         { key: 'piercing', label: 'Piercing', kind: 'bool' }, { key: 'drainHealth', label: 'Steals health instead of dealing damage', kind: 'bool' },
@@ -127,7 +129,8 @@
     defense: { name: 'Destructible defense', text: 'Absorbs damage until it is used up or runs out.',
       params: [n('amount', 'Defense', 0, 200, { default: 20 }), turns(10)] },
     reduce: { name: 'Damage reduction', text: 'They take this much less damage from each hit (not affliction or piercing damage).',
-      params: [n('amount', 'Less damage', 0, 100, { default: 10 }), turns(10), against] },
+      params: [n('amount', 'Less damage', 0, 100, { default: 10 }), n('percent', 'Percent reduction', 0, 100, { optional: true }),
+        { key: 'unpierceable', label: 'Works on piercing damage', kind: 'bool' }, turns(10), against] },
     invulnerable: { name: 'Invulnerable', text: 'Harmful skills can\'t target them (Bypassing skills still can).',
       params: [turns(5), against, n('luckOnEnd', 'Luck points for the user when it ends', 0, 3, { optional: true, needs: 'luck' })] },
     counter: { name: 'Counter', text: 'The first harmful skill used on them does nothing (Uncounterable skills get through). Can hurt and stun its user.',
@@ -332,7 +335,10 @@
     if (!raw || raw.none) return null;
     const wins = int(raw.wins, 1, 100) ?? 5;
     const groups = (Array.isArray(raw.groups) ? raw.groups : []).filter(id => GROUPS.some(group => group.id === id));
-    const characters = (Array.isArray(raw.characters) ? raw.characters : []).filter(id => rosterIds.includes(id) && id !== fighter.id).slice(0, 6);
+    // Built-in missions can refer to a fighter who has not been launched yet.
+    const pending = (fighter.mission?.characters || []).filter(id => !rosterIds.includes(id));
+    const selected = (Array.isArray(raw.characters) ? raw.characters : []).filter(id => rosterIds.includes(id) && id !== fighter.id);
+    const characters = [...new Set([...pending, ...selected])].slice(0, 6);
     const modes = (Array.isArray(raw.modes) ? raw.modes : []).filter(id => MODES.some(mode => mode.id === id));
     const mission = {
       id: fighter.id, name: text(raw.name, 60) || `Unlock ${fighter.name}`, wins, inRow: Boolean(raw.inRow),
@@ -414,6 +420,7 @@
       case 'afflict': return effect.once ? `Deals ${effect.amount} affliction damage to ${who}.`
         : effect.delay ? `Deals ${effect.amount} affliction damage to ${who} on each of the user's next ${plural(t - 1, 'turn')}.`
         : `Deals ${effect.now ?? effect.amount} affliction damage to ${who}, then ${effect.amount} each turn for ${plural(t - 1, 'turn')}.`;
+      case 'randomFollowup': return `Hits a random enemy for ${effect.amount} on each of the next ${plural(t - 1, 'turn')}.`;
       case 'channel': if (effect.endless) return `Deals ${effect.amount}${effect.piercing ? ' piercing' : ''} damage to ${who} every turn until it ends.`;
         return `Deals ${effect.amount}${effect.piercing ? ' piercing' : ''} damage to ${who} each turn for ${plural(t, 'turn')}.`;
       case 'chain': return `Deals ${effect.amount}${effect.piercing ? ' piercing' : ''} damage to ${who}, then jumps to a different enemy each turn until every enemy has been hit.`;
@@ -432,7 +439,7 @@
       case 'heal': return `Heals ${who} ${effect.amount} health${effect.revives ? '. Can bring back a fallen ally' : ''}.`;
       case 'regen': return `Heals ${who} ${effect.amount} health and cleanses their afflictions each turn for ${plural(t, 'turn')}.`;
       case 'defense': return `Gives ${who} ${effect.amount} destructible defense for ${plural(t, 'turn')}.`;
-      case 'reduce': return `Gives ${who} ${effect.amount} damage reduction${effect.against ? ` against ${effect.against.join(' and ')} skills` : ''} for ${plural(t, 'turn')}.`;
+      case 'reduce': return `Gives ${who} ${effect.percent ? `${effect.percent}%` : effect.amount} damage reduction${effect.against ? ` against ${effect.against.join(' and ')} skills` : ''} for ${plural(t, 'turn')}.`;
       case 'invulnerable': return `Makes ${who} invulnerable${effect.against ? ` to ${effect.against.join(' and ')} skills` : ''} for ${plural(t, 'turn')}.`;
       case 'counter': return `${who[0].toUpperCase()}${who.slice(1)} counters the first harmful skill used on them for ${plural(t, 'turn')}.`;
       case 'reflect': return `${who[0].toUpperCase()}${who.slice(1)} reflects the first harmful skill used on them for ${plural(t, 'turn')}.`;

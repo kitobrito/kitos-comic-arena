@@ -13,6 +13,13 @@
   'use strict';
   var KEY = 'ff-arena-art-v1';
   var SMOOTH = {
+    'tiamat-face-pixel.png': 'smooth/tiamat-face.jpg',
+    'tiamat-full-body-pixel.png': 'smooth/tiamat-full-body.jpg',
+    'tiamat-hydra-strike-px36.png': 'smooth/tiamat-hydra-strike.jpg',
+    'tiamat-tri-attack-px36.png': 'smooth/tiamat-tri-attack.jpg',
+    'tiamat-poison-gas-px36.png': 'smooth/tiamat-poison-gas.jpg',
+    'tiamat-magic-resistance-px36.png': 'smooth/tiamat-magic-resistance.jpg',
+    'tiamat-wind-crystal-px36.png': 'smooth/tiamat-wind-crystal.jpg',
     'lich-face-pixel.png': 'smooth/lich-face.jpg',
     'lich-full-body-platform-pixel.png': 'smooth/lich-full-body-platform.jpg',
     'lich-drain-px36.png': 'smooth/lich-drain.jpg',
