@@ -419,7 +419,7 @@
       : `Takes ${status.amount} ${status.classes?.includes('Affliction') ? 'affliction ' : ''}damage each turn from ${status.source}.`,
     randomFollowup: status => `Hits a random enemy for ${status.amount} damage on each of the next two turns after casting.`,
     chain: status => `The lightning will chain to an enemy it hasn't struck yet each turn.`,
-    sleep: status => `Asleep: stunned, and the next skill that damages them deals ${status.bonus} more. Any damage wakes them.`,
+    sleep: status => `Asleep: their skills are stunned and their cooldowns are paralyzed, and the next skill that damages them deals ${status.bonus} more. Any damage wakes them.`,
     tax: status => `Their skills cost ${status.amount} more random aether.`,
     bleed: status => `Bleeding: takes ${status.amount} piercing damage each turn.`,
     boost: status => `Deals ${status.amount} more damage, except affliction damage.`,
@@ -978,7 +978,7 @@
   }
   // Rank hats (kito, Dec 26): a pixel-art frame over the top left of your characters' faces (mirrored to the top right of
   // the enemy's), picked by each player's level: a new hat every 5 levels, the Holy Paladin from 45, and the Crystal
-  // Sovereign for the arena's number one ranked player. The computer in practice and local games have no rank.
+  // Sovereign for the arena's number one ranked player. Local games have no rank.
   const RANK_HATS = [[5, 'adventurer', 'Adventurer'], [10, 'thief', 'Thief'], [15, 'white-mage', 'White Mage'], [20, 'black-mage', 'Black Mage'],
     [25, 'red-mage', 'Red Mage'], [30, 'dragoon', 'Dragoon'], [35, 'samurai', 'Samurai'], [40, 'summoner', 'Summoner'],
     [44, 'dark-knight', 'Dark Knight'], [Infinity, 'holy-paladin', 'Holy Paladin']];
@@ -988,8 +988,9 @@
       const player = battle.players?.[side];
       return player ? { level: player.level, top: Boolean(player.top) } : null;
     }
-    // Practice: you have your Ranked level (level 1 until you've played one); the computer has none.
-    if (battle.mode === 'bot' && side === 0) return { level: online.me?.level || 1, top: false };
+    // Practice: you have your Ranked level (level 1 until you've played one), and the computer wears the hat of
+    // your level too, so both teams show one (kito, Dec 27).
+    if (battle.mode === 'bot') return { level: online.me?.level || 1, top: false };
     return null;
   }
   function rankHat(side) {
