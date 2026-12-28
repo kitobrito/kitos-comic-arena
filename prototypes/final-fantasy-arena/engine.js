@@ -477,6 +477,15 @@
   }
   const ITEM_NAMES = { health: 'a Health Potion', mana: 'a Mana Potion', knife: 'a Knife Sharpener', ring: 'an Iron Ring', coin: 'a Lucky Coin' };
 
+  function turnHit(game, source, target) {
+    if (!source.fighter.passive?.windCrystal || source.side === target.side) return null;
+    if (source.hitTurn !== game.turn) {
+      source.hitTurn = game.turn;
+      source.turnHits = {};
+    }
+    return source.turnHits[target.slot] ||= { hits: 0, damage: 0 };
+  }
+
   function hurt(game, source, target, amount, skill, events, { piercing = false, affliction = false, fromSkill = false, direct = false } = {}) {
     if (!target.alive) return 0;
     // A skill of the Affliction class deals affliction damage with every hit.
@@ -489,8 +498,12 @@
     const vulnerable = statusesOf(game, target, 'vulnerable')
       .filter(status => status.casterSide === source.side && status.casterSlot === source.slot)
       .reduce((sum, status) => sum + status.amount, 0);
-    const damageDown = affliction ? 0 : statusesOf(game, source, 'damageDown').reduce((sum, status) => sum + status.amount, 0);
-    let damage = Math.max(0, amount + vulnerable - damageDown);
+    const damageDown = statusesOf(game, source, 'damageDown')
+      .filter(status => status.allDamage ? source.side !== target.side : !affliction)
+      .reduce((sum, status) => sum + status.amount, 0);
+    const hits = turnHit(game, source, target);
+    const repeat = hits?.hits ? skill.repeatHitBonus || 0 : 0;
+    let damage = Math.max(0, amount + vulnerable + repeat - damageDown);
     // Sleep: the next skill that damages them hits harder, and any damage wakes them.
     const sleep = statusesOf(game, target, 'sleep')[0];
     if (sleep && fromSkill) damage += sleep.bonus;
@@ -499,10 +512,13 @@
       events.push({ type: 'wake', target: ref(target) });
     }
     // Gaze's expose: their damage reduction doesn't work.
-    if (!affliction && !piercing && !direct && !has(game, target, 'expose')) {
-      const reduction = statusesOf(game, target, 'reduce').filter(status => matches(status.against, classesOf(skill)))
-        .reduce((sum, status) => sum + status.amount, 0);
-      damage = Math.max(0, damage - reduction);
+    if (!affliction && !direct && !has(game, target, 'expose')) {
+      const reductions = statusesOf(game, target, 'reduce')
+        .filter(status => (!piercing || status.unpierceable) && matches(status.against, classesOf(skill)));
+      const flat = reductions.reduce((sum, status) => sum + status.amount, 0);
+      const proportion = reductions.reduce((left, status) => left * (1 - (status.percent || 0) / 100), 1);
+      damage = Math.max(0, damage - flat);
+      if (proportion < 1) damage = Math.round(damage * proportion);
     }
     let absorbed = 0;
     if (!affliction && !direct) {
@@ -516,6 +532,10 @@
     }
     const before = target.hp;
     target.hp = Math.max(0, target.hp - damage);
+    if (hits && (absorbed || before > target.hp)) {
+      hits.hits += 1;
+      hits.damage += before - target.hp;
+    }
     events.push({ type: 'damage', target: ref(target), amount: before - target.hp, hp: target.hp, absorbed, affliction, skill: skill.name });
     game.log.push(`${source.fighter.name}'s ${skill.name} deals ${before - target.hp} damage to ${target.fighter.name}.`);
     const rotting = source.fighter.passive?.rottingEarth;
@@ -542,6 +562,26 @@
       }
     }
     return before - target.hp;
+  }
+
+  function lowerDamage(game, source, target, amount, skill, events, allDamage = false) {
+    if (!target.alive || ignores(game, target, 'damageDown')) return;
+    const active = live(game, target, 'damageDown').find(status =>
+      !status.permanent && status.skillId === skill.id && status.casterSide === source.side && status.casterSlot === source.slot);
+    if (active) active.until = game.turn + 2;
+    else addStatus(game, source, target, { type: 'damageDown', amount, turns: 1 }, skill, events, { allDamage });
+  }
+
+  function windCrystal(game, source, events) {
+    const passive = source.fighter.passive;
+    if (!source.alive || !passive?.windCrystal) return;
+    const enemies = living(game, other(source.side)).filter(target => !invulnerable(game, target, passive));
+    if (!enemies.length) return;
+    const target = pickOne(game, enemies);
+    const alreadyDamaged = turnHit(game, source, target).damage > 0;
+    events.push({ type: 'passivePulse', actor: ref(source), target: ref(target), skillId: passive.id });
+    hurt(game, source, target, passive.windCrystal, passive, events, { piercing: true, fromSkill: true });
+    if (alreadyDamaged) lowerDamage(game, source, target, 5, passive, events, true);
   }
 
   /** One effect on one target. ctx: { bonus, scale } for this cast (Spellbook, Flurry, Dual Wield). */
@@ -571,8 +611,9 @@
       case 'damage': hurt(game, source, target, strike(effect.amount), skill, events, { piercing: effect.piercing, fromSkill: true }); break;
       case 'afflict':
         // `now` is a bigger first hit (Fira); `once` deals it all at once with nothing after.
-        if (!effect.once) addStatus(game, source, target, effect, skill, events);
+        if (!effect.once) addStatus(game, source, target, effect, skill, events, effect.damageDown && !ctx.silence ? { damageDown: effect.damageDown } : {});
         hurt(game, source, target, strike(effect.now ?? effect.amount, true), skill, events, { affliction: true, fromSkill: true });
+        if (effect.damageDown && !ctx.silence) lowerDamage(game, source, target, effect.damageDown, skill, events);
         break;
       case 'channel': {
         const turns = effect.turns || 1;
@@ -692,7 +733,14 @@
         addStatus(game, source, target, effect, skill, events, { amount: effect.extra || 0 });
         game.log.push(`${source.fighter.name}'s ${skill.name} silences ${target.fighter.name}.`);
         break;
-      case 'defense': case 'reduce': case 'invulnerable': case 'stun': case 'mode': case 'sleep': case 'boost':
+      case 'randomFollowup':
+        addStatus(game, source, target, effect, skill, events, { repeatHitBonus: skill.repeatHitBonus });
+        break;
+      case 'reduce':
+        addStatus(game, source, target, effect, skill, events, { percent: effect.percent, unpierceable: effect.unpierceable });
+        game.log.push(`${source.fighter.name}'s ${skill.name} affects ${target.fighter.name}.`);
+        break;
+      case 'defense': case 'invulnerable': case 'stun': case 'mode': case 'sleep': case 'boost':
       case 'counter': case 'reflect': case 'ignore':
         addStatus(game, source, target, effect, skill, events);
         game.log.push(`${source.fighter.name}'s ${skill.name} affects ${target.fighter.name}.`);
@@ -820,6 +868,8 @@
       if (!hit.length) {
         events.push({ type: 'fizzle', actor: ref(unit), name: skill.name });
         game.log.push(`${unit.fighter.name}'s ${skill.name} has no target left.`);
+        windCrystal(game, unit, events);
+        checkWinner(game);
         return;
       }
       if (boosted) {
@@ -857,6 +907,7 @@
           if (counter.stunTurns && unit.alive) {
             addStatus(game, owner(counter), unit, { type: 'stun', turns: counter.stunTurns }, fromStatus(counter), events);
           }
+          windCrystal(game, unit, events);
           checkWinner(game);
           sweep(game, events);
           return;
@@ -897,6 +948,10 @@
           checkWinner(game);
         }
       }
+      if (game.winner === null) {
+        windCrystal(game, unit, events);
+        checkWinner(game);
+      }
       if (ctx.revived && !perSkill(unit.fighter.skills[entry.skill])) {
         unit.readyAt[entry.skill] = game.turn + 2 * (effectiveSkill(game, unit, entry.skill).cooldown + 1);
       }
@@ -920,7 +975,17 @@
         if (halted(game, status, unit)) continue;
         const source = game.teams[status.casterSide][status.casterSlot] || unit;
         const skill = { name: status.skill, id: status.skillId, icon: status.icon, classes: status.classes, unignorable: status.unignorable };
-        if (status.kind === 'afflict') hurt(game, source, unit, status.amount, skill, events, { affliction: true });
+        if (status.kind === 'afflict') {
+          hurt(game, source, unit, status.amount, skill, events, { affliction: true });
+          if (status.damageDown) lowerDamage(game, source, unit, status.damageDown, skill, events);
+        }
+        if (status.kind === 'randomFollowup') {
+          const targets = recipients(game, source, { type: 'damage', on: 'randomEnemy' }, [], skill);
+          for (const target of targets) {
+            events.push({ type: 'channelPulse', actor: ref(source), target: ref(target), skillId: status.skillId });
+            hurt(game, source, target, status.amount, { ...skill, repeatHitBonus: status.repeatHitBonus }, events, { fromSkill: true });
+          }
+        }
         if (status.kind === 'regen') regen(game, source, unit, status.amount, skill, events);
         if (status.kind === 'bleed') hurt(game, source, unit, status.amount, skill, events, { piercing: true });
         if (status.kind === 'channel') {
@@ -1005,6 +1070,7 @@
   function threat(game, unit, skill) {
     let score = 0;
     for (const effect of skill.effects) {
+      if (effect.type === 'randomFollowup') score += effect.amount * (effect.turns - 1);
       if (effect.on === 'self') continue;
       if (effect.type === 'damage') score += effect.amount * (skill.scale || 1) * (skill.hits || 1);
       if (effect.type === 'afflict') score += (effect.now ?? effect.amount) + (effect.once ? 0 : effect.amount * ((effect.turns || 1) - 1));

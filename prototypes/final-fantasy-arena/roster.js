@@ -577,6 +577,61 @@
     },
   };
 
+  const tiamat = {
+    id: 'tiamat',
+    name: 'Tiamat',
+    job: 'Boss',
+    group: 'villain',
+    description: 'A six-headed dragon who rules the skies with poisonous breath, elemental blasts, and the power of the Wind Crystal.',
+    unlock: 'Mission: The Wind Crystal',
+    mission: { id: 'tiamat', name: 'The Wind Crystal', wins: 10, streak: 4, characters: ['marilith', 'made-marilith'],
+      text: 'Win 10 battles with Marilith on your team, including 4 wins in a row. Practice, Quick and Ranked wins count.' },
+    portrait: 'art/tiamat-face-pixel.png',
+    render: 'art/tiamat-full-body-pixel.png',
+    mainAether: 'intelligence',
+    sprite: {
+      base: 'art/sprites/tiamat-', w: 202, h: 150, ax: 101, feet: 145, faces: 'right', dashMotion: 'run',
+      frames: { idle: 3, run: 3, walk: 3, hurt: 3, victory: 4, ko: 4, cast: 4, bite: 7, barrier: 5,
+        lightning: 5, fire: 5, frost: 5, poison: 5, wind: 6 },
+      overlays: { lightning: { w: 150, h: 92 }, fire: { w: 150, h: 92 },
+        frost: { w: 150, h: 92 }, poison: { w: 165, h: 100 }, wind: { w: 150, h: 92 } },
+    },
+    skills: [
+      {
+        id: 'tiamat-hydra-strike', name: 'Hydra Strike', icon: 'art/tiamat-hydra-strike-px36.png', anim: 'bite',
+        description: 'Deals 10 damage to one enemy. On each of the next 2 turns, it strikes a random enemy for 10 damage. Each use runs separately. Hydra Strike and Wind Crystal deal 5 more damage to enemies Tiamat has already hit this turn.',
+        cost: ['strength'], cooldown: 0, classes: ['Physical', 'Ongoing'], target: 'enemy', repeatHitBonus: 5,
+        effects: [{ type: 'damage', amount: 10 }, { type: 'randomFollowup', amount: 10, turns: 3, on: 'self' }],
+        fx: { delivery: 'melee', impact: 'impacts/directional_impact_003' },
+      },
+      {
+        id: 'tiamat-tri-attack', name: 'Tri-Attack', icon: 'art/tiamat-tri-attack-px36.png', anim: 'cast',
+        description: 'Deals 10 damage to one enemy and stuns their harmful skills for 1 turn. Deals 10 affliction damage each turn for 2 turns to a random enemy and 10 piercing damage to all enemies.',
+        cost: ['intelligence', 'random'], cooldown: 1, classes: ['Magical', 'Instant'], target: 'enemy',
+        effects: [{ type: 'damage', amount: 10 }, { type: 'stun', turns: 1, only: 'harmful' },
+          { type: 'afflict', amount: 10, turns: 2, on: 'randomEnemy' }, { type: 'damage', amount: 10, piercing: true, on: 'enemies' }],
+        overlays: ['lightning', 'fire', 'frost'],
+      },
+      {
+        id: 'tiamat-poison-gas', name: 'Poison Gas', icon: 'art/tiamat-poison-gas-px36.png', anim: 'cast', overlay: 'poison',
+        description: 'For 3 turns, deals 10 affliction damage to all enemies each turn. Each hit lowers their non-affliction damage by 5 for 1 turn.',
+        cost: ['vitality', 'intelligence'], cooldown: 4, classes: ['Affliction', 'Instant'], target: 'enemies',
+        effects: [{ type: 'afflict', amount: 10, turns: 3, damageDown: 5 }],
+      },
+      {
+        id: 'tiamat-magic-resistance', name: 'Magic Resistance', icon: 'art/tiamat-magic-resistance-px36.png', anim: 'barrier',
+        description: 'Tiamat takes 75% less Magical damage for 3 turns. Piercing damage does not bypass this reduction.',
+        cost: ['random'], cooldown: 6, classes: ['Tactical', 'Instant'], target: 'self',
+        effects: [{ type: 'reduce', amount: 0, percent: 75, unpierceable: true, turns: 3, against: ['Magical'] }],
+      },
+    ],
+    passive: {
+      id: 'tiamat-wind-crystal', name: 'Wind Crystal', icon: 'art/tiamat-wind-crystal-px36.png', classes: ['Passive', 'Instant'],
+      description: 'Whenever Tiamat uses a new skill, a random enemy takes 5 piercing damage. If that enemy has already taken damage from another of Tiamat’s skills this turn, their harmful skills deal 5 less damage for 1 turn.',
+      windCrystal: 5, repeatHitBonus: 5, overlay: 'wind',
+    },
+  };
+
   const roster = [
     warrior,
     monk,
@@ -586,6 +641,7 @@
     blackMage,
     vampireLord,
     lich,
+    tiamat,
   ];
 
   const aether = {
