@@ -272,7 +272,7 @@
 
   // ---- Battle state ----------------------------------------------------------------------------
   const battle = { game: null, mode: 'bot', queue: [], picking: null, busy: false, timer: null, turnEndsAt: 0, names: [],
-    view: 'ally', focus: { ally: 0, enemy: 0 }, effectsOf: null, shown: null };
+    view: 'ally', focus: { ally: 0, enemy: 0 }, effectsOf: null, shown: null, lastAetherAnimationTurn: -1 };
   // Ranked and Quick games are against other players (or a stand-in from the shared bot list), through the server.
   const isOnline = mode => mode === 'ranked' || mode === 'quick';
   const viewSide = () => (battle.mode === 'bot' ? 0 : isOnline(battle.mode) ? battle.side : E.active(battle.game));
@@ -296,6 +296,7 @@
 
   // The battle screen for a new battle (practice, local or online), with battle.game already made.
   function enterBattle() {
+    battle.lastAetherAnimationTurn = -1;
     battle.queue = []; battle.exchanges = []; battle.picking = null; battle.busy = false; battle.recent = []; battle.effectsOf = null; battle.shown = null; renderRecent();
     closeConfirm();
     battle.view = 'ally'; battle.focus = { ally: 0, enemy: 0 }; battle.enemyPick = null; battle.peek = null;
@@ -310,7 +311,8 @@
     renderBattle();
     fx(() => window.BattleFX?.reset?.([...document.querySelectorAll('.ff-card')]));
     fx(() => window.BattleFX?.enter?.([...document.querySelectorAll('.ff-card')]));
-    setTimeout(startTurn, 600);
+    const game = battle.game;
+    setTimeout(() => { if (battle.game === game) startTurn(); }, 600);
   }
 
   function backToSelect() {
@@ -1536,6 +1538,7 @@
   async function startTurn() {
     const game = battle.game;
     if (!game || game.winner !== null) return;
+    const turn = game.turn;
     battle.effectsOf = null;
     const side = E.active(game);
     if (battle.mode === 'bot' && side === 1) return botTurn();
@@ -1548,11 +1551,16 @@
         dialog.showModal();
       });
     }
+    if (battle.game !== game || game.turn !== turn) return;
     battle.busy = false;
     renderBattle();
     defaultInfo();
-    sfx('yourTurn');
-    fx(() => window.EnergyFX?.play({ gains: game.lastGain[side].map(type => FX_TYPE[type]), losses: [] }));
+    // Reconnecting can rebuild the same turn, but its Aether has already been shown.
+    if (turn > battle.lastAetherAnimationTurn) {
+      battle.lastAetherAnimationTurn = turn;
+      sfx('yourTurn');
+      fx(() => window.EnergyFX?.play({ gains: game.lastGain[side].map(type => FX_TYPE[type]), losses: [] }));
+    }
     // Online, the server's clock decides; the page sends the turn a moment before the server passes it.
     const seconds = isOnline(battle.mode) ? Math.max(3, Math.min(TURN_SECONDS, (battle.online.endsAt - Date.now()) / 1000 - 1)) : TURN_SECONDS;
     startTimer(seconds, () => autoReady());
