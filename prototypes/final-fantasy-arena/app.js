@@ -74,6 +74,8 @@
   // game's terms. Everything else in a description is a softer white.
   // Every skill a character has, in kit order: the four slots, then the skills Red Mage's slot 1 can become.
   // Flee's slot also holds Swarm of Bats.
+  // The name a fighter's skills give a mode (Thief Gloves for 'gloves').
+  const modeName = (fighter, mode) => fighter.skills.flatMap(skill => skill.effects || []).find(effect => effect.type === 'mode' && effect.mode === mode)?.label || mode;
   const allSkills = fighter => [...fighter.skills, ...fighter.skills.flatMap(skill => [...Object.values(skill.jack || {}), ...(skill.swap ? [skill.swap] : [])])];
   const KEY_TERMS = ['destructible defense', 'affliction damage', 'combo points?', 'affinit(?:y|ies)', 'invulnerable', 'invulnerability',
     'stun(?:ned|ning|s)?', 'asleep', 'sleep(?:ing)?', 'stacks?', 'aether', 'Fire', 'Frost', 'Lightning', 'Strength', 'Intelligence',
@@ -610,7 +612,9 @@
     }
     // Flee: while it cools down, this slot is Swarm of Bats.
     const base = fighterUnit.fighter.skills[index];
-    if (battle.game && base?.swap && skill === base.swap) {
+    if (battle.game && base?.swap && base.swapWhile && skill === base.swap) {
+      notes.push(`${modeName(fighterUnit.fighter, base.swapWhile)} is on, so this slot is ${skill.name} instead of ${base.name}.`);
+    } else if (battle.game && base?.swap && skill === base.swap) {
       const left = Math.max(1, Math.ceil(((fighterUnit.readyBy?.[base.id] || 0) - (fighterUnit.side === E.active(battle.game) ? battle.game.turn : battle.game.turn + 1)) / 2));
       notes.push(`${base.name} is cooling down, so this slot is ${skill.name} for ${left} more turn${left === 1 ? '' : 's'}.`);
     }
@@ -694,7 +698,7 @@
     const target = unit(event.target);
     // Damage from an effect that ticks at the start of a turn (an affliction, a bleed) gets its own row,
     // so it isn't added to whatever move came before it. Pickpocket's items stay on the Pickpocket row.
-    const pickpocketItem = move?.skill === 'Pickpocket' && Object.values(ITEM_INFO).some(item => item.name === event.skill);
+    const pickpocketItem = (move?.skill === 'Pickpocket' || move?.skill === 'Mug') && Object.values(ITEM_INFO).some(item => item.name === event.skill);
     if (event.skill !== move?.skill && !pickpocketItem) {
       move = ticks.get(event.skill);
       if (!move && event.skill) {
