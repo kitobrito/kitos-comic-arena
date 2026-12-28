@@ -341,6 +341,16 @@
     game.log.push(`${skill.name}: ${target.fighter.name}'s cooldowns wait ${turns} more turn${turns === 1 ? '' : 's'}.`);
   }
 
+  /** Sleep: the own turn `turn` doesn't count toward their cooldowns. Skills that were ready stay ready. */
+  function pauseCooldowns(game, unit, turn) {
+    let paused = 0;
+    unit.readyAt = unit.readyAt.map(ready => (ready > turn ? (paused++, ready + 2) : ready));
+    for (const [id, ready] of Object.entries(unit.readyBy || {})) {
+      if (ready > turn) { unit.readyBy[id] = ready + 2; paused++; }
+    }
+    if (paused) game.log.push(`${unit.fighter.name} is asleep, so their cooldowns don't count down this turn.`);
+  }
+
   function restoreHealth(game, target, amount) {
     const before = target.hp;
     if (!has(game, target, 'healBlock')) target.hp = Math.min(MAX_HP, target.hp + Math.max(0, amount));
@@ -949,7 +959,12 @@
   function endTurn(game) {
     const events = [];
     if (game.winner !== null) return events;
+    // Sleep (kito, Dec 27): a sleeping character's cooldowns are paralyzed. A turn they spend asleep doesn't count
+    // toward any cooldown, so whatever is cooling down picks up where it stopped once they wake.
+    const sleepers = living(game, active(game)).filter(unit => has(game, unit, 'sleep'));
+    const turnAsleep = game.turn;
     game.turn += 1;
+    for (const unit of sleepers) pauseCooldowns(game, unit, turnAsleep);
     const side = active(game);
     sweep(game, events);
     tick(game, side, events);
