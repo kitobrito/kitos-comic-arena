@@ -102,7 +102,7 @@
       params: [n('perPoint', 'Damage per combo point', 1, 50, { default: 10 }), { key: 'piercing', label: 'Piercing', kind: 'bool' }] },
     stun: { name: 'Stun', harmful: true, text: 'They can\'t use skills. Can stop only their harmful or only their helpful skills.',
       params: [turns(5), { key: 'only', label: 'Stuns', kind: 'select', options: [{ value: '', name: 'Every skill' }, { value: 'harmful', name: 'Only harmful skills' }, { value: 'helpful', name: 'Only helpful skills' }] }] },
-    sleep: { name: 'Sleep', harmful: true, text: 'Stunned; the next skill that damages them deals extra damage, and any damage wakes them.',
+    sleep: { name: 'Sleep', harmful: true, text: 'Their skills are stunned and their cooldowns are paralyzed; the next skill that damages them deals extra damage, and any damage wakes them.',
       params: [turns(5), n('bonus', 'Extra damage on the hit that wakes them', 0, 100, { default: 10 })] },
     tax: { name: 'Raise their skill costs', harmful: true, text: 'Their skills cost more random aether. Doesn\'t stack; using it again refreshes it.',
       params: [n('amount', 'More random aether', 1, 5, { default: 1 }), turns(5)] },
@@ -145,6 +145,7 @@
       params: [n('tax', 'Extra random aether on the user\'s other skills until then', 0, 5, { optional: true })] },
     busy: { name: 'Can\'t use new skills', text: 'They can\'t use a new skill while it lasts (Swarm of Bats puts it on the user).', params: [turns(5)] },
     combo: { name: 'Combo points', needs: 'combo', text: 'Gives combo points, up to the passive\'s most.', params: [n('amount', 'Points', 1, 10, { default: 1 })] },
+    luck: { name: 'Luck points', needs: 'luck', text: 'Gives Luck points, up to the passive\'s most (Thief Gloves).', params: [n('amount', 'Points', 1, 5, { default: 1 })] },
   };
 
   /** Conditions any effect can have. */
@@ -230,7 +231,7 @@
       const count = int(raw?.count, 1, 3);
       if (count && count > 1) effect.count = count;
     }
-    if (type === 'combo' && !effect.on) effect.on = 'self';
+    if ((type === 'combo' || type === 'luck') && !effect.on) effect.on = 'self';
     if (type === 'afflict' && effect.once) delete effect.turns;
     return effect;
   }
@@ -415,7 +416,7 @@
       case 'bleed': return `Spends ${plural(effect.luck || 0, 'Luck point')} to make ${who} bleed for ${effect.amount} piercing damage each turn for ${plural(t, 'turn')}.`;
       case 'comboStrike': return `Spends all combo points to deal ${effect.perPoint} damage per point to ${who}.`;
       case 'stun': return `Stuns ${effect.only ? `the ${effect.only} skills of ` : ''}${who} for ${plural(t, 'turn')}.`;
-      case 'sleep': return `Puts ${who} to sleep for ${plural(t, 'turn')}: the next damaging skill on them deals ${effect.bonus} more and wakes them.`;
+      case 'sleep': return `Puts ${who} to sleep for ${plural(t, 'turn')}: their skills are stunned, their cooldowns are paralyzed, and the next damaging skill on them deals ${effect.bonus} more and wakes them.`;
       case 'tax': return `${who[0].toUpperCase()}${who.slice(1)}'s skills cost ${effect.amount} more random aether for ${plural(t, 'turn')}.`;
       case 'silence': return `Silences ${who} for ${plural(t, 'turn')}: their skills keep only their damage and each new skill they use deals them ${effect.extra} damage.`;
       case 'freeze': return `Paralyzes ${who}'s cooldowns for ${plural(t, 'turn')}.`;
@@ -437,6 +438,7 @@
       case 'fastChannel': return `The next harmful channeled skill deals all hits immediately.${effect.tax ? ` Until then, the user's other skills cost ${effect.tax} extra random aether.` : ''}`;
       case 'busy': return `${who[0].toUpperCase()}${who.slice(1)} can't use a new skill for ${plural(t, 'turn')}.`;
       case 'combo': return `The user gains ${plural(effect.amount, 'combo point')}.`;
+      case 'luck': return `The user gains ${plural(effect.amount, 'Luck point')}.`;
       default: return '';
     }
   }

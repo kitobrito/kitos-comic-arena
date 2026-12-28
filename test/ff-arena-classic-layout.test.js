@@ -56,10 +56,13 @@ test('each level range gets kito\'s hat, and the number one player gets the Crys
   assert.ok(fs.existsSync(path.join(dir, 'art/rank-hats/crystal-sovereign.png')));
 });
 
-test('in practice you wear your Ranked level\'s hat and the computer wears none; local games have none', () => {
+test('in practice you and the computer both wear your Ranked level\'s hat; local games have none', () => {
+  // kito, Dec 27: the enemy team's faces show hats too, so the practice computer wears the hat of your level.
   assert.equal(hats({ mode: 'bot' }, { me: { level: 23 } })(0).src, 'art/rank-hats/red-mage.png');
+  assert.equal(hats({ mode: 'bot' }, { me: { level: 23 } })(1).src, 'art/rank-hats/red-mage.png');
   assert.equal(hats({ mode: 'bot' })(0).src, 'art/rank-hats/adventurer.png');
-  assert.equal(hats({ mode: 'bot' })(1), null);
+  assert.equal(hats({ mode: 'bot' })(1).src, 'art/rank-hats/adventurer.png');
+  assert.equal(hats({ mode: 'bot' }, { me: { level: 50, top: true } })(1).src, 'art/rank-hats/holy-paladin.png');
   assert.equal(hats({ mode: 'local' })(0), null);
 });
 

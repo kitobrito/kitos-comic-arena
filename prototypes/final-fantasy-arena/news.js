@@ -25,6 +25,17 @@
     link: { text: 'View White Mage in Characters & Skills', href: '/final-fantasy/characters?character=white-mage' },
   },
   {
+    key: 'ff-arena-thief-gloves-luck',
+    id: '6a211c1100000000000000f8',
+    date: '2026-12-27',
+    title: 'Thief: Thief Gloves gives a Luck point',
+    paragraphs: [
+      'Using Thief Gloves now gives the Thief 1 Luck point straight away, on top of its 4 turns of better stealing. He still stores up to 3 Luck points, so the gloves give nothing extra when he is full.',
+    ],
+    sections: [{ character: 'thief', skills: ['thief-gloves'], text: 'Thief Gloves now says that the Thief generates 1 Luck point when it is used.' }],
+    link: { text: 'View Thief in Characters & Skills', href: '/final-fantasy/characters?character=thief' },
+  },
+  {
     key: 'ff-arena-lich-stop-time',
     id: '6a211c1100000000000000f4',
     date: '2026-12-27',
@@ -101,6 +112,11 @@
         text: 'Battles have a second layout: the classic arena screen in blue boxes. Pick Modern or Classic under Match options or in the battle menu. Faces wear their player\'s rank hat, a new one every 5 levels, and the Crystal Sovereign for the number one player.',
       },
       {
+        title: 'Enemy rank hats',
+        image: { src: 'art/news-enemy-hats.jpg', alt: 'Practice battles in the classic layout on a phone and a computer, with Red Mage rank hats on both teams\' faces' },
+        text: 'In the classic layout the enemy team now wears rank hats too. Ranked and Quick opponents wear the hat of their level, and the computer in Practice wears the same hat as you.',
+      },
+      {
         title: 'Smooth character art',
         image: { src: 'art/news-smooth-art.jpg', alt: 'The White Mage on character select on a phone, with Character art set to Pixel and then to Smooth' },
         text: 'Pick Pixel or Smooth art under Match options, in the battle menu or on Characters & Skills. Smooth shows faces, skill pictures, full bodies and rank hats from the original art. Battle animations stay pixel art.',
@@ -119,6 +135,12 @@
         title: 'Titles: Job and Boss',
         image: { src: 'art/news-titles.jpg', alt: 'Character select on a phone with Warrior titled Job, and Vampire Lord and Lich titled Boss under their names' },
         text: 'Every character now has a title under their name: the six heroes are Job, and Vampire Lord and Lich are Boss. It shows on character select, in battle when you press a character, on Characters & Skills and in news posts. Missions now call them bosses too.',
+      },
+      {
+        title: 'Sleep',
+        character: 'black-mage',
+        skills: ['black-mage-sleep'],
+        text: 'A sleeping character\'s skills are stunned and their cooldowns are paralyzed: turns spent asleep don\'t count, and cooldowns pick up where they stopped once they wake. The next damaging skill still deals 10 more, and any damage wakes them.',
       },
       {
         title: 'Skill classes',
