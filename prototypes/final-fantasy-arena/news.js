@@ -14,6 +14,16 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-aether-animation',
+    id: '6a211c1100000000000000fc',
+    date: '2026-12-28',
+    title: 'Aether gain plays once per turn',
+    paragraphs: [
+      'The Aether gain animation and turn sound now play once when your turn starts, even if the battle resyncs. You still gain the same amount of Aether.',
+    ],
+    link: { text: 'Play Final Fantasy Arena', href: '/final-fantasy-arena/' },
+  },
+  {
     key: 'ff-arena-red-mage-temper',
     id: '6a211c1100000000000000fb',
     date: '2026-12-28',
