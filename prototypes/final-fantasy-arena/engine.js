@@ -206,6 +206,8 @@
    */
   function skillAt(game, unit, index) {
     const skill = unit?.fighter.skills[index];
+    // Pickpocket: while Thief Gloves (its `swapWhile` mode) is on, its slot is Mug.
+    if (skill?.swap && skill.swapWhile) return modeStacks(game, unit, skill.swapWhile) ? skill.swap : skill;
     // Flee: while it cools down, its slot is Swarm of Bats.
     if (skill?.swap) return (unit.readyBy?.[skill.id] || 0) > nextOwnTurn(game, unit) ? skill.swap : skill;
     return (skill?.jack && unit.jack && skill.jack[unit.jack]) || skill;
@@ -410,7 +412,7 @@
       classes: classesOf(skill), action: actionOf(skill), castHarmful: isHarmful(skill), cast: game.cast || 0,
       soulbound: tagged(skill, 'Soulbound'), bypassing: bypassing(skill), unignorable: tagged(skill, 'True'), invisible: tagged(skill, 'Invisible'),
       against: effect.against, what: effect.what, stunTurns: effect.stun || 0,
-      // Marlith's Coil: Cleanse and Regen can't take it off.
+      // Marilith's Coil: Cleanse and Regen can't take it off.
       ...(skill.uncleansable ? { uncleansable: true } : {}),
       ...extra,
     };
@@ -624,7 +626,8 @@
     // Knife Sharpener and Temper (ctx.boost) add to every hit but affliction damage.
     const strike = (amount, affliction = false) => Math.round(amount * ctx.scale) + ctx.bonus + (affliction ? 0 : ctx.boost || 0);
     switch (effect.type) {
-      case 'damage': hurt(game, source, target, strike(effect.amount), skill, events, { piercing: effect.piercing, fromSkill: true }); break;
+      // Dagger Stab: piercing when this cast spends a Luck point on its critical strike (ctx.lucky).
+      case 'damage': hurt(game, source, target, strike(effect.amount), skill, events, { piercing: effect.piercing || (effect.luckPiercing && ctx.lucky), fromSkill: true }); break;
       case 'afflict':
         // `now` is a bigger first hit (Fira); `once` deals it all at once with nothing after.
         if (!effect.once) {
@@ -645,7 +648,7 @@
           addStatus(game, source, target, effect, skill, events, { hitsLeft: turns - 1, healMissing: effect.healMissing,
             lowCooldownUp: effect.lowCooldownUp, drainHealth: effect.drainHealth, finalDamage: effect.finalDamage,
             finish: ctx.silence ? [] : effect.finish, beam: skill.beam,
-            // `endless` (Marlith's Coil): it keeps hitting until its class or a new Coil ends it.
+            // `endless` (Marilith's Coil): it keeps hitting until its class or a new Coil ends it.
             ...(effect.endless ? { endless: true, hitsLeft: Infinity, until: Number.MAX_SAFE_INTEGER } : {}) });
           channelTick(game, source, target, effect, skill, events, !effect.endless && turns <= 1, { strike, silence: ctx.silence });
         }
@@ -919,6 +922,8 @@
       if (fast) fast.until = game.turn;
       ctx.fastChannel = Boolean(fast);
       ctx.silence = Boolean(silence);
+      // Dagger Stab: a cast that will spend a Luck point on a bleed is a critical strike, so its damage pierces.
+      ctx.lucky = effects.some(effect => effect.type === 'bleed' && (unit.luck || 0) >= (effect.luck || 0) && (effect.luck || 0) > 0);
       const owner = status => game.teams[status.casterSide]?.[status.casterSlot] || unit;
       const fromStatus = status => ({ name: status.skill, id: status.skillId, icon: status.icon, classes: status.classes });
       // Counter: the first harmful skill used on a countering enemy does nothing at all (unless it is Uncounterable).

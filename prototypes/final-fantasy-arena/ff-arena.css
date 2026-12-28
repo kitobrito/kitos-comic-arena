@@ -271,7 +271,7 @@ body:has(#battle:not([hidden])) {
 .ff-badge { display: inline-flex; align-items: center; gap: 3px; margin-top: 2px; padding: 1px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; letter-spacing: 1px; background: rgba(5, 10, 50, .7); border: 1px solid var(--ff-border-soft); }
 .ff-combo i { width: 7px; height: 7px; border-radius: 50%; border: 1px solid #c9ffd9; background: transparent; }
 .ff-combo i.on { background: #6cff9a; box-shadow: 0 0 6px #6cff9a; }
-/* Marlith's Wrath of a Snake: her sword stacks, in red. */
+/* Marilith's Wrath of a Snake: her sword stacks, in red. */
 .ff-wrath { color: #ffb3a8; }
 .ff-wrath i { border-color: #ffb3a8; }
 .ff-wrath i.on { background: #ff5a3c; box-shadow: 0 0 6px #ff5a3c; }

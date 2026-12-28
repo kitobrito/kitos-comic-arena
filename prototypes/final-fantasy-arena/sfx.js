@@ -45,6 +45,7 @@
     'monk-evasive-dodge': 'cloak-guard',           // cloak guard (108_se11)
     'thief-dagger-stab': 'knife-slash',            // knife slash (100_se07)
     'thief-pickpocket': 'item-get',                // item get (000_se04)
+    'thief-mug': 'item-get',                       // Mug: Pickpocket's sound (kito: same as Pickpocket)
     'thief-gloves': 'equip',                       // equip (000_se10)
     'thief-backflip': 'run-away',                  // running away (200_se09)
     'red-mage-sword-slice': 'small-slash',         // small slash (100_se08)

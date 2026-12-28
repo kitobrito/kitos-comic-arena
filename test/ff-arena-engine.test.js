@@ -30,8 +30,8 @@ function use(game, slot, name, target, payment) {
 const fullRound = game => { engine.endTurn(game); engine.endTurn(game); };
 const enemy = slot => ({ side: 1, slot });
 
-test('the roster has Warrior, Black Belt, Thief, Red Mage, White Mage, Black Mage, the Vampire Lord, Lich, Tiamat and Marlith, and no blank starters', () => {
-  assert.deepEqual(roster.map(f => f.id), ['warrior', 'monk', 'thief', 'red-mage', 'white-mage', 'black-mage', 'vampire-lord', 'lich', 'tiamat', 'marlith']);
+test('the roster has Warrior, Black Belt, Thief, Red Mage, White Mage, Black Mage, the Vampire Lord, Lich, Marilith and Tiamat, and no blank starters', () => {
+  assert.deepEqual(roster.map(f => f.id), ['warrior', 'monk', 'thief', 'red-mage', 'white-mage', 'black-mage', 'vampire-lord', 'lich', 'marilith', 'tiamat']);
   assert.ok(roster.every(fighter => !fighter.blank && fighter.skills.every(s => !s.empty)), 'every starter has a full kit');
   const names = id => byId(id).skills.map(s => `${s.name}|${s.cost.join('+')}|${s.cooldown}|${s.classes.join(',')}`);
   assert.deepEqual(names('warrior'), [
@@ -791,4 +791,47 @@ test('Vampire Lord: Flee makes him invulnerable and its slot is Swarm of Bats wh
   assert.equal(engine.skillAt(game, lord, 3).name, 'Swarm of Bats', 'Flee has 1 turn left');
   fullRound(game);
   assert.equal(engine.skillAt(game, lord, 3).name, 'Flee');
+});
+
+test('Mug: while Thief Gloves is on, Pickpocket\'s slot is Mug, which hits for 10, steals two items and has no cooldown', () => {
+  const game = setup(['thief', 'monk', 'warrior'], ['warrior', 'red-mage', 'white-mage']);
+  const thief = game.teams[0][0];
+  const slot = byId('thief').skills.findIndex(entry => entry.id === 'thief-pickpocket');
+  assert.equal(engine.skillAt(game, thief, slot).name, 'Pickpocket');
+  use(game, 0, 'Thief Gloves', { side: 0, slot: 0 });
+  const mug = engine.skillAt(game, thief, slot);
+  assert.equal(mug.name, 'Mug');
+  assert.equal(mug.icon, byId('thief').skills[slot].icon, 'same picture');
+  assert.equal(mug.anim, 'steal', 'same animation');
+  assert.deepEqual(engine.effectiveSkill(game, thief, slot).cost, ['vitality'], 'same cost as Pickpocket');
+  fullRound(game);
+  game.aether = [{ ...all }, { ...all }];
+  const foe = game.teams[1][0];
+  const events = use(game, 0, 'Mug', enemy(0));
+  assert.equal(foe.hp, 90, 'Mug deals 10 damage');
+  assert.equal(events.find(e => e.type === 'steal').items.length, 2, 'steals two items');
+  fullRound(game);
+  assert.equal(engine.usable(game, thief, slot).ok, true, 'no cooldown');
+  for (let i = 0; i < 4; i++) fullRound(game);
+  assert.equal(engine.skillAt(game, thief, slot).name, 'Pickpocket', 'back to Pickpocket when the gloves come off');
+});
+
+test('Dagger Stab: its 20 damage pierces when it spends a Luck point, and is normal damage without one', () => {
+  const game = setup(['thief', 'monk', 'warrior'], ['warrior', 'red-mage', 'white-mage']);
+  const thief = game.teams[0][0];
+  const foe = game.teams[1][0];
+  engine.endTurn(game);
+  use(game, 0, 'Dual Wield Mode', { side: 1, slot: 0 });
+  engine.endTurn(game);
+  game.aether = [{ ...all }, { ...all }];
+  assert.equal(thief.luck, 1);
+  let before = foe.hp;
+  use(game, 0, 'Dagger Stab', enemy(0));
+  assert.equal(before - foe.hp, 20, 'with a Luck point: piercing, so 15 damage reduction does nothing');
+  assert.equal(thief.luck, 0);
+  fullRound(game);
+  game.aether = [{ ...all }, { ...all }];
+  before = foe.hp;
+  use(game, 0, 'Dagger Stab', enemy(0));
+  assert.equal(before - foe.hp, 5, 'without one: normal damage, 20 - 15 reduction');
 });

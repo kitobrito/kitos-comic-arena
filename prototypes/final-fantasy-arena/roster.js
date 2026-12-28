@@ -6,7 +6,8 @@
  * Each skill takes: name, description, icon (picture in art/), cost (strength, intelligence, vitality,
  * wisdom, random), cooldown (own turns), classes, target ('enemy', 'enemies', 'ally', 'allies', 'self'),
  * and effects. Effects land on every target in order, or on the user with on: 'self'.
- *   { type: 'damage', amount, piercing }       damage (piercing ignores damage reduction)
+ *   { type: 'damage', amount, piercing }       damage (piercing ignores damage reduction); `luckPiercing`: piercing when
+ *                                              the same cast spends a Luck point on its bleed (Dagger Stab)
  *   { type: 'afflict', amount, turns }         affliction damage now and on each of the user's next turns,
  *                                              `turns` hits in all (ignores defense and reduction)
  *   { type: 'heal', amount }                   restores health
@@ -46,12 +47,12 @@
  *   { type: 'expose', turns }                  their damage reduction and invulnerability don't work
  *   { type: 'busy', turns }                    the user can't use new skills (Swarm of Bats)
  *   { type: 'burnAether', from }               removes 1 aether of one of the `from` colours from their team
- *   channel takes `endless: true` (hits every turn until its class or a new cast ends it: Marlith's Coil).
+ *   channel takes `endless: true` (hits every turn until its class or a new cast ends it: Marilith's Coil).
  *   afflict takes `delay: true` (no hit now; the hits start on the user's next turn: Flame Sword's burn) and
  *   `noWrath: true` (Wrath of a Snake's stacks don't add to it).
  *   Skill flags: `exclusive` (only one of this skill's effects at a time: using it again ends the old one),
  *   `uncleansable` (Cleanse and Regen can't take its effects off). A passive with `wrath` and `wrathMax` gains a stack
- *   each time an enemy skill damages its owner, and each stack adds `wrath` to every hit its owner deals (Marlith).
+ *   each time an enemy skill damages its owner, and each stack adds `wrath` to every hit its owner deals (Marilith).
  *   channel takes `healMissing` (the user heals that share of their missing health on the last hit) and
  *   `lowCooldownUp` (each hit on a target at 50 health or less adds that many turns to their cooldowns).
  *   Any effect can take `below: 50`: it only works on a target at 50 health or less.
@@ -280,6 +281,25 @@
     ],
   };
 
+  // The Thief's Pickpocket items, shown as pictures under the description, each with a few words (`short`, where
+  // {strength} and {wisdom} draw that aether's crystal); tapping one shows its full `text`. Ids match the engine's ITEMS.
+  const thiefItems = [
+    { id: 'health', name: 'Health Potion', icon: 'art/thief-item-health-px16.png', short: '+15 health', text: 'Restores 15 health to the Thief.' },
+    { id: 'mana', name: 'Mana Potion', icon: 'art/thief-item-mana-px16.png', short: 'Steal {strength}\u00a0or\u00a0{wisdom}', text: 'Steals 1 Red or White Aether.' },
+    { id: 'knife', name: 'Knife Sharpener', icon: 'art/thief-item-knife-px16.png', short: '+5 damage, 3 turns', text: 'Increases the Thief\'s damage by 5 for 3 turns.' },
+    { id: 'ring', name: 'Iron Ring', icon: 'art/thief-item-ring-px16.png', short: '+15 DD, 2 turns', text: 'Grants the Thief 15 destructible defense for 2 turns.' },
+    { id: 'coin', name: 'Lucky Coin', icon: 'art/thief-item-coin-px16.png', short: '+1 Luck', text: 'Generates 1 Luck point.' },
+  ];
+  // Mug (kito, Dec 28): Pickpocket's slot while Thief Gloves is on. Same cost, picture and animation, no cooldown,
+  // and it hits for 10 as it steals two items. It deals damage, so its class is Physical.
+  const thiefMug = {
+    id: 'thief-mug', anim: 'steal', name: 'Mug', icon: 'art/thief-pickpocket-px36.png',
+    description: 'While Thief Gloves is on, Pickpocket becomes Mug. The Thief strikes one enemy for 10 damage and steals 2 of these items from their pocket at random. Their bonuses stack, but the same item can\'t be stolen twice in one turn.',
+    items: thiefItems,
+    cost: ['vitality'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemy',
+    effects: [{ type: 'damage', amount: 10 }, { type: 'steal', count: 2 }],
+    fx: { delivery: 'melee', impact: 'impacts/directional_impact_003' },
+  };
   const thief = {
     id: 'thief',
     group: 'job', // job characters count for the Vampire Lord's mission
@@ -302,31 +322,24 @@
     skills: [
       {
         id: 'thief-dagger-stab', anim: 'stab', name: 'Dagger Stab', icon: 'art/thief-dagger-stab-px36.png',
-        description: 'The Thief stabs one enemy, dealing 20 damage and increasing the cost of their skills by 1 random Aether for 2 turns. If the Thief has a Luck point, he consumes 1 to critically strike the enemy, causing them to bleed for 5 piercing damage each turn for 2 turns. The cost increase does not stack but can be refreshed. The bleeding damage stacks and cannot be increased.',
+        description: 'The Thief stabs one enemy, dealing 20 damage and increasing the cost of their skills by 1 random Aether for 2 turns. If the Thief has a Luck point, he consumes 1 to critically strike the enemy: the 20 damage becomes piercing damage, and they bleed for 5 piercing damage each turn for 2 turns. The cost increase does not stack but can be refreshed. The bleeding damage stacks and cannot be increased.',
         cost: ['vitality'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemy',
-        effects: [{ type: 'damage', amount: 20 }, { type: 'tax', amount: 1, turns: 2 }, { type: 'bleed', amount: 5, turns: 2, luck: 1 }],
+        effects: [{ type: 'damage', amount: 20, luckPiercing: true }, { type: 'tax', amount: 1, turns: 2 }, { type: 'bleed', amount: 5, turns: 2, luck: 1 }],
         fx: { delivery: 'melee', impact: 'impacts/directional_impact_004' },
       },
       {
         id: 'thief-pickpocket', anim: 'steal', name: 'Pickpocket', icon: 'art/thief-pickpocket-px36.png',
         description: 'The Thief steals 1 of these items from an enemy\'s pocket at random. Their bonuses stack, but the same item can\'t be stolen twice in one turn.',
-        // Shown as pictures under the description, each with a few words (`short`, where {strength} and {wisdom}
-        // draw that aether's crystal); tapping one shows its full `text`. Ids match the engine's ITEMS.
-        items: [
-          { id: 'health', name: 'Health Potion', icon: 'art/thief-item-health-px16.png', short: '+15 health', text: 'Restores 15 health to the Thief.' },
-          { id: 'mana', name: 'Mana Potion', icon: 'art/thief-item-mana-px16.png', short: 'Steal {strength}\u00a0or\u00a0{wisdom}', text: 'Steals 1 Red or White Aether.' },
-          { id: 'knife', name: 'Knife Sharpener', icon: 'art/thief-item-knife-px16.png', short: '+5 damage, 3 turns', text: 'Increases the Thief\'s damage by 5 for 3 turns.' },
-          { id: 'ring', name: 'Iron Ring', icon: 'art/thief-item-ring-px16.png', short: '+15 DD, 2 turns', text: 'Grants the Thief 15 destructible defense for 2 turns.' },
-          { id: 'coin', name: 'Lucky Coin', icon: 'art/thief-item-coin-px16.png', short: '+1 Luck', text: 'Generates 1 Luck point.' },
-        ],
+        items: thiefItems, // shown as pictures under the description (see thiefItems)
         cost: ['vitality'], cooldown: 1, classes: ['Tactical', 'Instant'], target: 'enemy',
         effects: [{ type: 'steal', count: 1 }],
-        modes: { gloves: { cooldown: 0, steals: 2 } },
+        // While Thief Gloves is on, this slot is Mug (kito, Dec 28): same cost, picture and animation, no cooldown.
+        swapWhile: 'gloves', swap: thiefMug,
         fx: { delivery: 'melee', impact: 'impacts/directional_impact_003' },
       },
       {
         id: 'thief-gloves', anim: 'gloves', name: 'Thief Gloves', icon: 'art/thief-gloves-px36.png',
-        description: 'The Thief equips a pair of gloves that enhance his stealing abilities for 4 turns. During this time, Pickpocket will steal two items instead of one and will have no cooldown. When used, the Thief generates 1 Luck point.',
+        description: 'The Thief equips a pair of gloves that enhance his stealing abilities for 4 turns. During this time, Pickpocket becomes Mug, which deals 10 damage, steals two items instead of one and has no cooldown. When used, the Thief generates 1 Luck point.',
         cost: ['random'], cooldown: 4, classes: ['Tactical', 'Instant'], target: 'self',
         effects: [{ type: 'mode', mode: 'gloves', label: 'Thief Gloves', turns: 4 }, { type: 'luck', amount: 1, on: 'self' }],
         fx: { delivery: 'self', impact: 'fantasy-spells/spell_attack_up_001' },
@@ -585,13 +598,13 @@
 
   const tiamat = {
     id: 'tiamat',
-    name: 'Tiamat',
+    name: 'Tiamat (FFI)', // (FFI) like the other Final Fantasy I characters (kito, Dec 28)
     job: 'Boss',
     group: 'villain',
     description: 'A six-headed dragon who rules the skies with poisonous breath, elemental blasts, and the power of the Wind Crystal.',
     unlock: 'Mission: The Wind Crystal',
-    mission: { id: 'tiamat', name: 'The Wind Crystal', wins: 10, streak: 4, characters: ['marlith'],
-      text: 'Win 10 battles with Marlith on your team, including 4 wins in a row. Practice, Quick and Ranked wins count.' },
+    mission: { id: 'tiamat', name: 'The Wind Crystal', wins: 10, streak: 4, characters: ['marilith', 'made-marilith'],
+      text: 'Win 10 battles with Marilith on your team, including 4 wins in a row. Practice, Quick and Ranked wins count.' },
     portrait: 'art/tiamat-face-pixel.png',
     render: 'art/tiamat-full-body-pixel.png',
     mainAether: 'intelligence',
@@ -638,25 +651,25 @@
     },
   };
 
-  // Marlith (kito, Dec 27): a boss, unlocked with Lich. Flame Sword lights her swords: while it lasts, Sword Slash
+  // Marilith (kito, Dec 27): a boss, unlocked with Lich. Flame Sword lights her swords: while it lasts, Sword Slash
   // hits the whole enemy team and burns them next turn, and her battle sprite swaps to its ignited sheets (sprite.dual).
   // Wrath of a Snake: every enemy skill that damages her adds a sword stack (+5 to all her damage, up to 5), and her
   // face turns to the angry one while she has any.
-  const marlith = {
-    id: 'marlith',
-    name: 'Marlith (FFI)',
+  const marilith = {
+    id: 'marilith',
+    name: 'Marilith (FFI)',
     job: 'Boss', // the title under her name (kito, Dec 27)
     group: 'villain',
     description: 'A six-armed snake queen. She crushes one enemy in her coils, sets her swords on fire to cut down the whole enemy team, and every wound only makes her angrier.',
     unlock: 'Mission: The Snake Queen',
     // kito: "4 wins in a row with Lich and 10 games with lich". Missions count wins, the way Lich's own mission does.
-    mission: { id: 'marlith', name: 'The Snake Queen', wins: 10, streak: 4, characters: ['lich'],
+    mission: { id: 'marilith', name: 'The Snake Queen', wins: 10, streak: 4, characters: ['lich'],
       text: 'Win 10 battles with Lich on your team, including a streak of 4 wins in a row. Practice, Quick and Ranked wins count.' },
     portrait: 'art/marlith-face-pixel.png',
     angryPortrait: 'art/marlith-angry-face-pixel.png', // shown while Wrath of a Snake has stacks
     render: 'art/marlith-full-body-platform-pixel.png',
     mainAether: 'strength', // the diamond beside the name in the wide-screen character list
-    // Battlefield sprite cut from kito's Marlith sheet. Every *2 sheet is the ignited version, played while Flame Sword
+    // Battlefield sprite cut from kito's Marilith sheet. Every *2 sheet is the ignited version, played while Flame Sword
     // is on; the ignited Sword Slash (slash2) is her whole-team fire sweep, since it hits every enemy then.
     // She has no hurt row, so a hit plays her Enrage row: being hurt is what makes her angry.
     sprite: { base: 'art/sprites/marlith-', w: 292, h: 216, ax: 146, feet: 212, faces: 'right', dual: 'flame-sword',
@@ -666,7 +679,7 @@
     skills: [
       {
         id: 'marlith-sword-slash', anim: 'slash', name: 'Sword Slash', icon: 'art/marlith-sword-slash-px36.png',
-        description: 'Marlith slashes at an enemy dealing 10 damage.',
+        description: 'Marilith slashes at an enemy dealing 10 damage.',
         cost: ['random'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemy',
         effects: [{ type: 'damage', amount: 10 }],
         // Flame Sword: every enemy, and 5 affliction damage on her next turn (`delay`: nothing now). The burn gets
@@ -677,7 +690,7 @@
       },
       {
         id: 'marlith-coil', anim: 'coil', name: 'Coil', icon: 'art/marlith-coil-px36.png',
-        description: 'Marlith wraps an enemy with her snake-like appendage dealing 10 damage every turn. This skill will end if Marlith is stunned, slept, or dies. This skill can\'t be removed by helpful effects. Coil can only affect one enemy at a time: using it on another enemy ends it on the previous one.',
+        description: 'Marilith wraps an enemy with her snake-like appendage dealing 10 damage every turn. This skill will end if Marilith is stunned, slept, or dies. This skill can\'t be removed by helpful effects. Coil can only affect one enemy at a time: using it on another enemy ends it on the previous one.',
         cost: ['strength', 'random'], cooldown: 2, classes: ['Physical', 'Control', 'Bypassing'], target: 'enemy',
         // `endless`: hits every turn until something ends it. `exclusive`: a new Coil ends her old one.
         // `uncleansable`: Cleanse and Regen can't take it off.
@@ -694,14 +707,14 @@
       },
       {
         id: 'marlith-slither-away', anim: 'slither', name: 'Slither Away', icon: 'art/marlith-slither-away-px36.png',
-        description: 'Marlith becomes invulnerable for one turn.',
+        description: 'Marilith becomes invulnerable for one turn.',
         cost: ['random'], cooldown: 4, classes: ['Tactical', 'Instant'], target: 'self',
         effects: [{ type: 'invulnerable', turns: 1 }],
       },
     ],
     passive: {
       id: 'marlith-wrath-of-a-snake', name: 'Wrath of a Snake', icon: 'art/marlith-wrath-of-a-snake-px36.png', classes: ['Passive', 'Instant'],
-      description: 'Marlith gets stronger whenever she gets damaged. Whenever Marlith takes a harmful damaging skill, she gains a sword stack adding +5 to all her skills. This stack has a cap of 5. Flame Sword\'s burn doesn\'t gain this bonus.',
+      description: 'Marilith gets stronger whenever she gets damaged. Whenever Marilith takes a harmful damaging skill, she gains a sword stack adding +5 to all her skills. This stack has a cap of 5. Flame Sword\'s burn doesn\'t gain this bonus.',
       // Each enemy skill that damages her adds a stack: +`wrath` damage on everything she deals (not Flame Sword's
       // burn), up to `wrathMax` stacks.
       wrath: 5, wrathMax: 5,
@@ -717,8 +730,8 @@
     blackMage,
     vampireLord,
     lich,
+    marilith, // before Tiamat (kito, Dec 28)
     tiamat,
-    marlith,
   ];
 
   const aether = {

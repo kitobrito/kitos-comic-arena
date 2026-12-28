@@ -8,7 +8,6 @@ const catalog = require('../prototypes/final-fantasy-arena/maker-catalog');
 const { roster } = require('../prototypes/final-fantasy-arena/roster');
 
 const tiamat = roster.find(fighter => fighter.id === 'tiamat');
-const marlith = roster.find(fighter => fighter.id === 'marlith');
 const enemy = slot => ({ side: 1, slot });
 function setup() {
   const game = engine.create({
@@ -97,30 +96,31 @@ test('Magic Resistance protects from piercing Magical damage, but lets Physical 
   assert.equal(engine.has(game, caster, 'reduce'), false);
 });
 
-test('Tiamat unlocks after 10 counted Marlith wins including four in a row', () => {
+test('Tiamat unlocks after 10 counted Marilith wins including four in a row', () => {
   const state = missions.fresh();
   const play = (id, won = true, mode = 'quick') =>
     missions.recordBattle(state, { roster, team: [id, 'warrior', 'monk'], mode, won });
   assert.equal(missions.unlocked(state, tiamat), false);
-  for (let i = 0; i < 3; i++) play(marlith.id);
-  play(marlith.id, false);
+  for (let i = 0; i < 3; i++) play('marilith');
+  play('marilith', false);
   assert.deepEqual(missions.progress(state, tiamat).streak, { count: 0, goal: 4 });
-  play(marlith.id);
+  play('made-marilith');
   play('vampire-lord');
   assert.deepEqual(missions.progress(state, tiamat).streak, { count: 0, goal: 4 });
-  for (let i = 0; i < 4; i++) play(marlith.id, true, 'ranked');
-  play(marlith.id, false);
-  play(marlith.id, true, 'local');
-  play(marlith.id, true, 'bot');
+  for (let i = 0; i < 4; i++) play('made-marilith', true, 'ranked');
+  play('made-marilith', false);
+  play('made-marilith', true, 'local');
+  play('marilith', true, 'bot');
   assert.deepEqual(missions.progress(state, tiamat), { count: 9, goal: 10, streak: { count: 4, goal: 4 }, done: false });
-  assert.equal(play(marlith.id).find(entry => entry.fighter === tiamat).justDone, true);
+  assert.equal(play('marilith').find(entry => entry.fighter === tiamat).justDone, true);
   assert.equal(missions.unlocked(state, tiamat), true);
 });
 
-test('reworking Tiamat before Marlith is launched preserves the mission requirements', () => {
+test('reworking Tiamat before Marilith is launched preserves the mission requirements', () => {
   const body = catalog.toBody(tiamat);
   body.mission.characters = [];
-  const result = catalog.cleanCharacter(body, { base: tiamat, rosterIds: roster.filter(fighter => fighter !== marlith).map(fighter => fighter.id) });
+  // Marilith is in the roster now (id 'marilith'), so leave her out to stand for the time before she launched.
+  const result = catalog.cleanCharacter(body, { base: tiamat, rosterIds: roster.map(fighter => fighter.id).filter(id => id !== 'marilith') });
   assert.deepEqual(result.problems, []);
   assert.deepEqual(result.fighter.mission.characters, tiamat.mission.characters);
   assert.equal(result.fighter.mission.streak, 4);
