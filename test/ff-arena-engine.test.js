@@ -48,7 +48,7 @@ test('the roster has Warrior, Black Belt, Thief, Red Mage, White Mage, Black Mag
     'Thief Gloves|random|4|Tactical,Instant', 'Backflip|random|4|Tactical,Instant']);
   assert.deepEqual(names('red-mage'), [
     'Sword Slice|vitality+random|0|Physical,Instant', 'Cure|wisdom|0|Tactical,Instant',
-    'Temper|random|3|Tactical,Instant', 'Haste|random|4|Tactical,Instant']);
+    'Temper|random|0|Tactical,Instant', 'Haste|random|4|Tactical,Instant']);
   assert.deepEqual(Object.values(byId('red-mage').skills[0].jack).map(s => `${s.name}|${s.cost.join('+')}|${s.cooldown}|${s.classes.join(',')}`), [
     'Fira|strength+random|0|Affliction,Instant', 'Thundera|intelligence+random|0|Magical,Instant', 'Blizzard|wisdom+random|1|Magical,Instant']);
   assert.deepEqual(names('white-mage'), [
@@ -388,16 +388,17 @@ test('Red Mage: Jack of All Trades picks slot 1 from her aether, and each skill 
   assert.equal(game.teams[1][2].hp, 75);
   fullRound(game);
   assert.equal(game.teams[1][2].hp, 70);
-  // Temper: one other ally deals 5 more non-affliction damage; improved, it reaches both.
+  // Temper (kito, Dec 28): one other ally's next non-affliction damage is 5 higher; improved, it reaches both.
   red.statuses = [];
   assert.equal(engine.targets(game, red, 2).candidates.includes(red), false, 'Temper is for an ally, not herself');
   game.aether[0] = { ...all };
   use(game, 0, 'Temper', { side: 0, slot: 1 });
-  assert.equal(engine.statusesOf(game, game.teams[0][1], 'boost').length, 1);
-  assert.equal(engine.statusesOf(game, game.teams[0][2], 'boost').length, 0);
+  assert.equal(engine.statusesOf(game, game.teams[0][1], 'temper').length, 1);
+  assert.equal(engine.statusesOf(game, game.teams[0][2], 'temper').length, 0);
   const before = game.teams[1][0].hp;
   use(game, 1, 'Sword Slash', enemy(0));
   assert.equal(game.teams[1][0].hp, before - 25, 'Temper adds 5');
+  assert.equal(engine.statusesOf(game, game.teams[0][1], 'temper').length, 0, 'used up by that hit');
   fullRound(game);
   // Temper improved her damage skills: Thundera ignores invulnerability and stuns their harmful skills.
   red.jack = 'intelligence';
@@ -429,6 +430,85 @@ test('Red Mage: Jack of All Trades picks slot 1 from her aether, and each skill 
   engine.endTurn(game);
   const gained = engine.endTurn(game).find(e => e.type === 'gain').types;
   assert.equal(red.jack, gained[0]);
+});
+
+test('Temper: no cooldown, stacks, and lasts until the ally deals non-affliction damage', () => {
+  const game = setup(['red-mage', 'warrior', 'black-mage']);
+  const red = game.teams[0][0];
+  // No cooldown, and it stacks: two Tempers make the next hit 10 higher, then it is gone.
+  red.statuses = [];
+  game.aether[0] = { ...all };
+  use(game, 0, 'Temper', { side: 0, slot: 1 });
+  fullRound(game);
+  assert.equal(engine.cooldownLeft(game, red, 2), 0, 'no cooldown');
+  red.statuses = [];
+  game.aether[0] = { ...all };
+  use(game, 0, 'Temper', { side: 0, slot: 1 });
+  const stacked = engine.statusesOf(game, game.teams[0][1], 'temper');
+  assert.equal(stacked.length, 1, 'one effect that stacks');
+  assert.equal(stacked[0].amount, 10);
+  assert.equal(stacked[0].stacks, 2);
+  // Still there on later turns until they deal damage.
+  fullRound(game);
+  assert.equal(engine.statusesOf(game, game.teams[0][1], 'temper')[0].amount, 10, 'lasts until used');
+  game.aether[0] = { ...all };
+  game.teams[1][0].hp = 100;
+  const hp0 = game.teams[1][0].hp;
+  use(game, 1, 'Sword Slash', enemy(0));
+  assert.equal(game.teams[1][0].hp, hp0 - 30, 'two stacks add 10');
+  assert.equal(engine.statusesOf(game, game.teams[0][1], 'temper').length, 0);
+  fullRound(game);
+  game.aether[0] = { ...all };
+  game.teams[1][0].hp = 100;
+  const hp1 = game.teams[1][0].hp;
+  use(game, 1, 'Sword Slash', enemy(0));
+  assert.equal(game.teams[1][0].hp, hp1 - 20, 'the hit after is normal');
+  fullRound(game);
+});
+
+test('Temper: only the first hit of a skill that hits more than once gets the extra damage', () => {
+  // Warrior in Dual Wield Mode: Sword Slash hits twice for 10. Tempered, the first hit is 15 and the second 10.
+  const drop = tempered => {
+    const game = setup(['red-mage', 'warrior', 'black-mage']);
+    use(game, 1, 'Dual Wield Mode');
+    if (tempered) use(game, 0, 'Temper', { side: 0, slot: 1 });
+    fullRound(game);
+    game.aether[0] = { ...all };
+    const target = game.teams[1][0];
+    const hp = target.hp;
+    const events = use(game, 1, 'Sword Slash', enemy(0));
+    return { lost: hp - target.hp, left: engine.statusesOf(game, game.teams[0][1], 'temper').length, events };
+  };
+  const plain = drop(false);
+  const boosted = drop(true);
+  assert.equal(plain.lost, 20, 'two hits of 10');
+  assert.equal(boosted.lost, 25, 'first hit 15, second 10');
+  assert.equal(boosted.left, 0, 'used up');
+});
+
+test('Temper: affliction damage neither uses it nor gets it', () => {
+  const run = tempered => {
+    const game = setup(['red-mage', 'warrior', 'black-mage']);
+    const mage = game.teams[0][2];
+    if (tempered) use(game, 0, 'Temper', { side: 0, slot: 2 });
+    const target = game.teams[1][0];
+    let hp = target.hp;
+    use(game, 2, 'Fire', enemy(0));
+    const fire = hp - target.hp;
+    const kept = engine.statusesOf(game, mage, 'temper').length;
+    fullRound(game);
+    game.aether[0] = { ...all };
+    const second = game.teams[1][1];
+    hp = second.hp;
+    use(game, 2, 'Ice', enemy(1));
+    return { fire, kept, ice: hp - second.hp, after: engine.statusesOf(game, mage, 'temper').length };
+  };
+  const plainGame = run(false);
+  const temperGame = run(true);
+  assert.equal(temperGame.fire, plainGame.fire, 'Fire is affliction damage: no extra');
+  assert.equal(temperGame.kept, 1, 'Temper waits for non-affliction damage');
+  assert.equal(temperGame.ice, plainGame.ice + 5, 'Ice gets the extra 5');
+  assert.equal(temperGame.after, 0, 'then it is used up');
 });
 
 test('Red Mage: Blizzard\'s 1 turn cooldown follows Blizzard, not her slot 1', () => {

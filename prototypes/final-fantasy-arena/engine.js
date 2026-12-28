@@ -431,6 +431,14 @@
     return status;
   }
 
+  /** Temper is used up by the first non-affliction damage its holder deals. */
+  function useTemper(game, unit, events) {
+    for (const status of live(game, unit, 'temper')) {
+      status.until = game.turn;
+      events.push({ type: 'used', target: ref(unit), kind: 'temper', skill: status.skill });
+    }
+  }
+
   function addCombo(source, amount, events) {
     const max = source.fighter.passive?.comboMax;
     if (!max || !source.alive || !amount) return;
@@ -623,8 +631,17 @@
       events.push({ type: 'ignored', target: ref(target), skill: skill.name });
       return;
     }
-    // Knife Sharpener and Temper (ctx.boost) add to every hit but affliction damage.
-    const strike = (amount, affliction = false) => Math.round(amount * ctx.scale) + ctx.bonus + (affliction ? 0 : ctx.boost || 0);
+    // Knife Sharpener (ctx.boost) adds to every hit but affliction damage. Temper (ctx.temper) adds to the first
+    // non-affliction hit only, then it is used up (kito, Dec 28).
+    const strike = (amount, affliction = false) => {
+      let tempered = 0;
+      if (!affliction && ctx.temper) {
+        tempered = ctx.temper;
+        ctx.temper = 0;
+        useTemper(game, source, events);
+      }
+      return Math.round(amount * ctx.scale) + ctx.bonus + (affliction ? 0 : ctx.boost || 0) + tempered;
+    };
     switch (effect.type) {
       // Dagger Stab: piercing when this cast spends a Luck point on its critical strike (ctx.lucky).
       case 'damage': hurt(game, source, target, strike(effect.amount), skill, events, { piercing: effect.piercing || (effect.luckPiercing && ctx.lucky), fromSkill: true }); break;
@@ -766,6 +783,20 @@
         addStatus(game, source, target, effect, skill, events, { percent: effect.percent, unpierceable: effect.unpierceable });
         game.log.push(`${source.fighter.name}'s ${skill.name} affects ${target.fighter.name}.`);
         break;
+      case 'temper': {
+        // Temper (kito, Dec 28): the next non-affliction damage they deal is `amount` higher. It stays until they deal
+        // some, and each new Temper adds to the same effect (stacks), so two casts make that hit 10 higher.
+        const held = live(game, target, 'temper')[0];
+        if (held) {
+          held.amount += effect.amount;
+          held.stacks += 1;
+          events.push({ type: 'status', target: ref(target), kind: 'temper', harmful: false, skill: skill.name });
+        } else {
+          addStatus(game, source, target, effect, skill, events, { until: Number.MAX_SAFE_INTEGER, stacks: 1, untilUsed: true, harmful: false });
+        }
+        game.log.push(`${source.fighter.name}'s ${skill.name} affects ${target.fighter.name}.`);
+        break;
+      }
       case 'defense': case 'invulnerable': case 'stun': case 'mode': case 'sleep': case 'boost':
       case 'counter': case 'reflect': case 'ignore':
         addStatus(game, source, target, effect, skill, events);
@@ -910,8 +941,10 @@
       const ctx = {
         scale: skill.scale || 1, steals: skill.steals,
         bonus: (boosted ? unit.fighter.passive.affinityBonus : 0) + (skill.bonus ? skill.bonus.damage * modeStacks(game, unit, skill.bonus.mode) : 0),
-        // Knife Sharpener and Temper: more damage while they last (these stack), but not on affliction damage.
+        // Knife Sharpener: more damage while it lasts (these stack), but not on affliction damage.
         boost: statusesOf(game, unit, 'boost').reduce((sum, status) => sum + status.amount, 0),
+        // Temper: extra damage on this skill's first non-affliction hit only (see strike in apply).
+        temper: statusesOf(game, unit, 'temper').reduce((sum, status) => sum + status.amount, 0),
       };
       // Silence: the skill keeps only its damage, and using it costs them more health afterwards.
       const silence = statusesOf(game, unit, 'silence')[0];
