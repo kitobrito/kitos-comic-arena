@@ -61,7 +61,7 @@
     damage: 'Damage', afflict: 'Affliction damage', heal: 'Heal', defense: 'Destructible defense', reduce: 'Damage reduction',
     invulnerable: 'Invulnerable', stun: 'Stun', combo: 'Combo points', luck: 'Luck points', comboStrike: 'Combo strike', channel: 'Damage each turn',
     chain: 'Chain damage', sleep: 'Sleep', tax: 'Extra random aether', bleed: 'Bleed damage', steal: 'Items stolen',
-    boost: 'Damage boost', regen: 'Regen heal', silence: 'Silence', leech: 'Health stolen', freeze: 'Freeze', mark: 'Mark health stolen',
+    boost: 'Damage boost', temper: 'Damage on the next hit', regen: 'Regen heal', silence: 'Silence', leech: 'Health stolen', freeze: 'Freeze', mark: 'Mark health stolen',
     expose: 'Expose', busy: 'Busy', cleanse: 'Cleanse', burnAether: 'Remove aether', fastChannel: 'Next harmful skill all at once',
   };
   const FIELD = {

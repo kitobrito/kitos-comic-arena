@@ -434,6 +434,7 @@
     tax: status => `Their skills cost ${status.amount} more random aether.`,
     bleed: status => `Bleeding: takes ${status.amount} piercing damage each turn.`,
     boost: status => `Deals ${status.amount} more damage, except affliction damage.`,
+    temper: status => `The next non-affliction damage they deal is increased by ${status.amount}${status.stacks > 1 ? ` (${status.stacks} stacks)` : ''}. Only the first hit of that skill is increased.`,
     regen: status => `Regen: heals ${status.amount} and cleanses their afflictions each turn.`,
     silence: status => `Silenced: their skills keep only their damage, and each new skill they use deals them ${status.amount} damage.`,
     leech: status => `Loses ${status.amount} health each turn to ${status.source}, ${status.amount + (status.low || 0)} at 50 health or less.`,
@@ -447,8 +448,9 @@
   const statusLine = status => `${STATUS_TEXT[status.kind]?.(status) || status.kind}${HALTED[status.halted] || ''}${status.ignored ? ' Ignored.' : ''}`;
   // The effects the person looking at the screen can see (Invisible ones only show to their own team).
   const shownEffects = fighterUnit => E.effectsOn(battle.game, fighterUnit, viewSide());
-  const effectTime = (status, left) => status.kind === 'fastChannel' ? 'Until used' : status.permanent ? 'Permanent' : status.endless ? 'Until it ends' : `${left} turn${left === 1 ? '' : 's'} left`;
-  const effectCounter = (status, left) => status.kind === 'fastChannel' ? '1×' : status.permanent || status.endless ? '∞' : String(left);
+  const effectTime = (status, left) => status.kind === 'fastChannel' || status.untilUsed ? 'Until used' : status.permanent ? 'Permanent' : status.endless ? 'Until it ends' : `${left} turn${left === 1 ? '' : 's'} left`;
+  // Temper shows how many times it has stacked.
+  const effectCounter = (status, left) => status.kind === 'fastChannel' ? '1×' : status.kind === 'temper' ? `${status.stacks || 1}×` : status.permanent || status.endless ? '∞' : String(left);
   function effects(fighterUnit) {
     const game = battle.game;
     return el('div', { class: 'ff-effects' }, shownEffects(fighterUnit).map(status => {

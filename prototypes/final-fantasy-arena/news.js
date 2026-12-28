@@ -14,6 +14,18 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-red-mage-temper',
+    id: '6a211c1100000000000000fb',
+    date: '2026-12-28',
+    title: 'Red Mage: Temper boosts the next hit and has no cooldown',
+    paragraphs: [
+      'Temper no longer lasts 3 turns. Instead, the next non-affliction damage the ally deals is increased by 5, and Temper now has no cooldown. Use it again before they attack and it stacks: two Tempers add 10 to that hit. The extra damage stays until they deal non-affliction damage, and the ally’s effect shows how many times it has stacked.',
+      'If that skill hits more than once, only the first hit is increased. Affliction damage neither uses Temper nor gets the extra damage. Improved, Temper still reaches both allies.',
+    ],
+    sections: [{ character: 'red-mage', skills: ['red-mage-temper'], text: 'Temper now boosts the ally’s next non-affliction hit by 5 (stacks) instead of lasting 3 turns, and its cooldown is now 0.' }],
+    link: { text: 'View Red Mage in Characters & Skills', href: '/final-fantasy/characters?character=red-mage' },
+  },
+  {
     key: 'ff-arena-thief-mug',
     id: '6a211c1100000000000000fa',
     date: '2026-12-28',
