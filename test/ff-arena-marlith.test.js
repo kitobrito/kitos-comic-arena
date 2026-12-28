@@ -40,7 +40,9 @@ test('Marlith is a Boss with the kit kito wrote, unlocked by 10 wins with Lich i
   assert.equal(marlith.passive.name, 'Wrath of a Snake');
   assert.deepEqual(marlith.mission, { id: 'marlith', name: 'The Snake Queen', wins: 10, streak: 4, characters: ['lich'],
     text: marlith.mission.text });
-  assert.equal(roster.at(-1), marlith);
+  // kito, Dec 28: "Move Marilith before Tiamat".
+  const ids = roster.map(f => f.id);
+  assert.equal(ids.indexOf('marlith') + 1, ids.indexOf('tiamat'));
 });
 
 test('Sword Slash deals 10 to one enemy', () => {

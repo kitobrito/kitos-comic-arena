@@ -32,7 +32,7 @@
     paragraphs: [
       'Marlith, the six-armed snake queen, is the newest boss. Sword Slash cuts one enemy, Coil crushes one enemy every turn until she is stunned, put to sleep or dies, Flame Sword sets her swords on fire so Sword Slash hits the whole enemy team and burns them on her next turn, and Slither Away makes her invulnerable.',
       'Her passive, Wrath of a Snake, gives her a sword stack each time an enemy skill damages her: +5 damage on her hits, Coil included (not Flame Sword’s burn), up to 5 stacks, and her face turns angry. Her battle animations change to flaming swords while Flame Sword is on.',
-      'Unlock Marlith by winning 10 battles with Lich on your team, including four in a row. Admins can play Marlith right away. Her portrait, full-body art and skills support both Pixel and Smooth.',
+      'Unlock Marlith by winning 10 battles with Lich on your team, including four in a row. Admins can play Marlith right away. Her portrait, full-body art and skills support both Pixel and Smooth. In the character list she comes right before Tiamat.',
     ],
     sections: [{ character: 'marlith' }],
     link: { text: 'View Marlith in Characters & Skills', href: '/final-fantasy/characters?character=marlith' },

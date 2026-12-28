@@ -717,8 +717,8 @@
     blackMage,
     vampireLord,
     lich,
+    marlith, // before Tiamat (kito, Dec 28)
     tiamat,
-    marlith,
   ];
 
   const aether = {
