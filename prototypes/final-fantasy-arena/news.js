@@ -14,6 +14,18 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-tiamat',
+    id: '6a211c1100000000000000f5',
+    date: '2026-12-28',
+    title: 'Tiamat joins Final Fantasy Arena',
+    paragraphs: [
+      'Tiamat is a six-headed Boss. Unlock Tiamat with 10 wins with Marilith on your team, including 4 in a row. Hydra Strike keeps attacking on later turns, and Wind Crystal sends a gust at a random enemy whenever Tiamat uses a new skill.',
+      'See Tiamat’s teal sky and stone platform in both Pixel and Smooth art settings.',
+    ],
+    sections: [{ character: 'tiamat' }],
+    link: { text: 'View Tiamat in Characters & Skills', href: '/final-fantasy/characters?character=tiamat' },
+  },
+  {
     key: 'ff-arena-thief-gloves-luck',
     id: '6a211c1100000000000000f8',
     date: '2026-12-27',
