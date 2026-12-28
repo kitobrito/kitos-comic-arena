@@ -332,7 +332,10 @@
     if (!raw || raw.none) return null;
     const wins = int(raw.wins, 1, 100) ?? 5;
     const groups = (Array.isArray(raw.groups) ? raw.groups : []).filter(id => GROUPS.some(group => group.id === id));
-    const characters = (Array.isArray(raw.characters) ? raw.characters : []).filter(id => rosterIds.includes(id) && id !== fighter.id).slice(0, 6);
+    // Built-in missions can refer to a fighter who has not been launched yet.
+    const pending = (fighter.mission?.characters || []).filter(id => !rosterIds.includes(id));
+    const selected = (Array.isArray(raw.characters) ? raw.characters : []).filter(id => rosterIds.includes(id) && id !== fighter.id);
+    const characters = [...new Set([...pending, ...selected])].slice(0, 6);
     const modes = (Array.isArray(raw.modes) ? raw.modes : []).filter(id => MODES.some(mode => mode.id === id));
     const mission = {
       id: fighter.id, name: text(raw.name, 60) || `Unlock ${fighter.name}`, wins, inRow: Boolean(raw.inRow),

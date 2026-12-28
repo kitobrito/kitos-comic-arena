@@ -19,7 +19,7 @@
     date: '2026-12-28',
     title: 'Tiamat joins Final Fantasy Arena',
     paragraphs: [
-      'Tiamat is a six-headed Boss who can join your team right away. Hydra Strike keeps attacking on later turns, and Wind Crystal sends a gust at a random enemy whenever Tiamat uses a new skill.',
+      'Tiamat is a six-headed Boss. Unlock Tiamat with 10 wins with Marilith on your team, including 4 in a row. Hydra Strike keeps attacking on later turns, and Wind Crystal sends a gust at a random enemy whenever Tiamat uses a new skill.',
       'See Tiamat’s teal sky and stone platform in both Pixel and Smooth art settings.',
     ],
     sections: [{ character: 'tiamat' }],
