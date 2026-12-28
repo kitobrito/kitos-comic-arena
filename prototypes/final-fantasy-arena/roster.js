@@ -19,14 +19,16 @@
  *   { type: 'comboStrike', perPoint }          spends all combo points: perPoint damage for each
  *   { type: 'channel', amount, turns, combo }  damage now and on each of the user's next turns
  *   { type: 'chain', amount, piercing }        hits now, then a different enemy on each of the user's next turns
- *   { type: 'sleep', turns, bonus }            stunned; the next skill that damages them deals `bonus` more,
- *                                              and any damage wakes them
+ *   { type: 'sleep', turns, bonus }            skills stunned and cooldowns paralyzed (a turn asleep doesn't count
+ *                                              toward cooldowns); the next skill that damages them deals `bonus`
+ *                                              more, and any damage wakes them
  *   { type: 'tax', amount, turns }             their skills cost `amount` more random aether (refreshes, doesn't stack)
  *   { type: 'bleed', amount, turns, luck }     spends `luck` of the user's Luck points, if he has them, to make the
  *                                              target bleed: piercing damage on each of the user's next `turns` turns
  *   { type: 'steal', count }                   Pickpocket: `count` different random items (a mode can set `steals`);
  *                                              the skill's `items` list names and pictures them
  *   { type: 'invulnerable', luckOnEnd }        gives the user Luck points when it ends
+ *   { type: 'luck', amount }                   gives them Luck points (up to their passive's max; Thief Gloves)
  *   { type: 'boost', amount, turns }           their skills deal `amount` more damage (not affliction damage)
  *   { type: 'cleanse', kind }                  Cleanse: removes every status of that kind from them (Cure: 'afflict')
  *   { type: 'regen', amount, turns }           heals them and cleanses their afflictions now and on each of the user's
@@ -270,7 +272,7 @@
       },
       {
         id: 'black-mage-sleep', anim: 'sleep', name: 'Sleep', icon: 'art/black-mage-sleep-px36.png',
-        description: 'The Black Mage puts one enemy to sleep for 2 turns, stunning them and causing the next damaging skill used on them to deal 10 additional damage. If the enemy takes any damage during this time, this effect will be removed.',
+        description: 'The Black Mage puts one enemy to sleep for 2 turns. While asleep, their skills are stunned, their cooldowns are paralyzed and the next damaging skill used on them deals 10 additional damage. If the enemy takes any damage during this time, this effect will be removed.',
         cost: ['intelligence', 'strength'], cooldown: 4, classes: ['Magical', 'Instant', 'Bypassing'], target: 'enemy',
         effects: [{ type: 'sleep', turns: 2, bonus: 10 }],
         fx: { delivery: 'projectile', windup: 'magic-bursts/round_sparkle_burst_002', impact: 'magic-bursts/round_sparkle_burst_003' },
@@ -324,9 +326,9 @@
       },
       {
         id: 'thief-gloves', anim: 'gloves', name: 'Thief Gloves', icon: 'art/thief-gloves-px36.png',
-        description: 'The Thief equips a pair of gloves that enhance his stealing abilities for 4 turns. During this time, Pickpocket will steal two items instead of one and will have no cooldown.',
+        description: 'The Thief equips a pair of gloves that enhance his stealing abilities for 4 turns. During this time, Pickpocket will steal two items instead of one and will have no cooldown. When used, the Thief generates 1 Luck point.',
         cost: ['random'], cooldown: 4, classes: ['Tactical', 'Instant'], target: 'self',
-        effects: [{ type: 'mode', mode: 'gloves', label: 'Thief Gloves', turns: 4 }],
+        effects: [{ type: 'mode', mode: 'gloves', label: 'Thief Gloves', turns: 4 }, { type: 'luck', amount: 1, on: 'self' }],
         fx: { delivery: 'self', impact: 'fantasy-spells/spell_attack_up_001' },
       },
       {
