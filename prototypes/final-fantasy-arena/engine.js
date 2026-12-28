@@ -640,6 +640,7 @@
         break;
       }
       case 'combo': addCombo(target, effect.amount, events); break;
+      case 'luck': addLuck(target, effect.amount, events); break;
       case 'tax': {
         // Doesn't stack: a second Dagger Stab refreshes the one that's there.
         const old = statusesOf(game, target, 'tax')[0];

@@ -145,6 +145,7 @@
       params: [n('tax', 'Extra random aether on the user\'s other skills until then', 0, 5, { optional: true })] },
     busy: { name: 'Can\'t use new skills', text: 'They can\'t use a new skill while it lasts (Swarm of Bats puts it on the user).', params: [turns(5)] },
     combo: { name: 'Combo points', needs: 'combo', text: 'Gives combo points, up to the passive\'s most.', params: [n('amount', 'Points', 1, 10, { default: 1 })] },
+    luck: { name: 'Luck points', needs: 'luck', text: 'Gives Luck points, up to the passive\'s most (Thief Gloves).', params: [n('amount', 'Points', 1, 5, { default: 1 })] },
   };
 
   /** Conditions any effect can have. */
@@ -230,7 +231,7 @@
       const count = int(raw?.count, 1, 3);
       if (count && count > 1) effect.count = count;
     }
-    if (type === 'combo' && !effect.on) effect.on = 'self';
+    if ((type === 'combo' || type === 'luck') && !effect.on) effect.on = 'self';
     if (type === 'afflict' && effect.once) delete effect.turns;
     return effect;
   }
@@ -437,6 +438,7 @@
       case 'fastChannel': return `The next harmful channeled skill deals all hits immediately.${effect.tax ? ` Until then, the user's other skills cost ${effect.tax} extra random aether.` : ''}`;
       case 'busy': return `${who[0].toUpperCase()}${who.slice(1)} can't use a new skill for ${plural(t, 'turn')}.`;
       case 'combo': return `The user gains ${plural(effect.amount, 'combo point')}.`;
+      case 'luck': return `The user gains ${plural(effect.amount, 'Luck point')}.`;
       default: return '';
     }
   }
