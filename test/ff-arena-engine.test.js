@@ -295,7 +295,10 @@ test('Thief: Luck, Dagger Stab, Pickpocket, Thief Gloves and Backflip', () => {
   fullRound(game);
   // Thief Gloves: two different items and no cooldown for 4 turns.
   game.aether = [{ ...all }, { ...all }];
-  use(game, 0, 'Thief Gloves', { side: 0, slot: 0 });
+  assert.equal(thief.luck, 0);
+  events = use(game, 0, 'Thief Gloves', { side: 0, slot: 0 });
+  assert.equal(thief.luck, 1, 'Thief Gloves gives a Luck point when used');
+  assert.ok(events.some(e => e.type === 'luck' && e.luck === 1), 'the Luck badge hears about it');
   fullRound(game);
   const [mine, theirs] = [game.aether[0].strength, game.aether[1].strength];
   events = use(game, 0, 'Pickpocket', enemy(1));
@@ -309,9 +312,19 @@ test('Thief: Luck, Dagger Stab, Pickpocket, Thief Gloves and Backflip', () => {
   assert.equal(engine.has(game, thief, 'invulnerable'), true);
   engine.endTurn(game);
   assert.equal(engine.targets(game, game.teams[1][0], skill('black-mage', 'Ice')).candidates.includes(thief), false);
-  assert.equal(thief.luck, 0);
+  assert.equal(thief.luck, 1);
   engine.endTurn(game);
-  assert.equal(thief.luck, 1, 'a Luck point when Backflip ends');
+  assert.equal(thief.luck, 2, 'a Luck point when Backflip ends');
+});
+
+test('Thief Gloves: a Luck point when used, never past the most he can store', () => {
+  const game = setup(['thief', 'monk', 'warrior']);
+  const thief = game.teams[0][0];
+  thief.luck = 3;
+  const events = use(game, 0, 'Thief Gloves', { side: 0, slot: 0 });
+  assert.equal(thief.luck, 3, 'already full: stays at 3');
+  assert.equal(events.some(e => e.type === 'luck'), false);
+  assert.match(byId('thief').skills[skill('thief', 'Thief Gloves')].description, /When used, the Thief generates 1 Luck point\./);
 });
 
 test('Thief items: Knife Sharpener, Iron Ring and Lucky Coin', () => {

@@ -14,6 +14,17 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-thief-gloves-luck',
+    id: '6a211c1100000000000000f8',
+    date: '2026-12-27',
+    title: 'Thief: Thief Gloves gives a Luck point',
+    paragraphs: [
+      'Using Thief Gloves now gives the Thief 1 Luck point straight away, on top of its 4 turns of better stealing. He still stores up to 3 Luck points, so the gloves give nothing extra when he is full.',
+    ],
+    sections: [{ character: 'thief', skills: ['thief-gloves'], text: 'Thief Gloves now says that the Thief generates 1 Luck point when it is used.' }],
+    link: { text: 'View Thief in Characters & Skills', href: '/final-fantasy/characters?character=thief' },
+  },
+  {
     key: 'ff-arena-lich-stop-time',
     id: '6a211c1100000000000000f4',
     date: '2026-12-27',
