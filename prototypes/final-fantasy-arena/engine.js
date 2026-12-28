@@ -469,7 +469,7 @@
   }
   const ITEM_NAMES = { health: 'a Health Potion', mana: 'a Mana Potion', knife: 'a Knife Sharpener', ring: 'an Iron Ring', coin: 'a Lucky Coin' };
 
-  function hurt(game, source, target, amount, skill, events, { piercing = false, affliction = false, fromSkill = false, direct = false } = {}) {
+  function hurt(game, source, target, amount, skill, events, { piercing = false, affliction = false, fromSkill = false, direct = false, noWrath = false } = {}) {
     if (!target.alive) return 0;
     // A skill of the Affliction class deals affliction damage with every hit.
     if (classesOf(skill).includes('Affliction')) affliction = true;
@@ -483,7 +483,8 @@
       .reduce((sum, status) => sum + status.amount, 0);
     const damageDown = affliction ? 0 : statusesOf(game, source, 'damageDown').reduce((sum, status) => sum + status.amount, 0);
     // Wrath of a Snake: every sword stack adds to every hit its owner deals.
-    const wrath = amount > 0 && source.fighter.passive?.wrath ? (source.wrath || 0) * source.fighter.passive.wrath : 0;
+    // `noWrath` (Flame Sword's burn, kito Dec 28): that damage gets nothing from the stacks.
+    const wrath = amount > 0 && !noWrath && source.fighter.passive?.wrath ? (source.wrath || 0) * source.fighter.passive.wrath : 0;
     let damage = Math.max(0, amount + wrath + vulnerable - damageDown);
     // Sleep: the next skill that damages them hits harder, and any damage wakes them.
     const sleep = statusesOf(game, target, 'sleep')[0];
@@ -576,7 +577,7 @@
       case 'damage': hurt(game, source, target, strike(effect.amount), skill, events, { piercing: effect.piercing, fromSkill: true }); break;
       case 'afflict':
         // `now` is a bigger first hit (Fira); `once` deals it all at once with nothing after.
-        if (!effect.once) addStatus(game, source, target, effect, skill, events);
+        if (!effect.once) addStatus(game, source, target, effect, skill, events, effect.noWrath ? { noWrath: true } : {});
         // `delay` (Flame Sword's burn): no hit now, only on the user's next turns.
         if (!effect.delay) hurt(game, source, target, strike(effect.now ?? effect.amount, true), skill, events, { affliction: true, fromSkill: true });
         break;
@@ -933,7 +934,7 @@
         if (halted(game, status, unit)) continue;
         const source = game.teams[status.casterSide][status.casterSlot] || unit;
         const skill = { name: status.skill, id: status.skillId, icon: status.icon, classes: status.classes, unignorable: status.unignorable };
-        if (status.kind === 'afflict') hurt(game, source, unit, status.amount, skill, events, { affliction: true });
+        if (status.kind === 'afflict') hurt(game, source, unit, status.amount, skill, events, { affliction: true, noWrath: status.noWrath });
         if (status.kind === 'regen') regen(game, source, unit, status.amount, skill, events);
         if (status.kind === 'bleed') hurt(game, source, unit, status.amount, skill, events, { piercing: true });
         if (status.kind === 'channel') {

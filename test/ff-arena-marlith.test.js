@@ -66,6 +66,17 @@ test('Flame Sword: Sword Slash hits every enemy for 10, then burns each for 5 af
   assert.equal(engine.targets(game, her, SLASH).mode, 'one');
 });
 
+test('the burn gets nothing from Wrath of a Snake, but the slash does (kito, Dec 28)', () => {
+  const { game, her, foes } = setup();
+  her.wrath = 3;
+  cast(game, 0, FLAME);
+  round(game);
+  cast(game, 0, SLASH);
+  assert.deepEqual(hp(foes), [75, 75, 75], '10 + 15');
+  round(game);
+  assert.deepEqual(hp(foes), [70, 70, 70], 'the burn stays 5');
+});
+
 test('Coil hits every turn and goes through invulnerability (Bypassing)', () => {
   const { game, foes } = setup();
   foes[0].statuses.push({ kind: 'invulnerable', until: 3 });

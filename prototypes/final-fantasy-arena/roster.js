@@ -45,7 +45,8 @@
  *   { type: 'busy', turns }                    the user can't use new skills (Swarm of Bats)
  *   { type: 'burnAether', from }               removes 1 aether of one of the `from` colours from their team
  *   channel takes `endless: true` (hits every turn until its class or a new cast ends it: Marlith's Coil).
- *   afflict takes `delay: true` (no hit now; the hits start on the user's next turn: Flame Sword's burn).
+ *   afflict takes `delay: true` (no hit now; the hits start on the user's next turn: Flame Sword's burn) and
+ *   `noWrath: true` (Wrath of a Snake's stacks don't add to it).
  *   Skill flags: `exclusive` (only one of this skill's effects at a time: using it again ends the old one),
  *   `uncleansable` (Cleanse and Regen can't take its effects off). A passive with `wrath` and `wrathMax` gains a stack
  *   each time an enemy skill damages its owner, and each stack adds `wrath` to every hit its owner deals (Marlith).
@@ -610,9 +611,10 @@
         description: 'Marlith slashes at an enemy dealing 10 damage.',
         cost: ['random'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemy',
         effects: [{ type: 'damage', amount: 10 }],
-        // Flame Sword: every enemy, and 5 affliction damage on her next turn (`delay`: nothing now).
+        // Flame Sword: every enemy, and 5 affliction damage on her next turn (`delay`: nothing now). The burn gets
+        // nothing from Wrath of a Snake (`noWrath`, kito Dec 28: "The burn shouldn't gain bonus damage from the passive").
         modes: { 'flame-sword': { target: 'enemies',
-          effects: [{ type: 'damage', amount: 10 }, { type: 'afflict', amount: 5, turns: 2, delay: true }] } },
+          effects: [{ type: 'damage', amount: 10 }, { type: 'afflict', amount: 5, turns: 2, delay: true, noWrath: true }] } },
         fx: hit,
       },
       {
@@ -641,8 +643,9 @@
     ],
     passive: {
       id: 'marlith-wrath-of-a-snake', name: 'Wrath of a Snake', icon: 'art/marlith-wrath-of-a-snake-px36.png', classes: ['Passive', 'Instant'],
-      description: 'Marlith gets stronger whenever she gets damaged. Whenever Marlith takes a harmful damaging skill, she gains a sword stack adding +5 to all her skills. This stack has a cap of 5.',
-      // Each enemy skill that damages her adds a stack: +`wrath` damage on everything she deals, up to `wrathMax` stacks.
+      description: 'Marlith gets stronger whenever she gets damaged. Whenever Marlith takes a harmful damaging skill, she gains a sword stack adding +5 to all her skills. This stack has a cap of 5. Flame Sword\'s burn doesn\'t gain this bonus.',
+      // Each enemy skill that damages her adds a stack: +`wrath` damage on everything she deals (not Flame Sword's
+      // burn), up to `wrathMax` stacks.
       wrath: 5, wrathMax: 5,
     },
   };
