@@ -14,6 +14,17 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-white-mage-regen',
+    id: '6a211c1100000000000000f7',
+    date: '2026-12-28',
+    title: 'White Mage: Regen heals more and shields the team',
+    paragraphs: [
+      'Regen now heals your whole team 20 health each turn instead of 15, and on the turn the White Mage uses it, everyone it reaches also gets 15 destructible defense for 1 turn.',
+    ],
+    sections: [{ character: 'white-mage', skills: ['white-mage-regen'], text: 'Regen heals 5 more each turn, and the turn it is used it also gives your team 15 destructible defense for 1 turn.' }],
+    link: { text: 'View White Mage in Characters & Skills', href: '/final-fantasy/characters?character=white-mage' },
+  },
+  {
     key: 'ff-arena-lich-stop-time',
     id: '6a211c1100000000000000f4',
     date: '2026-12-27',

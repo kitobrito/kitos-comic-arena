@@ -441,9 +441,10 @@
       },
       {
         id: 'white-mage-regen', anim: 'cast', overlay: 'fx-regen', name: 'Regen', icon: 'art/white-mage-regen-px36.png',
-        description: 'For 2 turns, heals your entire team 15HP and cleanses their harmful affliction skills each turn.',
+        description: 'For 2 turns, heals your entire team 20HP and cleanses their harmful affliction skills each turn. The turn it is used, your entire team also gains 15 points of destructible defense for 1 turn.',
         cost: ['random', 'random'], cooldown: 3, classes: ['Tactical', 'Control'], target: 'allies',
-        effects: [{ type: 'regen', amount: 15, turns: 2 }],
+        // kito, Dec 27: 5 more healing each turn (was 15), and 15 destructible defense for 1 turn on the turn it's used.
+        effects: [{ type: 'regen', amount: 20, turns: 2 }, { type: 'defense', amount: 15, turns: 1 }],
         fx: { delivery: 'support', impact: 'fantasy-spells/spell_heal_001' },
       },
       {

@@ -129,19 +129,19 @@ test('Control: Regen ends when the White Mage is stunned; helpful Control effect
   const game = setup(['white-mage', 'warrior', 'thief'], ['stunner', 'red-mage', 'black-mage'], [stunner]);
   game.teams[0].forEach(u => { u.hp = 50; });
   use(game, 0, named('white-mage', 'Regen'), ally(0));
-  assert.deepEqual(game.teams[0].map(u => u.hp), [65, 65, 65]);
+  assert.deepEqual(game.teams[0].map(u => u.hp), [70, 70, 70]);
   pass(game);
   use(game, 0, 0, ally(0)); // stun the White Mage
   assert.ok(!engine.effectsOn(game, game.teams[0][1]).some(e => e.kind === 'regen'), 'Regen is cancelled on everyone');
   pass(game);
-  assert.deepEqual(game.teams[0].map(u => u.hp), [65, 65, 65]);
+  assert.deepEqual(game.teams[0].map(u => u.hp), [70, 70, 70]);
 
   const second = setup(['white-mage', 'warrior', 'thief'], ['stunner', 'red-mage', 'black-mage'], [stunner]);
   second.teams[0].forEach(u => { u.hp = 50; });
   engine.execute(second, [{ slot: 0, skill: named('white-mage', 'Regen'), target: ally(0) }, { slot: 1, skill: 3, target: ally(1) }],
     engine.autoPayment(second.aether[0], ['random', 'random', 'random']));
   round(second);
-  assert.equal(second.teams[0][1].hp, 80, 'the Warrior parried, and Regen on him still healed');
+  assert.equal(second.teams[0][1].hp, 90, 'the Warrior parried, and Regen on him still healed');
 });
 
 test('Channeled: ends when its user uses a new skill', () => {
