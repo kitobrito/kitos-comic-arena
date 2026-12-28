@@ -86,7 +86,7 @@
       aether: [emptyPool(), emptyPool()], lastGain: [[], []], log: [],
       teams: teams.map((team, side) => team.map((id, slot) => ({
         id, side, slot, fighter: catalog.get(id), hp: MAX_HP, alive: true, statuses: [], readyAt: [0, 0, 0, 0], readyBy: {},
-        combo: 0, affinity: null, luck: catalog.get(id).passive?.luckStart || 0, jack: null, cooldownUp: {},
+        combo: 0, affinity: null, luck: catalog.get(id).passive?.luckStart || 0, jack: null, cooldownUp: {}, wrath: 0,
       }))),
     };
     for (const team of game.teams) for (const unit of team) rollAffinity(game, unit);
@@ -400,6 +400,8 @@
       classes: classesOf(skill), action: actionOf(skill), castHarmful: isHarmful(skill), cast: game.cast || 0,
       soulbound: tagged(skill, 'Soulbound'), bypassing: bypassing(skill), unignorable: tagged(skill, 'True'), invisible: tagged(skill, 'Invisible'),
       against: effect.against, what: effect.what, stunTurns: effect.stun || 0,
+      // Marlith's Coil: Cleanse and Regen can't take it off.
+      ...(skill.uncleansable ? { uncleansable: true } : {}),
       ...extra,
     };
     if (effect.permanent) {
@@ -480,7 +482,9 @@
       .filter(status => status.casterSide === source.side && status.casterSlot === source.slot)
       .reduce((sum, status) => sum + status.amount, 0);
     const damageDown = affliction ? 0 : statusesOf(game, source, 'damageDown').reduce((sum, status) => sum + status.amount, 0);
-    let damage = Math.max(0, amount + vulnerable - damageDown);
+    // Wrath of a Snake: every sword stack adds to every hit its owner deals.
+    const wrath = amount > 0 && source.fighter.passive?.wrath ? (source.wrath || 0) * source.fighter.passive.wrath : 0;
+    let damage = Math.max(0, amount + wrath + vulnerable - damageDown);
     // Sleep: the next skill that damages them hits harder, and any damage wakes them.
     const sleep = statusesOf(game, target, 'sleep')[0];
     if (sleep && fromSkill) damage += sleep.bonus;
@@ -508,6 +512,16 @@
     target.hp = Math.max(0, target.hp - damage);
     events.push({ type: 'damage', target: ref(target), amount: before - target.hp, hp: target.hp, absorbed, affliction, skill: skill.name });
     game.log.push(`${source.fighter.name}'s ${skill.name} deals ${before - target.hp} damage to ${target.fighter.name}.`);
+    // Wrath of a Snake: a sword stack for each enemy skill that damages her as it's used (once per skill, however many
+    // hits it has; damage over time from earlier turns doesn't add stacks).
+    const wrathMax = target.fighter.passive?.wrathMax;
+    if (wrathMax && game.casting && target.hp > 0 && target.hp < before && source.side !== target.side &&
+        target.wrathCast !== game.cast && (target.wrath || 0) < wrathMax) {
+      target.wrathCast = game.cast;
+      target.wrath = (target.wrath || 0) + 1;
+      events.push({ type: 'wrath', target: ref(target), wrath: target.wrath, max: wrathMax });
+      game.log.push(`${target.fighter.name}'s ${target.fighter.passive.name}: ${target.wrath} sword stack${target.wrath === 1 ? '' : 's'}.`);
+    }
     const rotting = source.fighter.passive?.rottingEarth;
     if (target.hp > 0 && target.hp < before && source.side !== target.side && rotting &&
         !ignores(game, target, 'healBlock')) {
@@ -519,6 +533,7 @@
       target.alive = false;
       target.statuses = target.statuses.filter(status => status.permanent && status.harmful);
       target.combo = 0;
+      target.wrath = 0;
       events.push({ type: 'death', target: ref(target), killer: ref(source), killerId: source.id, skillId: skill.id });
       game.log.push(`${target.fighter.name} is defeated.`);
       // Soulbound effects end when their user dies, and so do Ongoing, Control and Channeled ones (Instant ones carry on).
@@ -562,7 +577,8 @@
       case 'afflict':
         // `now` is a bigger first hit (Fira); `once` deals it all at once with nothing after.
         if (!effect.once) addStatus(game, source, target, effect, skill, events);
-        hurt(game, source, target, strike(effect.now ?? effect.amount, true), skill, events, { affliction: true, fromSkill: true });
+        // `delay` (Flame Sword's burn): no hit now, only on the user's next turns.
+        if (!effect.delay) hurt(game, source, target, strike(effect.now ?? effect.amount, true), skill, events, { affliction: true, fromSkill: true });
         break;
       case 'channel': {
         const turns = effect.turns || 1;
@@ -573,8 +589,10 @@
         } else {
           addStatus(game, source, target, effect, skill, events, { hitsLeft: turns - 1, healMissing: effect.healMissing,
             lowCooldownUp: effect.lowCooldownUp, drainHealth: effect.drainHealth, finalDamage: effect.finalDamage,
-            finish: ctx.silence ? [] : effect.finish, beam: skill.beam });
-          channelTick(game, source, target, effect, skill, events, turns <= 1, { strike, silence: ctx.silence });
+            finish: ctx.silence ? [] : effect.finish, beam: skill.beam,
+            // `endless` (Marlith's Coil): it keeps hitting until its class or a new Coil ends it.
+            ...(effect.endless ? { endless: true, hitsLeft: Infinity, until: Number.MAX_SAFE_INTEGER } : {}) });
+          channelTick(game, source, target, effect, skill, events, !effect.endless && turns <= 1, { strike, silence: ctx.silence });
         }
         break;
       }
@@ -651,7 +669,7 @@
         const before = target.statuses.length;
         const goes = status => (effect.kind === 'harmful' ? status.harmful && status.casterSide !== target.side
           : effect.kind === 'helpful' ? !status.harmful && status.casterSide === target.side : status.kind === effect.kind || (effect.kind === 'afflict' && status.kind === 'channel' && status.classes?.includes('Affliction')));
-        target.statuses = target.statuses.filter(status => !goes(status));
+        target.statuses = target.statuses.filter(status => status.uncleansable || !goes(status));
         if (target.statuses.length !== before) events.push({ type: 'cleanse', target: ref(target), kind: effect.kind, skill: skill.name });
         break;
       }
@@ -662,6 +680,7 @@
           target.hp = 0;
           target.statuses = target.statuses.filter(status => status.permanent && status.harmful);
           target.combo = 0;
+          target.wrath = 0;
           source.cooldownUp = { ...source.cooldownUp, [skill.id]: (source.cooldownUp?.[skill.id] || 0) + (effect.cooldownUp || 0) };
           ctx.revived = true;
           events.push({ type: 'revive', target: ref(target), skill: skill.name });
@@ -757,8 +776,8 @@
     const healed = restoreHealth(game, target, amount);
     events.push({ type: 'heal', target: ref(target), amount: healed, hp: target.hp, skill: skill.name });
     const count = target.statuses.length;
-    target.statuses = target.statuses.filter(status => status.kind !== 'afflict' &&
-      !(status.kind === 'channel' && status.classes?.includes('Affliction')));
+    target.statuses = target.statuses.filter(status => status.uncleansable || (status.kind !== 'afflict' &&
+      !(status.kind === 'channel' && status.classes?.includes('Affliction'))));
     if (target.statuses.length !== count) events.push({ type: 'cleanse', target: ref(target), kind: 'afflict', skill: skill.name });
   }
 
@@ -781,7 +800,9 @@
     planCosts(game, side, plan).filter(cost => cost !== 'random').forEach(cost => { pool[cost] -= 1; });
     payment.forEach(type => { pool[type] -= 1; });
     const events = [];
-    plan.forEach((entry, order) => {
+    // While a turn's skills are used (not their effects on later turns): Wrath of a Snake counts skills as they hit.
+    game.casting = true;
+    try { plan.forEach((entry, order) => {
       if (game.winner !== null) return;
       const unit = game.teams[side][entry.slot];
       const skill = skills[order];
@@ -792,12 +813,15 @@
       else unit.readyAt[entry.skill] = readyAgain;
       if (!unit.alive || blocked(game, unit, skill)) return;
       game.cast = (game.cast || 0) + 1;
-      // Channeled: the user's earlier Channeled effects end when they use a new skill.
+      // Channeled: the user's earlier Channeled effects end when they use a new skill. An `exclusive` skill (Coil) also
+      // ends the user's earlier effects from that same skill, so it is only ever on one enemy.
       for (const team of game.teams) for (const other of team) {
         for (const status of live(game, other)) {
-          if (status.action !== 'Channeled' || status.casterSide !== unit.side || status.casterSlot !== unit.slot) continue;
+          if (status.casterSide !== unit.side || status.casterSlot !== unit.slot) continue;
+          const again = skill.exclusive && status.skillId === skill.id;
+          if (status.action !== 'Channeled' && !again) continue;
           status.until = game.turn;
-          events.push({ type: 'cancel', target: ref(other), skill: status.skill, kind: status.kind, why: 'new skill' });
+          events.push({ type: 'cancel', target: ref(other), skill: status.skill, kind: status.kind, why: again ? 'used again' : 'new skill' });
         }
       }
       const chosen = [unitAt(game, entry.target), mode === 'two' ? unitAt(game, entry.target2) : null];
@@ -895,7 +919,7 @@
         checkWinner(game);
       }
       sweep(game, events);
-    });
+    }); } finally { game.casting = false; }
     return events;
   }
 
@@ -992,7 +1016,7 @@
       if (effect.on === 'self') continue;
       if (effect.type === 'damage') score += effect.amount * (skill.scale || 1) * (skill.hits || 1);
       if (effect.type === 'afflict') score += (effect.now ?? effect.amount) + (effect.once ? 0 : effect.amount * ((effect.turns || 1) - 1));
-      if (effect.type === 'channel') score += effect.amount * (effect.turns || 1);
+      if (effect.type === 'channel') score += effect.amount * (effect.endless ? 3 : effect.turns || 1);
       if (effect.type === 'chain') score += effect.amount * 2;
       if (effect.type === 'comboStrike') score += effect.perPoint * unit.combo;
       if (effect.type === 'stun' || effect.type === 'sleep') score += 12;

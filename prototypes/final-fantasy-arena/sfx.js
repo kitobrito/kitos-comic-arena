@@ -71,6 +71,11 @@
     'lich-deathfrost': 'blizzara',                // Blizzara (105_se07)
     'lich-stop-time': 'paralyzing-gaze',          // paralyzing gaze (107_se14)
     'lich-rotting-earth': 'poison-gas',           // poison gas damage (107_se25)
+    'marlith-sword-slash': 'big-slash',           // big slash (100_se09)
+    'marlith-coil': 'rapid-hits',                 // rapid hits (100_se17), the squeeze
+    'marlith-flame-sword': 'fira',                // Fira (105_se01)
+    'marlith-slither-away': 'run-away',           // running away (200_se09)
+    'marlith-wrath-of-a-snake': 'strength-up',    // Temper (106_se03), as a sword stack lands
     'vampire-lord-swarm-of-bats': 'bats',          // turning into bats (023_se00), first 3 seconds
   };
   const CLASS_SOUNDS = {

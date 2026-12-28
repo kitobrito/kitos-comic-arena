@@ -85,10 +85,12 @@
       params: [n('amount', 'Damage', 0, 200, { default: 20 }), { key: 'piercing', label: 'Piercing (ignores damage reduction)', kind: 'bool' }] },
     afflict: { name: 'Affliction damage over time', harmful: true, text: 'Affliction damage now and on each of the user\'s next turns. Goes through damage reduction and destructible defense.',
       params: [n('amount', 'Damage each turn', 0, 100, { default: 5 }), n('turns', 'Hits in all (turns)', 1, 10, { default: 3 }),
-        n('now', 'First hit (blank: same as the others)', 0, 100, { optional: true }), { key: 'once', label: 'All at once (one hit, nothing after)', kind: 'bool' }] },
+        n('now', 'First hit (blank: same as the others)', 0, 100, { optional: true }), { key: 'once', label: 'All at once (one hit, nothing after)', kind: 'bool' },
+        { key: 'delay', label: 'No hit now: the hits start on the user\'s next turn', kind: 'bool' }] },
     channel: { name: 'Damage each turn', harmful: true, text: 'Damage now and on each of the user\'s next turns, `turns` hits in all. Its class decides if a stun or invulnerability stops it.',
       params: [n('amount', 'Damage each hit', 0, 100, { default: 10 }), n('turns', 'Hits in all (turns)', 1, 10, { default: 2 }),
         { key: 'piercing', label: 'Piercing', kind: 'bool' }, { key: 'drainHealth', label: 'Steals health instead of dealing damage', kind: 'bool' },
+        { key: 'endless', label: 'Keeps hitting every turn until its class ends it (Coil)', kind: 'bool' },
         n('finalDamage', 'Extra piercing damage on the last hit', 0, 100, { optional: true }), n('combo', 'Combo points for the user each hit', 0, 5, { optional: true, needs: 'combo' }),
         { key: 'healMissing', label: 'Heals the user this share of their missing health on the last hit (%)', kind: 'percent', optional: true },
         n('lowCooldownUp', 'Each hit on a target at 50 health or less adds this many turns to their cooldowns', 0, 3, { optional: true })] },
@@ -408,8 +410,10 @@
     switch (effect.type) {
       case 'damage': return `Deals ${effect.amount}${effect.piercing ? ' piercing' : ''} damage to ${who}.`;
       case 'afflict': return effect.once ? `Deals ${effect.amount} affliction damage to ${who}.`
+        : effect.delay ? `Deals ${effect.amount} affliction damage to ${who} on each of the user's next ${plural(t - 1, 'turn')}.`
         : `Deals ${effect.now ?? effect.amount} affliction damage to ${who}, then ${effect.amount} each turn for ${plural(t - 1, 'turn')}.`;
-      case 'channel': return `Deals ${effect.amount}${effect.piercing ? ' piercing' : ''} damage to ${who} each turn for ${plural(t, 'turn')}.`;
+      case 'channel': if (effect.endless) return `Deals ${effect.amount}${effect.piercing ? ' piercing' : ''} damage to ${who} every turn until it ends.`;
+        return `Deals ${effect.amount}${effect.piercing ? ' piercing' : ''} damage to ${who} each turn for ${plural(t, 'turn')}.`;
       case 'chain': return `Deals ${effect.amount}${effect.piercing ? ' piercing' : ''} damage to ${who}, then jumps to a different enemy each turn until every enemy has been hit.`;
       case 'leech': return `Steals ${effect.amount} health from ${who}${t > 1 ? ` each turn for ${plural(t, 'turn')}` : ''}${effect.low ? ` (${effect.amount + effect.low} at 50 health or less)` : ''}.`;
       case 'bleed': return `Spends ${plural(effect.luck || 0, 'Luck point')} to make ${who} bleed for ${effect.amount} piercing damage each turn for ${plural(t, 'turn')}.`;

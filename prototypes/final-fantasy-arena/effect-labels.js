@@ -33,7 +33,7 @@
     healBlock: () => 'Healing Blocked',
     damageDown: () => 'Damage Down',
     vulnerable: () => 'Rotting Earth',
-    channel: status => status.classes?.includes('Affliction') ? 'Afflicted' : null,
+    channel: status => status.classes?.includes('Affliction') ? 'Afflicted' : status.endless ? 'Coiled' : null,
   };
   const ORDER = Object.keys(NAMES);
   // How many names stand over one head at once; past that the last place takes turns through the rest.
