@@ -82,7 +82,8 @@
    */
   const EFFECTS = {
     damage: { name: 'Damage', harmful: true, text: 'Deals damage. Damage reduction and destructible defense take some of it, unless it is piercing.',
-      params: [n('amount', 'Damage', 0, 200, { default: 20 }), { key: 'piercing', label: 'Piercing (ignores damage reduction)', kind: 'bool' }] },
+      params: [n('amount', 'Damage', 0, 200, { default: 20 }), { key: 'piercing', label: 'Piercing (ignores damage reduction)', kind: 'bool' },
+        { key: 'luckPiercing', label: 'Piercing when the skill spends a Luck point on a bleed (Dagger Stab)', kind: 'bool', needs: 'luck' }] },
     afflict: { name: 'Affliction damage over time', harmful: true, text: 'Affliction damage now and on each of the user\'s next turns. Goes through damage reduction and destructible defense.',
       params: [n('amount', 'Damage each turn', 0, 100, { default: 5 }), n('turns', 'Hits in all (turns)', 1, 10, { default: 3 }),
         n('damageDown', 'Lower non-affliction damage after each hit', 0, 100, { optional: true }), n('now', 'First hit (blank: same as the others)', 0, 100, { optional: true }), { key: 'once', label: 'All at once (one hit, nothing after)', kind: 'bool' }] },
@@ -203,6 +204,7 @@
         const number = int(value, 0, 100);
         if (number) effect[param.key] = number / 100;
       } else if (param.kind === 'bool') {
+        if (param.needs === 'luck' && !passive?.luckMax) continue;
         if (value === true || value === 'true' || value === 'on') effect[param.key] = true;
       } else if (param.kind === 'select') {
         const option = param.options.find(entry => entry.value === value);
@@ -413,7 +415,7 @@
   function sentence(effect, who) {
     const t = effect.turns || 1;
     switch (effect.type) {
-      case 'damage': return `Deals ${effect.amount}${effect.piercing ? ' piercing' : ''} damage to ${who}.`;
+      case 'damage': return `Deals ${effect.amount}${effect.piercing ? ' piercing' : ''} damage to ${who}${effect.luckPiercing && !effect.piercing ? ' (piercing when it spends a Luck point)' : ''}.`;
       case 'afflict': return effect.once ? `Deals ${effect.amount} affliction damage to ${who}.`
         : `Deals ${effect.now ?? effect.amount} affliction damage to ${who}, then ${effect.amount} each turn for ${plural(t - 1, 'turn')}.`;
       case 'randomFollowup': return `Hits a random enemy for ${effect.amount} on each of the next ${plural(t - 1, 'turn')}.`;

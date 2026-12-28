@@ -14,6 +14,18 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-thief-mug',
+    id: '6a211c1100000000000000fa',
+    date: '2026-12-28',
+    title: 'Thief: Mug, and Dagger Stab pierces with Luck',
+    paragraphs: [
+      'While Thief Gloves is on, Pickpocket becomes Mug. Mug has the same cost, picture and animation as Pickpocket, deals 10 damage, steals two items and has no cooldown. When the gloves come off, the slot is Pickpocket again.',
+      'When Dagger Stab spends a Luck point on its critical strike, its 20 damage is now piercing damage, so damage reduction doesn\'t lower it.',
+    ],
+    sections: [{ character: 'thief', skills: ['thief-dagger-stab', 'thief-mug', 'thief-gloves'], text: 'Mug is new in Pickpocket\'s slot while Thief Gloves is on. Dagger Stab and Thief Gloves now say so too.' }],
+    link: { text: 'View Thief in Characters & Skills', href: '/final-fantasy/characters?character=thief' },
+  },
+  {
     key: 'ff-arena-tiamat',
     id: '6a211c1100000000000000f5',
     date: '2026-12-28',

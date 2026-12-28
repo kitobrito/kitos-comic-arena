@@ -6,7 +6,8 @@
  * Each skill takes: name, description, icon (picture in art/), cost (strength, intelligence, vitality,
  * wisdom, random), cooldown (own turns), classes, target ('enemy', 'enemies', 'ally', 'allies', 'self'),
  * and effects. Effects land on every target in order, or on the user with on: 'self'.
- *   { type: 'damage', amount, piercing }       damage (piercing ignores damage reduction)
+ *   { type: 'damage', amount, piercing }       damage (piercing ignores damage reduction); `luckPiercing`: piercing when
+ *                                              the same cast spends a Luck point on its bleed (Dagger Stab)
  *   { type: 'afflict', amount, turns }         affliction damage now and on each of the user's next turns,
  *                                              `turns` hits in all (ignores defense and reduction)
  *   { type: 'heal', amount }                   restores health
@@ -274,6 +275,25 @@
     ],
   };
 
+  // The Thief's Pickpocket items, shown as pictures under the description, each with a few words (`short`, where
+  // {strength} and {wisdom} draw that aether's crystal); tapping one shows its full `text`. Ids match the engine's ITEMS.
+  const thiefItems = [
+    { id: 'health', name: 'Health Potion', icon: 'art/thief-item-health-px16.png', short: '+15 health', text: 'Restores 15 health to the Thief.' },
+    { id: 'mana', name: 'Mana Potion', icon: 'art/thief-item-mana-px16.png', short: 'Steal {strength}\u00a0or\u00a0{wisdom}', text: 'Steals 1 Red or White Aether.' },
+    { id: 'knife', name: 'Knife Sharpener', icon: 'art/thief-item-knife-px16.png', short: '+5 damage, 3 turns', text: 'Increases the Thief\'s damage by 5 for 3 turns.' },
+    { id: 'ring', name: 'Iron Ring', icon: 'art/thief-item-ring-px16.png', short: '+15 DD, 2 turns', text: 'Grants the Thief 15 destructible defense for 2 turns.' },
+    { id: 'coin', name: 'Lucky Coin', icon: 'art/thief-item-coin-px16.png', short: '+1 Luck', text: 'Generates 1 Luck point.' },
+  ];
+  // Mug (kito, Dec 28): Pickpocket's slot while Thief Gloves is on. Same cost, picture and animation, no cooldown,
+  // and it hits for 10 as it steals two items. It deals damage, so its class is Physical.
+  const thiefMug = {
+    id: 'thief-mug', anim: 'steal', name: 'Mug', icon: 'art/thief-pickpocket-px36.png',
+    description: 'While Thief Gloves is on, Pickpocket becomes Mug. The Thief strikes one enemy for 10 damage and steals 2 of these items from their pocket at random. Their bonuses stack, but the same item can\'t be stolen twice in one turn.',
+    items: thiefItems,
+    cost: ['vitality'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemy',
+    effects: [{ type: 'damage', amount: 10 }, { type: 'steal', count: 2 }],
+    fx: { delivery: 'melee', impact: 'impacts/directional_impact_003' },
+  };
   const thief = {
     id: 'thief',
     group: 'job', // job characters count for the Vampire Lord's mission
@@ -296,31 +316,24 @@
     skills: [
       {
         id: 'thief-dagger-stab', anim: 'stab', name: 'Dagger Stab', icon: 'art/thief-dagger-stab-px36.png',
-        description: 'The Thief stabs one enemy, dealing 20 damage and increasing the cost of their skills by 1 random Aether for 2 turns. If the Thief has a Luck point, he consumes 1 to critically strike the enemy, causing them to bleed for 5 piercing damage each turn for 2 turns. The cost increase does not stack but can be refreshed. The bleeding damage stacks and cannot be increased.',
+        description: 'The Thief stabs one enemy, dealing 20 damage and increasing the cost of their skills by 1 random Aether for 2 turns. If the Thief has a Luck point, he consumes 1 to critically strike the enemy: the 20 damage becomes piercing damage, and they bleed for 5 piercing damage each turn for 2 turns. The cost increase does not stack but can be refreshed. The bleeding damage stacks and cannot be increased.',
         cost: ['vitality'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemy',
-        effects: [{ type: 'damage', amount: 20 }, { type: 'tax', amount: 1, turns: 2 }, { type: 'bleed', amount: 5, turns: 2, luck: 1 }],
+        effects: [{ type: 'damage', amount: 20, luckPiercing: true }, { type: 'tax', amount: 1, turns: 2 }, { type: 'bleed', amount: 5, turns: 2, luck: 1 }],
         fx: { delivery: 'melee', impact: 'impacts/directional_impact_004' },
       },
       {
         id: 'thief-pickpocket', anim: 'steal', name: 'Pickpocket', icon: 'art/thief-pickpocket-px36.png',
         description: 'The Thief steals 1 of these items from an enemy\'s pocket at random. Their bonuses stack, but the same item can\'t be stolen twice in one turn.',
-        // Shown as pictures under the description, each with a few words (`short`, where {strength} and {wisdom}
-        // draw that aether's crystal); tapping one shows its full `text`. Ids match the engine's ITEMS.
-        items: [
-          { id: 'health', name: 'Health Potion', icon: 'art/thief-item-health-px16.png', short: '+15 health', text: 'Restores 15 health to the Thief.' },
-          { id: 'mana', name: 'Mana Potion', icon: 'art/thief-item-mana-px16.png', short: 'Steal {strength}\u00a0or\u00a0{wisdom}', text: 'Steals 1 Red or White Aether.' },
-          { id: 'knife', name: 'Knife Sharpener', icon: 'art/thief-item-knife-px16.png', short: '+5 damage, 3 turns', text: 'Increases the Thief\'s damage by 5 for 3 turns.' },
-          { id: 'ring', name: 'Iron Ring', icon: 'art/thief-item-ring-px16.png', short: '+15 DD, 2 turns', text: 'Grants the Thief 15 destructible defense for 2 turns.' },
-          { id: 'coin', name: 'Lucky Coin', icon: 'art/thief-item-coin-px16.png', short: '+1 Luck', text: 'Generates 1 Luck point.' },
-        ],
+        items: thiefItems, // shown as pictures under the description (see thiefItems)
         cost: ['vitality'], cooldown: 1, classes: ['Tactical', 'Instant'], target: 'enemy',
         effects: [{ type: 'steal', count: 1 }],
-        modes: { gloves: { cooldown: 0, steals: 2 } },
+        // While Thief Gloves is on, this slot is Mug (kito, Dec 28): same cost, picture and animation, no cooldown.
+        swapWhile: 'gloves', swap: thiefMug,
         fx: { delivery: 'melee', impact: 'impacts/directional_impact_003' },
       },
       {
         id: 'thief-gloves', anim: 'gloves', name: 'Thief Gloves', icon: 'art/thief-gloves-px36.png',
-        description: 'The Thief equips a pair of gloves that enhance his stealing abilities for 4 turns. During this time, Pickpocket will steal two items instead of one and will have no cooldown. When used, the Thief generates 1 Luck point.',
+        description: 'The Thief equips a pair of gloves that enhance his stealing abilities for 4 turns. During this time, Pickpocket becomes Mug, which deals 10 damage, steals two items instead of one and has no cooldown. When used, the Thief generates 1 Luck point.',
         cost: ['random'], cooldown: 4, classes: ['Tactical', 'Instant'], target: 'self',
         effects: [{ type: 'mode', mode: 'gloves', label: 'Thief Gloves', turns: 4 }, { type: 'luck', amount: 1, on: 'self' }],
         fx: { delivery: 'self', impact: 'fantasy-spells/spell_attack_up_001' },

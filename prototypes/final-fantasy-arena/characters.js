@@ -454,13 +454,18 @@
 
     var current = T.skillsOf(fighter);
     var slots = {};
+    var modeLabel = function (who, mode) {
+      var found = null;
+      who.skills.forEach(function (entry) { (entry.effects || []).forEach(function (effect) { if (!found && effect.type === 'mode' && effect.mode === mode) found = effect.label; }); });
+      return found || mode;
+    };
     fighter.skills.forEach(function (skill, index) {
       slots[skill.id] = 'Skill ' + (index + 1);
       Object.keys(skill.jack || {}).forEach(function (type) {
         var info = data.aether[type] || { name: type };
         slots[skill.jack[type].id] = 'Skill ' + (index + 1) + ' with ' + info.name + ' aether';
       });
-      if (skill.swap) slots[skill.swap.id] = 'Skill ' + (index + 1) + ' while ' + skill.name + ' cools down';
+      if (skill.swap) slots[skill.swap.id] = 'Skill ' + (index + 1) + (skill.swapWhile ? ' while ' + modeLabel(fighter, skill.swapWhile) + ' is on' : ' while ' + skill.name + ' cools down');
     });
     var skills = T.skillsOf(base).map(function (skillBase) {
       var skill = current.find(function (entry) { return entry.id === skillBase.id; });
