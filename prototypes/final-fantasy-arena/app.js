@@ -331,13 +331,16 @@
   const shownOf = fighterUnit => battle.shown?.get(shownKey(fighterUnit)) || fighterUnit;
   const hpOf = fighterUnit => shownOf(fighterUnit).hp;
   const standing = fighterUnit => shownOf(fighterUnit).alive;
+  // Marilith's Wrath of a Snake: her sword stacks as far as the turn has played, and her angry face while she has any.
+  const wrathOf = fighterUnit => (standing(fighterUnit) ? shownOf(fighterUnit).wrath ?? fighterUnit.wrath ?? 0 : 0);
+  const faceOf = fighterUnit => (fighterUnit.fighter.angryPortrait && wrathOf(fighterUnit) > 0 ? fighterUnit.fighter.angryPortrait : fighterUnit.fighter.portrait);
   function setShown(ref, change) {
     const now = battle.shown?.get(shownKey(ref));
     if (now) Object.assign(now, change);
   }
   /** Works out one step of a turn (run gives its events) and plays it, showing health and falls as they happen. */
   async function playStep(game, run) {
-    const shown = new Map(game.teams.flat().map(fighterUnit => [shownKey(fighterUnit), { hp: fighterUnit.hp, alive: fighterUnit.alive }]));
+    const shown = new Map(game.teams.flat().map(fighterUnit => [shownKey(fighterUnit), { hp: fighterUnit.hp, alive: fighterUnit.alive, wrath: fighterUnit.wrath || 0 }]));
     battle.shown = shown;
     try {
       await playEvents(run());
@@ -377,7 +380,7 @@
       dataset: { characterId: fighterUnit.id, sideIndex: String(fighterUnit.side), slot: String(fighterUnit.slot) },
       'aria-label': `${fighterUnit.fighter.name}, ${hpOf(fighterUnit)} health${targetable ? ', can be targeted' : ''}`,
       onclick: () => clickCard(fighterUnit),
-    }, el('img', { class: 'character-face', src: fighterUnit.fighter.portrait, alt: '' }),
+    }, el('img', { class: 'character-face', src: faceOf(fighterUnit), alt: '' }),
     nameLine(fighterUnit.fighter.name, { class: 'ff-card-name' }), passiveBadge(fighterUnit), hpBox(fighterUnit));
   }
 
@@ -392,6 +395,11 @@
     if (passive.luckMax) {
       return el('span', { class: 'ff-badge ff-combo ff-luck', dataset: { luck: String(fighterUnit.luck) }, title: passive.name },
         'LUCK ', ...Array.from({ length: passive.luckMax }, (_, i) => el('i', { class: i < fighterUnit.luck ? 'on' : '' })));
+    }
+    if (passive.wrathMax) {
+      const wrath = wrathOf(fighterUnit);
+      return el('span', { class: 'ff-badge ff-combo ff-wrath', dataset: { wrath: String(wrath) }, title: passive.name },
+        'WRATH ', ...Array.from({ length: passive.wrathMax }, (_, i) => el('i', { class: i < wrath ? 'on' : '' })));
     }
     if (fighterUnit.affinity) {
       const affinity = AFFINITY_INFO[fighterUnit.affinity] || { name: fighterUnit.affinity, colour: '#fff' };
@@ -418,6 +426,7 @@
     afflict: status => `Takes ${status.amount} affliction damage each turn.`,
     mode: status => `${status.label || status.skill} is active.`,
     channel: status => status.drainHealth ? `Loses ${status.amount} health each turn to ${status.source}.`
+      : status.endless ? `Takes ${status.amount} damage each turn from ${status.source} until ${status.source} is stunned or dies.${status.uncleansable ? ' Can\'t be cleansed.' : ''}`
       : `Takes ${status.amount} ${status.classes?.includes('Affliction') ? 'affliction ' : ''}damage each turn from ${status.source}.`,
     randomFollowup: status => `Hits a random enemy for ${status.amount} damage on each of the next two turns after casting.`,
     chain: status => `The lightning will chain to an enemy it hasn't struck yet each turn.`,
@@ -438,8 +447,8 @@
   const statusLine = status => `${STATUS_TEXT[status.kind]?.(status) || status.kind}${HALTED[status.halted] || ''}${status.ignored ? ' Ignored.' : ''}`;
   // The effects the person looking at the screen can see (Invisible ones only show to their own team).
   const shownEffects = fighterUnit => E.effectsOn(battle.game, fighterUnit, viewSide());
-  const effectTime = (status, left) => status.kind === 'fastChannel' ? 'Until used' : status.permanent ? 'Permanent' : `${left} turn${left === 1 ? '' : 's'} left`;
-  const effectCounter = (status, left) => status.kind === 'fastChannel' ? '1×' : status.permanent ? '∞' : String(left);
+  const effectTime = (status, left) => status.kind === 'fastChannel' ? 'Until used' : status.permanent ? 'Permanent' : status.endless ? 'Until it ends' : `${left} turn${left === 1 ? '' : 's'} left`;
+  const effectCounter = (status, left) => status.kind === 'fastChannel' ? '1×' : status.permanent || status.endless ? '∞' : String(left);
   function effects(fighterUnit) {
     const game = battle.game;
     return el('div', { class: 'ff-effects' }, shownEffects(fighterUnit).map(status => {
@@ -571,7 +580,7 @@
     lines.push(stats, el('div', { class: 'pb-opp-team' }, ...team.map(fighterUnit => el('button', {
       type: 'button', class: `pb-opp-char${standing(fighterUnit) ? '' : ' is-dead'}`, 'aria-label': `Read about ${fighterUnit.fighter.name}`,
       onclick: () => phoneCardClick(fighterUnit),
-    }, el('img', { src: fighterUnit.fighter.portrait, alt: '' }), nameTile(fighterUnit.fighter.name),
+    }, el('img', { src: faceOf(fighterUnit), alt: '' }), nameTile(fighterUnit.fighter.name),
     el('small', {}, standing(fighterUnit) ? `HP ${hpOf(fighterUnit)}/${E.MAX_HP}` : 'KO')))));
     return lines;
   }
@@ -622,6 +631,7 @@
     const passive = fighterUnit.fighter.passive;
     if (!passive) return;
     const now = passive.comboMax ? `${fighterUnit.combo} of ${passive.comboMax} combo points stored.`
+      : passive.wrathMax ? `${wrathOf(fighterUnit)} of ${passive.wrathMax} sword stacks: +${wrathOf(fighterUnit) * passive.wrath} damage on her hits (not Flame Sword's burn).`
       : passive.luckMax ? `${fighterUnit.luck} of ${passive.luckMax} Luck points stored.`
       : fighterUnit.affinity ? `Current affinity: ${AFFINITY_INFO[fighterUnit.affinity]?.name || fighterUnit.affinity}.` : '';
     info(el('h3', {}, `${fighterUnit.fighter.name}: Passive: ${passive.name}`), el('p', { class: 'ff-rich' }, rich(passive.description)), now ? el('p', { class: 'ff-hint ff-now' }, now) : null);
@@ -796,7 +806,7 @@
       dataset: { characterId: fighterUnit.id, sideIndex: String(fighterUnit.side), slot: String(fighterUnit.slot) },
       'aria-label': `${fighterUnit.fighter.name}, ${hpOf(fighterUnit)} health${targetable ? ', can be targeted' : ''}`,
       onclick: open, onkeydown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } },
-    }, el('img', { class: 'character-face', src: fighterUnit.fighter.portrait, alt: '' }),
+    }, el('img', { class: 'character-face', src: faceOf(fighterUnit), alt: '' }),
     nameLine(fighterUnit.fighter.name, { class: 'ff-card-name' }), passiveBadge(fighterUnit),
     el('span', { class: 'pb-slots' }, slots.slice(0, 6)), hpBox(fighterUnit)), fighterUnit);
   }
@@ -899,6 +909,7 @@
     });
     const passive = fighterUnit.fighter.passive;
     const passiveNow = !passive ? '' : passive.comboMax ? `${fighterUnit.combo} of ${passive.comboMax} combo points. `
+      : passive.wrathMax ? `${wrathOf(fighterUnit)} of ${passive.wrathMax} sword stacks (+${wrathOf(fighterUnit) * passive.wrath} damage). `
       : passive.luckMax ? `${fighterUnit.luck} of ${passive.luckMax} Luck points. `
       : passive.jack && fighterUnit.jack ? `Slot 1 is ${E.skillAt(game, fighterUnit, 0).name} (${AETHER_INFO[fighterUnit.jack].name} Aether). `
       : fighterUnit.affinity ? `Affinity: ${AFFINITY_INFO[fighterUnit.affinity]?.name || fighterUnit.affinity}. ` : '';
@@ -1019,7 +1030,7 @@
       dataset: { characterId: fighterUnit.id, sideIndex: String(fighterUnit.side), slot: String(fighterUnit.slot) },
       'aria-label': `${fighterUnit.fighter.name}, ${hpOf(fighterUnit)} health${targetable ? ', can be targeted' : ''}`,
       onclick: open, onkeydown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } },
-    }, el('img', { class: 'character-face', src: fighterUnit.fighter.portrait, alt: '' }), rankHat(fighterUnit.side), hpBox(fighterUnit));
+    }, el('img', { class: 'character-face', src: faceOf(fighterUnit), alt: '' }), rankHat(fighterUnit.side), hpBox(fighterUnit));
   }
   function classicSkill(fighterUnit, index, mine, queued) {
     const game = battle.game;
@@ -1874,6 +1885,22 @@
           const badge = cardOf(event.target)?.querySelector('.ff-combo');
           badge?.querySelectorAll('i').forEach((dot, i) => dot.classList.toggle('on', i < event.combo));
           if (badge) badge.dataset.combo = String(event.combo);
+          break;
+        }
+        case 'wrath': {
+          // Wrath of a Snake: one more sword stack. Her face turns angry and the badge fills in.
+          setShown(event.target, { wrath: event.wrath });
+          const target = unit(event.target);
+          for (const node of cardsOf(event.target)) {
+            const badge = node.querySelector('.ff-wrath');
+            badge?.querySelectorAll('i').forEach((dot, i) => dot.classList.toggle('on', i < event.wrath));
+            if (badge) badge.dataset.wrath = String(event.wrath);
+            const face = node.querySelector('.character-face');
+            if (face && target?.fighter.angryPortrait) face.setAttribute('src', target.fighter.angryPortrait);
+          }
+          if (target?.fighter.passive) fx(() => window.FFArenaSfx?.skill(target.fighter.passive));
+          number(event.target, `WRATH ${event.wrath}`, 'small');
+          await wait(220);
           break;
         }
         case 'luck': {

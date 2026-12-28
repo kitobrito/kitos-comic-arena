@@ -26,6 +26,30 @@
     link: { text: 'View Thief in Characters & Skills', href: '/final-fantasy/characters?character=thief' },
   },
   {
+    key: 'ff-arena-white-mage-regen',
+    id: '6a211c1100000000000000f7',
+    date: '2026-12-28',
+    title: 'White Mage: Regen heals more and shields the team',
+    paragraphs: [
+      'Regen now heals your whole team 20 health each turn instead of 15, and on the turn the White Mage uses it, everyone it reaches also gets 15 destructible defense for 1 turn.',
+    ],
+    sections: [{ character: 'white-mage', skills: ['white-mage-regen'], text: 'Regen heals 5 more each turn, and the turn it is used it also gives your team 15 destructible defense for 1 turn.' }],
+    link: { text: 'View White Mage in Characters & Skills', href: '/final-fantasy/characters?character=white-mage' },
+  },
+  {
+    key: 'ff-arena-marilith',
+    id: '6a211c1100000000000000f6',
+    date: '2026-12-28',
+    title: 'Marilith joins Final Fantasy Arena',
+    paragraphs: [
+      'Marilith, the six-armed snake queen, is the newest boss. Sword Slash cuts one enemy, Coil crushes one enemy every turn until she is stunned, put to sleep or dies, Flame Sword sets her swords on fire so Sword Slash hits the whole enemy team and burns them on her next turn, and Slither Away makes her invulnerable.',
+      'Her passive, Wrath of a Snake, gives her a sword stack each time an enemy skill damages her: +5 damage on her hits, Coil included (not Flame Sword’s burn), up to 5 stacks, and her face turns angry. Her battle animations change to flaming swords while Flame Sword is on.',
+      'Unlock Marilith by winning 10 battles with Lich on your team, including four in a row. Admins can play Marilith right away. Her portrait, full-body art and skills support both Pixel and Smooth. In the character list she comes right before Tiamat. First added as Marlith, her name is now spelled Marilith.',
+    ],
+    sections: [{ character: 'marilith' }],
+    link: { text: 'View Marilith in Characters & Skills', href: '/final-fantasy/characters?character=marilith' },
+  },
+  {
     key: 'ff-arena-tiamat',
     id: '6a211c1100000000000000f5',
     date: '2026-12-28',
@@ -33,6 +57,7 @@
     paragraphs: [
       'Tiamat is a six-headed Boss. Unlock Tiamat with 10 wins with Marilith on your team, including 4 in a row. Hydra Strike keeps attacking on later turns, and Wind Crystal sends a gust at a random enemy whenever Tiamat uses a new skill.',
       'See Tiamat’s teal sky and stone platform in both Pixel and Smooth art settings.',
+      'Tiamat’s name now ends with (FFI), like every other Final Fantasy I character.',
     ],
     sections: [{ character: 'tiamat' }],
     link: { text: 'View Tiamat in Characters & Skills', href: '/final-fantasy/characters?character=tiamat' },

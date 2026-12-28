@@ -30,8 +30,8 @@ function use(game, slot, name, target, payment) {
 const fullRound = game => { engine.endTurn(game); engine.endTurn(game); };
 const enemy = slot => ({ side: 1, slot });
 
-test('the roster has Warrior, Black Belt, Thief, Red Mage, White Mage, Black Mage, the Vampire Lord, Lich and Tiamat, and no blank starters', () => {
-  assert.deepEqual(roster.map(f => f.id), ['warrior', 'monk', 'thief', 'red-mage', 'white-mage', 'black-mage', 'vampire-lord', 'lich', 'tiamat']);
+test('the roster has Warrior, Black Belt, Thief, Red Mage, White Mage, Black Mage, the Vampire Lord, Lich, Marilith and Tiamat, and no blank starters', () => {
+  assert.deepEqual(roster.map(f => f.id), ['warrior', 'monk', 'thief', 'red-mage', 'white-mage', 'black-mage', 'vampire-lord', 'lich', 'marilith', 'tiamat']);
   assert.ok(roster.every(fighter => !fighter.blank && fighter.skills.every(s => !s.empty)), 'every starter has a full kit');
   const names = id => byId(id).skills.map(s => `${s.name}|${s.cost.join('+')}|${s.cooldown}|${s.classes.join(',')}`);
   assert.deepEqual(names('warrior'), [
@@ -567,7 +567,7 @@ test('White Mage: Regen heals the whole team and cleanses afflictions now and ne
   assert.equal(engine.statusesOf(game, game.teams[0][1], 'afflict').length, 1);
   engine.endTurn(game);
   const events = use(game, 0, 'Regen', { side: 0, slot: 0 });
-  assert.deepEqual(game.teams[0].map(unit => unit.hp), [60, 60, 60], '15 each, after Fire');
+  assert.deepEqual(game.teams[0].map(unit => unit.hp), [65, 65, 65], '20 each, after Fire');
   assert.ok(events.some(e => e.type === 'cleanse'));
   assert.equal(engine.statusesOf(game, game.teams[0][1], 'afflict').length, 0, 'Fire is cleansed');
   assert.equal(engine.usable(game, game.teams[0][0], skill('white-mage', 'Regen')).ok, false);
@@ -575,12 +575,31 @@ test('White Mage: Regen heals the whole team and cleanses afflictions now and ne
   game.teams[1][0].affinity = 'frost';
   game.teams[1][0].readyAt = [0, 0, 0, 0];
   use(game, 0, 'Fire', { side: 0, slot: 0 });
-  assert.deepEqual(game.teams[0].map(unit => unit.hp), [55, 55, 55]);
+  assert.deepEqual(game.teams[0].map(unit => unit.hp), [60, 60, 60], 'affliction damage goes past the destructible defense');
   engine.endTurn(game);
-  assert.deepEqual(game.teams[0].map(unit => unit.hp), [70, 70, 70], 'second heal on her next turn');
+  assert.deepEqual(game.teams[0].map(unit => unit.hp), [80, 80, 80], 'second heal on her next turn');
   assert.equal(engine.statusesOf(game, game.teams[0][1], 'afflict').length, 0, 'and the new Fire is cleansed too');
   fullRound(game);
-  assert.deepEqual(game.teams[0].map(unit => unit.hp), [70, 70, 70], 'Regen lasts 2 turns');
+  assert.deepEqual(game.teams[0].map(unit => unit.hp), [80, 80, 80], 'Regen lasts 2 turns');
+});
+
+test('White Mage: Regen gives the whole team 15 destructible defense for 1 turn, only on the turn it is used', () => {
+  const game = setup(['white-mage', 'warrior', 'thief'], ['warrior', 'black-mage', 'thief']);
+  game.teams[0].forEach(unit => { unit.hp = 50; });
+  use(game, 0, 'Regen', { side: 0, slot: 0 });
+  assert.deepEqual(game.teams[0].map(unit => unit.hp), [70, 70, 70], 'heals 20 now');
+  assert.deepEqual(game.teams[0].map(unit => engine.statusesOf(game, unit, 'defense').reduce((sum, s) => sum + s.left, 0)), [15, 15, 15]);
+  engine.endTurn(game);
+  const before = game.teams[0][1].hp;
+  const events = use(game, 0, 'Sword Slash', { side: 0, slot: 1 });
+  const hit = events.find(e => e.type === 'damage' && e.target.slot === 1 && e.target.side === 0);
+  assert.equal(hit.absorbed, 15, 'the defense soaks up the first 15 damage');
+  assert.equal(game.teams[0][1].hp, before - (hit.amount), 'only the rest gets through');
+  assert.equal(engine.statusesOf(game, game.teams[0][1], 'defense').length, 0, 'used up');
+  engine.endTurn(game);
+  assert.deepEqual(game.teams[0].map(unit => engine.statusesOf(game, unit, 'defense').length), [0, 0, 0], 'gone by her next turn');
+  fullRound(game);
+  assert.deepEqual(game.teams[0].map(unit => engine.statusesOf(game, unit, 'defense').length), [0, 0, 0], 'the second heal brings no new defense');
 });
 
 test('White Mage: Life heals 50, revives a fallen ally and grows its cooldown by 2 each revive', () => {

@@ -47,6 +47,12 @@
  *   { type: 'expose', turns }                  their damage reduction and invulnerability don't work
  *   { type: 'busy', turns }                    the user can't use new skills (Swarm of Bats)
  *   { type: 'burnAether', from }               removes 1 aether of one of the `from` colours from their team
+ *   channel takes `endless: true` (hits every turn until its class or a new cast ends it: Marilith's Coil).
+ *   afflict takes `delay: true` (no hit now; the hits start on the user's next turn: Flame Sword's burn) and
+ *   `noWrath: true` (Wrath of a Snake's stacks don't add to it).
+ *   Skill flags: `exclusive` (only one of this skill's effects at a time: using it again ends the old one),
+ *   `uncleansable` (Cleanse and Regen can't take its effects off). A passive with `wrath` and `wrathMax` gains a stack
+ *   each time an enemy skill damages its owner, and each stack adds `wrath` to every hit its owner deals (Marilith).
  *   channel takes `healMissing` (the user heals that share of their missing health on the last hit) and
  *   `lowCooldownUp` (each hit on a target at 50 health or less adds that many turns to their cooldowns).
  *   Any effect can take `below: 50`: it only works on a target at 50 health or less.
@@ -456,9 +462,10 @@
       },
       {
         id: 'white-mage-regen', anim: 'cast', overlay: 'fx-regen', name: 'Regen', icon: 'art/white-mage-regen-px36.png',
-        description: 'For 2 turns, heals your entire team 15HP and cleanses their harmful affliction skills each turn.',
+        description: 'For 2 turns, heals your entire team 20HP and cleanses their harmful affliction skills each turn. The turn it is used, your entire team also gains 15 points of destructible defense for 1 turn.',
         cost: ['random', 'random'], cooldown: 3, classes: ['Tactical', 'Control'], target: 'allies',
-        effects: [{ type: 'regen', amount: 15, turns: 2 }],
+        // kito, Dec 27: 5 more healing each turn (was 15), and 15 destructible defense for 1 turn on the turn it's used.
+        effects: [{ type: 'regen', amount: 20, turns: 2 }, { type: 'defense', amount: 15, turns: 1 }],
         fx: { delivery: 'support', impact: 'fantasy-spells/spell_heal_001' },
       },
       {
@@ -591,7 +598,7 @@
 
   const tiamat = {
     id: 'tiamat',
-    name: 'Tiamat',
+    name: 'Tiamat (FFI)', // (FFI) like the other Final Fantasy I characters (kito, Dec 28)
     job: 'Boss',
     group: 'villain',
     description: 'A six-headed dragon who rules the skies with poisonous breath, elemental blasts, and the power of the Wind Crystal.',
@@ -644,6 +651,76 @@
     },
   };
 
+  // Marilith (kito, Dec 27): a boss, unlocked with Lich. Flame Sword lights her swords: while it lasts, Sword Slash
+  // hits the whole enemy team and burns them next turn, and her battle sprite swaps to its ignited sheets (sprite.dual).
+  // Wrath of a Snake: every enemy skill that damages her adds a sword stack (+5 to all her damage, up to 5), and her
+  // face turns to the angry one while she has any.
+  const marilith = {
+    id: 'marilith',
+    name: 'Marilith (FFI)',
+    job: 'Boss', // the title under her name (kito, Dec 27)
+    group: 'villain',
+    description: 'A six-armed snake queen. She crushes one enemy in her coils, sets her swords on fire to cut down the whole enemy team, and every wound only makes her angrier.',
+    unlock: 'Mission: The Snake Queen',
+    // kito: "4 wins in a row with Lich and 10 games with lich". Missions count wins, the way Lich's own mission does.
+    mission: { id: 'marilith', name: 'The Snake Queen', wins: 10, streak: 4, characters: ['lich'],
+      text: 'Win 10 battles with Lich on your team, including a streak of 4 wins in a row. Practice, Quick and Ranked wins count.' },
+    portrait: 'art/marlith-face-pixel.png',
+    angryPortrait: 'art/marlith-angry-face-pixel.png', // shown while Wrath of a Snake has stacks
+    render: 'art/marlith-full-body-platform-pixel.png',
+    mainAether: 'strength', // the diamond beside the name in the wide-screen character list
+    // Battlefield sprite cut from kito's Marilith sheet. Every *2 sheet is the ignited version, played while Flame Sword
+    // is on; the ignited Sword Slash (slash2) is her whole-team fire sweep, since it hits every enemy then.
+    // She has no hurt row, so a hit plays her Enrage row: being hurt is what makes her angry.
+    sprite: { base: 'art/sprites/marlith-', w: 292, h: 216, ax: 146, feet: 212, faces: 'right', dual: 'flame-sword',
+      frames: { idle: 4, idle2: 4, slash: 8, slash2: 8, ignite: 6, coil: 8, coil2: 7, enrage: 5, enrage2: 5,
+        hurt: 5, hurt2: 5, victory: 5, victory2: 5, slither: 6, slither2: 6, ko: 7, ko2: 7 },
+      sheets: { hurt: 'art/sprites/marlith-enrage.png', hurt2: 'art/sprites/marlith-enrage2.png' } },
+    skills: [
+      {
+        id: 'marlith-sword-slash', anim: 'slash', name: 'Sword Slash', icon: 'art/marlith-sword-slash-px36.png',
+        description: 'Marilith slashes at an enemy dealing 10 damage.',
+        cost: ['random'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemy',
+        effects: [{ type: 'damage', amount: 10 }],
+        // Flame Sword: every enemy, and 5 affliction damage on her next turn (`delay`: nothing now). The burn gets
+        // nothing from Wrath of a Snake (`noWrath`, kito Dec 28: "The burn shouldn't gain bonus damage from the passive").
+        modes: { 'flame-sword': { target: 'enemies',
+          effects: [{ type: 'damage', amount: 10 }, { type: 'afflict', amount: 5, turns: 2, delay: true, noWrath: true }] } },
+        fx: hit,
+      },
+      {
+        id: 'marlith-coil', anim: 'coil', name: 'Coil', icon: 'art/marlith-coil-px36.png',
+        description: 'Marilith wraps an enemy with her snake-like appendage dealing 10 damage every turn. This skill will end if Marilith is stunned, slept, or dies. This skill can\'t be removed by helpful effects. Coil can only affect one enemy at a time: using it on another enemy ends it on the previous one.',
+        cost: ['strength', 'random'], cooldown: 2, classes: ['Physical', 'Control', 'Bypassing'], target: 'enemy',
+        // `endless`: hits every turn until something ends it. `exclusive`: a new Coil ends her old one.
+        // `uncleansable`: Cleanse and Regen can't take it off.
+        exclusive: true, uncleansable: true,
+        effects: [{ type: 'channel', amount: 10, turns: 1, endless: true }],
+        fx: { delivery: 'melee', impact: 'impacts/symmetrical_impact_003' },
+      },
+      {
+        id: 'marlith-flame-sword', anim: 'ignite', name: 'Flame Sword', icon: 'art/marlith-flame-sword-px36.png',
+        description: 'Using her powers of fire, she lights her sword on fire. For 2 turns her Sword Slash will target all enemies and deal 5 affliction damage next turn.',
+        cost: ['strength', 'strength'], cooldown: 3, classes: ['Tactical', 'Instant'], target: 'self',
+        effects: [{ type: 'mode', mode: 'flame-sword', label: 'Flame Sword', turns: 2 }],
+        fx: { delivery: 'self', impact: 'type/fire' },
+      },
+      {
+        id: 'marlith-slither-away', anim: 'slither', name: 'Slither Away', icon: 'art/marlith-slither-away-px36.png',
+        description: 'Marilith becomes invulnerable for one turn.',
+        cost: ['random'], cooldown: 4, classes: ['Tactical', 'Instant'], target: 'self',
+        effects: [{ type: 'invulnerable', turns: 1 }],
+      },
+    ],
+    passive: {
+      id: 'marlith-wrath-of-a-snake', name: 'Wrath of a Snake', icon: 'art/marlith-wrath-of-a-snake-px36.png', classes: ['Passive', 'Instant'],
+      description: 'Marilith gets stronger whenever she gets damaged. Whenever Marilith takes a harmful damaging skill, she gains a sword stack adding +5 to all her skills. This stack has a cap of 5. Flame Sword\'s burn doesn\'t gain this bonus.',
+      // Each enemy skill that damages her adds a stack: +`wrath` damage on everything she deals (not Flame Sword's
+      // burn), up to `wrathMax` stacks.
+      wrath: 5, wrathMax: 5,
+    },
+  };
+
   const roster = [
     warrior,
     monk,
@@ -653,6 +730,7 @@
     blackMage,
     vampireLord,
     lich,
+    marilith, // before Tiamat (kito, Dec 28)
     tiamat,
   ];
 
