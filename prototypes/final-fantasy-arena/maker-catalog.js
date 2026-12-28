@@ -85,7 +85,9 @@
       params: [n('amount', 'Damage', 0, 200, { default: 20 }), { key: 'piercing', label: 'Piercing (ignores damage reduction)', kind: 'bool' }] },
     afflict: { name: 'Affliction damage over time', harmful: true, text: 'Affliction damage now and on each of the user\'s next turns. Goes through damage reduction and destructible defense.',
       params: [n('amount', 'Damage each turn', 0, 100, { default: 5 }), n('turns', 'Hits in all (turns)', 1, 10, { default: 3 }),
-        n('now', 'First hit (blank: same as the others)', 0, 100, { optional: true }), { key: 'once', label: 'All at once (one hit, nothing after)', kind: 'bool' }] },
+        n('damageDown', 'Lower non-affliction damage after each hit', 0, 100, { optional: true }), n('now', 'First hit (blank: same as the others)', 0, 100, { optional: true }), { key: 'once', label: 'All at once (one hit, nothing after)', kind: 'bool' }] },
+    randomFollowup: { name: 'Random follow-up hits', text: 'The user hits a random enemy on each of their next turns.',
+      params: [n('amount', 'Damage each hit', 0, 100, { default: 10 }), n('turns', 'Duration including the cast turn', 2, 10, { default: 3 })] },
     channel: { name: 'Damage each turn', harmful: true, text: 'Damage now and on each of the user\'s next turns, `turns` hits in all. Its class decides if a stun or invulnerability stops it.',
       params: [n('amount', 'Damage each hit', 0, 100, { default: 10 }), n('turns', 'Hits in all (turns)', 1, 10, { default: 2 }),
         { key: 'piercing', label: 'Piercing', kind: 'bool' }, { key: 'drainHealth', label: 'Steals health instead of dealing damage', kind: 'bool' },
@@ -124,7 +126,8 @@
     defense: { name: 'Destructible defense', text: 'Absorbs damage until it is used up or runs out.',
       params: [n('amount', 'Defense', 0, 200, { default: 20 }), turns(10)] },
     reduce: { name: 'Damage reduction', text: 'They take this much less damage from each hit (not affliction or piercing damage).',
-      params: [n('amount', 'Less damage', 0, 100, { default: 10 }), turns(10), against] },
+      params: [n('amount', 'Less damage', 0, 100, { default: 10 }), n('percent', 'Percent reduction', 0, 100, { optional: true }),
+        { key: 'unpierceable', label: 'Works on piercing damage', kind: 'bool' }, turns(10), against] },
     invulnerable: { name: 'Invulnerable', text: 'Harmful skills can\'t target them (Bypassing skills still can).',
       params: [turns(5), against, n('luckOnEnd', 'Luck points for the user when it ends', 0, 3, { optional: true, needs: 'luck' })] },
     counter: { name: 'Counter', text: 'The first harmful skill used on them does nothing (Uncounterable skills get through). Can hurt and stun its user.',
@@ -409,6 +412,7 @@
       case 'damage': return `Deals ${effect.amount}${effect.piercing ? ' piercing' : ''} damage to ${who}.`;
       case 'afflict': return effect.once ? `Deals ${effect.amount} affliction damage to ${who}.`
         : `Deals ${effect.now ?? effect.amount} affliction damage to ${who}, then ${effect.amount} each turn for ${plural(t - 1, 'turn')}.`;
+      case 'randomFollowup': return `Hits a random enemy for ${effect.amount} on each of the next ${plural(t - 1, 'turn')}.`;
       case 'channel': return `Deals ${effect.amount}${effect.piercing ? ' piercing' : ''} damage to ${who} each turn for ${plural(t, 'turn')}.`;
       case 'chain': return `Deals ${effect.amount}${effect.piercing ? ' piercing' : ''} damage to ${who}, then jumps to a different enemy each turn until every enemy has been hit.`;
       case 'leech': return `Steals ${effect.amount} health from ${who}${t > 1 ? ` each turn for ${plural(t, 'turn')}` : ''}${effect.low ? ` (${effect.amount + effect.low} at 50 health or less)` : ''}.`;
@@ -426,7 +430,7 @@
       case 'heal': return `Heals ${who} ${effect.amount} health${effect.revives ? '. Can bring back a fallen ally' : ''}.`;
       case 'regen': return `Heals ${who} ${effect.amount} health and cleanses their afflictions each turn for ${plural(t, 'turn')}.`;
       case 'defense': return `Gives ${who} ${effect.amount} destructible defense for ${plural(t, 'turn')}.`;
-      case 'reduce': return `Gives ${who} ${effect.amount} damage reduction${effect.against ? ` against ${effect.against.join(' and ')} skills` : ''} for ${plural(t, 'turn')}.`;
+      case 'reduce': return `Gives ${who} ${effect.percent ? `${effect.percent}%` : effect.amount} damage reduction${effect.against ? ` against ${effect.against.join(' and ')} skills` : ''} for ${plural(t, 'turn')}.`;
       case 'invulnerable': return `Makes ${who} invulnerable${effect.against ? ` to ${effect.against.join(' and ')} skills` : ''} for ${plural(t, 'turn')}.`;
       case 'counter': return `${who[0].toUpperCase()}${who.slice(1)} counters the first harmful skill used on them for ${plural(t, 'turn')}.`;
       case 'reflect': return `${who[0].toUpperCase()}${who.slice(1)} reflects the first harmful skill used on them for ${plural(t, 'turn')}.`;

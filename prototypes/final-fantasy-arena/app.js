@@ -405,18 +405,19 @@
     invulnerable: status => (status.against?.length ? `Invulnerable to ${status.against.join(' and ')} skills.` : 'Invulnerable: harmful skills can\'t target them.'),
     stun: status => (status.only ? `Their ${status.only} skills are stunned.` : 'Stunned: can\'t use skills.'),
     defense: status => `Has ${status.left} destructible defense.`,
-    reduce: status => `Takes ${status.amount} less damage${status.against?.length ? ` from ${status.against.join(' and ')} skills` : ''}.`,
+    reduce: status => `Takes ${status.percent ? `${status.percent}%` : status.amount} less damage${status.against?.length ? ` from ${status.against.join(' and ')} skills` : ''}.${status.unpierceable ? ' Works on piercing damage.' : ''}`,
     counter: status => `Counters the first harmful ${status.against?.length ? `${status.against.join(' or ')} ` : ''}skill used on them${status.amount ? `, dealing ${status.amount} damage to its user` : ''}${status.stunTurns ? ` and stunning them for ${status.stunTurns} turn${status.stunTurns === 1 ? '' : 's'}` : ''}.`,
     reflect: status => `Reflects the first harmful ${status.against?.length ? `${status.against.join(' or ')} ` : ''}skill used on them back at its user.`,
     ignore: status => ({ stun: 'Ignores stuns.', damage: 'Ignores damage.', nonDamage: 'Ignores harmful non-damage effects.' }[status.what] || 'Ignores harmful effects.'),
     healBlock: () => 'Cannot be healed.',
-    damageDown: status => `Deals ${status.amount} less non-affliction damage.`,
+    damageDown: status => `Deals ${status.amount} less ${status.allDamage ? 'damage with harmful skills' : 'non-affliction damage'}.`,
     vulnerable: status => `Takes ${status.amount} additional damage from ${status.source}.`,
     fastChannel: status => `The next harmful skill deals all its damage immediately.${status.selfTax ? ` Until then, their other skills cost ${status.selfTax} extra random Aether.` : ''}`,
     afflict: status => `Takes ${status.amount} affliction damage each turn.`,
     mode: status => `${status.label || status.skill} is active.`,
     channel: status => status.drainHealth ? `Loses ${status.amount} health each turn to ${status.source}.`
       : `Takes ${status.amount} ${status.classes?.includes('Affliction') ? 'affliction ' : ''}damage each turn from ${status.source}.`,
+    randomFollowup: status => `Hits a random enemy for ${status.amount} damage on each of the next two turns after casting.`,
     chain: status => `The lightning will chain to an enemy it hasn't struck yet each turn.`,
     sleep: status => `Asleep: stunned, and the next skill that damages them deals ${status.bonus} more. Any damage wakes them.`,
     tax: status => `Their skills cost ${status.amount} more random aether.`,
@@ -1371,8 +1372,10 @@
         if (fighterUnit.fighter.sprite?.frames.spellbook && E.affinityMatch(fighterUnit, skill)) await this.play(fighterUnit, 'spellbook');
         const delivery = skill.fx?.delivery;
         if (actor && delivery === 'melee' && aimed.length === 1) {
+          if (actor.spec?.dashMotion) this.play(fighterUnit, actor.spec.dashMotion);
           await dash(actor, aimed[0]);
           if (skill.anim) await this.play(fighterUnit, skill.anim);
+          if (actor.spec?.frames.walk) this.play(fighterUnit, 'walk');
           await dash(actor, null);
           return;
         }
@@ -1389,9 +1392,12 @@
           await wait(240);
           await Promise.all(aimed.map(other => bolt(actor, other, skill)));
         }
-        if (skill.overlay && actor) {
+        if ((skill.overlay || skill.overlays) && actor) {
           const on = targets.map(ref => actors.get(key(ref))).filter(other => other && (other !== actor || !skill.selfAnim));
-          if (on.length) { if (delivery !== 'projectile') await wait(260); await Promise.all(on.map(other => overlay(actor.spec, skill.overlay, other))); }
+          if (on.length) {
+            if (delivery !== 'projectile') await wait(260);
+            for (const name of skill.overlays || [skill.overlay]) await Promise.all(on.map(other => overlay(actor.spec, name, other)));
+          }
         }
         await anim;
       },
@@ -1832,10 +1838,18 @@
           if (event.amount) fx(() => window.BattleFX?.recoil(cardOf(event.target), event.amount));
           await wait(260);
           break;
-        case 'channelPulse': {
+        case 'channelPulse':
+        case 'passivePulse': {
           const actor = unit(event.actor);
-          const skill = allSkills(actor.fighter).find(entry => entry.id === event.skillId);
+          const skill = event.type === 'passivePulse' ? actor.fighter.passive : allSkills(actor.fighter).find(entry => entry.id === event.skillId);
           if (skill) {
+            if (event.type === 'passivePulse') {
+              ticks.clear();
+              recentMove = { mine: event.actor.side === viewSide(), face: actor.fighter.portrait, icon: skill.icon, skill: skill.name,
+                targets: [unit(event.target).fighter.name], hits: [], note: '' };
+              battle.recent.push(recentMove);
+              renderRecent();
+            }
             fx(() => window.FFArenaSfx?.skill(skill));
             await within(fx(() => Scene.cast(actor, skill, [event.target])), 1800);
           }
