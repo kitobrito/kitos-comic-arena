@@ -804,11 +804,12 @@
   const ninjaStealth = { type: 'stealth', turns: 1, on: 'self' };
   const ninjaFukiya = {
     id: 'ninja-fukiya', name: 'Fukiya', icon: 'art/ninja-fukiya-px36.png', anim: 'blowgun', projectile: 'dart',
-    description: 'One enemy is dealt 10 affliction damage and their non-affliction damage is reduced by 10 for 1 turn, each turn for 2 turns. On the first turn, removes 1 random Aether from their team. If used from Stealth, this deals 5 more damage and removes 1 random Aether each turn.',
+    description: 'One enemy is dealt 5 affliction damage and their non-affliction damage is reduced by 10 for 1 turn, each turn for 2 turns. On the first turn, removes 1 random Aether from that enemy. If used from Stealth, this deals 10 affliction damage instead and removes 1 random Aether each turn.',
     cost: [], cooldown: 1, classes: ['Affliction', 'Instant'], target: 'enemy',
     // `stealthBonus`: used from Stealth, each of its hits deals that much more (the hit on her next turn too).
+    // kito, Dec 29: "Make ninjas Fukiya 5 affliction normally and 10 during stealth".
     stealthBonus: 5,
-    effects: [{ type: 'afflict', amount: 10, turns: 2, damageDown: 10, burnFromStealth: true }, { type: 'burnAether', from: ['strength', 'intelligence', 'vitality', 'wisdom'] }],
+    effects: [{ type: 'afflict', amount: 5, turns: 2, damageDown: 10, burnFromStealth: true }, { type: 'burnAether', from: ['strength', 'intelligence', 'vitality', 'wisdom'] }],
   };
   const ninjaCaltrops = {
     id: 'ninja-caltrops', name: 'Caltrops', icon: 'art/ninja-caltrops-px36.png', anim: 'caltrops', tool: 'caltrops',
