@@ -1,17 +1,19 @@
 /* Final Fantasy Arena in the arena switches (loaded by scripts/tri-portal.js on every website page).
  * The arena and its homepage (/final-fantasy) are private for now, so the button is added only for a
- * signed-in administrator: everyone else's pages are unchanged. Covers the homepage switch
+ * signed-in administrator or invited tester: everyone else's pages are unchanged. Covers the homepage switch
  * (.home-arena-switch: Comic, Pokémon, Shinobi) and the inner pages' switch (.reference-game-switch). */
 (function () {
   'use strict';
   var HREF = '/final-fantasy';
   var stopAt = Date.now() + 15000;
-  var admin = null;
+  var allowed = false;
 
-  function isAdmin(user) { return Boolean(user && String(user.role || '').trim().toLowerCase() === 'admin'); }
+  function canPlay(user) {
+    return Boolean(user && (user.finalFantasyArenaTester === true || String(user.role || '').trim().toLowerCase() === 'admin'));
+  }
 
   function addButtons() {
-    if (!admin) return;
+    if (!allowed) return;
     document.querySelectorAll('.home-arena-switch, .reference-game-switch').forEach(function (group) {
       if (group.querySelector('[href="' + HREF + '"]')) return;
       var home = group.classList.contains('home-arena-switch');
@@ -21,7 +23,7 @@
       link.className = (home ? 'home-arena-switch-button ' : '') + 'ff-arena-switch-link';
       link.id = home ? 'home-arena-final-fantasy' : '';
       if (!link.id) link.removeAttribute('id');
-      link.title = 'Final Fantasy Arena (admins only for now)';
+      link.title = 'Final Fantasy Arena';
       group.appendChild(link);
       group.classList.add('has-ff');
     });
@@ -55,8 +57,8 @@
   fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' })
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (d) {
-      admin = isAdmin(d && d.user);
-      if (!admin) return;
+      allowed = canPlay(d && d.user);
+      if (!allowed) return;
       addStyle();
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch);
       else watch();

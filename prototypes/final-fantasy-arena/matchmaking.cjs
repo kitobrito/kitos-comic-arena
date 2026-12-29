@@ -13,11 +13,12 @@
  * player's account (finalFantasyArena.ranked: wins, losses, experience) with Shinobi Arena's experience rules;
  * quick games keep no record. Battles live in this server's memory: a restart (each deploy) ends them.
  *
- * Administrators only, like the rest of the arena for now. No Express: a plain (req, res) handler, so it runs
+ * Administrators and invited testers only. No Express: a plain (req, res) handler, so it runs
  * in tests and before the site's body parser. */
 const { randomUUID, randomBytes } = require('node:crypto');
 const E = require('./engine.js');
 const { roster } = require('./roster.js');
+const { canPlay } = require('./permissions.cjs');
 
 const MODES = ['ranked', 'quick'];
 const TURN_MS = 60_000;
@@ -71,8 +72,6 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
     const waiting = new Map(); // username -> { mode, team, queuedAt, seen, profile }
     const matches = new Map(); // id -> match
     const current = new Map(); // username -> match id
-
-    const isAdmin = user => String(user?.role || '').trim().toLowerCase() === 'admin';
 
     function profileOf(user) {
         const ranked = rankedOf(user);
@@ -314,7 +313,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         const send = (status, body) => { res.statusCode = status; res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.end(JSON.stringify(body)); };
         try {
             const user = await resolveUser(req);
-            if (!isAdmin(user)) return send(user ? 403 : 401, { error: 'Sign in with an administrator account.' });
+            if (!canPlay(user)) return send(user ? 403 : 401, { error: 'Sign in with an account that can play Final Fantasy Arena.' });
             const path = new URL(req.url, 'http://localhost').pathname.replace(/\/+$/, '');
             const body = req.method === 'POST' ? await readBody(req) : {};
             const result = await serial(async () => {

@@ -15,7 +15,7 @@
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
     key: 'ff-arena-red-mage-slot-cooldown',
-    id: '6a211c1100000000000000fd',
+    id: '6a211c1100000000000000fe',
     date: '2026-12-28',
     title: 'Red Mage: her first skill slot keeps its cooldown',
     paragraphs: [
@@ -24,6 +24,16 @@
     ],
     sections: [{ character: 'red-mage', text: 'Jack of All Trades now says that slot 1 goes on the cooldown of whichever skill she used there, even if it changes to a different skill.' }],
     link: { text: 'View Red Mage in Characters & Skills', href: '/final-fantasy/characters?character=red-mage' },
+  },
+  {
+    key: 'ff-arena-tester-access',
+    id: '6a211c1100000000000000fd',
+    date: '2026-12-28',
+    title: 'Invited testers can play Final Fantasy Arena',
+    paragraphs: [
+      'Invited testers can sign in with their regular account, play Practice, Quick and Ranked matches, and pick from the full roster right away.',
+    ],
+    link: { text: 'Play Final Fantasy Arena', href: '/final-fantasy-arena/' },
   },
   {
     key: 'ff-arena-aether-animation',

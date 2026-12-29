@@ -26,7 +26,7 @@
   </style>
   <!-- Final Fantasy Arena's Characters & Skills page (characters.js), in the homepage's frame: the same frame as the Comic, Pokémon and Shinobi homepages
        (tri-portal.js loads reference-site.css), in Final Fantasy's blue menus. Private for now:
-       served at /final-fantasy/characters to administrators only, like the arena itself. -->
+       served at /final-fantasy/characters to administrators and invited testers. -->
   <script src="/scripts/tri-portal.js?v=final-fantasy-1"></script>
   <link rel="stylesheet" href="/final-fantasy-arena/ff-home.css?v=5" />
   <link rel="stylesheet" href="/final-fantasy-arena/ff-characters.css?v=6" />
@@ -35,9 +35,9 @@
   <script src="/final-fantasy-arena/roster.js?v=54" defer></script>
   <!-- The character editor's saved changes, laid on roster.js (editor.cjs). -->
   <script src="/final-fantasy-arena/editor/edits.js" defer></script>
-  <script src="/final-fantasy-arena/news.js?v=82" defer></script>
-  <script src="/final-fantasy-arena/home.js?v=9" defer></script>
-  <script src="/final-fantasy-arena/characters.js?v=7" defer></script>
+  <script src="/final-fantasy-arena/news.js?v=83" defer></script>
+  <script src="/final-fantasy-arena/home.js?v=10" defer></script>
+  <script src="/final-fantasy-arena/characters.js?v=8" defer></script>
 </head>
 <body class="home-classic-page home-arena-ff reference-home tp-native" data-page-arena="final-fantasy">
   <div class="app">
@@ -75,7 +75,7 @@
         <h2 class="group-title">Arena Links</h2>
         <a class="nav-link" href="/final-fantasy-arena/"><span>Play the prototype</span></a>
         <a class="nav-link" href="/final-fantasy/characters" aria-current="page">Final Fantasy Characters and Skills</a>
-        <a class="nav-link" href="/final-fantasy/maker">Character Maker</a>
+        <a class="nav-link" href="/final-fantasy/maker" data-ff-admin hidden>Character Maker</a>
         <div class="home-arena-switch has-ff" role="group" aria-label="Choose website arena">
           <a class="home-arena-switch-button" id="home-arena-comic" href="/comic">Comic</a>
           <a class="home-arena-switch-button" id="home-arena-pokemon" href="/pokemon">Pokémon</a>
@@ -105,7 +105,7 @@
             <button type="button" data-ff-art="pixel" aria-pressed="true">Pixel</button>
             <button type="button" data-ff-art="smooth" aria-pressed="false">Smooth</button>
           </div>
-          <p class="reference-intro-note"><strong>ADMIN PREVIEW</strong> Only administrators can see this page. Open a character and press Edit to change their pictures, text, aether and numbers.</p>
+          <p class="reference-intro-note"><strong>PRIVATE PLAYTEST</strong> Choose a character to see their skills and Aether costs.</p>
         </div>
       </section>
       <section class="ff-chars" id="ff-chars" aria-live="polite">

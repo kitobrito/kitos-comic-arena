@@ -35,14 +35,22 @@ function setup({ bots = null } = {}) {
   return { users, clock, call };
 }
 
-test('only administrators can use Ranked and Quick games for now', async () => {
-  const { call } = setup();
+test('administrators and invited testers can use Ranked and Quick games', async () => {
+  const { call, users } = setup();
   assert.equal((await call(null, 'GET', '/state')).statusCode, 401);
   assert.equal((await call('pat', 'GET', '/state')).statusCode, 403);
   const state = await call('kito', 'GET', '/state');
   assert.equal(state.statusCode, 200);
   assert.deepEqual(state.body.me, { name: 'kito', wins: 0, losses: 0, experience: 0, level: 1 });
   assert.equal(state.headers['cache-control'], 'private, no-store');
+  users.get('pat').finalFantasyArenaTester = true;
+  assert.equal((await call('pat', 'GET', '/state')).statusCode, 200);
+  const team = ['lich', 'vampire-lord', 'tiamat'];
+  for (const mode of ['ranked', 'quick']) {
+    assert.equal((await call('pat', 'POST', '/queue', { mode, team })).body.queue.mode, mode);
+  }
+  users.get('pat').finalFantasyArenaTester = false;
+  assert.equal((await call('pat', 'GET', '/state')).statusCode, 403);
 });
 
 test('two players queued for the same mode are matched and play the same battle', async () => {
