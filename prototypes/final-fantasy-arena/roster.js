@@ -915,7 +915,7 @@
     mission: { id: 'master', name: 'Path of the Master', wins: 5, characters: ['monk'],
       text: 'Win 5 battles with the Black Belt on your team. Practice, Quick and Ranked wins count.' },
     portrait: 'art/master-face-pixel.png',
-    render: 'art/master-full-body-pixel.png',
+    render: 'art/master-full-body-v2-pixel.png',
     mainAether: 'vitality',
     // Battlefield sprite cut from kito's two Master sheets (Dec 29): the plain one, and the blue-aura one for while
     // Awakening Breath is on (`dual`: each animation's name with a 2, and his awakening stance). Every frame is drawn

@@ -14,6 +14,17 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-master-full-body',
+    id: '6a211c110000000000000116',
+    date: '2026-12-29',
+    title: 'Master: new full-body art',
+    paragraphs: [
+      'The Master has new full-body art: him standing in his blue gi with his gold trim and headband, on a dark navy background. It shows in the character select, Characters & Skills and his news posts, in both the Smooth and Pixel art settings. His face and skill pictures and his battle animations are unchanged.',
+    ],
+    sections: [{ character: 'master' }],
+    link: { text: 'View the Master in Characters & Skills', href: '/final-fantasy/characters?character=master' },
+  },
+  {
     key: 'ff-arena-master',
     id: '6a211c110000000000000115',
     date: '2026-12-29',

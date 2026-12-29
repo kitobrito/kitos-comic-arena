@@ -40,7 +40,7 @@
     'ninja-kaginawa-px36.png': 'smooth/ninja-kaginawa.jpg',
     'ninja-tools-px36.png': 'smooth/ninja-tools.jpg',
     'master-face-pixel.png': 'smooth/master-face.jpg',
-    'master-full-body-pixel.png': 'smooth/master-full-body.jpg',
+    'master-full-body-v2-pixel.png': 'smooth/master-full-body-v2.jpg',
     'master-reflecting-strike-px36.png': 'smooth/master-reflecting-strike.jpg',
     'master-awakening-breath-px36.png': 'smooth/master-awakening-breath.jpg',
     'master-retaliatory-strikes-px36.png': 'smooth/master-retaliatory-strikes.jpg',
