@@ -71,21 +71,105 @@ test('Tri-Attack stuns only the primary enemy’s harmful skills and applies its
   assert.deepEqual(damage(round(game), 'Tri-Attack'), []);
 });
 
-test('Poison Gas damages the team and renews its damage penalty for three turns', () => {
+// Poison Gas (kito, Dec 29): 5 affliction damage to every enemy each turn for 3 turns, and 5 more each time another of
+// Tiamat's skills (Wind Crystal included) damages an affected enemy, up to 3 times per enemy each turn.
+const extra = (events, slot) => events.filter(event => event.type === 'damage' && event.skill === 'Poison Gas' && event.linked &&
+  (slot === undefined || event.target.slot === slot)).map(event => event.amount);
+const ticks = events => events.filter(event => event.type === 'damage' && event.skill === 'Poison Gas' && !event.linked).map(event => event.amount);
+
+test('Poison Gas uses kito\'s text and deals 5 affliction damage to the enemy team each turn for 3 turns', () => {
+  const gas = tiamat.skills[2];
+  assert.equal(gas.description, 'Tiamat envelops the enemy team in a toxic cloud, dealing 5 affliction damage each turn for 3 turns. Whenever an affected enemy takes damage from another of Tiamat\'s skills, they take 5 additional affliction damage. This additional damage can trigger up to 3 times per enemy each turn. Wind Crystal can trigger this effect.');
   const game = setup();
   const enemies = game.teams[1];
-  assert.deepEqual(damage(cast(game, 0, 2), 'Poison Gas'), [10, 10, 10]);
-  const gasPenalty = unit => engine.statusesOf(game, unit, 'damageDown').find(status => status.skillId === 'tiamat-poison-gas');
-  assert.ok(enemies.every(unit => gasPenalty(unit)?.amount === 5 && !gasPenalty(unit).allDamage));
-  let attack = nextTurn(game);
-  assert.equal(attack.some(event => event.skill === 'Poison Gas'), false);
-  attack = cast(game, 0, 0, { side: 0, slot: 0 });
-  assert.deepEqual(damage(attack, 'Sword Slash'), [10], 'Poison Gas and Wind Crystal stack');
-  assert.deepEqual(damage(nextTurn(game), 'Poison Gas'), [10, 10, 10]);
-  assert.ok(enemies.every(unit => gasPenalty(unit)?.amount === 5));
-  assert.deepEqual(damage(round(game), 'Poison Gas'), [10, 10, 10]);
-  assert.deepEqual(damage(round(game), 'Poison Gas'), []);
-  assert.ok(enemies.every(unit => !gasPenalty(unit)));
+  const cast0 = cast(game, 0, 2);
+  assert.deepEqual(ticks(cast0), [5, 5, 5]);
+  assert.ok(cast0.filter(event => event.skill === 'Poison Gas' && event.type === 'damage').every(event => event.affliction));
+  assert.equal(enemies.some(unit => engine.statusesOf(game, unit, 'damageDown').some(status => status.skillId === 'tiamat-poison-gas')), false,
+    'the old damage penalty is gone');
+  // Its own later hits don't add the extra damage.
+  const first = round(game);
+  assert.deepEqual(ticks(first), [5, 5, 5]);
+  assert.deepEqual(extra(first), []);
+  const second = round(game);
+  assert.deepEqual(ticks(second), [5, 5, 5]);
+  assert.deepEqual(extra(second), []);
+  assert.deepEqual(ticks(round(game)), [], 'three hits in all');
+  assert.ok(enemies.every(unit => !engine.has(game, unit, 'afflict')));
+});
+
+test('Wind Crystal triggers Poison Gas\'s extra damage, even on the turn Poison Gas is used', () => {
+  const game = setup();
+  const events = cast(game, 0, 2);
+  const pulse = events.find(event => event.type === 'passivePulse');
+  assert.ok(pulse);
+  assert.deepEqual(extra(events), [5]);
+  assert.deepEqual(extra(events, pulse.target.slot), [5]);
+  // The extra damage comes right after Wind Crystal's hit.
+  const windAt = events.findIndex(event => event.type === 'damage' && event.skill === 'Wind Crystal');
+  const extraAt = events.findIndex(event => event.linked);
+  assert.equal(extraAt, windAt + 1);
+});
+
+test('Hydra Strike, its later hits and Tri-Attack trigger the extra damage; the cap is 3 per enemy each turn', () => {
+  const game = setup();
+  cast(game, 0, 2);
+  round(game);
+  // Tri-Attack on the first enemy: its hit, its burn and its piercing hit trigger 3 times; Wind Crystal would be a 4th.
+  const tri = cast(game, 0, 1, enemy(0));
+  assert.deepEqual(extra(tri, 0), [5, 5, 5]);
+  assert.deepEqual(extra(tri, 1), [5]);
+  assert.deepEqual(extra(tri, 2), [5]);
+  // Tiamat's next turn starts the count again: Tri-Attack's burn (another skill) triggers it, and so do Hydra Strike
+  // and Wind Crystal.
+  const turn = round(game).concat(cast(game, 0, 0, enemy(1)));
+  assert.deepEqual(ticks(turn), [5, 5, 5]);
+  assert.deepEqual(extra(turn, 0), [5], 'Tri-Attack\'s burn (the Warrior falls to it)');
+  assert.equal(game.teams[1][0].alive, false);
+  assert.deepEqual(extra(turn, 1), [5, 5], 'Hydra Strike and Wind Crystal');
+  // Poison Gas has ended (3 turns), so Hydra Strike's later hit adds nothing.
+  const later = round(game);
+  assert.deepEqual(ticks(later), []);
+  assert.ok(damage(later, 'Hydra Strike').length > 0);
+  assert.deepEqual(extra(later), []);
+});
+
+test('Hydra Strike\'s later hits trigger the extra damage while Poison Gas lasts', () => {
+  const game = setup();
+  cast(game, 0, 0, enemy(1));
+  round(game);
+  cast(game, 0, 2);
+  const events = round(game);
+  const hydra = events.filter(event => event.type === 'damage' && event.skill === 'Hydra Strike');
+  assert.equal(hydra.length, 1);
+  assert.deepEqual(extra(events, hydra[0].target.slot), [5]);
+});
+
+test('Allies\' skills and enemy skills don\'t trigger Poison Gas\'s extra damage', () => {
+  const game = setup();
+  cast(game, 0, 2);
+  const enemyTurn = nextTurn(game);
+  assert.deepEqual(extra(enemyTurn), []);
+  // An enemy's own skill on their poisoned ally doesn't either (White Mage's Regen heals, so use Sword Slash on Tiamat).
+  assert.deepEqual(extra(cast(game, 0, 0, { side: 0, slot: 0 })), []);
+  nextTurn(game);
+  // The Black Belt (Tiamat's ally) punches a poisoned enemy: no extra damage.
+  const punch = cast(game, 1, 0, enemy(2));
+  assert.ok(punch.some(event => event.type === 'damage' && event.target.side === 1 && event.target.slot === 2 && event.skill !== 'Poison Gas'));
+  assert.deepEqual(extra(punch), []);
+});
+
+test('A hit that destructible defense soaks up completely doesn\'t trigger the extra damage', () => {
+  const game = setup();
+  cast(game, 0, 2);
+  round(game);
+  const target = game.teams[1][1];
+  target.statuses.push({ kind: 'defense', amount: 50, left: 50, until: game.turn + 10, casterSide: 1, casterSlot: 1, skill: 'Test', harmful: false });
+  const before = target.hp;
+  const events = cast(game, 0, 0, enemy(1));
+  assert.deepEqual(damage(events, 'Hydra Strike'), [0]);
+  assert.deepEqual(extra(events, 1), []);
+  assert.equal(target.hp, before);
 });
 
 test('Magic Resistance protects from piercing Magical damage, but lets Physical damage through', () => {

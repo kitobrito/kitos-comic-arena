@@ -485,7 +485,8 @@
     damageDown: status => `Deals ${status.amount} less ${status.allDamage ? 'damage with harmful skills' : 'non-affliction damage'}.`,
     vulnerable: status => `Takes ${status.amount} additional damage from ${status.source}.`,
     fastChannel: status => `The next harmful skill deals all its damage immediately.${status.selfTax ? ` Until then, their other skills cost ${status.selfTax} extra random Aether.` : ''}`,
-    afflict: status => `Takes ${status.amount} affliction damage each turn.`,
+    afflict: status => `Takes ${status.amount} affliction damage each turn.${status.extraOnHit
+      ? ` When another of ${String(status.source || '').replace(/ \(FFI\)$/, '')}'s skills damages them, they take ${status.extraOnHit} additional affliction damage (up to ${status.extraOnHitMax || 1} times each turn).` : ''}`,
     mode: status => `${status.label || status.skill} is active.`,
     channel: status => status.drainHealth ? `Loses ${status.amount} health each turn to ${status.source}.`
       : status.endless ? `Takes ${status.amount} damage each turn from ${status.source} until ${status.source} is stunned or dies.${status.uncleansable ? ' Can\'t be cleansed.' : ''}`

@@ -666,9 +666,11 @@
       },
       {
         id: 'tiamat-poison-gas', name: 'Poison Gas', icon: 'art/tiamat-poison-gas-px36.png', anim: 'cast', overlay: 'poison',
-        description: 'For 3 turns, deals 10 affliction damage to all enemies each turn. Each hit lowers their non-affliction damage by 5 for 1 turn.',
+        // kito, Dec 29: the text below, word for word. The extra damage is Poison Gas's own (affliction), never from its
+        // own hits or from itself; Hydra Strike (and its later hits), Tri-Attack (and its burn) and Wind Crystal trigger it.
+        description: 'Tiamat envelops the enemy team in a toxic cloud, dealing 5 affliction damage each turn for 3 turns. Whenever an affected enemy takes damage from another of Tiamat\'s skills, they take 5 additional affliction damage. This additional damage can trigger up to 3 times per enemy each turn. Wind Crystal can trigger this effect.',
         cost: ['vitality', 'intelligence'], cooldown: 4, classes: ['Affliction', 'Instant'], target: 'enemies',
-        effects: [{ type: 'afflict', amount: 10, turns: 3, damageDown: 5 }],
+        effects: [{ type: 'afflict', amount: 5, turns: 3, extraOnHit: 5, extraOnHitMax: 3 }],
       },
       {
         id: 'tiamat-magic-resistance', name: 'Magic Resistance', icon: 'art/tiamat-magic-resistance-px36.png', anim: 'barrier',

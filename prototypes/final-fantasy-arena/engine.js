@@ -588,7 +588,7 @@
    */
   const vsBonus = (game, source, target, holder) => (holder?.vsKind && holder.vsAmount && fromCaster(game, target, holder.vsKind, source).length
     ? holder.vsAmount : 0);
-  function hurt(game, source, target, amount, skill, events, { piercing = false, affliction = false, fromSkill = false, direct = false, noWrath = false } = {}) {
+  function hurt(game, source, target, amount, skill, events, { piercing = false, affliction = false, fromSkill = false, direct = false, noWrath = false, linked = false } = {}) {
     if (!target.alive) return 0;
     // A skill of the Affliction class deals affliction damage with every hit.
     if (classesOf(skill).includes('Affliction')) affliction = true;
@@ -647,7 +647,8 @@
       hits.hits += 1;
       hits.damage += before - target.hp;
     }
-    events.push({ type: 'damage', target: ref(target), amount: before - target.hp, hp: target.hp, absorbed, affliction, skill: skill.name });
+    events.push({ type: 'damage', target: ref(target), amount: before - target.hp, hp: target.hp, absorbed, affliction, skill: skill.name,
+      ...(linked ? { linked: true } : {}) });
     game.log.push(`${source.fighter.name}'s ${skill.name} deals ${before - target.hp} damage to ${target.fighter.name}.`);
     // Wrath of a Snake: a sword stack for each enemy skill that damages her as it's used (once per skill, however many
     // hits it has; damage over time from earlier turns doesn't add stacks).
@@ -666,6 +667,7 @@
       if (current) current.until = game.turn + 2;
       else addStatus(game, source, target, { type: 'healBlock', turns: 1 }, source.fighter.passive, events);
     }
+    const dealt = before - target.hp;
     if (target.hp <= 0) {
       target.alive = false;
       target.statuses = target.statuses.filter(status => status.permanent && status.harmful);
@@ -683,7 +685,30 @@
         }
       }
     }
-    return before - target.hp;
+    if (dealt > 0 && target.alive) linkedPoison(game, source, target, skill, events);
+    return dealt;
+  }
+
+  /**
+   * Tiamat's Poison Gas (kito, Dec 29): "Whenever an affected enemy takes damage from another of Tiamat's skills, they
+   * take 5 additional affliction damage. This additional damage can trigger up to 3 times per enemy each turn. Wind
+   * Crystal can trigger this effect". An affliction with `extraOnHit` adds that much affliction damage, from itself,
+   * each time one of its user's other skills (or their passive) takes health from the enemy it's on, up to
+   * `extraOnHitMax` times on that enemy each turn. Its own hits, and the extra damage itself, don't trigger it.
+   */
+  function linkedPoison(game, source, target, skill, events) {
+    if (source.side === target.side) return;
+    for (const status of live(game, target, 'afflict')) {
+      if (!status.extraOnHit || status.skillId === skill.id || !target.alive) continue;
+      if (status.casterSide !== source.side || status.casterSlot !== source.slot) continue;
+      if (status.extraTurn !== game.turn) {
+        status.extraTurn = game.turn;
+        status.extraCount = 0;
+      }
+      if (status.extraCount >= (status.extraOnHitMax || 1)) continue;
+      status.extraCount += 1;
+      hurt(game, source, target, status.extraOnHit, fromStatusOf(status), events, { affliction: true, linked: true });
+    }
   }
 
   function lowerDamage(game, source, target, amount, skill, events, allDamage = false) {
@@ -826,6 +851,8 @@
         if (!effect.once) {
           addStatus(game, source, target, effect, skill, events, {
             ...(effect.damageDown && !ctx.silence ? { damageDown: effect.damageDown } : {}), ...(effect.noWrath ? { noWrath: true } : {}),
+            // Poison Gas: more affliction damage when the user's other skills damage them (see linkedPoison).
+            ...(effect.extraOnHit && !ctx.silence ? { extraOnHit: effect.extraOnHit, extraOnHitMax: effect.extraOnHitMax || 1 } : {}),
             // A recurring Aether removal is armed by a cast from Stealth, not by Stealth on a later turn.
             ...(effect.freezes && !ctx.silence ? { freezes: effect.freezes } : {}),
             ...(effect.burnFromStealth && ctx.fromStealth && !ctx.silence ? { burnAether: true } : {}),

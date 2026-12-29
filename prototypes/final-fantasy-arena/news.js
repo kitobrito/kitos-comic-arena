@@ -28,6 +28,18 @@
     link: { text: 'View the Black Wizard in Characters & Skills', href: '/final-fantasy/characters?character=black-wizard' },
   },
   {
+    key: 'ff-arena-tiamat-poison-gas',
+    id: '6a211c110000000000000119',
+    date: '2026-12-29',
+    title: 'Tiamat: Poison Gas feeds on her other attacks',
+    paragraphs: [
+      'Poison Gas now deals 5 affliction damage to the whole enemy team each turn for 3 turns, instead of 10, and no longer lowers their damage.',
+      'While an enemy is poisoned, each time another of Tiamat\'s skills damages them they take 5 additional affliction damage. Hydra Strike (and its later strikes), Tri-Attack (and its burn) and Wind Crystal all set it off, up to 3 times on each enemy each turn. Poison Gas\'s own hits don\'t.',
+    ],
+    sections: [{ character: 'tiamat', skills: ['tiamat-poison-gas'], text: 'Poison Gas deals 5 affliction damage each turn for 3 turns, and 5 more each time another of Tiamat\'s skills or Wind Crystal damages a poisoned enemy (up to 3 times per enemy each turn).' }],
+    link: { text: 'View Tiamat in Characters & Skills', href: '/final-fantasy/characters?character=tiamat' },
+  },
+  {
     key: 'ff-arena-knight',
     id: '6a211c110000000000000117',
     date: '2026-12-29',
