@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&display=swap">
   <link rel="stylesheet" href="../styles/battle-fx.css">
   <link rel="stylesheet" href="../styles/energy-fx.css?v=energy-fx-ff-1">
-  <link rel="stylesheet" href="ff-arena.css?v=57">
+  <link rel="stylesheet" href="ff-arena.css?v=58">
   <!-- Smooth art setting (kito, Dec 26): swaps the pixel pictures for smooth copies of kito's art. Not deferred, so
        pictures swap as they appear. -->
   <script src="smooth-art.js?v=6"></script>
@@ -19,7 +19,7 @@
   <script defer src="editor/edits.js"></script>
   <script defer src="missions.js?v=5"></script>
   <script defer src="engine.js?v=26"></script>
-  <script defer src="news.js?v=87"></script>
+  <script defer src="news.js?v=88"></script>
   <script defer src="../scripts/battle-fx.js" data-asset-root="../"></script>
   <script defer src="../scripts/energy-fx.js?v=energy-fx-ff-1"></script>
   <script defer src="music.js?v=3"></script>
@@ -27,10 +27,12 @@
   <script defer src="sfx.js?v=8"></script>
   <!-- Status effect names over a character's head in battle (any battle layout can use it). -->
   <script defer src="effect-labels.js?v=5"></script>
-  <script defer src="app.js?v=61"></script>
+  <script defer src="app.js?v=62"></script>
 </head>
 <body class="arena-mode-ff" data-energy-word="AETHER">
   <main id="select" class="ff-screen ff-select" aria-label="Character select">
+    <!-- Private battle invites sent to you: Accept with your team, or Decline. -->
+    <div class="ff-invites" id="invite-list" aria-live="assertive"></div>
     <header class="ff-topbar">
       <a class="ff-logo" href="./" aria-label="Final Fantasy Arena"><span>FINAL FANTASY</span><b>ARENA</b></a>
       <nav class="ff-arenas" aria-label="Arenas">
@@ -84,6 +86,14 @@
       <h2 class="ff-heading" id="team-title">Your team</h2>
       <ol id="team" class="ff-team-slots"></ol>
       <p id="team-status" class="ff-team-status" role="status"></p>
+      <!-- Private battles (kito, Dec 29): find another player by name and invite them; they accept or say no.
+           It sits under Your team, which has room for it on every screen size. -->
+      <div class="ff-private" id="private-box" hidden>
+        <label class="ff-label" for="private-search">Find a player</label>
+        <input id="private-search" class="ff-private-search" type="search" placeholder="Type a player's name" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="32">
+        <p class="ff-private-hint" id="private-hint"></p>
+        <ul class="ff-private-list" id="private-list" role="listbox" aria-label="Players"></ul>
+      </div>
     </section>
 
     <section class="ff-panel ff-options" aria-labelledby="options-title">
@@ -91,6 +101,7 @@
       <ul class="ff-menu" id="modes">
         <li><button type="button" data-mode="ranked" aria-pressed="false">Ranked Game</button></li>
         <li><button type="button" data-mode="quick" aria-pressed="false">Quick Game</button></li>
+        <li><button type="button" data-mode="private" aria-pressed="false">Private Battle</button></li>
         <li><button type="button" data-mode="bot" aria-pressed="true">Practice vs Computer</button></li>
         <li><button type="button" data-mode="local" aria-pressed="false">Local Game (2 players)</button></li>
       </ul>

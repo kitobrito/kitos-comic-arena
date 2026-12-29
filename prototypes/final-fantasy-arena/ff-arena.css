@@ -1123,7 +1123,7 @@ body:has(#select:not([hidden]))::before { display: none; }
 @keyframes ff-searching { 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .ff-queue p { animation: none; } }
 .ff-end-ranked { margin: 0 0 8px; color: #ffe98a; font-weight: 700; }
-.ff-options .ff-menu li:has(button[data-mode="quick"]) + li { margin-top: calc(2.2 * var(--u, 4px)); }
+.ff-options .ff-menu li:has(button[data-mode="private"]) + li { margin-top: calc(2.2 * var(--u, 4px)); }
 
 /* SKILLS (the Characters & Skills page) in the top bar: on a phone the bar has no room for it, so it's reached from HOME there. */
 @media (max-width: 720px) { .ff-topbtns a.ff-skills-link { display: none; } }
@@ -1576,7 +1576,7 @@ body.ff-hide-field .ff-card.is-dead .ff-card-tags { display: none; }
    leave Your characters its height. */
 @media not all and (max-aspect-ratio: 3/4) {
   .ff-select .ff-options .ff-menu li { margin: calc(.25 * var(--u)) 0; }
-  .ff-select .ff-options .ff-menu li:has(button[data-mode="quick"]) + li { margin-top: calc(.9 * var(--u)); }
+  .ff-select .ff-options .ff-menu li:has(button[data-mode="private"]) + li { margin-top: calc(.9 * var(--u)); }
   .ff-select .ff-options .ff-menu button { padding-top: calc(.35 * var(--u)); padding-bottom: calc(.35 * var(--u)); font-size: calc(1.6 * var(--u)); letter-spacing: calc(.08 * var(--u)); white-space: nowrap; display: block; }
   .ff-select .ff-layout-pick { margin-top: calc(.5 * var(--u)); gap: calc(.5 * var(--u)); }
   .ff-select .ff-layout-pick .ff-label { min-width: calc(9.6 * var(--u)); }
@@ -1651,3 +1651,50 @@ body.ff-hide-field .ff-card.is-dead .ff-card-tags { display: none; }
 .pb-recent-aether.is-good { color: #7dff9c; }
 .pb-recent-aether.is-bad { color: #ff7b8a; }
 .pb-recent-aether .ff-crystal { width: 1.05em; height: 1.2em; vertical-align: 0; }
+
+/* Private battles (kito, Dec 29): find a player by name and invite them. Invites sent to you show at the top of
+   character select, whatever mode is picked, with Accept and Decline. */
+.ff-private { margin-top: calc(1.2 * var(--u, 4px)); display: grid; gap: calc(.8 * var(--u, 4px)); font-size: calc(2.2 * var(--u, 4px)); color: #fff; letter-spacing: calc(.1 * var(--u, 4px)); }
+.ff-private-hint:empty { display: none; }
+.ff-private[hidden] { display: none; }
+.ff-private .ff-label { color: #fff; }
+.ff-private-search { width: 100%; box-sizing: border-box; font: inherit; font-size: max(16px, calc(2.4 * var(--u, 4px))); color: #fff;
+  background: rgba(5, 10, 50, .65); border: 2px solid var(--ff-border-soft); border-radius: 6px; padding: calc(.8 * var(--u, 4px)) calc(1.2 * var(--u, 4px)); }
+.ff-private-search:focus-visible { outline: 2px solid var(--ff-teal); outline-offset: 1px; }
+.ff-private-search::placeholder { color: rgba(238, 241, 250, .6); }
+.ff-private-hint { margin: 0; color: #dfe6ff; }
+.ff-private-list { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(.5 * var(--u, 4px)); max-height: calc(26 * var(--u, 4px)); overflow-y: auto; }
+.ff-private-player { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: calc(1 * var(--u, 4px));
+  font: inherit; color: #fff; text-align: left; cursor: pointer; background: rgba(5, 10, 50, .45); border: 2px solid rgba(238, 241, 250, .35);
+  border-radius: 6px; padding: calc(.5 * var(--u, 4px)) calc(1 * var(--u, 4px)); }
+.ff-private-player:hover, .ff-private-player:focus-visible { border-color: var(--ff-teal); outline: none; }
+.ff-private-player.is-picked { border-color: var(--ff-gold); background: rgba(255, 216, 107, .16); }
+.ff-private-player img { grid-row: span 2; width: max(28px, calc(4.4 * var(--u, 4px))); height: max(28px, calc(4.4 * var(--u, 4px))); object-fit: cover; border-radius: 4px; border: 1px solid var(--ff-border); }
+.ff-private-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ff-private-level { color: var(--ff-gold); }
+.ff-private-status { grid-column: 2 / 4; font-size: .85em; color: rgba(238, 241, 250, .7); }
+.ff-private-status.is-on { color: #8ff0a4; }
+.ff-private-status.is-busy { color: var(--ff-pink); }
+.ff-invites { position: fixed; z-index: 40; top: 8px; left: 50%; transform: translateX(-50%); width: min(560px, calc(100vw - 16px));
+  display: grid; gap: 8px; pointer-events: none; }
+.ff-invites:empty { display: none; }
+.ff-select .ff-invite.ff-panel { background: linear-gradient(180deg, var(--ff-blue-top) 0%, var(--ff-blue-mid) 48%, var(--ff-blue-low) 100%); opacity: 1; }
+.ff-invite { pointer-events: auto; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: center; padding: 10px 12px;
+  color: #fff; font-size: 16px; box-shadow: 0 6px 24px rgba(0, 0, 0, .55); animation: ff-invite-in .3s ease-out; }
+.ff-invite img { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; border: 2px solid var(--ff-border); grid-row: span 2; }
+.ff-invite p { margin: 0; }
+.ff-invite .ff-hint { font-size: 14px; color: #dfe6ff; }
+.ff-invite-buttons { grid-column: 2; display: flex; gap: 10px; flex-wrap: wrap; }
+.ff-invite-buttons .ff-button { font-size: 15px; padding: 6px 14px 6px 30px; }
+@keyframes ff-invite-in { from { transform: translateY(-12px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ff-invite { animation: none; } }
+/* Wide screens: a little smaller, so Your team keeps it in its own box. */
+@media not all and (max-aspect-ratio: 3/4) {
+  .ff-select .ff-private { margin-top: calc(.6 * var(--u)); gap: calc(.5 * var(--u)); font-size: calc(1.6 * var(--u)); }
+  .ff-select .ff-private .ff-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ff-select .ff-private-search { font-size: max(13px, calc(1.7 * var(--u))); padding: calc(.5 * var(--u)) calc(.8 * var(--u)); border-width: 2px; }
+  .ff-select .ff-private-list { max-height: calc(8.2 * var(--u)); gap: calc(.4 * var(--u)); }
+  .ff-select .ff-private-list:not(:empty) ~ .ff-private-hint, .ff-select .ff-private:has(.ff-private-list:not(:empty)) .ff-private-hint { display: none; }
+  .ff-select .ff-private-player { padding: calc(.3 * var(--u)) calc(.6 * var(--u)); gap: 0 calc(.6 * var(--u)); }
+  .ff-select .ff-private-player img { width: calc(3.4 * var(--u)); height: calc(3.4 * var(--u)); }
+}

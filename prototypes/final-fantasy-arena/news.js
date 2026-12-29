@@ -14,6 +14,22 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-private-battles',
+    id: '6a211c110000000000000103',
+    date: '2026-12-29',
+    title: 'Private battles: invite another player by name',
+    paragraphs: [
+      'Private Battle is a new choice in Match options. Pick your team, type part of a player\'s name under Your team, pick them from the list and press Invite. The list shows each player\'s level and whether they are online or already in a battle. With nothing typed, it shows the players on the arena right now.',
+      'The other player sees your invite at the top of their character select, wherever they are on it. They pick their own team and press Accept, and the battle starts for both of you, or they press Decline and you are told. You can cancel an invite while you wait, and an invite nobody answers ends after 3 minutes. If you both invite each other, the battle starts straight away.',
+      'Private battles change no Ranked level, record or experience, and their wins don\'t count toward missions. While the arena is private, only admins and invited testers can be found and invited.',
+    ],
+    sections: [
+      { title: 'Finding a player, the invite, and the battle', image: { src: 'art/news-private-battles.jpg', alt: 'Searching for a player under Your team, the invite with Accept and Decline, and the private battle starting' },
+        text: 'Turns, the timer and surrendering work as they do in Ranked and Quick games.' },
+    ],
+    link: { text: 'Play Final Fantasy Arena', href: '/final-fantasy-arena/' },
+  },
+  {
     key: 'ff-arena-kraken',
     id: '6a211c110000000000000100',
     date: '2026-12-29',
