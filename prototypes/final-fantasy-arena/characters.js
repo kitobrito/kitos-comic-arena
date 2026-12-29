@@ -35,8 +35,10 @@
   function editOf(id) { return T ? (T.edits().find(function (edit) { return edit.id === id; }) || null) : null; }
   function isStarter(fighter) { return !fighter.mission; }
   // Mission characters switched on for administrators (kito, Dec 26): admins can play them without the mission.
+  // Testers have a switch of their own (kito, Dec 29): every mission character starts on for them.
   var adminUnlock = window.FFArenaAdminUnlock || { admin: false, ids: [] };
   function adminUnlocked(id) { return (adminUnlock.ids || []).indexOf(id) !== -1; }
+  function testerUnlocked(id) { return (adminUnlock.testerIds || []).indexOf(id) !== -1; }
   function href(id) { return H.CHARACTERS + (id ? '?character=' + encodeURIComponent(id) : ''); }
 
   // ---- The page.
@@ -83,6 +85,7 @@
       card.appendChild(el('span', 'ff-chars-title', fighter.job || 'Job'));
       if (fighter.mission) card.appendChild(el('span', 'ff-chars-tag', 'Mission'));
       if (fighter.mission && adminUnlock.admin && adminUnlocked(fighter.id)) card.appendChild(el('span', 'ff-chars-tag ff-chars-tag-admin', 'Admin'));
+      if (fighter.mission && adminUnlock.admin && testerUnlocked(fighter.id)) card.appendChild(el('span', 'ff-chars-tag ff-chars-tag-tester' + (adminUnlocked(fighter.id) ? '' : ' is-alone'), 'Tester'));
       if (editOf(fighter.id)) card.appendChild(el('span', 'ff-chars-tag ff-chars-tag-edited', 'Edited'));
       card.addEventListener('click', function (event) {
         if (event.metaKey || event.ctrlKey || event.shiftKey) return;
@@ -132,7 +135,7 @@
     if (fighter.render) card.insertBefore(img(fighter.render, fighter.name, 'ff-home-kit-render'), card.firstChild);
     var head = card.querySelector('.ff-home-kit-head > div');
     head.appendChild(el('p', 'ff-chars-meta', fighter.mission
-      ? (adminUnlock.tester ? 'Available with tester access' : 'Unlocked by a mission') : 'Available from the start'));
+      ? (adminUnlock.tester && testerUnlocked(fighter.id) ? 'Available with tester access' : 'Unlocked by a mission') : 'Available from the start'));
     var bar = el('div', 'ff-chars-bar');
     if (adminUnlock.admin) {
       var edit = button('Edit this character', 'ff-chars-primary');
@@ -156,34 +159,42 @@
     if (scroll) detail.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
-  // ---- The admin switch: on, administrators can play this mission character without doing the mission. Players
-  // who don't have tester access still need it. Saved straight away (editor.cjs, PUT unlocks/<id>).
+  // ---- The unlock switches: Unlocked for admins and Unlocked for testers. On, that group can play this mission
+  // character without doing the mission; everyone else still needs it. Saved straight away (editor.cjs, PUT
+  // unlocks/<id> and tester-unlocks/<id>).
   function adminSwitch(fighter) {
     var box = el('section', 'ff-chars-admin');
+    box.append.apply(box, unlockSwitch(fighter, 'admins').concat(unlockSwitch(fighter, 'testers')));
+    return box;
+  }
+  function unlockSwitch(fighter, group) {
+    var testers = group === 'testers';
+    var isOn = function () { return testers ? testerUnlocked(fighter.id) : adminUnlocked(fighter.id); };
     var label = el('label', 'ff-chars-switch');
     var check = el('input');
     check.type = 'checkbox';
-    check.checked = adminUnlocked(fighter.id);
+    check.checked = isOn();
     check.setAttribute('role', 'switch');
     var text = el('span', 'ff-chars-switch-text');
     var hint = el('small', 'ff-chars-switch-hint');
     var note = el('small', 'ff-ed-hint');
     note.setAttribute('role', 'status');
+    var name = testers ? 'Testers' : 'Admins';
     function show() {
-      text.textContent = check.checked ? 'Unlocked for admins: On' : 'Unlocked for admins: Off';
+      text.textContent = 'Unlocked for ' + group + ': ' + (check.checked ? 'On' : 'Off');
       hint.textContent = check.checked
-        ? 'Admins can play ' + fighter.name + ' without doing the mission. Testers already have access.'
-        : 'Admins without tester access need to finish the mission to play ' + fighter.name + '.';
+        ? name + ' can play ' + fighter.name + ' without doing the mission.'
+        : name + ' need to finish the mission to play ' + fighter.name + '.';
     }
     check.addEventListener('change', function () {
       var on = check.checked;
       check.disabled = true;
       show();
       message(note, 'Saving…');
-      request('PUT', 'unlocks/' + encodeURIComponent(fighter.id), { on: on }).then(function (json) {
-        adminUnlock = { ...adminUnlock, ids: json.adminUnlocks || [] };
+      request('PUT', (testers ? 'tester-unlocks/' : 'unlocks/') + encodeURIComponent(fighter.id), { on: on }).then(function (json) {
+        adminUnlock = { ...adminUnlock, ids: json.adminUnlocks || [], testerIds: json.testerUnlocks || [] };
         window.FFArenaAdminUnlock = adminUnlock;
-        message(note, on ? 'Saved. Admins can pick ' + fighter.name + ' in the arena now.' : 'Saved. ' + fighter.name + ' is locked behind the mission for admins too.');
+        message(note, on ? 'Saved. ' + name + ' can pick ' + fighter.name + ' in the arena now.' : 'Saved. ' + fighter.name + ' is locked behind the mission for ' + group + ' now.');
         drawGrid();
       }).catch(function (error) {
         check.checked = !on;
@@ -193,8 +204,7 @@
     });
     show();
     label.append(check, el('span', 'ff-chars-switch-track'), text);
-    box.append(label, hint, note);
-    return box;
+    return [label, hint, note];
   }
 
   // ---- The editor.

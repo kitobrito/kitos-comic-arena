@@ -14,6 +14,20 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-tester-unlocks',
+    id: '6a211c110000000000000112',
+    date: '2026-12-29',
+    title: 'Mission characters get an Unlocked for testers switch',
+    paragraphs: [
+      'Every mission character\'s page in Characters & Skills now has an Unlocked for testers switch under Unlocked for admins. Switched on, invited testers can play that character without doing the mission. Switched off, testers unlock them with the mission like everyone else. Every mission character starts switched on for testers, so nothing changes until an admin switches one off.',
+      'The line under a locked character\'s mission bar now says who they are open to: "Unlocked for admins and testers" when both switches are on, or "Unlocked for admins" or "Unlocked for testers" when only one is. The cards in Characters & Skills show an Admin tag, a Tester tag or both.',
+    ],
+    sections: [
+      { title: 'The two switches and the mission box', image: { src: 'art/news-tester-unlocks.jpg', alt: 'The Unlocked for admins and Unlocked for testers switches on the Ninja\'s page, and the mission box saying Unlocked for admins and testers' } },
+    ],
+    link: { text: 'Open Characters & Skills', href: '/final-fantasy/characters' },
+  },
+  {
     key: 'ff-arena-ninja-metsubushi',
     id: '6a211c110000000000000111',
     date: '2026-12-29',
@@ -412,7 +426,7 @@
           'Every character has a page of their own at Characters & Skills: their story, how to unlock them, their passive and every skill with its aether, cooldown and classes. Open it from Characters on the homepage or SKILLS in the arena.',
           'Administrators can edit any character there: pictures, names, descriptions, aether costs, cooldowns, classes and the numbers skills use, like damage, healing and turns.',
           'Saved changes reach new battles and every page straight away. Changing a number changes it in the description too, and Undo all saved changes puts a character back as they were first made.',
-          'Every mission character has an Unlocked for admins switch there. Switched on, administrators can play that character without doing the mission, while everyone else still unlocks them with it. The Vampire Lord starts switched on.',
+          'Every mission character has Unlocked for admins and Unlocked for testers switches there. Switched on, that group can play the character without doing the mission; everyone else still unlocks them with it. Testers start with every switch on.',
         ],
       },
       {

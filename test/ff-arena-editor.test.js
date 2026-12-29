@@ -160,10 +160,10 @@ test('testers can load the current roster and art, while editing requires an adm
   const tester = { username: 'tester', role: 'player', finalFantasyArenaTester: true };
   const script = await call(editor, 'GET', '/edits.js', undefined, { user: tester });
   assert.equal(script.status, 200);
-  assert.match(String(script.body), /FFArenaAdminUnlock = \{"admin":false,"ids":\[\],"tester":true\}/);
+  assert.match(String(script.body), /FFArenaAdminUnlock = \{"admin":false,"ids":\["ninja","vampire-lord","lich","marilith","kraken","tiamat"\],"tester":true,"testerIds":\["ninja","vampire-lord","lich","marilith","kraken","tiamat"\]\}/);
   for (const [verb, route, body] of [
     ['GET', '/characters'], ['PUT', '/characters/warrior', { name: 'Changed' }],
-    ['PUT', '/unlocks/vampire-lord', { on: false }], ['POST', '/art', 'data'],
+    ['PUT', '/unlocks/vampire-lord', { on: false }], ['PUT', '/tester-unlocks/vampire-lord', { on: false }], ['POST', '/art', 'data'],
   ]) {
     assert.equal((await call(editor, verb, route, body, { user: tester })).status, 403);
   }
@@ -200,7 +200,7 @@ test('the Unlocked for admins switch: the Vampire Lord starts on, a mission char
   const list = await call(editor, 'GET', '/characters');
   assert.deepEqual(list.json().adminUnlocks, ['ninja', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat']);
   const script = await call(editor, 'GET', '/edits.js');
-  assert.match(String(script.body), /globalThis\.FFArenaAdminUnlock = \{"admin":true,"ids":\["ninja","vampire-lord","lich","marilith","kraken","tiamat"\],"tester":false\};/);
+  assert.match(String(script.body), /globalThis\.FFArenaAdminUnlock = \{"admin":true,"ids":\["ninja","vampire-lord","lich","marilith","kraken","tiamat"\],"tester":false,"testerIds":\["ninja","vampire-lord","lich","marilith","kraken","tiamat"\]\};/);
   // Off, then saved for the next server.
   const off = await call(editor, 'PUT', '/unlocks/vampire-lord', { on: false });
   assert.equal(off.status, 200);
@@ -223,4 +223,56 @@ test('the Unlocked for admins switch: the Vampire Lord starts on, a mission char
   // Only administrators can flip it.
   assert.equal((await call(editor, 'PUT', '/unlocks/vampire-lord', { on: false }, { user: { username: 'player', role: 'user' } })).status, 403);
   assert.deepEqual(editor.adminUnlocks(), ['ninja', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat']);
+});
+
+test('the Unlocked for testers switch: every mission character starts on, one can be switched off and on, and it is remembered', async () => {
+  const { db, editor } = setup();
+  const all = ['ninja', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat'];
+  assert.deepEqual((await call(editor, 'GET', '/characters')).json().testerUnlocks, all);
+  const tester = { username: 'icecube45', role: 'player', finalFantasyArenaTester: true };
+  const before = await call(editor, 'GET', '/edits.js', undefined, { user: tester });
+  // Off for testers only: the admin switch stays as it was.
+  const off = await call(editor, 'PUT', '/tester-unlocks/ninja', { on: false });
+  assert.equal(off.status, 200);
+  assert.deepEqual(off.json().testerUnlocks, all.filter(id => id !== 'ninja'));
+  assert.deepEqual(off.json().adminUnlocks, all);
+  assert.equal(db.stores.ff_tester_unlocks[0].on, false);
+  assert.equal(db.stores.ff_tester_unlocks[0].updatedBy, 'kito');
+  assert.equal((db.stores.ff_admin_unlocks || []).length, 0);
+  const after = await call(editor, 'GET', '/edits.js', undefined, { user: tester });
+  assert.notEqual(after.headers.etag, before.headers.etag);
+  assert.match(String(after.body), /"testerIds":\["vampire-lord","lich","marilith","kraken","tiamat"\]/);
+  // A new server remembers it.
+  const again = createEditor({ resolveUser: async req => req.user, getCollection: db.collection, retryMs: 0 });
+  assert.equal(await again.load(), true);
+  assert.deepEqual(again.testerUnlocks(), all.filter(id => id !== 'ninja'));
+  assert.deepEqual(again.adminUnlocks(), all);
+  // On again; starters, unknown characters and unclear answers are refused; testers can't flip it.
+  assert.deepEqual((await call(editor, 'PUT', '/tester-unlocks/ninja', { on: true })).json().testerUnlocks, all);
+  assert.equal((await call(editor, 'PUT', '/tester-unlocks/warrior', { on: true })).status, 400);
+  assert.equal((await call(editor, 'PUT', '/tester-unlocks/nobody', { on: true })).status, 404);
+  assert.equal((await call(editor, 'PUT', '/tester-unlocks/ninja', { on: 'yes' })).status, 400);
+  assert.equal((await call(editor, 'PUT', '/tester-unlocks/ninja', { on: false }, { user: tester })).status, 403);
+  assert.deepEqual(editor.testerUnlocks(), all);
+});
+
+test('the mission box says who a locked character is open to: admins, testers, or both', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.join(__dirname, '../prototypes/final-fantasy-arena/app.js'), 'utf8');
+  const start = source.indexOf('  const ADMIN_UNLOCK =');
+  const end = source.indexOf('  const byId = new Map');
+  const note = (unlock, fighter) => new Function('window', 'M', 'missionState', `${source.slice(start, end)}; return { accessNote, isLocked };`)(
+    { FFArenaAdminUnlock: unlock }, { unlocked: () => false }, {});
+  const ninja = { id: 'ninja', mission: { name: 'Shadow' } };
+  const both = { ids: ['ninja'], testerIds: ['ninja'] };
+  assert.equal(note({ ...both, admin: true, tester: false }).accessNote(ninja), 'Unlocked for admins and testers: you can play this character now.');
+  assert.equal(note({ ...both, admin: false, tester: true }).accessNote(ninja), 'Unlocked for admins and testers: you can play this character now.');
+  assert.equal(note({ admin: true, tester: false, ids: ['ninja'], testerIds: [] }).accessNote(ninja), 'Unlocked for admins: you can play this character now.');
+  assert.equal(note({ admin: false, tester: true, ids: [], testerIds: ['ninja'] }).accessNote(ninja), 'Unlocked for testers: you can play this character now.');
+  // Switched off for testers: a tester sees no note and the character stays locked behind the mission.
+  const offForTesters = note({ admin: false, tester: true, ids: ['ninja'], testerIds: [] });
+  assert.equal(offForTesters.accessNote(ninja), null);
+  assert.equal(offForTesters.isLocked(ninja), true);
+  assert.equal(note({ ...both, admin: false, tester: true }).isLocked(ninja), false);
 });

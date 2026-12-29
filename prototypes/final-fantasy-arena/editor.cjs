@@ -17,6 +17,8 @@
  *   PUT    unlocks/<id>       { on: true | false }: whether administrators can play this mission character without
  *                             doing the mission (kito, Dec 26). Saved in ff_admin_unlocks, one document per character.
  *                             The Vampire Lord starts switched on. Players who aren't administrators still need the mission.
+ *   PUT    tester-unlocks/<id> { on: true | false }: the same switch for invited testers (kito, Dec 29). Saved in
+ *                             ff_tester_unlocks. Every mission character starts switched on for testers, as before.
  *
  * Administrators only, like the rest of the arena for now: when the arena opens to everyone, edits.js and art/
  * have to open with it (the changes stay administrators only). No Express: a plain (req, res) handler, so it
@@ -31,6 +33,7 @@ const { roster } = require('./roster.js');
 const EDITS = 'ff_character_edits';
 const ART = 'ff_character_edit_art';
 const UNLOCKS = 'ff_admin_unlocks';
+const TESTER_UNLOCKS = 'ff_tester_unlocks';
 // Mission characters administrators can play from the start until someone switches them off (kito, Dec 26).
 const ADMIN_UNLOCKED_FROM_THE_START = ['vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'ninja'];
 const { canPlay, isAdmin, isTester } = require('./permissions.cjs');
@@ -67,12 +70,19 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
     // The saved admin switches: character id -> on (true) or off (false). A character with no switch saved uses
     // ADMIN_UNLOCKED_FROM_THE_START.
     let switches = new Map();
+    // The same for invited testers. A mission character with no tester switch saved is on: testers had every
+    // character before this switch existed (kito, Dec 29).
+    let testerSwitches = new Map();
     function adminUnlocks() {
         return roster.filter((fighter) => fighter.mission && (switches.has(fighter.id)
             ? switches.get(fighter.id) : ADMIN_UNLOCKED_FROM_THE_START.includes(fighter.id))).map((fighter) => fighter.id);
     }
+    function testerUnlocks() {
+        return roster.filter((fighter) => fighter.mission && (testerSwitches.has(fighter.id) ? testerSwitches.get(fighter.id) : true))
+            .map((fighter) => fighter.id);
+    }
     function stamp() {
-        version = createHash('sha1').update(JSON.stringify([tools.edits(), tools.launched(), madeNews, adminUnlocks()])).digest('base64url').slice(0, 16);
+        version = createHash('sha1').update(JSON.stringify([tools.edits(), tools.launched(), madeNews, adminUnlocks(), testerUnlocks()])).digest('base64url').slice(0, 16);
     }
     function layOn(list, launched) {
         stored = list;
@@ -89,12 +99,16 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
         const store = collection(EDITS);
         if (!store) return Promise.resolve(false);
         const unlockStore = collection(UNLOCKS);
+        const testerStore = collection(TESTER_UNLOCKS);
+        const toMap = (saved) => new Map(saved.filter((entry) => typeof entry.id === 'string').map((entry) => [entry.id, entry.on === true]));
         loading = Promise.all([
             store.find({}, { projection: { _id: 0, updatedAt: 0, updatedBy: 0 } }).toArray(),
             unlockStore ? unlockStore.find({}, { projection: { _id: 0, updatedAt: 0, updatedBy: 0 } }).toArray() : [],
+            testerStore ? testerStore.find({}, { projection: { _id: 0, updatedAt: 0, updatedBy: 0 } }).toArray() : [],
         ])
-            .then(([list, saved]) => {
-                switches = new Map(saved.filter((entry) => typeof entry.id === 'string').map((entry) => [entry.id, entry.on === true]));
+            .then(([list, saved, savedTesters]) => {
+                switches = toMap(saved);
+                testerSwitches = toMap(savedTesters);
                 layOn(list); loaded = true; return true;
             })
             .catch((error) => { console.error('Final Fantasy editor could not load the saved edits:', error.message); return false; })
@@ -135,7 +149,8 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
             const tester = isTester(user);
             const etag = `"${moduleVersion}-${version}-${Number(admin)}${Number(tester)}"`;
             if (req.headers['if-none-match'] === etag) { res.statusCode = 304; res.setHeader('ETag', etag); return res.end(); }
-            const unlockLine = `globalThis.FFArenaAdminUnlock = ${JSON.stringify({ admin, ids: admin ? adminUnlocks() : [], tester })};`;
+            // Both lists go to administrators and testers, so the mission box can say who a character is open to.
+            const unlockLine = `globalThis.FFArenaAdminUnlock = ${JSON.stringify({ admin, ids: adminUnlocks(), tester, testerIds: testerUnlocks() })};`;
             return send(res, 200, `${moduleText}\nglobalThis.FFArenaMadeNews = ${JSON.stringify(madeNews)};\nglobalThis.FFArenaEdits.apply(globalThis.FFArenaRoster.roster, ${JSON.stringify(tools.edits())}, ${JSON.stringify(tools.launched())});\n${unlockLine}\n`,
                 { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'private, no-cache', ETag: etag });
         }
@@ -151,10 +166,11 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
                 { 'Content-Type': picture.type, 'Cache-Control': 'private, max-age=31536000, immutable' });
         }
         if (method === 'GET' && parts[0] === 'characters' && parts.length === 1) {
-            return send(res, 200, { ok: true, saving: Boolean(collection(EDITS)), edits: tools.edits(), adminUnlocks: adminUnlocks() });
+            return send(res, 200, { ok: true, saving: Boolean(collection(EDITS)), edits: tools.edits(), adminUnlocks: adminUnlocks(), testerUnlocks: testerUnlocks() });
         }
-        if (method === 'PUT' && parts[0] === 'unlocks' && parts.length === 2) {
-            const store = collection(UNLOCKS);
+        if (method === 'PUT' && (parts[0] === 'unlocks' || parts[0] === 'tester-unlocks') && parts.length === 2) {
+            const forTesters = parts[0] === 'tester-unlocks';
+            const store = collection(forTesters ? TESTER_UNLOCKS : UNLOCKS);
             if (!store) return send(res, 503, { error: 'The database is not connected, so the switch cannot be saved.' });
             const id = parts[1];
             const fighter = roster.find((entry) => entry.id === id);
@@ -166,9 +182,9 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
             }
             if (typeof body.on !== 'boolean') return send(res, 400, { error: 'Say whether the switch is on or off.' });
             await store.replaceOne({ id }, { id, on: body.on, updatedBy: user.username, updatedAt: new Date() }, { upsert: true });
-            switches.set(id, body.on);
+            (forTesters ? testerSwitches : switches).set(id, body.on);
             stamp();
-            return send(res, 200, { ok: true, id, on: body.on, adminUnlocks: adminUnlocks() });
+            return send(res, 200, { ok: true, id, on: body.on, adminUnlocks: adminUnlocks(), testerUnlocks: testerUnlocks() });
         }
         if ((method === 'PUT' || method === 'DELETE') && parts[0] === 'characters' && parts.length === 2) {
             const store = collection(EDITS);
@@ -217,6 +233,7 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
     };
     handler.load = load;
     handler.adminUnlocks = adminUnlocks;
+    handler.testerUnlocks = testerUnlocks;
     // The character maker (maker.cjs) hands over the characters it has launched, to lay on the roster with the edits.
     // Their news posts (one per launch) go out with them, for news.js to show first.
     handler.setLaunched = (list, news = madeNews) => { madeNews = news; layOn(stored, list); };
