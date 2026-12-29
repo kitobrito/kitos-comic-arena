@@ -257,12 +257,12 @@ test('made conditions: a state put on by another skill, and a chance', async () 
 });
 
 // The maker's server, with the game's real live layer and in-memory database.
-async function startMaker({ owners = '*' } = {}) {
+async function startMaker({ owners = '*', defaultOwners = false } = {}) {
     const collections = {};
     const user = { username: 'kito', role: 'admin' };
     const app = express();
     app.use(express.json());
-    app.use('/api/arena-maker', createArenaMaker({ ...server.arenaMakerDepsForTests, ...(owners === undefined ? {} : { owners }), resolveUser: async () => user,
+    app.use('/api/arena-maker', createArenaMaker({ ...server.arenaMakerDepsForTests, ...(defaultOwners ? {} : { owners }), resolveUser: async () => user,
         getCollection: (name) => (collections[name] = collections[name] || fakeCollection()) }));
     const listener = await new Promise((done) => { const s = app.listen(0, () => done(s)); });
     const base = `http://127.0.0.1:${listener.address().port}/api/arena-maker`;
@@ -378,7 +378,7 @@ test('Pokémon: a made Pokémon with its own types launches past the strict type
 });
 
 test('with no owner list set only kito can launch, roll back or take out; other admins can still build drafts', async () => {
-    const maker = await startMaker({ owners: undefined });
+    const maker = await startMaker({ defaultOwners: true });
     try {
         maker.user.username = 'helper';
         const created = await maker.call('/comic/entries', 'POST', { kind: 'new' });
