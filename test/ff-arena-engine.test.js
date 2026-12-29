@@ -413,8 +413,10 @@ test('Red Mage: Jack of All Trades picks slot 1 from her aether, and each skill 
   assert.equal(engine.usable(game, thief, 0).ok, false, 'Dagger Stab is stunned');
   assert.equal(engine.usable(game, thief, 3).ok, true, 'Backflip still works');
   engine.endTurn(game);
-  // Thundera improved her non-damage skills: Temper reaches both allies, and Haste can go on an ally.
-  assert.equal(engine.targets(game, red, 2).mode, 'all');
+  // Thundera improved her non-damage skills: Temper still goes on one ally (its stack works on any damage, see below),
+  // and Haste can go on an ally.
+  assert.notEqual(engine.targets(game, red, 2).mode, 'all');
+  assert.equal(engine.effectiveSkill(game, red, 2).effects[0].all, true, 'improved Temper boosts any damage');
   assert.deepEqual(engine.targets(game, red, 3).candidates.map(unit => unit.slot), [0, 1, 2]);
   // An unimproved Blizzard hits the whole team for 15; Haste makes her invulnerable.
   red.statuses = [];
@@ -451,39 +453,50 @@ test('Temper: no cooldown, stacks, and lasts until the ally deals non-affliction
   // Still there on later turns until they deal damage.
   fullRound(game);
   assert.equal(engine.statusesOf(game, game.teams[0][1], 'temper')[0].amount, 10, 'lasts until used');
+  // A one-hit skill uses one stack: +5, and the other stack waits for the next hit (kito, Dec 28).
   game.aether[0] = { ...all };
   game.teams[1][0].hp = 100;
-  const hp0 = game.teams[1][0].hp;
   use(game, 1, 'Sword Slash', enemy(0));
-  assert.equal(game.teams[1][0].hp, hp0 - 30, 'two stacks add 10');
-  assert.equal(engine.statusesOf(game, game.teams[0][1], 'temper').length, 0);
+  assert.equal(game.teams[1][0].hp, 75, 'one stack, 5 more');
+  const left = engine.statusesOf(game, game.teams[0][1], 'temper');
+  assert.equal(left.length, 1);
+  assert.equal(left[0].stacks, 1);
+  assert.equal(left[0].amount, 5);
   fullRound(game);
   game.aether[0] = { ...all };
   game.teams[1][0].hp = 100;
-  const hp1 = game.teams[1][0].hp;
   use(game, 1, 'Sword Slash', enemy(0));
-  assert.equal(game.teams[1][0].hp, hp1 - 20, 'the hit after is normal');
+  assert.equal(game.teams[1][0].hp, 75, 'the second stack');
+  assert.equal(engine.statusesOf(game, game.teams[0][1], 'temper').length, 0, 'all used');
   fullRound(game);
+  game.aether[0] = { ...all };
+  game.teams[1][0].hp = 100;
+  use(game, 1, 'Sword Slash', enemy(0));
+  assert.equal(game.teams[1][0].hp, 80, 'the hit after is normal');
 });
 
-test('Temper: only the first hit of a skill that hits more than once gets the extra damage', () => {
-  // Warrior in Dual Wield Mode: Sword Slash hits twice for 10. Tempered, the first hit is 15 and the second 10.
-  const drop = tempered => {
+test('Temper: each hit of a skill that hits more than once uses a stack', () => {
+  // Warrior in Dual Wield Mode: Sword Slash hits twice for 10. Each hit spends one Temper stack for 5 more.
+  const drop = stacks => {
     const game = setup(['red-mage', 'warrior', 'black-mage']);
-    use(game, 1, 'Dual Wield Mode');
-    if (tempered) use(game, 0, 'Temper', { side: 0, slot: 1 });
-    fullRound(game);
+    // Tempers on earlier turns; Dual Wield Mode on the last of them, so it is still on for the Sword Slash.
+    for (let i = 0; i < Math.max(1, stacks); i++) {
+      game.aether[0] = { ...all };
+      if (i < stacks) use(game, 0, 'Temper', { side: 0, slot: 1 });
+      if (i === Math.max(1, stacks) - 1) use(game, 1, 'Dual Wield Mode');
+      fullRound(game);
+    }
     game.aether[0] = { ...all };
     const target = game.teams[1][0];
-    const hp = target.hp;
-    const events = use(game, 1, 'Sword Slash', enemy(0));
-    return { lost: hp - target.hp, left: engine.statusesOf(game, game.teams[0][1], 'temper').length, events };
+    target.hp = 100;
+    use(game, 1, 'Sword Slash', enemy(0));
+    const left = engine.statusesOf(game, game.teams[0][1], 'temper')[0];
+    return { lost: 100 - target.hp, left: left ? left.stacks : 0 };
   };
-  const plain = drop(false);
-  const boosted = drop(true);
-  assert.equal(plain.lost, 20, 'two hits of 10');
-  assert.equal(boosted.lost, 25, 'first hit 15, second 10');
-  assert.equal(boosted.left, 0, 'used up');
+  assert.deepEqual(drop(0), { lost: 20, left: 0 }, 'two hits of 10');
+  assert.deepEqual(drop(1), { lost: 25, left: 0 }, 'one stack: first hit 15, second 10');
+  assert.deepEqual(drop(2), { lost: 30, left: 0 }, 'two stacks: both hits 15');
+  assert.deepEqual(drop(3), { lost: 30, left: 1 }, 'three stacks: two used, one left');
 });
 
 test('Temper: affliction damage neither uses it nor gets it', () => {
@@ -509,6 +522,27 @@ test('Temper: affliction damage neither uses it nor gets it', () => {
   assert.equal(temperGame.kept, 1, 'Temper waits for non-affliction damage');
   assert.equal(temperGame.ice, plainGame.ice + 5, 'Ice gets the extra 5');
   assert.equal(temperGame.after, 0, 'then it is used up');
+});
+
+test('Temper improved: its stack also boosts affliction damage, on one ally (kito, Dec 28)', () => {
+  const run = improved => {
+    const game = setup(['red-mage', 'warrior', 'black-mage']);
+    const [red, , mage] = game.teams[0];
+    if (improved) red.statuses.push({ kind: 'mode', mode: 'red-mage-support-up', until: game.turn + 3, casterSide: 0, casterSlot: 0, harmful: false, amount: 0 });
+    const targets = engine.targets(game, red, 2);
+    use(game, 0, 'Temper', { side: 0, slot: 2 });
+    const target = game.teams[1][0];
+    const hp = target.hp;
+    use(game, 2, 'Fire', enemy(0));
+    return { mode: targets.mode, fire: hp - target.hp, left: engine.statusesOf(game, mage, 'temper').length,
+      warrior: engine.statusesOf(game, game.teams[0][1], 'temper').length };
+  };
+  const plain = run(false);
+  const improved = run(true);
+  assert.equal(plain.left, 1, 'a plain stack waits for non-affliction damage');
+  assert.equal(improved.fire, plain.fire + 5, 'Fire gets 5 more');
+  assert.equal(improved.left, 0, 'and uses the stack');
+  assert.equal(improved.warrior, 0, 'only the one ally gets it');
 });
 
 test('Red Mage: Blizzard\'s 1 turn cooldown follows Blizzard, not her slot 1', () => {
