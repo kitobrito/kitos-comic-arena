@@ -224,7 +224,7 @@
       {
         title: 'Music',
         image: { src: 'art/news-music.jpg', alt: 'On a phone: the sound box on character select, and the note and speaker button in battle that opens the same controls in a window' },
-        text: 'Character select plays Moonwell Sanctuary and battles play Those Who Fight, on a loop. Music and sounds each have a mute button and volume bar on character select and in battle, where phones open them from the note and speaker button.',
+        text: 'Character select plays Moonwell Sanctuary and battles now play a new battle theme, both on a loop. Music and sounds each have a mute button and volume bar on character select and in battle, where phones open them from the note and speaker button.',
       },
       {
         title: 'Sounds',

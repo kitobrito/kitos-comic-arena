@@ -1,7 +1,7 @@
 'use strict';
 
 /* Final Fantasy Arena music (kito's tracks, Dec 26): "Moonwell Sanctuary" loops on character select and
- * "Those Who Fight" loops in battle. Each starts from the top when its screen opens. Every [data-ff-sound] box on the
+ * kito's battle scene track loops in battle (Dec 29, in place of "Those Who Fight"). Each starts from the top when its screen opens. Every [data-ff-sound] box on the
  * page (the music row of the sound box on character select and in the battle's Selected Move box; the sounds row below it
  * is sfx.js's) has a mute button and a volume bar, kept in
  * step with each other; the choice is kept in this browser. Browsers only start sound after the player touches the
@@ -9,7 +9,7 @@
  * because iPhones ignore an audio element's own volume. */
 (() => {
   const KEY = 'ff-arena-music-v1';
-  const TRACKS = { select: 'audio/moonwell-sanctuary.mp3', battle: 'audio/those-who-fight.mp3' };
+  const TRACKS = { select: 'audio/moonwell-sanctuary.mp3', battle: 'audio/battle-scene.mp3' };
   const DEFAULT_VOLUME = 50;
 
   const settings = { volume: DEFAULT_VOLUME, muted: false };
