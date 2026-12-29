@@ -285,6 +285,12 @@ body:has(#battle:not([hidden])) {
 .ff-number { position: fixed; z-index: 60; pointer-events: none; font: 800 30px/1 var(--ff-title); color: #fff; translate: -50% -50%;
   text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; }
 .ff-number.heal { color: #7dff9c; }
+/* The Thief's stolen potions (kito, Dec 28): +15 HEALTH, and +1 of the Aether colour he drank. */
+.ff-number.potion { font-size: 24px; white-space: nowrap; }
+.ff-number.aether-strength { color: #ff6f6f; }
+.ff-number.aether-intelligence { color: #7fb2ff; }
+.ff-number.aether-vitality { color: #74e391; }
+.ff-number.aether-wisdom { color: #ffffff; }
 .ff-number.small { font-size: 18px; color: #cfe3ff; }
 
 .ff-end { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: rgba(2, 4, 20, .6); }
@@ -488,6 +494,7 @@ body:has(#battle:not([hidden])) {
   .ff-info p { font-size: 2.3vw; }
   .ff-number { font-size: 6vw; }
   .ff-number.small { font-size: 3.6vw; }
+  .ff-number.potion { font-size: 4.6vw; }
 }
 
 /* ---- Battle, laid out like kito's mockups ------------------------------------------------------- */
