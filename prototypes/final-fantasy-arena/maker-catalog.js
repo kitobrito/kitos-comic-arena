@@ -143,8 +143,8 @@
         { value: 'nonDamage', name: 'Harmful non-damage effects' }, { value: 'harmful', name: 'Every harmful effect' }] }] },
     boost: { name: 'Extra damage', text: 'Their skills deal this much more damage (not affliction damage). Stacks.',
       params: [n('amount', 'More damage', 0, 50, { default: 5 }), turns(10)] },
-    temper: { name: 'Extra damage on the next hit', text: 'The next non-affliction damage they deal is this much higher, first hit only. Lasts until used. Stacks (Temper).',
-      params: [n('amount', 'More damage', 1, 50, { default: 5 })] },
+    temper: { name: 'Extra damage on the next hit', text: 'Their next non-affliction hit deals this much more. Stacks; each hit uses one stack, so a multi-hit skill uses one per hit. Lasts until used (Temper).',
+      params: [n('amount', 'More damage', 1, 50, { default: 5 }), { key: 'all', label: 'Also works on affliction damage', kind: 'bool' }] },
     cleanse: { name: 'Cleanse', text: 'Takes effects off them: every harmful one, every helpful one, or every one of a kind.',
       params: [{ key: 'kind', label: 'Takes off', kind: 'select', options: [{ value: 'harmful', name: 'Every harmful effect from enemies' },
         { value: 'helpful', name: 'Every helpful effect from their own team' }, ...STATUS_KINDS.map(kind => ({ value: kind.id, name: `Every ${kind.name} effect` }))] }] },
@@ -449,7 +449,7 @@
       case 'reflect': return `${who[0].toUpperCase()}${who.slice(1)} reflects the first harmful skill used on them for ${plural(t, 'turn')}.`;
       case 'ignore': return `${who[0].toUpperCase()}${who.slice(1)} ignores ${{ stun: 'stuns', damage: 'damage', nonDamage: 'harmful non-damage effects' }[effect.what] || 'harmful effects'} for ${plural(t, 'turn')}.`;
       case 'boost': return `${who[0].toUpperCase()}${who.slice(1)} deals ${effect.amount} more damage for ${plural(t, 'turn')}.`;
-      case 'temper': return `The next non-affliction damage ${who} deals is increased by ${effect.amount} (stacks). If that skill hits more than once, only the first hit is increased.`;
+      case 'temper': return `The next ${effect.all ? '' : 'non-affliction '}hit ${who} deals is increased by ${effect.amount} (stacks). If their skill hits more than once, each hit uses a stack.`;
       case 'cleanse': return `Cleanses ${effect.kind === 'helpful' ? 'helpful' : effect.kind === 'harmful' ? 'harmful' : (STATUS_KINDS.find(k => k.id === effect.kind)?.name || effect.kind)} effects from ${who}.`;
       case 'mode': return `${who[0].toUpperCase()}${who.slice(1)} enters ${effect.label || effect.mode} for ${plural(t, 'turn')}.`;
       case 'fastChannel': return `The next harmful channeled skill deals all hits immediately.${effect.tax ? ` Until then, the user's other skills cost ${effect.tax} extra random aether.` : ''}`;
