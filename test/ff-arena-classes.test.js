@@ -217,6 +217,8 @@ test('Counter stops the first harmful skill and hurts and stuns its user; Uncoun
   let game = duel(0);
   const events = engine.execute(game, [{ slot: 0, skill: 0, target: enemy(0) }].map(e => ({ ...e, target: { side: 0, slot: 0 } })), []);
   assert.ok(events.some(e => e.type === 'countered'));
+  // kito, Dec 29: "a counter should stop a skill in its tracks, cancel it from working, then do something retaliatory".
+  assert.deepEqual(events.map(e => e.type), ['cast', 'countered', 'damage', 'status'], 'nothing of the skill, then the counter\'s damage and stun');
   assert.equal(game.teams[0][0].hp, 100, 'the countered skill did nothing');
   assert.equal(game.teams[1][0].hp, 90, 'its user took the counter\'s damage');
   assert.ok(engine.stunned(game, game.teams[1][0]), 'and is stunned');

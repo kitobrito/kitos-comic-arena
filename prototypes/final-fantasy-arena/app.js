@@ -222,8 +222,9 @@
         member ? el('img', { src: member.portrait, alt: member.name }) : 'EMPTY'));
     }));
     $('#team-status').textContent = pick.team.length === 3 ? 'Your team is ready.' : `Pick ${3 - pick.team.length} more character${pick.team.length === 2 ? '' : 's'}.`;
-    $('#start').disabled = pick.team.length !== 3 || Boolean(online.queue);
-    $('#start').textContent = isOnline(pick.mode) ? `Find ${pick.mode === 'ranked' ? 'a Ranked' : 'a Quick'} Game` : 'Start Match';
+    $('#start').disabled = pick.team.length !== 3 || Boolean(online.queue) || Boolean(online.invite) || (pick.mode === 'private' && !online.privateTo);
+    $('#start').textContent = pick.mode === 'private' ? (online.invite ? 'Invite Sent' : online.privateTo ? `Invite ${online.privateTo}` : 'Pick a Player')
+      : isOnline(pick.mode) ? `Find ${pick.mode === 'ranked' ? 'a Ranked' : 'a Quick'} Game` : 'Start Match';
     document.querySelectorAll('#modes button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.mode === pick.mode)));
     renderOnlineInfo();
   }
@@ -280,7 +281,9 @@
   const battle = { game: null, mode: 'bot', queue: [], picking: null, busy: false, timer: null, turnEndsAt: 0, names: [],
     view: 'ally', focus: { ally: 0, enemy: 0 }, effectsOf: null, shown: null, lastAetherAnimationTurn: -1 };
   // Ranked and Quick games are against other players (or a stand-in from the shared bot list), through the server.
-  const isOnline = mode => mode === 'ranked' || mode === 'quick';
+  // So are private battles, against a player you invited by name (or who invited you).
+  const isOnline = mode => mode === 'ranked' || mode === 'quick' || mode === 'private';
+  const onlineLabel = mode => (mode === 'ranked' ? 'Ranked' : mode === 'private' ? 'Private battle' : 'Quick game');
   const viewSide = () => (battle.mode === 'bot' ? 0 : isOnline(battle.mode) ? battle.side : E.active(battle.game));
   const humanTurn = () => battle.game && battle.game.winner === null && (battle.mode === 'local' || E.active(battle.game) === (isOnline(battle.mode) ? battle.side : 0));
   const unit = ref => E.unitAt(battle.game, ref);
@@ -291,6 +294,7 @@
     .flatMap(entry => E.effectiveSkill(battle.game, battle.game.teams[E.active(battle.game)][entry.slot], entry.skill).cost);
 
   function startMatch() {
+    if (pick.mode === 'private') return sendInvite();
     if (isOnline(pick.mode)) return joinQueue(pick.mode);
     const others = [...roster].sort(() => Math.random() - 0.5).slice(0, 3).map(fighter => fighter.id);
     battle.mode = pick.mode;
@@ -324,6 +328,7 @@
   function backToSelect() {
     stopTimer();
     if (battle.online) { battle.online = null; api('leave', {}).then(result => showOnlineState(result.body), () => {}); }
+    else setTimeout(() => showOnlineState(), 0); // look for private battle invites again
     battle.game = null;
     $('#battle').hidden = true;
     $('#select').hidden = false;
@@ -469,9 +474,12 @@
   const statusLine = status => `${STATUS_TEXT[status.kind]?.(status) || status.kind}${HALTED[status.halted] || ''}${status.ignored ? ' Ignored.' : ''}`;
   // The effects the person looking at the screen can see (Invisible ones only show to their own team).
   const shownEffects = fighterUnit => E.effectsOn(battle.game, fighterUnit, viewSide());
-  const effectTime = (status, left) => status.kind === 'fastChannel' || status.untilUsed ? 'Until used' : status.permanent ? 'Permanent' : status.endless ? 'Until it ends' : `${left} turn${left === 1 ? '' : 's'} left`;
+  // Kraken's blinds last until they make them miss (kito, Dec 29: it showed "494", the end of a never-ending turn count);
+  // Ink Supremacy's runs out after 2 turns too, so it counts down.
+  const endlessBlind = status => status.kind === 'blind' && status.until >= Number.MAX_SAFE_INTEGER;
+  const effectTime = (status, left) => endlessBlind(status) ? 'Until they miss' : status.kind === 'blind' ? `${left} turn${left === 1 ? '' : 's'} left, or until they miss` : status.kind === 'fastChannel' || status.untilUsed ? 'Until used' : status.permanent ? 'Permanent' : status.endless ? 'Until it ends' : `${left} turn${left === 1 ? '' : 's'} left`;
   // Temper shows how many times it has stacked.
-  const effectCounter = (status, left) => status.kind === 'fastChannel' ? '1×' : status.kind === 'temper' ? `${status.stacks || 1}×` : status.permanent || status.endless ? '∞' : String(left);
+  const effectCounter = (status, left) => status.kind === 'blind' ? (endlessBlind(status) ? '1×' : String(left)) : status.kind === 'fastChannel' || (status.untilUsed && status.kind !== 'temper') ? '1×' : status.kind === 'temper' ? `${status.stacks || 1}×` : status.permanent || status.endless ? '∞' : String(left);
   function effects(fighterUnit) {
     const game = battle.game;
     return el('div', { class: 'ff-effects' }, shownEffects(fighterUnit).map(status => {
@@ -614,7 +622,7 @@
     const avatar = battle.mode === 'bot' ? 'art/avatar-computer.png' : battle.players?.[side]?.avatarUrl || 'art/avatar-player.png';
     const tag = game.winner !== null ? (game.winner === side ? 'Winner' : 'Defeated')
       : battle.mode === 'bot' ? (humanTurn() ? 'Practice opponent' : 'Taking their turn')
-      : isOnline(battle.mode) ? (humanTurn() ? `${battle.mode === 'ranked' ? 'Ranked' : 'Quick game'} opponent` : 'Taking their turn')
+      : isOnline(battle.mode) ? (humanTurn() ? `${onlineLabel(battle.mode)} opponent` : 'Taking their turn')
       : 'Local player';
     $('#info').replaceChildren(el('h3', {}, battle.names[side]), el('p', { class: 'ff-hint' }, tag), ...opponentLines(side));
     phoneMove({ icon: avatar, title: battle.names[side], tag, lines: () => opponentLines(side) });
@@ -1411,6 +1419,36 @@
         });
       },
       /**
+       * A countered skill (kito, Dec 29: "a counter should stop a skill in its tracks, cancel it from working, then do
+       * something retaliatory"): its user only starts it (a step toward the target, or the first frames of the cast)
+       * and nothing reaches anyone. `recover` takes them back to their place once the counter has struck.
+       */
+      async interrupted(fighterUnit, skill, targets = []) {
+        if (fieldHidden()) return;
+        const actor = actors.get(key(fighterUnit));
+        if (!actor) return;
+        const aimed = targets.map(ref => actors.get(key(ref))).find(other => other && other !== actor);
+        const start = skill.windup || (actor.spec?.frames.cast ? 'cast' : null);
+        if (skill.fx?.delivery === 'melee' && aimed) {
+          if (actor.spec?.dashMotion) this.play(fighterUnit, actor.spec.dashMotion);
+          const from = spot(actor);
+          const to = spot(aimed);
+          actor.node.style.zIndex = '5';
+          actor.node.style.transition = 'translate 200ms ease-out';
+          actor.node.style.translate = `${Math.round((to.x - from.x) * 0.3)}px ${Math.round((to.y - from.y) * 0.3)}px`;
+          await wait(210);
+        } else {
+          if (start) this.play(fighterUnit, start);
+          await wait(320);
+        }
+      },
+      recover(fighterUnit) {
+        if (fieldHidden()) return Promise.resolve();
+        const actor = actors.get(key(fighterUnit));
+        if (!actor || !actor.node.style.translate || actor.node.style.translate === '0px 0px') return Promise.resolve();
+        return dash(actor, null);
+      },
+      /**
        * Uses a skill on the battlefield. Fighters who hit up close (Warrior, Black Belt, Thief) dash to their target,
        * strike there and come back; the Black Mage's spells fly across to whoever they're aimed at.
        */
@@ -1861,6 +1899,16 @@
       }
       await within(fx(() => Scene.play(ref, `drink-${kind}`, {})), 1000);
     }
+    // A cast that a counter stops (the next event of its user before another cast is "countered") only starts.
+    const stopped = new Set();
+    events.forEach((event, at) => {
+      if (event.type !== 'cast') return;
+      for (const later of events.slice(at + 1)) {
+        if (later.type === 'cast') break;
+        if (later.type === 'countered' && refKey(later.actor) === refKey(event.actor)) { stopped.add(event); break; }
+      }
+    });
+    let interrupted = null; // who is standing mid-step until the counter has hit back
     for (const event of events) {
       if (battle.game !== game) return;
       // A stolen Mana Potion: the Thief drinks it, then the Aether it took shows as +1 of its colour over him
@@ -1884,6 +1932,15 @@
           ticks.clear();
           battle.recent.push(recentMove);
           renderRecent();
+          if (stopped.has(event)) {
+            // Countered: the skill is stopped before it lands. No sound, no effects on anyone, no hit.
+            $('#announce').textContent = `${actor.fighter.name} uses ${skill.name}, and it is countered.`;
+            recentMove.note = 'Countered';
+            renderRecent();
+            interrupted = event.actor;
+            await within(fx(() => Scene.interrupted(actor, skill, event.targets)), 800);
+            break;
+          }
           $('#announce').textContent = `${actor.fighter.name} uses ${skill.name}.`;
           fx(() => window.FFArenaSfx?.skill(skill)); // the skill's sound from the pack (sfx.js)
           // Swarm of Bats' second steal plays its own animation (the aerial swarm).
@@ -2052,6 +2109,20 @@
           // Kraken's Tentacle Counter shows itself only now: he blocks and sweeps back.
           if (event.snare) await within(fx(() => Scene.play(event.target, 'counter')), 1600);
           else await wait(300);
+          if (interrupted) { const back = interrupted; interrupted = null; fx(() => Scene.recover(back)); }
+          {
+            // What the counter does back (its damage and blind) is the counter's move, not the countered skill's.
+            const by = unit(event.target);
+            const counterSkill = by && allSkills(by.fighter).find(entry => entry.name === event.by);
+            recentMove = null;
+            if (counterSkill && battle.recent) {
+              recentMove = { mine: event.target.side === viewSide(), face: by.fighter.portrait, icon: counterSkill.icon, skill: counterSkill.name,
+                targets: [unit(event.actor)?.fighter.name].filter(Boolean), hits: [], note: '' };
+              ticks.clear();
+              battle.recent.push(recentMove);
+              renderRecent();
+            }
+          }
           break;
         case 'blindMiss':
           // Blinded: the skill misses, and the blind is used up.
@@ -2252,7 +2323,9 @@
   // matchmaking.cjs on the server matches two queued players, or a stand-in from the shared bot list once
   // nobody has turned up. It keeps the battle's seed and every turn; this page builds the same battle from
   // them, sends its own turns and plays the other player's as they arrive.
-  const online = { me: null, queue: null, error: '', poll: null };
+  const online = { me: null, queue: null, error: '', poll: null,
+    // Private battles: the invite you sent, the invites sent to you, the player you picked and the search.
+    invite: null, invites: [], privateTo: null, players: null, search: '', searchSeq: 0, searchTimer: null };
   async function api(path, body) {
     try {
       const response = await fetch(`api/${path}`, body === undefined ? { cache: 'no-store', credentials: 'same-origin' }
@@ -2270,11 +2343,89 @@
     const showRecord = me && (isOnline(pick.mode) || online.queue);
     $('#online-record').textContent = showRecord ? `Your Ranked record: Level ${me.level} · ${me.wins} W · ${me.losses} L` : '';
     $('#online-error').textContent = online.error;
-    $('#queue-box').hidden = !online.queue;
+    $('#queue-box').hidden = !online.queue && !online.invite;
     if (online.queue) {
       $('#queue-text').textContent = `Searching for a ${online.queue.mode === 'ranked' ? 'Ranked' : 'Quick'} opponent… ${clock(online.queue.waited)}`;
+    } else if (online.invite) {
+      $('#queue-text').textContent = `Waiting for ${online.invite.to} to answer… ${clock(online.invite.waited)}`;
     }
-    document.querySelectorAll('#modes button').forEach(button => { button.disabled = Boolean(online.queue); });
+    document.querySelectorAll('#modes button').forEach(button => { button.disabled = Boolean(online.queue || online.invite); });
+    renderPrivate();
+    renderInvites();
+  }
+
+  // ---- Private battles ----------------------------------------------------------------------------
+  // Pick Private Battle, find a player by name and invite them with your team. They see the invite on their page and
+  // accept with their own team, or say no. Private battles change no Ranked record and don't count toward missions.
+  function renderPrivate() {
+    const box = $('#private-box');
+    if (!box) return;
+    box.hidden = pick.mode !== 'private' || Boolean(online.invite);
+    if (box.hidden) return;
+    const list = online.players;
+    const text = online.search.trim();
+    $('#private-hint').textContent = list === null ? 'Looking for players…'
+      : list.length ? (online.privateTo ? (pick.team.length === 3 ? '' : 'Pick your team, then press Invite.') : 'Pick a player, then press Invite.')
+        : text ? `No player called "${text}" can play Final Fantasy Arena yet.`
+          : 'Nobody else is on the arena right now. Type a name to find a player.';
+    $('#private-list').replaceChildren(...(list || []).map(player => el('li', {}, el('button', {
+      type: 'button', role: 'option', class: `ff-private-player${player.name === online.privateTo ? ' is-picked' : ''}`,
+      'aria-selected': String(player.name === online.privateTo),
+      onclick: () => { online.privateTo = player.name === online.privateTo ? null : player.name; online.error = ''; sfx('addToTeam'); renderSelect(); },
+    }, el('img', { src: player.avatarUrl || 'art/avatar-player.png', alt: '' }),
+    el('span', { class: 'ff-private-name' }, player.name),
+    el('span', { class: 'ff-private-level' }, `Lv ${player.level}`),
+    el('span', { class: `ff-private-status${player.inBattle ? ' is-busy' : player.online ? ' is-on' : ''}` },
+      player.inBattle ? 'In a battle' : player.online ? 'Online' : 'Offline')))));
+  }
+  function searchPlayers(text = online.search) {
+    online.search = text;
+    clearTimeout(online.searchTimer);
+    online.searchTimer = setTimeout(async () => {
+      const seq = ++online.searchSeq;
+      const result = await api(`players?q=${encodeURIComponent(text.trim())}`);
+      if (seq !== online.searchSeq) return;
+      online.players = result.ok ? result.body.players || [] : [];
+      if (!result.ok) online.error = result.body?.error || 'Couldn\'t look for players.';
+      renderSelect();
+    }, 250);
+  }
+  async function sendInvite() {
+    online.error = '';
+    const team = pick.team.slice();
+    const to = online.privateTo;
+    if (team.length !== 3 || !to) return;
+    online.invite = { to, waited: 0 };
+    renderSelect();
+    const result = await api('invite', { to, team });
+    if (!result.ok) { online.invite = null; online.error = result.body?.error || 'Couldn\'t send the invite.'; renderSelect(); return; }
+    showOnlineState(result.body);
+  }
+  function renderInvites() {
+    const box = $('#invite-list');
+    if (!box) return;
+    const ready = pick.team.length === 3;
+    // Drawn again only when something on them changes, so the cards don't flash each time the page checks in.
+    const key = JSON.stringify([ready, online.invites.map(invite => [invite.from, invite.level, invite.avatarUrl])]);
+    if (box.dataset.key === key) return;
+    box.dataset.key = key;
+    box.replaceChildren(...online.invites.map(invite => el('section', { class: 'ff-invite ff-panel', 'aria-label': `Invite from ${invite.from}` },
+      el('img', { src: invite.avatarUrl || 'art/avatar-player.png', alt: '' }),
+      el('div', { class: 'ff-invite-text' },
+        el('p', {}, el('b', {}, invite.from), ` (Level ${invite.level}) wants a private battle.`),
+        el('p', { class: 'ff-hint' }, ready ? 'Accept to battle with your team.' : 'Pick three characters, then Accept.')),
+      el('div', { class: 'ff-invite-buttons' },
+        el('button', { type: 'button', class: 'ff-button', disabled: !ready, onclick: () => answerInvite(invite.from, true) }, 'ACCEPT'),
+        el('button', { type: 'button', class: 'ff-button', onclick: () => answerInvite(invite.from, false) }, 'DECLINE')))));
+  }
+  async function answerInvite(from, yes) {
+    online.error = '';
+    if (yes && pick.team.length !== 3) return;
+    online.invites = online.invites.filter(invite => invite.from !== from);
+    renderSelect();
+    const result = await api(yes ? 'accept' : 'decline', yes ? { from, team: pick.team.slice() } : { from });
+    if (!result.ok) online.error = result.body?.error || 'Couldn\'t answer the invite.';
+    showOnlineState(result.ok ? result.body : result.body?.state);
   }
 
   // What the server says about you: your Ranked record, whether you're queued, and any battle you're in.
@@ -2284,13 +2435,22 @@
     if (!state || !state.me) return;
     online.me = state.me;
     online.queue = state.queue;
+    const hadInvites = online.invites.map(invite => invite.from).join();
+    online.invite = state.invite || null;
+    online.invites = state.invites || [];
+    if (state.notice) online.error = state.notice;
     if (state.match && state.match.winner === null && !battle.game) {
       online.queue = null;
+      online.invite = null;
+      online.invites = [];
       renderSelect();
       return startOnlineMatch(state.match);
     }
-    if (!battle.game) renderSelect();
-    if (online.queue) online.poll = setTimeout(() => showOnlineState(), 1500);
+    if (battle.game) return;
+    if (online.invites.some(invite => !hadInvites.split(',').includes(invite.from))) sfx('missionComplete');
+    renderSelect();
+    // Keep checking while you wait, and every few seconds on character select so invites sent to you show up.
+    online.poll = setTimeout(() => showOnlineState(), online.queue || online.invite ? 1500 : 4000);
   }
 
   async function joinQueue(mode) {
@@ -2543,6 +2703,8 @@
       endMatch();
     });
     $('#queue-cancel').addEventListener('click', leaveQueue);
+    $('#private-search').addEventListener('input', event => searchPlayers(event.target.value));
+    document.querySelector('#modes [data-mode="private"]').addEventListener('click', () => { online.players = null; searchPlayers(); });
     showOnlineState();
     $('#surrender-cancel').addEventListener('click', () => $('#surrender-confirm').close());
     $('#end-continue').addEventListener('click', backToSelect);
