@@ -14,6 +14,17 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-win-rates',
+    id: '6a211c110000000000000126',
+    date: '2026-12-29',
+    title: 'New Win Rates page shows how each character is doing',
+    paragraphs: [
+      'Administrators and testers have a new Character Win Rates page, under Win Rates in the menu and Arena Links. It lists every character with their battles, wins, losses and win rate, sorted by win rate, by battles or by name, and tapping a character opens them in Characters & Skills.',
+      'Switch between two views. Against players counts only Ranked, Quick and Private battles where both sides were real players. Bots and players adds battles against stand-in players and Practice games against the computer, counting only the real player\'s team. Local games for two players on one device don\'t count, and battles are counted from this update on.',
+    ],
+    link: { text: 'Open Character Win Rates', href: '/final-fantasy/win-rates' },
+  },
+  {
     key: 'ff-arena-astos',
     id: '6a211c110000000000000125',
     date: '2026-12-29',

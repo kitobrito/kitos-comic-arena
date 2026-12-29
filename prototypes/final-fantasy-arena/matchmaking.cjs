@@ -11,7 +11,8 @@
  * rebuild the same battle from those (engine.replay), so the server only stores turns and checks each one
  * before taking it. A turn that runs out of time passes with nothing used. Ranked wins and losses go on the
  * player's account (finalFantasyArena.ranked: wins, losses, experience) with Shinobi Arena's experience rules;
- * quick games keep no record. Battles live in this server's memory: a restart (each deploy) ends them.
+ * quick games keep no record. Battles live in this server's memory: a restart (each deploy) ends them. Each finished
+ * battle's teams and winner are saved for the character win rates page (saveResult, winrates.cjs).
  *
  * Private battles (kito, Dec 29): a player searches for another player by name (GET /players?q=), sends them an
  * invite with their team (POST /invite), and the other player sees it on their page and accepts with their own team
@@ -76,7 +77,7 @@ function rankedOf(user) {
 const avatarOf = url => (typeof url === 'string' && /^(?:https?:\/\/|\/?assets\/)/i.test(url)
     ? (url.startsWith('assets/') ? `/${url}` : url) : null);
 
-module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers = () => null, bots = null, now = () => Date.now(), turnMs = TURN_MS } = {}) {
+module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers = () => null, bots = null, now = () => Date.now(), turnMs = TURN_MS, saveResult = null } = {}) {
     // Read each time: characters launched from the character maker join the roster while the server runs.
     const fighterIds = () => roster.map(fighter => fighter.id);
     const botAccounts = (bots?.accounts || []).filter(account => /^[A-Za-z0-9_]{3,16}$/.test(String(account?.username || '')));
@@ -172,6 +173,12 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         if (match.game.winner === null || match.result) return;
         match.finishedAt = now();
         match.result = { winner: match.game.winner, changes: match.players.map(() => null) };
+        // Every finished Ranked, Quick and Private battle goes to the character win rates (winrates.cjs), with
+        // whether each side was a stand-in player.
+        try {
+            await saveResult?.({ mode: match.mode, winner: match.game.winner, endedAt: new Date(now()),
+                sides: match.players.map((player, side) => ({ name: player.name, bot: Boolean(player.bot), team: match.teams[side].slice() })) });
+        } catch { /* the battle still ends; only its win rate entry is missing */ }
         if (match.mode !== 'ranked') return;
         const users = getUsers();
         await Promise.all(match.players.map(async (player, side) => {

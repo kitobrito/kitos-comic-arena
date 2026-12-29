@@ -2674,6 +2674,14 @@
     await wait(stolen ? 700 : 300);
   }
 
+  // A finished practice battle goes to the character Win Rates page (winrates.cjs, kito Dec 29): online battles are saved
+  // by the server, but practice runs in this browser. Only your team counts there; the computer's doesn't.
+  function reportPractice(game, won) {
+    const teamOf = side => game.teams[side].map(fighterUnit => fighterUnit.id);
+    fetch('winrates/practice', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ team: teamOf(viewSide()), enemy: teamOf(1 - viewSide()), won }) }).catch(() => {});
+  }
+
   function endMatch() {
     const game = battle.game;
     stopTimer();
@@ -2686,7 +2694,7 @@
     fx(() => window.BattleFX?.defeat(losers));
     const solo = battle.mode !== 'local';
     const won = solo ? game.winner === viewSide() : true;
-    if (battle.mode === 'bot') { const record = readRecord(); record[won ? 'wins' : 'losses'] += 1; saveRecord(record); }
+    if (battle.mode === 'bot') { const record = readRecord(); record[won ? 'wins' : 'losses'] += 1; saveRecord(record); reportPractice(game, won); }
     // Missions: a practice, Quick or Ranked win with a job character on your team counts toward the Vampire Lord.
     const moved = M ? M.recordBattle(missionState, { roster, team: game.teams[viewSide()].map(fighterUnit => fighterUnit.id), mode: battle.mode, won }) : [];
     if (moved.length) M.save(missionState);

@@ -10338,10 +10338,18 @@ app.use('/pokemon-campaign', require('./prototypes/pokemon-campaign/access.cjs')
     resolveUser: getSessionUserFromRequest,
     repositoryRoot: __dirname,
 }));
+// Final Fantasy Arena's character win rates (winrates.cjs): finished battles are saved in ff_battle_results and the
+// Win Rates page reads them back. Administrators and invited testers only. Mounted before the file handler.
+const finalFantasyWinRates = require('./prototypes/final-fantasy-arena/winrates.cjs')({
+    resolveUser: getSessionUserFromRequest,
+    getCollection: (name) => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null),
+});
+app.use('/final-fantasy-arena/winrates', finalFantasyWinRates);
 // Final Fantasy Arena's Ranked and Quick games (matchmaking.cjs), available to administrators and invited testers.
 // Mounted before the arena's file handler, which would otherwise answer every /final-fantasy-arena/ address.
 // Stand-in players come from the same shared bot list and timings as the other arenas.
 app.use('/final-fantasy-arena/api', require('./prototypes/final-fantasy-arena/matchmaking.cjs')({
+    saveResult: finalFantasyWinRates.save,
     resolveUser: getSessionUserFromRequest,
     getUsers: () => usersCollection,
     bots: BATTLE_BOTS_ENABLED ? {
@@ -10374,6 +10382,9 @@ app.get(['/final-fantasy', '/final-fantasy.html'], require('./prototypes/final-f
 // Its Characters & Skills page (and the character editor on it), behind the same check.
 app.get(['/final-fantasy/characters', '/final-fantasy/characters.html'], require('./prototypes/final-fantasy-arena/access.cjs').homePage(
     require('./prototypes/final-fantasy-arena/access.cjs')({ resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname }), 'characters.html'));
+// Its character Win Rates page (winrates.html), behind the same check.
+app.get(['/final-fantasy/win-rates', '/final-fantasy/winrates', '/final-fantasy/win-rates.html'], require('./prototypes/final-fantasy-arena/access.cjs').homePage(
+    require('./prototypes/final-fantasy-arena/access.cjs')({ resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname }), 'winrates.html'));
 // Its character maker page, behind the same check.
 app.get(['/final-fantasy/maker', '/final-fantasy/maker.html'], require('./prototypes/final-fantasy-arena/access.cjs').homePage(
     require('./prototypes/final-fantasy-arena/access.cjs')({ resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname }), 'maker.html'));
