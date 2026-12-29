@@ -14,6 +14,17 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-master-sunrise',
+    id: '6a211c110000000000000122',
+    date: '2026-12-29',
+    title: 'Master: full body on a platform at sunrise',
+    paragraphs: [
+      'The Master\'s full-body art now stands him on a stone platform, ringed in his blue and gold, in front of a rising sun: a sky of reds, oranges and yellows with sunbeams fanning out behind him and warm hills below. It shows in the character select, Characters & Skills and his news posts, in both the Smooth and Pixel art settings. His face and skill pictures and his battle animations are unchanged.',
+    ],
+    sections: [{ character: 'master' }],
+    link: { text: 'View the Master in Characters & Skills', href: '/final-fantasy/characters?character=master' },
+  },
+  {
     key: 'ff-arena-black-wizard',
     id: '6a211c110000000000000120',
     date: '2026-12-29',
