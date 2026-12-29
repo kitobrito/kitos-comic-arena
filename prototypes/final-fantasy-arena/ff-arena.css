@@ -1073,6 +1073,8 @@ body:has(#select:not([hidden]))::before { display: none; }
 }
 .ff-number.small.heal { color: #7dff9c; }
 .pb-overlay { z-index: 2; }
+/* The Ninja's thrown shuriken, eggshell and dart, flying across the battlefield. */
+.pb-missile { position: absolute; left: 0; top: 0; z-index: 6; pointer-events: none; }
 
 /* Pickpocket's items: a picture and a few words each, under the description. Sized in em, so they follow
    whatever text size the description has (character select, battle, phone, news). Tapping one shows it in full. */
@@ -1558,6 +1560,7 @@ body.ff-layout-classic .ff-battle { background: #02031a url('art/character-selec
    battle menus). Only the characters go: both layouts stay as they are, with the empty battlefield in its place. The
    effect names that floated over a fighter's head show on their card instead (.ff-card-tags). */
 body.ff-hide-field .pb-actor, body.ff-hide-field .pb-bolt { display: none; }
+body.ff-hide-field .pb-missile { display: none; }
 .ff-card-tags { display: none; }
 body.ff-hide-field .ff-card-tags {
   display: flex; left: var(--tag-x, 0%); top: var(--tag-y, 60%); bottom: auto; z-index: 4; translate: var(--tag-shift, 0%) 0;

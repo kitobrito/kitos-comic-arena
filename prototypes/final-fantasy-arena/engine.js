@@ -24,7 +24,9 @@
   const HARMFUL = new Set(['damage', 'afflict', 'stun', 'comboStrike', 'channel', 'chain', 'sleep', 'tax', 'bleed', 'steal', 'silence',
     'leech', 'freeze', 'mark', 'expose', 'burnAether', 'stealAether', 'healBlock', 'damageDown', 'vulnerable',
     // Kraken (kito, Dec 28): blind, Tentacle Counter's hidden counter on an enemy (snare) and Waterga's soak.
-    'blind', 'snare', 'soak']);
+    'blind', 'snare', 'soak',
+    // Ninja (kito, Dec 29): Caltrops, on every enemy for good.
+    'caltrops']);
   // White Mage's Silence: while it lasts, a skill the target uses keeps only these.
   const DAMAGING = new Set(['damage', 'afflict', 'comboStrike', 'channel', 'chain', 'bleed', 'leech']);
   // The Vampire Lord's skills that do more to a target at this much health or less.
@@ -91,8 +93,11 @@
       teams: teams.map((team, side) => team.map((id, slot) => ({
         id, side, slot, fighter: catalog.get(id), hp: MAX_HP, alive: true, statuses: [], readyAt: [0, 0, 0, 0], readyBy: {},
         combo: 0, affinity: null, luck: catalog.get(id).passive?.luckStart || 0, jack: null, cooldownUp: {}, wrath: 0,
+        tool: null, used: {},
       }))),
     };
+    // Ninja Tools: the tool her slot 3 starts the battle on.
+    for (const team of game.teams) for (const unit of team) rollTool(game, unit);
     for (const team of game.teams) for (const unit of team) rollAffinity(game, unit);
     const first = gain(game, game.firstSide, 1);
     // Red Mage's Jack of All Trades: the starting side's one aether counts as the first living character's.
@@ -138,8 +143,16 @@
   }
   const has = (game, unit, kind, depth = 0) => statusesOf(game, unit, kind, depth).length > 0;
   // Gaze: an exposed character's invulnerability doesn't work. With a skill, invulnerability `against` some classes only counts for those.
-  const invulnerable = (game, unit, skill = null, depth = 0) => !has(game, unit, 'expose', depth) &&
-    statusesOf(game, unit, 'invulnerable', depth).some(status => !skill || matches(status.against, classesOf(skill)));
+  const invulnerable = (game, unit, skill = null, depth = 0) => stealthed(game, unit, depth) || (!has(game, unit, 'expose', depth) &&
+    statusesOf(game, unit, 'invulnerable', depth).some(status => !skill || matches(status.against, classesOf(skill))));
+  /**
+   * Stealth (kito, Dec 29: "Stealth is a new invuln that can't be bypassed and ends when the user uses a new skill"): an
+   * invulnerability nothing gets through, Bypassing skills and Gaze's expose included. It ends as soon as its holder uses
+   * a new skill (see execute).
+   */
+  const stealthed = (game, unit, depth = 0) => live(game, unit, 'stealth').length > 0 && has(game, unit, 'stealth', depth);
+  /** Whether a harmful skill can reach them: Bypassing gets through invulnerability, but never through Stealth. */
+  const reachable = (game, unit, skill) => !stealthed(game, unit) && (bypassing(skill) || !invulnerable(game, unit, skill));
   // A stun can stop every skill, or only harmful or only helpful ones (Red Mage's improved Thundera and Blizzard).
   const stunned = (game, unit, depth = 0) => statusesOf(game, unit, 'stun', depth).some(status => !status.only) || has(game, unit, 'sleep', depth);
   const stunnedFor = (game, unit, harmful, depth = 0) => stunned(game, unit, depth) ||
@@ -157,8 +170,8 @@
     const caster = game.teams[status.casterSide]?.[status.casterSlot];
     if (!caster || !caster.alive) return 'dead';
     if (stunnedFor(game, caster, status.castHarmful, depth + 1)) return 'stunned';
-    if (status.harmful && !status.bypassing && unit.side !== status.casterSide &&
-        invulnerable(game, unit, { classes: status.classes }, depth + 1)) return 'invulnerable';
+    if (status.harmful && unit.side !== status.casterSide && (stealthed(game, unit, depth + 1) ||
+        (!status.bypassing && invulnerable(game, unit, { classes: status.classes }, depth + 1)))) return 'invulnerable';
     return null;
   }
   /** Whether a character ignores this kind of harmful effect from the other team right now. */
@@ -197,6 +210,14 @@
   const modeStacks = (game, unit, mode) => statusesOf(game, unit, 'mode').filter(status => status.mode === mode).length;
   const total = pool => AETHER.reduce((sum, type) => sum + (pool[type] || 0), 0);
 
+  /** Ninja Tools: a tool for slot 3 at random, never the one she had out last turn. */
+  function rollTool(game, unit) {
+    const slot = unit.fighter.skills.find(skill => skill.tools);
+    if (!slot || !unit.alive) return null;
+    const choices = slot.tools.filter(tool => tool.id !== unit.tool);
+    unit.tool = pickOne(game, choices).id;
+    return slot.tools.find(tool => tool.id === unit.tool);
+  }
   // Black Mage's Spellbook: a new affinity at the start of each of his turns.
   function rollAffinity(game, unit) {
     const choices = unit.fighter.passive?.affinities;
@@ -210,6 +231,11 @@
    */
   function skillAt(game, unit, index) {
     const skill = unit?.fighter.skills[index];
+    // Ninja Tools: the slot shows the tool she has out this turn.
+    // (The slot itself is its first tool, so an edit made to that tool in the character editor shows.)
+    if (skill?.tools) return unit.tool === skill.id ? skill : skill.tools.find(tool => tool.id === unit.tool) || skill;
+    // Shuriken: once its throws are spent, its slot is Fukiya for the rest of the battle.
+    if (skill?.swap && skill.swapWhen === 'spent') return (unit.used?.[skill.id] || 0) >= skill.uses ? skill.swap : skill;
     // Pickpocket: while Thief Gloves (its `swapWhile` mode) is on, its slot is Mug.
     if (skill?.swap && skill.swapWhile) return modeStacks(game, unit, skill.swapWhile) ? skill.swap : skill;
     // Flee: while it cools down, its slot is Swarm of Bats.
@@ -283,7 +309,7 @@
     const skill = effectiveSkill(game, unit, index);
     if (!skill || skill.empty) return { mode: 'one', candidates: [] };
     const enemies = living(game, other(unit.side))
-      .filter(enemy => !isHarmful(skill) || bypassing(skill) || !invulnerable(game, enemy, skill));
+      .filter(enemy => !isHarmful(skill) || reachable(game, enemy, skill));
     // Life can also be used on a fallen ally.
     const allies = skill.revives ? game.teams[unit.side] : living(game, unit.side);
     switch (skill.target) {
@@ -316,6 +342,8 @@
     if (has(game, unit, 'busy')) return { ok: false, reason: `${unit.fighter.name} can't use a new skill during ${statusesOf(game, unit, 'busy')[0].label}.` };
     if (blocked(game, unit, skill)) return { ok: false, reason: `${unit.fighter.name}'s ${isHarmful(skill) ? 'harmful' : 'helpful'} skills are stunned.` };
     if (readyTurn(game, unit, index) > game.turn) return { ok: false, reason: `On cooldown for ${cooldownLeft(game, unit, index)} more turn(s).` };
+    if (skill.requires?.stealth && !stealthed(game, unit)) return { ok: false, reason: `${skill.name} may only be used from Stealth.` };
+    if (skill.uses && (unit.used?.[skill.id] || 0) >= skill.uses) return { ok: false, reason: `${skill.name} is used up.` };
     if (skill.requires?.combo && unit.combo < skill.requires.combo) {
       return { ok: false, reason: `Needs at least ${skill.requires.combo} combo point${skill.requires.combo === 1 ? '' : 's'}.` };
     }
@@ -635,10 +663,20 @@
    */
   // A blind with `turns` (Ink Supremacy's, kito Dec 29: "only last 2 turns and if they get it again to refresh the duration")
   // runs out after that many turns, or sooner if they miss. Without `turns` it lasts until they miss.
-  function blind(game, source, target, against, skill, events, turns) {
+  // Metsubushi's blind (kito, Dec 29: "fully Blinded for 1 turn ... (all skills)") is `full`: for its turns every harmful
+  // skill they use misses, of any class, and missing doesn't use it up. It takes the place of a blind that's already there.
+  function blind(game, source, target, against, skill, events, turns, full = false) {
     if (!target.alive || target.side === source.side) return;
     const until = turns ? game.turn + 2 * turns : Number.MAX_SAFE_INTEGER;
     const held = live(game, target, 'blind')[0];
+    if (held && full) {
+      Object.assign(held, { against: undefined, full: true, until: Math.max(until, held.full ? held.until : 0), untilUsed: false,
+        skill: skill.name, skillId: skill.id, icon: skill.icon, source: source.fighter.name, casterSide: source.side, casterSlot: source.slot });
+      events.push({ type: 'status', target: ref(target), kind: 'blind', harmful: true, skill: skill.name, actor: ref(source) });
+      game.log.push(`${source.fighter.name}'s ${skill.name} blinds ${target.fighter.name}.`);
+      return;
+    }
+    if (held?.full) return; // a full blind already makes every harmful skill of theirs miss
     if (held) {
       if (!against?.length && held.against?.length) {
         Object.assign(held, { against: undefined, until, skill: skill.name, skillId: skill.id, icon: skill.icon, source: source.fighter.name,
@@ -652,7 +690,7 @@
       return;
     }
     addStatus(game, source, target, { type: 'blind', against }, { ...skill, classes: ['Instant'] }, events,
-      { until, untilUsed: true, harmful: true });
+      { until, untilUsed: !full, harmful: true, ...(full ? { full: true } : {}) });
     game.log.push(`${source.fighter.name}'s ${skill.name} blinds ${target.fighter.name}.`);
   }
 
@@ -667,8 +705,7 @@
     for (const target of list) {
       let to = target;
       if (target.side !== unit.side) {
-        const puller = living(game, target.side).find(ally => has(game, ally, 'redirect') &&
-          (bypassing(skill) || !invulnerable(game, ally, skill)));
+        const puller = living(game, target.side).find(ally => has(game, ally, 'redirect') && reachable(game, ally, skill));
         if (puller) to = puller;
       }
       if (!out.includes(to)) out.push(to);
@@ -722,7 +759,9 @@
         // `now` is a bigger first hit (Fira); `once` deals it all at once with nothing after.
         if (!effect.once) {
           addStatus(game, source, target, effect, skill, events, {
-            ...(effect.damageDown && !ctx.silence ? { damageDown: effect.damageDown } : {}), ...(effect.noWrath ? { noWrath: true } : {}) });
+            ...(effect.damageDown && !ctx.silence ? { damageDown: effect.damageDown } : {}), ...(effect.noWrath ? { noWrath: true } : {}),
+            // Fukiya: its later hits paralyze their cooldowns again too.
+            ...(effect.freezes && !ctx.silence ? { freezes: effect.freezes } : {}) });
         }
         // `delay` (Flame Sword's burn): no hit now, only on the user's next turns.
         if (!effect.delay) hurt(game, source, target, strike(effect.now ?? effect.amount, true), skill, events, { affliction: true, fromSkill: true });
@@ -882,7 +921,20 @@
         game.log.push(`${source.fighter.name}'s ${skill.name} affects ${target.fighter.name}.`);
         break;
       }
-      case 'blind': blind(game, source, target, effect.against, skill, events); break;
+      case 'blind': blind(game, source, target, effect.against, skill, events, effect.turns, Boolean(effect.full)); break;
+      case 'stealth': {
+        // Stealth (kito, Dec 29). "For 1 turn" stays on through her next turn, so she can use Katana from it; it ends sooner
+        // when she uses a new skill. A new Stealth takes the place of the one she has.
+        target.statuses.filter(status => status.kind === 'stealth').forEach(status => { status.until = game.turn; });
+        addStatus(game, source, target, effect, skill, events, { until: game.turn + 2 * Math.max(1, effect.turns || 1) + 1, harmful: false });
+        game.log.push(`${target.fighter.name} is in Stealth.`);
+        break;
+      }
+      case 'caltrops':
+        // Caltrops (kito, Dec 29): permanent, and each one stacks (addStatus adds a permanent effect's amount to the last one).
+        addStatus(game, source, target, effect, skill, events);
+        game.log.push(`${source.fighter.name}'s ${skill.name} affects ${target.fighter.name}.`);
+        break;
       case 'soak': {
         // Waterga (kito, Dec 29): when it hits twice, the soak stacks: one effect, 5 more for each hit.
         const held = live(game, target, 'soak').find(status => status.skillId === skill.id && status.at === game.turn &&
@@ -927,7 +979,7 @@
    */
   function recipients(game, unit, effect, hit, skill) {
     const harmful = harmfulEffect(effect);
-    const enemies = living(game, other(unit.side)).filter(enemy => !harmful || bypassing(skill) || !invulnerable(game, enemy, skill));
+    const enemies = living(game, other(unit.side)).filter(enemy => !harmful || reachable(game, enemy, skill));
     const allies = living(game, unit.side);
     const count = Math.max(1, effect.count || 1);
     switch (effect.on) {
@@ -1009,6 +1061,8 @@
     if (game.winner !== null) return events;
     // While a turn's skills are used (not their effects on later turns): Wrath of a Snake counts skills as they hit.
     game.casting = true;
+    // Ninja: things that wait for the end of her turn's skills (Katana's kill check, Shuriken's last throw).
+    const afterTurn = [];
     try { plan.forEach((entry, order) => {
       if (game.winner !== null) return;
       const unit = game.teams[side][entry.slot];
@@ -1020,6 +1074,38 @@
       else unit.readyAt[entry.skill] = readyAgain;
       if (!unit.alive || blocked(game, unit, skill)) return;
       game.cast = (game.cast || 0) + 1;
+      // Stealth ends when its holder uses a new skill (kito, Dec 29). Whether this skill was used from it is kept:
+      // Shuriken and Fukiya hit harder from Stealth.
+      const fromStealth = stealthed(game, unit);
+      for (const status of live(game, unit, 'stealth')) {
+        status.until = game.turn;
+        events.push({ type: 'cancel', target: ref(unit), skill: status.skill, kind: 'stealth', why: 'new skill' });
+        game.log.push(`${unit.fighter.name} leaves Stealth.`);
+      }
+      // Shuriken: one of its throws. The last one turns its slot into Fukiya once her turn's skills are done.
+      if (skill.uses) {
+        unit.used = { ...unit.used, [skill.id]: (unit.used?.[skill.id] || 0) + 1 };
+        const base = unit.fighter.skills[entry.skill];
+        if (unit.used[skill.id] >= skill.uses && base?.swap && base.swapWhen === 'spent') {
+          afterTurn.push(() => {
+            if (!unit.alive) return;
+            events.push({ type: 'equip', target: ref(unit), anim: base.equip, skill: base.swap.name, spent: base.name });
+            game.log.push(`${unit.fighter.name} is out of ${base.name}: the slot is ${base.swap.name} now.`);
+          });
+        }
+      }
+      // Caltrops (kito, Dec 29): each enemy who uses a new harmful skill takes 3 piercing damage for each Caltrops on them,
+      // once the skill is done (whether it hit, missed or was countered).
+      const caltrops = () => {
+        if (!isHarmful(skill) || !unit.alive || game.winner !== null) return;
+        for (const status of statusesOf(game, unit, 'caltrops')) {
+          if (!unit.alive) break;
+          const thrower = game.teams[status.casterSide]?.[status.casterSlot] || unit;
+          events.push({ type: 'caltrops', target: ref(unit), actor: ref(thrower), amount: status.amount, skill: status.skill });
+          hurt(game, thrower, unit, status.amount, { name: status.skill, id: status.skillId, icon: status.icon, classes: status.classes }, events, { piercing: true });
+        }
+        checkWinner(game);
+      };
       // Channeled: the user's earlier Channeled effects end when they use a new skill. An `exclusive` skill (Coil) also
       // ends the user's earlier effects from that same skill, so it is only ever on one enemy.
       for (const team of game.teams) for (const other of team) {
@@ -1046,6 +1132,7 @@
         game.log.push(`${unit.fighter.name}'s ${skill.name} has no target left.`);
         windCrystal(game, unit, events);
         checkWinner(game);
+        caltrops();
         return;
       }
       if (boosted) {
@@ -1062,7 +1149,12 @@
       };
       // Silence: the skill keeps only its damage, and using it costs them more health afterwards.
       const silence = statusesOf(game, unit, 'silence')[0];
-      const effects = silence ? skill.effects.filter(effect => !ALLY_SIDE.has(effect.on) && DAMAGING.has(effect.type)) : skill.effects;
+      let effects = silence ? skill.effects.filter(effect => !ALLY_SIDE.has(effect.on) && DAMAGING.has(effect.type)) : skill.effects;
+      // Used from Stealth, each of its hits deals `stealthBonus` more (Shuriken's two hits, Fukiya's hit every turn).
+      if (fromStealth && skill.stealthBonus) {
+        effects = effects.map(effect => ((effect.type === 'damage' || effect.type === 'afflict') && !ALLY_SIDE.has(effect.on)
+          ? { ...effect, amount: effect.amount + skill.stealthBonus } : effect));
+      }
       const harmful = isHarmful(skill);
       const fast = harmful && statusesOf(game, unit, 'fastChannel')[0];
       ctx.fastChannel = Boolean(fast);
@@ -1083,17 +1175,20 @@
         if (snare.blindsAll && unit.alive) blind(game, kraken, unit, undefined, fromStatus(snare), events);
         windCrystal(game, unit, events);
         checkWinner(game);
+        caltrops();
         sweep(game, events);
         return;
       }
       // Blinded: their next harmful skill (of the classes the blind names) misses and does nothing. The blind is used up.
       const blindness = harmful ? statusesOf(game, unit, 'blind').find(status => matches(status.against, classesOf(skill))) : null;
       if (blindness) {
-        blindness.until = game.turn;
+        // A full blind (Metsubushi) lasts its turn whatever they miss with; any other blind is used up.
+        if (!blindness.full) blindness.until = game.turn;
         events.push({ type: 'blindMiss', actor: ref(unit), name: skill.name, by: blindness.skill });
         game.log.push(`${unit.fighter.name} is blinded, so ${skill.name} misses.`);
         windCrystal(game, unit, events);
         checkWinner(game);
+        caltrops();
         sweep(game, events);
         return;
       }
@@ -1113,6 +1208,7 @@
           }
           windCrystal(game, unit, events);
           checkWinner(game);
+          caltrops();
           sweep(game, events);
           return;
         }
@@ -1190,8 +1286,23 @@
         hurt(game, caster, unit, silence.amount, { name: silence.skill, id: silence.skillId }, events, { fromSkill: true });
         checkWinner(game);
       }
+      // Katana: an enemy it hit who is down once her turn's skills are done (kito: "they die the same turn it's used on
+      // them") gives her Smoke Bomb's Stealth again.
+      if (skill.killStealth) {
+        afterTurn.push(() => {
+          if (!unit.alive || game.winner !== null || !hit.some(target => target.side !== unit.side && !target.alive)) return;
+          const bomb = unit.fighter.skills.find(slot => slot.id === skill.killStealth);
+          if (!bomb) return;
+          events.push({ type: 'restealth', target: ref(unit), skill: skill.name, by: bomb.name });
+          game.log.push(`${skill.name} took down an enemy: ${bomb.name} puts ${unit.fighter.name} back in Stealth.`);
+          for (const effect of bomb.effects) apply(game, unit, unit, effect, bomb, events, { scale: 1, bonus: 0 });
+        });
+      }
+      caltrops();
       sweep(game, events);
-    }); } finally { game.casting = false; }
+    });
+    for (const later of afterTurn) later();
+    } finally { game.casting = false; }
     return events;
   }
 
@@ -1222,6 +1333,10 @@
         if (status.kind === 'afflict') {
           hurt(game, source, unit, status.amount, skill, events, { affliction: true, noWrath: status.noWrath });
           if (status.damageDown) lowerDamage(game, source, unit, status.damageDown, skill, events);
+          if (status.freezes && unit.alive && !ignores(game, unit, 'freeze')) {
+            addStatus(game, source, unit, { type: 'freeze', turns: status.freezes }, skill, events);
+            delayCooldowns(game, unit, status.freezes, events, skill);
+          }
         }
         if (status.kind === 'randomFollowup') {
           const targets = recipients(game, source, { type: 'damage', on: 'randomEnemy' }, [], skill);
@@ -1252,7 +1367,7 @@
           const unstruck = living(game, status.enemySide).filter(enemy => !status.struck.includes(enemy.slot));
           if (!unstruck.length) { status.until = game.turn; continue; }
           // Jumping to a new enemy is a new target, so it skips invulnerable ones unless the skill is Bypassing.
-          const open = unstruck.filter(enemy => status.bypassing || !invulnerable(game, enemy, skill));
+          const open = unstruck.filter(enemy => !stealthed(game, enemy) && (status.bypassing || !invulnerable(game, enemy, skill)));
           if (!open.length) continue;
           const next = pickOne(game, open);
           status.struck.push(next.slot);
@@ -1286,6 +1401,11 @@
     checkWinner(game);
     if (game.winner === null) {
       for (const unit of living(game, side)) rollAffinity(game, unit);
+      // Ninja Tools: slot 3 takes out a different tool as each of her turns starts.
+      for (const unit of living(game, side)) {
+        const tool = unit.fighter.skills.some(skill => skill.tools) ? rollTool(game, unit) : null;
+        if (tool) events.push({ type: 'equip', target: ref(unit), anim: `equip-${tool.tool}`, skill: tool.name });
+      }
       const gained = gain(game, side, living(game, side).length);
       // Jack of All Trades: each living character brings one of the new aether; the Red Mage's picks her slot 1 skill.
       living(game, side).forEach((unit, i) => {
@@ -1326,6 +1446,8 @@
       if (effect.type === 'steal') score += 8;
       if (effect.type === 'leech') score += effect.amount * (effect.turns || 1);
       if (effect.type === 'freeze' || effect.type === 'mark') score += 6;
+      if (effect.type === 'caltrops') score += 6;
+      if (effect.type === 'blind') score += effect.full ? 10 : 6;
     }
     if (skill.target === 'enemies' || skill.target === 'everyone') score *= 1.5;
     if (skill.target === 'twoEnemies' || skill.target === 'randomEnemies') score *= 1.3;
@@ -1347,7 +1469,7 @@
     };
     for (const unit of living(game, side)) {
       const skills = unit.fighter.skills.map((skill, index) => ({ skill: effectiveSkill(game, unit, index), index })).filter(({ skill }) => !skill.empty);
-      const guard = skills.find(({ skill }) => !isHarmful(skill) && skill.effects.some(effect => effect.type === 'invulnerable'));
+      const guard = skills.find(({ skill }) => !isHarmful(skill) && skill.effects.some(effect => effect.type === 'invulnerable' || effect.type === 'stealth'));
       if (unit.hp <= 40 && guard && tryAdd(unit, guard.index)) continue;
       const attacks = skills.filter(({ skill }) => isHarmful(skill)).sort((a, b) => threat(game, unit, b.skill) - threat(game, unit, a.skill));
       for (const { index } of attacks) {
@@ -1363,7 +1485,7 @@
 
   return {
     AETHER, AETHER_WORDS, COST_TYPES, MAX_HP, EXCHANGE_COST, ITEMS, HARMFUL, DAMAGING, DAMAGE_CLASSES, ACTION_TYPES, TAGS, IGNORES,
-    classesOf, actionOf, tagged, bypassing, halted, effectsOn,
+    classesOf, actionOf, tagged, bypassing, halted, effectsOn, stealthed,
     LOW_HP, create, active, unitAt, living, statusesOf, has, invulnerable, stunned, blocked, skillAt, modeStacks, total, affordable, autoPayment, targets, usable,
     cooldownLeft, effectiveSkill, affinityMatch, planCosts, checkPlan, checkPayment, execute, endTurn, exchange, surrender,
     botPlan, isHarmful, seeded, applyTurn, replay,
