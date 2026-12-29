@@ -15,13 +15,27 @@
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
     key: 'ff-arena-end-of-turn-effects',
-    id: '6a211c110000000000000104',
+    id: '6a211c110000000000000105',
     date: '2026-12-29',
     title: 'Effects that last several turns now act at the end of their user\'s turn',
     paragraphs: [
       'Skills that keep working over several turns used to act again at the start of their user\'s next turn. Now every later hit, heal or steal happens when their user ends their turn, the same moment as the first one. This is the same for you and for the other team.',
       'For example, Regen heals when the White Mage uses it and again when she ends her next turn, not when that turn begins. The Lich\'s Drain, Decay and Deathfrost hit when he uses them and again as he ends each of his next two turns. The same goes for Fire, Poison Gas, Tri-Attack\'s and Flame Sword\'s burns, Dagger Stab\'s bleed, Flurry of Punches, Thunder\'s chain, Hydra Strike\'s extra hits, Vampire Claw, Swarm of Bats and Marilith\'s Coil.',
       'These effects act before the new skills used that turn, so each one still acts the same number of times as before. A Channeled effect, like the Lich\'s, still gets that turn\'s hit before a new skill ends it. A stunned user still pauses or ends their Ongoing, Control and Channeled effects as before, and a sleeping character\'s cooldowns stay paused.',
+    ],
+    link: { text: 'Play Final Fantasy Arena', href: '/final-fantasy-arena/' },
+  },
+  {
+    key: 'ff-arena-scroll-boxes',
+    id: '6a211c110000000000000104',
+    date: '2026-12-29',
+    title: 'Long skill text scrolls inside its box',
+    paragraphs: [
+      'Long skill descriptions no longer run out past the bottom of the Selected Move box, or the info box in the Classic layout. When a skill\'s text doesn\'t fit, it scrolls inside the box: swipe it or use the mouse wheel to read the rest. The Cost, Cooldown and Classes line always stays at the bottom of the box, under the text, and so does a tip like "Pick a highlighted character", so you never have to scroll to find them.',
+      'This works on phones held upright or sideways, tablets and computers. On phones, Recent moves keeps its place under the skill text and scrolls too when there are more moves than fit. On tablets held upright, the skills box is a little smaller so the Selected Move box has room for a few lines of the skill\'s text, and the skill text takes the whole box while a skill is shown. On computers and phones held sideways the music and sound sliders in the box\'s title row shrink to fit instead of running past its edge.',
+    ],
+    sections: [
+      { title: 'A long skill on a phone, sideways and on a tablet', image: { src: 'art/news-scroll-boxes.jpg', alt: 'The Selected Move box showing Dagger Stab on a phone, a phone held sideways and a tablet, with its text scrolling and the Cost line inside the box' } },
     ],
     link: { text: 'Play Final Fantasy Arena', href: '/final-fantasy-arena/' },
   },

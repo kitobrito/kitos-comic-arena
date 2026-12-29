@@ -787,9 +787,14 @@
       body.classList.remove('is-opp');
       if (icon) picture.src = icon;
       body.classList.toggle('is-wide', !icon);
-      const made = typeof lines === 'function' ? lines() : index ? lines.filter(Boolean).map(node => node.cloneNode(true)) : lines;
-      body.replaceChildren(...(title ? [el('h3', {}, el('span', {}, title), tag ? el('small', {}, tag) : null)] : []),
-        ...made.filter(Boolean));
+      const made = (typeof lines === 'function' ? lines() : index ? lines.filter(Boolean).map(node => node.cloneNode(true)) : lines).filter(Boolean);
+      // Long text scrolls inside the box instead of running out of it (kito, Dec 29). A skill's Cost / Cooldown /
+      // Classes line stays put under the scrolling text, so it's always in the box.
+      const head = title ? [el('h3', {}, el('span', {}, title), tag ? el('small', {}, tag) : null)] : [];
+      const meta = made.find(node => node.classList?.contains('pb-meta'));
+      body.classList.toggle('has-meta', Boolean(meta));
+      body.scrollTop = 0;
+      body.replaceChildren(...(meta ? [el('div', { class: 'pb-move-text' }, ...head, ...made.filter(node => node !== meta)), meta] : [...head, ...made]));
     });
   }
 

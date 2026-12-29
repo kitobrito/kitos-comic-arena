@@ -1698,3 +1698,70 @@ body.ff-hide-field .ff-card.is-dead .ff-card-tags { display: none; }
   .ff-select .ff-private-player { padding: calc(.3 * var(--u)) calc(.6 * var(--u)); gap: 0 calc(.6 * var(--u)); }
   .ff-select .ff-private-player img { width: calc(3.4 * var(--u)); height: calc(3.4 * var(--u)); }
 }
+
+/* ---- Long text scrolls inside its box (kito, Dec 29) ------------------------------------------------ */
+/* The Selected Move box (modern layout) and the info box (classic layout) keep their size whatever they show: text that
+   doesn't fit scrolls inside the box instead of running out past its border. A skill's Cost / Cooldown / Classes line
+   stays under the scrolling text, so it is always inside the box. (The boxes take their size from the screen layout,
+   never from their text, which is what used to push the text out.) */
+.pb-move, .cl-info { contain: size; overflow: hidden; }
+.pb-move { grid-template-rows: auto minmax(0, 1fr); }
+.pb-move-icon, .cl-move-icon { align-self: start; max-height: 100%; object-fit: cover; }
+.pb-move-body, .cl .cl-move-body, .pb-move-text {
+  min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin; scrollbar-color: #f3f5ff #080f6a;
+}
+.pb-move-body.has-meta, .cl .cl-move-body.has-meta { display: flex; flex-direction: column; overflow: hidden; }
+.pb-move-body.has-meta > .pb-meta, .pb-move-body.has-meta > .ff-hint { flex: none; }
+/* What to do next ("Pick a highlighted character...") stays in view under the Cost line. */
+.pb-move-body.has-meta > .ff-hint { margin: .3em 0 0; }
+.pb-move-text { flex: 0 1 auto; padding-right: .3em; }
+.pb-move-text > :last-child { margin-bottom: 0; }
+.pb-move-body.has-meta > .pb-meta { margin: .5em 0 0; padding-top: .4em; border-top: 1px solid rgba(255, 255, 255, .18); }
+@media (max-aspect-ratio: 3/4) {
+  /* Phones: the skill text first, then Recent moves in whatever room is left (at least a row of it), each scrolling. */
+  .pb-move { grid-template-rows: auto minmax(0, max-content) minmax(min(15 * var(--u), 30%), 1fr); }
+  .pb-recent { min-height: 0; max-height: 100%; display: flex; flex-direction: column; box-sizing: border-box; }
+  .pb-recent h4 { flex: none; }
+  .pb-recent ol { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #f3f5ff #080f6a; }
+}
+@media (max-aspect-ratio: 3/4) and (min-aspect-ratio: 5/8) {
+  /* Tablets held upright: the box is short, so the skill text gets all of it while a skill is shown. */
+  .pb-move:has(.pb-move-body.has-meta) .pb-recent { display: none; }
+  .pb-move:has(.pb-move-body.has-meta) { grid-template-rows: auto minmax(0, 1fr); }
+  /* The skills box and the battlefield are a little smaller than on phones, so the Selected Move box has room for a
+     few lines of skill text (it was too short to show any). */
+  .pb { grid-template-rows: auto calc(48 * var(--u)) minmax(calc(22 * var(--u)), 1fr) auto auto; }
+  .pb-skill { grid-template-columns: calc(9 * var(--u)) minmax(0, 1fr); padding: calc(.8 * var(--u)); }
+  .pb-skill img { width: calc(9 * var(--u)); height: calc(9 * var(--u)); }
+  .pb-cd { font-size: calc(5.5 * var(--u)); }
+  .pb-skill-name { font-size: calc(2.6 * var(--u)); }
+  .pb-skill-cost { font-size: calc(2.1 * var(--u)); }
+  .pb-skills { gap: calc(1.2 * var(--u)); padding: calc(1.2 * var(--u)); }
+  .pb-move-icon { width: calc(13 * var(--u)); height: calc(13 * var(--u)); }
+  .pb-move { grid-template-columns: calc(13 * var(--u)) minmax(0, 1fr); }
+  .pb-move-body h3 { font-size: calc(3 * var(--u)); }
+  .pb-move-body p { font-size: calc(2.1 * var(--u)); }
+  .pb-meta { font-size: calc(1.9 * var(--u)); }
+  .cl-info:has(.cl-move-body.has-meta) .cl-recent { display: none; }
+}
+@media (max-aspect-ratio: 3/4) {
+  /* Classic on phones: the text first, then Recent moves (at least its title) scrolling in the room left under it. */
+  .cl-info { grid-template-rows: minmax(0, max-content) minmax(min(calc(8 * var(--c)), 40%), 1fr); }
+  .cl-recent { min-height: 0; overflow-y: auto; }
+}
+@media not all and (max-aspect-ratio: 3/4) {
+  /* Wide screens: the box is never shorter than a few lines of skill text (it took the height of the skills box only). */
+  .pb-move { min-height: calc(26 * var(--u)); }
+  /* The music and sound sliders in its title row shrink to fit the box instead of running past its right edge. */
+  .pb-move-head .ff-sound, .pb-move-head .ff-sound-row { min-width: 0; flex: 0 1 auto; }
+  .pb-move-head .ff-sound-volume { flex: 0 1 calc(2.6 * var(--s)); min-width: calc(1.2 * var(--s)); }
+  .pb-move-head .ff-sound-mute, .pb-move-head .ff-sound-level { flex: none; }
+}
+@media (min-aspect-ratio: 4/3) and (max-height: 500px) {
+  /* Phones held sideways: no room for the percentages beside the sliders. */
+  .pb-move-head .ff-sound-level { display: none; }
+}
+@media (max-aspect-ratio: 3/4) and (min-aspect-ratio: 5/8) {
+  .cl-info:has(.cl-move-body.has-meta) { grid-template-rows: minmax(0, 1fr); }
+}
