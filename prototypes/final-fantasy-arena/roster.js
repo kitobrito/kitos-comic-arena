@@ -166,7 +166,7 @@
     job: 'Job',
     description: 'A job focused on powerful melee attacks and survivability, the Warrior is a fierce combatant capable of wielding two blades to overwhelm enemies.',
     unlock: 'None',
-    portrait: 'art/warrior-face-pixel.png',
+    portrait: 'art/warrior-face-v2-pixel.png',
     render: 'art/warrior-render-fine-pixel.png',
     // Battlefield sprite from kito's Warrior frames. Dual Wield Mode swaps idle/slash/stab for their two-sword versions.
     sprite: { base: 'art/sprites/warrior-', w: 230, h: 150, ax: 150, feet: 140, faces: 'left', dual: 'dual-wield',
@@ -174,7 +174,7 @@
     mainAether: 'strength', // the diamond beside the name in the wide-screen character list
     skills: [
       {
-        id: 'warrior-sword-slash', anim: 'slash', name: 'Sword Slash', icon: 'art/warrior-sword-slash-px36.png',
+        id: 'warrior-sword-slash', anim: 'slash', name: 'Sword Slash', icon: 'art/warrior-sword-slash-v2-px36.png',
         description: 'The Warrior slashes one enemy with his sword, dealing 20 damage.',
         cost: ['strength'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemy',
         effects: [{ type: 'damage', amount: 20 }],
@@ -182,7 +182,7 @@
         fx: hit,
       },
       {
-        id: 'warrior-sword-stab', anim: 'stab', name: 'Sword Stab', icon: 'art/warrior-sword-stab-px36.png',
+        id: 'warrior-sword-stab', anim: 'stab', name: 'Sword Stab', icon: 'art/warrior-sword-stab-v2-px36.png',
         description: 'The Warrior thrusts his sword into one enemy, dealing 40 damage.',
         cost: ['strength', 'strength'], cooldown: 1, classes: ['Physical', 'Instant'], target: 'enemy',
         effects: [{ type: 'damage', amount: 40 }],
@@ -190,14 +190,14 @@
         fx: { delivery: 'melee', impact: 'impacts/directional_impact_004' },
       },
       {
-        id: 'warrior-dual-wield-mode', anim: 'draw', name: 'Dual Wield Mode', icon: 'art/warrior-dual-wield-px36.png',
+        id: 'warrior-dual-wield-mode', anim: 'draw', name: 'Dual Wield Mode', icon: 'art/warrior-dual-wield-v2-px36.png',
         description: 'The Warrior draws a second blade, gaining 15 damage reduction for 3 turns. During this time, Sword Slash and Sword Stab will cast twice when used, with each cast dealing half of its original damage. Additionally, Sword Slash will cost 1 Random Aether, and Sword Stab will cost 1 Red Aether and 1 Random Aether.',
         cost: ['random', 'random'], cooldown: 4, classes: ['Tactical', 'Instant'], target: 'self',
         effects: [{ type: 'reduce', amount: 15, turns: 3 }, { type: 'mode', mode: 'dual-wield', label: 'Dual Wield Mode', turns: 3 }],
         fx: { delivery: 'self', impact: 'fantasy-spells/spell_attack_up_001' },
       },
       {
-        id: 'warrior-sword-parry', name: 'Sword Parry', icon: 'art/warrior-sword-parry-px36.png',
+        id: 'warrior-sword-parry', name: 'Sword Parry', icon: 'art/warrior-sword-parry-v2-px36.png',
         description: 'The Warrior uses his sword to defend himself, becoming invulnerable for 1 turn.',
         cost: ['random'], cooldown: 4, classes: ['Tactical', 'Instant'], target: 'self',
         effects: [{ type: 'invulnerable', turns: 1 }],
@@ -212,19 +212,19 @@
     job: 'Job',
     description: 'A master of unarmed combat, the Black Belt overwhelms enemies with consecutive strikes, building momentum before unleashing powerful finishing attacks.',
     unlock: 'None',
-    portrait: 'art/monk-face-pixel.png',
-    render: 'art/monk-body-pixel.png',
+    portrait: 'art/monk-face-v2-pixel.png',
+    render: 'art/monk-body-v2-pixel.png',
     // Battlefield sprite from kito's Monk frames.
     sprite: { base: 'art/sprites/monk-', w: 270, h: 150, ax: 150, feet: 140, faces: 'left',
       frames: { idle: 7, punch: 7, uppercut: 7, flurry: 21, hurt: 7, ko: 5, victory: 7 } },
     mainAether: 'intelligence', // the diamond beside the name in the wide-screen character list
     passive: {
-      name: 'Combo', icon: 'art/monk-combo-px36.png', comboMax: 10,
+      name: 'Combo', icon: 'art/monk-combo-v2-px36.png', comboMax: 10,
       description: 'The Black Belt generates combo points through Punch and Flurry of Punches. The Black Belt can store a maximum of 10 combo points.',
     },
     skills: [
       {
-        id: 'monk-punch', anim: 'punch', name: 'Punch', icon: 'art/monk-punch-px36.png',
+        id: 'monk-punch', anim: 'punch', name: 'Punch', icon: 'art/monk-punch-v2-px36.png',
         description: 'The Black Belt strikes one enemy with his fist, dealing 15 damage and generating 1 combo point.',
         cost: ['random'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemy',
         effects: [{ type: 'damage', amount: 15 }, { type: 'combo', amount: 1, on: 'self' }],
@@ -232,7 +232,7 @@
         fx: hit,
       },
       {
-        id: 'monk-strong-uppercut', anim: 'uppercut', name: 'Strong Uppercut', icon: 'art/monk-strong-uppercut-px36.png',
+        id: 'monk-strong-uppercut', anim: 'uppercut', name: 'Strong Uppercut', icon: 'art/monk-strong-uppercut-v2-px36.png',
         description: 'The Black Belt delivers a powerful uppercut to one enemy, consuming all stored combo points, dealing 10 damage per combo point consumed, and stunning that enemy for 1 turn. This skill requires at least 1 combo point to be used.',
         cost: ['vitality', 'strength'], cooldown: 2, classes: ['Physical', 'Instant'], target: 'enemy',
         requires: { combo: 1 },
@@ -240,14 +240,14 @@
         fx: { delivery: 'melee', impact: 'impacts/symmetrical_impact_003' },
       },
       {
-        id: 'monk-flurry-of-punches', anim: 'flurry', name: 'Flurry of Punches', icon: 'art/monk-flurry-of-punches-px36.png',
+        id: 'monk-flurry-of-punches', anim: 'flurry', name: 'Flurry of Punches', icon: 'art/monk-flurry-of-punches-v2-px36.png',
         description: 'The Black Belt unleashes a barrage of punches against one enemy, dealing 10 damage and generating 1 combo point each turn for 3 turns. During this time, Punch will deal 5 additional damage. This skill stacks.',
         cost: ['strength'], cooldown: 1, classes: ['Physical', 'Instant'], target: 'enemy',
         effects: [{ type: 'channel', amount: 10, turns: 3, combo: 1 }, { type: 'mode', mode: 'flurry', label: 'Flurry of Punches', turns: 3, on: 'self' }],
         fx: { delivery: 'melee', impact: 'impacts/symmetrical_impact_001' },
       },
       {
-        id: 'monk-evasive-dodge', name: 'Evasive Dodge', icon: 'art/monk-evasive-dodge-px36.png',
+        id: 'monk-evasive-dodge', name: 'Evasive Dodge', icon: 'art/monk-evasive-dodge-v2-px36.png',
         description: 'The Black Belt evades incoming attacks, becoming invulnerable for 1 turn.',
         cost: ['random'], cooldown: 4, classes: ['Tactical', 'Instant'], target: 'self',
         effects: [{ type: 'invulnerable', turns: 1 }],
@@ -262,21 +262,21 @@
     job: 'Job',
     description: 'A master of the black arts, the Black Mage calls on fire, frost and lightning to burn, freeze and strike down enemies, and can lull a foe to sleep before following up with a devastating spell.',
     unlock: 'None',
-    portrait: 'art/black-mage-face-pixel.png',
-    render: 'art/black-mage-chibi-pixel.png',
+    portrait: 'art/black-mage-face-v2-pixel.png',
+    render: 'art/black-mage-chibi-v2-pixel.png',
     // Battlefield sprite (phone battle): one sheet per animation, frames side by side. w×h is one frame;
     // the feet stand at (ax, feet) inside it; faces says which way the drawings look.
     sprite: { base: 'art/sprites/black-mage-', w: 176, h: 150, ax: 64, feet: 140, faces: 'right',
       frames: { idle: 4, fire: 4, ice: 4, thunder: 6, sleep: 4, hurt: 4, ko: 4, stun: 4, spellbook: 6 } },
     mainAether: 'intelligence', // the diamond beside the name in the wide-screen character list
     passive: {
-      name: 'Mage\'s Spellbook', icon: 'art/black-mage-spellbook-px36.png',
+      name: 'Mage\'s Spellbook', icon: 'art/black-mage-spellbook-v2-px36.png',
       affinities: ['fire', 'frost', 'lightning'], affinityBonus: 10,
       description: 'At the start of each turn, the Black Mage randomly gains one of three magical affinities: Fire, Frost, or Lightning. He can\'t gain the same affinity again until he has gained the other two. When the Black Mage uses a spell that matches his current affinity, it deals 10 additional damage that turn.',
     },
     skills: [
       {
-        id: 'black-mage-fire', anim: 'fire', name: 'Fire', icon: 'art/black-mage-fire-px36.png', affinity: 'fire',
+        id: 'black-mage-fire', anim: 'fire', name: 'Fire', icon: 'art/black-mage-fire-v2-px36.png', affinity: 'fire',
         // kito (Dec 29): "15 affliction damage to one enemy + 5 affliction the following turn" (was 5 to all enemies
         // and 5 more on each of his next 2 turns). The 5 comes as the Black Mage ends his next turn.
         description: 'The Black Mage engulfs one enemy in flames, dealing 15 affliction damage to them, followed by 5 affliction damage the following turn.',
@@ -285,21 +285,21 @@
         fx: { delivery: 'projectile', windup: 'magic-bursts/round_sparkle_burst_002', impact: 'type/fire' },
       },
       {
-        id: 'black-mage-ice', anim: 'ice', name: 'Ice', icon: 'art/black-mage-ice-px36.png', affinity: 'frost',
+        id: 'black-mage-ice', anim: 'ice', name: 'Ice', icon: 'art/black-mage-ice-v2-px36.png', affinity: 'frost',
         description: 'The Black Mage freezes one enemy, dealing 15 damage and stunning them for 1 turn.',
         cost: ['wisdom'], cooldown: 1, classes: ['Magical', 'Instant'], target: 'enemy',
         effects: [{ type: 'damage', amount: 15 }, { type: 'stun', turns: 1 }],
         fx: { delivery: 'projectile', windup: 'magic-bursts/round_sparkle_burst_002', travel: 'impacts/directional_impact_001', impact: 'type/ice' },
       },
       {
-        id: 'black-mage-thunder', anim: 'thunder', name: 'Thunder', icon: 'art/black-mage-thunder-px36.png', affinity: 'lightning',
+        id: 'black-mage-thunder', anim: 'thunder', name: 'Thunder', icon: 'art/black-mage-thunder-v2-px36.png', affinity: 'lightning',
         description: 'The Black Mage strikes one enemy with lightning, dealing 15 piercing damage. Each subsequent turn, the lightning chains to a different enemy, dealing 15 piercing damage until all enemies have been struck. Each enemy can only be struck once per use of this skill.',
         cost: ['intelligence'], cooldown: 1, classes: ['Magical', 'Instant'], target: 'enemy',
         effects: [{ type: 'chain', amount: 15, piercing: true }],
         fx: { delivery: 'projectile', windup: 'magic-bursts/round_sparkle_burst_002', impact: 'lightning/lightning_strike_001' },
       },
       {
-        id: 'black-mage-sleep', anim: 'sleep', name: 'Sleep', icon: 'art/black-mage-sleep-px36.png',
+        id: 'black-mage-sleep', anim: 'sleep', name: 'Sleep', icon: 'art/black-mage-sleep-v2-px36.png',
         description: 'The Black Mage puts one enemy to sleep for 2 turns. While asleep, their skills are stunned, their cooldowns are paralyzed and the next damaging skill used on them deals 10 additional damage. If the enemy takes any damage during this time, this effect will be removed.',
         cost: ['intelligence', 'strength'], cooldown: 4, classes: ['Magical', 'Instant', 'Bypassing'], target: 'enemy',
         effects: [{ type: 'sleep', turns: 2, bonus: 10 }],
@@ -321,7 +321,7 @@
   // and it hits for 15 (kito, Dec 28 3:59 PM PT) as it steals two items. It deals damage, so its class is Physical.
   // Pickpocket and Mug spend a Luck point, if he has one, to steal 1 more item (steal `luck`).
   const thiefMug = {
-    id: 'thief-mug', anim: 'steal', name: 'Mug', icon: 'art/thief-pickpocket-px36.png',
+    id: 'thief-mug', anim: 'steal', name: 'Mug', icon: 'art/thief-pickpocket-v2-px36.png',
     description: 'While Thief Gloves is on, Pickpocket becomes Mug. The Thief strikes one enemy for 15 damage and steals 2 of these items from their pocket at random, or 3 if he consumes a Luck point. Their bonuses stack, but the same item can\'t be stolen twice in one turn.',
     items: thiefItems,
     cost: ['vitality'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemy',
@@ -335,8 +335,8 @@
     job: 'Job',
     description: 'A cunning fighter who relies on swiftness, evasion, and luck rather than raw offensive power. The Thief disrupts enemies and steals valuable items to gain an advantage in battle.',
     unlock: 'None',
-    portrait: 'art/thief-face-pixel.png',
-    render: 'art/thief-full-body-hair-pixel.png',
+    portrait: 'art/thief-face-v2-pixel.png',
+    render: 'art/thief-full-body-hair-v2-pixel.png',
     // Battlefield sprite cut from kito's Thief sheet. After Pickpocket he holds up what he stole (present-*),
     // and drinks a Health or Mana Potion (drink-*).
     // His standing frames are drawn looking left, the opposite way to every other sheet of his.
@@ -348,19 +348,19 @@
         'drink-health': 5, 'drink-mana': 5, 'drink-both': 4 } },
     mainAether: 'vitality', // the diamond beside the name in the wide-screen character list
     passive: {
-      name: 'Luck', icon: 'art/thief-luck-px36.png', luckMax: 3, luckStart: 1,
+      name: 'Luck', icon: 'art/thief-luck-v2-px36.png', luckMax: 3, luckStart: 1,
       description: 'The Thief begins battle with 1 Luck point and can store a maximum of 3 Luck points. Certain skills and items generate Luck points, which are automatically consumed to trigger additional skill effects.',
     },
     skills: [
       {
-        id: 'thief-dagger-stab', anim: 'stab', name: 'Dagger Stab', icon: 'art/thief-dagger-stab-px36.png',
+        id: 'thief-dagger-stab', anim: 'stab', name: 'Dagger Stab', icon: 'art/thief-dagger-stab-v2-px36.png',
         description: 'The Thief stabs one enemy, dealing 20 damage and increasing the cost of their skills by 1 random Aether for 2 turns. If the Thief has a Luck point, he consumes 1 to critically strike the enemy: the 20 damage becomes piercing damage, and they bleed for 5 piercing damage each turn for 2 turns. The cost increase does not stack but can be refreshed. The bleeding damage stacks and cannot be increased.',
         cost: ['vitality'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemy',
         effects: [{ type: 'damage', amount: 20, luckPiercing: true }, { type: 'tax', amount: 1, turns: 2 }, { type: 'bleed', amount: 5, turns: 2, luck: 1 }],
         fx: { delivery: 'melee', impact: 'impacts/directional_impact_004' },
       },
       {
-        id: 'thief-pickpocket', anim: 'steal', name: 'Pickpocket', icon: 'art/thief-pickpocket-px36.png',
+        id: 'thief-pickpocket', anim: 'steal', name: 'Pickpocket', icon: 'art/thief-pickpocket-v2-px36.png',
         description: 'The Thief steals 1 of these items from an enemy\'s pocket at random, or 2 if he consumes a Luck point. Their bonuses stack, but the same item can\'t be stolen twice in one turn.',
         items: thiefItems, // shown as pictures under the description (see thiefItems)
         cost: ['vitality'], cooldown: 1, classes: ['Tactical', 'Instant'], target: 'enemy',
@@ -370,14 +370,14 @@
         fx: { delivery: 'melee', impact: 'impacts/directional_impact_003' },
       },
       {
-        id: 'thief-gloves', anim: 'gloves', name: 'Thief Gloves', icon: 'art/thief-gloves-px36.png',
+        id: 'thief-gloves', anim: 'gloves', name: 'Thief Gloves', icon: 'art/thief-gloves-v2-px36.png',
         description: 'The Thief equips a pair of gloves that enhance his stealing abilities for 4 turns. During this time, Pickpocket becomes Mug, which deals 15 damage, steals two items instead of one and has no cooldown. When used, the Thief generates 1 Luck point.',
         cost: ['random'], cooldown: 4, classes: ['Tactical', 'Instant'], target: 'self',
         effects: [{ type: 'mode', mode: 'gloves', label: 'Thief Gloves', turns: 4 }, { type: 'luck', amount: 1, on: 'self' }],
         fx: { delivery: 'self', impact: 'fantasy-spells/spell_attack_up_001' },
       },
       {
-        id: 'thief-backflip', anim: 'backflip', name: 'Backflip', icon: 'art/thief-backflip-px36.png',
+        id: 'thief-backflip', anim: 'backflip', name: 'Backflip', icon: 'art/thief-backflip-v2-px36.png',
         description: 'The Thief performs a swift backflip, becoming invulnerable for 1 turn. When this skill ends, the Thief generates 1 Luck point.',
         cost: ['random'], cooldown: 4, classes: ['Tactical', 'Instant'], target: 'self',
         effects: [{ type: 'invulnerable', turns: 1, luckOnEnd: 1 }],
@@ -392,7 +392,7 @@
   const improvesSupport = { type: 'mode', mode: SUPPORT_UP, label: 'Non-damage skills improved', turns: 1, lingers: true, on: 'self' };
   const improvesDamage = { type: 'mode', mode: DAMAGE_UP, label: 'Damage skills improved', turns: 1, lingers: true, on: 'self' };
   const swordSlice = {
-    id: 'red-mage-sword-slice', anim: 'slash', name: 'Sword Slice', icon: 'art/red-mage-sword-slice-px36.png',
+    id: 'red-mage-sword-slice', anim: 'slash', name: 'Sword Slice', icon: 'art/red-mage-sword-slice-v2-px36.png',
     description: 'Deals 30 damage to one enemy. For 1 turn, Red Mage\'s non-damage skills are improved. Deals 5 more damage and becomes Uncounterable and Unreflectable if improved.',
     cost: ['vitality', 'random'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemy',
     effects: [{ type: 'damage', amount: 30 }, improvesSupport],
@@ -400,7 +400,7 @@
     fx: { delivery: 'melee', impact: 'impacts/directional_impact_004' },
   };
   const fira = {
-    id: 'red-mage-fira', anim: 'fira', name: 'Fira', icon: 'art/red-mage-fira-px36.png',
+    id: 'red-mage-fira', anim: 'fira', name: 'Fira', icon: 'art/red-mage-fira-v2-px36.png',
     description: 'Deals 25 affliction damage to one enemy and 5 affliction damage the following 2 turns. For 1 turn, Red Mage\'s non-damage skills are improved. Deals all of its damage at once if improved.',
     cost: ['strength', 'random'], cooldown: 0, classes: ['Affliction', 'Instant'], target: 'enemy',
     effects: [{ type: 'afflict', now: 25, amount: 5, turns: 3 }, improvesSupport],
@@ -408,7 +408,7 @@
     fx: { delivery: 'projectile', windup: 'magic-bursts/round_sparkle_burst_002', impact: 'type/fire' }, bolt: 'fire',
   };
   const thundera = {
-    id: 'red-mage-thundera', anim: 'thundera', name: 'Thundera', icon: 'art/red-mage-thundera-px36.png',
+    id: 'red-mage-thundera', anim: 'thundera', name: 'Thundera', icon: 'art/red-mage-thundera-v2-px36.png',
     description: 'Deals 35 piercing damage to one enemy. For 1 turn, Red Mage\'s non-damage skills are improved. Becomes Bypassing and stuns their harmful skills for 1 turn if improved.',
     cost: ['intelligence', 'random'], cooldown: 0, classes: ['Magical', 'Instant'], target: 'enemy',
     effects: [{ type: 'damage', amount: 35, piercing: true }, improvesSupport],
@@ -417,7 +417,7 @@
     fx: { delivery: 'projectile', windup: 'magic-bursts/round_sparkle_burst_002', impact: 'lightning/lightning_strike_001' }, bolt: 'lightning',
   };
   const blizzard = {
-    id: 'red-mage-blizzard', anim: 'blizzard', name: 'Blizzard', icon: 'art/red-mage-blizzard-px36.png',
+    id: 'red-mage-blizzard', anim: 'blizzard', name: 'Blizzard', icon: 'art/red-mage-blizzard-v2-px36.png',
     description: 'Deals 15 damage to the enemy team. For 1 turn, Red Mage\'s non-damage skills are improved. Stuns their helpful skills for 1 turn each if improved.',
     cost: ['wisdom', 'random'], cooldown: 1, classes: ['Magical', 'Instant'], target: 'enemies',
     effects: [{ type: 'damage', amount: 15 }, improvesSupport],
@@ -431,14 +431,14 @@
     job: 'Job',
     description: 'A jack of all trades who mixes swordplay with both black and white magic. Every spell she casts sharpens the other kind: her attacks improve her support skills for a turn, and her support skills improve her attacks.',
     unlock: 'None',
-    portrait: 'art/red-mage-face-pixel.png',
-    render: 'art/red-mage-full-body-pixel.png',
+    portrait: 'art/red-mage-face-v2-pixel.png',
+    render: 'art/red-mage-full-body-v2-pixel.png',
     // Battlefield sprite cut from kito's Red Mage sheet; each skill row has its effect drawn around her.
     sprite: { base: 'art/sprites/red-mage-', w: 200, h: 150, ax: 90, feet: 140, faces: 'left',
       frames: { idle: 6, slash: 7, cure: 7, temper: 7, haste: 7, fira: 7, thundera: 7, blizzard: 7, hurt: 5, ko: 5, victory: 6 } },
     mainAether: 'intelligence', // the diamond beside the name in the wide-screen character list
     passive: {
-      name: 'Jack of All Trades', icon: 'art/red-mage-jack-of-all-trades-px36.png', jack: true,
+      name: 'Jack of All Trades', icon: 'art/red-mage-jack-of-all-trades-v2-px36.png', jack: true,
       description: 'Red Mage\'s skill slot 1 will change to a new alternate skill depending on the Aether Red Mage generated at the start of her turn: Green Aether gives Sword Slice, Red Aether gives Fira, Blue Aether gives Thundera and White Aether gives Blizzard. Whichever skill Red Mage uses from slot 1, the slot goes on that skill\'s cooldown and stays on cooldown even if it changes to a different skill.',
     },
     skills: [
@@ -452,7 +452,7 @@
         fx: { delivery: 'self', impact: 'fantasy-spells/spell_attack_up_001' },
       },
       {
-        id: 'red-mage-temper', anim: 'temper', name: 'Temper', icon: 'art/red-mage-temper-px36.png',
+        id: 'red-mage-temper', anim: 'temper', name: 'Temper', icon: 'art/red-mage-temper-v2-px36.png',
         description: 'The next non-affliction hit one ally deals is increased by 5 (stacks). If their skill hits more than once, each hit uses a stack. For 1 turn, Red Mage\'s damage skills are improved. If improved, the stack increases any damage type, affliction included.',
         // kito, Dec 28: was +5 non-affliction damage for 3 turns with a 3-turn cooldown; now the next hit only, stacking, no cooldown.
         cost: ['random'], cooldown: 0, classes: ['Tactical', 'Instant'], target: 'other',
@@ -462,7 +462,7 @@
         fx: { delivery: 'self', impact: 'fantasy-spells/spell_attack_up_001' },
       },
       {
-        id: 'red-mage-haste', anim: 'haste', name: 'Haste', icon: 'art/red-mage-haste-px36.png',
+        id: 'red-mage-haste', anim: 'haste', name: 'Haste', icon: 'art/red-mage-haste-v2-px36.png',
         description: 'This skill makes Red Mage invulnerable for 1 turn. For 1 turn, Red Mage\'s damage skills are improved. May be used on an ally if improved.',
         cost: ['random'], cooldown: 4, classes: ['Tactical', 'Instant'], target: 'self',
         effects: [{ type: 'invulnerable', turns: 1 }, improvesDamage],
@@ -478,8 +478,8 @@
     job: 'Job',
     description: 'A healer of the white arts who keeps her team standing. She silences enemy casters, heals and cleanses her whole team over time, brings fallen allies back with Life and blinks herself or an ally out of harm\'s way.',
     unlock: 'None',
-    portrait: 'art/white-mage-face-pixel.png',
-    render: 'art/white-mage-full-body-pixel.png',
+    portrait: 'art/white-mage-face-v2-pixel.png',
+    render: 'art/white-mage-full-body-v2-pixel.png',
     // Battlefield sprite cut from kito's White Mage sheets. Her spells play their effect sheets (fx-*) over
     // whoever they land on; Blink on herself plays her own teleport instead.
     sprite: { base: 'art/sprites/white-mage-', w: 240, h: 160, ax: 120, feet: 152, faces: 'right',
@@ -488,14 +488,14 @@
     mainAether: 'wisdom', // the diamond beside the name in the wide-screen character list
     skills: [
       {
-        id: 'white-mage-silence', anim: 'cast', overlay: 'fx-silence', name: 'Silence', icon: 'art/white-mage-silence-px36.png',
+        id: 'white-mage-silence', anim: 'cast', overlay: 'fx-silence', name: 'Silence', icon: 'art/white-mage-silence-v2-px36.png',
         description: 'Deals 20 piercing damage to one enemy and nullifies all non-damage effects from them for 1 turn. If the target uses a new skill, they take 15 more magical damage.',
         cost: ['wisdom'], cooldown: 1, classes: ['Magical', 'Instant'], target: 'enemy',
         effects: [{ type: 'damage', amount: 20, piercing: true }, { type: 'silence', turns: 1, extra: 15 }],
         fx: { delivery: 'projectile', windup: 'magic-bursts/round_sparkle_burst_002', impact: 'magic-bursts/round_sparkle_burst_003' }, bolt: 'silence',
       },
       {
-        id: 'white-mage-regen', anim: 'cast', overlay: 'fx-regen', name: 'Regen', icon: 'art/white-mage-regen-px36.png',
+        id: 'white-mage-regen', anim: 'cast', overlay: 'fx-regen', name: 'Regen', icon: 'art/white-mage-regen-v2-px36.png',
         description: 'For 2 turns, heals your entire team 20HP and cleanses their harmful affliction skills each turn. The turn it is used, your entire team also gains 15 points of destructible defense for 1 turn.',
         cost: ['random', 'random'], cooldown: 3, classes: ['Tactical', 'Control'], target: 'allies',
         // kito, Dec 27: 5 more healing each turn (was 15), and 15 destructible defense for 1 turn on the turn it's used.
@@ -503,14 +503,14 @@
         fx: { delivery: 'support', impact: 'fantasy-spells/spell_heal_001' },
       },
       {
-        id: 'white-mage-life', anim: 'cast', overlay: 'fx-revive', name: 'Life', icon: 'art/white-mage-life-px36.png',
+        id: 'white-mage-life', anim: 'cast', overlay: 'fx-revive', name: 'Life', icon: 'art/white-mage-life-v2-px36.png',
         description: 'Heals one ally 50HP. This may be used on dead allies, but will permanently increase its cooldown by 2 turns (stacks).',
         cost: ['intelligence', 'wisdom'], cooldown: 1, classes: ['Tactical', 'Instant'], target: 'ally', revives: true,
         effects: [{ type: 'heal', amount: 50, revives: true, cooldownUp: 2 }],
         fx: { delivery: 'support', impact: 'fantasy-spells/spell_heal_001' },
       },
       {
-        id: 'white-mage-blink', anim: 'cast', selfAnim: 'blink', overlay: 'fx-blink', name: 'Blink', icon: 'art/white-mage-blink-px36.png',
+        id: 'white-mage-blink', anim: 'cast', selfAnim: 'blink', overlay: 'fx-blink', name: 'Blink', icon: 'art/white-mage-blink-v2-px36.png',
         description: 'This skill makes White Mage or one ally invulnerable for 1 turn.',
         cost: ['random'], cooldown: 4, classes: ['Tactical', 'Instant'], target: 'ally',
         effects: [{ type: 'invulnerable', turns: 1 }],
@@ -520,7 +520,7 @@
 
   // Vampire Lord: the first mission character. A villain, unlocked by winning with job characters.
   const swarmOfBats = {
-    id: 'vampire-lord-swarm-of-bats', anim: 'swarm', name: 'Swarm of Bats', icon: 'art/vampire-lord-swarm-of-bats-px36.png',
+    id: 'vampire-lord-swarm-of-bats', anim: 'swarm', name: 'Swarm of Bats', icon: 'art/vampire-lord-swarm-of-bats-v2-px36.png',
     description: 'Vampire Lord becomes invulnerable for 2 turns and steals 5HP from the enemy team each turn. During this time, Vampire Lord cannot use a new skill. If they are at 50HP or below, this steals 5 additional health from them.',
     cost: ['vitality', 'wisdom', 'random'], cooldown: 5, classes: ['Physical', 'Ongoing'], target: 'enemies',
     effects: [{ type: 'leech', amount: 5, low: 5, turns: 2 }, { type: 'invulnerable', turns: 2, on: 'self' },
@@ -539,8 +539,8 @@
     // Locked until the player wins 8 battles (practice, Quick or Ranked) with a job character on their team (they don't have to be in a row).
     mission: { id: 'vampire-lord', name: 'The Vampire Lord', wins: 8, group: 'job',
       text: 'Win 8 battles with a job character on your team: practice, Quick and Ranked wins all count. They don\'t have to be in a row.' },
-    portrait: 'art/vampire-lord-face-pixel.png',
-    render: 'art/vampire-lord-full-body-pixel.png',
+    portrait: 'art/vampire-lord-face-v2-pixel.png',
+    render: 'art/vampire-lord-full-body-v2-pixel.png',
     // Battlefield sprite cut from kito's Vampire Lord sheet. Gaze is the cast and eye beam rows together;
     // heavy plays instead of hurt for a hit of 30 or more. His death is the 8 frame Death row kito sent after the first sheet.
     sprite: { base: 'art/sprites/vampire-lord-', w: 300, h: 160, ax: 150, feet: 150, faces: 'right', heavy: 30,
@@ -548,14 +548,14 @@
     mainAether: 'vitality', // the diamond beside the name in the wide-screen character list
     skills: [
       {
-        id: 'vampire-lord-vampire-claw', anim: 'claw', name: 'Vampire Claw', icon: 'art/vampire-lord-vampire-claw-px36.png',
+        id: 'vampire-lord-vampire-claw', anim: 'claw', name: 'Vampire Claw', icon: 'art/vampire-lord-vampire-claw-v2-px36.png',
         description: 'Deals 15 damage to one enemy each turn for 2 turns. On the second hit, Vampire Lord heals 30% of his missing HP. If target is at 50HP or below, their cooldowns are increased by 1 turn each turn.',
         cost: ['vitality'], cooldown: 1, classes: ['Physical', 'Control'], target: 'enemy',
         effects: [{ type: 'channel', amount: 15, turns: 2, healMissing: 0.3, lowCooldownUp: 1 }],
         fx: { delivery: 'melee', impact: 'impacts/directional_impact_004' },
       },
       {
-        id: 'vampire-lord-gaze', anim: 'gaze', name: 'Gaze (Dazzle)', icon: 'art/vampire-lord-gaze-px36.png',
+        id: 'vampire-lord-gaze', anim: 'gaze', name: 'Gaze (Dazzle)', icon: 'art/vampire-lord-gaze-v2-px36.png',
         description: 'Stuns one enemy\'s skills and paralyzes their cooldowns for 1 turn. Vampire Lord will steal 10HP from this target if he uses a new skill on them next turn. If they are at 50HP or below, they also become unable to reduce damage or become invulnerable for 2 turns.',
         cost: ['wisdom'], cooldown: 2, classes: ['Tactical', 'Instant'], target: 'enemy',
         effects: [{ type: 'stun', turns: 1 }, { type: 'freeze', turns: 1 }, { type: 'mark', amount: 10, turns: 1, lingers: true },
@@ -564,7 +564,7 @@
         fx: { delivery: 'beam', impact: 'magic-bursts/round_sparkle_burst_003' },
       },
       {
-        id: 'vampire-lord-vampire-bite', anim: 'slash', name: 'Vampire Bite', icon: 'art/vampire-lord-vampire-bite-px36.png',
+        id: 'vampire-lord-vampire-bite', anim: 'slash', name: 'Vampire Bite', icon: 'art/vampire-lord-vampire-bite-v2-px36.png',
         description: 'Deals 35 piercing damage to one enemy and heals Vampire Lord 15HP. If the target is at 50HP or below, removes 1 Red or Blue Aether.',
         cost: ['vitality', 'wisdom'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemy',
         effects: [{ type: 'damage', amount: 35, piercing: true }, { type: 'burnAether', from: ['strength', 'intelligence'], below: 50 },
@@ -572,7 +572,7 @@
         fx: { delivery: 'melee', impact: 'impacts/directional_impact_003' },
       },
       {
-        id: 'vampire-lord-flee', anim: 'mist', name: 'Flee', icon: 'art/vampire-lord-flee-px36.png',
+        id: 'vampire-lord-flee', anim: 'mist', name: 'Flee', icon: 'art/vampire-lord-flee-v2-px36.png',
         description: 'This skill makes Vampire Lord invulnerable for 1 turn. Swaps to Swarm of Bats on cooldown.',
         cost: ['random'], cooldown: 4, classes: ['Tactical', 'Instant'], target: 'self',
         effects: [{ type: 'invulnerable', turns: 1 }],
@@ -933,7 +933,7 @@
     mission: { id: 'master', name: 'Path of the Master', wins: 5, characters: ['monk'],
       text: 'Win 5 battles with the Black Belt on your team. Practice, Quick and Ranked wins count.' },
     portrait: 'art/master-face-pixel.png',
-    render: 'art/master-full-body-v2-pixel.png',
+    render: 'art/master-full-body-v3-pixel.png',
     mainAether: 'vitality',
     // Battlefield sprite cut from kito's two Master sheets (Dec 29): the plain one, and the blue-aura one for while
     // Awakening Breath is on (`dual`: each animation's name with a 2, and his awakening stance). Every frame is drawn

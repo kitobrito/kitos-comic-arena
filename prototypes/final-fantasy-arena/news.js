@@ -15,7 +15,7 @@
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
     key: 'ff-arena-black-mage-fire-affinities',
-    id: '6a211c110000000000000121',
+    id: '6a211c110000000000000124',
     date: '2026-12-29',
     title: 'Black Mage: Fire hits one enemy harder, and his affinities take turns',
     paragraphs: [
@@ -24,6 +24,29 @@
     ],
     sections: [{ character: 'black-mage', text: 'Fire now burns one enemy for 15 affliction damage and 5 more the following turn. Mage\'s Spellbook gives him Fire, Frost and Lightning once each, in a random order, before any of them comes back.' }],
     link: { text: 'View the Black Mage in Characters & Skills', href: '/final-fantasy/characters?character=black-mage' },
+  },
+  {
+    key: 'ff-arena-master-sunrise',
+    id: '6a211c110000000000000122',
+    date: '2026-12-29',
+    title: 'Master: full body on a platform at sunrise',
+    paragraphs: [
+      'The Master\'s full-body art now stands him on a stone platform, ringed in his blue and gold, in front of a rising sun: a sky of reds, oranges and yellows with sunbeams fanning out behind him and warm hills below. It shows in the character select, Characters & Skills and his news posts, in both the Smooth and Pixel art settings. His face and skill pictures and his battle animations are unchanged.',
+    ],
+    sections: [{ character: 'master' }],
+    link: { text: 'View the Master in Characters & Skills', href: '/final-fantasy/characters?character=master' },
+  },
+  {
+    key: 'ff-arena-pixel-audit',
+    id: '6a211c110000000000000123',
+    date: '2026-12-29',
+    title: 'Pixel art: every face, full body and skill picture at the same level',
+    paragraphs: [
+      'The first characters\' Pixel pictures were made with bigger blocks and fewer colours than the newer jobs, so they looked much blockier side by side. The Black Belt, Black Mage, Thief, Red Mage, White Mage and Vampire Lord have new Pixel full bodies, and their faces and skill and passive pictures, along with the Warrior\'s, have been remade from the original art the same way as the Ninja, Knight and Black Wizard: smaller blocks and the full range of colours.',
+      'Nothing else changes: each picture keeps its framing, background and platform, the Smooth art setting looks the same as before, and the battle animations stay pixel art as they were.',
+    ],
+    sections: [{ title: 'Before and after', image: { src: 'art/news-pixel-audit.jpg', alt: 'The Thief, the Red Mage and the Vampire Lord, each with two skill pictures, before and after: smaller blocks and smoother colours after' } }],
+    link: { text: 'Open Characters & Skills', href: '/final-fantasy/characters' },
   },
   {
     key: 'ff-arena-black-wizard',

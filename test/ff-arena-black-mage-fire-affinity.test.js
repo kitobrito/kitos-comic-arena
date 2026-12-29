@@ -119,8 +119,8 @@ test('the held news post shows the Black Mage\'s kit with the new Fire and Spell
   const folder = path.join(__dirname, '../prototypes/final-fantasy-arena');
   for (const page of ['index.html', 'home.html', 'characters.html', 'maker.html']) {
     const html = fs.readFileSync(path.join(folder, page), 'utf8');
-    assert.match(html, /roster\.js\?v=76/, page);
-    assert.match(html, /news\.js\?v=113/, page);
+    assert.match(html, /roster\.js\?v=79/, page);
+    assert.match(html, /news\.js\?v=116/, page);
   }
   assert.match(fs.readFileSync(path.join(folder, 'index.html'), 'utf8'), /engine\.js\?v=37/);
 });
