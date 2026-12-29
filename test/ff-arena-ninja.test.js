@@ -44,7 +44,7 @@ test('the Ninja is a Job with the kit on kito\'s sheet, unlocked through the Thi
     'Smoke Bomb|random|4|Tactical,Instant',
   ]);
   assert.deepEqual(ninja.skills[TOOL].tools.map(line), [
-    'Caltrops|random|0|Physical,Instant', 'Metsubushi|random|0|Affliction,Instant', 'Kaginawa|random+random|3|Tactical,Instant']);
+    'Caltrops|random|0|Physical,Instant', 'Metsubushi|random|0|Affliction,Instant', 'Kaginawa|random|3|Tactical,Instant']);
   assert.equal(line(ninja.skills[SHURIKEN].swap), 'Fukiya|none|1|Affliction,Instant');
   assert.equal(ninja.passive.name, 'Ninja Tools');
   assert.deepEqual(ninja.mission, { id: 'ninja', name: 'Class Change', wins: 5, characters: ['thief'], text: ninja.mission.text });
@@ -139,7 +139,7 @@ test('Shuriken: 10 then 10 piercing, +5 each from Stealth, 3 throws, then the sl
   assert.equal(engine.skillAt(game, her, SHURIKEN).name, 'Fukiya');
 });
 
-test('Fukiya: 10 affliction and 10 less damage twice, removes Aether on first hit; both hits with Stealth', () => {
+test('Fukiya: 5 affliction (10 from Stealth) and 10 less damage twice, removes Aether on first hit; both hits with Stealth', () => {
   const { game, her, foes } = setup();
   her.used['ninja-shuriken'] = 3;
   const target = foes[1];
@@ -147,7 +147,7 @@ test('Fukiya: 10 affliction and 10 less damage twice, removes Aether on first hi
   const enemyBefore = { ...game.aether[1] };
   const ownBefore = { ...game.aether[0] };
   const first = cast(game, 0, SHURIKEN, foe(1));
-  assert.equal(target.hp, 90);
+  assert.equal(target.hp, 95);
   const burns = events => events.filter(event => event.type === 'burn');
   assert.equal(burns(first).length, 1);
   assert.equal(game.aether[1][burns(first)[0].aether], enemyBefore[burns(first)[0].aether] - 1);
@@ -158,7 +158,7 @@ test('Fukiya: 10 affliction and 10 less damage twice, removes Aether on first hi
   pass(game); pass(game);
   // Her next turn: the second hit as she ends it (any skill or a pass).
   const second = pass(game);
-  assert.equal(target.hp, 80);
+  assert.equal(target.hp, 90);
   assert.equal(burns(second).length, 0);
   assert.equal(engine.statusesOf(game, target, 'freeze').length, 0);
   // From Stealth
@@ -167,12 +167,12 @@ test('Fukiya: 10 affliction and 10 less damage twice, removes Aether on first hi
   cast(fresh.game, 0, SMOKE, me);
   round(fresh.game);
   const stealthFirst = cast(fresh.game, 0, SHURIKEN, foe(1));
-  assert.equal(fresh.foes[1].hp, 85);
+  assert.equal(fresh.foes[1].hp, 90);
   assert.equal(burns(stealthFirst).length, 1);
   assert.equal(stealth(fresh.game, fresh.her), false, 'cast consumed Stealth');
   round(fresh.game);
   const stealthSecond = pass(fresh.game);
-  assert.equal(fresh.foes[1].hp, 70);
+  assert.equal(fresh.foes[1].hp, 80);
   assert.equal(burns(stealthSecond).length, 1);
   assert.equal(engine.statusesOf(fresh.game, fresh.foes[1], 'freeze').length, 0);
   pass(fresh.game);

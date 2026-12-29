@@ -29,6 +29,18 @@
     link: { text: 'View the Master in Characters & Skills', href: '/final-fantasy/characters?character=master' },
   },
   {
+    key: 'ff-arena-ninja-fukiya-5',
+    id: '6a211c110000000000000114',
+    date: '2026-12-29',
+    title: 'Ninja: Fukiya deals 5 affliction damage, 10 from Stealth, and Kaginawa costs 1 Aether',
+    paragraphs: [
+      'Fukiya, the blowgun that takes Shuriken\'s place once her throws run out, now deals 5 affliction damage each turn for 2 turns, down from 10. Used from Stealth it deals 10 each turn instead. The rest is unchanged: the enemy\'s non-affliction damage is lowered by 10, and it removes Aether from that enemy. Its text now says "from that enemy", the way stolen Aether is worded everywhere else.',
+      'Kaginawa, one of her Ninja Tools, now costs 1 random Aether instead of 2. It still removes the enemy effects on her and puts her in Stealth, with its 3-turn cooldown.',
+    ],
+    sections: [{ character: 'ninja' }],
+    link: { text: 'View the Ninja in Characters & Skills', href: '/final-fantasy/characters?character=ninja' },
+  },
+  {
     key: 'ff-arena-ninja-fukiya-aether',
     id: '6a211c11f0a159d7261a4df2',
     date: '2026-12-29',
