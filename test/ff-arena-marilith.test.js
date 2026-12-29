@@ -171,7 +171,7 @@ test('Wrath of a Snake: each enemy skill that damages her adds a stack, +5 to al
 test('Wrath: damage over time from earlier turns and her own team add no stacks, and one skill adds one', () => {
   const { game, her } = setup();
   nextTurn(game);
-  cast(game, 2, 0); // Black Mage's Fire: 5 now and 5 on each of his next 2 turns
+  cast(game, 2, 0, { side: 0, slot: 0 }); // Black Mage's Fire: 15 now and 5 as he ends his next turn
   assert.equal(her.wrath, 1);
   round(game);
   round(game);

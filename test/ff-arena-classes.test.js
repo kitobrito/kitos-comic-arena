@@ -322,6 +322,7 @@ test('a class changed in the Characters & Skills editor changes how the skill pl
   assert.ok(engine.targets(game, bm, ice).candidates.includes(game.teams[1][0]), 'Bypassing from the editor lets Ice target an invulnerable enemy');
   game.teams[1][2].statuses.push({ kind: 'reduce', amount: 10, until: game.turn + 4, casterSide: 1, casterSlot: 2, action: 'Instant', harmful: false });
   const claw = fresh.find(f => f.id === 'vampire-lord').skills.findIndex(s => s.name === 'Vampire Claw');
+  bm.affinity = 'fire'; // no Frost bonus on Ice here
   engine.execute(game, [{ slot: 0, skill: ice, target: enemy(2) }, { slot: 1, skill: claw, target: enemy(1) }], []);
   assert.equal(game.teams[1][2].hp, 85, 'Affliction from the editor makes Ice\'s damage go through reduction');
   pass(game);

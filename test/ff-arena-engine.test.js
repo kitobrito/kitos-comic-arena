@@ -219,25 +219,27 @@ test('Black Mage: Fire, Ice, Thunder and Sleep, with the Spellbook\'s affinity',
   const mage = game.teams[0][0];
   assert.ok(['fire', 'frost', 'lightning'].includes(mage.affinity));
   const cast = (affinity, name, target) => { mage.readyAt = [0, 0, 0, 0]; mage.affinity = affinity; return use(game, 0, name, target); };
-  cast('frost', 'Fire', null);
-  assert.deepEqual(game.teams[1].map(u => u.hp), [95, 95, 95], '5 affliction to all enemies');
+  // Fire (kito, Dec 29): 15 affliction to one enemy, then 5 affliction the following turn.
+  assert.equal(engine.targets(game, mage, skill('black-mage', 'Fire')).candidates.length, 3, 'any one enemy');
+  cast('frost', 'Fire', enemy(0));
+  assert.deepEqual(game.teams[1].map(u => u.hp), [85, 100, 100], '15 affliction to one enemy');
   assert.equal(game.aether[0].strength, 8, 'Fire costs 1 Strength');
   fullRound(game);
-  assert.deepEqual(game.teams[1].map(u => u.hp), [90, 90, 90]);
+  assert.deepEqual(game.teams[1].map(u => u.hp), [80, 100, 100], '5 more the following turn');
   fullRound(game);
-  assert.deepEqual(game.teams[1].map(u => u.hp), [85, 85, 85], 'two more turns of 5');
-  fullRound(game);
-  assert.deepEqual(game.teams[1].map(u => u.hp), [85, 85, 85], 'then it ends');
+  assert.deepEqual(game.teams[1].map(u => u.hp), [80, 100, 100], 'then it ends');
   // Matching affinity: 10 more damage that turn, and the aether is still spent.
   const strength = game.aether[0].strength;
-  const fire = cast('fire', 'Fire', null);
-  assert.deepEqual(game.teams[1].map(u => u.hp), [70, 70, 70], '15 on the first hit');
+  const fire = cast('fire', 'Fire', enemy(1));
+  assert.deepEqual(game.teams[1].map(u => u.hp), [80, 75, 100], '25 on the first hit');
   assert.equal(game.aether[0].strength, strength - 1, 'no refund');
   assert.ok(!fire.some(e => e.type === 'refund'));
   assert.ok(fire.some(e => e.type === 'cast' && e.boosted));
   fullRound(game);
-  assert.deepEqual(game.teams[1].map(u => u.hp), [65, 65, 65], 'later hits stay at 5');
-  fullRound(game); fullRound(game);
+  assert.deepEqual(game.teams[1].map(u => u.hp), [80, 70, 100], 'the later hit stays at 5');
+  fullRound(game);
+  assert.deepEqual(game.teams[1].map(u => u.hp), [80, 70, 100]);
+  game.teams[1].forEach(u => { u.hp = 60; u.statuses = []; });
   // Ice: 15 and a 1 turn stun (25 with the Frost affinity).
   cast('lightning', 'Ice', enemy(0));
   assert.equal(game.teams[1][0].hp, 45);
@@ -693,6 +695,7 @@ test('White Mage: Silence stops a stun and a defensive skill', () => {
   const game = setup(['white-mage', 'warrior', 'thief'], ['black-mage', 'warrior', 'thief']);
   use(game, 0, 'Silence', enemy(0));
   nextTurn(game);
+  game.teams[1][0].affinity = 'fire'; // no Frost bonus
   use(game, 0, 'Ice', { side: 0, slot: 1 });
   assert.equal(game.teams[0][1].hp, 85, 'Ice still deals its damage');
   assert.equal(engine.stunned(game, game.teams[0][1]), false, 'but its stun is nullified');
@@ -704,25 +707,25 @@ test('White Mage: Regen heals the whole team and cleanses afflictions now and ne
   game.teams[0].forEach(unit => { unit.hp = 50; });
   nextTurn(game);
   game.teams[1][0].affinity = 'frost';
-  use(game, 0, 'Fire', { side: 0, slot: 0 });
-  assert.equal(game.teams[0][1].hp, 45);
+  use(game, 0, 'Fire', { side: 0, slot: 1 });
+  assert.deepEqual(game.teams[0].map(unit => unit.hp), [50, 35, 50], 'Fire: 15 to one enemy');
   assert.equal(engine.statusesOf(game, game.teams[0][1], 'afflict').length, 1);
   nextTurn(game);
   const events = use(game, 0, 'Regen', { side: 0, slot: 0 });
-  assert.deepEqual(game.teams[0].map(unit => unit.hp), [65, 65, 65], '20 each, after Fire');
+  assert.deepEqual(game.teams[0].map(unit => unit.hp), [70, 55, 70], '20 each, after Fire');
   assert.ok(events.some(e => e.type === 'cleanse'));
   assert.equal(engine.statusesOf(game, game.teams[0][1], 'afflict').length, 0, 'Fire is cleansed');
   assert.equal(engine.usable(game, game.teams[0][0], skill('white-mage', 'Regen')).ok, false);
   nextTurn(game);
   game.teams[1][0].affinity = 'frost';
   game.teams[1][0].readyAt = [0, 0, 0, 0];
-  use(game, 0, 'Fire', { side: 0, slot: 0 });
-  assert.deepEqual(game.teams[0].map(unit => unit.hp), [60, 60, 60], 'affliction damage goes past the destructible defense');
+  use(game, 0, 'Fire', { side: 0, slot: 1 });
+  assert.deepEqual(game.teams[0].map(unit => unit.hp), [70, 40, 70], 'affliction damage goes past the destructible defense');
   nextTurn(game);
-  assert.deepEqual(game.teams[0].map(unit => unit.hp), [80, 80, 80], 'second heal on her next turn');
+  assert.deepEqual(game.teams[0].map(unit => unit.hp), [90, 60, 90], 'second heal on her next turn');
   assert.equal(engine.statusesOf(game, game.teams[0][1], 'afflict').length, 0, 'and the new Fire is cleansed too');
   fullRound(game);
-  assert.deepEqual(game.teams[0].map(unit => unit.hp), [80, 80, 80], 'Regen lasts 2 turns');
+  assert.deepEqual(game.teams[0].map(unit => unit.hp), [90, 60, 90], 'Regen lasts 2 turns');
 });
 
 test('White Mage: Regen gives the whole team 15 destructible defense for 1 turn, only on the turn it is used', () => {

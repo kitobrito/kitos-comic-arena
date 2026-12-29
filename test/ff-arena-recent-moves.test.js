@@ -36,12 +36,10 @@ function harness(random = 0.6) {
 
 test('Fire ticks cannot alter another player’s previous Sword Slash recap', async () => {
   const { game, battle, play, hits } = harness();
-  await play(E.execute(game, [{ slot: 0, skill: 0 }]));
+  await play(E.execute(game, [{ slot: 0, skill: 0, target: { side: 1, slot: 0 } }]));
   const fire = battle.recent[0];
   assert.equal(fire.skill, 'Fire');
-  assert.deepEqual(hits(fire).map(h => [h.name, h.before, h.after]), [
-    ['Red Mage (FFI)', 100, 95], ['Warrior (FFI)', 100, 95], ['Black Belt (FFI)', 100, 95],
-  ]);
+  assert.deepEqual(hits(fire).map(h => [h.name, h.before, h.after]), [['Red Mage (FFI)', 100, 85]]);
   await play(E.endTurn(game));
   await play(E.execute(game, [{ slot: 1, skill: 0, target: { side: 0, slot: 2 } }]));
   const attack = battle.recent.at(-1);
@@ -50,25 +48,24 @@ test('Fire ticks cannot alter another player’s previous Sword Slash recap', as
   assert.equal(handOver.filter(e => e.type === 'damage').length, 0);
   await play(handOver);
   const tick = E.execute(game, []);
-  assert.equal(tick.filter(e => e.type === 'damage').length, 3);
+  assert.equal(tick.filter(e => e.type === 'damage').length, 1);
   await play(tick);
   assert.equal(attack.skill, 'Sword Slash');
   assert.deepEqual(hits(attack).map(h => [h.name, h.before, h.after]), [['Thief (FFI)', 100, 80]]);
-  assert.deepEqual(game.teams[1].map(u => u.hp), [90, 90, 90]);
+  assert.deepEqual(game.teams[1].map(u => u.hp), [80, 100, 100]);
   assert.equal(battle.recent.length, 3);
   assert.equal(battle.recent.at(-1).skill, 'Fire');
-  assert.deepEqual(hits(battle.recent.at(-1)).map(h => [h.name, h.before, h.after]), [
-    ['Red Mage (FFI)', 95, 90], ['Warrior (FFI)', 95, 90], ['Black Belt (FFI)', 95, 90],
-  ]);
-  assert.deepEqual(hits(fire).map(h => [h.before, h.after]), [[100, 95], [100, 95], [100, 95]]);
+  assert.deepEqual(hits(battle.recent.at(-1)).map(h => [h.name, h.before, h.after]), [['Red Mage (FFI)', 85, 80]]);
+  assert.deepEqual(hits(fire).map(h => [h.before, h.after]), [[100, 85]]);
 });
 
 test('a Thunder chain is recorded, and later Fire ticks have their own row', async () => {
   const { game, battle, play, hits } = harness();
-  await play(E.execute(game, [{ slot: 0, skill: 0 }]));
-  await play(E.endTurn(game));
-  await play(E.endTurn(game));
+  // Thunder first; Fire (one enemy, 5 more the following turn) a round later, so both act as he ends turn 4.
   await play(E.execute(game, [{ slot: 0, skill: 2, target: { side: 1, slot: 0 } }]));
+  await play(E.endTurn(game));
+  await play(E.endTurn(game));
+  await play(E.execute(game, [{ slot: 0, skill: 0, target: { side: 1, slot: 1 } }]));
   await play(E.endTurn(game));
   await play(E.endTurn(game));
   const tick = E.execute(game, []);

@@ -98,7 +98,7 @@
       aether: [emptyPool(), emptyPool()], lastGain: [[], []], log: [],
       teams: teams.map((team, side) => team.map((id, slot) => ({
         id, side, slot, fighter: catalog.get(id), hp: MAX_HP, alive: true, statuses: [], readyAt: [0, 0, 0, 0], readyBy: {},
-        combo: 0, affinity: null, luck: catalog.get(id).passive?.luckStart || 0, jack: null, cooldownUp: {}, wrath: 0,
+        combo: 0, affinity: null, affinitiesLeft: [], luck: catalog.get(id).passive?.luckStart || 0, jack: null, cooldownUp: {}, wrath: 0,
         tool: null, used: {},
       }))),
     };
@@ -224,11 +224,20 @@
     unit.tool = pickOne(game, choices).id;
     return slot.tools.find(tool => tool.id === unit.tool);
   }
-  // Black Mage's Spellbook: a new affinity at the start of each of his turns.
+  // Black Mage's Spellbook: a new affinity at the start of each of his turns. kito (Dec 29): "his passive can't
+  // select the same affinity before the others are also selected". Each affinity comes up once per round of
+  // three, in a random order; then a new round starts, and it never opens on the affinity that just ended one.
   function rollAffinity(game, unit) {
     const choices = unit.fighter.passive?.affinities;
     if (!choices || !unit.alive) return;
-    unit.affinity = pickOne(game, choices);
+    let left = (unit.affinitiesLeft || []).filter(choice => choices.includes(choice));
+    let pool = left;
+    if (!left.length) {
+      left = choices.slice();
+      pool = left.length > 1 && unit.affinity ? left.filter(choice => choice !== unit.affinity) : left;
+    }
+    unit.affinity = pickOne(game, pool);
+    unit.affinitiesLeft = left.filter(choice => choice !== unit.affinity);
   }
 
   /**

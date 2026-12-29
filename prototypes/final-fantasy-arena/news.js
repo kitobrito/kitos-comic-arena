@@ -14,6 +14,18 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-black-mage-fire-affinities',
+    id: '6a211c110000000000000121',
+    date: '2026-12-29',
+    title: 'Black Mage: Fire hits one enemy harder, and his affinities take turns',
+    paragraphs: [
+      'Fire now deals 15 affliction damage to one enemy, followed by 5 affliction damage the following turn, as the Black Mage ends his next turn. Before, it dealt 5 affliction damage to all enemies and 5 more on each of his next 2 turns. Its cost (1 Strength) and 1 turn cooldown stay the same, and with the Fire affinity its first hit still deals 10 more.',
+      'Mage\'s Spellbook no longer gives him the same affinity again until he has had the other two. Each round of Fire, Frost and Lightning comes in a random order, and a new round never starts with the affinity that ended the last one, so he never has the same affinity two turns in a row.',
+    ],
+    sections: [{ character: 'black-mage', text: 'Fire now burns one enemy for 15 affliction damage and 5 more the following turn. Mage\'s Spellbook gives him Fire, Frost and Lightning once each, in a random order, before any of them comes back.' }],
+    link: { text: 'View the Black Mage in Characters & Skills', href: '/final-fantasy/characters?character=black-mage' },
+  },
+  {
     key: 'ff-arena-black-wizard',
     id: '6a211c110000000000000120',
     date: '2026-12-29',
