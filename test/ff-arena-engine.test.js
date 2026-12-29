@@ -30,8 +30,8 @@ function use(game, slot, name, target, payment) {
 const fullRound = game => { engine.endTurn(game); engine.endTurn(game); };
 const enemy = slot => ({ side: 1, slot });
 
-test('the roster has Warrior, Black Belt, Thief, Red Mage, White Mage, Black Mage, the Vampire Lord and Lich, and no blank starters', () => {
-  assert.deepEqual(roster.map(f => f.id), ['warrior', 'monk', 'thief', 'red-mage', 'white-mage', 'black-mage', 'vampire-lord', 'lich']);
+test('the roster has Warrior, Black Belt, Thief, Red Mage, White Mage, Black Mage, the Vampire Lord, Lich, Marilith, Kraken and Tiamat, and no blank starters', () => {
+  assert.deepEqual(roster.map(f => f.id), ['warrior', 'monk', 'thief', 'red-mage', 'white-mage', 'black-mage', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat']);
   assert.ok(roster.every(fighter => !fighter.blank && fighter.skills.every(s => !s.empty)), 'every starter has a full kit');
   const names = id => byId(id).skills.map(s => `${s.name}|${s.cost.join('+')}|${s.cooldown}|${s.classes.join(',')}`);
   assert.deepEqual(names('warrior'), [
@@ -48,7 +48,7 @@ test('the roster has Warrior, Black Belt, Thief, Red Mage, White Mage, Black Mag
     'Thief Gloves|random|4|Tactical,Instant', 'Backflip|random|4|Tactical,Instant']);
   assert.deepEqual(names('red-mage'), [
     'Sword Slice|vitality+random|0|Physical,Instant', 'Cure|wisdom|0|Tactical,Instant',
-    'Temper|random|3|Tactical,Instant', 'Haste|random|4|Tactical,Instant']);
+    'Temper|random|0|Tactical,Instant', 'Haste|random|4|Tactical,Instant']);
   assert.deepEqual(Object.values(byId('red-mage').skills[0].jack).map(s => `${s.name}|${s.cost.join('+')}|${s.cooldown}|${s.classes.join(',')}`), [
     'Fira|strength+random|0|Affliction,Instant', 'Thundera|intelligence+random|0|Magical,Instant', 'Blizzard|wisdom+random|1|Magical,Instant']);
   assert.deepEqual(names('white-mage'), [
@@ -295,11 +295,15 @@ test('Thief: Luck, Dagger Stab, Pickpocket, Thief Gloves and Backflip', () => {
   fullRound(game);
   // Thief Gloves: two different items and no cooldown for 4 turns.
   game.aether = [{ ...all }, { ...all }];
-  use(game, 0, 'Thief Gloves', { side: 0, slot: 0 });
+  assert.equal(thief.luck, 0);
+  events = use(game, 0, 'Thief Gloves', { side: 0, slot: 0 });
+  assert.equal(thief.luck, 1, 'Thief Gloves gives a Luck point when used');
+  assert.ok(events.some(e => e.type === 'luck' && e.luck === 1), 'the Luck badge hears about it');
   fullRound(game);
   const [mine, theirs] = [game.aether[0].strength, game.aether[1].strength];
   events = use(game, 0, 'Pickpocket', enemy(1));
-  assert.deepEqual(events.find(e => e.type === 'steal').items, ['health', 'mana']);
+  assert.deepEqual(events.find(e => e.type === 'steal').items, ['health', 'mana', 'knife'], 'Mug: two items, and a third for his Luck point');
+  assert.equal(thief.luck, 0, 'the Luck point is spent on the extra item');
   assert.equal(game.aether[0].strength, mine + 1, 'the Mana Potion takes a Red aether');
   assert.equal(game.aether[1].strength, theirs - 1);
   fullRound(game);
@@ -314,11 +318,22 @@ test('Thief: Luck, Dagger Stab, Pickpocket, Thief Gloves and Backflip', () => {
   assert.equal(thief.luck, 1, 'a Luck point when Backflip ends');
 });
 
+test('Thief Gloves: a Luck point when used, never past the most he can store', () => {
+  const game = setup(['thief', 'monk', 'warrior']);
+  const thief = game.teams[0][0];
+  thief.luck = 3;
+  const events = use(game, 0, 'Thief Gloves', { side: 0, slot: 0 });
+  assert.equal(thief.luck, 3, 'already full: stays at 3');
+  assert.equal(events.some(e => e.type === 'luck'), false);
+  assert.match(byId('thief').skills[skill('thief', 'Thief Gloves')].description, /When used, the Thief generates 1 Luck point\./);
+});
+
 test('Thief items: Knife Sharpener, Iron Ring and Lucky Coin', () => {
   let pick = 0.45; // 0.45 * 5 = item 2 of [health, mana, knife, ring, coin]
   const game = engine.create({ teams: [['thief', 'monk', 'warrior'], foes], roster, random: () => pick });
   game.aether = [{ ...all }, { ...all }];
   const thief = game.teams[0][0];
+  thief.luck = 0; // one item at a time here
   use(game, 0, 'Pickpocket', enemy(1));
   assert.equal(engine.statusesOf(game, thief, 'boost')[0].amount, 5);
   assert.equal(engine.statusesOf(game, thief, 'boost')[0].icon, 'art/thief-item-knife-px16.png', 'listed with the item\'s picture');
@@ -331,14 +346,19 @@ test('Thief items: Knife Sharpener, Iron Ring and Lucky Coin', () => {
   use(game, 0, 'Pickpocket', enemy(1));
   assert.equal(engine.statusesOf(game, thief, 'defense')[0].left, 15);
   assert.equal(engine.statusesOf(game, thief, 'defense')[0].skill, 'Iron Ring');
-  fullRound(game); fullRound(game);
+  for (let i = 0; i < 6; i++) fullRound(game);
+  assert.equal(engine.statusesOf(game, thief, 'defense')[0]?.left, 15, 'Iron Ring is permanent: still there 6 turns later');
+  assert.equal(engine.statusesOf(game, thief, 'defense')[0].permanent, true);
   pick = 0.85; // Lucky Coin, up to 3
   thief.luck = 2;
-  use(game, 0, 'Pickpocket', enemy(1));
-  assert.equal(thief.luck, 3);
+  const stolen = use(game, 0, 'Pickpocket', enemy(1)).find(e => e.type === 'steal').items;
+  assert.equal(stolen.length, 2, 'his Luck point buys a second item');
+  assert.ok(stolen.includes('coin'));
+  assert.equal(thief.luck, 2, 'spends 1 for the extra item, then the coin gives 1 back');
   fullRound(game); fullRound(game);
+  thief.luck = 3;
   use(game, 0, 'Pickpocket', enemy(1));
-  assert.equal(thief.luck, 3, 'no more than 3 Luck points');
+  assert.ok(thief.luck <= 3, 'no more than 3 Luck points');
 });
 
 test('Red Mage: Jack of All Trades picks slot 1 from her aether, and each skill improves the other kind', () => {
@@ -375,16 +395,17 @@ test('Red Mage: Jack of All Trades picks slot 1 from her aether, and each skill 
   assert.equal(game.teams[1][2].hp, 75);
   fullRound(game);
   assert.equal(game.teams[1][2].hp, 70);
-  // Temper: one other ally deals 5 more non-affliction damage; improved, it reaches both.
+  // Temper (kito, Dec 28): one other ally's next non-affliction damage is 5 higher; improved, it reaches both.
   red.statuses = [];
   assert.equal(engine.targets(game, red, 2).candidates.includes(red), false, 'Temper is for an ally, not herself');
   game.aether[0] = { ...all };
   use(game, 0, 'Temper', { side: 0, slot: 1 });
-  assert.equal(engine.statusesOf(game, game.teams[0][1], 'boost').length, 1);
-  assert.equal(engine.statusesOf(game, game.teams[0][2], 'boost').length, 0);
+  assert.equal(engine.statusesOf(game, game.teams[0][1], 'temper').length, 1);
+  assert.equal(engine.statusesOf(game, game.teams[0][2], 'temper').length, 0);
   const before = game.teams[1][0].hp;
   use(game, 1, 'Sword Slash', enemy(0));
   assert.equal(game.teams[1][0].hp, before - 25, 'Temper adds 5');
+  assert.equal(engine.statusesOf(game, game.teams[0][1], 'temper').length, 0, 'used up by that hit');
   fullRound(game);
   // Temper improved her damage skills: Thundera ignores invulnerability and stuns their harmful skills.
   red.jack = 'intelligence';
@@ -399,8 +420,10 @@ test('Red Mage: Jack of All Trades picks slot 1 from her aether, and each skill 
   assert.equal(engine.usable(game, thief, 0).ok, false, 'Dagger Stab is stunned');
   assert.equal(engine.usable(game, thief, 3).ok, true, 'Backflip still works');
   engine.endTurn(game);
-  // Thundera improved her non-damage skills: Temper reaches both allies, and Haste can go on an ally.
-  assert.equal(engine.targets(game, red, 2).mode, 'all');
+  // Thundera improved her non-damage skills: Temper still goes on one ally (its stack works on any damage, see below),
+  // and Haste can go on an ally.
+  assert.notEqual(engine.targets(game, red, 2).mode, 'all');
+  assert.equal(engine.effectiveSkill(game, red, 2).effects[0].all, true, 'improved Temper boosts any damage');
   assert.deepEqual(engine.targets(game, red, 3).candidates.map(unit => unit.slot), [0, 1, 2]);
   // An unimproved Blizzard hits the whole team for 15; Haste makes her invulnerable.
   red.statuses = [];
@@ -418,31 +441,156 @@ test('Red Mage: Jack of All Trades picks slot 1 from her aether, and each skill 
   assert.equal(red.jack, gained[0]);
 });
 
-test('Red Mage: Blizzard\'s 1 turn cooldown follows Blizzard, not her slot 1', () => {
+test('Temper: no cooldown, stacks, and lasts until the ally deals non-affliction damage', () => {
+  const game = setup(['red-mage', 'warrior', 'black-mage']);
+  const red = game.teams[0][0];
+  // No cooldown, and it stacks: two Tempers make the next hit 10 higher, then it is gone.
+  red.statuses = [];
+  game.aether[0] = { ...all };
+  use(game, 0, 'Temper', { side: 0, slot: 1 });
+  fullRound(game);
+  assert.equal(engine.cooldownLeft(game, red, 2), 0, 'no cooldown');
+  red.statuses = [];
+  game.aether[0] = { ...all };
+  use(game, 0, 'Temper', { side: 0, slot: 1 });
+  const stacked = engine.statusesOf(game, game.teams[0][1], 'temper');
+  assert.equal(stacked.length, 1, 'one effect that stacks');
+  assert.equal(stacked[0].amount, 10);
+  assert.equal(stacked[0].stacks, 2);
+  // Still there on later turns until they deal damage.
+  fullRound(game);
+  assert.equal(engine.statusesOf(game, game.teams[0][1], 'temper')[0].amount, 10, 'lasts until used');
+  // A one-hit skill uses one stack: +5, and the other stack waits for the next hit (kito, Dec 28).
+  game.aether[0] = { ...all };
+  game.teams[1][0].hp = 100;
+  use(game, 1, 'Sword Slash', enemy(0));
+  assert.equal(game.teams[1][0].hp, 75, 'one stack, 5 more');
+  const left = engine.statusesOf(game, game.teams[0][1], 'temper');
+  assert.equal(left.length, 1);
+  assert.equal(left[0].stacks, 1);
+  assert.equal(left[0].amount, 5);
+  fullRound(game);
+  game.aether[0] = { ...all };
+  game.teams[1][0].hp = 100;
+  use(game, 1, 'Sword Slash', enemy(0));
+  assert.equal(game.teams[1][0].hp, 75, 'the second stack');
+  assert.equal(engine.statusesOf(game, game.teams[0][1], 'temper').length, 0, 'all used');
+  fullRound(game);
+  game.aether[0] = { ...all };
+  game.teams[1][0].hp = 100;
+  use(game, 1, 'Sword Slash', enemy(0));
+  assert.equal(game.teams[1][0].hp, 80, 'the hit after is normal');
+});
+
+test('Temper: each hit of a skill that hits more than once uses a stack', () => {
+  // Warrior in Dual Wield Mode: Sword Slash hits twice for 10. Each hit spends one Temper stack for 5 more.
+  const drop = stacks => {
+    const game = setup(['red-mage', 'warrior', 'black-mage']);
+    // Tempers on earlier turns; Dual Wield Mode on the last of them, so it is still on for the Sword Slash.
+    for (let i = 0; i < Math.max(1, stacks); i++) {
+      game.aether[0] = { ...all };
+      if (i < stacks) use(game, 0, 'Temper', { side: 0, slot: 1 });
+      if (i === Math.max(1, stacks) - 1) use(game, 1, 'Dual Wield Mode');
+      fullRound(game);
+    }
+    game.aether[0] = { ...all };
+    const target = game.teams[1][0];
+    target.hp = 100;
+    use(game, 1, 'Sword Slash', enemy(0));
+    const left = engine.statusesOf(game, game.teams[0][1], 'temper')[0];
+    return { lost: 100 - target.hp, left: left ? left.stacks : 0 };
+  };
+  assert.deepEqual(drop(0), { lost: 20, left: 0 }, 'two hits of 10');
+  assert.deepEqual(drop(1), { lost: 25, left: 0 }, 'one stack: first hit 15, second 10');
+  assert.deepEqual(drop(2), { lost: 30, left: 0 }, 'two stacks: both hits 15');
+  assert.deepEqual(drop(3), { lost: 30, left: 1 }, 'three stacks: two used, one left');
+});
+
+test('Temper: affliction damage neither uses it nor gets it', () => {
+  const run = tempered => {
+    const game = setup(['red-mage', 'warrior', 'black-mage']);
+    const mage = game.teams[0][2];
+    if (tempered) use(game, 0, 'Temper', { side: 0, slot: 2 });
+    const target = game.teams[1][0];
+    let hp = target.hp;
+    use(game, 2, 'Fire', enemy(0));
+    const fire = hp - target.hp;
+    const kept = engine.statusesOf(game, mage, 'temper').length;
+    fullRound(game);
+    game.aether[0] = { ...all };
+    const second = game.teams[1][1];
+    hp = second.hp;
+    use(game, 2, 'Ice', enemy(1));
+    return { fire, kept, ice: hp - second.hp, after: engine.statusesOf(game, mage, 'temper').length };
+  };
+  const plainGame = run(false);
+  const temperGame = run(true);
+  assert.equal(temperGame.fire, plainGame.fire, 'Fire is affliction damage: no extra');
+  assert.equal(temperGame.kept, 1, 'Temper waits for non-affliction damage');
+  assert.equal(temperGame.ice, plainGame.ice + 5, 'Ice gets the extra 5');
+  assert.equal(temperGame.after, 0, 'then it is used up');
+});
+
+test('Temper improved: its stack also boosts affliction damage, on one ally (kito, Dec 28)', () => {
+  const run = improved => {
+    const game = setup(['red-mage', 'warrior', 'black-mage']);
+    const [red, , mage] = game.teams[0];
+    if (improved) red.statuses.push({ kind: 'mode', mode: 'red-mage-support-up', until: game.turn + 3, casterSide: 0, casterSlot: 0, harmful: false, amount: 0 });
+    const targets = engine.targets(game, red, 2);
+    use(game, 0, 'Temper', { side: 0, slot: 2 });
+    const target = game.teams[1][0];
+    const hp = target.hp;
+    use(game, 2, 'Fire', enemy(0));
+    return { mode: targets.mode, fire: hp - target.hp, left: engine.statusesOf(game, mage, 'temper').length,
+      warrior: engine.statusesOf(game, game.teams[0][1], 'temper').length };
+  };
+  const plain = run(false);
+  const improved = run(true);
+  assert.equal(plain.left, 1, 'a plain stack waits for non-affliction damage');
+  assert.equal(improved.fire, plain.fire + 5, 'Fire gets 5 more');
+  assert.equal(improved.left, 0, 'and uses the stack');
+  assert.equal(improved.warrior, 0, 'only the one ally gets it');
+});
+
+test('Red Mage: slot 1 goes on the used skill\'s cooldown, whichever skill it changes to', () => {
   const game = setup(['red-mage', 'warrior', 'monk'], ['thief', 'black-mage', 'white-mage']);
   const red = game.teams[0][0];
   red.jack = 'wisdom';
   use(game, 0, 'Blizzard');
   fullRound(game);
-  // Her next turn: Blizzard sits out 1 turn, but whatever else her aether brings is ready.
+  // Her next turn: the slot sits out Blizzard's 1 turn cooldown, whatever her aether turns it into.
   game.aether[0] = { ...all };
-  red.jack = 'wisdom';
-  assert.equal(engine.usable(game, red, 0).ok, false, 'Blizzard is on cooldown');
-  assert.equal(engine.cooldownLeft(game, red, 0), 1);
-  for (const type of ['vitality', 'strength', 'intelligence']) {
+  for (const type of ['wisdom', 'vitality', 'strength', 'intelligence']) {
+    red.jack = type;
+    assert.equal(engine.usable(game, red, 0).ok, false, `${engine.skillAt(game, red, 0).name} is on cooldown`);
+    assert.equal(engine.cooldownLeft(game, red, 0), 1);
+  }
+  // The turn after, the slot is ready again, whichever skill it shows.
+  fullRound(game);
+  game.aether[0] = { ...all };
+  for (const type of ['wisdom', 'vitality', 'strength', 'intelligence']) {
     red.jack = type;
     assert.equal(engine.usable(game, red, 0).ok, true, `${engine.skillAt(game, red, 0).name} is ready`);
-    assert.equal(engine.cooldownLeft(game, red, 0), 0);
   }
-  // Using Fira now doesn't touch Blizzard's cooldown, and the turn after, Blizzard is ready again.
+  // A skill with no cooldown (Fira) leaves the slot ready next turn, Blizzard included.
   red.jack = 'strength';
   use(game, 0, 'Fira', enemy(0));
   fullRound(game);
   game.aether[0] = { ...all };
   red.jack = 'wisdom';
-  assert.equal(engine.usable(game, red, 0).ok, true, 'Blizzard is ready after sitting out 1 turn');
+  assert.equal(engine.usable(game, red, 0).ok, true, 'Blizzard is ready after Fira');
+  // A cooldown changed in the editor is the one the slot goes on.
   red.jack = 'strength';
-  assert.equal(engine.usable(game, red, 0).ok, true, 'Fira has no cooldown');
+  const fira = byId('red-mage').skills[0].jack.strength;
+  const before = fira.cooldown;
+  fira.cooldown = 2;
+  try {
+    use(game, 0, 'Fira', enemy(0));
+    fullRound(game);
+    game.aether[0] = { ...all };
+    red.jack = 'vitality';
+    assert.equal(engine.cooldownLeft(game, red, 0), 2, 'Sword Slice waits out Fira\'s 2 turns');
+  } finally { fira.cooldown = before; }
 });
 
 test('effects for future kits: defense, reduction, afflictions, heals and stuns', () => {
@@ -554,7 +702,7 @@ test('White Mage: Regen heals the whole team and cleanses afflictions now and ne
   assert.equal(engine.statusesOf(game, game.teams[0][1], 'afflict').length, 1);
   engine.endTurn(game);
   const events = use(game, 0, 'Regen', { side: 0, slot: 0 });
-  assert.deepEqual(game.teams[0].map(unit => unit.hp), [60, 60, 60], '15 each, after Fire');
+  assert.deepEqual(game.teams[0].map(unit => unit.hp), [65, 65, 65], '20 each, after Fire');
   assert.ok(events.some(e => e.type === 'cleanse'));
   assert.equal(engine.statusesOf(game, game.teams[0][1], 'afflict').length, 0, 'Fire is cleansed');
   assert.equal(engine.usable(game, game.teams[0][0], skill('white-mage', 'Regen')).ok, false);
@@ -562,12 +710,31 @@ test('White Mage: Regen heals the whole team and cleanses afflictions now and ne
   game.teams[1][0].affinity = 'frost';
   game.teams[1][0].readyAt = [0, 0, 0, 0];
   use(game, 0, 'Fire', { side: 0, slot: 0 });
-  assert.deepEqual(game.teams[0].map(unit => unit.hp), [55, 55, 55]);
+  assert.deepEqual(game.teams[0].map(unit => unit.hp), [60, 60, 60], 'affliction damage goes past the destructible defense');
   engine.endTurn(game);
-  assert.deepEqual(game.teams[0].map(unit => unit.hp), [70, 70, 70], 'second heal on her next turn');
+  assert.deepEqual(game.teams[0].map(unit => unit.hp), [80, 80, 80], 'second heal on her next turn');
   assert.equal(engine.statusesOf(game, game.teams[0][1], 'afflict').length, 0, 'and the new Fire is cleansed too');
   fullRound(game);
-  assert.deepEqual(game.teams[0].map(unit => unit.hp), [70, 70, 70], 'Regen lasts 2 turns');
+  assert.deepEqual(game.teams[0].map(unit => unit.hp), [80, 80, 80], 'Regen lasts 2 turns');
+});
+
+test('White Mage: Regen gives the whole team 15 destructible defense for 1 turn, only on the turn it is used', () => {
+  const game = setup(['white-mage', 'warrior', 'thief'], ['warrior', 'black-mage', 'thief']);
+  game.teams[0].forEach(unit => { unit.hp = 50; });
+  use(game, 0, 'Regen', { side: 0, slot: 0 });
+  assert.deepEqual(game.teams[0].map(unit => unit.hp), [70, 70, 70], 'heals 20 now');
+  assert.deepEqual(game.teams[0].map(unit => engine.statusesOf(game, unit, 'defense').reduce((sum, s) => sum + s.left, 0)), [15, 15, 15]);
+  engine.endTurn(game);
+  const before = game.teams[0][1].hp;
+  const events = use(game, 0, 'Sword Slash', { side: 0, slot: 1 });
+  const hit = events.find(e => e.type === 'damage' && e.target.slot === 1 && e.target.side === 0);
+  assert.equal(hit.absorbed, 15, 'the defense soaks up the first 15 damage');
+  assert.equal(game.teams[0][1].hp, before - (hit.amount), 'only the rest gets through');
+  assert.equal(engine.statusesOf(game, game.teams[0][1], 'defense').length, 0, 'used up');
+  engine.endTurn(game);
+  assert.deepEqual(game.teams[0].map(unit => engine.statusesOf(game, unit, 'defense').length), [0, 0, 0], 'gone by her next turn');
+  fullRound(game);
+  assert.deepEqual(game.teams[0].map(unit => engine.statusesOf(game, unit, 'defense').length), [0, 0, 0], 'the second heal brings no new defense');
 });
 
 test('White Mage: Life heals 50, revives a fallen ally and grows its cooldown by 2 each revive', () => {
@@ -759,4 +926,79 @@ test('Vampire Lord: Flee makes him invulnerable and its slot is Swarm of Bats wh
   assert.equal(engine.skillAt(game, lord, 3).name, 'Swarm of Bats', 'Flee has 1 turn left');
   fullRound(game);
   assert.equal(engine.skillAt(game, lord, 3).name, 'Flee');
+});
+
+test('Mug: while Thief Gloves is on, Pickpocket\'s slot is Mug, which hits for 15, steals two items and has no cooldown', () => {
+  const game = setup(['thief', 'monk', 'warrior'], ['warrior', 'red-mage', 'white-mage']);
+  const thief = game.teams[0][0];
+  const slot = byId('thief').skills.findIndex(entry => entry.id === 'thief-pickpocket');
+  assert.equal(engine.skillAt(game, thief, slot).name, 'Pickpocket');
+  use(game, 0, 'Thief Gloves', { side: 0, slot: 0 });
+  const mug = engine.skillAt(game, thief, slot);
+  assert.equal(mug.name, 'Mug');
+  assert.equal(mug.icon, byId('thief').skills[slot].icon, 'same picture');
+  assert.equal(mug.anim, 'steal', 'same animation');
+  assert.deepEqual(engine.effectiveSkill(game, thief, slot).cost, ['vitality'], 'same cost as Pickpocket');
+  fullRound(game);
+  game.aether = [{ ...all }, { ...all }];
+  const foe = game.teams[1][0];
+  thief.luck = 0;
+  const events = use(game, 0, 'Mug', enemy(0));
+  assert.equal(foe.hp, 85, 'Mug deals 15 damage');
+  assert.equal(events.find(e => e.type === 'steal').items.length, 2, 'steals two items');
+  fullRound(game);
+  assert.equal(engine.usable(game, thief, slot).ok, true, 'no cooldown');
+  for (let i = 0; i < 4; i++) fullRound(game);
+  assert.equal(engine.skillAt(game, thief, slot).name, 'Pickpocket', 'back to Pickpocket when the gloves come off');
+});
+
+test('Dagger Stab: its 20 damage pierces when it spends a Luck point, and is normal damage without one', () => {
+  const game = setup(['thief', 'monk', 'warrior'], ['warrior', 'red-mage', 'white-mage']);
+  const thief = game.teams[0][0];
+  const foe = game.teams[1][0];
+  engine.endTurn(game);
+  use(game, 0, 'Dual Wield Mode', { side: 1, slot: 0 });
+  engine.endTurn(game);
+  game.aether = [{ ...all }, { ...all }];
+  assert.equal(thief.luck, 1);
+  let before = foe.hp;
+  use(game, 0, 'Dagger Stab', enemy(0));
+  assert.equal(before - foe.hp, 20, 'with a Luck point: piercing, so 15 damage reduction does nothing');
+  assert.equal(thief.luck, 0);
+  fullRound(game);
+  game.aether = [{ ...all }, { ...all }];
+  before = foe.hp;
+  use(game, 0, 'Dagger Stab', enemy(0));
+  assert.equal(before - foe.hp, 5, 'without one: normal damage, 20 - 15 reduction');
+});
+
+test('Thief items (kito, Dec 28): a Luck point buys 1 more item, Mana Potion takes any color, Iron Ring lasts until broken', () => {
+  const game = setup(['thief', 'monk', 'warrior'], ['warrior', 'red-mage', 'white-mage']);
+  const thief = game.teams[0][0];
+  assert.equal(thief.luck, 1);
+  let stolen = use(game, 0, 'Pickpocket', enemy(0)).find(e => e.type === 'steal').items;
+  assert.equal(stolen.length, 2, 'with a Luck point: 2 items');
+  assert.equal(thief.luck, 0, 'and the point is spent');
+  fullRound(game); fullRound(game);
+  stolen = use(game, 0, 'Pickpocket', enemy(0)).find(e => e.type === 'steal').items;
+  assert.equal(stolen.length, 1, 'without one: 1 item');
+  // Mana Potion: any color the enemy team has, not only Red or White.
+  const mana = engine.create({ teams: [['thief', 'monk', 'warrior'], foes], roster, random: () => 0.25 });
+  mana.aether = [{ strength: 0, intelligence: 0, vitality: 1, wisdom: 0 }, { strength: 0, intelligence: 3, vitality: 0, wisdom: 0 }];
+  mana.teams[0][0].luck = 0;
+  const ev = engine.execute(mana, [{ slot: 0, skill: skill('thief', 'Pickpocket'), target: enemy(0) }], []);
+  assert.deepEqual(ev.find(e => e.type === 'steal').items, ['mana']);
+  assert.equal(mana.aether[1].intelligence, 2, 'takes a Blue Aether');
+  assert.equal(mana.aether[0].intelligence, 1);
+  // Iron Ring: permanent, and gone once damage uses it up.
+  const ring = engine.create({ teams: [['thief', 'monk', 'warrior'], ['warrior', 'red-mage', 'white-mage']], roster, random: () => 0.65 });
+  ring.aether = [{ ...all }, { ...all }];
+  const ringThief = ring.teams[0][0];
+  ringThief.luck = 0;
+  use(ring, 0, 'Pickpocket', enemy(0));
+  assert.equal(engine.statusesOf(ring, ringThief, 'defense')[0].permanent, true);
+  engine.endTurn(ring);
+  ring.aether = [{ ...all }, { ...all }];
+  use(ring, 0, 'Sword Slash', { side: 0, slot: 0 });
+  assert.equal(engine.statusesOf(ring, ringThief, 'defense').length, 0, 'a 20 damage hit breaks the 15 defense');
 });

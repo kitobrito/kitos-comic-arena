@@ -45,6 +45,7 @@
     'monk-evasive-dodge': 'cloak-guard',           // cloak guard (108_se11)
     'thief-dagger-stab': 'knife-slash',            // knife slash (100_se07)
     'thief-pickpocket': 'item-get',                // item get (000_se04)
+    'thief-mug': 'item-get',                       // Mug: Pickpocket's sound (kito: same as Pickpocket)
     'thief-gloves': 'equip',                       // equip (000_se10)
     'thief-backflip': 'run-away',                  // running away (200_se09)
     'red-mage-sword-slice': 'small-slash',         // small slash (100_se08)
@@ -66,11 +67,26 @@
     'vampire-lord-gaze': 'paralyzing-gaze',        // paralyzing gaze (107_se14)
     'vampire-lord-vampire-bite': 'fang',           // fang (107_se04)
     'vampire-lord-flee': 'enemy-runs-away',        // enemy runs away (108_se02)
+    'tiamat-hydra-strike': 'big-claw',
+    'tiamat-tri-attack': 'thundara',
+    'tiamat-poison-gas': 'poison-gas',
+    'tiamat-magic-resistance': 'shield-guard',
+    'tiamat-wind-crystal': 'mind-blast',
     'lich-drain': 'black-magic',                  // black magic chant (100_se00)
     'lich-decay': 'poison-gas',                   // poison gas damage (107_se25)
     'lich-deathfrost': 'blizzara',                // Blizzara (105_se07)
     'lich-stop-time': 'paralyzing-gaze',          // paralyzing gaze (107_se14)
     'lich-rotting-earth': 'poison-gas',           // poison gas damage (107_se25)
+    'marlith-sword-slash': 'big-slash',           // big slash (100_se09)
+    'marlith-coil': 'rapid-hits',                 // rapid hits (100_se17), the squeeze
+    'marlith-flame-sword': 'fira',                // Fira (105_se01)
+    'marlith-slither-away': 'run-away',           // running away (200_se09)
+    'marlith-wrath-of-a-snake': 'strength-up',    // Temper (106_se03), as a sword stack lands
+    'kraken-tentacle-slam': 'big-hit',            // big hit (100_se05)
+    'kraken-waterga': 'blizzara',                 // Blizzara (105_se07), a wave over the whole team
+    'kraken-tentacle-counter': 'shield-guard',    // shield guard (108_se04)
+    'kraken-ink-defense': 'cloak-guard',          // cloak guard (108_se11)
+    'kraken-ink-supremacy': 'poison-gas',         // poison gas (107_se25), as the ink lands
     'vampire-lord-swarm-of-bats': 'bats',          // turning into bats (023_se00), first 3 seconds
   };
   const CLASS_SOUNDS = {

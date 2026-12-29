@@ -24,6 +24,8 @@
     sleep: () => 'Stunned',
     stun: status => (status.only === 'harmful' ? 'Harmful Stun' : status.only === 'helpful' ? 'Helpful Stun' : 'Stunned'),
     silence: () => 'Silenced',
+    // Kraken (kito, Dec 28: "Make sure to show Blinded text on the characters when they are blinded").
+    blind: () => 'Blinded',
     expose: () => 'Exposed',
     mark: () => 'Marked',
     freeze: () => 'Paralyzed',
@@ -33,7 +35,8 @@
     healBlock: () => 'Healing Blocked',
     damageDown: () => 'Damage Down',
     vulnerable: () => 'Rotting Earth',
-    channel: status => status.classes?.includes('Affliction') ? 'Afflicted' : null,
+    soak: () => 'Soaked',
+    channel: status => status.classes?.includes('Affliction') ? 'Afflicted' : status.endless ? 'Coiled' : null,
   };
   const ORDER = Object.keys(NAMES);
   // How many names stand over one head at once; past that the last place takes turns through the rest.

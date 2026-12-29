@@ -18,13 +18,19 @@
   // the mission (kito, Dec 26). editor/edits.js says who is an administrator and which characters are switched on.
   const ADMIN_UNLOCK = window.FFArenaAdminUnlock || { admin: false, ids: [] };
   const adminFree = fighter => Boolean(ADMIN_UNLOCK.admin && fighter.mission && (ADMIN_UNLOCK.ids || []).includes(fighter.id));
-  const isLocked = fighter => Boolean(M && fighter.mission && !M.unlocked(missionState, fighter) && !adminFree(fighter));
+  const testerFree = fighter => ADMIN_UNLOCK.tester === true && Boolean(fighter.mission);
+  const isLocked = fighter => Boolean(M && fighter.mission && !M.unlocked(missionState, fighter) && !adminFree(fighter) && !testerFree(fighter));
+  const accessNote = fighter => testerFree(fighter) ? 'Available with tester access.'
+    : adminFree(fighter) ? 'Unlocked for admins: you can play this character now.' : null;
   const byId = new Map(roster.map(fighter => [fighter.id, fighter]));
   // The shared aether-orb animation knows the arena's four energy slots by these names.
   const FX_TYPE = { strength: 'bloodline', intelligence: 'ninjutsu', vitality: 'taijutsu', wisdom: 'genjutsu' };
   const TURN_SECONDS = 60;
   const $ = selector => document.querySelector(selector);
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  // The Thief's potion-drinking animations (drink-health, drink-mana), when his sprite has them.
+  const hasDrink = (ref, item) => Boolean(unit(ref)?.fighter.sprite?.frames?.[`drink-${item}`]);
+  const sameRef = (a, b) => Boolean(a && b) && a.side === b.side && a.slot === b.slot;
   const within = (promise, ms) => Promise.race([Promise.resolve(promise).catch(() => {}), wait(ms)]);
   // The shared animations are extras: if one fails, the battle carries on without it.
   const fx = run => { try { return run(); } catch (error) { return null; } };
@@ -74,6 +80,8 @@
   // game's terms. Everything else in a description is a softer white.
   // Every skill a character has, in kit order: the four slots, then the skills Red Mage's slot 1 can become.
   // Flee's slot also holds Swarm of Bats.
+  // The name a fighter's skills give a mode (Thief Gloves for 'gloves').
+  const modeName = (fighter, mode) => fighter.skills.flatMap(skill => skill.effects || []).find(effect => effect.type === 'mode' && effect.mode === mode)?.label || mode;
   const allSkills = fighter => [...fighter.skills, ...fighter.skills.flatMap(skill => [...Object.values(skill.jack || {}), ...(skill.swap ? [skill.swap] : [])])];
   const KEY_TERMS = ['destructible defense', 'affliction damage', 'combo points?', 'affinit(?:y|ies)', 'invulnerable', 'invulnerability',
     'stun(?:ned|ning|s)?', 'asleep', 'sleep(?:ing)?', 'stacks?', 'aether', 'Fire', 'Frost', 'Lightning', 'Strength', 'Intelligence',
@@ -248,7 +256,7 @@
       el('p', { class: 'ff-mission-title' }, el('span', {}, now.done ? 'Mission complete' : 'Mission'), el('b', {}, fighter.mission.name)),
       el('p', { class: 'ff-mission-text' }, now.done ? `${fighter.name} is unlocked.` : fighter.mission.text),
       now.done ? null : missionBars(now),
-      !now.done && adminFree(fighter) ? el('p', { class: 'ff-mission-admin' }, 'Unlocked for admins: you can play this character now.') : null);
+      !now.done && accessNote(fighter) ? el('p', { class: 'ff-mission-admin' }, accessNote(fighter)) : null);
   }
   function renderMissions() {
     const rows = M ? M.list(roster) : [];
@@ -258,7 +266,7 @@
         el('img', { src: fighter.portrait, alt: '' }),
         el('div', {}, el('h3', {}, mission.name), el('p', {}, now.done ? `Complete: ${fighter.name} is unlocked.` : mission.text),
           el('p', { class: 'ff-hint' }, `Reward: ${fighter.name}`), missionBars(now),
-          !now.done && adminFree(fighter) ? el('p', { class: 'ff-mission-admin' }, 'Unlocked for admins: you can play this character now.') : null));
+          !now.done && accessNote(fighter) ? el('p', { class: 'ff-mission-admin' }, accessNote(fighter)) : null));
     }) : [el('p', {}, 'No missions yet.')]),
     el('p', { class: 'ff-hint' }, 'Mission progress is saved in this browser until the arena has accounts.'));
   }
@@ -270,7 +278,7 @@
 
   // ---- Battle state ----------------------------------------------------------------------------
   const battle = { game: null, mode: 'bot', queue: [], picking: null, busy: false, timer: null, turnEndsAt: 0, names: [],
-    view: 'ally', focus: { ally: 0, enemy: 0 }, effectsOf: null, shown: null };
+    view: 'ally', focus: { ally: 0, enemy: 0 }, effectsOf: null, shown: null, lastAetherAnimationTurn: -1 };
   // Ranked and Quick games are against other players (or a stand-in from the shared bot list), through the server.
   const isOnline = mode => mode === 'ranked' || mode === 'quick';
   const viewSide = () => (battle.mode === 'bot' ? 0 : isOnline(battle.mode) ? battle.side : E.active(battle.game));
@@ -294,6 +302,7 @@
 
   // The battle screen for a new battle (practice, local or online), with battle.game already made.
   function enterBattle() {
+    battle.lastAetherAnimationTurn = -1;
     battle.queue = []; battle.exchanges = []; battle.picking = null; battle.busy = false; battle.recent = []; battle.effectsOf = null; battle.shown = null; renderRecent();
     closeConfirm();
     battle.view = 'ally'; battle.focus = { ally: 0, enemy: 0 }; battle.enemyPick = null; battle.peek = null;
@@ -308,7 +317,8 @@
     renderBattle();
     fx(() => window.BattleFX?.reset?.([...document.querySelectorAll('.ff-card')]));
     fx(() => window.BattleFX?.enter?.([...document.querySelectorAll('.ff-card')]));
-    setTimeout(startTurn, 600);
+    const game = battle.game;
+    setTimeout(() => { if (battle.game === game) startTurn(); }, 600);
   }
 
   function backToSelect() {
@@ -329,13 +339,16 @@
   const shownOf = fighterUnit => battle.shown?.get(shownKey(fighterUnit)) || fighterUnit;
   const hpOf = fighterUnit => shownOf(fighterUnit).hp;
   const standing = fighterUnit => shownOf(fighterUnit).alive;
+  // Marilith's Wrath of a Snake: her sword stacks as far as the turn has played, and her angry face while she has any.
+  const wrathOf = fighterUnit => (standing(fighterUnit) ? shownOf(fighterUnit).wrath ?? fighterUnit.wrath ?? 0 : 0);
+  const faceOf = fighterUnit => (fighterUnit.fighter.angryPortrait && wrathOf(fighterUnit) > 0 ? fighterUnit.fighter.angryPortrait : fighterUnit.fighter.portrait);
   function setShown(ref, change) {
     const now = battle.shown?.get(shownKey(ref));
     if (now) Object.assign(now, change);
   }
   /** Works out one step of a turn (run gives its events) and plays it, showing health and falls as they happen. */
   async function playStep(game, run) {
-    const shown = new Map(game.teams.flat().map(fighterUnit => [shownKey(fighterUnit), { hp: fighterUnit.hp, alive: fighterUnit.alive }]));
+    const shown = new Map(game.teams.flat().map(fighterUnit => [shownKey(fighterUnit), { hp: fighterUnit.hp, alive: fighterUnit.alive, wrath: fighterUnit.wrath || 0 }]));
     battle.shown = shown;
     try {
       await playEvents(run());
@@ -375,7 +388,7 @@
       dataset: { characterId: fighterUnit.id, sideIndex: String(fighterUnit.side), slot: String(fighterUnit.slot) },
       'aria-label': `${fighterUnit.fighter.name}, ${hpOf(fighterUnit)} health${targetable ? ', can be targeted' : ''}`,
       onclick: () => clickCard(fighterUnit),
-    }, el('img', { class: 'character-face', src: fighterUnit.fighter.portrait, alt: '' }),
+    }, el('img', { class: 'character-face', src: faceOf(fighterUnit), alt: '' }),
     nameLine(fighterUnit.fighter.name, { class: 'ff-card-name' }), passiveBadge(fighterUnit), hpBox(fighterUnit));
   }
 
@@ -391,6 +404,11 @@
       return el('span', { class: 'ff-badge ff-combo ff-luck', dataset: { luck: String(fighterUnit.luck) }, title: passive.name },
         'LUCK ', ...Array.from({ length: passive.luckMax }, (_, i) => el('i', { class: i < fighterUnit.luck ? 'on' : '' })));
     }
+    if (passive.wrathMax) {
+      const wrath = wrathOf(fighterUnit);
+      return el('span', { class: 'ff-badge ff-combo ff-wrath', dataset: { wrath: String(wrath) }, title: passive.name },
+        'WRATH ', ...Array.from({ length: passive.wrathMax }, (_, i) => el('i', { class: i < wrath ? 'on' : '' })));
+    }
     if (fighterUnit.affinity) {
       const affinity = AFFINITY_INFO[fighterUnit.affinity] || { name: fighterUnit.affinity, colour: '#fff' };
       return el('span', { class: 'ff-badge ff-affinity', style: `--affinity:${affinity.colour}`, title: passive.name }, affinity.name.toUpperCase());
@@ -405,23 +423,39 @@
     invulnerable: status => (status.against?.length ? `Invulnerable to ${status.against.join(' and ')} skills.` : 'Invulnerable: harmful skills can\'t target them.'),
     stun: status => (status.only ? `Their ${status.only} skills are stunned.` : 'Stunned: can\'t use skills.'),
     defense: status => `Has ${status.left} destructible defense.`,
-    reduce: status => `Takes ${status.amount} less damage${status.against?.length ? ` from ${status.against.join(' and ')} skills` : ''}.`,
+    reduce: status => `Takes ${status.percent ? `${status.percent}%` : status.amount} less damage${status.against?.length ? ` from ${status.against.join(' and ')} skills` : ''}.${status.unpierceable ? ' Works on piercing damage.' : ''}`,
     counter: status => `Counters the first harmful ${status.against?.length ? `${status.against.join(' or ')} ` : ''}skill used on them${status.amount ? `, dealing ${status.amount} damage to its user` : ''}${status.stunTurns ? ` and stunning them for ${status.stunTurns} turn${status.stunTurns === 1 ? '' : 's'}` : ''}.`,
+    // Kraken (kito, Dec 28).
+    blind: status => `Blinded: their next harmful ${status.against?.length ? `${status.against.join(' or ')} ` : ''}skill misses.`,
+    snare: status => `The first harmful skill they use is countered: they take ${status.amount} damage and are blinded.`,
+    soak: status => `Takes ${status.amount} more damage from ${status.against?.length ? status.against.join(' and ') : 'all'} skills.`,
+    redirect: status => `Harmful skills used on their team go to them instead.${status.blinds ? ' Anyone who uses one on them is blinded.' : ''}`,
     reflect: status => `Reflects the first harmful ${status.against?.length ? `${status.against.join(' or ')} ` : ''}skill used on them back at its user.`,
     ignore: status => ({ stun: 'Ignores stuns.', damage: 'Ignores damage.', nonDamage: 'Ignores harmful non-damage effects.' }[status.what] || 'Ignores harmful effects.'),
     healBlock: () => 'Cannot be healed.',
-    damageDown: status => `Deals ${status.amount} less non-affliction damage.`,
+    damageDown: status => `Deals ${status.amount} less ${status.allDamage ? 'damage with harmful skills' : 'non-affliction damage'}.`,
     vulnerable: status => `Takes ${status.amount} additional damage from ${status.source}.`,
     fastChannel: status => `The next harmful skill deals all its damage immediately.${status.selfTax ? ` Until then, their other skills cost ${status.selfTax} extra random Aether.` : ''}`,
     afflict: status => `Takes ${status.amount} affliction damage each turn.`,
     mode: status => `${status.label || status.skill} is active.`,
     channel: status => status.drainHealth ? `Loses ${status.amount} health each turn to ${status.source}.`
+      : status.endless ? `Takes ${status.amount} damage each turn from ${status.source} until ${status.source} is stunned or dies.${status.uncleansable ? ' Can\'t be cleansed.' : ''}`
       : `Takes ${status.amount} ${status.classes?.includes('Affliction') ? 'affliction ' : ''}damage each turn from ${status.source}.`,
+    randomFollowup: status => `Hits a random enemy for ${status.amount} damage on each of the next two turns after casting.`,
     chain: status => `The lightning will chain to an enemy it hasn't struck yet each turn.`,
-    sleep: status => `Asleep: stunned, and the next skill that damages them deals ${status.bonus} more. Any damage wakes them.`,
+    sleep: status => `Asleep: their skills are stunned and their cooldowns are paralyzed, and the next skill that damages them deals ${status.bonus} more. Any damage wakes them.`,
     tax: status => `Their skills cost ${status.amount} more random aether.`,
     bleed: status => `Bleeding: takes ${status.amount} piercing damage each turn.`,
     boost: status => `Deals ${status.amount} more damage, except affliction damage.`,
+    temper: status => {
+      const charges = (status.charges || [status.amount]).map(charge => (typeof charge === 'number' ? { amount: charge, all: false } : charge));
+      const all = charges.filter(charge => charge.all).length;
+      const kinds = !all ? ' Affliction damage doesn\'t use it.' : all === charges.length ? ' Works on any damage, affliction included.'
+        : ` ${all} of the stacks also work on affliction damage.`;
+      if (charges.length < 2) return `Their next ${all ? '' : 'non-affliction '}hit deals ${status.amount} more damage.${kinds}`;
+      const same = charges.every(charge => charge.amount === charges[0].amount);
+      return `Their next ${charges.length} ${all === charges.length ? '' : 'non-affliction '}hits ${same ? `each deal ${charges[0].amount}` : `deal ${status.amount} in all`} more damage (${charges.length} stacks). A skill that hits more than once uses one stack per hit.${kinds}`;
+    },
     regen: status => `Regen: heals ${status.amount} and cleanses their afflictions each turn.`,
     silence: status => `Silenced: their skills keep only their damage, and each new skill they use deals them ${status.amount} damage.`,
     leech: status => `Loses ${status.amount} health each turn to ${status.source}, ${status.amount + (status.low || 0)} at 50 health or less.`,
@@ -435,8 +469,9 @@
   const statusLine = status => `${STATUS_TEXT[status.kind]?.(status) || status.kind}${HALTED[status.halted] || ''}${status.ignored ? ' Ignored.' : ''}`;
   // The effects the person looking at the screen can see (Invisible ones only show to their own team).
   const shownEffects = fighterUnit => E.effectsOn(battle.game, fighterUnit, viewSide());
-  const effectTime = (status, left) => status.kind === 'fastChannel' ? 'Until used' : status.permanent ? 'Permanent' : `${left} turn${left === 1 ? '' : 's'} left`;
-  const effectCounter = (status, left) => status.kind === 'fastChannel' ? '1×' : status.permanent ? '∞' : String(left);
+  const effectTime = (status, left) => status.kind === 'fastChannel' || status.untilUsed ? 'Until used' : status.permanent ? 'Permanent' : status.endless ? 'Until it ends' : `${left} turn${left === 1 ? '' : 's'} left`;
+  // Temper shows how many times it has stacked.
+  const effectCounter = (status, left) => status.kind === 'fastChannel' ? '1×' : status.kind === 'temper' ? `${status.stacks || 1}×` : status.permanent || status.endless ? '∞' : String(left);
   function effects(fighterUnit) {
     const game = battle.game;
     return el('div', { class: 'ff-effects' }, shownEffects(fighterUnit).map(status => {
@@ -568,7 +603,7 @@
     lines.push(stats, el('div', { class: 'pb-opp-team' }, ...team.map(fighterUnit => el('button', {
       type: 'button', class: `pb-opp-char${standing(fighterUnit) ? '' : ' is-dead'}`, 'aria-label': `Read about ${fighterUnit.fighter.name}`,
       onclick: () => phoneCardClick(fighterUnit),
-    }, el('img', { src: fighterUnit.fighter.portrait, alt: '' }), nameTile(fighterUnit.fighter.name),
+    }, el('img', { src: faceOf(fighterUnit), alt: '' }), nameTile(fighterUnit.fighter.name),
     el('small', {}, standing(fighterUnit) ? `HP ${hpOf(fighterUnit)}/${E.MAX_HP}` : 'KO')))));
     return lines;
   }
@@ -600,10 +635,15 @@
     }
     // Flee: while it cools down, this slot is Swarm of Bats.
     const base = fighterUnit.fighter.skills[index];
-    if (battle.game && base?.swap && skill === base.swap) {
+    if (battle.game && base?.swap && base.swapWhile && skill === base.swap) {
+      notes.push(`${modeName(fighterUnit.fighter, base.swapWhile)} is on, so this slot is ${skill.name} instead of ${base.name}.`);
+    } else if (battle.game && base?.swap && skill === base.swap) {
       const left = Math.max(1, Math.ceil(((fighterUnit.readyBy?.[base.id] || 0) - (fighterUnit.side === E.active(battle.game) ? battle.game.turn : battle.game.turn + 1)) / 2));
       notes.push(`${base.name} is cooling down, so this slot is ${skill.name} for ${left} more turn${left === 1 ? '' : 's'}.`);
     }
+    // Red Mage's slot 1 (kito, Dec 28): the slot keeps the cooldown of the skill she used there, whichever skill it shows now.
+    const slotLeft = battle.game && base?.jack ? E.cooldownLeft(battle.game, fighterUnit, index) : 0;
+    if (slotLeft && fighterUnit.alive) notes.push(`Slot 1 is on cooldown for ${slotLeft} more turn${slotLeft === 1 ? '' : 's'}, whichever skill it changes to.`);
     if (battle.game && E.affinityMatch(fighterUnit, skill)) {
       notes.push(`It matches the ${AFFINITY_INFO[fighterUnit.affinity]?.name || fighterUnit.affinity} affinity: ${fighterUnit.fighter.passive.affinityBonus} more damage this turn.`);
     }
@@ -617,6 +657,7 @@
     const passive = fighterUnit.fighter.passive;
     if (!passive) return;
     const now = passive.comboMax ? `${fighterUnit.combo} of ${passive.comboMax} combo points stored.`
+      : passive.wrathMax ? `${wrathOf(fighterUnit)} of ${passive.wrathMax} sword stacks: +${wrathOf(fighterUnit) * passive.wrath} damage on her hits (not Flame Sword's burn).`
       : passive.luckMax ? `${fighterUnit.luck} of ${passive.luckMax} Luck points stored.`
       : fighterUnit.affinity ? `Current affinity: ${AFFINITY_INFO[fighterUnit.affinity]?.name || fighterUnit.affinity}.` : '';
     info(el('h3', {}, `${fighterUnit.fighter.name}: Passive: ${passive.name}`), el('p', { class: 'ff-rich' }, rich(passive.description)), now ? el('p', { class: 'ff-hint ff-now' }, now) : null);
@@ -642,7 +683,10 @@
         el('img', { class: 'pb-recent-face', src: move.face, alt: '' }), el('img', { class: 'pb-recent-icon', src: move.icon, alt: '' }),
         el('span', { class: 'pb-recent-text' }, el('b', {}, move.skill), ' ', move.targets.length ? `on ${[...new Set(move.targets)].join(', ')}` : '',
           !one && hits.length ? el('small', { class: 'pb-recent-hits' }, hits.map(hit => `${hit.name} ${change(hit)}`).join(' · ')) : null),
-        el('span', { class: 'pb-recent-amount' }, one ? change(hits[0]) : move.note || ''));
+        el('span', { class: 'pb-recent-amount' }, one ? change(hits[0]) : move.note || '',
+          // Aether a skill stole or removed: its gem, +1 when you gained it and -1 when a team lost it.
+          ...(move.aether || []).map(entry => el('span', { class: `pb-recent-aether ${entry.good ? 'is-good' : 'is-bad'}`, title: `${entry.sign === '+' ? 'Gained' : 'Lost'} 1 ${AETHER_WORD[entry.type]} Aether` },
+            `${entry.sign}1`, crystal(entry.type)))));
     });
     box.replaceChildren(el('h4', {}, 'Recent moves'), rows.length ? el('ol', {}, ...rows) : el('p', { class: 'ff-hint' }, 'No moves yet.'));
   }
@@ -683,7 +727,7 @@
     const target = unit(event.target);
     // Damage from an effect that ticks at the start of a turn (an affliction, a bleed) gets its own row,
     // so it isn't added to whatever move came before it. Pickpocket's items stay on the Pickpocket row.
-    const pickpocketItem = move?.skill === 'Pickpocket' && Object.values(ITEM_INFO).some(item => item.name === event.skill);
+    const pickpocketItem = (move?.skill === 'Pickpocket' || move?.skill === 'Mug') && Object.values(ITEM_INFO).some(item => item.name === event.skill);
     if (event.skill !== move?.skill && !pickpocketItem) {
       move = ticks.get(event.skill);
       if (!move && event.skill) {
@@ -791,7 +835,7 @@
       dataset: { characterId: fighterUnit.id, sideIndex: String(fighterUnit.side), slot: String(fighterUnit.slot) },
       'aria-label': `${fighterUnit.fighter.name}, ${hpOf(fighterUnit)} health${targetable ? ', can be targeted' : ''}`,
       onclick: open, onkeydown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } },
-    }, el('img', { class: 'character-face', src: fighterUnit.fighter.portrait, alt: '' }),
+    }, el('img', { class: 'character-face', src: faceOf(fighterUnit), alt: '' }),
     nameLine(fighterUnit.fighter.name, { class: 'ff-card-name' }), passiveBadge(fighterUnit),
     el('span', { class: 'pb-slots' }, slots.slice(0, 6)), hpBox(fighterUnit)), fighterUnit);
   }
@@ -894,6 +938,7 @@
     });
     const passive = fighterUnit.fighter.passive;
     const passiveNow = !passive ? '' : passive.comboMax ? `${fighterUnit.combo} of ${passive.comboMax} combo points. `
+      : passive.wrathMax ? `${wrathOf(fighterUnit)} of ${passive.wrathMax} sword stacks (+${wrathOf(fighterUnit) * passive.wrath} damage). `
       : passive.luckMax ? `${fighterUnit.luck} of ${passive.luckMax} Luck points. `
       : passive.jack && fighterUnit.jack ? `Slot 1 is ${E.skillAt(game, fighterUnit, 0).name} (${AETHER_INFO[fighterUnit.jack].name} Aether). `
       : fighterUnit.affinity ? `Affinity: ${AFFINITY_INFO[fighterUnit.affinity]?.name || fighterUnit.affinity}. ` : '';
@@ -977,7 +1022,7 @@
   }
   // Rank hats (kito, Dec 26): a pixel-art frame over the top left of your characters' faces (mirrored to the top right of
   // the enemy's), picked by each player's level: a new hat every 5 levels, the Holy Paladin from 45, and the Crystal
-  // Sovereign for the arena's number one ranked player. The computer in practice and local games have no rank.
+  // Sovereign for the arena's number one ranked player. Local games have no rank.
   const RANK_HATS = [[5, 'adventurer', 'Adventurer'], [10, 'thief', 'Thief'], [15, 'white-mage', 'White Mage'], [20, 'black-mage', 'Black Mage'],
     [25, 'red-mage', 'Red Mage'], [30, 'dragoon', 'Dragoon'], [35, 'samurai', 'Samurai'], [40, 'summoner', 'Summoner'],
     [44, 'dark-knight', 'Dark Knight'], [Infinity, 'holy-paladin', 'Holy Paladin']];
@@ -987,8 +1032,9 @@
       const player = battle.players?.[side];
       return player ? { level: player.level, top: Boolean(player.top) } : null;
     }
-    // Practice: you have your Ranked level (level 1 until you've played one); the computer has none.
-    if (battle.mode === 'bot' && side === 0) return { level: online.me?.level || 1, top: false };
+    // Practice: you have your Ranked level (level 1 until you've played one), and the computer wears the hat of
+    // your level too, so both teams show one (kito, Dec 27).
+    if (battle.mode === 'bot') return { level: online.me?.level || 1, top: false };
     return null;
   }
   function rankHat(side) {
@@ -1013,7 +1059,7 @@
       dataset: { characterId: fighterUnit.id, sideIndex: String(fighterUnit.side), slot: String(fighterUnit.slot) },
       'aria-label': `${fighterUnit.fighter.name}, ${hpOf(fighterUnit)} health${targetable ? ', can be targeted' : ''}`,
       onclick: open, onkeydown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } },
-    }, el('img', { class: 'character-face', src: fighterUnit.fighter.portrait, alt: '' }), rankHat(fighterUnit.side), hpBox(fighterUnit));
+    }, el('img', { class: 'character-face', src: faceOf(fighterUnit), alt: '' }), rankHat(fighterUnit.side), hpBox(fighterUnit));
   }
   function classicSkill(fighterUnit, index, mine, queued) {
     const game = battle.game;
@@ -1291,6 +1337,10 @@
     }
     return {
       reset() { actors.clear(); game = null; },
+      /** Plays one of `source`'s effect sheets over `target` (Kraken's ink splash on whoever he blinds). */
+      overlayOn(source, name, target) {
+        if (!fieldHidden()) return overlay(actors.get(key(source))?.spec, name, actors.get(key(target)));
+      },
       rottingEarth(source, target) {
         if (!fieldHidden()) return overlay(actors.get(key(source))?.spec, 'rotting-earth', actors.get(key(target)));
       },
@@ -1371,8 +1421,10 @@
         if (fighterUnit.fighter.sprite?.frames.spellbook && E.affinityMatch(fighterUnit, skill)) await this.play(fighterUnit, 'spellbook');
         const delivery = skill.fx?.delivery;
         if (actor && delivery === 'melee' && aimed.length === 1) {
+          if (actor.spec?.dashMotion) this.play(fighterUnit, actor.spec.dashMotion);
           await dash(actor, aimed[0]);
           if (skill.anim) await this.play(fighterUnit, skill.anim);
+          if (actor.spec?.frames.walk) this.play(fighterUnit, 'walk');
           await dash(actor, null);
           return;
         }
@@ -1389,9 +1441,12 @@
           await wait(240);
           await Promise.all(aimed.map(other => bolt(actor, other, skill)));
         }
-        if (skill.overlay && actor) {
+        if ((skill.overlay || skill.overlays) && actor) {
           const on = targets.map(ref => actors.get(key(ref))).filter(other => other && (other !== actor || !skill.selfAnim));
-          if (on.length) { if (delivery !== 'projectile') await wait(260); await Promise.all(on.map(other => overlay(actor.spec, skill.overlay, other))); }
+          if (on.length) {
+            if (delivery !== 'projectile') await wait(260);
+            for (const name of skill.overlays || [skill.overlay]) await Promise.all(on.map(other => overlay(actor.spec, name, other)));
+          }
         }
         await anim;
       },
@@ -1512,6 +1567,7 @@
   async function startTurn() {
     const game = battle.game;
     if (!game || game.winner !== null) return;
+    const turn = game.turn;
     battle.effectsOf = null;
     const side = E.active(game);
     if (battle.mode === 'bot' && side === 1) return botTurn();
@@ -1524,11 +1580,16 @@
         dialog.showModal();
       });
     }
+    if (battle.game !== game || game.turn !== turn) return;
     battle.busy = false;
     renderBattle();
     defaultInfo();
-    sfx('yourTurn');
-    fx(() => window.EnergyFX?.play({ gains: game.lastGain[side].map(type => FX_TYPE[type]), losses: [] }));
+    // Reconnecting can rebuild the same turn, but its Aether has already been shown.
+    if (turn > battle.lastAetherAnimationTurn) {
+      battle.lastAetherAnimationTurn = turn;
+      sfx('yourTurn');
+      fx(() => window.EnergyFX?.play({ gains: game.lastGain[side].map(type => FX_TYPE[type]), losses: [] }));
+    }
     // Online, the server's clock decides; the page sends the turn a moment before the server passes it.
     const seconds = isOnline(battle.mode) ? Math.max(3, Math.min(TURN_SECONDS, (battle.online.endsAt - Date.now()) / 1000 - 1)) : TURN_SECONDS;
     startTimer(seconds, () => autoReady());
@@ -1751,6 +1812,9 @@
     tag.style.left = `${box.left + box.width / 2}px`;
     tag.style.top = `${box.top + box.height * 0.45}px`;
     document.body.append(tag);
+    // A long label (+15 HEALTH, +1 BLUE) stays on screen on a card at the edge.
+    const half = tag.offsetWidth / 2 + 4;
+    if (half > 4) tag.style.left = `${Math.min(Math.max(box.left + box.width / 2, half), window.innerWidth - half)}px`;
     const animation = tag.animate?.([
       { transform: 'translateY(0) scale(.6)', opacity: 0 },
       { transform: 'translateY(-34px) scale(1.15)', opacity: 1, offset: 0.25 },
@@ -1784,10 +1848,31 @@
     let chained = false;
     const ticks = new Map();
     const hurting = new Map(); // each fighter's hurt animation, so a fall waits for the hit to finish
+    // The Thief's stolen potions this batch: whether he drinks both at once, and whether that has played yet.
+    const potions = new Map();
+    const refKey = ref => `${ref.side}-${ref.slot}`;
+    async function drinkPotion(ref, kind) {
+      const state = potions.get(refKey(ref));
+      if (state?.both) {
+        if (state.played) return;
+        state.played = true;
+        await within(fx(() => Scene.play(ref, 'drink-both', {})), 1000);
+        return;
+      }
+      await within(fx(() => Scene.play(ref, `drink-${kind}`, {})), 1000);
+    }
     for (const event of events) {
       if (battle.game !== game) return;
+      // A stolen Mana Potion: the Thief drinks it, then the Aether it took shows as +1 of its colour over him
+      // (then the gem flies as for any stolen Aether).
+      if (event.type === 'drain' && event.item === 'mana' && hasDrink(event.actor, 'mana')) {
+        await drinkPotion(event.actor, 'mana');
+        number(event.actor, `+1 ${(AETHER_WORD[event.aether] || event.aether).toUpperCase()}`, `potion aether-${event.aether}`);
+      }
       switch (event.type) {
         case 'cast': {
+          // An Invisible skill (Kraken's Tentacle Counter) is hidden from the other team: they don't see it used.
+          if (event.invisible && event.actor.side !== viewSide()) { recentMove = null; break; }
           const actor = unit(event.actor);
           const skill = allSkills(actor.fighter).find(entry => entry.id === event.skillId) || actor.fighter.skills[event.skill];
           info(el('h3', {}, event.chained ? `${skill.name} chains to another enemy` : event.again ? `${skill.name} strikes again` : `${actor.fighter.name} uses ${skill.name}`),
@@ -1824,24 +1909,42 @@
           }
           await wait(260);
           break;
-        case 'heal':
+        case 'heal': {
+          // A stolen Health Potion: the Thief drinks it first, then +15 health shows.
+          const potion = event.skill === 'Health Potion' && hasDrink(event.target, 'health');
+          if (potion) await drinkPotion(event.target, 'health');
           recordHit(recentMove, event, true, ticks);
           setShown(event.target, { hp: event.hp });
           setHp(event.target, event.hp);
-          if (event.amount) number(event.target, String(event.amount), 'heal');
+          if (event.amount) number(event.target, potion ? `+${event.amount} HEALTH` : String(event.amount), potion ? 'heal potion' : 'heal');
           if (event.amount) fx(() => window.BattleFX?.recoil(cardOf(event.target), event.amount));
           await wait(260);
           break;
-        case 'channelPulse': {
+        }
+        case 'channelPulse':
+        case 'passivePulse': {
           const actor = unit(event.actor);
-          const skill = allSkills(actor.fighter).find(entry => entry.id === event.skillId);
+          const skill = event.type === 'passivePulse' ? actor.fighter.passive : allSkills(actor.fighter).find(entry => entry.id === event.skillId);
           if (skill) {
+            if (event.type === 'passivePulse') {
+              ticks.clear();
+              recentMove = { mine: event.actor.side === viewSide(), face: actor.fighter.portrait, icon: skill.icon, skill: skill.name,
+                targets: [unit(event.target).fighter.name], hits: [], note: '' };
+              battle.recent.push(recentMove);
+              renderRecent();
+            }
             fx(() => window.FFArenaSfx?.skill(skill));
             await within(fx(() => Scene.cast(actor, skill, [event.target])), 1800);
           }
           break;
         }
         case 'status':
+          if (event.invisible && event.target.side === viewSide()) break; // hidden from the team it's on
+          if (event.kind === 'blind') {
+            // Kraken's ink flies onto whoever he blinds.
+            const inker = event.actor && unit(event.actor)?.fighter.sprite;
+            if (inker?.frames.splash) fx(() => Scene.overlayOn(event.actor, 'splash', event.target));
+          }
           if (event.kind === 'healBlock' && event.actor) {
             const passive = unit(event.actor)?.fighter.passive;
             if (passive) fx(() => window.FFArenaSfx?.skill(passive));
@@ -1855,6 +1958,22 @@
           const badge = cardOf(event.target)?.querySelector('.ff-combo');
           badge?.querySelectorAll('i').forEach((dot, i) => dot.classList.toggle('on', i < event.combo));
           if (badge) badge.dataset.combo = String(event.combo);
+          break;
+        }
+        case 'wrath': {
+          // Wrath of a Snake: one more sword stack. Her face turns angry and the badge fills in.
+          setShown(event.target, { wrath: event.wrath });
+          const target = unit(event.target);
+          for (const node of cardsOf(event.target)) {
+            const badge = node.querySelector('.ff-wrath');
+            badge?.querySelectorAll('i').forEach((dot, i) => dot.classList.toggle('on', i < event.wrath));
+            if (badge) badge.dataset.wrath = String(event.wrath);
+            const face = node.querySelector('.character-face');
+            if (face && target?.fighter.angryPortrait) face.setAttribute('src', target.fighter.angryPortrait);
+          }
+          if (target?.fighter.passive) fx(() => window.FFArenaSfx?.skill(target.fighter.passive));
+          number(event.target, `WRATH ${event.wrath}`, 'small');
+          await wait(220);
           break;
         }
         case 'luck': {
@@ -1874,19 +1993,28 @@
             ...names.map(item => el('p', { class: 'ff-rich ff-stolen' }, el('img', { src: item.icon, alt: '' }), rich(`${item.name}: ${item.text}`))));
           $('#announce').textContent = `Stole ${names.map(item => item.name).join(' and ')}.`;
           if (recentMove) { recentMove.note = `Stole ${event.items.length}`; renderRecent(); }
-          for (const item of event.items) await within(fx(() => Scene.play(event.actor, `present-${item}`, {})), 900);
+          // A stolen Health or Mana Potion is drunk (kito, Dec 28) just before what it gives shows, so those play at
+          // their own heal or Aether event; both potions in one steal are drunk together (drink-both). A Mana Potion
+          // that found no Aether is still drunk, here (or with the Health Potion when he stole both).
+          const later = events.slice(events.indexOf(event) + 1);
+          const drinksHealth = event.items.includes('health') && hasDrink(event.actor, 'health');
+          const drinksMana = event.items.includes('mana') && hasDrink(event.actor, 'mana');
+          const manaGives = later.some(next => next.type === 'drain' && next.item === 'mana' && sameRef(next.actor, event.actor));
+          potions.set(refKey(event.actor), { both: drinksHealth && drinksMana && hasDrink(event.actor, 'both'), played: false });
+          for (const item of event.items) {
+            if (item === 'health' && drinksHealth) continue;
+            if (item === 'mana' && drinksMana) {
+              if (manaGives || potions.get(refKey(event.actor)).both) continue;
+              await drinkPotion(event.actor, 'mana');
+              continue;
+            }
+            await within(fx(() => Scene.play(event.actor, `present-${item}`, {})), 1000);
+          }
           break;
         }
-        case 'drain':
-          number(event.target, `-1 ${AETHER_INFO[event.aether].name.toUpperCase()}`, 'small');
-          number(event.actor, `+1 ${AETHER_INFO[event.aether].name.toUpperCase()}`, 'small');
-          renderBattle();
-          break;
-        case 'burn':
-          // Vampire Bite: 1 aether leaves their team.
-          number(event.target, `-1 ${AETHER_INFO[event.aether].name.toUpperCase()}`, 'small');
-          renderBattle();
-          await wait(220);
+        case 'drain': // Mana Potion, Drain: 1 aether goes from one team to the other
+        case 'burn': // Vampire Bite: 1 aether leaves their team
+          await aetherMoves(event, recentMove, ticks);
           break;
         case 'cooldowns':
           if (event.delayed) number(event.target, `+${event.turns} COOLDOWN`, 'small');
@@ -1921,7 +2049,15 @@
         // Class rules (kito, Dec 25): counters, reflects, ignored effects and Control or Channeled effects that end early.
         case 'countered':
           number(event.target, 'COUNTER', 'small');
-          await wait(300);
+          // Kraken's Tentacle Counter shows itself only now: he blocks and sweeps back.
+          if (event.snare) await within(fx(() => Scene.play(event.target, 'counter')), 1600);
+          else await wait(300);
+          break;
+        case 'blindMiss':
+          // Blinded: the skill misses, and the blind is used up.
+          number(event.actor, 'MISS', 'small');
+          fx(() => Scene.announce(event.actor));
+          await wait(320);
           break;
         case 'reflected':
           number(event.target, 'REFLECT', 'small');
@@ -1950,6 +2086,131 @@
       }
     }
     renderBattle();
+  }
+
+  // Stolen or removed aether (kito, Dec 28: "make it very obvious which one you take"). The gem itself,
+  // big and in its own colour, lifts off the team that loses it and flies to the one that takes it,
+  // the aether bar's gem for that colour flashes as its number changes, and the info box, recent moves
+  // and battle log name the colour. Only your own aether bar is ever shown: when the enemy loses or
+  // gains a gem, it flies from or to their character instead, so their totals stay hidden.
+  const AETHER_WORD = { strength: 'Red', intelligence: 'Blue', vitality: 'Green', wisdom: 'White' };
+  const AETHER_BARS = ['#aether-bar', '#pb-aether', '#cl-aether'];
+  const spotOf = node => {
+    const box = node?.getBoundingClientRect?.();
+    return box && box.width ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null;
+  };
+  // Your aether bar's gem for that colour, in whichever layout is on screen.
+  const aetherChip = type => AETHER_BARS.map(bar => document.querySelector(`${bar} [data-aether="${type}"] .chakra-box`))
+    .find(node => node && node.getClientRects().length && node.getBoundingClientRect().width) || null;
+  const faceSpot = ref => spotOf(cardOf(ref)?.querySelector('.character-face') || cardOf(ref));
+  function aetherPop(spot, text, good) {
+    if (!spot) return;
+    const tag = el('span', { class: `ff-number ff-aether-pop ${good ? 'is-good' : 'is-bad'}`, 'aria-hidden': 'true' }, text);
+    tag.style.left = `${spot.x}px`;
+    tag.style.top = `${spot.y}px`;
+    document.body.append(tag);
+    const up = spot.y > 90 ? -1 : 1; // near the top of the screen (the phone's aether bar) it drops below instead
+    const animation = tag.animate?.([
+      { transform: 'translateY(0) scale(.6)', opacity: 0 },
+      { transform: `translateY(${28 * up}px) scale(1.15)`, opacity: 1, offset: 0.2 },
+      { transform: `translateY(${30 * up}px) scale(1)`, opacity: 1, offset: 0.8 },
+      { transform: `translateY(${40 * up}px)`, opacity: 0 },
+    ], { duration: 1500, easing: 'ease-out' });
+    if (animation) animation.finished.catch(() => {}).then(() => tag.remove());
+    else setTimeout(() => tag.remove(), 1500);
+  }
+  function flyAether(type, from, to, label, burn) {
+    if (!from || !document.body.animate) return Promise.resolve();
+    // Kept clear of the screen's sides, so its label is never cut off on a character at the edge.
+    const edge = x => Math.min(Math.max(x, 100), window.innerWidth - 100);
+    from = { ...from, x: edge(from.x) };
+    if (to) to = { ...to, x: edge(to.x) };
+    const gem = el('span', { class: `ff-aether-fly${burn ? ' is-burn' : ''}`, style: `--gem:${AETHER_INFO[type]?.colour || '#fff'}`, 'aria-hidden': 'true' },
+      crystal(type), el('b', {}, label));
+    gem.style.left = `${from.x}px`;
+    gem.style.top = `${from.y}px`;
+    document.body.append(gem);
+    const dx = to ? to.x - from.x : 0;
+    const dy = to ? to.y - from.y : 0;
+    // It arcs up on its way over, but never off the top of the screen.
+    const arc = Math.max(Math.min(dy, 0) - Math.max(50, Math.abs(dx) * 0.25), 36 - (from.y + dy / 2));
+    const rise = Math.max(-26, 30 - from.y); // held up over where it came from (lower if that's near the top)
+    const frames = burn ? [
+      { transform: 'translate(0, 0) scale(.4)', opacity: 0 },
+      { transform: `translate(0, ${rise}px) scale(1.5)`, opacity: 1, offset: 0.2 },
+      { transform: `translate(0, ${rise - 4}px) scale(1.5) rotate(0deg)`, opacity: 1, offset: 0.65 },
+      { transform: `translate(0, ${rise - 10}px) scale(2) rotate(20deg)`, opacity: 0 },
+    ] : [
+      { transform: 'translate(0, 0) scale(.4)', opacity: 0 },
+      { transform: `translate(0, ${rise}px) scale(1.6)`, opacity: 1, offset: 0.18 },
+      { transform: `translate(0, ${rise}px) scale(1.6)`, opacity: 1, offset: 0.36 }, // held up so you can see which one
+      { transform: `translate(${dx / 2}px, ${dy / 2 + arc}px) scale(1.45)`, opacity: 1, offset: 0.68 },
+      { transform: `translate(${dx}px, ${dy}px) scale(1.05)`, opacity: 1, offset: 0.9 },
+      { transform: `translate(${dx}px, ${dy}px) scale(.7)`, opacity: 0 },
+    ];
+    const animation = gem.animate(frames, { duration: burn ? 1300 : 1700, easing: 'ease-in-out' });
+    return animation.finished.catch(() => {}).then(() => gem.remove());
+  }
+  // The gem in your aether bar (or the enemy character) that just gained or lost it glows in its colour.
+  function aetherFlash(type, ref, gained) {
+    const nodes = ref ? cardsOf(ref) : AETHER_BARS.flatMap(bar => [...document.querySelectorAll(`${bar} [data-aether="${type}"]`)]);
+    for (const node of nodes) {
+      node.style.setProperty('--gem', AETHER_INFO[type]?.colour || '#fff');
+      node.classList.remove('is-aether-gained', 'is-aether-lost');
+      void node.offsetWidth;
+      node.classList.add(gained ? 'is-aether-gained' : 'is-aether-lost');
+      setTimeout(() => node.classList.remove('is-aether-gained', 'is-aether-lost'), 2200);
+    }
+  }
+  async function aetherMoves(event, move, ticks) {
+    const me = viewSide();
+    const stolen = event.type === 'drain';
+    const lostSide = stolen ? event.from : event.side;
+    const type = event.aether;
+    const word = AETHER_WORD[type] || AETHER_INFO[type]?.name || type;
+    const actor = unit(event.actor);
+    const target = unit(event.target);
+    const good = stolen ? event.to === me : lostSide !== me; // good news for you
+    const sentence = stolen
+      ? (event.to === me ? `You stole 1 ${word} Aether from ${target.fighter.name}` : `${actor.fighter.name} stole 1 ${word} Aether from you`)
+      : (lostSide === me ? `${actor.fighter.name} removed 1 ${word} Aether from you` : `You removed 1 ${word} Aether from ${target.fighter.name}`);
+    // Words: added under the skill in the info box (or on its own for a channel's last turn), and read out.
+    const line = el('p', { class: `ff-aether-taken ${good ? 'is-good' : 'is-bad'}` }, crystal(type), el('b', {}, `${sentence}.`));
+    if (move && move.skill === event.skill) {
+      $('#info').append(line);
+      for (const at of ['#pb-move-body', '#cl-move-body']) $(at)?.append(line.cloneNode(true));
+    } else {
+      info(el('h3', {}, `${event.skill || actor.fighter.name}: ${stolen ? 'steals' : 'removes'} 1 ${word} Aether`), line);
+    }
+    $('#announce').textContent = `${sentence}.`;
+    // Recent moves: a gem with +1 or -1 on the row of the skill that took it.
+    let row = move && move.skill === event.skill ? move : event.skill && ticks.get(event.skill);
+    if (!row && event.skill) {
+      const skill = allSkills(actor.fighter).find(entry => entry.name === event.skill);
+      if (skill) {
+        row = { mine: actor.side === me, face: actor.fighter.portrait, icon: skill.icon, skill: skill.name, targets: [target.fighter.name], hits: [], note: '', tick: true };
+        ticks.set(event.skill, row);
+        (battle.recent ||= []).push(row);
+      }
+    }
+    if (row) {
+      (row.aether ||= []).push({ type, good, sign: stolen && event.to === me ? '+' : '-' });
+      renderRecent();
+    }
+    // The gem: from your bar if it's yours, else from the character it's taken from; to your bar if you
+    // took it, else to the enemy who took it. A removed gem shatters where it was.
+    const from = lostSide === me ? spotOf(aetherChip(type)) || faceSpot(event.target) : faceSpot(event.target);
+    const to = !stolen ? null : event.to === me ? spotOf(aetherChip(type)) || faceSpot(event.actor) : faceSpot(event.actor);
+    aetherPop(from, `-1 ${word.toUpperCase()}`, lostSide !== me);
+    if (lostSide === me) aetherFlash(type, null, false);
+    await flyAether(type, from, to, `${word.toUpperCase()} AETHER`, !stolen);
+    renderBattle();
+    if (stolen) {
+      aetherPop(to, `+1 ${word.toUpperCase()}`, event.to === me);
+      aetherFlash(type, event.to === me ? null : event.actor, true);
+    }
+    if (lostSide === me) aetherFlash(type, null, false);
+    await wait(stolen ? 700 : 300);
   }
 
   function endMatch() {

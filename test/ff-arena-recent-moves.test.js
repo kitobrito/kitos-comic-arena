@@ -23,6 +23,7 @@ function harness(random = 0.6) {
     info: noop, el: noop, rich: noop, itemsLine: noop, $: () => dom, cardOf: () => dom, cardsOf: () => [dom],
     Scene: { cast: noop, play: noop }, window: {}, fx: noop, within: noop, wait: noop, fxProfile: noop,
     setHp: noop, setShown: noop, shownKey: ref => `${ref.side}-${ref.slot}`, number: noop, ITEM_INFO: { health: { name: 'Health Potion', text: '' } },
+    hasDrink: () => false, sameRef: (a, b) => a && b && a.side === b.side && a.slot === b.slot, AETHER_WORD: {},
   };
   const recorder = app.slice(app.indexOf('  function recordHit('), app.indexOf('  // ---- Phone battle'));
   const playback = app.slice(app.indexOf('  async function playEvents('), app.indexOf('  function endMatch()'));
@@ -84,6 +85,7 @@ test('a Thunder chain is recorded, and later Fire ticks have their own row', asy
 test('direct damage and Pickpocket healing belong to their own casts', async () => {
   const { game, battle, play, hits } = harness(0);
   game.teams[0][2].hp = 70;
+  game.teams[0][2].luck = 0; // one item, so the note reads Stole 1
   await play(E.execute(game, [
     { slot: 1, skill: 0, target: { side: 1, slot: 0 } },
     { slot: 2, skill: 1, target: { side: 1, slot: 1 } },

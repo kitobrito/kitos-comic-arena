@@ -66,9 +66,9 @@
   const STATUS_KINDS = [
     ['stun', 'stunned'], ['sleep', 'asleep'], ['invulnerable', 'invulnerable'], ['defense', 'destructible defense'],
     ['reduce', 'damage reduction'], ['afflict', 'an affliction'], ['bleed', 'bleeding'], ['channel', 'a damage-over-time hit'],
-    ['tax', 'higher skill costs'], ['silence', 'silenced'], ['mark', 'marked'], ['expose', 'exposed'], ['boost', 'extra damage'],
+    ['tax', 'higher skill costs'], ['silence', 'silenced'], ['mark', 'marked'], ['expose', 'exposed'], ['boost', 'extra damage'], ['temper', 'extra damage on the next hit'],
     ['regen', 'regen'], ['counter', 'a counter'], ['reflect', 'a reflect'], ['ignore', 'ignoring effects'], ['freeze', 'paralyzed cooldowns'],
-    ['mode', 'a state'], ['leech', 'being drained'],
+    ['mode', 'a state'], ['leech', 'being drained'], ['blind', 'blinded'],
   ].map(([id, name]) => ({ id, name }));
 
   const n = (key, label, min, max, extra = {}) => ({ key, label, kind: 'int', min, max, ...extra });
@@ -82,13 +82,19 @@
    */
   const EFFECTS = {
     damage: { name: 'Damage', harmful: true, text: 'Deals damage. Damage reduction and destructible defense take some of it, unless it is piercing.',
-      params: [n('amount', 'Damage', 0, 200, { default: 20 }), { key: 'piercing', label: 'Piercing (ignores damage reduction)', kind: 'bool' }] },
+      params: [n('amount', 'Damage', 0, 200, { default: 20 }), { key: 'piercing', label: 'Piercing (ignores damage reduction)', kind: 'bool' },
+        { key: 'luckPiercing', label: 'Piercing when the skill spends a Luck point on a bleed (Dagger Stab)', kind: 'bool', needs: 'luck' }] },
     afflict: { name: 'Affliction damage over time', harmful: true, text: 'Affliction damage now and on each of the user\'s next turns. Goes through damage reduction and destructible defense.',
       params: [n('amount', 'Damage each turn', 0, 100, { default: 5 }), n('turns', 'Hits in all (turns)', 1, 10, { default: 3 }),
-        n('now', 'First hit (blank: same as the others)', 0, 100, { optional: true }), { key: 'once', label: 'All at once (one hit, nothing after)', kind: 'bool' }] },
+        n('damageDown', 'Lower non-affliction damage after each hit', 0, 100, { optional: true }), n('now', 'First hit (blank: same as the others)', 0, 100, { optional: true }), { key: 'once', label: 'All at once (one hit, nothing after)', kind: 'bool' },
+        { key: 'delay', label: 'No hit now: the hits start on the user\'s next turn', kind: 'bool' },
+        { key: 'noWrath', label: 'Gets no bonus from Wrath of a Snake stacks', kind: 'bool' }] },
+    randomFollowup: { name: 'Random follow-up hits', text: 'The user hits a random enemy on each of their next turns.',
+      params: [n('amount', 'Damage each hit', 0, 100, { default: 10 }), n('turns', 'Duration including the cast turn', 2, 10, { default: 3 })] },
     channel: { name: 'Damage each turn', harmful: true, text: 'Damage now and on each of the user\'s next turns, `turns` hits in all. Its class decides if a stun or invulnerability stops it.',
       params: [n('amount', 'Damage each hit', 0, 100, { default: 10 }), n('turns', 'Hits in all (turns)', 1, 10, { default: 2 }),
         { key: 'piercing', label: 'Piercing', kind: 'bool' }, { key: 'drainHealth', label: 'Steals health instead of dealing damage', kind: 'bool' },
+        { key: 'endless', label: 'Keeps hitting every turn until its class ends it (Coil)', kind: 'bool' },
         n('finalDamage', 'Extra piercing damage on the last hit', 0, 100, { optional: true }), n('combo', 'Combo points for the user each hit', 0, 5, { optional: true, needs: 'combo' }),
         { key: 'healMissing', label: 'Heals the user this share of their missing health on the last hit (%)', kind: 'percent', optional: true },
         n('lowCooldownUp', 'Each hit on a target at 50 health or less adds this many turns to their cooldowns', 0, 3, { optional: true })] },
@@ -102,7 +108,7 @@
       params: [n('perPoint', 'Damage per combo point', 1, 50, { default: 10 }), { key: 'piercing', label: 'Piercing', kind: 'bool' }] },
     stun: { name: 'Stun', harmful: true, text: 'They can\'t use skills. Can stop only their harmful or only their helpful skills.',
       params: [turns(5), { key: 'only', label: 'Stuns', kind: 'select', options: [{ value: '', name: 'Every skill' }, { value: 'harmful', name: 'Only harmful skills' }, { value: 'helpful', name: 'Only helpful skills' }] }] },
-    sleep: { name: 'Sleep', harmful: true, text: 'Stunned; the next skill that damages them deals extra damage, and any damage wakes them.',
+    sleep: { name: 'Sleep', harmful: true, text: 'Their skills are stunned and their cooldowns are paralyzed; the next skill that damages them deals extra damage, and any damage wakes them.',
       params: [turns(5), n('bonus', 'Extra damage on the hit that wakes them', 0, 100, { default: 10 })] },
     tax: { name: 'Raise their skill costs', harmful: true, text: 'Their skills cost more random aether. Doesn\'t stack; using it again refreshes it.',
       params: [n('amount', 'More random aether', 1, 5, { default: 1 }), turns(5)] },
@@ -114,8 +120,8 @@
     expose: { name: 'Expose', harmful: true, text: 'Their damage reduction and invulnerability don\'t work.', params: [turns(5)] },
     burnAether: { name: 'Remove aether', harmful: true, text: 'Removes 1 aether of one of these colours from their team, if they have one.',
       params: [{ key: 'from', label: 'Colours it can take', kind: 'aethers' }] },
-    steal: { name: 'Pickpocket items', harmful: true, text: 'Steals different random items, like the Thief: Health Potion, Mana Potion, Knife Sharpener, Iron Ring or Lucky Coin.',
-      params: [n('count', 'Items', 1, 5, { default: 1 })] },
+    steal: { name: 'Pickpocket items', harmful: true, text: 'Steals different random items, like the Thief: Health Potion, Mana Potion, Knife Sharpener, Iron Ring or Lucky Coin. Can spend Luck points for 1 more item.',
+      params: [n('count', 'Items', 1, 5, { default: 1 }), n('luck', 'Luck points it spends for 1 more item', 0, 3, { optional: true, needs: 'luck' })] },
     heal: { name: 'Heal', text: 'Restores health. Can bring a fallen ally back, which can make the skill\'s cooldown longer for good.',
       params: [n('amount', 'Health', 0, 200, { default: 20 }), { key: 'revives', label: 'Can be used on a fallen ally', kind: 'bool' },
         n('cooldownUp', 'Turns added to the cooldown for every revive', 0, 10, { optional: true })] },
@@ -124,7 +130,8 @@
     defense: { name: 'Destructible defense', text: 'Absorbs damage until it is used up or runs out.',
       params: [n('amount', 'Defense', 0, 200, { default: 20 }), turns(10)] },
     reduce: { name: 'Damage reduction', text: 'They take this much less damage from each hit (not affliction or piercing damage).',
-      params: [n('amount', 'Less damage', 0, 100, { default: 10 }), turns(10), against] },
+      params: [n('amount', 'Less damage', 0, 100, { default: 10 }), n('percent', 'Percent reduction', 0, 100, { optional: true }),
+        { key: 'unpierceable', label: 'Works on piercing damage', kind: 'bool' }, turns(10), against] },
     invulnerable: { name: 'Invulnerable', text: 'Harmful skills can\'t target them (Bypassing skills still can).',
       params: [turns(5), against, n('luckOnEnd', 'Luck points for the user when it ends', 0, 3, { optional: true, needs: 'luck' })] },
     counter: { name: 'Counter', text: 'The first harmful skill used on them does nothing (Uncounterable skills get through). Can hurt and stun its user.',
@@ -136,6 +143,8 @@
         { value: 'nonDamage', name: 'Harmful non-damage effects' }, { value: 'harmful', name: 'Every harmful effect' }] }] },
     boost: { name: 'Extra damage', text: 'Their skills deal this much more damage (not affliction damage). Stacks.',
       params: [n('amount', 'More damage', 0, 50, { default: 5 }), turns(10)] },
+    temper: { name: 'Extra damage on the next hit', text: 'Their next non-affliction hit deals this much more. Stacks; each hit uses one stack, so a multi-hit skill uses one per hit. Lasts until used (Temper).',
+      params: [n('amount', 'More damage', 1, 50, { default: 5 }), { key: 'all', label: 'Also works on affliction damage', kind: 'bool' }] },
     cleanse: { name: 'Cleanse', text: 'Takes effects off them: every harmful one, every helpful one, or every one of a kind.',
       params: [{ key: 'kind', label: 'Takes off', kind: 'select', options: [{ value: 'harmful', name: 'Every harmful effect from enemies' },
         { value: 'helpful', name: 'Every helpful effect from their own team' }, ...STATUS_KINDS.map(kind => ({ value: kind.id, name: `Every ${kind.name} effect` }))] }] },
@@ -143,8 +152,19 @@
       params: [{ key: 'label', label: 'State name', kind: 'text', max: 30 }, turns(10), { key: 'lingers', label: 'Lasts through the user\'s next turn', kind: 'bool' }] },
     fastChannel: { name: 'Finish next channel instantly', text: 'The user’s next harmful channeled skill deals all hits immediately. Until then, the user’s other skills can cost more random aether (Stop Time).',
       params: [n('tax', 'Extra random aether on the user\'s other skills until then', 0, 5, { optional: true })] },
+    // Kraken (kito, Dec 28).
+    blind: { name: 'Blind', harmful: true, text: 'Their next harmful skill misses and does nothing. Lasts until it makes them miss. With damage classes ticked, only skills of those classes miss. Blinding them again doesn\'t stack.',
+      params: [against] },
+    soak: { name: 'Take more damage', harmful: true, text: 'They take this much more damage from every hit of skills of these classes, whoever uses them (Waterga).',
+      params: [n('amount', 'More damage', 1, 50, { default: 5 }), turns(5), against] },
+    snare: { name: 'Counter their next skill', harmful: true, text: 'The first harmful skill they use is countered: it does nothing, and they take damage and can be blinded (Tentacle Counter). Uncounterable skills get through.',
+      params: [turns(5), n('amount', 'Damage to them when it counters', 0, 100, { optional: true }),
+        { key: 'blindsAll', label: 'Blinds them for every class of skill when it counters', kind: 'bool' }] },
+    redirect: { name: 'Draw attacks', text: 'Harmful skills the enemy uses on this character\'s team land on them instead (Ink Defense).',
+      params: [turns(5), { key: 'blinds', label: 'Blinds whoever uses a harmful skill on them', kind: 'bool' }] },
     busy: { name: 'Can\'t use new skills', text: 'They can\'t use a new skill while it lasts (Swarm of Bats puts it on the user).', params: [turns(5)] },
     combo: { name: 'Combo points', needs: 'combo', text: 'Gives combo points, up to the passive\'s most.', params: [n('amount', 'Points', 1, 10, { default: 1 })] },
+    luck: { name: 'Luck points', needs: 'luck', text: 'Gives Luck points, up to the passive\'s most (Thief Gloves).', params: [n('amount', 'Points', 1, 5, { default: 1 })] },
   };
 
   /** Conditions any effect can have. */
@@ -199,6 +219,7 @@
         const number = int(value, 0, 100);
         if (number) effect[param.key] = number / 100;
       } else if (param.kind === 'bool') {
+        if (param.needs === 'luck' && !passive?.luckMax) continue;
         if (value === true || value === 'true' || value === 'on') effect[param.key] = true;
       } else if (param.kind === 'select') {
         const option = param.options.find(entry => entry.value === value);
@@ -230,7 +251,7 @@
       const count = int(raw?.count, 1, 3);
       if (count && count > 1) effect.count = count;
     }
-    if (type === 'combo' && !effect.on) effect.on = 'self';
+    if ((type === 'combo' || type === 'luck') && !effect.on) effect.on = 'self';
     if (type === 'afflict' && effect.once) delete effect.turns;
     return effect;
   }
@@ -328,7 +349,10 @@
     if (!raw || raw.none) return null;
     const wins = int(raw.wins, 1, 100) ?? 5;
     const groups = (Array.isArray(raw.groups) ? raw.groups : []).filter(id => GROUPS.some(group => group.id === id));
-    const characters = (Array.isArray(raw.characters) ? raw.characters : []).filter(id => rosterIds.includes(id) && id !== fighter.id).slice(0, 6);
+    // Built-in missions can refer to a fighter who has not been launched yet.
+    const pending = (fighter.mission?.characters || []).filter(id => !rosterIds.includes(id));
+    const selected = (Array.isArray(raw.characters) ? raw.characters : []).filter(id => rosterIds.includes(id) && id !== fighter.id);
+    const characters = [...new Set([...pending, ...selected])].slice(0, 6);
     const modes = (Array.isArray(raw.modes) ? raw.modes : []).filter(id => MODES.some(mode => mode.id === id));
     const mission = {
       id: fighter.id, name: text(raw.name, 60) || `Unlock ${fighter.name}`, wins, inRow: Boolean(raw.inRow),
@@ -406,37 +430,46 @@
   function sentence(effect, who) {
     const t = effect.turns || 1;
     switch (effect.type) {
-      case 'damage': return `Deals ${effect.amount}${effect.piercing ? ' piercing' : ''} damage to ${who}.`;
+      case 'damage': return `Deals ${effect.amount}${effect.piercing ? ' piercing' : ''} damage to ${who}${effect.luckPiercing && !effect.piercing ? ' (piercing when it spends a Luck point)' : ''}.`;
       case 'afflict': return effect.once ? `Deals ${effect.amount} affliction damage to ${who}.`
+        : effect.delay ? `Deals ${effect.amount} affliction damage to ${who} on each of the user's next ${plural(t - 1, 'turn')}.`
         : `Deals ${effect.now ?? effect.amount} affliction damage to ${who}, then ${effect.amount} each turn for ${plural(t - 1, 'turn')}.`;
-      case 'channel': return `Deals ${effect.amount}${effect.piercing ? ' piercing' : ''} damage to ${who} each turn for ${plural(t, 'turn')}.`;
+      case 'randomFollowup': return `Hits a random enemy for ${effect.amount} on each of the next ${plural(t - 1, 'turn')}.`;
+      case 'channel': if (effect.endless) return `Deals ${effect.amount}${effect.piercing ? ' piercing' : ''} damage to ${who} every turn until it ends.`;
+        return `Deals ${effect.amount}${effect.piercing ? ' piercing' : ''} damage to ${who} each turn for ${plural(t, 'turn')}.`;
       case 'chain': return `Deals ${effect.amount}${effect.piercing ? ' piercing' : ''} damage to ${who}, then jumps to a different enemy each turn until every enemy has been hit.`;
       case 'leech': return `Steals ${effect.amount} health from ${who}${t > 1 ? ` each turn for ${plural(t, 'turn')}` : ''}${effect.low ? ` (${effect.amount + effect.low} at 50 health or less)` : ''}.`;
       case 'bleed': return `Spends ${plural(effect.luck || 0, 'Luck point')} to make ${who} bleed for ${effect.amount} piercing damage each turn for ${plural(t, 'turn')}.`;
       case 'comboStrike': return `Spends all combo points to deal ${effect.perPoint} damage per point to ${who}.`;
       case 'stun': return `Stuns ${effect.only ? `the ${effect.only} skills of ` : ''}${who} for ${plural(t, 'turn')}.`;
-      case 'sleep': return `Puts ${who} to sleep for ${plural(t, 'turn')}: the next damaging skill on them deals ${effect.bonus} more and wakes them.`;
+      case 'sleep': return `Puts ${who} to sleep for ${plural(t, 'turn')}: their skills are stunned, their cooldowns are paralyzed, and the next damaging skill on them deals ${effect.bonus} more and wakes them.`;
       case 'tax': return `${who[0].toUpperCase()}${who.slice(1)}'s skills cost ${effect.amount} more random aether for ${plural(t, 'turn')}.`;
       case 'silence': return `Silences ${who} for ${plural(t, 'turn')}: their skills keep only their damage and each new skill they use deals them ${effect.extra} damage.`;
       case 'freeze': return `Paralyzes ${who}'s cooldowns for ${plural(t, 'turn')}.`;
       case 'mark': return `The next new skill the user uses on ${who} steals ${effect.amount} health from them.`;
       case 'expose': return `${who[0].toUpperCase()}${who.slice(1)} can't reduce damage or become invulnerable for ${plural(t, 'turn')}.`;
       case 'burnAether': return `Removes 1 aether from ${who}'s team.`;
-      case 'steal': return `Steals ${plural(effect.count || 1, 'random item')} from ${who}.`;
+      case 'steal': return `Steals ${plural(effect.count || 1, 'random item')} from ${who}${effect.luck ? ` (1 more if the user spends ${plural(effect.luck, 'Luck point')})` : ''}.`;
       case 'heal': return `Heals ${who} ${effect.amount} health${effect.revives ? '. Can bring back a fallen ally' : ''}.`;
       case 'regen': return `Heals ${who} ${effect.amount} health and cleanses their afflictions each turn for ${plural(t, 'turn')}.`;
       case 'defense': return `Gives ${who} ${effect.amount} destructible defense for ${plural(t, 'turn')}.`;
-      case 'reduce': return `Gives ${who} ${effect.amount} damage reduction${effect.against ? ` against ${effect.against.join(' and ')} skills` : ''} for ${plural(t, 'turn')}.`;
+      case 'reduce': return `Gives ${who} ${effect.percent ? `${effect.percent}%` : effect.amount} damage reduction${effect.against ? ` against ${effect.against.join(' and ')} skills` : ''} for ${plural(t, 'turn')}.`;
       case 'invulnerable': return `Makes ${who} invulnerable${effect.against ? ` to ${effect.against.join(' and ')} skills` : ''} for ${plural(t, 'turn')}.`;
       case 'counter': return `${who[0].toUpperCase()}${who.slice(1)} counters the first harmful skill used on them for ${plural(t, 'turn')}.`;
       case 'reflect': return `${who[0].toUpperCase()}${who.slice(1)} reflects the first harmful skill used on them for ${plural(t, 'turn')}.`;
       case 'ignore': return `${who[0].toUpperCase()}${who.slice(1)} ignores ${{ stun: 'stuns', damage: 'damage', nonDamage: 'harmful non-damage effects' }[effect.what] || 'harmful effects'} for ${plural(t, 'turn')}.`;
       case 'boost': return `${who[0].toUpperCase()}${who.slice(1)} deals ${effect.amount} more damage for ${plural(t, 'turn')}.`;
+      case 'temper': return `The next ${effect.all ? '' : 'non-affliction '}hit ${who} deals is increased by ${effect.amount} (stacks). If their skill hits more than once, each hit uses a stack.`;
       case 'cleanse': return `Cleanses ${effect.kind === 'helpful' ? 'helpful' : effect.kind === 'harmful' ? 'harmful' : (STATUS_KINDS.find(k => k.id === effect.kind)?.name || effect.kind)} effects from ${who}.`;
       case 'mode': return `${who[0].toUpperCase()}${who.slice(1)} enters ${effect.label || effect.mode} for ${plural(t, 'turn')}.`;
       case 'fastChannel': return `The next harmful channeled skill deals all hits immediately.${effect.tax ? ` Until then, the user's other skills cost ${effect.tax} extra random aether.` : ''}`;
       case 'busy': return `${who[0].toUpperCase()}${who.slice(1)} can't use a new skill for ${plural(t, 'turn')}.`;
+      case 'blind': return `Blinds ${who}: their next harmful ${effect.against ? `${effect.against.join(' or ')} ` : ''}skill misses.`;
+      case 'soak': return `${who[0].toUpperCase()}${who.slice(1)} take${who === 'one enemy' ? 's' : ''} ${effect.amount} more damage from ${effect.against ? `${effect.against.join(' and ')} ` : ''}skills for ${plural(t, 'turn')}.`;
+      case 'snare': return `Counters the first harmful skill ${who} uses in the next ${plural(t, 'turn')}${effect.amount ? `, dealing ${effect.amount} damage to them` : ''}${effect.blindsAll ? ' and blinding them' : ''}.`;
+      case 'redirect': return `For ${plural(t, 'turn')}, harmful skills on ${who}'s team go to ${who}${effect.blinds ? ', and whoever uses one on them is blinded' : ''}.`;
       case 'combo': return `The user gains ${plural(effect.amount, 'combo point')}.`;
+      case 'luck': return `The user gains ${plural(effect.amount, 'Luck point')}.`;
       default: return '';
     }
   }

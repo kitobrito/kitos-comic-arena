@@ -271,6 +271,10 @@ body:has(#battle:not([hidden])) {
 .ff-badge { display: inline-flex; align-items: center; gap: 3px; margin-top: 2px; padding: 1px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; letter-spacing: 1px; background: rgba(5, 10, 50, .7); border: 1px solid var(--ff-border-soft); }
 .ff-combo i { width: 7px; height: 7px; border-radius: 50%; border: 1px solid #c9ffd9; background: transparent; }
 .ff-combo i.on { background: #6cff9a; box-shadow: 0 0 6px #6cff9a; }
+/* Marilith's Wrath of a Snake: her sword stacks, in red. */
+.ff-wrath { color: #ffb3a8; }
+.ff-wrath i { border-color: #ffb3a8; }
+.ff-wrath i.on { background: #ff5a3c; box-shadow: 0 0 6px #ff5a3c; }
 .ff-affinity { color: var(--affinity); border-color: var(--affinity); text-shadow: 0 0 6px var(--affinity), 1px 1px 0 #000; }
 .ff-skill.is-boosted { border-color: #ffe98a; box-shadow: 0 0 12px rgba(255, 220, 120, .85); }
 .ff-skill.is-changed::after { content: 'x2'; position: absolute; right: 2px; top: 1px; font-size: 11px; font-weight: 800; color: var(--ff-teal); }
@@ -281,6 +285,12 @@ body:has(#battle:not([hidden])) {
 .ff-number { position: fixed; z-index: 60; pointer-events: none; font: 800 30px/1 var(--ff-title); color: #fff; translate: -50% -50%;
   text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; }
 .ff-number.heal { color: #7dff9c; }
+/* The Thief's stolen potions (kito, Dec 28): +15 HEALTH, and +1 of the Aether colour he drank. */
+.ff-number.potion { font-size: 24px; white-space: nowrap; }
+.ff-number.aether-strength { color: #ff6f6f; }
+.ff-number.aether-intelligence { color: #7fb2ff; }
+.ff-number.aether-vitality { color: #74e391; }
+.ff-number.aether-wisdom { color: #ffffff; }
 .ff-number.small { font-size: 18px; color: #cfe3ff; }
 
 .ff-end { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: rgba(2, 4, 20, .6); }
@@ -484,6 +494,7 @@ body:has(#battle:not([hidden])) {
   .ff-info p { font-size: 2.3vw; }
   .ff-number { font-size: 6vw; }
   .ff-number.small { font-size: 3.6vw; }
+  .ff-number.potion { font-size: 4.6vw; }
 }
 
 /* ---- Battle, laid out like kito's mockups ------------------------------------------------------- */
@@ -930,7 +941,7 @@ body:has(#select:not([hidden]))::before { display: none; }
   .ff-roster { padding: calc(1.2 * var(--u)) calc(1.6 * var(--u)) calc(1.4 * var(--u)); min-height: 0; }
   .ff-roster .ff-heading { padding-bottom: calc(.8 * var(--u)); border-bottom: calc(.3 * var(--u)) solid #f3f5ff; }
   /* Seven faces fit on one row, and the faces scroll if more characters come, so the aether key below never gets cut off. */
-  .ff-roster-grid { gap: calc(1 * var(--u)); grid-template-columns: repeat(8, minmax(0, 1fr)); min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #f3f5ff #080f6a; }
+  .ff-roster-grid { gap: calc(1 * var(--u)); grid-template-columns: repeat(9, minmax(0, 1fr)); min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #f3f5ff #080f6a; }
   .ff-roster-item { padding: calc(.6 * var(--u)) calc(.6 * var(--u)) calc(.3 * var(--u)); border-width: calc(.3 * var(--u)); border-radius: calc(1 * var(--u)); }
   .ff-roster-item span { font-size: calc(1.6 * var(--u)); padding: calc(.5 * var(--u)) 0 0; min-height: calc(4 * var(--u)); }
   .ff-roster-item[aria-selected="true"] { border-width: calc(.45 * var(--u)); }
@@ -1607,3 +1618,36 @@ body.ff-hide-field .ff-card.is-dead .ff-card-tags { display: none; }
 }
 .ff-costup.is-phone { position: static; grid-column: 1; grid-row: 1 / 3; place-self: start end; margin: calc(.3 * var(--u)) calc(.5 * var(--u)) 0 0; font-size: calc(3 * var(--u)); --o: calc(.3 * var(--u)); }
 .ff-costup.is-classic { top: calc(.2 * var(--c)); right: calc(.4 * var(--c)); font-size: calc(3.6 * var(--c)); --o: calc(.3 * var(--c)); }
+
+/* ---- Stolen and removed aether (kito, Dec 28) ---------------------------------------------------- */
+/* The gem itself flies from the team that loses it to the one that takes it, big and in its colour. */
+.ff-aether-fly { position: fixed; z-index: 75; pointer-events: none; translate: -50% -17px; transform-origin: 50% 17px; display: grid; justify-items: center; gap: 4px; }
+.ff-aether-fly .ff-crystal { width: 30px; height: 34px; vertical-align: 0;
+  filter: drop-shadow(0 0 6px var(--gem)) drop-shadow(0 0 14px var(--gem)) drop-shadow(1px 2px 0 rgba(0, 0, 0, .8)); }
+.ff-aether-fly b { font: 800 11px/1 var(--ff-title); letter-spacing: .06em; color: #fff; white-space: nowrap; padding: 3px 6px 2px;
+  border: 2px solid var(--gem); border-radius: 4px; background: rgba(6, 10, 40, .92); box-shadow: 0 0 10px var(--gem); }
+.ff-aether-fly.is-burn .ff-crystal { filter: drop-shadow(0 0 6px #ff6a3d) drop-shadow(0 0 14px var(--gem)) drop-shadow(1px 2px 0 rgba(0, 0, 0, .8)); }
+.ff-aether-pop { font-size: 20px; z-index: 76; }
+.ff-aether-pop.is-good { color: #7dff9c; }
+.ff-aether-pop.is-bad { color: #ff7b8a; }
+/* The aether bar gem (yours) or the enemy card that gained or lost it glows in that colour for a moment. */
+.ff-aether-count.is-aether-gained, .ff-aether-count.is-aether-lost { position: relative; border-radius: 6px; animation: ff-aether-glow 1s ease-out 2; }
+.ff-aether-count.is-aether-gained .chakra-box { animation: ff-aether-bump 1s ease-out 2; }
+.ff-aether-count.is-aether-lost .chakra-box { animation: ff-aether-shake .5s ease-in-out 2; }
+.ff-aether-count.is-aether-lost b { color: #ff7b8a; }
+.ff-aether-count.is-aether-gained b { color: #7dff9c; }
+.ff-card.is-aether-gained { animation: ff-aether-glow 1s ease-out 2; }
+@keyframes ff-aether-glow { 0% { box-shadow: 0 0 0 3px var(--gem), 0 0 18px 6px var(--gem); background-color: color-mix(in srgb, var(--gem) 55%, transparent); }
+  70% { box-shadow: 0 0 0 2px var(--gem), 0 0 10px 2px var(--gem); background-color: color-mix(in srgb, var(--gem) 25%, transparent); }
+  100% { box-shadow: 0 0 0 0 transparent; background-color: transparent; } }
+@keyframes ff-aether-bump { 0% { transform: scale(1.9); } 40% { transform: scale(1.3); } 100% { transform: scale(1); } }
+@keyframes ff-aether-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px) rotate(-8deg); } 75% { transform: translateX(3px) rotate(8deg); } }
+/* In words: under the skill in the info box, and on its row in recent moves. */
+.ff-aether-taken { display: flex; align-items: center; gap: .45em; margin-top: .35em; }
+.ff-aether-taken .ff-crystal { width: 1.3em; height: 1.45em; vertical-align: 0; flex: none; }
+.ff-aether-taken.is-good b { color: #7dff9c; }
+.ff-aether-taken.is-bad b { color: #ff7b8a; }
+.pb-recent-aether { display: inline-flex; align-items: center; gap: .15em; margin-left: .35em; font-weight: 800; }
+.pb-recent-aether.is-good { color: #7dff9c; }
+.pb-recent-aether.is-bad { color: #ff7b8a; }
+.pb-recent-aether .ff-crystal { width: 1.05em; height: 1.2em; vertical-align: 0; }
