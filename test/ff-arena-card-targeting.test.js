@@ -73,7 +73,7 @@ test('parts that are left out, like a character\'s skill buttons, keep their own
 });
 
 test('the phone card and the computer rows all use it', () => {
-  assert.match(app, /return pickAnywhere\(el\('div', \{\n\s+class: `ff-card character-card pb-card/);
+  assert.match(app, /return withPortraitTip\(pickAnywhere\(el\('div', \{\n\s+class: `ff-card character-card pb-card/);
   assert.match(app, /if \(side === them\) return pickAnywhere\(/);
   assert.match(app, /effects\(fighterUnit\)\), fighterUnit, '\.ff-skills, \.ff-queued'\);/);
 });

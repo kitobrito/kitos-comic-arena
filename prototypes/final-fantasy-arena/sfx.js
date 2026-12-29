@@ -99,6 +99,10 @@
     'master-awakening-breath': 'strength-up',     // strength up, the blue aura rising
     'master-retaliatory-strikes': 'shield-guard', // shield guard, the barrier of palms
     'master-evasion-guard': 'cloak-guard',        // cloak guard (108_se11), turning the blow aside
+    'knight-sword-lunge': 'big-slash',            // big slash (100_se09), the lunge
+    'knight-shield-slam': 'big-hit',              // big hit (100_se05), the shield bash
+    'knight-shield-throw': 'knife-slash',         // knife slash (100_se07), the shield spinning through the air
+    'knight-shield-guard': 'shield-guard',        // shield guard (108_se04), the dome
   };
   const CLASS_SOUNDS = {
     Physical: 'small-hit',                         // small hit (100_se03)

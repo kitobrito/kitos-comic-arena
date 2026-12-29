@@ -12,7 +12,7 @@
   const E = window.FFArenaEngine;
   const NEWS = window.FFArenaNews || [];
   // Bump when battle sprite sheets (art/sprites/) are recut, so browsers drop their cached copies.
-  const SPRITE_VERSION = 'master-1';
+  const SPRITE_VERSION = 'knight-1';
   // Missions (missions.js): a fighter with a mission stays locked until it's done. Kept in this browser for now.
   const M = window.FFArenaMissions;
   let missionState = M ? M.load() : { wins: {}, done: [] };
@@ -408,32 +408,38 @@
 
   function card(fighterUnit, targetable) {
     const game = battle.game;
-    return el('button', {
+    return withPortraitTip(el('button', {
       type: 'button',
       class: `ff-card character-card${standing(fighterUnit) ? '' : ' is-dead'}${targetable ? ' is-targetable' : ''}${E.stunned(game, fighterUnit) ? ' is-stunned' : ''}`,
       dataset: { characterId: fighterUnit.id, sideIndex: String(fighterUnit.side), slot: String(fighterUnit.slot) },
       'aria-label': `${fighterUnit.fighter.name}, ${hpOf(fighterUnit)} health${targetable ? ', can be targeted' : ''}`,
       onclick: () => clickCard(fighterUnit),
     }, el('img', { class: 'character-face', src: faceOf(fighterUnit), alt: '' }),
-    nameLine(fighterUnit.fighter.name, { class: 'ff-card-name' }), passiveBadge(fighterUnit), hpBox(fighterUnit));
+    nameLine(fighterUnit.fighter.name, { class: 'ff-card-name' }), passiveBadge(fighterUnit), hpBox(fighterUnit)), fighterUnit);
   }
 
-  // Combo points and the Black Mage's affinity, shown under the name.
+  // Combo points and the Black Mage's affinity, shown under the name. A counter badge has its points as dots, and also as a
+  // number, which the phone and classic layouts show on the portrait where the dots don't fit (kito, Dec 29: the Black
+  // Belt "does not show how much of combo points stacks I had").
+  function counterBadge(kind, label, count, most, title, extra = '') {
+    return el('span', { class: `ff-badge ff-combo${kind ? ` ff-${kind}` : ''}${extra}`, dataset: { [kind || 'combo']: String(count) }, title },
+      el('span', { class: 'ff-badge-label' }, `${label} `), ...Array.from({ length: most }, (_, i) => el('i', { class: i < count ? 'on' : '' })),
+      el('b', { class: 'ff-badge-count' }, `${count}/${most}`));
+  }
   function passiveBadge(fighterUnit) {
     const passive = fighterUnit.fighter.passive;
     if (!passive || !standing(fighterUnit)) return null;
-    if (passive.comboMax) {
-      return el('span', { class: 'ff-badge ff-combo', dataset: { combo: String(fighterUnit.combo) }, title: passive.name },
-        'COMBO ', ...Array.from({ length: passive.comboMax }, (_, i) => el('i', { class: i < fighterUnit.combo ? 'on' : '' })));
-    }
-    if (passive.luckMax) {
-      return el('span', { class: 'ff-badge ff-combo ff-luck', dataset: { luck: String(fighterUnit.luck) }, title: passive.name },
-        'LUCK ', ...Array.from({ length: passive.luckMax }, (_, i) => el('i', { class: i < fighterUnit.luck ? 'on' : '' })));
-    }
+    if (passive.comboMax) return counterBadge('', 'COMBO', fighterUnit.combo, passive.comboMax, `${passive.name}: ${fighterUnit.combo} of ${passive.comboMax} combo points`);
+    if (passive.luckMax) return counterBadge('luck', 'LUCK', fighterUnit.luck, passive.luckMax, `${passive.name}: ${fighterUnit.luck} of ${passive.luckMax} Luck points`);
     if (passive.wrathMax) {
       const wrath = wrathOf(fighterUnit);
-      return el('span', { class: 'ff-badge ff-combo ff-wrath', dataset: { wrath: String(wrath) }, title: passive.name },
-        'WRATH ', ...Array.from({ length: passive.wrathMax }, (_, i) => el('i', { class: i < wrath ? 'on' : '' })));
+      return counterBadge('wrath', 'WRATH', wrath, passive.wrathMax, `${passive.name}: ${wrath} of ${passive.wrathMax} sword stacks`);
+    }
+    // Ruse (the Knight): how many of the 3 new skills he has used, and a lit badge while he holds the miss.
+    if (passive.ruse) {
+      const held = Boolean(battle.game && E.statusesOf(battle.game, fighterUnit, 'ruse').length);
+      const count = held ? passive.ruse : fighterUnit.ruseCount || 0;
+      return counterBadge('ruse', 'RUSE', count, passive.ruse, `${passive.name}: ${held ? 'the next enemy harmful skill on him misses' : `${count} of ${passive.ruse} new skills`}`, held ? ' is-ready' : '');
     }
     if (fighterUnit.affinity) {
       const affinity = AFFINITY_INFO[fighterUnit.affinity] || { name: fighterUnit.affinity, colour: '#fff' };
@@ -466,6 +472,10 @@
     reflectMark: () => 'Marked by Reflecting Strike: the next harmful skill used on the Master is reflected to them.',
     retaliate: status => `Any enemy that uses a new skill on them while this destructible defense holds takes ${status.amount} damage (once).`,
     endure: () => 'Their health can\'t be reduced below 1.',
+    // Knight (kito, Dec 29).
+    taunt: status => `Can only use new harmful skills on ${status.source}.`,
+    ruse: () => 'Ruse: the next enemy harmful skill used on them misses.',
+    bounce: () => 'His thrown shield bounces to another enemy at the end of his next turn.',
     reflect: status => status.to ? 'Reflects the first new enemy harmful skill used on them to the enemy marked by Reflecting Strike.' : `Reflects the first harmful ${status.against?.length ? `${status.against.join(' or ')} ` : ''}skill used on them back at its user.`,
     ignore: status => ({ stun: 'Ignores stuns.', damage: 'Ignores damage.', nonDamage: 'Ignores harmful non-damage effects.' }[status.what] || 'Ignores harmful effects.'),
     healBlock: () => 'Cannot be healed.',
@@ -518,10 +528,79 @@
       // Stealth stays on through its holder's next turn so they can use it; it counts as 1 turn (kito's "for 1 turn").
       const left = Math.max(1, Math.ceil((status.until - game.turn - (status.kind === 'stealth' ? 1 : 0)) / 2));
       const show = () => showStatus(status, left);
-      return el('button', { type: 'button', class: `ff-effect${status.harmful ? ' harmful' : ''}${status.halted ? ' is-halted' : ''}`, 'aria-label': `${status.skill}: ${status.kind}`,
-        onclick: show, onmouseenter: show }, el('img', { src: status.icon, alt: '' }), el('b', {}, effectCounter(status, left)));
+      return Tip.attach(el('button', { type: 'button', class: `ff-effect${status.harmful ? ' harmful' : ''}${status.halted ? ' is-halted' : ''}`, 'aria-label': `${status.skill}: ${status.kind}`,
+        onclick: show, onmouseenter: show }, el('img', { src: status.icon, alt: '' }), el('b', {}, effectCounter(status, left))), () => statusTip(status, left));
     }));
   }
+
+  /**
+   * Tooltips beside a character's effect icons and portrait (kito, Dec 29: players expect the effect "on tooltip besides
+   * your character pfp like in all arenas", not only at the bottom of the screen). A mouse shows it on hover; a tap shows
+   * it beside what was tapped (the bottom panel still fills in too), and a tap anywhere else closes it.
+   */
+  const Tip = (() => {
+    let node = null;
+    let owner = null;
+    const hoverable = () => window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
+    function hide() { node?.remove(); node = null; owner = null; }
+    function show(anchor, parts) {
+      hide();
+      if (!anchor?.isConnected || !parts?.length) return;
+      owner = anchor;
+      node = el('div', { class: 'ff-tip', role: 'tooltip' }, ...parts);
+      document.body.append(node);
+      const a = anchor.getBoundingClientRect();
+      const t = node.getBoundingClientRect();
+      const W = window.innerWidth; const H = window.innerHeight; const pad = 6;
+      // Beside it (right, else left); where neither side has room (a phone), above it, else below it.
+      let left = a.right + 8;
+      let top = a.top + a.height / 2 - t.height / 2;
+      if (left + t.width > W - pad) left = a.left - t.width - 8;
+      if (left < pad) {
+        left = Math.min(W - t.width - pad, Math.max(pad, a.left + a.width / 2 - t.width / 2));
+        top = a.top - t.height - 8;
+        if (top < pad) top = a.bottom + 8;
+      }
+      node.style.left = `${Math.round(left)}px`;
+      node.style.top = `${Math.round(Math.min(H - t.height - pad, Math.max(pad, top)))}px`;
+    }
+    document.addEventListener('pointerdown', event => { if (node && !owner?.contains(event.target)) hide(); }, true);
+    window.addEventListener('scroll', hide, true);
+    window.addEventListener('resize', hide);
+    // A redraw replaces what it stood beside: it goes with it.
+    setInterval(() => { if (node && !owner?.isConnected) hide(); }, 250);
+    return {
+      show, hide,
+      /** Hover (and keyboard focus) shows `parts()` beside `anchor`; `tap` also shows it on a press. */
+      attach(anchor, parts, { tap = true } = {}) {
+        anchor.addEventListener('mouseenter', () => { if (hoverable()) show(anchor, parts()); });
+        anchor.addEventListener('mouseleave', () => { if (owner === anchor && hoverable()) hide(); });
+        anchor.addEventListener('focus', () => { if (hoverable()) show(anchor, parts()); });
+        anchor.addEventListener('blur', () => { if (owner === anchor) hide(); });
+        if (tap) anchor.addEventListener('click', () => show(anchor, parts()));
+        return anchor;
+      },
+    };
+  })();
+  const statusTip = (status, left) => [el('b', { class: 'ff-tip-title' }, status.skill),
+    el('span', { class: `ff-tip-tag${status.harmful ? ' is-harmful' : ''}` }, status.harmful ? 'Harmful effect' : 'Effect'),
+    el('p', { class: 'ff-rich' }, statusLine(status)), el('p', { class: 'ff-tip-hint' }, `From ${status.source}. ${effectTime(status, left)}.`)];
+  // Hovering a portrait (with a mouse) lists everything on that character.
+  function portraitTip(fighterUnit) {
+    const game = battle.game;
+    if (!game) return [];
+    const list = shownEffects(fighterUnit);
+    return [el('b', { class: 'ff-tip-title' }, fighterUnit.fighter.name), el('span', { class: 'ff-tip-tag' }, `${hpOf(fighterUnit)}/${E.MAX_HP} health`),
+      ...(list.length ? list.map(status => {
+        const left = Math.max(1, Math.ceil((status.until - game.turn - (status.kind === 'stealth' ? 1 : 0)) / 2));
+        return el('p', { class: 'ff-rich ff-tip-line' }, el('b', {}, `${status.skill}: `), statusLine(status), el('span', { class: 'ff-tip-hint' }, ` ${effectTime(status, left)}.`));
+      }) : [el('p', { class: 'ff-tip-hint' }, 'No effects on them.')])];
+  }
+  const withPortraitTip = (cardNode, fighterUnit) => {
+    const face = cardNode.querySelector('.character-face');
+    if (face) Tip.attach(face, () => portraitTip(fighterUnit), { tap: false });
+    return cardNode;
+  };
 
   function showStatus(status, left) {
     info(el('h3', {}, status.skill), el('p', {}, statusLine(status)),
@@ -874,8 +953,8 @@
     for (const status of statuses) {
       // Stealth stays on through its holder's next turn so they can use it; it counts as 1 turn (kito's "for 1 turn").
       const left = Math.max(1, Math.ceil((status.until - game.turn - (status.kind === 'stealth' ? 1 : 0)) / 2));
-      slots.push(el('button', { type: 'button', class: `pb-slot${status.harmful ? ' harmful' : ''}${status.halted ? ' is-halted' : ''}`, 'aria-label': `${status.skill}: ${status.kind}`,
-        onclick: event => { event.stopPropagation(); showStatus(status, left); } }, el('img', { src: status.icon, alt: '' }), el('b', {}, effectCounter(status, left))));
+      slots.push(Tip.attach(el('button', { type: 'button', class: `pb-slot${status.harmful ? ' harmful' : ''}${status.halted ? ' is-halted' : ''}`, 'aria-label': `${status.skill}: ${status.kind}`,
+        onclick: event => { event.stopPropagation(); showStatus(status, left); } }, el('img', { src: status.icon, alt: '' }), el('b', {}, effectCounter(status, left))), () => statusTip(status, left)));
     }
     // Six boxes (two rows of three): with more than six things on a character, the last box shows how
     // many more, and pressing it lists every effect in the Selected Move box.
@@ -886,7 +965,7 @@
     }
     while (slots.length < 6) slots.push(el('span', { class: 'pb-slot', 'aria-hidden': 'true' }));
     const open = () => phoneCardClick(fighterUnit);
-    return pickAnywhere(el('div', {
+    return withPortraitTip(pickAnywhere(el('div', {
       class: `ff-card character-card pb-card${standing(fighterUnit) ? '' : ' is-dead'}${targetable ? ' is-targetable' : ''}${E.stunned(game, fighterUnit) ? ' is-stunned' : ''}${focused ? ' is-focus' : ''}`,
       role: 'button', tabindex: '0',
       dataset: { characterId: fighterUnit.id, sideIndex: String(fighterUnit.side), slot: String(fighterUnit.slot) },
@@ -894,7 +973,7 @@
       onclick: open, onkeydown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } },
     }, el('img', { class: 'character-face', src: faceOf(fighterUnit), alt: '' }),
     nameLine(fighterUnit.fighter.name, { class: 'ff-card-name' }), passiveBadge(fighterUnit),
-    el('span', { class: 'pb-slots' }, slots.slice(0, 6)), hpBox(fighterUnit)), fighterUnit);
+    el('span', { class: 'pb-slots' }, slots.slice(0, 6)), hpBox(fighterUnit)), fighterUnit), fighterUnit);
   }
 
   function showAllEffects(fighterUnit) {
@@ -1069,8 +1148,8 @@
     for (const status of shownEffects(fighterUnit)) {
       // Stealth stays on through its holder's next turn so they can use it; it counts as 1 turn (kito's "for 1 turn").
       const left = Math.max(1, Math.ceil((status.until - game.turn - (status.kind === 'stealth' ? 1 : 0)) / 2));
-      icons.push(el('button', { type: 'button', class: `cl-icon${status.harmful ? ' harmful' : ''}${status.halted ? ' is-halted' : ''}`, title: status.skill, 'aria-label': `${status.skill}: ${status.kind}`,
-        onclick: event => { event.stopPropagation(); showStatus(status, left); } }, el('img', { src: status.icon, alt: '' }), el('b', {}, effectCounter(status, left))));
+      icons.push(Tip.attach(el('button', { type: 'button', class: `cl-icon${status.harmful ? ' harmful' : ''}${status.halted ? ' is-halted' : ''}`, 'aria-label': `${status.skill}: ${status.kind}`,
+        onclick: event => { event.stopPropagation(); showStatus(status, left); } }, el('img', { src: status.icon, alt: '' }), el('b', {}, effectCounter(status, left))), () => statusTip(status, left)));
     }
     if (icons.length > 8) {
       const extra = icons.length - 7;
@@ -1112,13 +1191,13 @@
     const game = battle.game;
     const open = () => classicCardClick(fighterUnit);
     const peeked = battle.peek && battle.peek.side === fighterUnit.side && battle.peek.slot === fighterUnit.slot;
-    return el('div', {
+    return withPortraitTip(el('div', {
       class: `ff-card character-card cl-card${standing(fighterUnit) ? '' : ' is-dead'}${targetable ? ' is-targetable' : ''}${E.stunned(game, fighterUnit) ? ' is-stunned' : ''}${peeked ? ' is-focus' : ''}`,
-      role: 'button', tabindex: '0', title: fighterUnit.fighter.name,
+      role: 'button', tabindex: '0',
       dataset: { characterId: fighterUnit.id, sideIndex: String(fighterUnit.side), slot: String(fighterUnit.slot) },
       'aria-label': `${fighterUnit.fighter.name}, ${hpOf(fighterUnit)} health${targetable ? ', can be targeted' : ''}`,
       onclick: open, onkeydown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } },
-    }, el('img', { class: 'character-face', src: faceOf(fighterUnit), alt: '' }), rankHat(fighterUnit.side), hpBox(fighterUnit));
+    }, el('img', { class: 'character-face', src: faceOf(fighterUnit), alt: '' }), rankHat(fighterUnit.side), passiveBadge(fighterUnit), hpBox(fighterUnit)), fighterUnit);
   }
   function classicSkill(fighterUnit, index, mine, queued) {
     const game = battle.game;
@@ -1386,12 +1465,12 @@
      * One of the caster's effect sheets flying from them to the target (the Ninja's shuriken, eggshell and dart), its
      * frames turning as it goes. Drawn at the caster's scale, pointing the way it flies.
      */
-    function missile(actor, other, name) {
+    function missile(actor, other, name, start = actor) {
       const spec = actor?.spec;
       const count = spec?.frames[name];
       const scene = actor?.node.closest('.pb-scene');
-      if (!count || !scene || !other) return Promise.resolve();
-      const from = spot(actor);
+      if (!count || !scene || !other || !start) return Promise.resolve();
+      const from = spot(start);
       const to = spot(other);
       const { w, h } = spec.overlays?.[name] || spec;
       const px = from.size / spec.h;
@@ -1400,11 +1479,12 @@
       const flipped = to.x < from.x;
       const node = el('div', { class: 'pb-sheet pb-missile', style: `width:${width}px;height:${height}px;left:${-width / 2}px;top:${-height / 2}px` }, img);
       scene.append(node);
-      const lift = size => size * 0.55;
+      // Chest height. A sprite drawn in a taller box (`size`: the Knight, the Master) has its chest lower in that box.
+      const lift = (size, who) => size * 0.55 / (who?.spec?.size || 1);
       const turn = flipped ? ' scaleX(-1)' : '';
       const path = [
-        { transform: `translate(${from.x + (flipped ? -1 : 1) * from.size * 0.3}px, ${from.y - lift(from.size)}px)${turn}` },
-        { transform: `translate(${to.x}px, ${to.y - lift(to.size)}px)${turn}` },
+        { transform: `translate(${from.x + (start === actor ? (flipped ? -1 : 1) * from.size * 0.3 / (start.spec?.size || 1) : 0)}px, ${from.y - lift(from.size, start)}px)${turn}` },
+        { transform: `translate(${to.x}px, ${to.y - lift(to.size, other)}px)${turn}` },
       ];
       const duration = 380;
       const run = node.animate ? node.animate(path, { duration, easing: 'linear' }) : null;
@@ -1574,14 +1654,26 @@
        * Uses a skill on the battlefield. Fighters who hit up close (Warrior, Black Belt, Thief) dash to their target,
        * strike there and come back; the Black Mage's spells fly across to whoever they're aimed at.
        */
-      async cast(fighterUnit, skill, targets = [], { anim: animName } = {}) {
+      async cast(fighterUnit, skill, targets = [], { anim: animName, dodge = [], bounceFrom = null } = {}) {
         if (fieldHidden()) return;
         const actor = actors.get(key(fighterUnit));
         const aimed = targets.map(ref => actors.get(key(ref))).filter(other => other && other !== actor);
+        // kito, Dec 29: "Wanna use the bottom row for if he dodges an attack", and "realtime dodging": whoever the skill
+        // will miss (the Knight's Ruse) starts his dodge as the attack reaches him, not after it.
+        let dodged = false;
+        const dodgeNow = () => { if (dodged) return; dodged = true; for (const ref of dodge) this.play(ref, 'dodge'); };
+        // Shield Throw's bounce: the shield flies on from the enemy it hit to the next one; the Knight stays where he is.
+        if (bounceFrom && actor && skill.projectile && aimed.length) {
+          const start = actors.get(key(bounceFrom));
+          await Promise.all(aimed.map(other => missile(actor, other, skill.projectile, start || actor)));
+          return;
+        }
         if (fighterUnit.fighter.sprite?.frames.spellbook && E.affinityMatch(fighterUnit, skill)) await this.play(fighterUnit, 'spellbook');
         const delivery = skill.fx?.delivery;
         if (actor && delivery === 'melee' && aimed.length === 1) {
           if (actor.spec?.dashMotion) this.play(fighterUnit, actor.spec.dashMotion);
+          // He steps out of the way as they close in.
+          setTimeout(dodgeNow, 90);
           await dash(actor, aimed[0]);
           if (skill.anim) await this.play(fighterUnit, skill.anim, skill.linger ? { linger: skill.linger } : {});
           if (skill.linger) await wait(skill.linger);
@@ -1593,6 +1685,8 @@
         const onSelf = targets.length > 0 && !aimed.length;
         const name = animName || (onSelf && skill.selfAnim ? skill.selfAnim : skill.anim);
         if (skill.windup) await this.play(fighterUnit, skill.windup);
+        // A spell or throw that will miss him: he dodges as it comes in (a missile or bolt starts it below, sooner).
+        if (dodge.length) setTimeout(dodgeNow, skill.projectile || skill.beam || delivery === 'projectile' || delivery === 'area' ? 600 : 200);
         // `linger` (the Master's palm barrier and awakened stance): the last frame stays up a moment before he stands again.
         const anim = name ? this.play(fighterUnit, name, skill.linger ? { linger: skill.linger } : {}) : Promise.resolve();
         if (skill.beam && aimed.length) {
@@ -1601,11 +1695,13 @@
         }
         if (actor && (delivery === 'projectile' || delivery === 'area') && aimed.length) {
           await wait(240);
+          dodgeNow();
           await Promise.all(aimed.map(other => bolt(actor, other, skill)));
         }
         // The Ninja throws her shuriken, eggshell or dart: it leaves her hand on the throw's last frames and flies there.
         if (actor && skill.projectile && actor.spec?.frames[skill.projectile] && aimed.length) {
           await wait(Math.max(0, ((actor.spec.frames[name] || 3) - 1) * 95));
+          dodgeNow();
           await Promise.all(aimed.map(other => missile(actor, other, skill.projectile)));
         }
         if ((skill.overlay || skill.overlays) && actor) {
@@ -2047,6 +2143,19 @@
         if (later.type === 'countered' && refKey(later.actor) === refKey(event.actor)) { stopped.set(event, later); break; }
       }
     });
+    // A skill that misses someone (the Knight's Ruse, or a blind) on its way: who it misses, so they dodge as it comes in.
+    const misses = new Map();
+    events.forEach((event, at) => {
+      if (event.type !== 'cast') return;
+      const dodgers = [];
+      for (const later of events.slice(at + 1)) {
+        if (later.type === 'cast') break;
+        if (later.type === 'dodge') dodgers.push(later.target);
+        if (later.type === 'blindMiss' && refKey(later.actor) === refKey(event.actor)) dodgers.push(...event.targets.filter(ref => ref.side !== event.actor.side));
+      }
+      const able = dodgers.filter(ref => unit(ref)?.fighter.sprite?.frames.dodge);
+      if (able.length) misses.set(event, able);
+    });
     let interrupted = null; // who is standing mid-step until the counter has hit back
     for (const event of events) {
       if (battle.game !== game) return;
@@ -2062,12 +2171,12 @@
           if (event.invisible && event.actor.side !== viewSide()) { recentMove = null; break; }
           const actor = unit(event.actor);
           const skill = allSkills(actor.fighter).find(entry => entry.id === event.skillId) || actor.fighter.skills[event.skill];
-          info(el('h3', {}, event.chained ? `${skill.name} chains to another enemy` : event.again ? `${skill.name} strikes again` : `${actor.fighter.name} uses ${skill.name}`),
+          info(el('h3', {}, event.chained ? `${skill.name} chains to another enemy` : event.bounced ? `${skill.name} bounces to another enemy` : event.again ? `${skill.name} strikes again` : `${actor.fighter.name} uses ${skill.name}`),
             el('p', { class: 'ff-rich' }, rich(skill.description)), itemsLine(skill));
           battle.recent = battle.recent || [];
           recentMove = { mine: event.actor.side === viewSide(), face: actor.fighter.portrait, icon: skill.icon, skill: skill.name,
             targets: event.targets.map(ref => unit(ref)?.fighter.name).filter(Boolean), hits: [], note: '' };
-          chained = !!event.chained;
+          chained = !!(event.chained || event.bounced);
           ticks.clear();
           battle.recent.push(recentMove);
           renderRecent();
@@ -2085,7 +2194,8 @@
           $('#announce').textContent = `${actor.fighter.name} uses ${skill.name}.`;
           fx(() => window.FFArenaSfx?.skill(skill)); // the skill's sound from the pack (sfx.js)
           // Swarm of Bats' second steal plays its own animation (the aerial swarm).
-          const moves = fx(() => Scene.cast(actor, skill, event.targets, { anim: event.again ? skill.again : null }));
+          const moves = fx(() => Scene.cast(actor, skill, event.targets, { anim: event.again ? skill.again : null, dodge: misses.get(event) || [],
+            bounceFrom: event.bounced ? event.from : null }));
           await within(fx(() => window.BattleFX?.cast({
             actor: cardOf(event.actor), targets: event.targets.map(cardOf), characterId: event.characterId,
             skillId: event.skillId, fallbackProfile: fxProfile(skill),
@@ -2183,7 +2293,9 @@
         case 'combo': {
           const badge = cardOf(event.target)?.querySelector('.ff-combo');
           badge?.querySelectorAll('i').forEach((dot, i) => dot.classList.toggle('on', i < event.combo));
-          if (badge) badge.dataset.combo = String(event.combo);
+          if (badge) { badge.dataset.combo = String(event.combo); const count = badge.querySelector('.ff-badge-count'); if (count) count.textContent = `${event.combo}/${badge.querySelectorAll('i').length}`; }
+          // The points he has now, over him as they change (kito, Dec 29).
+          number(event.target, `COMBO ${event.combo}`, 'small combo');
           break;
         }
         case 'wrath': {
@@ -2289,6 +2401,8 @@
           const guardian = event.owner && unit(event.owner);
           const guardSkill = guardian && allSkills(guardian.fighter).find(entry => entry.name === event.by && entry.counterAnim);
           number(event.miss ? event.actor : event.target, event.miss ? 'MISS' : 'COUNTER', 'small');
+          // A skill that misses the Knight (Evasion Guard on him): he dodges it.
+          if (event.miss && unit(event.target)?.fighter.sprite?.frames.dodge) fx(() => Scene.play(event.target, 'dodge'));
           // Kraken's Tentacle Counter shows itself only now: he blocks and sweeps back.
           if (event.snare) await within(fx(() => Scene.play(event.target, 'counter')), 1600);
           else if (guardSkill && guardian.fighter.sprite?.frames[guardSkill.counterAnim]) await within(fx(() => Scene.play(event.owner, guardSkill.counterAnim)), 1200);
@@ -2317,6 +2431,12 @@
           else await wait(260);
           break;
         }
+        case 'dodge':
+          // Ruse (kito, Dec 29): the skill misses the Knight. He dodged as it came in (above); the dodge plays here if not.
+          number(event.target, 'MISS', 'small');
+          if (recentMove && event.all) { recentMove.note = 'Missed'; renderRecent(); }
+          await wait(320);
+          break;
         case 'blindMiss':
           // Blinded: the skill misses, and the blind is used up.
           number(event.actor, 'MISS', 'small');

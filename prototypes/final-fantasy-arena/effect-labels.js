@@ -36,6 +36,8 @@
     damageDown: () => 'Damage Down',
     vulnerable: () => 'Rotting Earth',
     soak: () => 'Soaked',
+    // Knight (kito, Dec 29): Sword Lunge.
+    taunt: () => 'Taunted',
     channel: status => status.classes?.includes('Affliction') ? 'Afflicted' : status.endless ? 'Coiled' : null,
   };
   // Helpful effects with a name over the head (kito, Dec 29: "for being in stealth make sure to put it above the ninja's
