@@ -166,7 +166,7 @@
     job: 'Job',
     description: 'A job focused on powerful melee attacks and survivability, the Warrior is a fierce combatant capable of wielding two blades to overwhelm enemies.',
     unlock: 'None',
-    portrait: 'art/warrior-face-pixel.png',
+    portrait: 'art/warrior-face-v2-pixel.png',
     render: 'art/warrior-render-fine-pixel.png',
     // Battlefield sprite from kito's Warrior frames. Dual Wield Mode swaps idle/slash/stab for their two-sword versions.
     sprite: { base: 'art/sprites/warrior-', w: 230, h: 150, ax: 150, feet: 140, faces: 'left', dual: 'dual-wield',
@@ -212,7 +212,7 @@
     job: 'Job',
     description: 'A master of unarmed combat, the Black Belt overwhelms enemies with consecutive strikes, building momentum before unleashing powerful finishing attacks.',
     unlock: 'None',
-    portrait: 'art/monk-face-pixel.png',
+    portrait: 'art/monk-face-v2-pixel.png',
     render: 'art/monk-body-v2-pixel.png',
     // Battlefield sprite from kito's Monk frames.
     sprite: { base: 'art/sprites/monk-', w: 270, h: 150, ax: 150, feet: 140, faces: 'left',
@@ -262,7 +262,7 @@
     job: 'Job',
     description: 'A master of the black arts, the Black Mage calls on fire, frost and lightning to burn, freeze and strike down enemies, and can lull a foe to sleep before following up with a devastating spell.',
     unlock: 'None',
-    portrait: 'art/black-mage-face-pixel.png',
+    portrait: 'art/black-mage-face-v2-pixel.png',
     render: 'art/black-mage-chibi-v2-pixel.png',
     // Battlefield sprite (phone battle): one sheet per animation, frames side by side. w×h is one frame;
     // the feet stand at (ax, feet) inside it; faces says which way the drawings look.
@@ -333,7 +333,7 @@
     job: 'Job',
     description: 'A cunning fighter who relies on swiftness, evasion, and luck rather than raw offensive power. The Thief disrupts enemies and steals valuable items to gain an advantage in battle.',
     unlock: 'None',
-    portrait: 'art/thief-face-pixel.png',
+    portrait: 'art/thief-face-v2-pixel.png',
     render: 'art/thief-full-body-hair-v2-pixel.png',
     // Battlefield sprite cut from kito's Thief sheet. After Pickpocket he holds up what he stole (present-*),
     // and drinks a Health or Mana Potion (drink-*).
@@ -429,7 +429,7 @@
     job: 'Job',
     description: 'A jack of all trades who mixes swordplay with both black and white magic. Every spell she casts sharpens the other kind: her attacks improve her support skills for a turn, and her support skills improve her attacks.',
     unlock: 'None',
-    portrait: 'art/red-mage-face-pixel.png',
+    portrait: 'art/red-mage-face-v2-pixel.png',
     render: 'art/red-mage-full-body-v2-pixel.png',
     // Battlefield sprite cut from kito's Red Mage sheet; each skill row has its effect drawn around her.
     sprite: { base: 'art/sprites/red-mage-', w: 200, h: 150, ax: 90, feet: 140, faces: 'left',
@@ -476,7 +476,7 @@
     job: 'Job',
     description: 'A healer of the white arts who keeps her team standing. She silences enemy casters, heals and cleanses her whole team over time, brings fallen allies back with Life and blinks herself or an ally out of harm\'s way.',
     unlock: 'None',
-    portrait: 'art/white-mage-face-pixel.png',
+    portrait: 'art/white-mage-face-v2-pixel.png',
     render: 'art/white-mage-full-body-v2-pixel.png',
     // Battlefield sprite cut from kito's White Mage sheets. Her spells play their effect sheets (fx-*) over
     // whoever they land on; Blink on herself plays her own teleport instead.
@@ -537,7 +537,7 @@
     // Locked until the player wins 8 battles (practice, Quick or Ranked) with a job character on their team (they don't have to be in a row).
     mission: { id: 'vampire-lord', name: 'The Vampire Lord', wins: 8, group: 'job',
       text: 'Win 8 battles with a job character on your team: practice, Quick and Ranked wins all count. They don\'t have to be in a row.' },
-    portrait: 'art/vampire-lord-face-pixel.png',
+    portrait: 'art/vampire-lord-face-v2-pixel.png',
     render: 'art/vampire-lord-full-body-v2-pixel.png',
     // Battlefield sprite cut from kito's Vampire Lord sheet. Gaze is the cast and eye beam rows together;
     // heavy plays instead of hurt for a hit of 30 or more. His death is the 8 frame Death row kito sent after the first sheet.
