@@ -18,12 +18,19 @@
   let missionState = M ? M.load() : { wins: {}, done: [] };
   // Administrators can play a mission character switched on for them on the Characters & Skills page without doing
   // the mission (kito, Dec 26). editor/edits.js says who is an administrator and which characters are switched on.
+  // Testers have their own switch there too (kito, Dec 29); editor/edits.js lists both.
   const ADMIN_UNLOCK = window.FFArenaAdminUnlock || { admin: false, ids: [] };
-  const adminFree = fighter => Boolean(ADMIN_UNLOCK.admin && fighter.mission && (ADMIN_UNLOCK.ids || []).includes(fighter.id));
-  const testerFree = fighter => ADMIN_UNLOCK.tester === true && Boolean(fighter.mission);
+  const openToAdmins = fighter => Boolean(fighter.mission && (ADMIN_UNLOCK.ids || []).includes(fighter.id));
+  const openToTesters = fighter => Boolean(fighter.mission && (ADMIN_UNLOCK.testerIds || []).includes(fighter.id));
+  const adminFree = fighter => Boolean(ADMIN_UNLOCK.admin && openToAdmins(fighter));
+  const testerFree = fighter => Boolean(ADMIN_UNLOCK.tester === true && openToTesters(fighter));
   const isLocked = fighter => Boolean(M && fighter.mission && !M.unlocked(missionState, fighter) && !adminFree(fighter) && !testerFree(fighter));
-  const accessNote = fighter => testerFree(fighter) ? 'Available with tester access.'
-    : adminFree(fighter) ? 'Unlocked for admins: you can play this character now.' : null;
+  // The line under the mission bar says who the character is open to: admins, testers, or both.
+  const accessNote = fighter => {
+    if (!adminFree(fighter) && !testerFree(fighter)) return null;
+    const who = openToAdmins(fighter) && openToTesters(fighter) ? 'admins and testers' : openToAdmins(fighter) ? 'admins' : 'testers';
+    return `Unlocked for ${who}: you can play this character now.`;
+  };
   const byId = new Map(roster.map(fighter => [fighter.id, fighter]));
   // The shared aether-orb animation knows the arena's four energy slots by these names.
   const FX_TYPE = { strength: 'bloodline', intelligence: 'ninjutsu', vitality: 'taijutsu', wisdom: 'genjutsu' };

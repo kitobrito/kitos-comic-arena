@@ -22,6 +22,8 @@ html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-tag-edited { left: auto; right: 3px; background: #1c9aa8; color: #04232a; }
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-detail { margin-top: 14px; scroll-margin-top: 10px; }
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-tag-admin { top: 17px; background: var(--ff-gold); color: #2a1600; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-tag-tester { top: 31px; background: #b9a6ff; color: #1b0f45; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-tag-tester.is-alone { top: 17px; }
 /* The Unlocked for admins switch on a mission character (kito, Dec 26). */
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-admin { display: grid; gap: 4px; margin: 0 0 8px; padding: 9px 10px; border: 2px solid var(--ff-gold); border-radius: 8px; background: #050a3290; }
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-switch { display: flex; align-items: center; gap: 10px; cursor: pointer; }
@@ -34,6 +36,8 @@ html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-switch input:disabled + .ff-chars-switch-track { opacity: .6; }
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-switch-text { color: #fff; font: 13px/1.3 var(--ff-pixel); text-shadow: 1px 1px 0 #000a; }
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-switch-hint { color: #c9d3f5; font: 11.5px/1.35 'Trebuchet MS', Verdana, sans-serif; }
+/* The Unlocked for testers switch sits under the admins one (kito, Dec 29). */
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-admin .ff-ed-hint + .ff-chars-switch { margin-top: 8px; padding-top: 8px; border-top: 1px solid #c9d3f540; }
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 6px; }
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-note { color: var(--ff-teal); font: 11px/1.3 var(--ff-pixel); }
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .main p.ff-chars-saved { margin: 6px 0 !important; padding: 7px 9px; border: 2px solid var(--ff-teal); border-radius: 6px; background: #04303a; font: 12px/1.4 var(--ff-pixel) !important; }
