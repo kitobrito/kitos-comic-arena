@@ -33,7 +33,7 @@ const ART = 'ff_character_edit_art';
 const UNLOCKS = 'ff_admin_unlocks';
 // Mission characters administrators can play from the start until someone switches them off (kito, Dec 26).
 const ADMIN_UNLOCKED_FROM_THE_START = ['vampire-lord', 'lich', 'marilith', 'tiamat'];
-const isAdmin = (user) => Boolean(user) && String(user.role || '').trim().toLowerCase() === 'admin';
+const { canPlay, isAdmin, isTester } = require('./permissions.cjs');
 const PICTURE_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
 const MAX_PICTURE = 4 * 1024 * 1024;
 const MAX_JSON = 256 * 1024;
@@ -117,25 +117,29 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
 
     async function handle(req, res) {
         const user = await resolveUser(req);
-        if (!isAdmin(user)) {
-            return send(res, user ? 403 : 401, { error: 'Only administrators can open the Final Fantasy Arena for now.' });
+        if (!canPlay(user)) {
+            return send(res, user ? 403 : 401, { error: 'Sign in with an account that can play Final Fantasy Arena.' });
         }
         const url = new URL(req.url, 'http://localhost');
         const parts = url.pathname.replace(/^\/+|\/+$/g, '').split('/').map((part) => decodeURIComponent(part));
         const method = req.method;
+        const rosterScript = method === 'GET' && parts[0] === 'edits.js' && parts.length === 1;
+        const rosterArt = method === 'GET' && parts[0] === 'art' && parts.length === 2;
+        const admin = isAdmin(user);
+        if (!admin && !rosterScript && !rosterArt) {
+            return send(res, 403, { error: 'Only administrators can use the character editor.' });
+        }
         if (!loaded) await load();
 
-        if (method === 'GET' && parts[0] === 'edits.js' && parts.length === 1) {
-            // Whether this player is an administrator goes in too, so character select knows whom the switches are for
-            // (the page itself is administrators only for now, but edits.js opens to everyone with the arena).
-            const admin = isAdmin(user);
-            const etag = `"${moduleVersion}-${version}-${admin ? 'a' : 'p'}"`;
+        if (rosterScript) {
+            const tester = isTester(user);
+            const etag = `"${moduleVersion}-${version}-${Number(admin)}${Number(tester)}"`;
             if (req.headers['if-none-match'] === etag) { res.statusCode = 304; res.setHeader('ETag', etag); return res.end(); }
-            const unlockLine = `globalThis.FFArenaAdminUnlock = ${JSON.stringify({ admin, ids: adminUnlocks() })};`;
+            const unlockLine = `globalThis.FFArenaAdminUnlock = ${JSON.stringify({ admin, ids: admin ? adminUnlocks() : [], tester })};`;
             return send(res, 200, `${moduleText}\nglobalThis.FFArenaMadeNews = ${JSON.stringify(madeNews)};\nglobalThis.FFArenaEdits.apply(globalThis.FFArenaRoster.roster, ${JSON.stringify(tools.edits())}, ${JSON.stringify(tools.launched())});\n${unlockLine}\n`,
                 { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'private, no-cache', ETag: etag });
         }
-        if (method === 'GET' && parts[0] === 'art' && parts.length === 2) {
+        if (rosterArt) {
             const match = /^([a-f0-9]{24})\.(png|jpg|webp|gif)$/.exec(parts[1]);
             const art = collection(ART);
             if (!match || !art) return send(res, 404, { error: 'Not found.' });

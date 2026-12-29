@@ -26,6 +26,16 @@
     link: { text: 'View Thief in Characters & Skills', href: '/final-fantasy/characters?character=thief' },
   },
   {
+    key: 'ff-arena-tester-access',
+    id: '6a211c1100000000000000fd',
+    date: '2026-12-28',
+    title: 'Invited testers can play Final Fantasy Arena',
+    paragraphs: [
+      'Invited testers can sign in with their regular account, play Practice, Quick and Ranked matches, and pick from the full roster right away.',
+    ],
+    link: { text: 'Play Final Fantasy Arena', href: '/final-fantasy-arena/' },
+  },
+  {
     key: 'ff-arena-aether-animation',
     id: '6a211c1100000000000000fc',
     date: '2026-12-28',

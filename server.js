@@ -8342,6 +8342,7 @@ const serializeUserForClient = (user = {}) => {
         username: user.username,
         email: user.email,
         role: user.role || 'player',
+        finalFantasyArenaTester: user.finalFantasyArenaTester === true,
         createdAt: user.createdAt,
         savedTeamIndices: savedTeamIndicesByArena.comic,
         savedTeamIndicesByArena,
@@ -8459,6 +8460,7 @@ const serializeAdminUserDocument = (user = {}) => {
         email: user.email,
         passwordHash: user.passwordHash,
         role: user.role || 'player',
+        finalFantasyArenaTester: user.finalFantasyArenaTester === true,
         createdAt: user.createdAt,
         savedTeamIndices: savedTeamIndicesByArena.comic,
         savedTeamIndicesByArena,
@@ -10335,7 +10337,7 @@ app.use('/pokemon-campaign', require('./prototypes/pokemon-campaign/access.cjs')
     resolveUser: getSessionUserFromRequest,
     repositoryRoot: __dirname,
 }));
-// Final Fantasy Arena's Ranked and Quick games (matchmaking.cjs), administrators only like the arena itself.
+// Final Fantasy Arena's Ranked and Quick games (matchmaking.cjs), available to administrators and invited testers.
 // Mounted before the arena's file handler, which would otherwise answer every /final-fantasy-arena/ address.
 // Stand-in players come from the same shared bot list and timings as the other arenas.
 app.use('/final-fantasy-arena/api', require('./prototypes/final-fantasy-arena/matchmaking.cjs')({
@@ -10361,11 +10363,11 @@ app.use('/final-fantasy-arena/maker', require('./prototypes/final-fantasy-arena/
     getCollection: (name) => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null),
     editor: finalFantasyEditor,
 }));
-// Private Final Fantasy Arena prototype: administrators only until it is announced.
+// Private Final Fantasy Arena prototype: limited to administrators and invited testers.
 app.use('/final-fantasy-arena', require('./prototypes/final-fantasy-arena/access.cjs')({
     resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname,
 }));
-// Its homepage (like /shinobi for Shinobi Arena), behind the same administrators-only check.
+// Its homepage (like /shinobi for Shinobi Arena), behind the same access check.
 app.get(['/final-fantasy', '/final-fantasy.html'], require('./prototypes/final-fantasy-arena/access.cjs').homePage(
     require('./prototypes/final-fantasy-arena/access.cjs')({ resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname })));
 // Its Characters & Skills page (and the character editor on it), behind the same check.
@@ -14909,6 +14911,7 @@ async function initDb() {
         demoFeedbackCollection.createIndex({ createdAt: -1 }),
         demoFeedbackCollection.createIndex({ demoId: 1, createdAt: -1 }),
     ]);
+    await require('./prototypes/final-fantasy-arena/grant-initial-tester.cjs')(usersCollection);
     if (shinobiEnabled) {
         await require('./shinobi-launch-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-twin-dragons-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
@@ -19141,11 +19144,12 @@ app.put('/api/admin/users/:username', requireSession, async (req, res) => {
             }),
         };
 
+        if (typeof document.finalFantasyArenaTester === 'boolean') {
+            nextUser.finalFantasyArenaTester = document.finalFantasyArenaTester;
+        }
         await usersCollection.updateOne(
             { _id: existingUser._id },
-            {
-                $set: nextUser,
-            }
+            { $set: nextUser }
         );
 
         const updatedUser = await usersCollection.findOne({ _id: existingUser._id });

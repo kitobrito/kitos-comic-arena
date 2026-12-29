@@ -1,7 +1,7 @@
 'use strict';
 
 /* Final Fantasy Arena Characters & Skills page (characters.html, served at /final-fantasy/characters to
- * administrators only), and its character editor.
+ * administrators and invited testers), and its administrator-only character editor.
  *
  * The page: every character's face; pick one to see their story, unlock, passive and every skill with its aether
  * cost, cooldown and classes, drawn like the homepage draws a kit (home.js). ?character=<id> opens one.
@@ -82,7 +82,7 @@
       card.appendChild(el('span', 'ff-chars-name', fighter.name));
       card.appendChild(el('span', 'ff-chars-title', fighter.job || 'Job'));
       if (fighter.mission) card.appendChild(el('span', 'ff-chars-tag', 'Mission'));
-      if (fighter.mission && adminUnlocked(fighter.id)) card.appendChild(el('span', 'ff-chars-tag ff-chars-tag-admin', 'Admin'));
+      if (fighter.mission && adminUnlock.admin && adminUnlocked(fighter.id)) card.appendChild(el('span', 'ff-chars-tag ff-chars-tag-admin', 'Admin'));
       if (editOf(fighter.id)) card.appendChild(el('span', 'ff-chars-tag ff-chars-tag-edited', 'Edited'));
       card.addEventListener('click', function (event) {
         if (event.metaKey || event.ctrlKey || event.shiftKey) return;
@@ -131,29 +131,33 @@
     var card = H.kitCard(id);
     if (fighter.render) card.insertBefore(img(fighter.render, fighter.name, 'ff-home-kit-render'), card.firstChild);
     var head = card.querySelector('.ff-home-kit-head > div');
-    head.appendChild(el('p', 'ff-chars-meta', fighter.mission ? 'Unlocked by a mission' : 'Available from the start'));
+    head.appendChild(el('p', 'ff-chars-meta', fighter.mission
+      ? (adminUnlock.tester ? 'Available with tester access' : 'Unlocked by a mission') : 'Available from the start'));
     var bar = el('div', 'ff-chars-bar');
-    var edit = button('Edit this character', 'ff-chars-primary');
-    edit.addEventListener('click', function () { openEditor(id); });
-    if (!T) { edit.disabled = true; bar.appendChild(el('span', 'ff-chars-note', 'The editor could not load. Refresh the page to try again.')); }
-    // Characters launched or reworked in the character maker are changed there, with a Rework.
-    if (fighter.made || fighter.reworked) {
-      edit.disabled = true;
-      bar.appendChild(el('span', 'ff-chars-note', (fighter.made ? 'Made' : 'Reworked') + ' in the character maker: change them there with a Rework.'));
+    if (adminUnlock.admin) {
+      var edit = button('Edit this character', 'ff-chars-primary');
+      edit.addEventListener('click', function () { openEditor(id); });
+      if (!T) { edit.disabled = true; bar.appendChild(el('span', 'ff-chars-note', 'The editor could not load. Refresh the page to try again.')); }
+      // Characters launched or reworked in the character maker are changed there, with a Rework.
+      if (fighter.made || fighter.reworked) {
+        edit.disabled = true;
+        bar.appendChild(el('span', 'ff-chars-note', (fighter.made ? 'Made' : 'Reworked') + ' in the character maker: change them there with a Rework.'));
+      }
+      var maker = el('a', 'ff-chars-button', 'Rework in the maker');
+      maker.href = '/final-fantasy/maker';
+      bar.appendChild(maker);
+      bar.prepend(edit);
     }
-    var maker = el('a', 'ff-chars-button', 'Rework in the maker');
-    maker.href = '/final-fantasy/maker';
-    bar.appendChild(maker);
     var close = button('Close');
     close.addEventListener('click', function () { detail.hidden = true; state.selected = null; history.replaceState(null, '', href()); drawGrid(); });
-    bar.prepend(edit, close);
-    if (editOf(id)) bar.appendChild(el('span', 'ff-chars-note', 'Edited on this page: some of this differs from the code.'));
-    detail.replaceChildren.apply(detail, [bar, fighter.mission ? adminSwitch(fighter) : null, card, classKey(fighter)].filter(Boolean));
+    bar.prepend(close);
+    if (adminUnlock.admin && editOf(id)) bar.appendChild(el('span', 'ff-chars-note', 'Edited on this page: some of this differs from the code.'));
+    detail.replaceChildren.apply(detail, [bar, adminUnlock.admin && fighter.mission ? adminSwitch(fighter) : null, card, classKey(fighter)].filter(Boolean));
     if (scroll) detail.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
   // ---- The admin switch: on, administrators can play this mission character without doing the mission. Players
-  // who aren't administrators still need it. Saved straight away (editor.cjs, PUT unlocks/<id>).
+  // who don't have tester access still need it. Saved straight away (editor.cjs, PUT unlocks/<id>).
   function adminSwitch(fighter) {
     var box = el('section', 'ff-chars-admin');
     var label = el('label', 'ff-chars-switch');
@@ -168,8 +172,8 @@
     function show() {
       text.textContent = check.checked ? 'Unlocked for admins: On' : 'Unlocked for admins: Off';
       hint.textContent = check.checked
-        ? 'Admins can play ' + fighter.name + ' without doing the mission. Everyone else still needs it.'
-        : 'Admins need to finish the mission to play ' + fighter.name + ', like everyone else.';
+        ? 'Admins can play ' + fighter.name + ' without doing the mission. Testers already have access.'
+        : 'Admins without tester access need to finish the mission to play ' + fighter.name + '.';
     }
     check.addEventListener('change', function () {
       var on = check.checked;
@@ -177,7 +181,7 @@
       show();
       message(note, 'Saving…');
       request('PUT', 'unlocks/' + encodeURIComponent(fighter.id), { on: on }).then(function (json) {
-        adminUnlock = { admin: adminUnlock.admin, ids: json.adminUnlocks || [] };
+        adminUnlock = { ...adminUnlock, ids: json.adminUnlocks || [] };
         window.FFArenaAdminUnlock = adminUnlock;
         message(note, on ? 'Saved. Admins can pick ' + fighter.name + ' in the arena now.' : 'Saved. ' + fighter.name + ' is locked behind the mission for admins too.');
         drawGrid();

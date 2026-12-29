@@ -260,6 +260,7 @@
   var playerAccountOverlay = document.getElementById("player-account-overlay");
   var playerAccountUsername = document.getElementById("player-account-username");
   var playerAccountRole = document.getElementById("player-account-role");
+  var playerAccountFfTester = document.getElementById("player-account-ff-tester");
   var playerAccountLadderRatio = document.getElementById("player-account-ladder-ratio");
   var playerAccountEditor = document.getElementById("player-account-editor");
   var playerAccountSave = document.getElementById("player-account-save");
@@ -1791,6 +1792,7 @@
       }
 
       selectedAdminAccountUsername = username;
+      if (playerAccountFfTester) playerAccountFfTester.checked = data.document?.finalFantasyArenaTester === true;
       setText(playerAccountUsername, data && data.username ? data.username : username);
       setText(playerAccountRole, data && data.role ? formatRole(data.role) : "Player");
       setText(playerAccountLadderRatio, data && data.ladderRatio ? data.ladderRatio : "0.00%");
@@ -1893,6 +1895,8 @@
     var documentValue = null;
     try {
       documentValue = JSON.parse(playerAccountEditor.value || "{}");
+      if (!documentValue || typeof documentValue !== "object" || Array.isArray(documentValue)) throw new Error("Invalid account document");
+      if (playerAccountFfTester) documentValue.finalFantasyArenaTester = playerAccountFfTester.checked;
     } catch (error) {
       setPlayerAccountStatus("Account document must be valid JSON.", "error");
       return;
