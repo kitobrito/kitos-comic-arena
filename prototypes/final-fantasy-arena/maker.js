@@ -434,7 +434,7 @@
     var body = el('div', '');
     var name = input(mission.name || ''); name.maxLength = 60;
     var wins = input(mission.wins || 5, 'number'); wins.min = 1; wins.max = 100;
-    var inRow = check('In a row', mission.inRow, 'A loss starts the count again.');
+    var inRow = check('In a row', mission.inRow, 'A loss with the ticked characters on your team starts the count again.');
     var groups = C.GROUPS.map(function (group) { var row = check('Any ' + group.name.toLowerCase(), (mission.groups || []).indexOf(group.id) !== -1); return { id: group.id, row: row }; });
     var chars = data.roster.map(function (f) { var row = check(f.name, (mission.characters || []).indexOf(f.id) !== -1); return { id: f.id, row: row }; });
     var need = select([{ value: 'any', name: 'Any one of the ticked characters' }, { value: 'all', name: 'All of the ticked characters together' }], mission.need || 'any');

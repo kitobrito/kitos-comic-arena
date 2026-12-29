@@ -377,7 +377,7 @@
     const modeNames = mission.modes.map(id => MODES.find(mode => mode.id === id).name);
     const allModes = modeNames.length === MODES.length;
     return `Win ${mission.wins} battle${mission.wins === 1 ? '' : 's'}${mission.inRow ? ' in a row' : ''}${who.length ? ` with ${who.join(' or ')} on your team` : ''}` +
-      `${allModes ? '' : ` in ${modeNames.join(' or ')} games`}.${allModes ? ' Practice, Quick and Ranked wins all count.' : ''}${mission.inRow ? ' A loss starts the count again.' : ''}`;
+      `${allModes ? '' : ` in ${modeNames.join(' or ')} games`}.${allModes ? ' Practice, Quick and Ranked wins all count.' : ''}${mission.inRow ? ` A loss${who.length ? ' with them on your team' : ''} starts the count again.` : ''}`;
   }
 
   /**

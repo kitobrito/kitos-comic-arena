@@ -147,11 +147,19 @@ test('Lich’s mission requires four consecutive Vampire Lord wins and ten in to
   assert.equal(play().find(entry => entry.fighter === lich).justDone, true);
   assert.equal(missions.unlocked(state, lich), true);
 
+  // A loss with the Vampire Lord breaks the streak.
   const withoutStreak = missions.fresh();
   for (let count = 0; count < 10; count++) {
     missions.recordBattle(withoutStreak, { roster, team, mode: 'quick', won: true });
-    missions.recordBattle(withoutStreak, { roster, team: ['warrior', 'monk', 'thief'], mode: 'ranked', won: true });
+    missions.recordBattle(withoutStreak, { roster, team, mode: 'ranked', won: false });
   }
   assert.equal(missions.progress(withoutStreak, lich).count, 10);
   assert.equal(missions.unlocked(withoutStreak, lich), false);
+  // kito, Dec 29: battles without the Vampire Lord don't touch the mission at all, wins or losses.
+  const between = missions.fresh();
+  for (let count = 0; count < 10; count++) {
+    missions.recordBattle(between, { roster, team, mode: 'quick', won: true });
+    missions.recordBattle(between, { roster, team: ['warrior', 'monk', 'thief'], mode: 'ranked', won: count % 2 === 0 });
+  }
+  assert.deepEqual(missions.progress(between, lich), { count: 10, goal: 10, streak: { count: 4, goal: 4 }, done: true });
 });
