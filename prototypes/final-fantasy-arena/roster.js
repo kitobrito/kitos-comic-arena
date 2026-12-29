@@ -747,7 +747,7 @@
     mission: { id: 'kraken', name: 'The Fiend of Water', wins: 10, streak: 4, characters: ['marilith'],
       text: 'Win 10 battles with Marilith on your team, including 4 wins in a row. Practice, Quick and Ranked wins count. A battle without them on your team doesn\'t count or break the streak.' },
     portrait: 'art/kraken-face-pixel.png',
-    render: 'art/kraken-full-body-pixel.png',
+    render: 'art/kraken-full-body-reframed-pixel.png',
     mainAether: 'intelligence',
     // Battlefield sprite cut from kito's Kraken sheets (Dec 28): the sheet's rows, the Tentacle Slam sheet kito sent after
     // (Dec 29, its checkered background taken out), and his
@@ -842,7 +842,7 @@
     mission: { id: 'ninja', name: 'Class Change', wins: 10, streak: 6, characters: ['thief'],
       text: 'Win 10 battles with the Thief on your team, including 6 wins in a row. Practice, Quick and Ranked wins count. A battle without them on your team doesn\'t count or break the streak.' },
     portrait: 'art/ninja-face-pixel.png',
-    render: 'art/ninja-full-body-pixel.png',
+    render: 'art/ninja-full-body-moonlight-pixel.png',
     mainAether: 'strength',
     // Battlefield sprite cut from kito's Ninja sheet (Dec 29): every frame drawn on it. Her own animations share one box;
     // the shuriken, egg, dart and the egg's burst are effects that fly or play on whoever she aims at (overlays).
