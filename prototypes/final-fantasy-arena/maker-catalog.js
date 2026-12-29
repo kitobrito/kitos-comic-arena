@@ -92,7 +92,9 @@
         { key: 'delay', label: 'No hit now: the hits start on the user\'s next turn', kind: 'bool' },
         { key: 'noWrath', label: 'Gets no bonus from Wrath of a Snake stacks', kind: 'bool' },
         n('freezes', 'Each later hit also paralyzes their cooldowns for this many turns', 0, 3, { optional: true }),
-        { key: 'burnFromStealth', label: 'Each later hit removes 1 random Aether if cast from Stealth', kind: 'bool' }] },
+        { key: 'burnFromStealth', label: 'Each later hit removes 1 random Aether if cast from Stealth', kind: 'bool' },
+        n('extraOnHit', 'Extra affliction damage each time the user\'s other skills damage them', 0, 100, { optional: true }),
+        n('extraOnHitMax', 'Most extra hits on each enemy each turn', 1, 10, { optional: true })] },
     randomFollowup: { name: 'Random follow-up hits', text: 'The user hits a random enemy on each of their next turns.',
       params: [n('amount', 'Damage each hit', 0, 100, { default: 10 }), n('turns', 'Duration including the cast turn', 2, 10, { default: 3 })] },
     channel: { name: 'Damage each turn', harmful: true, text: 'Damage now and on each of the user\'s next turns, `turns` hits in all. Its class decides if a stun or invulnerability stops it.',
@@ -465,7 +467,7 @@
       case 'damage': return `Deals ${effect.amount}${effect.piercing ? ' piercing' : ''} damage to ${who}${effect.luckPiercing && !effect.piercing ? ' (piercing when it spends a Luck point)' : ''}.`;
       case 'afflict': return effect.once ? `Deals ${effect.amount} affliction damage to ${who}.`
         : effect.delay ? `Deals ${effect.amount} affliction damage to ${who} on each of the user's next ${plural(t - 1, 'turn')}.`
-        : `Deals ${effect.now ?? effect.amount} affliction damage to ${who}, then ${effect.amount} each turn for ${plural(t - 1, 'turn')}.${effect.burnFromStealth ? ` If cast from Stealth, each later hit removes 1 random Aether from ${who}'s team.` : ''}`;
+        : `Deals ${effect.now ?? effect.amount} affliction damage to ${who}, then ${effect.amount} each turn for ${plural(t - 1, 'turn')}.${effect.burnFromStealth ? ` If cast from Stealth, each later hit removes 1 random Aether from ${who}'s team.` : ''}${effect.extraOnHit ? ` While it lasts, each time the user's other skills damage them they take ${effect.extraOnHit} more affliction damage (up to ${plural(effect.extraOnHitMax || 1, 'time')} each turn).` : ''}`;
       case 'randomFollowup': return `Hits a random enemy for ${effect.amount} on each of the next ${plural(t - 1, 'turn')}.`;
       case 'channel': if (effect.endless) return `Deals ${effect.amount}${effect.piercing ? ' piercing' : ''} damage to ${who} every turn until it ends.`;
         return `Deals ${effect.amount}${effect.piercing ? ' piercing' : ''} damage to ${who} each turn for ${plural(t, 'turn')}.`;
