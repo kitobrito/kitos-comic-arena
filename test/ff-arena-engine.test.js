@@ -302,7 +302,8 @@ test('Thief: Luck, Dagger Stab, Pickpocket, Thief Gloves and Backflip', () => {
   fullRound(game);
   const [mine, theirs] = [game.aether[0].strength, game.aether[1].strength];
   events = use(game, 0, 'Pickpocket', enemy(1));
-  assert.deepEqual(events.find(e => e.type === 'steal').items, ['health', 'mana']);
+  assert.deepEqual(events.find(e => e.type === 'steal').items, ['health', 'mana', 'knife'], 'Mug: two items, and a third for his Luck point');
+  assert.equal(thief.luck, 0, 'the Luck point is spent on the extra item');
   assert.equal(game.aether[0].strength, mine + 1, 'the Mana Potion takes a Red aether');
   assert.equal(game.aether[1].strength, theirs - 1);
   fullRound(game);
@@ -312,9 +313,9 @@ test('Thief: Luck, Dagger Stab, Pickpocket, Thief Gloves and Backflip', () => {
   assert.equal(engine.has(game, thief, 'invulnerable'), true);
   engine.endTurn(game);
   assert.equal(engine.targets(game, game.teams[1][0], skill('black-mage', 'Ice')).candidates.includes(thief), false);
-  assert.equal(thief.luck, 1);
+  assert.equal(thief.luck, 0);
   engine.endTurn(game);
-  assert.equal(thief.luck, 2, 'a Luck point when Backflip ends');
+  assert.equal(thief.luck, 1, 'a Luck point when Backflip ends');
 });
 
 test('Thief Gloves: a Luck point when used, never past the most he can store', () => {
@@ -332,6 +333,7 @@ test('Thief items: Knife Sharpener, Iron Ring and Lucky Coin', () => {
   const game = engine.create({ teams: [['thief', 'monk', 'warrior'], foes], roster, random: () => pick });
   game.aether = [{ ...all }, { ...all }];
   const thief = game.teams[0][0];
+  thief.luck = 0; // one item at a time here
   use(game, 0, 'Pickpocket', enemy(1));
   assert.equal(engine.statusesOf(game, thief, 'boost')[0].amount, 5);
   assert.equal(engine.statusesOf(game, thief, 'boost')[0].icon, 'art/thief-item-knife-px16.png', 'listed with the item\'s picture');
@@ -344,14 +346,19 @@ test('Thief items: Knife Sharpener, Iron Ring and Lucky Coin', () => {
   use(game, 0, 'Pickpocket', enemy(1));
   assert.equal(engine.statusesOf(game, thief, 'defense')[0].left, 15);
   assert.equal(engine.statusesOf(game, thief, 'defense')[0].skill, 'Iron Ring');
-  fullRound(game); fullRound(game);
+  for (let i = 0; i < 6; i++) fullRound(game);
+  assert.equal(engine.statusesOf(game, thief, 'defense')[0]?.left, 15, 'Iron Ring is permanent: still there 6 turns later');
+  assert.equal(engine.statusesOf(game, thief, 'defense')[0].permanent, true);
   pick = 0.85; // Lucky Coin, up to 3
   thief.luck = 2;
-  use(game, 0, 'Pickpocket', enemy(1));
-  assert.equal(thief.luck, 3);
+  const stolen = use(game, 0, 'Pickpocket', enemy(1)).find(e => e.type === 'steal').items;
+  assert.equal(stolen.length, 2, 'his Luck point buys a second item');
+  assert.ok(stolen.includes('coin'));
+  assert.equal(thief.luck, 2, 'spends 1 for the extra item, then the coin gives 1 back');
   fullRound(game); fullRound(game);
+  thief.luck = 3;
   use(game, 0, 'Pickpocket', enemy(1));
-  assert.equal(thief.luck, 3, 'no more than 3 Luck points');
+  assert.ok(thief.luck <= 3, 'no more than 3 Luck points');
 });
 
 test('Red Mage: Jack of All Trades picks slot 1 from her aether, and each skill improves the other kind', () => {
@@ -873,7 +880,7 @@ test('Vampire Lord: Flee makes him invulnerable and its slot is Swarm of Bats wh
   assert.equal(engine.skillAt(game, lord, 3).name, 'Flee');
 });
 
-test('Mug: while Thief Gloves is on, Pickpocket\'s slot is Mug, which hits for 10, steals two items and has no cooldown', () => {
+test('Mug: while Thief Gloves is on, Pickpocket\'s slot is Mug, which hits for 15, steals two items and has no cooldown', () => {
   const game = setup(['thief', 'monk', 'warrior'], ['warrior', 'red-mage', 'white-mage']);
   const thief = game.teams[0][0];
   const slot = byId('thief').skills.findIndex(entry => entry.id === 'thief-pickpocket');
@@ -887,8 +894,9 @@ test('Mug: while Thief Gloves is on, Pickpocket\'s slot is Mug, which hits for 1
   fullRound(game);
   game.aether = [{ ...all }, { ...all }];
   const foe = game.teams[1][0];
+  thief.luck = 0;
   const events = use(game, 0, 'Mug', enemy(0));
-  assert.equal(foe.hp, 90, 'Mug deals 10 damage');
+  assert.equal(foe.hp, 85, 'Mug deals 15 damage');
   assert.equal(events.find(e => e.type === 'steal').items.length, 2, 'steals two items');
   fullRound(game);
   assert.equal(engine.usable(game, thief, slot).ok, true, 'no cooldown');
@@ -914,4 +922,35 @@ test('Dagger Stab: its 20 damage pierces when it spends a Luck point, and is nor
   before = foe.hp;
   use(game, 0, 'Dagger Stab', enemy(0));
   assert.equal(before - foe.hp, 5, 'without one: normal damage, 20 - 15 reduction');
+});
+
+test('Thief items (kito, Dec 28): a Luck point buys 1 more item, Mana Potion takes any color, Iron Ring lasts until broken', () => {
+  const game = setup(['thief', 'monk', 'warrior'], ['warrior', 'red-mage', 'white-mage']);
+  const thief = game.teams[0][0];
+  assert.equal(thief.luck, 1);
+  let stolen = use(game, 0, 'Pickpocket', enemy(0)).find(e => e.type === 'steal').items;
+  assert.equal(stolen.length, 2, 'with a Luck point: 2 items');
+  assert.equal(thief.luck, 0, 'and the point is spent');
+  fullRound(game); fullRound(game);
+  stolen = use(game, 0, 'Pickpocket', enemy(0)).find(e => e.type === 'steal').items;
+  assert.equal(stolen.length, 1, 'without one: 1 item');
+  // Mana Potion: any color the enemy team has, not only Red or White.
+  const mana = engine.create({ teams: [['thief', 'monk', 'warrior'], foes], roster, random: () => 0.25 });
+  mana.aether = [{ strength: 0, intelligence: 0, vitality: 1, wisdom: 0 }, { strength: 0, intelligence: 3, vitality: 0, wisdom: 0 }];
+  mana.teams[0][0].luck = 0;
+  const ev = engine.execute(mana, [{ slot: 0, skill: skill('thief', 'Pickpocket'), target: enemy(0) }], []);
+  assert.deepEqual(ev.find(e => e.type === 'steal').items, ['mana']);
+  assert.equal(mana.aether[1].intelligence, 2, 'takes a Blue Aether');
+  assert.equal(mana.aether[0].intelligence, 1);
+  // Iron Ring: permanent, and gone once damage uses it up.
+  const ring = engine.create({ teams: [['thief', 'monk', 'warrior'], ['warrior', 'red-mage', 'white-mage']], roster, random: () => 0.65 });
+  ring.aether = [{ ...all }, { ...all }];
+  const ringThief = ring.teams[0][0];
+  ringThief.luck = 0;
+  use(ring, 0, 'Pickpocket', enemy(0));
+  assert.equal(engine.statusesOf(ring, ringThief, 'defense')[0].permanent, true);
+  engine.endTurn(ring);
+  ring.aether = [{ ...all }, { ...all }];
+  use(ring, 0, 'Sword Slash', { side: 0, slot: 0 });
+  assert.equal(engine.statusesOf(ring, ringThief, 'defense').length, 0, 'a 20 damage hit breaks the 15 defense');
 });

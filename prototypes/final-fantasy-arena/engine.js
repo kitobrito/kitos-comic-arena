@@ -472,7 +472,8 @@
         events.push({ type: 'heal', target: ref(source), amount: healed, hp: source.hp, skill: 'Health Potion' });
       } else if (item === 'mana') {
         const pool = game.aether[target.side];
-        const has = ['strength', 'wisdom'].filter(type => pool[type] > 0);
+        // Any color they have (kito, Dec 28; it used to be only Red or White).
+        const has = AETHER.filter(type => pool[type] > 0);
         if (has.length) {
           const type = pickOne(game, has);
           pool[type] -= 1;
@@ -483,7 +484,8 @@
       } else if (item === 'knife') {
         addStatus(game, source, source, { type: 'boost', amount: 5, turns: 3 }, itemSource(skill, 'knife', 'Knife Sharpener'), events, { harmful: false });
       } else if (item === 'ring') {
-        addStatus(game, source, source, { type: 'defense', amount: 15, turns: 2 }, itemSource(skill, 'ring', 'Iron Ring'), events, { harmful: false });
+        // Permanent: lasts until it is broken (kito, Dec 28).
+        addStatus(game, source, source, { type: 'defense', amount: 15, permanent: true }, itemSource(skill, 'ring', 'Iron Ring'), events, { harmful: false });
       } else if (item === 'coin') {
         addLuck(source, 1, events);
       }
@@ -742,7 +744,16 @@
         events.push({ type: 'crit', actor: ref(source), target: ref(target) });
         addStatus(game, source, target, effect, skill, events, { until: game.turn + 2 * effect.turns + 1 });
         break;
-      case 'steal': steal(game, source, target, ctx.steals || effect.count || 1, skill, events); break;
+      case 'steal': {
+        // Pickpocket and Mug: a Luck point, if he has one, buys 1 more item (kito, Dec 28).
+        let count = ctx.steals || effect.count || 1;
+        if (effect.luck && (source.luck || 0) >= effect.luck) {
+          addLuck(source, -effect.luck, events);
+          count += 1;
+        }
+        steal(game, source, target, count, skill, events);
+        break;
+      }
       case 'cleanse': {
         // Cleanse: takes off every effect of that kind on them ('harmful' or 'helpful' for all of those).
         const before = target.statuses.length;

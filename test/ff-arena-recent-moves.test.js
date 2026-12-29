@@ -84,6 +84,7 @@ test('a Thunder chain is recorded, and later Fire ticks have their own row', asy
 test('direct damage and Pickpocket healing belong to their own casts', async () => {
   const { game, battle, play, hits } = harness(0);
   game.teams[0][2].hp = 70;
+  game.teams[0][2].luck = 0; // one item, so the note reads Stole 1
   await play(E.execute(game, [
     { slot: 1, skill: 0, target: { side: 1, slot: 0 } },
     { slot: 2, skill: 1, target: { side: 1, slot: 1 } },
