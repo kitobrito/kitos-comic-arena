@@ -474,9 +474,12 @@
   const statusLine = status => `${STATUS_TEXT[status.kind]?.(status) || status.kind}${HALTED[status.halted] || ''}${status.ignored ? ' Ignored.' : ''}`;
   // The effects the person looking at the screen can see (Invisible ones only show to their own team).
   const shownEffects = fighterUnit => E.effectsOn(battle.game, fighterUnit, viewSide());
-  const effectTime = (status, left) => status.kind === 'fastChannel' || status.untilUsed ? 'Until used' : status.permanent ? 'Permanent' : status.endless ? 'Until it ends' : `${left} turn${left === 1 ? '' : 's'} left`;
+  // Kraken's blinds last until they make them miss (kito, Dec 29: it showed "494", the end of a never-ending turn count);
+  // Ink Supremacy's runs out after 2 turns too, so it counts down.
+  const endlessBlind = status => status.kind === 'blind' && status.until >= Number.MAX_SAFE_INTEGER;
+  const effectTime = (status, left) => endlessBlind(status) ? 'Until they miss' : status.kind === 'blind' ? `${left} turn${left === 1 ? '' : 's'} left, or until they miss` : status.kind === 'fastChannel' || status.untilUsed ? 'Until used' : status.permanent ? 'Permanent' : status.endless ? 'Until it ends' : `${left} turn${left === 1 ? '' : 's'} left`;
   // Temper shows how many times it has stacked.
-  const effectCounter = (status, left) => status.kind === 'fastChannel' ? '1×' : status.kind === 'temper' ? `${status.stacks || 1}×` : status.permanent || status.endless ? '∞' : String(left);
+  const effectCounter = (status, left) => status.kind === 'blind' ? (endlessBlind(status) ? '1×' : String(left)) : status.kind === 'fastChannel' || (status.untilUsed && status.kind !== 'temper') ? '1×' : status.kind === 'temper' ? `${status.stacks || 1}×` : status.permanent || status.endless ? '∞' : String(left);
   function effects(fighterUnit) {
     const game = battle.game;
     return el('div', { class: 'ff-effects' }, shownEffects(fighterUnit).map(status => {
@@ -1416,6 +1419,36 @@
         });
       },
       /**
+       * A countered skill (kito, Dec 29: "a counter should stop a skill in its tracks, cancel it from working, then do
+       * something retaliatory"): its user only starts it (a step toward the target, or the first frames of the cast)
+       * and nothing reaches anyone. `recover` takes them back to their place once the counter has struck.
+       */
+      async interrupted(fighterUnit, skill, targets = []) {
+        if (fieldHidden()) return;
+        const actor = actors.get(key(fighterUnit));
+        if (!actor) return;
+        const aimed = targets.map(ref => actors.get(key(ref))).find(other => other && other !== actor);
+        const start = skill.windup || (actor.spec?.frames.cast ? 'cast' : null);
+        if (skill.fx?.delivery === 'melee' && aimed) {
+          if (actor.spec?.dashMotion) this.play(fighterUnit, actor.spec.dashMotion);
+          const from = spot(actor);
+          const to = spot(aimed);
+          actor.node.style.zIndex = '5';
+          actor.node.style.transition = 'translate 200ms ease-out';
+          actor.node.style.translate = `${Math.round((to.x - from.x) * 0.3)}px ${Math.round((to.y - from.y) * 0.3)}px`;
+          await wait(210);
+        } else {
+          if (start) this.play(fighterUnit, start);
+          await wait(320);
+        }
+      },
+      recover(fighterUnit) {
+        if (fieldHidden()) return Promise.resolve();
+        const actor = actors.get(key(fighterUnit));
+        if (!actor || !actor.node.style.translate || actor.node.style.translate === '0px 0px') return Promise.resolve();
+        return dash(actor, null);
+      },
+      /**
        * Uses a skill on the battlefield. Fighters who hit up close (Warrior, Black Belt, Thief) dash to their target,
        * strike there and come back; the Black Mage's spells fly across to whoever they're aimed at.
        */
@@ -1866,6 +1899,16 @@
       }
       await within(fx(() => Scene.play(ref, `drink-${kind}`, {})), 1000);
     }
+    // A cast that a counter stops (the next event of its user before another cast is "countered") only starts.
+    const stopped = new Set();
+    events.forEach((event, at) => {
+      if (event.type !== 'cast') return;
+      for (const later of events.slice(at + 1)) {
+        if (later.type === 'cast') break;
+        if (later.type === 'countered' && refKey(later.actor) === refKey(event.actor)) { stopped.add(event); break; }
+      }
+    });
+    let interrupted = null; // who is standing mid-step until the counter has hit back
     for (const event of events) {
       if (battle.game !== game) return;
       // A stolen Mana Potion: the Thief drinks it, then the Aether it took shows as +1 of its colour over him
@@ -1889,6 +1932,15 @@
           ticks.clear();
           battle.recent.push(recentMove);
           renderRecent();
+          if (stopped.has(event)) {
+            // Countered: the skill is stopped before it lands. No sound, no effects on anyone, no hit.
+            $('#announce').textContent = `${actor.fighter.name} uses ${skill.name}, and it is countered.`;
+            recentMove.note = 'Countered';
+            renderRecent();
+            interrupted = event.actor;
+            await within(fx(() => Scene.interrupted(actor, skill, event.targets)), 800);
+            break;
+          }
           $('#announce').textContent = `${actor.fighter.name} uses ${skill.name}.`;
           fx(() => window.FFArenaSfx?.skill(skill)); // the skill's sound from the pack (sfx.js)
           // Swarm of Bats' second steal plays its own animation (the aerial swarm).
@@ -2057,6 +2109,20 @@
           // Kraken's Tentacle Counter shows itself only now: he blocks and sweeps back.
           if (event.snare) await within(fx(() => Scene.play(event.target, 'counter')), 1600);
           else await wait(300);
+          if (interrupted) { const back = interrupted; interrupted = null; fx(() => Scene.recover(back)); }
+          {
+            // What the counter does back (its damage and blind) is the counter's move, not the countered skill's.
+            const by = unit(event.target);
+            const counterSkill = by && allSkills(by.fighter).find(entry => entry.name === event.by);
+            recentMove = null;
+            if (counterSkill && battle.recent) {
+              recentMove = { mine: event.target.side === viewSide(), face: by.fighter.portrait, icon: counterSkill.icon, skill: counterSkill.name,
+                targets: [unit(event.actor)?.fighter.name].filter(Boolean), hits: [], note: '' };
+              ticks.clear();
+              battle.recent.push(recentMove);
+              renderRecent();
+            }
+          }
           break;
         case 'blindMiss':
           // Blinded: the skill misses, and the blind is used up.

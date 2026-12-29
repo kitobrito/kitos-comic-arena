@@ -77,7 +77,7 @@ test('against a blinded enemy, Tentacle Slam hits 8 times and Waterga hits twice
   pass(game); pass(game);
   cast(game, 0, WATERGA);
   assert.deepEqual(hp(foes), [60, 90, 90], 'the blinded Warrior is hit twice');
-  pass(game); pass(game); pass(game); pass(game);
+  pass(game); pass(game); // Ink Supremacy's blind lasts 2 turns (kito, Dec 29), so Kraken uses Slam on his next turn
   cast(game, 0, SLAM, foe(1)); // the Black Mage was blinded by Waterga: 8 hits
   assert.ok(foes[1].hp <= 90 - 40, `8 hits of 5 (${foes[1].hp})`);
 });
@@ -101,6 +101,38 @@ test('Waterga: 10 to every enemy, and for 1 turn they take 5 more from Magical s
   assert.equal(engine.statusesOf(game, foes[0], 'soak').length, 0, 'gone after 1 turn');
 });
 
+test('Waterga\'s +5 stacks when it hits twice: a blinded enemy takes 10 more from Magical skills, in one effect (kito, Dec 29)', () => {
+  const { game, foes } = setup();
+  cast(game, 0, SLAM, foe(0)); // blinds the Warrior
+  pass(game); pass(game);
+  cast(game, 0, WATERGA);
+  const soaks = unit => engine.statusesOf(game, unit, 'soak');
+  assert.equal(soaks(foes[0]).length, 1, 'one effect');
+  assert.equal(soaks(foes[0])[0].amount, 10, 'hit twice: 10');
+  assert.equal(soaks(foes[1])[0].amount, 5, 'hit once: 5');
+});
+
+test('the stacked soak: Ice after Waterga deals 10 more to a blinded enemy, 5 more to the rest', () => {
+  const make = () => {
+    const game = engine.create({ teams: [['kraken', 'black-mage', 'thief'], ['warrior', 'monk', 'white-mage']], roster, random: () => 0 });
+    for (const pool of game.aether) for (const color of engine.AETHER) pool[color] = 10;
+    return game;
+  };
+  const both = (game, target) => engine.execute(game, [{ slot: 0, skill: WATERGA, target: foe(0) }, { slot: 1, skill: 1, target }],
+    engine.autoPayment(game.aether[0], [...kraken.skills[WATERGA].cost, ...engine.effectiveSkill(game, game.teams[0][1], 1).cost]));
+  const dry = make();
+  engine.execute(dry, [{ slot: 1, skill: 1, target: foe(1) }], engine.autoPayment(dry.aether[0], engine.effectiveSkill(dry, dry.teams[0][1], 1).cost));
+  const ice = 100 - dry.teams[1][1].hp;
+  const game = make();
+  cast(game, 0, SLAM, foe(0)); // blinds the Warrior: 20 damage
+  pass(game); pass(game);
+  both(game, foe(0));
+  assert.equal(game.teams[1][0].hp, 100 - 20 - 20 - ice - 10, 'Waterga twice, then Ice with 10 more');
+  const other = make();
+  both(other, foe(1));
+  assert.equal(other.teams[1][1].hp, 100 - 10 - ice - 5, 'not blinded: Waterga once, then Ice with 5 more');
+});
+
 test('a blinded character misses with their next Physical skill; other classes still work for the Ink Supremacy blind', () => {
   const { game, foes, him } = setup();
   cast(game, 0, WATERGA); // blinds all three
@@ -114,6 +146,43 @@ test('a blinded character misses with their next Physical skill; other classes s
   assert.ok(him.hp < before, 'Thunder still lands');
   assert.ok(!mage.some(e => e.type === 'blindMiss'));
   assert.ok(blinded(game, foes[1]), 'and he stays blinded');
+});
+
+test('Ink Supremacy\'s blind lasts 2 turns, and blinding them again starts the 2 turns over (kito, Dec 29)', () => {
+  const { game, foes } = setup();
+  cast(game, 0, SLAM, foe(0));
+  const first = blinded(game, foes[0]);
+  assert.equal(first.until, game.turn + 4, '2 turns, as long as any other 2-turn effect');
+  assert.equal(first.untilUsed, true, 'a miss still ends it sooner');
+  pass(game); pass(game); // their turn, then Kraken's: 1 turn left
+  assert.ok(blinded(game, foes[0]));
+  cast(game, 0, WATERGA); // blinded again: back to 2 turns, still one blind
+  assert.equal(engine.statusesOf(game, foes[0], 'blind').length, 1, 'it never stacks');
+  assert.equal(blinded(game, foes[0]).until, game.turn + 4);
+  pass(game); pass(game);
+  assert.ok(blinded(game, foes[0]), 'the refreshed blind outlasts the first one');
+  pass(game);
+  assert.ok(blinded(game, foes[0]));
+  pass(game);
+  assert.equal(blinded(game, foes[0]), null, 'and runs out 2 turns after it was refreshed');
+});
+
+test('the 2 turns are only Ink Supremacy\'s: Ink Defense\'s blind and the countered blind last until they miss', () => {
+  const { game, foes, him } = setup();
+  cast(game, 0, INK, ally(0));
+  pass(game);
+  cast(game, 1, 2, ally(0)); // the Black Mage's Thunder on Kraken while Ink Defense is up
+  assert.equal(blinded(game, foes[1]).until, Number.MAX_SAFE_INTEGER);
+  assert.ok(him.hp < 100);
+  const g2 = setup();
+  cast(g2.game, 0, SLAM, foe(1)); // a 2-turn Physical blind on the Black Mage
+  pass(g2.game); pass(g2.game);
+  cast(g2.game, 0, COUNTER, foe(1));
+  pass(g2.game);
+  cast(g2.game, 1, 2, ally(1)); // countered
+  const all = blinded(g2.game, g2.foes[1]);
+  assert.equal(all.against, undefined, 'blinded for every class');
+  assert.equal(all.until, Number.MAX_SAFE_INTEGER, 'until they miss, with no turn limit');
 });
 
 test('Tentacle Counter is invisible, blinds no one when used, and counters the first harmful skill for 20 and a blind on every class', () => {
@@ -140,6 +209,33 @@ test('Tentacle Counter is invisible, blinds no one when used, and counters the f
   const ice = cast(game, 1, 1, ally(0));
   assert.equal(him.hp, 100);
   assert.ok(ice.some(e => e.type === 'blindMiss'));
+});
+
+test('a countered skill is stopped before it does anything: only the counter\'s 20 damage and blind happen (kito, Dec 29)', () => {
+  const { game, foes, mates } = setup();
+  cast(game, 0, COUNTER, foe(1));
+  pass(game);
+  const events = cast(game, 1, 2, ally(1)); // the Black Mage's Thunder on the Black Belt
+  assert.deepEqual(events.map(e => e.type), ['cast', 'countered', 'damage', 'status']);
+  assert.deepEqual([events[2].target, events[2].amount], [{ side: 1, slot: 1 }, 20], 'the damage is the counter\'s, on the Black Mage');
+  assert.equal(events[3].kind, 'blind');
+  assert.deepEqual(hp(mates), [100, 100, 100], 'nobody on Kraken\'s team was touched');
+  assert.equal(engine.statusesOf(game, mates[1], null).length, 0, 'and no effect of the skill landed');
+});
+
+test('a countered Coil does nothing: Marilith\'s earlier Coil stays where it was (every counter cancels the whole skill)', () => {
+  const { game, mates } = setup(['marilith', 'black-mage', 'white-mage']);
+  const COIL = roster.find(f => f.id === 'marilith').skills.findIndex(s => s.name === 'Coil');
+  pass(game);
+  cast(game, 0, COIL, ally(1)); // Coil on the Black Belt
+  pass(game); pass(game); pass(game); pass(game); pass(game); // Coil cools down
+  cast(game, 0, COUNTER, foe(0));
+  pass(game);
+  const events = cast(game, 0, COIL, ally(2)); // Coil on the Thief: countered
+  assert.ok(events.some(e => e.type === 'countered'));
+  assert.ok(!events.some(e => e.type === 'cancel'), 'the old Coil was not ended by a skill that never went off');
+  assert.equal(engine.statusesOf(game, mates[1], 'channel').length, 1, 'the Black Belt is still coiled');
+  assert.equal(engine.statusesOf(game, mates[2], 'channel').length, 0, 'the Thief never was');
 });
 
 test('Tentacle Counter ends after 1 turn if they use no harmful skill', () => {

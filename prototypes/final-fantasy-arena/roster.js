@@ -734,7 +734,7 @@
   };
 
   // Kraken (kito, Dec 28): a boss between Marilith and Tiamat. Ink Supremacy blinds every enemy his harmful skills land
-  // on: a blinded character's next Physical skill misses. Tentacle Slam and Waterga hit twice as often against the blind.
+  // on for 2 turns (refreshed, not stacked): a blinded character's next Physical skill misses. Tentacle Slam and Waterga hit twice as often against the blind.
   // Tentacle Counter is invisible and blinds only whoever it counters, for every class of skill.
   const kraken = {
     id: 'kraken',
@@ -766,10 +766,11 @@
       },
       {
         id: 'kraken-waterga', name: 'Waterga', icon: 'art/kraken-waterga-px36.png', anim: 'cast', overlay: 'water',
-        description: 'Kraken spews water all over the battlefield, dealing 10 damage to all enemies. For 1 turn, they take 5 more damage from Magical skills. Hits twice if the enemy is blinded.',
+        description: 'Kraken spews water all over the battlefield, dealing 10 damage to all enemies. For 1 turn, they take 5 more damage from Magical skills. Hits twice if the enemy is blinded, and then they take 10 more damage from Magical skills.',
         cost: ['intelligence', 'random'], cooldown: 1, classes: ['Magical', 'Instant'], target: 'enemies',
+        // kito, Dec 29: "the +5 magical damage should stack twice if wateraga hits twice".
         effects: [{ type: 'damage', amount: 10 }, { type: 'damage', amount: 10, ifHas: 'blind' },
-          { type: 'soak', amount: 5, turns: 1, against: ['Magical'] }],
+          { type: 'soak', amount: 5, turns: 1, against: ['Magical'] }, { type: 'soak', amount: 5, turns: 1, against: ['Magical'], ifHas: 'blind' }],
       },
       {
         id: 'kraken-tentacle-counter', name: 'Tentacle Counter', icon: 'art/kraken-tentacle-counter-px36.png', anim: 'cast',
@@ -789,8 +790,8 @@
     ],
     passive: {
       id: 'kraken-ink-supremacy', name: 'Ink Supremacy', icon: 'art/kraken-ink-supremacy-px36.png', classes: ['Passive', 'Instant'],
-      description: 'Whenever Kraken uses a harmful skill on an enemy, they are blinded until they miss with one Physical skill. Kraken does double attacks to any enemy that is blinded.',
-      ink: true,
+      description: 'Whenever Kraken uses a harmful skill on an enemy, they are blinded for 2 turns, or until they miss with one Physical skill. Blinding them again starts the 2 turns over. Kraken does double attacks to any enemy that is blinded.',
+      ink: true, blindTurns: 2,
     },
   };
 
