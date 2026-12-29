@@ -45,7 +45,7 @@
     'master-awakening-breath-px36.png': 'smooth/master-awakening-breath.jpg',
     'master-retaliatory-strikes-px36.png': 'smooth/master-retaliatory-strikes.jpg',
     'master-evasion-guard-px36.png': 'smooth/master-evasion-guard.jpg',
-    'knight-face-pixel.png': 'smooth/knight-face.jpg',
+    'knight-face-v2-pixel.png': 'smooth/knight-face-v2.jpg',
     'knight-full-body-pixel.png': 'smooth/knight-full-body.jpg',
     'knight-sword-lunge-px36.png': 'smooth/knight-sword-lunge.jpg',
     'knight-shield-slam-px36.png': 'smooth/knight-shield-slam.jpg',

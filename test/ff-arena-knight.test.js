@@ -226,6 +226,7 @@ test('the held news post has the Knight', () => {
   assert.match(post.paragraphs.join(' '), /combo points now show/);
   assert.match(post.paragraphs.join(' '), /5 battles with the Warrior/);
   assert.match(post.paragraphs.join(' '), /faces the enemy team in every animation/);
+  assert.match(post.paragraphs.join(' '), /face picture is a close-up/);
 });
 
 test('kito\'s fixes in this update: combo points on the portrait, tooltips beside effects, a clearer description font', () => {

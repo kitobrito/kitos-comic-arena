@@ -981,7 +981,7 @@
     // Following kito's latest job missions (Ninja and Master, Dec 29: 5 wins with the job they come from).
     mission: { id: 'knight', name: 'Oath of the Knight', wins: 5, characters: ['warrior'],
       text: 'Win 5 battles with the Warrior on your team. Practice, Quick and Ranked wins count.' },
-    portrait: 'art/knight-face-pixel.png',
+    portrait: 'art/knight-face-v2-pixel.png',
     render: 'art/knight-full-body-pixel.png',
     mainAether: 'strength',
     // Battlefield sprite cut from kito's Knight sheets (Dec 29). `dual`: while his shield is thrown each animation's
