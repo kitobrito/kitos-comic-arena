@@ -84,6 +84,10 @@
    * them unless the skill is Bypassing). `needs` names a passive the effect only works with.
    */
   const EFFECTS = {
+    slow: { name: 'Slow', harmful: true, text: 'Raises cooldowns and weakens the next new harmful skill.', params: [turns(5)] },
+    boltStun: { name: 'Bolt stun', harmful: true, text: 'Stuns helpful skills, or all skills on a target affected by the user’s Slow.', params: [turns(5)] },
+    fog: { name: 'Fog', text: 'Prevents misses and gives each ally a Physical dodge, then a Magical dodge.', params: [turns(5), { key: 'lingers', label: 'Lasts through the user’s next turn', kind: 'bool' }] },
+    execute: { name: 'Reaper execute', harmful: true, text: 'Defeats a target fully stunned by the user’s Bolt while the user has Fog.', params: [] },
     damage: { name: 'Damage', harmful: true, text: 'Deals damage. Damage reduction and destructible defense take some of it, unless it is piercing.',
       params: [n('amount', 'Damage', 0, 200, { default: 20 }), { key: 'piercing', label: 'Piercing (ignores damage reduction)', kind: 'bool' },
         { key: 'luckPiercing', label: 'Piercing when the skill spends a Luck point on a bleed (Dagger Stab)', kind: 'bool', needs: 'luck' },
@@ -323,6 +327,7 @@
     if (base?.requires?.stealth) skill.requires = { ...(skill.requires || {}), stealth: true };
     // Shield Slam and Shield Guard: not without his shield. A Rework keeps it as it is.
     if (base?.requires?.notMode) skill.requires = { ...(skill.requires || {}), notMode: base.requires.notMode, ...(base.requires.reason ? { reason: base.requires.reason } : {}) };
+    if (base?.requires?.reaper) skill.requires = { ...(skill.requires || {}), reaper: true };
     const effects = (Array.isArray(raw?.effects) ? raw.effects : []).slice(0, 8)
       .map((effect, i) => {
         const cleaned = cleanEffect(effect, `${where}, effect ${i + 1}`, problems, passive);
@@ -405,6 +410,7 @@
       groups, characters, need: raw.need === 'all' && characters.length > 1 ? 'all' : 'any', modes: modes.length ? modes : MODES.map(mode => mode.id),
     };
     if (fighter.mission?.streak) mission.streak = fighter.mission.streak;
+    if (fighter.mission?.requiresMission) mission.requiresMission = fighter.mission.requiresMission;
     mission.text = text(raw.text, 300) || missionText(mission);
     return mission;
   }
@@ -483,6 +489,10 @@
         effect.vsKind && effect.vsAmount ? ` and ${effect.vsAmount} more to ${STATUS_NAME(effect.vsKind)} enemies` : ''}.${
         effect.consume ? ` For each of the user's other skills affecting ${who}, it deals ${effect.consume} more and ends those effects.` : ''}${
         effect.extendAfflict ? ` Its damage adds ${plural(effect.extendAfflict, 'turn')} to the user's affliction effects on them, up to ${plural(effect.extendMax || 3, 'turn')} left.` : ''}`;
+      case 'slow': return `Slows ${who} for ${plural(t, 'turn')}.`;
+      case 'boltStun': return `Stuns ${who} for ${plural(t, 'turn')}, fully if Slowed and otherwise for helpful skills only.`;
+      case 'fog': return `Covers ${who} in Fog for ${plural(t, 'turn')}.`;
+      case 'execute': return `Instantly defeats ${who} if the user has Fog and they are fully stunned by the user's Bolt.`;
       case 'fracture': return `${who[0].toUpperCase()}${who.slice(1)} are Fractured for ${plural(t, 'turn')}.`;
       case 'electrify': return `${who[0].toUpperCase()}${who.slice(1)} are Electrified for ${plural(t, 'turn')}.`;
       case 'afflict': return effect.once ? `Deals ${effect.amount} affliction damage to ${who}.`

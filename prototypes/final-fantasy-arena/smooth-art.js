@@ -13,6 +13,12 @@
   'use strict';
   var KEY = 'ff-arena-art-v1';
   var SMOOTH = {
+    'astos-face-pixel.png': 'smooth/astos-face.jpg',
+    'astos-full-body-pixel.png': 'smooth/astos-full-body.jpg',
+    'astos-bolt-px36.png': 'smooth/astos-bolt.jpg',
+    'astos-slow-px36.png': 'smooth/astos-slow.jpg',
+    'astos-fog-px36.png': 'smooth/astos-fog.jpg',
+    'astos-reaper-px36.png': 'smooth/astos-reaper.jpg',
     'tiamat-face-pixel.png': 'smooth/tiamat-face.jpg',
     'tiamat-full-body-pixel.png': 'smooth/tiamat-full-body.jpg',
     'tiamat-hydra-strike-px36.png': 'smooth/tiamat-hydra-strike.jpg',

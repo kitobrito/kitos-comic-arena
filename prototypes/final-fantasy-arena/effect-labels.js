@@ -24,6 +24,7 @@
     sleep: () => 'Stunned',
     stun: status => (status.only === 'harmful' ? 'Harmful Stun' : status.only === 'helpful' ? 'Helpful Stun' : 'Stunned'),
     silence: () => 'Silenced',
+    slow: () => 'Slowed',
     // Kraken (kito, Dec 28: "Make sure to show Blinded text on the characters when they are blinded").
     blind: () => 'Blinded',
     expose: () => 'Exposed',
@@ -47,6 +48,7 @@
   // head"). Stealth comes first, so it's the name that shows while she has it.
   const HELPFUL_NAMES = {
     stealth: () => 'Stealth',
+    fog: () => 'Fog',
   };
   const ORDER = [...Object.keys(HELPFUL_NAMES), ...Object.keys(NAMES)];
   // How many names stand over one head at once; past that the last place takes turns through the rest.

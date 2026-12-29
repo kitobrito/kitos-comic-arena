@@ -38,7 +38,7 @@ const fullRound = game => { nextTurn(game); nextTurn(game); };
 const enemy = slot => ({ side: 1, slot });
 
 test('the roster has Warrior, Black Belt, Thief, Red Mage, White Mage, Black Mage, the Vampire Lord, Lich, Marilith, Kraken and Tiamat, and no blank starters', () => {
-  assert.deepEqual(roster.map(f => f.id), ['warrior', 'monk', 'thief', 'red-mage', 'white-mage', 'black-mage', 'ninja', 'master', 'knight', 'black-wizard', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat']);
+  assert.deepEqual(roster.map(f => f.id), ['warrior', 'monk', 'thief', 'red-mage', 'white-mage', 'black-mage', 'ninja', 'master', 'knight', 'black-wizard', 'astos', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat']);
   assert.ok(roster.every(fighter => !fighter.blank && fighter.skills.every(s => !s.empty)), 'every starter has a full kit');
   const names = id => byId(id).skills.map(s => `${s.name}|${s.cost.join('+')}|${s.cooldown}|${s.classes.join(',')}`);
   assert.deepEqual(names('warrior'), [

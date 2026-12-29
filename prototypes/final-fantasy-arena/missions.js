@@ -1,9 +1,7 @@
 'use strict';
 
 /* Final Fantasy Arena missions. A fighter with a `mission` in roster.js is locked until the player completes it.
- * The arena has no accounts yet, so progress is kept in this browser (localStorage). The first mission: win 8
- * practice battles with a job character on your team (they don't have to be in a row) to unlock the
- * Vampire Lord. Local two-player games don't count, because both players share one device.
+ * Progress is kept in this browser (localStorage). Astos is the first boss mission. Local two-player games don't count, because both players share one device.
  *
  * Pure logic plus a small storage wrapper, so it runs in the browser (window.FFArenaMissions) and in Node tests. */
 (function (root, factory) {
@@ -32,8 +30,9 @@
     if (!mission) return { count: 0, goal: 0, done: true };
     const count = Math.min(mission.wins, state.wins[mission.id] || 0);
     const streak = mission.streak ? { count: Math.min(mission.streak, state.wins[`${mission.id}:streak`] || 0), goal: mission.streak } : null;
+    const eligible = !mission.requiresMission || state.done.includes(mission.requiresMission);
     return { count, goal: mission.wins, ...(streak ? { streak } : {}),
-      done: state.done.includes(mission.id) || (count >= mission.wins && (!streak || streak.count >= streak.goal)) };
+      done: state.done.includes(mission.id) || (eligible && count >= mission.wins && (!streak || streak.count >= streak.goal)) };
   }
 
   /** Whether a fighter can be picked: no mission, or its mission is done. */

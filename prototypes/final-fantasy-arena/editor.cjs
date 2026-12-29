@@ -35,7 +35,7 @@ const ART = 'ff_character_edit_art';
 const UNLOCKS = 'ff_admin_unlocks';
 const TESTER_UNLOCKS = 'ff_tester_unlocks';
 // Mission characters administrators can play from the start until someone switches them off (kito, Dec 26).
-const ADMIN_UNLOCKED_FROM_THE_START = ['vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'ninja', 'master', 'knight', 'black-wizard'];
+const ADMIN_UNLOCKED_FROM_THE_START = ['astos', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'ninja', 'master', 'knight', 'black-wizard'];
 const { canPlay, isAdmin, isTester } = require('./permissions.cjs');
 const PICTURE_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
 const MAX_PICTURE = 4 * 1024 * 1024;
