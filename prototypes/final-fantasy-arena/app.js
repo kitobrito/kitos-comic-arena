@@ -733,7 +733,7 @@
   }
   function recordHit(move, event, heal, ticks) {
     const target = unit(event.target);
-    // Damage from an effect that ticks at the start of a turn (an affliction, a bleed) gets its own row,
+    // Damage from an effect that acts again on a later turn (an affliction, a bleed) gets its own row,
     // so it isn't added to whatever move came before it. Pickpocket's items stay on the Pickpocket row.
     const pickpocketItem = (move?.skill === 'Pickpocket' || move?.skill === 'Mug') && Object.values(ITEM_INFO).some(item => item.name === event.skill);
     if (event.skill !== move?.skill && !pickpocketItem) {

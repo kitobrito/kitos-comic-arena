@@ -502,7 +502,7 @@
     cost: ['vitality', 'wisdom', 'random'], cooldown: 5, classes: ['Physical', 'Ongoing'], target: 'enemies',
     effects: [{ type: 'leech', amount: 5, low: 5, turns: 2 }, { type: 'invulnerable', turns: 2, on: 'self' },
       { type: 'busy', label: 'Swarm of Bats', turns: 2, on: 'self' }],
-    // His second steal, at the start of his next turn, plays the aerial swarm.
+    // His second steal, as he ends his next turn, plays the aerial swarm.
     again: 'aerial',
     fx: { delivery: 'area', impact: 'impacts/symmetrical_impact_001' },
   };

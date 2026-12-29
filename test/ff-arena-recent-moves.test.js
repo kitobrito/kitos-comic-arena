@@ -45,7 +45,11 @@ test('Fire ticks cannot alter another player’s previous Sword Slash recap', as
   await play(E.endTurn(game));
   await play(E.execute(game, [{ slot: 1, skill: 0, target: { side: 0, slot: 2 } }]));
   const attack = battle.recent.at(-1);
-  const tick = E.endTurn(game);
+  // Fire burns again as the Black Mage ends his next turn (kito, Dec 29), not as it starts.
+  const handOver = E.endTurn(game);
+  assert.equal(handOver.filter(e => e.type === 'damage').length, 0);
+  await play(handOver);
+  const tick = E.execute(game, []);
   assert.equal(tick.filter(e => e.type === 'damage').length, 3);
   await play(tick);
   assert.equal(attack.skill, 'Sword Slash');
@@ -66,7 +70,8 @@ test('a Thunder chain is recorded, and later Fire ticks have their own row', asy
   await play(E.endTurn(game));
   await play(E.execute(game, [{ slot: 0, skill: 2, target: { side: 1, slot: 0 } }]));
   await play(E.endTurn(game));
-  const tick = E.endTurn(game);
+  await play(E.endTurn(game));
+  const tick = E.execute(game, []);
   const chainIndex = tick.findIndex(e => e.type === 'cast' && e.chained);
   assert.ok(chainIndex >= 0);
   assert.equal(tick[chainIndex + 1].skill, 'Thunder');
