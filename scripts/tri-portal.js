@@ -45,7 +45,7 @@
     }
     // Final Fantasy Arena is private for now: this adds it to the arena switches for administrators only.
     var ffSwitch = doc.createElement("script");
-    ffSwitch.src = "/scripts/ff-arena-switch.js?v=1";
+    ffSwitch.src = "/scripts/ff-arena-switch.js?v=2";
     ffSwitch.defer = true;
     doc.head.appendChild(ffSwitch);
     if (/^shattered(-|$)/.test(file)) {

@@ -20,12 +20,18 @@ async function visit(user, url, originalUrl = `/final-fantasy-arena${url}`, meth
   return res;
 }
 
-test('only administrators can open the private Final Fantasy Arena', async () => {
+test('administrators and invited testers can open the private Final Fantasy Arena', async () => {
   const signedOut = await visit(null, '/');
   assert.equal(signedOut.statusCode, 401);
   assert.doesNotMatch(String(signedOut.body), /Final Fantasy/);
   const player = await visit({ username: 'someone', role: 'player' }, '/');
   assert.equal(player.statusCode, 403);
+  const tester = { username: 'tester', role: 'player', finalFantasyArenaTester: true };
+  assert.equal((await visit(tester, '/')).statusCode, 200);
+  assert.equal((await visit(tester, '/art/character-select-background.jpg')).statusCode, 200);
+  assert.equal((await visit(tester, '/maker.html')).statusCode, 403);
+  assert.equal((await visit(tester, '/maker.js')).statusCode, 403);
+  assert.equal((await visit({ ...tester, finalFantasyArenaTester: false }, '/')).statusCode, 403);
   const admin = await visit({ username: 'kito', role: 'admin' }, '/');
   assert.equal(admin.statusCode, 200);
   assert.match(String(admin.body), /Final Fantasy Arena/);
@@ -138,7 +144,7 @@ test('an aimed skill greys out its character and waits in its target\'s effect b
   assert.ok(postText(require('../prototypes/final-fantasy-arena/news.js').find(entry => entry.key === 'ff-arena-starter-kits-v1')).includes('waits on the target with a gold edge until you press Confirm'));
 });
 
-test('the Final Fantasy homepage is for administrators only, like the arena', async () => {
+test('the Final Fantasy homepage shares private arena access', async () => {
   const home = handlerUser => {
     const handler = access.homePage(access({ resolveUser: async () => handlerUser, repositoryRoot: root }));
     const res = { statusCode: 200, headers: {}, body: null, setHeader(k, v) { this.headers[k.toLowerCase()] = v; }, end(body) { this.body = body; } };
@@ -146,6 +152,7 @@ test('the Final Fantasy homepage is for administrators only, like the arena', as
   };
   assert.equal((await home(null)).statusCode, 401);
   assert.equal((await home({ username: 'someone', role: 'player' })).statusCode, 403);
+  assert.equal((await home({ username: 'tester', role: 'player', finalFantasyArenaTester: true })).statusCode, 200);
   const admin = await home({ username: 'kito', role: 'admin' });
   assert.equal(admin.statusCode, 200);
   assert.match(String(admin.body), /FINAL FANTASY<\/span> ARENA/);
@@ -165,10 +172,10 @@ test('the Final Fantasy homepage is for administrators only, like the arena', as
   assert.match(fs.readFileSync(path.join(folder, 'index.html'), 'utf8'), /<a href="\/final-fantasy">HOME<\/a>/);
 });
 
-test('only administrators get the Final Fantasy button in the other arenas\' switches', () => {
+test('only administrators and invited testers get the Final Fantasy button in the other arenas\' switches', () => {
   const script = fs.readFileSync(path.join(root, 'scripts/ff-arena-switch.js'), 'utf8');
   assert.match(script, /fetch\('\/api\/me'/);
-  assert.match(script, /admin = isAdmin\(d && d\.user\);\s*if \(!admin\) return;/);
+  assert.match(script, /allowed = canPlay\(d && d\.user\);\s*if \(!allowed\) return;/);
   assert.match(script, /\.home-arena-switch, \.reference-game-switch/);
   const portal = fs.readFileSync(path.join(root, 'scripts/tri-portal.js'), 'utf8');
   assert.match(portal, /\/scripts\/ff-arena-switch\.js/);
