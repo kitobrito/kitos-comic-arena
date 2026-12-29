@@ -14,6 +14,20 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-select-taps',
+    id: '6a211c110000000000000108',
+    date: '2026-12-29',
+    title: 'Character select: one tap picks a game mode, and every character fits',
+    paragraphs: [
+      'Picking a game mode in Match options now takes one tap and switches straight away on phones and tablets. The pointing glove no longer appears when you touch a mode, which made some phones treat the first tap as a hover, and the page no longer redraws the whole character select every few seconds while it checks for private battle invites.',
+      'On computers, tablets and phones held sideways, every card in Your characters now fits in the box: all eleven characters sit in one row with their faces and names showing, and a second row, when more characters arrive, scrolls inside the box. The Ranked record and the aether key take less room, to leave the cards theirs.',
+    ],
+    sections: [
+      { title: 'Your characters on a computer', image: { src: 'art/news-select-fit.jpg', alt: 'The Your characters box on a computer with all eleven character cards showing in one row' } },
+    ],
+    link: { text: 'Play Final Fantasy Arena', href: '/final-fantasy-arena/' },
+  },
+  {
     key: 'ff-arena-thief-empty-potions',
     id: '6a211c110000000000000107',
     date: '2026-12-29',
