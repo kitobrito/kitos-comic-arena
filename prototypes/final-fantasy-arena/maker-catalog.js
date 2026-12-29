@@ -71,6 +71,7 @@
     ['mode', 'a state'], ['leech', 'being drained'], ['blind', 'blinded'], ['stealth', 'in Stealth'], ['caltrops', 'on Caltrops'],
     ['reflectMark', 'marked by Reflecting Strike'], ['retaliate', 'retaliating'], ['endure', 'kept above 1 health'],
     ['taunt', 'taunted'], ['ruse', 'dodging with Ruse'], ['bounce', 'waiting for a shield to bounce'],
+    ['fracture', 'Fractured'], ['electrify', 'Electrified'],
   ].map(([id, name]) => ({ id, name }));
 
   const n = (key, label, min, max, extra = {}) => ({ key, label, kind: 'int', min, max, ...extra });
@@ -85,14 +86,22 @@
   const EFFECTS = {
     damage: { name: 'Damage', harmful: true, text: 'Deals damage. Damage reduction and destructible defense take some of it, unless it is piercing.',
       params: [n('amount', 'Damage', 0, 200, { default: 20 }), { key: 'piercing', label: 'Piercing (ignores damage reduction)', kind: 'bool' },
-        { key: 'luckPiercing', label: 'Piercing when the skill spends a Luck point on a bleed (Dagger Stab)', kind: 'bool', needs: 'luck' }] },
+        { key: 'luckPiercing', label: 'Piercing when the skill spends a Luck point on a bleed (Dagger Stab)', kind: 'bool', needs: 'luck' },
+        // Black Wizard (kito, Dec 29): ZAP! on Fractured enemies, NUKE, QAKE making BANE last longer.
+        { key: 'vsKind', label: 'More damage if the user made the target', kind: 'status', optional: true },
+        n('vsAmount', 'That much more damage', 0, 100, { optional: true }),
+        n('consume', 'More damage for each of the user\'s other skills on them, then those effects end (NUKE)', 0, 50, { optional: true }),
+        n('extendAfflict', 'Turns its damage adds to the user\'s affliction effects on them (QAKE)', 0, 3, { optional: true }),
+        n('extendMax', 'Most turns those affliction effects can have left', 1, 10, { optional: true })] },
     afflict: { name: 'Affliction damage over time', harmful: true, text: 'Affliction damage now and on each of the user\'s next turns. Goes through damage reduction and destructible defense.',
       params: [n('amount', 'Damage each turn', 0, 100, { default: 5 }), n('turns', 'Hits in all (turns)', 1, 10, { default: 3 }),
         n('damageDown', 'Lower non-affliction damage after each hit', 0, 100, { optional: true }), n('now', 'First hit (blank: same as the others)', 0, 100, { optional: true }), { key: 'once', label: 'All at once (one hit, nothing after)', kind: 'bool' },
         { key: 'delay', label: 'No hit now: the hits start on the user\'s next turn', kind: 'bool' },
         { key: 'noWrath', label: 'Gets no bonus from Wrath of a Snake stacks', kind: 'bool' },
         n('freezes', 'Each later hit also paralyzes their cooldowns for this many turns', 0, 3, { optional: true }),
-        { key: 'burnFromStealth', label: 'Each later hit removes 1 random Aether if cast from Stealth', kind: 'bool' }] },
+        { key: 'burnFromStealth', label: 'Each later hit removes 1 random Aether if cast from Stealth', kind: 'bool' },
+        { key: 'vsKind', label: 'More damage each hit if the user made the target', kind: 'status', optional: true },
+        n('vsAmount', 'That much more damage each hit', 0, 100, { optional: true })] },
     randomFollowup: { name: 'Random follow-up hits', text: 'The user hits a random enemy on each of their next turns.',
       params: [n('amount', 'Damage each hit', 0, 100, { default: 10 }), n('turns', 'Duration including the cast turn', 2, 10, { default: 3 })] },
     channel: { name: 'Damage each turn', harmful: true, text: 'Damage now and on each of the user\'s next turns, `turns` hits in all. Its class decides if a stun or invulnerability stops it.',
@@ -188,6 +197,11 @@
       params: [] },
     caltrops: { name: 'Caltrops', harmful: true, text: 'Permanently, each time they use a new harmful skill they take this much piercing damage. Stacks.',
       params: [n('amount', 'Piercing damage', 1, 20, { default: 3 })] },
+    // Black Wizard (kito, Dec 29): QAKE and ZAP!. On their own they do nothing; his other skills check for them.
+    fracture: { name: 'Fractured', harmful: true, text: 'Marks them Fractured. Another skill of the user\'s can deal them more damage ("More damage if the user made the target": Fractured).',
+      params: [turns(5)] },
+    electrify: { name: 'Electrified', harmful: true, text: 'Marks them Electrified. Another skill of the user\'s can deal them more damage ("More damage if the user made the target": Electrified).',
+      params: [turns(5)] },
     busy: { name: 'Can\'t use new skills', text: 'They can\'t use a new skill while it lasts (Swarm of Bats puts it on the user).', params: [turns(5)] },
     combo: { name: 'Combo points', needs: 'combo', text: 'Gives combo points, up to the passive\'s most.', params: [n('amount', 'Points', 1, 10, { default: 1 })] },
     luck: { name: 'Luck points', needs: 'luck', text: 'Gives Luck points, up to the passive\'s most (Thief Gloves).', params: [n('amount', 'Points', 1, 5, { default: 1 })] },
@@ -459,13 +473,20 @@
     self: 'the user', ally: 'one ally', other: 'one ally', twoAllies: 'two allies', randomAlly: 'a random ally', randomOther: 'a random ally',
     allies: 'the user\'s team', others: 'the user\'s allies', everyone: 'everyone' };
   const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+  const STATUS_NAME = kind => STATUS_KINDS.find(entry => entry.id === kind)?.name || kind;
   function sentence(effect, who) {
     const t = effect.turns || 1;
     switch (effect.type) {
-      case 'damage': return `Deals ${effect.amount}${effect.piercing ? ' piercing' : ''} damage to ${who}${effect.luckPiercing && !effect.piercing ? ' (piercing when it spends a Luck point)' : ''}.`;
+      case 'damage': return `Deals ${effect.amount}${effect.piercing ? ' piercing' : ''} damage to ${who}${effect.luckPiercing && !effect.piercing ? ' (piercing when it spends a Luck point)' : ''}${
+        effect.vsKind && effect.vsAmount ? ` and ${effect.vsAmount} more to ${STATUS_NAME(effect.vsKind)} enemies` : ''}.${
+        effect.consume ? ` For each of the user's other skills affecting ${who}, it deals ${effect.consume} more and ends those effects.` : ''}${
+        effect.extendAfflict ? ` Its damage adds ${plural(effect.extendAfflict, 'turn')} to the user's affliction effects on them, up to ${plural(effect.extendMax || 3, 'turn')} left.` : ''}`;
+      case 'fracture': return `${who[0].toUpperCase()}${who.slice(1)} are Fractured for ${plural(t, 'turn')}.`;
+      case 'electrify': return `${who[0].toUpperCase()}${who.slice(1)} are Electrified for ${plural(t, 'turn')}.`;
       case 'afflict': return effect.once ? `Deals ${effect.amount} affliction damage to ${who}.`
         : effect.delay ? `Deals ${effect.amount} affliction damage to ${who} on each of the user's next ${plural(t - 1, 'turn')}.`
-        : `Deals ${effect.now ?? effect.amount} affliction damage to ${who}, then ${effect.amount} each turn for ${plural(t - 1, 'turn')}.${effect.burnFromStealth ? ` If cast from Stealth, each later hit removes 1 random Aether from ${who}'s team.` : ''}`;
+        : `Deals ${effect.now ?? effect.amount} affliction damage to ${who}, then ${effect.amount} each turn for ${plural(t - 1, 'turn')}.${effect.burnFromStealth ? ` If cast from Stealth, each later hit removes 1 random Aether from ${who}'s team.` : ''}${
+          effect.vsKind && effect.vsAmount ? ` Each hit deals ${effect.vsAmount} more to ${STATUS_NAME(effect.vsKind)} enemies.` : ''}`;
       case 'randomFollowup': return `Hits a random enemy for ${effect.amount} on each of the next ${plural(t - 1, 'turn')}.`;
       case 'channel': if (effect.endless) return `Deals ${effect.amount}${effect.piercing ? ' piercing' : ''} damage to ${who} every turn until it ends.`;
         return `Deals ${effect.amount}${effect.piercing ? ' piercing' : ''} damage to ${who} each turn for ${plural(t, 'turn')}.`;

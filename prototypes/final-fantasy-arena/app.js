@@ -12,7 +12,7 @@
   const E = window.FFArenaEngine;
   const NEWS = window.FFArenaNews || [];
   // Bump when battle sprite sheets (art/sprites/) are recut, so browsers drop their cached copies.
-  const SPRITE_VERSION = 'knight-2';
+  const SPRITE_VERSION = 'black-wizard-1';
   // Missions (missions.js): a fighter with a mission stays locked until it's done. Kept in this browser for now.
   const M = window.FFArenaMissions;
   let missionState = M ? M.load() : { wins: {}, done: [] };
@@ -476,6 +476,9 @@
     taunt: status => `Can only use new harmful skills on ${status.source}.`,
     ruse: () => 'Ruse: the next enemy harmful skill used on them misses.',
     bounce: () => 'His thrown shield bounces to another enemy at the end of his next turn.',
+    // Black Wizard (kito, Dec 29).
+    fracture: status => `Fractured: ZAP! from ${status.source} deals them more piercing damage.`,
+    electrify: status => `Electrified: BANE from ${status.source} deals them more affliction damage each turn.`,
     reflect: status => status.to ? 'Reflects the first new enemy harmful skill used on them to the enemy marked by Reflecting Strike.' : `Reflects the first harmful ${status.against?.length ? `${status.against.join(' or ')} ` : ''}skill used on them back at its user.`,
     ignore: status => ({ stun: 'Ignores stuns.', damage: 'Ignores damage.', nonDamage: 'Ignores harmful non-damage effects.' }[status.what] || 'Ignores harmful effects.'),
     healBlock: () => 'Cannot be healed.',
@@ -1707,7 +1710,8 @@
         if ((skill.overlay || skill.overlays) && actor) {
           const on = targets.map(ref => actors.get(key(ref))).filter(other => other && (other !== actor || !skill.selfAnim));
           if (on.length) {
-            if (delivery !== 'projectile') await wait(260);
+            // `overlayWait` (the Black Wizard): his spell's frames play a little longer before it lands on them.
+            if (delivery !== 'projectile') await wait(skill.overlayWait ?? 260);
             for (const name of skill.overlays || [skill.overlay]) await Promise.all(on.map(other => overlay(actor.spec, name, other)));
           }
         }
@@ -2252,6 +2256,11 @@
           await within(fx(() => Scene.play(event.target, event.anim)), 900);
           break;
         }
+        // QAKE makes BANE last a turn longer on them (the Black Wizard, kito Dec 29).
+        case 'extend':
+          number(event.target, `${(event.skill || '').toUpperCase()} +1`, 'small');
+          await wait(200);
+          break;
         case 'caltrops':
           number(event.target, 'CALTROPS', 'small');
           await wait(200);

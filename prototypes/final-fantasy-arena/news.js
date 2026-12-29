@@ -14,6 +14,20 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-black-wizard',
+    id: '6a211c110000000000000120',
+    date: '2026-12-29',
+    title: 'The Black Wizard joins Final Fantasy Arena',
+    paragraphs: [
+      'The Black Wizard is a new job, the next step for the Black Mage. Every one of his spells hits the whole enemy team, and each one sets up the next.',
+      'QAKE deals 20 damage to all enemies and leaves them Fractured for 3 turns. ZAP! deals 5 piercing damage to all enemies, 5 more to Fractured ones, and leaves them Electrified for 3 turns. BANE deals 10 affliction damage to all enemies each turn for 3 turns, 5 more each turn to Electrified ones, and each time QAKE damages a poisoned enemy, BANE lasts 1 turn longer on them, up to 3 turns left. NUKE deals 25 piercing damage to all enemies, plus 10 for each of his other skills on that enemy, and ends those effects.',
+      'Fractured and Electrified show over the enemies\' heads while they last. In battle the ground splits under his enemies, a lightning ball flashes their skeletons, a poison cloud with a skull rises over them, and the sky opens over his head before the blast. He faces the enemy team in every animation, standing, walking, getting hit, casting, winning and falling.',
+      'Unlock the Black Wizard by winning 5 battles with the Black Mage on your team. Practice, Quick and Ranked wins count. Admins and testers can play him right away. His portrait, full-body art and skill pictures come in both the Pixel and Smooth art settings.',
+    ],
+    sections: [{ character: 'black-wizard' }],
+    link: { text: 'View the Black Wizard in Characters & Skills', href: '/final-fantasy/characters?character=black-wizard' },
+  },
+  {
     key: 'ff-arena-knight',
     id: '6a211c110000000000000117',
     date: '2026-12-29',
