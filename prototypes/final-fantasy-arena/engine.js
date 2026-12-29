@@ -633,19 +633,26 @@
    * harmful skill of any class. A character has one blind at most: blinding them again doesn't stack, but a blind on
    * every class replaces one on Physical skills only. It lasts until it makes them miss.
    */
-  function blind(game, source, target, against, skill, events) {
+  // A blind with `turns` (Ink Supremacy's, kito Dec 29: "only last 2 turns and if they get it again to refresh the duration")
+  // runs out after that many turns, or sooner if they miss. Without `turns` it lasts until they miss.
+  function blind(game, source, target, against, skill, events, turns) {
     if (!target.alive || target.side === source.side) return;
+    const until = turns ? game.turn + 2 * turns : Number.MAX_SAFE_INTEGER;
     const held = live(game, target, 'blind')[0];
     if (held) {
       if (!against?.length && held.against?.length) {
-        Object.assign(held, { against: undefined, skill: skill.name, skillId: skill.id, icon: skill.icon, source: source.fighter.name,
+        Object.assign(held, { against: undefined, until, skill: skill.name, skillId: skill.id, icon: skill.icon, source: source.fighter.name,
           casterSide: source.side, casterSlot: source.slot });
+        events.push({ type: 'status', target: ref(target), kind: 'blind', harmful: true, skill: skill.name });
+      } else if (!against?.length === !held.against?.length && until > held.until) {
+        // The same blind again refreshes how long it lasts (it never stacks).
+        held.until = until;
         events.push({ type: 'status', target: ref(target), kind: 'blind', harmful: true, skill: skill.name });
       }
       return;
     }
     addStatus(game, source, target, { type: 'blind', against }, { ...skill, classes: ['Instant'] }, events,
-      { until: Number.MAX_SAFE_INTEGER, untilUsed: true, harmful: true });
+      { until, untilUsed: true, harmful: true });
     game.log.push(`${source.fighter.name}'s ${skill.name} blinds ${target.fighter.name}.`);
   }
 
@@ -876,9 +883,16 @@
         break;
       }
       case 'blind': blind(game, source, target, effect.against, skill, events); break;
-      case 'soak':
-        addStatus(game, source, target, effect, skill, events);
+      case 'soak': {
+        // Waterga (kito, Dec 29): when it hits twice, the soak stacks: one effect, 5 more for each hit.
+        const held = live(game, target, 'soak').find(status => status.skillId === skill.id && status.at === game.turn &&
+          status.casterSide === source.side && status.casterSlot === source.slot);
+        if (held) {
+          held.amount += effect.amount || 0;
+          events.push({ type: 'status', target: ref(target), kind: 'soak', harmful: true, skill: skill.name });
+        } else addStatus(game, source, target, effect, skill, events);
         break;
+      }
       case 'snare':
         // Tentacle Counter (kito, Dec 28): hidden on the enemy. Their first harmful skill is countered (see execute).
         addStatus(game, source, target, effect, skill, events, { blindsAll: Boolean(effect.blindsAll) });
@@ -1007,7 +1021,8 @@
         for (const status of live(game, other)) {
           if (status.casterSide !== unit.side || status.casterSlot !== unit.slot) continue;
           const again = skill.exclusive && status.skillId === skill.id;
-          if (status.action !== 'Channeled' && !again) continue;
+          // (A countered skill ends only Channeled effects: Coil's earlier hold ends below, once Coil gets through.)
+          if (status.action !== 'Channeled') continue;
           status.until = game.turn;
           events.push({ type: 'cancel', target: ref(other), skill: status.skill, kind: status.kind, why: again ? 'used again' : 'new skill' });
         }
@@ -1043,10 +1058,8 @@
       // Silence: the skill keeps only its damage, and using it costs them more health afterwards.
       const silence = statusesOf(game, unit, 'silence')[0];
       const effects = silence ? skill.effects.filter(effect => !ALLY_SIDE.has(effect.on) && DAMAGING.has(effect.type)) : skill.effects;
-      if (silence) events.push({ type: 'silenced', actor: ref(unit), name: skill.name });
       const harmful = isHarmful(skill);
       const fast = harmful && statusesOf(game, unit, 'fastChannel')[0];
-      if (fast) fast.until = game.turn;
       ctx.fastChannel = Boolean(fast);
       ctx.silence = Boolean(silence);
       // Dagger Stab: a cast that will spend a Luck point on a bleed is a critical strike, so its damage pierces.
@@ -1099,6 +1112,20 @@
           return;
         }
       }
+      // The skill gets through: only now does it use up Fast Channel, end the user's earlier hold from this same skill
+      // (Coil), and show that it is silenced. A counter (kito, Dec 29: "a counter should stop a skill in its tracks,
+      // cancel it from working, then do something retaliatory") stops all of that above.
+      if (silence) events.push({ type: 'silenced', actor: ref(unit), name: skill.name });
+      if (fast) fast.until = game.turn;
+      if (skill.exclusive) {
+        for (const team of game.teams) for (const other of team) {
+          for (const status of live(game, other)) {
+            if (status.casterSide !== unit.side || status.casterSlot !== unit.slot || status.skillId !== skill.id) continue;
+            status.until = game.turn;
+            events.push({ type: 'cancel', target: ref(other), skill: status.skill, kind: status.kind, why: 'used again' });
+          }
+        }
+      }
       // Reflect: a harmful skill used on a reflecting enemy lands on its user instead (unless it is Unreflectable).
       const landsOn = new Map();
       if (harmful && !tagged(skill, 'Unreflectable')) {
@@ -1138,7 +1165,7 @@
       // which blinds only who it counters). Ink Defense: whoever uses a harmful skill on Kraken while it's up is blinded too.
       if (game.winner === null && harmful) {
         if (unit.fighter.passive?.ink && !skill.inkless) {
-          for (const target of hit) if (target.side !== unit.side && !landsOn.has(target)) blind(game, unit, target, ['Physical'], unit.fighter.passive, events);
+          for (const target of hit) if (target.side !== unit.side && !landsOn.has(target)) blind(game, unit, target, ['Physical'], unit.fighter.passive, events, unit.fighter.passive.blindTurns);
         }
         for (const target of hit) {
           if (target.side === unit.side || landsOn.has(target) || !unit.alive) continue;
