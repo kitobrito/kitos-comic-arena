@@ -64,21 +64,23 @@
     for (const { fighter, mission } of list(roster)) {
       if (state.done.includes(mission.id) || !(mission.modes || COUNTED_MODES).includes(mode)) continue;
       const qualifies = counts(mission, roster, team);
+      // kito, Dec 29: "For wins in a row, it should only affect a mission at all if the required character is in your
+      // team". A battle without them neither adds to a mission nor starts its count again, win or lose.
+      if (!qualifies) continue;
       if (mission.streak) {
         const key = `${mission.id}:streak`;
         const before = state.wins[key] || 0;
-        if (won && qualifies) state.wins[key] = Math.min(mission.streak, before + 1);
+        if (won) state.wins[key] = Math.min(mission.streak, before + 1);
         else if (before && before < mission.streak) {
           state.wins[key] = 0;
           moved.push({ fighter, ...progress(state, fighter), justDone: false, reset: true });
         }
       }
-      // "In a row": a loss in a mode that counts starts the count again.
+      // "In a row": a loss with them on the team, in a mode that counts, starts the count again.
       if (!won) {
         if (mission.inRow && state.wins[mission.id]) { state.wins[mission.id] = 0; moved.push({ fighter, ...progress(state, fighter), justDone: false, reset: true }); }
         continue;
       }
-      if (!qualifies) continue;
       state.wins[mission.id] = Math.min(mission.wins, (state.wins[mission.id] || 0) + 1);
       const now = progress(state, fighter);
       if (now.done) state.done.push(mission.id);

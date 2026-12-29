@@ -57,9 +57,12 @@ test('her mission: 10 wins with the Thief on the team, including 6 in a row', ()
   play(false); // the streak starts over; the 5 wins stay
   for (let i = 0; i < 4; i++) play(true);
   assert.deepEqual(missions.progress(state, ninja), { count: 9, goal: 10, streak: { count: 4, goal: 6 }, done: false });
-  play(true, ['warrior', 'monk', 'red-mage']); // no Thief: doesn't count, and the streak starts over (as for the bosses)
-  assert.equal(missions.progress(state, ninja).streak.count, 0);
-  for (let i = 0; i < 5; i++) play(true);
+  // No Thief (kito, Dec 29: "it should only affect a mission at all if the required character is in your team"):
+  // neither a win nor a loss counts or breaks the streak.
+  play(true, ['warrior', 'monk', 'red-mage']);
+  play(false, ['warrior', 'monk', 'red-mage']);
+  assert.deepEqual(missions.progress(state, ninja), { count: 9, goal: 10, streak: { count: 4, goal: 6 }, done: false });
+  play(true);
   assert.equal(missions.unlocked(state, ninja), false, '10 wins but only 5 in a row');
   play(true);
   assert.equal(missions.progress(state, ninja).count, 10);

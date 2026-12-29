@@ -566,7 +566,7 @@
     description: 'An undead sorcerer who drains the life from his enemies, spreads decay, and stops time to unleash his spells all at once.',
     unlock: 'Mission: Rotting Earth',
     mission: { id: 'lich', name: 'Rotting Earth', wins: 10, streak: 4, characters: ['vampire-lord'],
-      text: 'Win 10 battles with the Vampire Lord on your team, including a streak of 4 wins in a row. Practice, Quick and Ranked wins count.' },
+      text: 'Win 10 battles with the Vampire Lord on your team, including a streak of 4 wins in a row. Practice, Quick and Ranked wins count. A battle without them on your team doesn\'t count or break the streak.' },
     portrait: 'art/lich-face-pixel.png',
     render: 'art/lich-full-body-platform-pixel.png',
     mainAether: 'intelligence',
@@ -616,7 +616,7 @@
     unlock: 'Mission: The Wind Crystal',
     // kito, Dec 28: Kraken now unlocks Tiamat (it was Marilith, who now unlocks Kraken).
     mission: { id: 'tiamat', name: 'The Wind Crystal', wins: 10, streak: 4, characters: ['kraken'],
-      text: 'Win 10 battles with Kraken on your team, including 4 wins in a row. Practice, Quick and Ranked wins count.' },
+      text: 'Win 10 battles with Kraken on your team, including 4 wins in a row. Practice, Quick and Ranked wins count. A battle without them on your team doesn\'t count or break the streak.' },
     portrait: 'art/tiamat-face-pixel.png',
     render: 'art/tiamat-full-body-pixel.png',
     mainAether: 'intelligence',
@@ -676,7 +676,7 @@
     unlock: 'Mission: The Snake Queen',
     // kito: "4 wins in a row with Lich and 10 games with lich". Missions count wins, the way Lich's own mission does.
     mission: { id: 'marilith', name: 'The Snake Queen', wins: 10, streak: 4, characters: ['lich'],
-      text: 'Win 10 battles with Lich on your team, including a streak of 4 wins in a row. Practice, Quick and Ranked wins count.' },
+      text: 'Win 10 battles with Lich on your team, including a streak of 4 wins in a row. Practice, Quick and Ranked wins count. A battle without them on your team doesn\'t count or break the streak.' },
     portrait: 'art/marlith-face-pixel.png',
     angryPortrait: 'art/marlith-angry-face-pixel.png', // shown while Wrath of a Snake has stacks
     render: 'art/marlith-full-body-platform-pixel.png',
@@ -745,7 +745,7 @@
     unlock: 'Mission: The Fiend of Water',
     // kito, Dec 28: "make Marilith unlock kraken and kraken unlock Tiamat". The same goal Tiamat had with Marilith.
     mission: { id: 'kraken', name: 'The Fiend of Water', wins: 10, streak: 4, characters: ['marilith'],
-      text: 'Win 10 battles with Marilith on your team, including 4 wins in a row. Practice, Quick and Ranked wins count.' },
+      text: 'Win 10 battles with Marilith on your team, including 4 wins in a row. Practice, Quick and Ranked wins count. A battle without them on your team doesn\'t count or break the streak.' },
     portrait: 'art/kraken-face-pixel.png',
     render: 'art/kraken-full-body-pixel.png',
     mainAether: 'intelligence',
@@ -838,7 +838,7 @@
     unlock: 'Mission: Class Change',
     // kito, Dec 29: "to unlock its 10 wins with thief and 6 wins in a row with thief". Counted like the bosses' missions.
     mission: { id: 'ninja', name: 'Class Change', wins: 10, streak: 6, characters: ['thief'],
-      text: 'Win 10 battles with the Thief on your team, including 6 wins in a row. Practice, Quick and Ranked wins count.' },
+      text: 'Win 10 battles with the Thief on your team, including 6 wins in a row. Practice, Quick and Ranked wins count. A battle without them on your team doesn\'t count or break the streak.' },
     portrait: 'art/ninja-face-pixel.png',
     render: 'art/ninja-full-body-pixel.png',
     mainAether: 'strength',

@@ -14,6 +14,17 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-streak-team',
+    id: '6a211c110000000000000110',
+    date: '2026-12-29',
+    title: 'Missions: only battles with the right character count toward a win streak',
+    paragraphs: [
+      'A mission that asks for wins in a row now only looks at battles with its character on your team. A battle without them, won or lost, no longer counts or breaks the streak. For example, a game without the Thief leaves the Ninja\'s Class Change mission exactly where it was. A loss with them on your team still starts the streak again.',
+      'This applies to every mission with a streak: Lich, Marilith, Kraken, Tiamat and the Ninja, and to "In a row" missions made in the Character Maker.',
+    ],
+    link: { text: 'Play Final Fantasy Arena', href: '/final-fantasy-arena/' },
+  },
+  {
     key: 'ff-arena-ninja',
     id: '6a211c110000000000000109',
     date: '2026-12-29',
