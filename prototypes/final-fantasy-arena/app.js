@@ -633,6 +633,9 @@
       const left = Math.max(1, Math.ceil(((fighterUnit.readyBy?.[base.id] || 0) - (fighterUnit.side === E.active(battle.game) ? battle.game.turn : battle.game.turn + 1)) / 2));
       notes.push(`${base.name} is cooling down, so this slot is ${skill.name} for ${left} more turn${left === 1 ? '' : 's'}.`);
     }
+    // Red Mage's slot 1 (kito, Dec 28): the slot keeps the cooldown of the skill she used there, whichever skill it shows now.
+    const slotLeft = battle.game && base?.jack ? E.cooldownLeft(battle.game, fighterUnit, index) : 0;
+    if (slotLeft && fighterUnit.alive) notes.push(`Slot 1 is on cooldown for ${slotLeft} more turn${slotLeft === 1 ? '' : 's'}, whichever skill it changes to.`);
     if (battle.game && E.affinityMatch(fighterUnit, skill)) {
       notes.push(`It matches the ${AFFINITY_INFO[fighterUnit.affinity]?.name || fighterUnit.affinity} affinity: ${fighterUnit.fighter.passive.affinityBonus} more damage this turn.`);
     }
