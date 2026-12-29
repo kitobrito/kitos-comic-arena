@@ -68,6 +68,13 @@
  *   { type: 'ignore', what, turns }            they ignore harmful effects from the other team: what is 'stun', 'damage',
  *                                              'nonDamage' or 'harmful' (True skills can't be ignored)
  *   `against: ['Physical', ...]` on invulnerable, reduce, counter or reflect makes it work only on skills of those damage classes.
+ *   counter takes `miss: true`: it shows as a miss (Evasion Guard); the skill's `counterAnim` plays on its user when it triggers.
+ *   { type: 'reflectMark', turns }             marks them (hidden from their team) and gives the user a reflect that sends the
+ *                                              first new enemy harmful skill used on the user to them (Reflecting Strike)
+ *   { type: 'retaliate', amount, turns }       while the destructible defense from the same cast holds, each enemy who uses a
+ *                                              new harmful skill on them takes `amount` damage, once (Retaliatory Strikes)
+ *   { type: 'endure', turns }                  their health can't drop below 1 (Awakening Breath)
+ *   Skill flag `whileStunned`: it can be used while the user is stunned or asleep (Awakening Breath).
  *   Any effect can take `above: n`: it only works on a target with more than n health.
  * Classes (kito, Dec 25): one damage class (Physical, Magical, Mental, Affliction, Tactical), one action type (Instant,
  * Ongoing, Control, Channeled) and any tags (Soulbound, Bypassing, Uncounterable, Unreflectable, True, Invisible).
@@ -840,9 +847,10 @@
     job: 'Job',
     description: 'A shadow of the Thief\'s trade. The Ninja slips into Stealth where no attack can follow, strikes from it with her katana, and pulls a different tool from her kit every turn.',
     unlock: 'Mission: Class Change',
-    // kito, Dec 29: "to unlock its 10 wins with thief and 6 wins in a row with thief". Counted like the bosses' missions.
-    mission: { id: 'ninja', name: 'Class Change', wins: 10, streak: 6, characters: ['thief'],
-      text: 'Win 10 battles with the Thief on your team, including 6 wins in a row. Practice, Quick and Ranked wins count. A battle without them on your team doesn\'t count or break the streak.' },
+    // kito, Dec 29: "For master and ninja just make their mission 5 wins with thief (ninja) ... and that's it" (it was 10 wins
+    // with 6 in a row). Wins already counted still count, so 5 or more of them unlock her.
+    mission: { id: 'ninja', name: 'Class Change', wins: 5, characters: ['thief'],
+      text: 'Win 5 battles with the Thief on your team. Practice, Quick and Ranked wins count.' },
     portrait: 'art/ninja-face-pixel.png',
     render: 'art/ninja-moonlight-chunkier-pixel.png',
     mainAether: 'strength',
@@ -891,6 +899,65 @@
     ],
   };
 
+  // Master (kito, Dec 29): a job, the Black Belt's class change, unlocked through him. Kit from kito's kit sheet.
+  // Awakening Breath puts him in the `awakening` mode for 2 turns: his battle frames switch to the blue-aura set (kito: "the
+  // animation frames with him having a blue aura around him is during awakening breath"), and Reflecting Strike and
+  // Retaliatory Strikes cost less random Aether (kito, Dec 29: "make retaliatory strikes cost 1 random during awakening
+  // breath"); Evasion Guard makes a skill of any class miss.
+  const master = {
+    id: 'master',
+    group: 'job', // a job, like the six starters (kito's kit sheet: "Master")
+    name: 'Master (FFI)',
+    job: 'Job',
+    description: 'The Black Belt\'s training complete. The Master turns an enemy\'s strike back on the foe he marked, guards his allies behind a barrier of a thousand palms, and awakens his breath to fight on past any blow.',
+    unlock: 'Mission: Path of the Master',
+    // kito, Dec 29: "5 wins with black belt (master) and that's it".
+    mission: { id: 'master', name: 'Path of the Master', wins: 5, characters: ['monk'],
+      text: 'Win 5 battles with the Black Belt on your team. Practice, Quick and Ranked wins count.' },
+    portrait: 'art/master-face-pixel.png',
+    render: 'art/master-full-body-pixel.png',
+    mainAether: 'vitality',
+    // Battlefield sprite cut from kito's two Master sheets (Dec 29): the plain one, and the blue-aura one for while
+    // Awakening Breath is on (`dual`: each animation's name with a 2, and his awakening stance). Every frame is drawn
+    // on one canvas; `size` draws the box larger than the others' so he stands as tall as the Black Belt while the
+    // palm barrier still fits above him.
+    sprite: { base: 'art/sprites/master-', w: 276, h: 202, ax: 137, feet: 181, faces: 'right', size: 1.19, dual: 'awakening',
+      frames: { idle: 4, walk: 5, move: 4, hurt: 5, victory: 5, ko: 5, palm: 5, barrier: 6, exhale: 5, guard: 3, idle2: 4, walk2: 4, move2: 4, hurt2: 5, victory2: 4, ko2: 6, palm2: 5, barrier2: 6, awaken: 4, guard2: 3 },
+      dashMotion: 'move' },
+    skills: [
+      {
+        id: 'master-reflecting-strike', name: 'Reflecting Strike', icon: 'art/master-reflecting-strike-px36.png', anim: 'palm', linger: 250,
+        description: 'Deals 30 damage to one enemy and marks them for 1 turn. For 1 turn, the first new enemy harmful skill that targets the Master is reflected to the marked target. The mark is invisible.',
+        cost: ['vitality', 'random'], cooldown: 1, classes: ['Physical', 'Instant'], target: 'enemy',
+        effects: [{ type: 'damage', amount: 30 }, { type: 'reflectMark', turns: 1 }],
+        modes: { awakening: { cost: ['random', 'random'] } },
+        fx: { delivery: 'melee', impact: 'impacts/directional_impact_003' },
+      },
+      {
+        id: 'master-awakening-breath', name: 'Awakening Breath', icon: 'art/master-awakening-breath-px36.png', windup: 'exhale', anim: 'awaken', linger: 600,
+        description: 'For 2 turns, the Master ignores enemy non-damage effects, deals 5 more damage, and cannot have his health reduced below 1HP. During this time, Reflecting Strike costs 2 random Aether and Retaliatory Strikes costs 1 random Aether. This skill may be used even while stunned.',
+        cost: ['wisdom'], cooldown: 4, classes: ['Tactical', 'Instant'], target: 'self',
+        whileStunned: true,
+        effects: [{ type: 'mode', mode: 'awakening', label: 'Awakening Breath', turns: 2, on: 'self' }, { type: 'ignore', what: 'nonDamage', turns: 2, on: 'self' },
+          { type: 'boost', amount: 5, turns: 2, on: 'self' }, { type: 'endure', turns: 2, on: 'self' }],
+      },
+      {
+        id: 'master-retaliatory-strikes', name: 'Retaliatory Strikes', icon: 'art/master-retaliatory-strikes-px36.png', anim: 'barrier', linger: 800,
+        description: 'Grants the Master\'s entire team 20 points of destructible defense for 2 turns. Any enemy that uses a new skill on a member of your team is dealt 15 damage (once). If the DD is destroyed on an ally, this will not deal damage to an enemy who attacks them.',
+        cost: ['random', 'random'], cooldown: 3, classes: ['Physical', 'Instant'], target: 'allies',
+        effects: [{ type: 'defense', amount: 20, turns: 2 }, { type: 'retaliate', amount: 15, turns: 2 }],
+        modes: { awakening: { cost: ['random'] } },
+      },
+      {
+        id: 'master-evasion-guard', name: 'Evasion Guard', icon: 'art/master-evasion-guard-px36.png', anim: 'exhale', counterAnim: 'guard',
+        description: 'Target the Master or an ally for 1 turn. The next new enemy physical skill used on them will miss, and the attacking enemy is dealt 15 damage. If Awakening Breath is active, this will make the first new enemy skill of any class miss instead. This is invisible.',
+        cost: ['vitality'], cooldown: 2, classes: ['Physical', 'Instant', 'Invisible'], target: 'ally',
+        effects: [{ type: 'counter', turns: 1, amount: 15, against: ['Physical'], miss: true }],
+        modes: { awakening: { effects: [{ type: 'counter', turns: 1, amount: 15, miss: true }] } },
+      },
+    ],
+  };
+
   const roster = [
     warrior,
     monk,
@@ -899,6 +966,7 @@
     whiteMage,
     blackMage,
     ninja, // a job, after the six starters: the Thief unlocks her (kito, Dec 29)
+    master, // a job: the Black Belt unlocks him (kito, Dec 29)
     vampireLord,
     lich,
     marilith, // before Tiamat (kito, Dec 28)

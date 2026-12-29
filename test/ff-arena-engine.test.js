@@ -38,7 +38,7 @@ const fullRound = game => { nextTurn(game); nextTurn(game); };
 const enemy = slot => ({ side: 1, slot });
 
 test('the roster has Warrior, Black Belt, Thief, Red Mage, White Mage, Black Mage, the Vampire Lord, Lich, Marilith, Kraken and Tiamat, and no blank starters', () => {
-  assert.deepEqual(roster.map(f => f.id), ['warrior', 'monk', 'thief', 'red-mage', 'white-mage', 'black-mage', 'ninja', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat']);
+  assert.deepEqual(roster.map(f => f.id), ['warrior', 'monk', 'thief', 'red-mage', 'white-mage', 'black-mage', 'ninja', 'master', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat']);
   assert.ok(roster.every(fighter => !fighter.blank && fighter.skills.every(s => !s.empty)), 'every starter has a full kit');
   const names = id => byId(id).skills.map(s => `${s.name}|${s.cost.join('+')}|${s.cooldown}|${s.classes.join(',')}`);
   assert.deepEqual(names('warrior'), [
@@ -817,7 +817,7 @@ test('White Mage: Regen has a 3 turn cooldown', () => {
 test('Vampire Lord: a villain with Vampire Claw, Gaze, Vampire Bite and Flee, which becomes Swarm of Bats', () => {
   const lord = byId('vampire-lord');
   assert.equal(lord.group, 'villain');
-  assert.ok(roster.filter(f => f.group === 'job').length === 7, 'the six starters and the Ninja are job characters');
+  assert.ok(roster.filter(f => f.group === 'job').length === 8, 'the six starters, the Ninja and the Master are job characters');
   assert.deepEqual(lord.mission && [lord.mission.wins, lord.mission.group], [8, 'job']);
   const line = s => `${s.name}|${s.cost.join('+')}|${s.cooldown}|${s.classes.join(',')}`;
   assert.deepEqual(lord.skills.map(line), ['Vampire Claw|vitality|1|Physical,Control', 'Gaze (Dazzle)|wisdom|2|Tactical,Instant',

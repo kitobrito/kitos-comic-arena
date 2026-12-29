@@ -12,7 +12,7 @@
   const E = window.FFArenaEngine;
   const NEWS = window.FFArenaNews || [];
   // Bump when battle sprite sheets (art/sprites/) are recut, so browsers drop their cached copies.
-  const SPRITE_VERSION = 'ninja-2';
+  const SPRITE_VERSION = 'master-1';
   // Missions (missions.js): a fighter with a mission stays locked until it's done. Kept in this browser for now.
   const M = window.FFArenaMissions;
   let missionState = M ? M.load() : { wins: {}, done: [] };
@@ -450,7 +450,9 @@
     stun: status => (status.only ? `Their ${status.only} skills are stunned.` : 'Stunned: can\'t use skills.'),
     defense: status => `Has ${status.left} destructible defense.`,
     reduce: status => `Takes ${status.percent ? `${status.percent}%` : status.amount} less damage${status.against?.length ? ` from ${status.against.join(' and ')} skills` : ''}.${status.unpierceable ? ' Works on piercing damage.' : ''}`,
-    counter: status => `Counters the first harmful ${status.against?.length ? `${status.against.join(' or ')} ` : ''}skill used on them${status.amount ? `, dealing ${status.amount} damage to its user` : ''}${status.stunTurns ? ` and stunning them for ${status.stunTurns} turn${status.stunTurns === 1 ? '' : 's'}` : ''}.`,
+    // Evasion Guard (kito, Dec 29): "will miss".
+    counter: status => status.miss ? `The next harmful ${status.against?.length ? `${status.against.join(' or ')} ` : ''}skill used on them misses${status.amount ? `, and its user takes ${status.amount} damage` : ''}.`
+      : `Counters the first harmful ${status.against?.length ? `${status.against.join(' or ')} ` : ''}skill used on them${status.amount ? `, dealing ${status.amount} damage to its user` : ''}${status.stunTurns ? ` and stunning them for ${status.stunTurns} turn${status.stunTurns === 1 ? '' : 's'}` : ''}.`,
     // Kraken (kito, Dec 28).
     blind: status => (status.full ? 'Fully blinded: a harmful skill they use misses, of any class. Ends when they use a new skill.'
       : `Blinded: their next harmful ${status.against?.length ? `${status.against.join(' or ')} ` : ''}skill misses.`),
@@ -460,7 +462,11 @@
     snare: status => `The first harmful skill they use is countered: they take ${status.amount} damage and are blinded.`,
     soak: status => `Takes ${status.amount} more damage from ${status.against?.length ? status.against.join(' and ') : 'all'} skills.`,
     redirect: status => `Harmful skills used on their team go to them instead.${status.blinds ? ' Anyone who uses one on them is blinded.' : ''}`,
-    reflect: status => `Reflects the first harmful ${status.against?.length ? `${status.against.join(' or ')} ` : ''}skill used on them back at its user.`,
+    // Reflecting Strike (kito, Dec 29): it shows that he used it, never on whom.
+    reflectMark: () => 'Marked by Reflecting Strike: the next harmful skill used on the Master is reflected to them.',
+    retaliate: status => `Any enemy that uses a new skill on them while this destructible defense holds takes ${status.amount} damage (once).`,
+    endure: () => 'Their health can\'t be reduced below 1.',
+    reflect: status => status.to ? 'Reflects the first new enemy harmful skill used on them to the enemy marked by Reflecting Strike.' : `Reflects the first harmful ${status.against?.length ? `${status.against.join(' or ')} ` : ''}skill used on them back at its user.`,
     ignore: status => ({ stun: 'Ignores stuns.', damage: 'Ignores damage.', nonDamage: 'Ignores harmful non-damage effects.' }[status.what] || 'Ignores harmful effects.'),
     healBlock: () => 'Cannot be healed.',
     damageDown: status => `Deals ${status.amount} less ${status.allDamage ? 'damage with harmful skills' : 'non-affliction damage'}.`,
@@ -1286,7 +1292,8 @@
         // (the Ninja's smoke cloud was skipped the first time she used Smoke Bomb).
         actor.preload = Object.keys(spec.frames).map(name => { const sheet = new Image(); sheet.src = spriteSrc(spec, name); return sheet; });
         // The box is --sprite-h tall (a share of the battlefield's height); the feet sit on the actor's point.
-        const H = 'var(--sprite-h)';
+        // `size` (the Master): a box taller than the battlefield's sprite height, so a big effect fits while he keeps his size.
+        const H = spec.size ? `calc(var(--sprite-h) * ${spec.size})` : 'var(--sprite-h)';
         const box = el('div', { class: 'pb-sheet', style: `height:${H};width:calc(${H} * ${spec.w / spec.h});left:calc(${H} * ${-spec.ax / spec.h});top:calc(${H} * ${-spec.feet / spec.h})` });
         actor.img = el('img', { alt: '' });
         box.append(actor.img);
@@ -1576,7 +1583,8 @@
         if (actor && delivery === 'melee' && aimed.length === 1) {
           if (actor.spec?.dashMotion) this.play(fighterUnit, actor.spec.dashMotion);
           await dash(actor, aimed[0]);
-          if (skill.anim) await this.play(fighterUnit, skill.anim);
+          if (skill.anim) await this.play(fighterUnit, skill.anim, skill.linger ? { linger: skill.linger } : {});
+          if (skill.linger) await wait(skill.linger);
           if (actor.spec?.frames.walk) this.play(fighterUnit, 'walk');
           await dash(actor, null);
           return;
@@ -1585,7 +1593,8 @@
         const onSelf = targets.length > 0 && !aimed.length;
         const name = animName || (onSelf && skill.selfAnim ? skill.selfAnim : skill.anim);
         if (skill.windup) await this.play(fighterUnit, skill.windup);
-        const anim = name ? this.play(fighterUnit, name) : Promise.resolve();
+        // `linger` (the Master's palm barrier and awakened stance): the last frame stays up a moment before he stands again.
+        const anim = name ? this.play(fighterUnit, name, skill.linger ? { linger: skill.linger } : {}) : Promise.resolve();
         if (skill.beam && aimed.length) {
           await wait(220);
           await Promise.all(aimed.map(other => beam(actor, other, skill)));
@@ -2030,12 +2039,12 @@
       await within(fx(() => Scene.play(ref, `drink-${kind}`, { linger: DRINK_LINGER })), 1000);
     }
     // A cast that a counter stops (the next event of its user before another cast is "countered") only starts.
-    const stopped = new Set();
+    const stopped = new Map(); // each stopped cast and the counter that stopped it
     events.forEach((event, at) => {
       if (event.type !== 'cast') return;
       for (const later of events.slice(at + 1)) {
         if (later.type === 'cast') break;
-        if (later.type === 'countered' && refKey(later.actor) === refKey(event.actor)) { stopped.add(event); break; }
+        if (later.type === 'countered' && refKey(later.actor) === refKey(event.actor)) { stopped.set(event, later); break; }
       }
     });
     let interrupted = null; // who is standing mid-step until the counter has hit back
@@ -2064,8 +2073,10 @@
           renderRecent();
           if (stopped.has(event)) {
             // Countered: the skill is stopped before it lands. No sound, no effects on anyone, no hit.
-            $('#announce').textContent = `${actor.fighter.name} uses ${skill.name}, and it is countered.`;
-            recentMove.note = 'Countered';
+            // Evasion Guard makes it miss (kito, Dec 29: "will miss").
+            const missed = stopped.get(event).miss;
+            $('#announce').textContent = `${actor.fighter.name} uses ${skill.name}, and it ${missed ? 'misses' : 'is countered'}.`;
+            recentMove.note = missed ? 'Missed' : 'Countered';
             renderRecent();
             interrupted = event.actor;
             await within(fx(() => Scene.interrupted(actor, skill, event.targets)), 800);
@@ -2272,15 +2283,20 @@
           await wait(300);
           break;
         // Class rules (kito, Dec 25): counters, reflects, ignored effects and Control or Channeled effects that end early.
-        case 'countered':
-          number(event.target, 'COUNTER', 'small');
+        case 'countered': {
+          // Evasion Guard (kito, Dec 29: "will miss"): MISS over whoever used it, and the Master who set it plays his guard
+          // and counter palm (it shows itself only now: it's invisible until then).
+          const guardian = event.owner && unit(event.owner);
+          const guardSkill = guardian && allSkills(guardian.fighter).find(entry => entry.name === event.by && entry.counterAnim);
+          number(event.miss ? event.actor : event.target, event.miss ? 'MISS' : 'COUNTER', 'small');
           // Kraken's Tentacle Counter shows itself only now: he blocks and sweeps back.
           if (event.snare) await within(fx(() => Scene.play(event.target, 'counter')), 1600);
+          else if (guardSkill && guardian.fighter.sprite?.frames[guardSkill.counterAnim]) await within(fx(() => Scene.play(event.owner, guardSkill.counterAnim)), 1200);
           else await wait(300);
           if (interrupted) { const back = interrupted; interrupted = null; fx(() => Scene.recover(back)); }
           {
             // What the counter does back (its damage and blind) is the counter's move, not the countered skill's.
-            const by = unit(event.target);
+            const by = unit(event.owner || event.target);
             const counterSkill = by && allSkills(by.fighter).find(entry => entry.name === event.by);
             recentMove = null;
             if (counterSkill && battle.recent) {
@@ -2292,6 +2308,15 @@
             }
           }
           break;
+        }
+        case 'retaliate': {
+          // Retaliatory Strikes (kito, Dec 29): the Master's palm answers whoever used a skill on his guarded team.
+          number(event.target, 'RETALIATE', 'small');
+          const striker = unit(event.actor);
+          if (striker?.fighter.sprite?.frames.palm) await within(fx(() => Scene.play(event.actor, 'palm')), 900);
+          else await wait(260);
+          break;
+        }
         case 'blindMiss':
           // Blinded: the skill misses, and the blind is used up.
           number(event.actor, 'MISS', 'small');
@@ -2300,7 +2325,9 @@
           break;
         case 'reflected':
           number(event.target, 'REFLECT', 'small');
-          await wait(300);
+          // The Master turns the strike aside with his guard (Reflecting Strike sends it to the enemy he marked).
+          if (unit(event.target)?.fighter.sprite?.frames.guard) await within(fx(() => Scene.play(event.target, 'guard')), 1000);
+          else await wait(300);
           break;
         case 'ignored':
           number(event.target, 'IGNORED', 'small');

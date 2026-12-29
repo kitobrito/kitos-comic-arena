@@ -95,6 +95,10 @@
     'ninja-metsubushi': 'fire',                   // Fire (105_se00), the eggshell bursting into embers
     'ninja-kaginawa': 'run-away',                 // running away (200_se09), up the rope
     'ninja-smoke-bomb': 'cloak-guard',            // cloak guard (108_se11), into the smoke
+    'master-reflecting-strike': 'big-hit',        // big hit (100_se05), the palm strike
+    'master-awakening-breath': 'strength-up',     // strength up, the blue aura rising
+    'master-retaliatory-strikes': 'shield-guard', // shield guard, the barrier of palms
+    'master-evasion-guard': 'cloak-guard',        // cloak guard (108_se11), turning the blow aside
   };
   const CLASS_SOUNDS = {
     Physical: 'small-hit',                         // small hit (100_se03)
