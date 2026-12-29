@@ -1,7 +1,7 @@
 'use strict';
 
 // Ninja (kito, Dec 29): her kit from kito's kit sheet, Stealth (an invulnerability nothing bypasses that ends when she
-// uses a new skill), Ninja Tools' slot 3, Shuriken turning into Fukiya, Caltrops, Metsubushi's full blind, her mission
+// uses a new skill), Ninja Tools' slot 3, Shuriken turning into Fukiya, Caltrops, Metsubushi's blind (2 turns or until a new skill, not twice on one enemy), her mission
 // (10 wins with the Thief, 6 in a row) and her art in both settings.
 const assert = require('node:assert/strict');
 const test = require('node:test');
@@ -57,9 +57,12 @@ test('her mission: 10 wins with the Thief on the team, including 6 in a row', ()
   play(false); // the streak starts over; the 5 wins stay
   for (let i = 0; i < 4; i++) play(true);
   assert.deepEqual(missions.progress(state, ninja), { count: 9, goal: 10, streak: { count: 4, goal: 6 }, done: false });
-  play(true, ['warrior', 'monk', 'red-mage']); // no Thief: doesn't count, and the streak starts over (as for the bosses)
-  assert.equal(missions.progress(state, ninja).streak.count, 0);
-  for (let i = 0; i < 5; i++) play(true);
+  // No Thief (kito, Dec 29: "it should only affect a mission at all if the required character is in your team"):
+  // neither a win nor a loss counts or breaks the streak.
+  play(true, ['warrior', 'monk', 'red-mage']);
+  play(false, ['warrior', 'monk', 'red-mage']);
+  assert.deepEqual(missions.progress(state, ninja), { count: 9, goal: 10, streak: { count: 4, goal: 6 }, done: false });
+  play(true);
   assert.equal(missions.unlocked(state, ninja), false, '10 wins but only 5 in a row');
   play(true);
   assert.equal(missions.progress(state, ninja).count, 10);
@@ -197,19 +200,46 @@ test('Caltrops stack on every enemy and sting each new harmful skill for 3 pierc
   assert.equal(foes[2].hp, 100);
 });
 
-test('Metsubushi: every harmful skill of theirs misses for 1 turn, of any class, and 5 affliction damage', () => {
+test('Metsubushi: blinds for 2 turns or until their next new skill, which misses if harmful, and 5 affliction damage', () => {
   const { game, her, foes } = setup();
   her.tool = 'ninja-metsubushi';
   cast(game, 0, TOOL, foe(1));
   assert.equal(foes[1].hp, 95);
   assert.deepEqual(labels.labelsFor(engine, game, foes[1], 0).map(label => label.text).slice(0, 1), ['Blinded']);
+  // kito, Dec 29: "make it unusable on an already affected enemy".
+  const candidates = () => engine.targets(game, her, TOOL).candidates.map(unit => unit.slot);
+  assert.deepEqual(candidates(), [0, 2]);
+  // A round with no new skill from them: still blinded, and still out of Metsubushi's reach.
+  pass(game); pass(game);
+  her.tool = 'ninja-metsubushi';
+  assert.ok(engine.statusesOf(game, foes[1], 'blind').length, 'still blinded on their second turn');
+  assert.deepEqual(candidates(), [0, 2]);
   pass(game);
-  // Black Mage's Fire (Magical) misses, and so would anything else this turn: the blind isn't used up.
+  // Black Mage's Fire (Magical) misses, and using it ends the blind.
   const events = cast(game, 1, 0, { side: 0, slot: 1 });
   assert.ok(events.some(event => event.type === 'blindMiss'));
-  assert.ok(engine.statusesOf(game, foes[1], 'blind').length, 'still blinded after missing');
-  pass(game); pass(game);
-  assert.equal(engine.statusesOf(game, foes[1], 'blind').length, 0, 'gone after 1 turn');
+  assert.ok(events.some(event => event.type === 'cancel' && event.kind === 'blind'));
+  assert.equal(engine.statusesOf(game, foes[1], 'blind').length, 0, 'gone once they used a new skill');
+  pass(game);
+  her.tool = 'ninja-metsubushi';
+  assert.deepEqual(candidates(), [0, 1, 2], 'can be blinded again');
+});
+
+test('Metsubushi: a helpful new skill ends it too, and it runs out after 2 turns', () => {
+  const { game, her, foes } = setup();
+  her.tool = 'ninja-metsubushi';
+  cast(game, 0, TOOL, foe(2));
+  pass(game);
+  cast(game, 2, 3, { side: 1, slot: 2 }); // White Mage's Blink on herself: it works, and the blind ends
+  assert.equal(engine.statusesOf(game, foes[2], 'blind').length, 0);
+  assert.ok(engine.has(game, foes[2], 'invulnerable'));
+  pass(game);
+  her.tool = 'ninja-metsubushi';
+  cast(game, 0, TOOL, foe(1));
+  for (let turn = 0; turn < 3; turn += 1) pass(game);
+  assert.ok(engine.statusesOf(game, foes[1], 'blind').length, 'on through their second turn');
+  pass(game);
+  assert.equal(engine.statusesOf(game, foes[1], 'blind').length, 0, 'gone after 2 turns');
 });
 
 test('Kaginawa removes the enemy effects on her and puts her in Stealth', () => {
