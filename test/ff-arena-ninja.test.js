@@ -44,7 +44,7 @@ test('the Ninja is a Job with the kit on kito\'s sheet, unlocked through the Thi
     'Smoke Bomb|random|4|Tactical,Instant',
   ]);
   assert.deepEqual(ninja.skills[TOOL].tools.map(line), [
-    'Caltrops|random|0|Physical,Instant', 'Metsubushi|random|0|Affliction,Instant', 'Kaginawa|random+random|3|Tactical,Instant']);
+    'Caltrops|random|0|Physical,Instant', 'Metsubushi|random|0|Affliction,Instant', 'Kaginawa|random|3|Tactical,Instant']);
   assert.equal(line(ninja.skills[SHURIKEN].swap), 'Fukiya|none|1|Affliction,Instant');
   assert.equal(ninja.passive.name, 'Ninja Tools');
   assert.deepEqual(ninja.mission, { id: 'ninja', name: 'Class Change', wins: 10, streak: 6, characters: ['thief'], text: ninja.mission.text });

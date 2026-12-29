@@ -829,7 +829,8 @@
   const ninjaKaginawa = {
     id: 'ninja-kaginawa', name: 'Kaginawa', icon: 'art/ninja-kaginawa-px36.png', anim: 'hook', then: 'stealth-in', tool: 'hook',
     description: 'The Ninja removes all enemy skills from herself and is Stealthed for 1 turn. Stealth\'s invulnerability cannot be bypassed.',
-    cost: ['random', 'random'], cooldown: 3, classes: ['Tactical', 'Instant'], target: 'self',
+    // kito, Dec 29: "make ninjas kaginawa 1 random instead".
+    cost: ['random'], cooldown: 3, classes: ['Tactical', 'Instant'], target: 'self',
     effects: [{ type: 'cleanse', kind: 'harmful' }, ninjaStealth],
   };
   const ninja = {
