@@ -14,6 +14,21 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-master',
+    id: '6a211c110000000000000115',
+    date: '2026-12-29',
+    title: 'The Master joins Final Fantasy Arena',
+    paragraphs: [
+      'The Master is a new job, the next step for the Black Belt. Reflecting Strike deals 30 damage to one enemy and secretly marks them for 1 turn: the first new enemy harmful skill used on the Master in that time is reflected onto the marked enemy. Everyone can see that he used Reflecting Strike, by its icon on him, but only his own team can see who is marked.',
+      'Awakening Breath lasts 2 turns and can be used even while he is stunned. He ignores enemy non-damage effects, deals 5 more damage, and his health can\'t drop below 1. Reflecting Strike costs 2 random Aether and Retaliatory Strikes costs 1 random Aether while it lasts, and he fights with a blue aura around him the whole time.',
+      'Retaliatory Strikes gives his whole team 20 destructible defense for 2 turns. Any enemy who uses a new skill on someone whose defense still holds takes 15 damage, once. Evasion Guard is invisible: for 1 turn, the next physical skill used on him or an ally misses and its user takes 15 damage. During Awakening Breath it makes a skill of any class miss.',
+      'Unlock the Master by winning 5 battles with the Black Belt on your team. Practice, Quick and Ranked wins count. Admins and testers can play him right away. His portrait, full-body art and skill pictures come in both the Pixel and Smooth art settings, and his battle animations use the frames of both his sprite sheets.',
+      'The Ninja\'s mission is now 5 wins with the Thief on your team, with no wins in a row needed. Wins you already have still count, so 5 or more unlock her straight away.',
+    ],
+    sections: [{ character: 'master' }, { character: 'ninja' }],
+    link: { text: 'View the Master in Characters & Skills', href: '/final-fantasy/characters?character=master' },
+  },
+  {
     key: 'ff-arena-ninja-fukiya-aether',
     id: '6a211c11f0a159d7261a4df2',
     date: '2026-12-29',

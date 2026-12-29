@@ -26,7 +26,9 @@
     // Kraken (kito, Dec 28): blind, Tentacle Counter's hidden counter on an enemy (snare) and Waterga's soak.
     'blind', 'snare', 'soak',
     // Ninja (kito, Dec 29): Caltrops, on every enemy for good.
-    'caltrops']);
+    'caltrops',
+    // Master (kito, Dec 29): Reflecting Strike's hidden mark on the enemy his reflect sends the next skill to.
+    'reflectMark']);
   // White Mage's Silence: while it lasts, a skill the target uses keeps only these.
   const DAMAGING = new Set(['damage', 'afflict', 'comboStrike', 'channel', 'chain', 'bleed', 'leech']);
   // The Vampire Lord's skills that do more to a target at this much health or less.
@@ -340,9 +342,10 @@
     if (skill.empty) return { ok: false, reason: 'This skill slot is still empty.' };
     if (unit.side !== active(game)) return { ok: false, reason: 'Not your turn.' };
     if (!unit.alive) return { ok: false, reason: `${unit.fighter.name} is down.` };
-    if (stunned(game, unit)) return { ok: false, reason: `${unit.fighter.name} is stunned.` };
+    // Awakening Breath (kito, Dec 29: "This skill may be used even while stunned"): `whileStunned` skills ignore stuns and sleep.
+    if (stunned(game, unit) && !skill.whileStunned) return { ok: false, reason: `${unit.fighter.name} is stunned.` };
     if (has(game, unit, 'busy')) return { ok: false, reason: `${unit.fighter.name} can't use a new skill during ${statusesOf(game, unit, 'busy')[0].label}.` };
-    if (blocked(game, unit, skill)) return { ok: false, reason: `${unit.fighter.name}'s ${isHarmful(skill) ? 'harmful' : 'helpful'} skills are stunned.` };
+    if (blocked(game, unit, skill) && !skill.whileStunned) return { ok: false, reason: `${unit.fighter.name}'s ${isHarmful(skill) ? 'harmful' : 'helpful'} skills are stunned.` };
     if (readyTurn(game, unit, index) > game.turn) return { ok: false, reason: `On cooldown for ${cooldownLeft(game, unit, index)} more turn(s).` };
     if (skill.requires?.stealth && !stealthed(game, unit)) return { ok: false, reason: `${skill.name} may only be used from Stealth.` };
     if (skill.uses && (unit.used?.[skill.id] || 0) >= skill.uses) return { ok: false, reason: `${skill.name} is used up.` };
@@ -448,6 +451,8 @@
       classes: classesOf(skill), action: actionOf(skill), castHarmful: isHarmful(skill), cast: game.cast || 0,
       soulbound: tagged(skill, 'Soulbound'), bypassing: bypassing(skill), unignorable: tagged(skill, 'True'), invisible: tagged(skill, 'Invisible'),
       against: effect.against, what: effect.what, stunTurns: effect.stun || 0,
+      // Evasion Guard: a counter whose skill "will miss" (it does nothing, as any counter), and who to play the guard on.
+      ...(effect.miss ? { miss: true } : {}),
       // Marilith's Coil: Cleanse and Regen can't take it off.
       ...(skill.uncleansable ? { uncleansable: true } : {}),
       ...extra,
@@ -553,6 +558,9 @@
     return source.turnHits[target.slot] ||= { hits: 0, damage: 0 };
   }
 
+  const fromStatusOf = status => ({ name: status.skill, id: status.skillId, icon: status.icon, classes: status.classes });
+  // Awakening Breath's "deals 5 more damage" (and Knife Sharpener's) on the damage a counter or Retaliatory Strikes deals back.
+  const boostOf = (game, unit) => (unit ? statusesOf(game, unit, 'boost').reduce((sum, status) => sum + status.amount, 0) : 0);
   function hurt(game, source, target, amount, skill, events, { piercing = false, affliction = false, fromSkill = false, direct = false, noWrath = false } = {}) {
     if (!target.alive) return 0;
     // A skill of the Affliction class deals affliction damage with every hit.
@@ -604,6 +612,8 @@
         if (shield.left <= 0) shield.until = game.turn;
       }
     }
+    // Awakening Breath (kito, Dec 29: "cannot have his health reduced below 1HP"): no damage takes him under 1 health.
+    if (statusesOf(game, target, 'endure').length) damage = Math.min(damage, Math.max(0, target.hp - 1));
     const before = target.hp;
     target.hp = Math.max(0, target.hp - damage);
     if (hits && (absorbed || before > target.hp)) {
@@ -954,6 +964,26 @@
         addStatus(game, source, target, effect, skill, events, { blindsAll: Boolean(effect.blindsAll) });
         if (!tagged(skill, 'Invisible')) game.log.push(`${source.fighter.name}'s ${skill.name} affects ${target.fighter.name}.`);
         break;
+      case 'reflectMark': {
+        // Reflecting Strike (kito, Dec 29): the enemy it hits is marked for 1 turn, and the Master reflects the first new
+        // enemy harmful skill used on him in that time onto them. kito: "the mark is invisible for skill 1 but the fact that
+        // he used the skill is not. So show the icon on him that the skill has been used just don't show on who": the mark
+        // is hidden from the marked team; the reflect on him shows to everyone.
+        if (target.side === source.side) break;
+        live(game, target, 'reflectMark').filter(status => status.casterSide === source.side && status.casterSlot === source.slot)
+          .forEach(status => { status.until = game.turn; });
+        addStatus(game, source, target, effect, skill, events, { invisible: true });
+        source.statuses.filter(status => status.kind === 'reflect' && status.skillId === skill.id).forEach(status => { status.until = game.turn; });
+        addStatus(game, source, source, { type: 'reflect', turns: effect.turns || 1 }, skill, events, { harmful: false, to: ref(target) });
+        break;
+      }
+      case 'retaliate':
+        // Retaliatory Strikes (kito, Dec 29): tied to the destructible defense the same cast gave them (see execute).
+        addStatus(game, source, target, effect, skill, events, { harmful: false });
+        break;
+      case 'endure':
+        addStatus(game, source, target, effect, skill, events, { harmful: false });
+        break;
       case 'redirect':
         addStatus(game, source, target, effect, skill, events, { blinds: Boolean(effect.blinds) });
         game.log.push(`${source.fighter.name}'s ${skill.name}: harmful skills on ${target.fighter.name}'s team go to ${target.fighter.name}.`);
@@ -1076,7 +1106,7 @@
       const readyAgain = game.turn + 2 * (skill.cooldown + 1);
       if (perSkill(unit.fighter.skills[entry.skill])) unit.readyBy = { ...unit.readyBy, [skill.id]: readyAgain };
       else unit.readyAt[entry.skill] = readyAgain;
-      if (!unit.alive || blocked(game, unit, skill)) return;
+      if (!unit.alive || (blocked(game, unit, skill) && !(skill.whileStunned && !has(game, unit, 'busy')))) return;
       game.cast = (game.cast || 0) + 1;
       // Stealth ends when its holder uses a new skill (kito, Dec 29). Whether this skill was used from it is kept:
       // Shuriken and Fukiya hit harder from Stealth.
@@ -1113,7 +1143,10 @@
       }
       // Caltrops (kito, Dec 29): each enemy who uses a new harmful skill takes 3 piercing damage for each Caltrops on them,
       // once the skill is done (whether it hit, missed or was countered).
+      // Retaliatory Strikes: owed by this skill (worked out once its targets are known, below), dealt as it ends.
+      let retaliate = null;
       const caltrops = () => {
+        if (retaliate) { const run = retaliate; retaliate = null; run(); }
         if (!isHarmful(skill) || !unit.alive || game.winner !== null) return;
         for (const status of statusesOf(game, unit, 'caltrops')) {
           if (!unit.alive) break;
@@ -1140,6 +1173,38 @@
         : mode === 'random' ? pickSome(game, candidates, skill.count || 1) : candidates;
       // Kraken's Ink Defense pulls the other team's harmful skills onto him.
       const hit = redirected(game, unit, picked, skill);
+      // Retaliatory Strikes (kito, Dec 29: "Any enemy that uses a new skill on a member of your team is dealt 15 damage
+      // (once). If the DD is destroyed on an ally, this will not deal damage to an enemy who attacks them"): a harmful skill
+      // used on someone whose Retaliatory Strikes defense is still up when it's used deals its user the damage once the
+      // skill is done (hit, missed or countered). Each enemy takes it once per Retaliatory Strikes.
+      if (isHarmful(skill)) {
+        const owed = [];
+        for (const target of hit) {
+          if (target.side === unit.side) continue;
+          for (const status of statusesOf(game, target, 'retaliate')) {
+            const shield = live(game, target, 'defense').some(held => held.cast === status.cast && held.casterSide === status.casterSide &&
+              held.casterSlot === status.casterSlot && held.left > 0);
+            const key = `${status.casterSide}-${status.casterSlot}-${status.cast}`;
+            game.retaliated = game.retaliated || {};
+            if (!shield || owed.some(entry => entry.key === key) || (game.retaliated[key] || []).includes(unit.slot)) continue;
+            owed.push({ key, status });
+          }
+        }
+        if (owed.length) {
+          retaliate = () => {
+            for (const { key, status } of owed) {
+              if (!unit.alive || game.winner !== null) break;
+              game.retaliated[key] = [...(game.retaliated[key] || []), unit.slot];
+              const striker = game.teams[status.casterSide]?.[status.casterSlot];
+              if (!striker) continue;
+              events.push({ type: 'retaliate', actor: ref(striker), target: ref(unit), skill: status.skill });
+              game.log.push(`${status.skill} strikes back at ${unit.fighter.name}.`);
+              hurt(game, striker, unit, status.amount + boostOf(game, striker), fromStatusOf(status), events, { fromSkill: true });
+              checkWinner(game);
+            }
+          };
+        }
+      }
       const boosted = affinityMatch(unit, skill);
       // An Invisible skill's use is hidden from the other team (Tentacle Counter, kito Dec 28: "make the counter invisible").
       events.push({ type: 'cast', actor: ref(unit), skill: entry.skill, skillId: skill.id, characterId: unit.id,
@@ -1180,7 +1245,7 @@
       // Dagger Stab: a cast that will spend a Luck point on a bleed is a critical strike, so its damage pierces.
       ctx.lucky = effects.some(effect => effect.type === 'bleed' && (unit.luck || 0) >= (effect.luck || 0) && (effect.luck || 0) > 0);
       const owner = status => game.teams[status.casterSide]?.[status.casterSlot] || unit;
-      const fromStatus = status => ({ name: status.skill, id: status.skillId, icon: status.icon, classes: status.classes });
+      const fromStatus = fromStatusOf;
       // Tentacle Counter (kito, Dec 28): the first harmful skill the snared character uses is countered, whoever it is
       // used on. It does nothing; they take the counter's damage and are blinded for every class of skill.
       const snare = harmful && !tagged(skill, 'Uncounterable') ? statusesOf(game, unit, 'snare')[0] : null;
@@ -1218,9 +1283,12 @@
           const counter = statusesOf(game, target, 'counter').find(status => matches(status.against, classesOf(skill)));
           if (!counter) continue;
           counter.until = game.turn;
-          events.push({ type: 'countered', actor: ref(unit), target: ref(target), name: skill.name, by: counter.skill });
-          game.log.push(`${target.fighter.name}'s ${counter.skill} counters ${unit.fighter.name}'s ${skill.name}.`);
-          if (counter.amount) hurt(game, owner(counter), unit, counter.amount, fromStatus(counter), events, { fromSkill: true });
+          // Evasion Guard's counter makes the skill miss: the guard plays on the Master who set it (`owner`).
+          events.push({ type: 'countered', actor: ref(unit), target: ref(target), name: skill.name, by: counter.skill,
+            ...(counter.miss ? { miss: true } : {}), owner: ref(owner(counter)) });
+          game.log.push(counter.miss ? `${owner(counter).fighter.name}'s ${counter.skill}: ${unit.fighter.name}'s ${skill.name} misses.`
+            : `${target.fighter.name}'s ${counter.skill} counters ${unit.fighter.name}'s ${skill.name}.`);
+          if (counter.amount) hurt(game, owner(counter), unit, counter.amount + boostOf(game, owner(counter)), fromStatus(counter), events, { fromSkill: true });
           if (counter.stunTurns && unit.alive) {
             addStatus(game, owner(counter), unit, { type: 'stun', turns: counter.stunTurns }, fromStatus(counter), events);
           }
@@ -1252,9 +1320,17 @@
           if (target.side === unit.side) continue;
           const reflect = statusesOf(game, target, 'reflect').find(status => matches(status.against, classesOf(skill)));
           if (!reflect) continue;
+          // Reflecting Strike sends it to the enemy it marked, while that enemy is up and still marked.
+          let to = unit;
+          if (reflect.to) {
+            to = unitAt(game, reflect.to);
+            const mark = to?.alive && statusesOf(game, to, 'reflectMark').find(status => status.casterSide === reflect.casterSide && status.casterSlot === reflect.casterSlot);
+            if (!mark) continue;
+            mark.until = game.turn;
+          }
           reflect.until = game.turn;
-          landsOn.set(target, unit);
-          events.push({ type: 'reflected', actor: ref(unit), target: ref(target), name: skill.name, by: reflect.skill });
+          landsOn.set(target, to);
+          events.push({ type: 'reflected', actor: ref(unit), target: ref(target), name: skill.name, by: reflect.skill, to: ref(to) });
           game.log.push(`${target.fighter.name}'s ${reflect.skill} reflects ${unit.fighter.name}'s ${skill.name}.`);
         }
       }

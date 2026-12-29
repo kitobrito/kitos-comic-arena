@@ -261,20 +261,20 @@ test('the Vampire Lord is locked behind his mission: 8 wins with a job character
   const lord = roster.find(fighter => fighter.id === 'vampire-lord');
   const state = M.fresh();
   assert.equal(M.unlocked(state, lord), false);
-  // The six starters are open from the start (the Ninja, a job too, has her own mission).
+  // The six starters are open from the start (the Ninja and the Master, jobs too, have their own missions).
   assert.ok(roster.filter(fighter => fighter.group === 'job' && !fighter.mission).length === 6);
   assert.ok(roster.filter(fighter => fighter.group === 'job' && !fighter.mission).every(fighter => M.unlocked(state, fighter)));
   // Local games, losses and a team with no job character don't count.
   assert.deepEqual(M.recordBattle(state, { roster, team: ['warrior', 'monk', 'thief'], mode: 'local', won: true }), []);
   assert.deepEqual(M.recordBattle(state, { roster, team: ['warrior', 'monk', 'thief'], mode: 'bot', won: false }), []);
   for (let win = 1; win <= 7; win++) {
-    const [moved] = M.recordBattle(state, { roster, team: ['warrior', 'monk', 'thief'], mode: 'bot', won: true });
+    const moved = M.recordBattle(state, { roster, team: ['warrior', 'monk', 'thief'], mode: 'bot', won: true }).find(entry => entry.fighter.id === 'vampire-lord');
     assert.equal(moved.count, win);
     assert.equal(moved.justDone, false);
   }
   // A loss in between doesn't reset it: the wins don't have to be in a row.
   M.recordBattle(state, { roster, team: ['red-mage', 'white-mage', 'black-mage'], mode: 'bot', won: false });
-  const [last] = M.recordBattle(state, { roster, team: ['red-mage', 'white-mage', 'black-mage'], mode: 'bot', won: true });
+  const last = M.recordBattle(state, { roster, team: ['red-mage', 'white-mage', 'black-mage'], mode: 'bot', won: true }).find(entry => entry.fighter.id === 'vampire-lord');
   assert.ok(last.justDone);
   assert.ok(M.unlocked(state, lord));
   assert.ok(M.recordBattle(state, { roster, team: ['warrior', 'monk', 'vampire-lord'], mode: 'bot', won: true })

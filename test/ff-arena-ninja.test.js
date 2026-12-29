@@ -2,7 +2,7 @@
 
 // Ninja (kito, Dec 29): her kit from kito's kit sheet, Stealth (an invulnerability nothing bypasses that ends when she
 // uses a new skill), Ninja Tools' slot 3, Shuriken turning into Fukiya, Caltrops, Metsubushi's blind (2 turns or until a new skill, not twice on one enemy), her mission
-// (10 wins with the Thief, 6 in a row) and her art in both settings.
+// (5 wins with the Thief) and her art in both settings.
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const fs = require('node:fs');
@@ -47,27 +47,23 @@ test('the Ninja is a Job with the kit on kito\'s sheet, unlocked through the Thi
     'Caltrops|random|0|Physical,Instant', 'Metsubushi|random|0|Affliction,Instant', 'Kaginawa|random+random|3|Tactical,Instant']);
   assert.equal(line(ninja.skills[SHURIKEN].swap), 'Fukiya|none|1|Affliction,Instant');
   assert.equal(ninja.passive.name, 'Ninja Tools');
-  assert.deepEqual(ninja.mission, { id: 'ninja', name: 'Class Change', wins: 10, streak: 6, characters: ['thief'], text: ninja.mission.text });
+  assert.deepEqual(ninja.mission, { id: 'ninja', name: 'Class Change', wins: 5, characters: ['thief'], text: ninja.mission.text });
 });
 
-test('her mission: 10 wins with the Thief on the team, including 6 in a row', () => {
+test('her mission: 5 wins with the Thief on the team (kito, Dec 29: "just make their mission 5 wins with thief")', () => {
   const state = missions.fresh();
   const play = (won, team = ['thief', 'warrior', 'monk']) => missions.recordBattle(state, { roster, team, won, mode: 'bot' });
-  for (let i = 0; i < 5; i++) play(true);
-  play(false); // the streak starts over; the 5 wins stay
-  for (let i = 0; i < 4; i++) play(true);
-  assert.deepEqual(missions.progress(state, ninja), { count: 9, goal: 10, streak: { count: 4, goal: 6 }, done: false });
-  // No Thief (kito, Dec 29: "it should only affect a mission at all if the required character is in your team"):
-  // neither a win nor a loss counts or breaks the streak.
-  play(true, ['warrior', 'monk', 'red-mage']);
-  play(false, ['warrior', 'monk', 'red-mage']);
-  assert.deepEqual(missions.progress(state, ninja), { count: 9, goal: 10, streak: { count: 4, goal: 6 }, done: false });
+  for (let i = 0; i < 3; i++) play(true);
+  play(false); // a loss takes nothing away: no wins in a row needed
+  play(true, ['warrior', 'monk', 'red-mage']); // no Thief: doesn't count
+  assert.deepEqual(missions.progress(state, ninja), { count: 3, goal: 5, done: false });
   play(true);
-  assert.equal(missions.unlocked(state, ninja), false, '10 wins but only 5 in a row');
+  assert.equal(missions.unlocked(state, ninja), false);
   play(true);
-  assert.equal(missions.progress(state, ninja).count, 10);
-  assert.equal(missions.progress(state, ninja).streak.count, 6);
   assert.equal(missions.unlocked(state, ninja), true);
+  // A browser that counted wins under the old 10-win mission: 5 or more unlock her straight away.
+  assert.equal(missions.unlocked(missions.normalize({ wins: { ninja: 7, 'ninja:streak': 2 }, done: [] }), ninja), true);
+  assert.equal(missions.unlocked(missions.normalize({ wins: { ninja: 4 }, done: [] }), ninja), false);
 });
 
 test('Smoke Bomb: Stealth stops every harmful skill, Bypassing included, and lasts into her next turn', () => {

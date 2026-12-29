@@ -69,6 +69,7 @@
     ['tax', 'higher skill costs'], ['silence', 'silenced'], ['mark', 'marked'], ['expose', 'exposed'], ['boost', 'extra damage'], ['temper', 'extra damage on the next hit'],
     ['regen', 'regen'], ['counter', 'a counter'], ['reflect', 'a reflect'], ['ignore', 'ignoring effects'], ['freeze', 'paralyzed cooldowns'],
     ['mode', 'a state'], ['leech', 'being drained'], ['blind', 'blinded'], ['stealth', 'in Stealth'], ['caltrops', 'on Caltrops'],
+    ['reflectMark', 'marked by Reflecting Strike'], ['retaliate', 'retaliating'], ['endure', 'kept above 1 health'],
   ].map(([id, name]) => ({ id, name }));
 
   const n = (key, label, min, max, extra = {}) => ({ key, label, kind: 'int', min, max, ...extra });
@@ -137,7 +138,8 @@
     invulnerable: { name: 'Invulnerable', text: 'Harmful skills can\'t target them (Bypassing skills still can).',
       params: [turns(5), against, n('luckOnEnd', 'Luck points for the user when it ends', 0, 3, { optional: true, needs: 'luck' })] },
     counter: { name: 'Counter', text: 'The first harmful skill used on them does nothing (Uncounterable skills get through). Can hurt and stun its user.',
-      params: [turns(5), n('amount', 'Damage to the countered user', 0, 100, { optional: true }), n('stun', 'Turns the countered user is stunned', 0, 3, { optional: true }), against] },
+      params: [turns(5), n('amount', 'Damage to the countered user', 0, 100, { optional: true }), n('stun', 'Turns the countered user is stunned', 0, 3, { optional: true }), against,
+        { key: 'miss', label: 'Shows as a miss (Evasion Guard)', kind: 'bool' }] },
     reflect: { name: 'Reflect', text: 'The first harmful skill used on them lands on its user instead (Unreflectable skills get through).',
       params: [turns(5), against] },
     ignore: { name: 'Ignore', text: 'They ignore stuns, damage or other harmful effects from the enemy team (True skills can\'t be ignored).',
@@ -168,6 +170,12 @@
     // Ninja (kito, Dec 29).
     stealth: { name: 'Stealth', text: 'An invulnerability nothing gets through, Bypassing skills included. It lasts through the user\'s next turn and ends as soon as they use a new skill.',
       params: [turns(5)] },
+    // Master (kito, Dec 29).
+    reflectMark: { name: 'Mark for a reflect', harmful: true, text: 'Marks them, hidden from their team. For these turns, the first new enemy harmful skill used on the user is reflected to them (Reflecting Strike).',
+      params: [turns(3)] },
+    retaliate: { name: 'Strike back', text: 'While the destructible defense from this same skill holds on them, any enemy that uses a new skill on them takes this much damage, once per enemy (Retaliatory Strikes).',
+      params: [n('amount', 'Damage', 1, 50, { default: 15 }), turns(5)] },
+    endure: { name: 'Can\'t drop below 1 health', text: 'Their health can\'t be reduced below 1 (Awakening Breath).', params: [turns(5)] },
     caltrops: { name: 'Caltrops', harmful: true, text: 'Permanently, each time they use a new harmful skill they take this much piercing damage. Stacks.',
       params: [n('amount', 'Piercing damage', 1, 20, { default: 3 })] },
     busy: { name: 'Can\'t use new skills', text: 'They can\'t use a new skill while it lasts (Swarm of Bats puts it on the user).', params: [turns(5)] },
@@ -479,6 +487,9 @@
       case 'blind': return `Blinds ${who}: their next harmful ${effect.against ? `${effect.against.join(' or ')} ` : ''}skill misses.`;
       case 'soak': return `${who[0].toUpperCase()}${who.slice(1)} take${who === 'one enemy' ? 's' : ''} ${effect.amount} more damage from ${effect.against ? `${effect.against.join(' and ')} ` : ''}skills for ${plural(t, 'turn')}.`;
       case 'snare': return `Counters the first harmful skill ${who} uses in the next ${plural(t, 'turn')}${effect.amount ? `, dealing ${effect.amount} damage to them` : ''}${effect.blindsAll ? ' and blinding them' : ''}.`;
+      case 'reflectMark': return `Marks ${who} for ${plural(t, 'turn')} (hidden): the first new enemy harmful skill used on the user is reflected to them.`;
+      case 'retaliate': return `For ${plural(t, 'turn')}, any enemy that uses a new skill on ${who} while their destructible defense holds is dealt ${effect.amount} damage (once).`;
+      case 'endure': return `${who[0].toUpperCase()}${who.slice(1)} can't have their health reduced below 1 for ${plural(t, 'turn')}.`;
       case 'redirect': return `For ${plural(t, 'turn')}, harmful skills on ${who}'s team go to ${who}${effect.blinds ? ', and whoever uses one on them is blinded' : ''}.`;
       case 'combo': return `The user gains ${plural(effect.amount, 'combo point')}.`;
       case 'luck': return `The user gains ${plural(effect.amount, 'Luck point')}.`;
