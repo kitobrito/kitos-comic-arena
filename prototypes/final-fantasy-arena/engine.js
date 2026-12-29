@@ -763,8 +763,9 @@
         if (!effect.once) {
           addStatus(game, source, target, effect, skill, events, {
             ...(effect.damageDown && !ctx.silence ? { damageDown: effect.damageDown } : {}), ...(effect.noWrath ? { noWrath: true } : {}),
-            // Fukiya: its later hits paralyze their cooldowns again too.
-            ...(effect.freezes && !ctx.silence ? { freezes: effect.freezes } : {}) });
+            // A recurring Aether removal is armed by a cast from Stealth, not by Stealth on a later turn.
+            ...(effect.freezes && !ctx.silence ? { freezes: effect.freezes } : {}),
+            ...(effect.burnFromStealth && ctx.fromStealth && !ctx.silence ? { burnAether: true } : {}) });
         }
         // `delay` (Flame Sword's burn): no hit now, only on the user's next turns.
         if (!effect.delay) hurt(game, source, target, strike(effect.now ?? effect.amount, true), skill, events, { affliction: true, fromSkill: true });
@@ -1175,6 +1176,7 @@
       const fast = harmful && statusesOf(game, unit, 'fastChannel')[0];
       ctx.fastChannel = Boolean(fast);
       ctx.silence = Boolean(silence);
+      ctx.fromStealth = fromStealth;
       // Dagger Stab: a cast that will spend a Luck point on a bleed is a critical strike, so its damage pierces.
       ctx.lucky = effects.some(effect => effect.type === 'bleed' && (unit.luck || 0) >= (effect.luck || 0) && (effect.luck || 0) > 0);
       const owner = status => game.teams[status.casterSide]?.[status.casterSlot] || unit;
@@ -1354,6 +1356,7 @@
             addStatus(game, source, unit, { type: 'freeze', turns: status.freezes }, skill, events);
             delayCooldowns(game, unit, status.freezes, events, skill);
           }
+          if (status.burnAether) apply(game, source, unit, { type: 'burnAether' }, skill, events, {});
         }
         if (status.kind === 'randomFollowup') {
           const targets = recipients(game, source, { type: 'damage', on: 'randomEnemy' }, [], skill);
