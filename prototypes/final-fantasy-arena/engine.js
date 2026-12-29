@@ -22,7 +22,9 @@
   const AETHER_WORDS = { strength: 'Red', intelligence: 'Blue', vitality: 'Green', wisdom: 'White' };
   const COST_TYPES = [...AETHER, 'random'];
   const HARMFUL = new Set(['damage', 'afflict', 'stun', 'comboStrike', 'channel', 'chain', 'sleep', 'tax', 'bleed', 'steal', 'silence',
-    'leech', 'freeze', 'mark', 'expose', 'burnAether', 'stealAether', 'healBlock', 'damageDown', 'vulnerable']);
+    'leech', 'freeze', 'mark', 'expose', 'burnAether', 'stealAether', 'healBlock', 'damageDown', 'vulnerable',
+    // Kraken (kito, Dec 28): blind, Tentacle Counter's hidden counter on an enemy (snare) and Waterga's soak.
+    'blind', 'snare', 'soak']);
   // White Mage's Silence: while it lasts, a skill the target uses keeps only these.
   const DAMAGING = new Set(['damage', 'afflict', 'comboStrike', 'channel', 'chain', 'bleed', 'leech']);
   // The Vampire Lord's skills that do more to a target at this much health or less.
@@ -431,7 +433,8 @@
       else target.statuses.push(status);
     } else target.statuses.push(status);
     events.push({ type: 'status', target: ref(target), kind: status.kind, harmful: status.harmful, skill: skill.name,
-      ...(status.kind === 'healBlock' ? { actor: ref(source) } : {}) });
+      ...(status.kind === 'healBlock' || status.kind === 'blind' ? { actor: ref(source) } : {}),
+      ...(status.invisible ? { invisible: true } : {}) });
     return status;
   }
 
@@ -532,6 +535,10 @@
     const vulnerable = statusesOf(game, target, 'vulnerable')
       .filter(status => status.casterSide === source.side && status.casterSlot === source.slot)
       .reduce((sum, status) => sum + status.amount, 0);
+    // Waterga's soak: more damage from skills of the classes it names (Magical), whoever uses them.
+    const soak = affliction ? 0 : statusesOf(game, target, 'soak')
+      .filter(status => matches(status.against, classesOf(skill)))
+      .reduce((sum, status) => sum + status.amount, 0);
     const damageDown = statusesOf(game, source, 'damageDown')
       .filter(status => status.allDamage ? source.side !== target.side : !affliction)
       .reduce((sum, status) => sum + status.amount, 0);
@@ -540,7 +547,7 @@
     // Wrath of a Snake: every sword stack adds to every hit its owner deals.
     // `noWrath` (Flame Sword's burn, kito Dec 28): that damage gets nothing from the stacks.
     const wrath = amount > 0 && !noWrath && source.fighter.passive?.wrath ? (source.wrath || 0) * source.fighter.passive.wrath : 0;
-    let damage = Math.max(0, amount + wrath + vulnerable + repeat - damageDown);
+    let damage = Math.max(0, amount + wrath + vulnerable + soak + repeat - damageDown);
     // Sleep: the next skill that damages them hits harder, and any damage wakes them.
     const sleep = statusesOf(game, target, 'sleep')[0];
     if (sleep && fromSkill) damage += sleep.bonus;
@@ -618,6 +625,48 @@
       !status.permanent && status.skillId === skill.id && status.casterSide === source.side && status.casterSlot === source.slot);
     if (active) active.until = game.turn + 2;
     else addStatus(game, source, target, { type: 'damageDown', amount, turns: 1 }, skill, events, { allDamage });
+  }
+
+  /**
+   * Kraken's blind (kito, Dec 28). A blinded character's next harmful skill misses: it does nothing at all. Ink Supremacy
+   * and Ink Defense blind only their next Physical skill (`against: ['Physical']`); Tentacle Counter's blind works on a
+   * harmful skill of any class. A character has one blind at most: blinding them again doesn't stack, but a blind on
+   * every class replaces one on Physical skills only. It lasts until it makes them miss.
+   */
+  function blind(game, source, target, against, skill, events) {
+    if (!target.alive || target.side === source.side) return;
+    const held = live(game, target, 'blind')[0];
+    if (held) {
+      if (!against?.length && held.against?.length) {
+        Object.assign(held, { against: undefined, skill: skill.name, skillId: skill.id, icon: skill.icon, source: source.fighter.name,
+          casterSide: source.side, casterSlot: source.slot });
+        events.push({ type: 'status', target: ref(target), kind: 'blind', harmful: true, skill: skill.name });
+      }
+      return;
+    }
+    addStatus(game, source, target, { type: 'blind', against }, { ...skill, classes: ['Instant'] }, events,
+      { until: Number.MAX_SAFE_INTEGER, untilUsed: true, harmful: true });
+    game.log.push(`${source.fighter.name}'s ${skill.name} blinds ${target.fighter.name}.`);
+  }
+
+  /**
+   * Ink Defense: harmful skills the other team uses on the redirecting character's team land on that character instead
+   * (each character on that team is hit once at most, so a skill on the whole team hits the redirecting character once).
+   * A character who can't be targeted by the skill (invulnerable to it) doesn't pull it.
+   */
+  function redirected(game, unit, list, skill) {
+    if (!isHarmful(skill)) return list;
+    const out = [];
+    for (const target of list) {
+      let to = target;
+      if (target.side !== unit.side) {
+        const puller = living(game, target.side).find(ally => has(game, ally, 'redirect') &&
+          (bypassing(skill) || !invulnerable(game, ally, skill)));
+        if (puller) to = puller;
+      }
+      if (!out.includes(to)) out.push(to);
+    }
+    return out;
   }
 
   function windCrystal(game, source, events) {
@@ -826,10 +875,23 @@
         game.log.push(`${source.fighter.name}'s ${skill.name} affects ${target.fighter.name}.`);
         break;
       }
+      case 'blind': blind(game, source, target, effect.against, skill, events); break;
+      case 'soak':
+        addStatus(game, source, target, effect, skill, events);
+        break;
+      case 'snare':
+        // Tentacle Counter (kito, Dec 28): hidden on the enemy. Their first harmful skill is countered (see execute).
+        addStatus(game, source, target, effect, skill, events, { blindsAll: Boolean(effect.blindsAll) });
+        if (!tagged(skill, 'Invisible')) game.log.push(`${source.fighter.name}'s ${skill.name} affects ${target.fighter.name}.`);
+        break;
+      case 'redirect':
+        addStatus(game, source, target, effect, skill, events, { blinds: Boolean(effect.blinds) });
+        game.log.push(`${source.fighter.name}'s ${skill.name}: harmful skills on ${target.fighter.name}'s team go to ${target.fighter.name}.`);
+        break;
       case 'defense': case 'invulnerable': case 'stun': case 'mode': case 'sleep': case 'boost':
       case 'counter': case 'reflect': case 'ignore':
         addStatus(game, source, target, effect, skill, events);
-        game.log.push(`${source.fighter.name}'s ${skill.name} affects ${target.fighter.name}.`);
+        if (!tagged(skill, 'Invisible')) game.log.push(`${source.fighter.name}'s ${skill.name} affects ${target.fighter.name}.`);
         break;
       default: break;
     }
@@ -951,11 +1013,14 @@
         }
       }
       const chosen = [unitAt(game, entry.target), mode === 'two' ? unitAt(game, entry.target2) : null];
-      const hit = mode === 'one' || mode === 'two' ? candidates.filter(candidate => chosen.includes(candidate))
+      const picked = mode === 'one' || mode === 'two' ? candidates.filter(candidate => chosen.includes(candidate))
         : mode === 'random' ? pickSome(game, candidates, skill.count || 1) : candidates;
+      // Kraken's Ink Defense pulls the other team's harmful skills onto him.
+      const hit = redirected(game, unit, picked, skill);
       const boosted = affinityMatch(unit, skill);
+      // An Invisible skill's use is hidden from the other team (Tentacle Counter, kito Dec 28: "make the counter invisible").
       events.push({ type: 'cast', actor: ref(unit), skill: entry.skill, skillId: skill.id, characterId: unit.id,
-        name: skill.name, harmful: isHarmful(skill), targets: hit.map(ref), boosted });
+        name: skill.name, harmful: isHarmful(skill), targets: hit.map(ref), boosted, ...(tagged(skill, 'Invisible') ? { invisible: true } : {}) });
       if (!hit.length) {
         events.push({ type: 'fizzle', actor: ref(unit), name: skill.name });
         game.log.push(`${unit.fighter.name}'s ${skill.name} has no target left.`);
@@ -988,6 +1053,32 @@
       ctx.lucky = effects.some(effect => effect.type === 'bleed' && (unit.luck || 0) >= (effect.luck || 0) && (effect.luck || 0) > 0);
       const owner = status => game.teams[status.casterSide]?.[status.casterSlot] || unit;
       const fromStatus = status => ({ name: status.skill, id: status.skillId, icon: status.icon, classes: status.classes });
+      // Tentacle Counter (kito, Dec 28): the first harmful skill the snared character uses is countered, whoever it is
+      // used on. It does nothing; they take the counter's damage and are blinded for every class of skill.
+      const snare = harmful && !tagged(skill, 'Uncounterable') ? statusesOf(game, unit, 'snare')[0] : null;
+      if (snare) {
+        snare.until = game.turn;
+        const kraken = owner(snare);
+        events.push({ type: 'countered', actor: ref(unit), target: ref(kraken), name: skill.name, by: snare.skill, snare: true });
+        game.log.push(`${kraken.fighter.name}'s ${snare.skill} counters ${unit.fighter.name}'s ${skill.name}.`);
+        if (snare.amount) hurt(game, kraken, unit, snare.amount, fromStatus(snare), events, { fromSkill: true });
+        if (snare.blindsAll && unit.alive) blind(game, kraken, unit, undefined, fromStatus(snare), events);
+        windCrystal(game, unit, events);
+        checkWinner(game);
+        sweep(game, events);
+        return;
+      }
+      // Blinded: their next harmful skill (of the classes the blind names) misses and does nothing. The blind is used up.
+      const blindness = harmful ? statusesOf(game, unit, 'blind').find(status => matches(status.against, classesOf(skill))) : null;
+      if (blindness) {
+        blindness.until = game.turn;
+        events.push({ type: 'blindMiss', actor: ref(unit), name: skill.name, by: blindness.skill });
+        game.log.push(`${unit.fighter.name} is blinded, so ${skill.name} misses.`);
+        windCrystal(game, unit, events);
+        checkWinner(game);
+        sweep(game, events);
+        return;
+      }
       // Counter: the first harmful skill used on a countering enemy does nothing at all (unless it is Uncounterable).
       // The counter can hurt or stun the user back.
       if (harmful && !tagged(skill, 'Uncounterable')) {
@@ -1026,7 +1117,7 @@
         // Effects that land on someone else: a random enemy, the enemies who weren't targeted, the whole team...
         for (const effect of effects) {
           if (!effect.on || effect.on === 'target' || effect.on === 'self') continue;
-          for (const other of recipients(game, unit, effect, hit, skill)) apply(game, unit, other, effect, skill, events, ctx);
+          for (const other of redirected(game, unit, recipients(game, unit, effect, hit, skill), skill)) apply(game, unit, other, effect, skill, events, ctx);
         }
         for (const effect of effects) if (effect.on === 'self') apply(game, unit, unit, effect, skill, events, ctx);
         checkWinner(game);
@@ -1041,6 +1132,18 @@
           mark.until = game.turn;
           leech(game, unit, target, mark.amount, { name: mark.skill, id: mark.skillId }, events);
           checkWinner(game);
+        }
+      }
+      // Ink Supremacy: every enemy Kraken's harmful skills land on is blinded for Physical skills (not Tentacle Counter,
+      // which blinds only who it counters). Ink Defense: whoever uses a harmful skill on Kraken while it's up is blinded too.
+      if (game.winner === null && harmful) {
+        if (unit.fighter.passive?.ink && !skill.inkless) {
+          for (const target of hit) if (target.side !== unit.side && !landsOn.has(target)) blind(game, unit, target, ['Physical'], unit.fighter.passive, events);
+        }
+        for (const target of hit) {
+          if (target.side === unit.side || landsOn.has(target) || !unit.alive) continue;
+          const ink = statusesOf(game, target, 'redirect').find(status => status.blinds);
+          if (ink) blind(game, target, unit, ['Physical'], { name: ink.skill, id: ink.skillId, icon: ink.icon }, events);
         }
       }
       if (game.winner === null) {

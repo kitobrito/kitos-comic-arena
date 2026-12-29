@@ -82,6 +82,11 @@
     'marlith-flame-sword': 'fira',                // Fira (105_se01)
     'marlith-slither-away': 'run-away',           // running away (200_se09)
     'marlith-wrath-of-a-snake': 'strength-up',    // Temper (106_se03), as a sword stack lands
+    'kraken-tentacle-slam': 'big-hit',            // big hit (100_se05)
+    'kraken-waterga': 'blizzara',                 // Blizzara (105_se07), a wave over the whole team
+    'kraken-tentacle-counter': 'shield-guard',    // shield guard (108_se04)
+    'kraken-ink-defense': 'cloak-guard',          // cloak guard (108_se11)
+    'kraken-ink-supremacy': 'poison-gas',         // poison gas (107_se25), as the ink lands
     'vampire-lord-swarm-of-bats': 'bats',          // turning into bats (023_se00), first 3 seconds
   };
   const CLASS_SOUNDS = {

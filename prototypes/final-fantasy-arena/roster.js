@@ -614,8 +614,9 @@
     group: 'villain',
     description: 'A six-headed dragon who rules the skies with poisonous breath, elemental blasts, and the power of the Wind Crystal.',
     unlock: 'Mission: The Wind Crystal',
-    mission: { id: 'tiamat', name: 'The Wind Crystal', wins: 10, streak: 4, characters: ['marilith', 'made-marilith'],
-      text: 'Win 10 battles with Marilith on your team, including 4 wins in a row. Practice, Quick and Ranked wins count.' },
+    // kito, Dec 28: Kraken now unlocks Tiamat (it was Marilith, who now unlocks Kraken).
+    mission: { id: 'tiamat', name: 'The Wind Crystal', wins: 10, streak: 4, characters: ['kraken'],
+      text: 'Win 10 battles with Kraken on your team, including 4 wins in a row. Practice, Quick and Ranked wins count.' },
     portrait: 'art/tiamat-face-pixel.png',
     render: 'art/tiamat-full-body-pixel.png',
     mainAether: 'intelligence',
@@ -732,6 +733,67 @@
     },
   };
 
+  // Kraken (kito, Dec 28): a boss between Marilith and Tiamat. Ink Supremacy blinds every enemy his harmful skills land
+  // on: a blinded character's next Physical skill misses. Tentacle Slam and Waterga hit twice as often against the blind.
+  // Tentacle Counter is invisible and blinds only whoever it counters, for every class of skill.
+  const kraken = {
+    id: 'kraken',
+    name: 'Kraken (FFI)',
+    job: 'Boss',
+    group: 'villain',
+    description: 'A tentacled fiend of the deep who floods the battlefield and blinds his enemies with ink. The blinder they are, the harder he hits.',
+    unlock: 'Mission: The Fiend of Water',
+    // kito, Dec 28: "make Marilith unlock kraken and kraken unlock Tiamat". The same goal Tiamat had with Marilith.
+    mission: { id: 'kraken', name: 'The Fiend of Water', wins: 10, streak: 4, characters: ['marilith'],
+      text: 'Win 10 battles with Marilith on your team, including 4 wins in a row. Practice, Quick and Ranked wins count.' },
+    portrait: 'art/kraken-face-pixel.png',
+    render: 'art/kraken-full-body-pixel.png',
+    mainAether: 'intelligence',
+    // Battlefield sprite cut from kito's Kraken sheets (Dec 28): the sheet's rows, the Tentacle Slam sheet kito sent after
+    // (Dec 29, its checkered background taken out), and his
+    // Water Fountain and ink pictures as the effects that play over whoever Waterga and the ink land on. Pixel art in
+    // both art settings: the Smooth setting never changes the battlefield (kito, Dec 29).
+    sprite: { base: 'art/sprites/kraken-', w: 426, h: 342, ax: 213, feet: 338, faces: 'right',
+      frames: { idle: 5, move: 8, hurt: 4, ko: 6, victory: 6, cast: 6, counter: 8, ink: 8, slam: 12, water: 8, splash: 8 },
+      overlays: { water: { w: 338, h: 442 }, splash: { w: 436, h: 152, feet: 330 } }, dashMotion: 'move' },
+    skills: [
+      {
+        id: 'kraken-tentacle-slam', name: 'Tentacle Slam', icon: 'art/kraken-tentacle-slam-px36.png', anim: 'slam',
+        description: 'Kraken slams an enemy with 4 tentacles, dealing 5 damage per hit. If they are blinded, this skill does 8 hits instead.',
+        cost: ['intelligence', 'random'], cooldown: 1, classes: ['Physical', 'Instant'], target: 'enemy',
+        effects: [...Array(4).fill({ type: 'damage', amount: 5 }), ...Array(4).fill({ type: 'damage', amount: 5, ifHas: 'blind' })],
+        fx: { delivery: 'melee', impact: 'impacts/directional_impact_003' },
+      },
+      {
+        id: 'kraken-waterga', name: 'Waterga', icon: 'art/kraken-waterga-px36.png', anim: 'cast', overlay: 'water',
+        description: 'Kraken spews water all over the battlefield, dealing 10 damage to all enemies. For 1 turn, they take 5 more damage from Magical skills. Hits twice if the enemy is blinded.',
+        cost: ['intelligence', 'random'], cooldown: 1, classes: ['Magical', 'Instant'], target: 'enemies',
+        effects: [{ type: 'damage', amount: 10 }, { type: 'damage', amount: 10, ifHas: 'blind' },
+          { type: 'soak', amount: 5, turns: 1, against: ['Magical'] }],
+      },
+      {
+        id: 'kraken-tentacle-counter', name: 'Tentacle Counter', icon: 'art/kraken-tentacle-counter-px36.png', anim: 'cast',
+        // kito, Dec 28: invisible; only the countered character is blinded; 20 damage (no 40 damage on the already blinded);
+        // and that blind makes them miss with any skill, not only a Physical one.
+        description: 'Kraken chooses one enemy and counters the first harmful skill they use. If it is countered, they take 20 damage and are blinded. This blind makes their next harmful skill of any class miss, not only a Physical one. This skill is invisible.',
+        cost: ['random'], cooldown: 2, classes: ['Physical', 'Instant', 'Invisible'], target: 'enemy',
+        inkless: true, // Ink Supremacy doesn't blind the enemy he uses it on: only a successful counter does
+        effects: [{ type: 'snare', amount: 20, turns: 1, blindsAll: true }],
+      },
+      {
+        id: 'kraken-ink-defense', name: 'Ink Defense', icon: 'art/kraken-ink-defense-px36.png', anim: 'ink',
+        description: 'For 1 turn, every harmful skill the enemy uses on Kraken\'s team is redirected to Kraken, he takes 20% less damage, and anyone who uses a harmful skill on him is blinded.',
+        cost: ['random'], cooldown: 4, classes: ['Tactical', 'Instant'], target: 'self',
+        effects: [{ type: 'redirect', turns: 1, blinds: true }, { type: 'reduce', amount: 0, percent: 20, turns: 1 }],
+      },
+    ],
+    passive: {
+      id: 'kraken-ink-supremacy', name: 'Ink Supremacy', icon: 'art/kraken-ink-supremacy-px36.png', classes: ['Passive', 'Instant'],
+      description: 'Whenever Kraken uses a harmful skill on an enemy, they are blinded until they miss with one Physical skill. Kraken does double attacks to any enemy that is blinded.',
+      ink: true,
+    },
+  };
+
   const roster = [
     warrior,
     monk,
@@ -742,6 +804,7 @@
     vampireLord,
     lich,
     marilith, // before Tiamat (kito, Dec 28)
+    kraken, // between Marilith and Tiamat: Marilith unlocks him and he unlocks Tiamat (kito, Dec 28)
     tiamat,
   ];
 

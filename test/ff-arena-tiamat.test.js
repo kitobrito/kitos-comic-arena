@@ -96,31 +96,31 @@ test('Magic Resistance protects from piercing Magical damage, but lets Physical 
   assert.equal(engine.has(game, caster, 'reduce'), false);
 });
 
-test('Tiamat unlocks after 10 counted Marilith wins including four in a row', () => {
+test('Tiamat unlocks after 10 counted Kraken wins including four in a row (Kraken unlocks Tiamat, kito Dec 28)', () => {
   const state = missions.fresh();
   const play = (id, won = true, mode = 'quick') =>
     missions.recordBattle(state, { roster, team: [id, 'warrior', 'monk'], mode, won });
   assert.equal(missions.unlocked(state, tiamat), false);
-  for (let i = 0; i < 3; i++) play('marilith');
-  play('marilith', false);
+  for (let i = 0; i < 3; i++) play('kraken');
+  play('kraken', false);
   assert.deepEqual(missions.progress(state, tiamat).streak, { count: 0, goal: 4 });
-  play('made-marilith');
+  play('marilith');
   play('vampire-lord');
   assert.deepEqual(missions.progress(state, tiamat).streak, { count: 0, goal: 4 });
-  for (let i = 0; i < 4; i++) play('made-marilith', true, 'ranked');
-  play('made-marilith', false);
-  play('made-marilith', true, 'local');
-  play('marilith', true, 'bot');
+  for (let i = 0; i < 4; i++) play('kraken', true, 'ranked');
+  play('kraken', false);
+  play('kraken', true, 'local');
+  for (let i = 0; i < 2; i++) play('kraken', true, 'bot');
   assert.deepEqual(missions.progress(state, tiamat), { count: 9, goal: 10, streak: { count: 4, goal: 4 }, done: false });
-  assert.equal(play('marilith').find(entry => entry.fighter === tiamat).justDone, true);
+  assert.equal(play('kraken').find(entry => entry.fighter === tiamat).justDone, true);
   assert.equal(missions.unlocked(state, tiamat), true);
 });
 
-test('reworking Tiamat before Marilith is launched preserves the mission requirements', () => {
+test('reworking Tiamat keeps the mission requirements, even naming a character the roster doesn\'t have', () => {
   const body = catalog.toBody(tiamat);
   body.mission.characters = [];
-  // Marilith is in the roster now (id 'marilith'), so leave her out to stand for the time before she launched.
-  const result = catalog.cleanCharacter(body, { base: tiamat, rosterIds: roster.map(fighter => fighter.id).filter(id => id !== 'marilith') });
+  // Leave Kraken out of the roster to stand for a character that isn't there.
+  const result = catalog.cleanCharacter(body, { base: tiamat, rosterIds: roster.map(fighter => fighter.id).filter(id => id !== 'kraken') });
   assert.deepEqual(result.problems, []);
   assert.deepEqual(result.fighter.mission.characters, tiamat.mission.characters);
   assert.equal(result.fighter.mission.streak, 4);

@@ -425,6 +425,11 @@
     defense: status => `Has ${status.left} destructible defense.`,
     reduce: status => `Takes ${status.percent ? `${status.percent}%` : status.amount} less damage${status.against?.length ? ` from ${status.against.join(' and ')} skills` : ''}.${status.unpierceable ? ' Works on piercing damage.' : ''}`,
     counter: status => `Counters the first harmful ${status.against?.length ? `${status.against.join(' or ')} ` : ''}skill used on them${status.amount ? `, dealing ${status.amount} damage to its user` : ''}${status.stunTurns ? ` and stunning them for ${status.stunTurns} turn${status.stunTurns === 1 ? '' : 's'}` : ''}.`,
+    // Kraken (kito, Dec 28).
+    blind: status => `Blinded: their next harmful ${status.against?.length ? `${status.against.join(' or ')} ` : ''}skill misses.`,
+    snare: status => `The first harmful skill they use is countered: they take ${status.amount} damage and are blinded.`,
+    soak: status => `Takes ${status.amount} more damage from ${status.against?.length ? status.against.join(' and ') : 'all'} skills.`,
+    redirect: status => `Harmful skills used on their team go to them instead.${status.blinds ? ' Anyone who uses one on them is blinded.' : ''}`,
     reflect: status => `Reflects the first harmful ${status.against?.length ? `${status.against.join(' or ')} ` : ''}skill used on them back at its user.`,
     ignore: status => ({ stun: 'Ignores stuns.', damage: 'Ignores damage.', nonDamage: 'Ignores harmful non-damage effects.' }[status.what] || 'Ignores harmful effects.'),
     healBlock: () => 'Cannot be healed.',
@@ -1332,6 +1337,10 @@
     }
     return {
       reset() { actors.clear(); game = null; },
+      /** Plays one of `source`'s effect sheets over `target` (Kraken's ink splash on whoever he blinds). */
+      overlayOn(source, name, target) {
+        if (!fieldHidden()) return overlay(actors.get(key(source))?.spec, name, actors.get(key(target)));
+      },
       rottingEarth(source, target) {
         if (!fieldHidden()) return overlay(actors.get(key(source))?.spec, 'rotting-earth', actors.get(key(target)));
       },
@@ -1862,6 +1871,8 @@
       }
       switch (event.type) {
         case 'cast': {
+          // An Invisible skill (Kraken's Tentacle Counter) is hidden from the other team: they don't see it used.
+          if (event.invisible && event.actor.side !== viewSide()) { recentMove = null; break; }
           const actor = unit(event.actor);
           const skill = allSkills(actor.fighter).find(entry => entry.id === event.skillId) || actor.fighter.skills[event.skill];
           info(el('h3', {}, event.chained ? `${skill.name} chains to another enemy` : event.again ? `${skill.name} strikes again` : `${actor.fighter.name} uses ${skill.name}`),
@@ -1928,6 +1939,12 @@
           break;
         }
         case 'status':
+          if (event.invisible && event.target.side === viewSide()) break; // hidden from the team it's on
+          if (event.kind === 'blind') {
+            // Kraken's ink flies onto whoever he blinds.
+            const inker = event.actor && unit(event.actor)?.fighter.sprite;
+            if (inker?.frames.splash) fx(() => Scene.overlayOn(event.actor, 'splash', event.target));
+          }
           if (event.kind === 'healBlock' && event.actor) {
             const passive = unit(event.actor)?.fighter.passive;
             if (passive) fx(() => window.FFArenaSfx?.skill(passive));
@@ -2032,7 +2049,15 @@
         // Class rules (kito, Dec 25): counters, reflects, ignored effects and Control or Channeled effects that end early.
         case 'countered':
           number(event.target, 'COUNTER', 'small');
-          await wait(300);
+          // Kraken's Tentacle Counter shows itself only now: he blocks and sweeps back.
+          if (event.snare) await within(fx(() => Scene.play(event.target, 'counter')), 1600);
+          else await wait(300);
+          break;
+        case 'blindMiss':
+          // Blinded: the skill misses, and the blind is used up.
+          number(event.actor, 'MISS', 'small');
+          fx(() => Scene.announce(event.actor));
+          await wait(320);
           break;
         case 'reflected':
           number(event.target, 'REFLECT', 'small');

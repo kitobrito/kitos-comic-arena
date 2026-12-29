@@ -68,7 +68,7 @@
     ['reduce', 'damage reduction'], ['afflict', 'an affliction'], ['bleed', 'bleeding'], ['channel', 'a damage-over-time hit'],
     ['tax', 'higher skill costs'], ['silence', 'silenced'], ['mark', 'marked'], ['expose', 'exposed'], ['boost', 'extra damage'], ['temper', 'extra damage on the next hit'],
     ['regen', 'regen'], ['counter', 'a counter'], ['reflect', 'a reflect'], ['ignore', 'ignoring effects'], ['freeze', 'paralyzed cooldowns'],
-    ['mode', 'a state'], ['leech', 'being drained'],
+    ['mode', 'a state'], ['leech', 'being drained'], ['blind', 'blinded'],
   ].map(([id, name]) => ({ id, name }));
 
   const n = (key, label, min, max, extra = {}) => ({ key, label, kind: 'int', min, max, ...extra });
@@ -152,6 +152,16 @@
       params: [{ key: 'label', label: 'State name', kind: 'text', max: 30 }, turns(10), { key: 'lingers', label: 'Lasts through the user\'s next turn', kind: 'bool' }] },
     fastChannel: { name: 'Finish next channel instantly', text: 'The user’s next harmful channeled skill deals all hits immediately. Until then, the user’s other skills can cost more random aether (Stop Time).',
       params: [n('tax', 'Extra random aether on the user\'s other skills until then', 0, 5, { optional: true })] },
+    // Kraken (kito, Dec 28).
+    blind: { name: 'Blind', harmful: true, text: 'Their next harmful skill misses and does nothing. Lasts until it makes them miss. With damage classes ticked, only skills of those classes miss. Blinding them again doesn\'t stack.',
+      params: [against] },
+    soak: { name: 'Take more damage', harmful: true, text: 'They take this much more damage from every hit of skills of these classes, whoever uses them (Waterga).',
+      params: [n('amount', 'More damage', 1, 50, { default: 5 }), turns(5), against] },
+    snare: { name: 'Counter their next skill', harmful: true, text: 'The first harmful skill they use is countered: it does nothing, and they take damage and can be blinded (Tentacle Counter). Uncounterable skills get through.',
+      params: [turns(5), n('amount', 'Damage to them when it counters', 0, 100, { optional: true }),
+        { key: 'blindsAll', label: 'Blinds them for every class of skill when it counters', kind: 'bool' }] },
+    redirect: { name: 'Draw attacks', text: 'Harmful skills the enemy uses on this character\'s team land on them instead (Ink Defense).',
+      params: [turns(5), { key: 'blinds', label: 'Blinds whoever uses a harmful skill on them', kind: 'bool' }] },
     busy: { name: 'Can\'t use new skills', text: 'They can\'t use a new skill while it lasts (Swarm of Bats puts it on the user).', params: [turns(5)] },
     combo: { name: 'Combo points', needs: 'combo', text: 'Gives combo points, up to the passive\'s most.', params: [n('amount', 'Points', 1, 10, { default: 1 })] },
     luck: { name: 'Luck points', needs: 'luck', text: 'Gives Luck points, up to the passive\'s most (Thief Gloves).', params: [n('amount', 'Points', 1, 5, { default: 1 })] },
@@ -454,6 +464,10 @@
       case 'mode': return `${who[0].toUpperCase()}${who.slice(1)} enters ${effect.label || effect.mode} for ${plural(t, 'turn')}.`;
       case 'fastChannel': return `The next harmful channeled skill deals all hits immediately.${effect.tax ? ` Until then, the user's other skills cost ${effect.tax} extra random aether.` : ''}`;
       case 'busy': return `${who[0].toUpperCase()}${who.slice(1)} can't use a new skill for ${plural(t, 'turn')}.`;
+      case 'blind': return `Blinds ${who}: their next harmful ${effect.against ? `${effect.against.join(' or ')} ` : ''}skill misses.`;
+      case 'soak': return `${who[0].toUpperCase()}${who.slice(1)} take${who === 'one enemy' ? 's' : ''} ${effect.amount} more damage from ${effect.against ? `${effect.against.join(' and ')} ` : ''}skills for ${plural(t, 'turn')}.`;
+      case 'snare': return `Counters the first harmful skill ${who} uses in the next ${plural(t, 'turn')}${effect.amount ? `, dealing ${effect.amount} damage to them` : ''}${effect.blindsAll ? ' and blinding them' : ''}.`;
+      case 'redirect': return `For ${plural(t, 'turn')}, harmful skills on ${who}'s team go to ${who}${effect.blinds ? ', and whoever uses one on them is blinded' : ''}.`;
       case 'combo': return `The user gains ${plural(effect.amount, 'combo point')}.`;
       case 'luck': return `The user gains ${plural(effect.amount, 'Luck point')}.`;
       default: return '';

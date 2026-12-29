@@ -40,9 +40,9 @@ test('Marilith is a Boss with the kit kito wrote, unlocked by 10 wins with Lich 
   assert.equal(marilith.passive.name, 'Wrath of a Snake');
   assert.deepEqual(marilith.mission, { id: 'marilith', name: 'The Snake Queen', wins: 10, streak: 4, characters: ['lich'],
     text: marilith.mission.text });
-  // kito, Dec 28: "Move Marilith before Tiamat".
+  // kito, Dec 28: "Move Marilith before Tiamat", then Kraken between them.
   const ids = roster.map(f => f.id);
-  assert.equal(ids.indexOf('marilith') + 1, ids.indexOf('tiamat'));
+  assert.ok(ids.indexOf('marilith') < ids.indexOf('tiamat'));
 });
 
 test('Sword Slash deals 10 to one enemy', () => {
@@ -228,9 +228,11 @@ test('the held news post shows her full kit, her mission and a link to her page'
   assert.equal(post.link.href, '/final-fantasy/characters?character=marilith');
 });
 
-test('wins with Marilith count toward Tiamat, now that her id is marilith', () => {
+test('wins with Marilith count toward Kraken now, not Tiamat (kito, Dec 28)', () => {
   const tiamat = roster.find(fighter => fighter.id === 'tiamat');
+  const kraken = roster.find(fighter => fighter.id === 'kraken');
   assert.equal(tiamat.name, 'Tiamat (FFI)');
   assert.equal(marilith.name, 'Marilith (FFI)');
-  assert.equal(missions.counts(tiamat.mission, roster, ['marilith', 'warrior', 'monk']), true);
+  assert.equal(missions.counts(kraken.mission, roster, ['marilith', 'warrior', 'monk']), true);
+  assert.equal(missions.counts(tiamat.mission, roster, ['marilith', 'warrior', 'monk']), false);
 });
