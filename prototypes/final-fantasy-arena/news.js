@@ -14,6 +14,16 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-desktop-roster-scroll',
+    id: '6a211c110000000000000106',
+    date: '2026-12-29',
+    title: 'Scroll to every character on desktop',
+    paragraphs: [
+      'Character select now shows the full first and last rows as you scroll. The roster keeps your place when you pick a character or add them to your team.',
+    ],
+    link: { text: 'Play Final Fantasy Arena', href: '/final-fantasy-arena/' },
+  },
+  {
     key: 'ff-arena-end-of-turn-effects',
     id: '6a211c110000000000000105',
     date: '2026-12-29',

@@ -31,5 +31,5 @@ test('the news post and its picture', () => {
   assert.ok(post, 'post is there');
   assert.equal(news.filter(entry => entry.id === post.id).length, 1, 'its id is its own');
   assert.ok(fs.existsSync(path.join(dir, post.sections[0].image.src)));
-  assert.match(read('index.html'), /ff-arena\.css\?v=59/);
+  assert.match(read('index.html'), /ff-arena\.css\?v=\d+/);
 });

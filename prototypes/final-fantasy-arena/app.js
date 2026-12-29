@@ -198,7 +198,14 @@
       el('div', { class: 'ff-skill-text' },
         el('h3', {}, skill.passive ? `Passive: ${skill.name}` : skill.name), el('p', { class: 'ff-rich' }, rich(skill.description)), itemsLine(skill), skillMeta(skill)));
 
-    $('#roster').replaceChildren(...roster.map(entry => el('button', {
+    const rosterGrid = $('#roster');
+    const characterList = $('#char-list');
+    const gridScroll = rosterGrid.scrollTop;
+    const listScroll = characterList.scrollTop;
+    const focused = document.activeElement;
+    const focusedList = [rosterGrid, characterList].find(list => focused?.parentElement === list);
+
+    rosterGrid.replaceChildren(...roster.map(entry => el('button', {
       type: 'button', role: 'option', class: `ff-roster-item${pick.team.includes(entry.id) ? ' in-team' : ''}${isLocked(entry) ? ' is-locked' : ''}`,
       'aria-selected': String(entry.id === pick.selected), dataset: { id: entry.id }, 'aria-label': `${entry.name}${isLocked(entry) ? ', locked' : ''}`,
       onclick: () => { pick.selected = entry.id; pick.skill = 0; renderSelect(); },
@@ -206,12 +213,19 @@
     }, el('img', { src: entry.portrait, alt: '' }), nameTile(entry.name), lockBadge(entry))));
 
     // Wide screens: the scrolling list in the Select a Character box (face, name, main aether).
-    $('#char-list').replaceChildren(...roster.map(entry => el('button', {
+    characterList.replaceChildren(...roster.map(entry => el('button', {
       type: 'button', role: 'option', class: `ff-char-item${pick.team.includes(entry.id) ? ' in-team' : ''}${isLocked(entry) ? ' is-locked' : ''}`,
       'aria-selected': String(entry.id === pick.selected), dataset: { id: entry.id }, 'aria-label': `${entry.name}${isLocked(entry) ? ', locked' : ''}`,
       onclick: () => { pick.selected = entry.id; pick.skill = 0; renderSelect(); },
       ondblclick: () => { if (!pick.team.includes(entry.id)) toggleTeam(entry.id); },
     }, el('img', { src: entry.portrait, alt: '' }), nameLine(entry.name), lockBadge(entry), entry.mainAether ? crystal(entry.mainAether) : null)));
+
+    if (focusedList) {
+      const tile = [...focusedList.children].find(child => child.dataset.id === focused.dataset.id);
+      tile?.focus({ preventScroll: true });
+    }
+    rosterGrid.scrollTop = gridScroll;
+    characterList.scrollTop = listScroll;
 
     $('#team').replaceChildren(...[0, 1, 2].map(slot => {
       const id = pick.team[slot];

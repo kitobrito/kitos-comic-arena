@@ -882,7 +882,7 @@ body:has(#select:not([hidden]))::before { display: none; }
     box-sizing: border-box; width: calc(160 * var(--u)); height: calc(90 * var(--u)); max-width: none; min-height: 0; margin: 0 auto;
     padding: calc(1.6 * var(--u)) calc(1.6 * var(--u)) calc(2 * var(--u)); gap: calc(1.4 * var(--u));
     grid-template-columns: calc(31 * var(--u)) minmax(0, 1fr) calc(30.6 * var(--u)) calc(30.6 * var(--u));
-    grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
+    grid-template-rows: auto auto auto minmax(calc(24 * var(--u)), 1fr) auto auto;
     grid-template-areas: "top top top top" "note note note note" "title title roster roster" "list detail roster roster" "list detail team options" "list detail start start";
     background: url('art/select-banner.png') 50% 0 / 100% calc(19 * var(--u)) no-repeat; image-rendering: pixelated;
     align-content: stretch;
@@ -940,13 +940,13 @@ body:has(#select:not([hidden]))::before { display: none; }
   .ff-select .ff-heading { font-size: calc(2.6 * var(--u)); margin-bottom: calc(1.2 * var(--u)); }
   .ff-roster { padding: calc(1.2 * var(--u)) calc(1.6 * var(--u)) calc(1.4 * var(--u)); min-height: 0; }
   .ff-roster .ff-heading { padding-bottom: calc(.8 * var(--u)); border-bottom: calc(.3 * var(--u)) solid #f3f5ff; }
-  /* Seven faces fit on one row, and the faces scroll if more characters come, so the aether key below never gets cut off. */
-  .ff-roster-grid { gap: calc(1 * var(--u)); grid-template-columns: repeat(9, minmax(0, 1fr)); min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #f3f5ff #080f6a; }
+  /* Start at the first tile so overflowing rows can scroll in full above the aether key. */
+  .ff-roster-grid { align-content: start; gap: calc(1 * var(--u)); grid-template-columns: repeat(9, minmax(0, 1fr)); min-height: 0;
+    padding-block: calc(.35 * var(--u)); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #f3f5ff #080f6a; }
   .ff-roster-item { padding: calc(.6 * var(--u)) calc(.6 * var(--u)) calc(.3 * var(--u)); border-width: calc(.3 * var(--u)); border-radius: calc(1 * var(--u)); }
   .ff-roster-item span { font-size: calc(1.6 * var(--u)); padding: calc(.5 * var(--u)) 0 0; min-height: calc(4 * var(--u)); }
   .ff-roster-item[aria-selected="true"] { border-width: calc(.45 * var(--u)); }
-  /* Seven faces in a row leave no room for a third line, so the name wraps as before and its game tag, like (FFI),
-     sits on the bottom corner of the face. */
+  /* The name wraps and its game tag, like (FFI), sits on the bottom corner of the face. */
   .ff-roster-item .ff-tile-name { position: relative; }
   .ff-roster-item .ff-tile-name > .ff-tile-tag { position: absolute; right: 0; bottom: 100%; padding: 0 calc(.3 * var(--u)); font-size: calc(1.25 * var(--u));
     line-height: 1.3; opacity: 1; background: rgba(5, 10, 50, .85); border-radius: calc(.4 * var(--u)); }
