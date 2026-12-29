@@ -12,7 +12,7 @@
   const E = window.FFArenaEngine;
   const NEWS = window.FFArenaNews || [];
   // Bump when battle sprite sheets (art/sprites/) are recut, so browsers drop their cached copies.
-  const SPRITE_VERSION = 'ninja-1';
+  const SPRITE_VERSION = 'ninja-2';
   // Missions (missions.js): a fighter with a mission stays locked until it's done. Kept in this browser for now.
   const M = window.FFArenaMissions;
   let missionState = M ? M.load() : { wins: {}, done: [] };
@@ -1249,6 +1249,7 @@
     function tick() {
       const now = performance.now();
       for (const actor of actors.values()) {
+        if (actor.spec?.stealthIdle) actor.node.classList.toggle('is-stealthed', standing(actor.unit) && inStealth(actor.unit));
         if (!actor.spec || now < actor.next) continue;
         if (actor.once) {
           const { name, frame, hold, done } = actor.once;
@@ -1289,7 +1290,13 @@
         const box = el('div', { class: 'pb-sheet', style: `height:${H};width:calc(${H} * ${spec.w / spec.h});left:calc(${H} * ${-spec.ax / spec.h});top:calc(${H} * ${-spec.feet / spec.h})` });
         actor.img = el('img', { alt: '' });
         box.append(actor.img);
+        // The Ninja in Stealth (kito, Dec 29: "looked kinda faded out and surrounded by smoke while stealthed"): pixel
+        // smoke puffs from her Smoke Bomb sheet drift around her, some behind her and some in front, and she fades.
+        const smoke = place => el('div', { class: `pb-stealth-smoke is-${place}`, 'aria-hidden': 'true', style: `--puff-small:url('${spec.base}stealth-puff-small.png?v=${SPRITE_VERSION}');--puff-big:url('${spec.base}stealth-puff-big.png?v=${SPRITE_VERSION}')` },
+          ...[1, 2, 3].map(n => el('i', { class: `pb-puff pb-puff-${n}` })));
+        if (spec.stealthIdle) node.append(smoke('back'));
         node.append(box);
+        if (spec.stealthIdle) node.append(smoke('front'));
         show(actor, idleName(actor), 0);
       } else {
         const picture = fighterUnit.fighter.render || fighterUnit.fighter.portrait;
@@ -1451,6 +1458,20 @@
           const host = document.querySelector(`${box} .ff-card[data-side-index="${actor.unit.side}"][data-slot="${actor.unit.slot}"]`);
           if (host && actor.cardTags.parentElement !== host) host.append(actor.cardTags);
         }
+      },
+      /**
+       * An effect of this kind just ended on them in the replay (the Ninja stepping out of Stealth into Katana): its name
+       * goes, even though the turn's end state may have it on again (Katana's kill puts her back in Stealth after).
+       */
+      withdraw(ref, kind) {
+        const actor = actors.get(key(ref));
+        if (!actor) return;
+        actor.announced.delete(kind);
+        for (const holder of [actor.tags, actor.cardTags]) {
+          holder?.querySelectorAll(`.ff-tag[data-kind="${kind}"]`).forEach(node => node.remove());
+          if (holder?.ffTagCycle) holder.ffTagCycle.labels = holder.ffTagCycle.labels.filter(label => label.kind !== kind);
+        }
+        drawTags(actor);
       },
       /** An effect of this kind just landed on them in the replay: its name can show now. */
       announce(ref, kind) {
@@ -2114,11 +2135,23 @@
           number(event.target, 'CALTROPS', 'small');
           await wait(200);
           break;
-        case 'restealth':
-          // Katana took an enemy down: Smoke Bomb's Stealth again.
-          number(event.target, 'STEALTH', 'small heal');
-          await within(fx(() => Scene.play(event.target, 'stealth-in')), 700);
+        case 'restealth': {
+          // Katana took an enemy down (kito, Dec 29: "toss another smoke bomb at her feet if she gets a kill with katana"):
+          // she throws Smoke Bomb down where she stands, the same toss, cloud and slip into Stealth as the skill itself.
+          const ninja = unit(event.target);
+          const bomb = ninja?.fighter.skills.find(slot => slot.id === event.bomb);
+          if (bomb) {
+            fx(() => window.FFArenaSfx?.skill(bomb));
+            const thrown = fx(() => Scene.cast(ninja, bomb, [event.target]));
+            await wait(500);
+            number(event.target, 'STEALTH', 'small heal');
+            await within(thrown, 2200);
+          } else {
+            number(event.target, 'STEALTH', 'small heal');
+            await within(fx(() => Scene.play(event.target, 'stealth-in')), 700);
+          }
           break;
+        }
         case 'status':
           if (event.kind === 'stealth') setShown(event.target, { stealth: true });
           if (event.invisible && event.target.side === viewSide()) break; // hidden from the team it's on
@@ -2275,7 +2308,7 @@
           break;
         case 'cancel':
           // Stealth ends quietly as the Ninja uses a new skill: she steps out of it into the move.
-          if (event.kind === 'stealth') { setShown(event.target, { stealth: false }); fx(() => Scene.announce(event.target)); break; }
+          if (event.kind === 'stealth') { setShown(event.target, { stealth: false }); fx(() => Scene.withdraw(event.target, 'stealth')); break; }
           fx(() => Scene.announce(event.target));
           if (event.why !== 'dead') { number(event.target, 'ENDED', 'small'); await wait(220); }
           break;
