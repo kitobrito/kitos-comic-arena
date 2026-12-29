@@ -18,7 +18,10 @@
   // the mission (kito, Dec 26). editor/edits.js says who is an administrator and which characters are switched on.
   const ADMIN_UNLOCK = window.FFArenaAdminUnlock || { admin: false, ids: [] };
   const adminFree = fighter => Boolean(ADMIN_UNLOCK.admin && fighter.mission && (ADMIN_UNLOCK.ids || []).includes(fighter.id));
-  const isLocked = fighter => Boolean(M && fighter.mission && !M.unlocked(missionState, fighter) && !adminFree(fighter));
+  const testerFree = fighter => ADMIN_UNLOCK.tester === true && Boolean(fighter.mission);
+  const isLocked = fighter => Boolean(M && fighter.mission && !M.unlocked(missionState, fighter) && !adminFree(fighter) && !testerFree(fighter));
+  const accessNote = fighter => testerFree(fighter) ? 'Available with tester access.'
+    : adminFree(fighter) ? 'Unlocked for admins: you can play this character now.' : null;
   const byId = new Map(roster.map(fighter => [fighter.id, fighter]));
   // The shared aether-orb animation knows the arena's four energy slots by these names.
   const FX_TYPE = { strength: 'bloodline', intelligence: 'ninjutsu', vitality: 'taijutsu', wisdom: 'genjutsu' };
@@ -250,7 +253,7 @@
       el('p', { class: 'ff-mission-title' }, el('span', {}, now.done ? 'Mission complete' : 'Mission'), el('b', {}, fighter.mission.name)),
       el('p', { class: 'ff-mission-text' }, now.done ? `${fighter.name} is unlocked.` : fighter.mission.text),
       now.done ? null : missionBars(now),
-      !now.done && adminFree(fighter) ? el('p', { class: 'ff-mission-admin' }, 'Unlocked for admins: you can play this character now.') : null);
+      !now.done && accessNote(fighter) ? el('p', { class: 'ff-mission-admin' }, accessNote(fighter)) : null);
   }
   function renderMissions() {
     const rows = M ? M.list(roster) : [];
@@ -260,7 +263,7 @@
         el('img', { src: fighter.portrait, alt: '' }),
         el('div', {}, el('h3', {}, mission.name), el('p', {}, now.done ? `Complete: ${fighter.name} is unlocked.` : mission.text),
           el('p', { class: 'ff-hint' }, `Reward: ${fighter.name}`), missionBars(now),
-          !now.done && adminFree(fighter) ? el('p', { class: 'ff-mission-admin' }, 'Unlocked for admins: you can play this character now.') : null));
+          !now.done && accessNote(fighter) ? el('p', { class: 'ff-mission-admin' }, accessNote(fighter)) : null));
     }) : [el('p', {}, 'No missions yet.')]),
     el('p', { class: 'ff-hint' }, 'Mission progress is saved in this browser until the arena has accounts.'));
   }
