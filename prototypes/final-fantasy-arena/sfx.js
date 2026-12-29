@@ -103,6 +103,10 @@
     'knight-shield-slam': 'big-hit',              // big hit (100_se05), the shield bash
     'knight-shield-throw': 'knife-slash',         // knife slash (100_se07), the shield spinning through the air
     'knight-shield-guard': 'shield-guard',        // shield guard (108_se04), the dome
+    'black-wizard-qake': 'big-hit',               // big hit (100_se05), the ground splitting
+    'black-wizard-zap': 'thundara',               // Thundara, the lightning ball
+    'black-wizard-bane': 'poison-gas',            // poison gas (107_se25), the cloud
+    'black-wizard-nuke': 'fira',                  // Fira, the blast
   };
   const CLASS_SOUNDS = {
     Physical: 'small-hit',                         // small hit (100_se03)

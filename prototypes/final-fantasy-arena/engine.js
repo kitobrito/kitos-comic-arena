@@ -30,7 +30,9 @@
     // Master (kito, Dec 29): Reflecting Strike's hidden mark on the enemy his reflect sends the next skill to.
     'reflectMark',
     // Knight (kito, Dec 29): Sword Lunge's taunt, and Shield Throw ending their active harmful non-Instant skills.
-    'taunt', 'cancelActive']);
+    'taunt', 'cancelActive',
+    // Black Wizard (kito, Dec 29): QAKE leaves enemies Fractured and ZAP! leaves them Electrified.
+    'fracture', 'electrify']);
   // White Mage's Silence: while it lasts, a skill the target uses keeps only these.
   const DAMAGING = new Set(['damage', 'afflict', 'comboStrike', 'channel', 'chain', 'bleed', 'leech']);
   // The Vampire Lord's skills that do more to a target at this much health or less.
@@ -467,6 +469,12 @@
       ...(skill.uncleansable ? { uncleansable: true } : {}),
       ...extra,
     };
+    // `refresh` (the Black Wizard's skills): using it again on someone replaces its effect there instead of adding a second.
+    if (skill.refresh) {
+      for (const old of live(game, target, status.kind)) {
+        if (old.skillId === skill.id && old.casterSide === source.side && old.casterSlot === source.slot) old.until = game.turn;
+      }
+    }
     if (effect.permanent) {
       status.permanent = true;
       status.until = Number.MAX_SAFE_INTEGER;
@@ -571,6 +579,15 @@
   const fromStatusOf = status => ({ name: status.skill, id: status.skillId, icon: status.icon, classes: status.classes });
   // Awakening Breath's "deals 5 more damage" (and Knife Sharpener's) on the damage a counter or Retaliatory Strikes deals back.
   const boostOf = (game, unit) => (unit ? statusesOf(game, unit, 'boost').reduce((sum, status) => sum + status.amount, 0) : 0);
+  /** Their effects of this kind from this caster (the Black Wizard's Fractured and Electrified only count for his own skills). */
+  const fromCaster = (game, unit, kind, caster) => statusesOf(game, unit, kind)
+    .filter(status => status.casterSide === caster.side && status.casterSlot === caster.slot);
+  /**
+   * Black Wizard (kito, Dec 29). `vsKind` and `vsAmount` on a damage or afflict effect: that much more damage to a target
+   * carrying an effect of that kind from the same user (ZAP! on Fractured enemies, BANE on Electrified ones).
+   */
+  const vsBonus = (game, source, target, holder) => (holder?.vsKind && holder.vsAmount && fromCaster(game, target, holder.vsKind, source).length
+    ? holder.vsAmount : 0);
   function hurt(game, source, target, amount, skill, events, { piercing = false, affliction = false, fromSkill = false, direct = false, noWrath = false, linked = false } = {}) {
     if (!target.alive) return 0;
     // A skill of the Affliction class deals affliction damage with every hit.
@@ -802,7 +819,33 @@
     };
     switch (effect.type) {
       // Dagger Stab: piercing when this cast spends a Luck point on its critical strike (ctx.lucky).
-      case 'damage': hurt(game, source, target, strike(effect.amount), skill, events, { piercing: effect.piercing || (effect.luckPiercing && ctx.lucky), fromSkill: true }); break;
+      case 'damage': {
+        // NUKE (`consume`): this much more for each of the user's other skills affecting them, then those effects end.
+        const consumed = effect.consume ? live(game, target).filter(status => status.casterSide === source.side &&
+          status.casterSlot === source.slot && status.skillId !== skill.id && (source.fighter.skills || []).some(own => own.id === status.skillId)) : [];
+        const skills = new Set(consumed.map(status => status.skillId)).size;
+        const extra = vsBonus(game, source, target, effect) + skills * (effect.consume || 0);
+        const dealt = hurt(game, source, target, strike(effect.amount + extra), skill, events, { piercing: effect.piercing || (effect.luckPiercing && ctx.lucky), fromSkill: true });
+        for (const status of consumed) {
+          if (status.until <= game.turn) continue;
+          status.until = game.turn;
+          events.push({ type: 'cancel', target: ref(target), skill: status.skill, kind: status.kind, why: 'consumed' });
+        }
+        if (skills) game.log.push(`${source.fighter.name}'s ${skill.name} ends ${skills === 1 ? 'one of his effects' : `${skills} of his effects`} on ${target.fighter.name}.`);
+        // QAKE (`extendAfflict`, kito Dec 29: "the duration of BANE on that enemy is extended by 1 turn, up to a maximum
+        // remaining duration of 3 turns"): damage it deals to them adds turns to the user's affliction effects there.
+        if (effect.extendAfflict && dealt > 0 && target.alive) {
+          for (const status of live(game, target, 'afflict')) {
+            if (status.casterSide !== source.side || status.casterSlot !== source.slot) continue;
+            const until = Math.min(status.until + 2 * effect.extendAfflict, game.turn + 2 * (effect.extendMax || 3));
+            if (until <= status.until) continue;
+            status.until = until;
+            events.push({ type: 'extend', target: ref(target), skill: status.skill });
+            game.log.push(`${source.fighter.name}'s ${skill.name} makes ${status.skill} on ${target.fighter.name} last longer.`);
+          }
+        }
+        break;
+      }
       case 'afflict':
         // `now` is a bigger first hit (Fira); `once` deals it all at once with nothing after.
         if (!effect.once) {
@@ -812,10 +855,11 @@
             ...(effect.extraOnHit && !ctx.silence ? { extraOnHit: effect.extraOnHit, extraOnHitMax: effect.extraOnHitMax || 1 } : {}),
             // A recurring Aether removal is armed by a cast from Stealth, not by Stealth on a later turn.
             ...(effect.freezes && !ctx.silence ? { freezes: effect.freezes } : {}),
-            ...(effect.burnFromStealth && ctx.fromStealth && !ctx.silence ? { burnAether: true } : {}) });
+            ...(effect.burnFromStealth && ctx.fromStealth && !ctx.silence ? { burnAether: true } : {}),
+            ...(effect.vsKind ? { vsKind: effect.vsKind, vsAmount: effect.vsAmount || 0 } : {}) });
         }
         // `delay` (Flame Sword's burn): no hit now, only on the user's next turns.
-        if (!effect.delay) hurt(game, source, target, strike(effect.now ?? effect.amount, true), skill, events, { affliction: true, fromSkill: true });
+        if (!effect.delay) hurt(game, source, target, strike((effect.now ?? effect.amount) + vsBonus(game, source, target, effect), true), skill, events, { affliction: true, fromSkill: true });
         if (effect.damageDown && !ctx.silence) lowerDamage(game, source, target, effect.damageDown, skill, events);
         break;
       case 'channel': {
@@ -1062,7 +1106,7 @@
         game.log.push(`${source.fighter.name}'s ${skill.name}: harmful skills on ${target.fighter.name}'s team go to ${target.fighter.name}.`);
         break;
       case 'defense': case 'invulnerable': case 'stun': case 'mode': case 'sleep': case 'boost':
-      case 'counter': case 'reflect': case 'ignore':
+      case 'counter': case 'reflect': case 'ignore': case 'fracture': case 'electrify':
         addStatus(game, source, target, effect, skill, events);
         if (!tagged(skill, 'Invisible')) game.log.push(`${source.fighter.name}'s ${skill.name} affects ${target.fighter.name}.`);
         break;
@@ -1532,7 +1576,7 @@
         const source = game.teams[status.casterSide][status.casterSlot] || unit;
         const skill = { name: status.skill, id: status.skillId, icon: status.icon, classes: status.classes, unignorable: status.unignorable };
         if (status.kind === 'afflict') {
-          hurt(game, source, unit, status.amount, skill, events, { affliction: true, noWrath: status.noWrath });
+          hurt(game, source, unit, status.amount + vsBonus(game, source, unit, status), skill, events, { affliction: true, noWrath: status.noWrath });
           if (status.damageDown) lowerDamage(game, source, unit, status.damageDown, skill, events);
           if (status.freezes && unit.alive && !ignores(game, unit, 'freeze')) {
             addStatus(game, source, unit, { type: 'freeze', turns: status.freezes }, skill, events);

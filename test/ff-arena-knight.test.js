@@ -215,7 +215,8 @@ test('his pictures: pixel and smooth face, skills, Ruse and full body; battle fr
   const app = fs.readFileSync(path.join(folder, 'app.js'), 'utf8');
   assert.match(app, /case 'dodge':/);
   assert.match(app, /dodgeNow/, 'he dodges as the attack comes in');
-  assert.match(app, /SPRITE_VERSION = 'knight-2'/);
+  // Bumped since by later sprite changes (the Black Wizard's sheets).
+  assert.doesNotMatch(app, /SPRITE_VERSION = 'knight-1'/);
 });
 
 test('the held news post has the Knight', () => {

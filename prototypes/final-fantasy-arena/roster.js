@@ -83,6 +83,13 @@
  *                                              they already hold that (a passive with `ruse: n` gives it after n new skills)
  *   Skill `requires: { notMode, reason }`: it can't be used while the user is in that mode (no shield, the Knight).
  *   Any effect can take `above: n`: it only works on a target with more than n health.
+ *   { type: 'fracture', turns } / { type: 'electrify', turns }  marks them Fractured or Electrified (the Black Wizard's
+ *                                              QAKE and ZAP!): his other skills do more to them
+ *   damage and afflict take `vsKind` and `vsAmount`: that much more damage to a target the user has put that effect on
+ *   (ZAP! on Fractured enemies, BANE each turn on Electrified ones). damage takes `consume: n` (n more damage for each
+ *   of the user's other skills affecting them, then those effects end: NUKE) and `extendAfflict: n` with `extendMax`
+ *   (damage it deals to them adds n turns to the user's affliction effects there, up to extendMax turns left: QAKE).
+ *   Skill flag `refresh`: using it again on someone replaces its effect there rather than adding a second one.
  * Classes (kito, Dec 25): one damage class (Physical, Magical, Mental, Affliction, Tactical), one action type (Instant,
  * Ongoing, Control, Channeled) and any tags (Soulbound, Bypassing, Uncounterable, Unreflectable, True, Invisible).
  * The engine enforces them; `classes` below explains each one. A mode can change a skill's classes (improved Thundera).
@@ -1035,6 +1042,61 @@
     ],
   };
 
+  // Black Wizard (kito, Dec 29): a job, the Black Mage's class change, unlocked through him. Kit from kito's kit sheet, with
+  // ZAP! changed on kito's word (Dec 29: "Make ZAP! 5 piercing with a +5 damage bonus from QAKE instead"): QAKE leaves
+  // enemies Fractured (ZAP! does more to them), ZAP! leaves them Electrified (BANE does more to them each turn), QAKE's
+  // damage makes BANE last longer, and NUKE does more for each of his other skills on an enemy and ends them.
+  const blackWizard = {
+    id: 'black-wizard',
+    group: 'job', // a job, like the six starters (kito's kit sheet: "Black Wizard")
+    name: 'Black Wizard (FFI)',
+    job: 'Job',
+    description: 'The Black Mage\'s mastery complete. The Black Wizard splits the earth, sends lightning through whatever it cracked, poisons the air around his enemies and ends it all with one catastrophic blast.',
+    unlock: 'Mission: Mastery of Black Magic',
+    // Following kito's latest job missions (Ninja, Master and Knight, Dec 29: 5 wins with the job they come from).
+    mission: { id: 'black-wizard', name: 'Mastery of Black Magic', wins: 5, characters: ['black-mage'],
+      text: 'Win 5 battles with the Black Mage on your team. Practice, Quick and Ranked wins count.' },
+    portrait: 'art/black-wizard-face-pixel.png',
+    render: 'art/black-wizard-full-body-pixel.png',
+    mainAether: 'vitality',
+    // Battlefield sprite cut from kito's Black Wizard sheet (Dec 29), at the sheet's own scale. Every frame faces right,
+    // toward the enemy team (two of the sheet's hit frames were drawn facing left and are mirrored). The earthquake,
+    // skeleton flash, poison cloud and blast play on whoever he hits; the lightning ball flies to them. `size` draws the
+    // box larger so NUKE's rings fit over his head while he stands as tall as the others (the plain stretch of
+    // beam under the rings is taken out, so they hang just over his raised hand and show in the top row too).
+    sprite: { base: 'art/sprites/black-wizard-', w: 189, h: 163, ax: 96, feet: 153, faces: 'right', size: 1.31,
+      frames: { idle: 5, walk: 6, hurt: 3, ko: 4, victory: 4, cast: 7, quake: 8, zap: 5, bane: 7, nuke: 7,
+        'quake-fx': 6, 'zap-hit': 4, 'bane-gas': 5, 'nuke-blast': 3, 'zap-bolt': 5 },
+      overlays: { 'quake-fx': { w: 175, h: 143, feet: 141 }, 'zap-hit': { w: 93, h: 128, feet: 125 }, 'bane-gas': { w: 193, h: 117, feet: 115 },
+        'nuke-blast': { w: 220, h: 130, feet: 127 }, 'zap-bolt': { w: 106, h: 80 } } },
+    skills: [
+      {
+        id: 'black-wizard-qake', name: 'QAKE', icon: 'art/black-wizard-qake-px36.png', anim: 'quake', overlay: 'quake-fx', overlayWait: 380,
+        description: 'Black Wizard causes a devastating earthquake, dealing 20 damage to all enemies. For 3 turns, affected enemies are Fractured and take 5 additional piercing damage from ZAP!',
+        cost: ['vitality', 'random'], cooldown: 2, classes: ['Magical', 'Instant'], target: 'enemies', refresh: true,
+        effects: [{ type: 'damage', amount: 20, extendAfflict: 1, extendMax: 3 }, { type: 'fracture', turns: 3 }],
+      },
+      {
+        id: 'black-wizard-zap', name: 'ZAP!', icon: 'art/black-wizard-zap-px36.png', anim: 'zap', projectile: 'zap-bolt', overlay: 'zap-hit', overlayWait: 0,
+        description: 'Black Wizard strikes all enemies with lightning, dealing 5 piercing damage and an additional 5 piercing damage to Fractured enemies. For 3 turns, affected enemies are Electrified and take 5 additional affliction damage from BANE each turn.',
+        cost: ['intelligence'], cooldown: 2, classes: ['Magical', 'Instant'], target: 'enemies', refresh: true,
+        effects: [{ type: 'damage', amount: 5, piercing: true, vsKind: 'fracture', vsAmount: 5 }, { type: 'electrify', turns: 3 }],
+      },
+      {
+        id: 'black-wizard-bane', name: 'BANE', icon: 'art/black-wizard-bane-px36.png', anim: 'bane', overlay: 'bane-gas', overlayWait: 300,
+        description: 'Black Wizard poisons all enemies, dealing 10 affliction damage each turn for 3 turns. Whenever an affected enemy receives damage from QAKE, the duration of BANE on that enemy is extended by 1 turn, up to a maximum remaining duration of 3 turns.',
+        cost: ['vitality', 'random'], cooldown: 3, classes: ['Magical', 'Instant'], target: 'enemies', refresh: true,
+        effects: [{ type: 'afflict', amount: 10, turns: 3, vsKind: 'electrify', vsAmount: 5 }],
+      },
+      {
+        id: 'black-wizard-nuke', name: 'NUKE', icon: 'art/black-wizard-nuke-px36.png', anim: 'nuke', overlay: 'nuke-blast', overlayWait: 560,
+        description: 'Black Wizard unleashes a catastrophic magical explosion, dealing 25 piercing damage to all enemies. For each of his other skills currently affecting an enemy, NUKE deals 10 additional piercing damage to that enemy and ends those effects.',
+        cost: ['strength', 'strength', 'random'], cooldown: 4, classes: ['Magical', 'Instant'], target: 'enemies',
+        effects: [{ type: 'damage', amount: 25, piercing: true, consume: 10 }],
+      },
+    ],
+  };
+
   const roster = [
     warrior,
     monk,
@@ -1045,6 +1107,7 @@
     ninja, // a job, after the six starters: the Thief unlocks her (kito, Dec 29)
     master, // a job: the Black Belt unlocks him (kito, Dec 29)
     knight, // a job: the Warrior unlocks him (kito, Dec 29)
+    blackWizard, // a job: the Black Mage unlocks him (kito, Dec 29)
     vampireLord,
     lich,
     marilith, // before Tiamat (kito, Dec 28)

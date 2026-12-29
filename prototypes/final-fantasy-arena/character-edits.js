@@ -65,7 +65,7 @@
     invulnerable: 'Invulnerable', stun: 'Stun', combo: 'Combo points', luck: 'Luck points', comboStrike: 'Combo strike', channel: 'Damage each turn',
     chain: 'Chain damage', sleep: 'Sleep', tax: 'Extra random aether', bleed: 'Bleed damage', steal: 'Items stolen',
     boost: 'Damage boost', temper: 'Damage on the next hit', regen: 'Regen heal', silence: 'Silence', leech: 'Health stolen', freeze: 'Freeze', mark: 'Mark health stolen',
-    expose: 'Expose', busy: 'Busy', cleanse: 'Cleanse', taunt: 'Taunt', burnAether: 'Remove aether', fastChannel: 'Next harmful skill all at once',
+    expose: 'Expose', busy: 'Busy', cleanse: 'Cleanse', taunt: 'Taunt', fracture: 'Fractured', electrify: 'Electrified', burnAether: 'Remove aether', fastChannel: 'Next harmful skill all at once',
   };
   const FIELD = {
     turns: 'turns', now: 'first hit', bonus: 'bonus damage on the next hit', extra: 'damage for each new skill they use',
@@ -74,6 +74,8 @@
     lowCooldownUp: 'cooldown delay on targets at 50 health or less', combo: 'combo points each hit',
     below: 'only on targets at this health or less', perPoint: 'damage per combo point', count: '', amount: '',
     tax: 'extra random aether on the user\'s other skills until then',
+    vsAmount: 'more damage to targets the user marked', consume: 'more damage for each of the user\'s other skills on them',
+    extendAfflict: 'turns added to the user\'s affliction effects', extendMax: 'most turns those can have left',
   };
   function effectLabel(effect, field) {
     const kind = effect.type === 'mode' ? (effect.label || effect.mode) : (TYPE[effect.type] || effect.type);
