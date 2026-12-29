@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Character Win Rates | Final Fantasy Arena</title>
+  <link rel="stylesheet" href="/final-fantasy-arena/ff-arena.css?v=65">
+  <link rel="stylesheet" href="/final-fantasy-arena/ff-win-rates.css?v=1">
+  <script src="/final-fantasy-arena/smooth-art.js?v=19"></script>
+  <script defer src="/final-fantasy-arena/roster.js?v=80"></script>
+  <script defer src="/final-fantasy-arena/editor/edits.js"></script>
+  <script defer src="/final-fantasy-arena/win-rates.js?v=1"></script>
+</head>
+<body>
+  <main class="ff-win-rates">
+    <nav class="ff-rates-nav" aria-label="Final Fantasy Arena">
+      <a href="/final-fantasy">Arena Home</a>
+      <a href="/final-fantasy/characters">Characters &amp; Skills</a>
+      <a href="/final-fantasy-arena/">Play</a>
+    </nav>
+    <section class="ff-panel ff-rates-panel" aria-labelledby="ff-rates-title">
+      <h1 id="ff-rates-title">Character Win Rates</h1>
+      <p>Completed Ranked and Quick matches since tracking began. Each selection counts as one game for that character.</p>
+      <div class="ff-rates-controls" role="group" aria-label="Opponents counted">
+        <button type="button" data-rates="players" aria-pressed="true">Players only</button>
+        <button type="button" data-rates="all" aria-pressed="false">Players + bots</button>
+      </div>
+      <p class="ff-rates-status" id="ff-rates-status" role="status">Loading character win rates…</p>
+      <button type="button" class="ff-rates-retry" id="ff-rates-retry" hidden>Try again</button>
+      <table class="ff-rates-table" id="ff-rates-table" hidden aria-label="Win rates by character">
+        <thead>
+          <tr><th scope="col">Character</th><th scope="col">Win rate</th><th scope="col">Wins</th><th scope="col">Games</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <noscript>Enable JavaScript to load the win rates.</noscript>
+    </section>
+  </main>
+</body>
+</html>

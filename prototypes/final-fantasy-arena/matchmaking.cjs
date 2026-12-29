@@ -11,7 +11,8 @@
  * rebuild the same battle from those (engine.replay), so the server only stores turns and checks each one
  * before taking it. A turn that runs out of time passes with nothing used. Ranked wins and losses go on the
  * player's account (finalFantasyArena.ranked: wins, losses, experience) with Shinobi Arena's experience rules;
- * quick games keep no record. Battles live in this server's memory: a restart (each deploy) ends them.
+ * Quick games do not change a player's ranked record. Ranked and Quick outcomes also feed anonymous character win rates.
+ * Active battles live in this server's memory: a restart (each deploy) ends them.
  *
  * Private battles (kito, Dec 29): a player searches for another player by name (GET /players?q=), sends them an
  * invite with their team (POST /invite), and the other player sees it on their page and accepts with their own team
@@ -25,6 +26,7 @@ const { randomUUID, randomBytes } = require('node:crypto');
 const E = require('./engine.js');
 const { roster } = require('./roster.js');
 const { canPlay } = require('./permissions.cjs');
+const { saveResult, readWinRates } = require('./win-rates.cjs');
 
 const MODES = ['ranked', 'quick'];
 const TURN_MS = 60_000;
@@ -76,7 +78,7 @@ function rankedOf(user) {
 const avatarOf = url => (typeof url === 'string' && /^(?:https?:\/\/|\/?assets\/)/i.test(url)
     ? (url.startsWith('assets/') ? `/${url}` : url) : null);
 
-module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers = () => null, bots = null, now = () => Date.now(), turnMs = TURN_MS } = {}) {
+module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers = () => null, getMatchResults = () => null, bots = null, now = () => Date.now(), turnMs = TURN_MS } = {}) {
     // Read each time: characters launched from the character maker join the roster while the server runs.
     const fighterIds = () => roster.map(fighter => fighter.id);
     const botAccounts = (bots?.accounts || []).filter(account => /^[A-Za-z0-9_]{3,16}$/.test(String(account?.username || '')));
@@ -169,7 +171,17 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
 
     // A finished ranked battle: each real player's record and experience change once.
     async function settle(match) {
-        if (match.game.winner === null || match.result) return;
+        if (match.game.winner === null) return;
+        if (MODES.includes(match.mode) && !match.winRatesSaved) {
+            try {
+                const results = getMatchResults();
+                if (results) {
+                    await saveResult(results, match);
+                    match.winRatesSaved = true;
+                }
+            } catch { /* Retry while the finished match is still available. */ }
+        }
+        if (match.result) return;
         match.finishedAt = now();
         match.result = { winner: match.game.winner, changes: match.players.map(() => null) };
         if (match.mode !== 'ranked') return;
@@ -445,6 +457,16 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
             const user = await resolveUser(req);
             if (!canPlay(user)) return send(user ? 403 : 401, { error: 'Sign in with an account that can play Final Fantasy Arena.' });
             const path = new URL(req.url, 'http://localhost').pathname.replace(/\/+$/, '');
+            if (req.method === 'GET' && path === '/win-rates') {
+                const results = getMatchResults();
+                if (!results) return send(503, { error: 'Win rates are unavailable right now.' });
+                try {
+                    const characters = await readWinRates(results);
+                    return send(200, { characters });
+                } catch {
+                    return send(503, { error: 'Win rates are unavailable right now.' });
+                }
+            }
             const body = req.method === 'POST' ? await readBody(req) : {};
             const result = await serial(async () => {
                 seenAt.set(user.username, now());

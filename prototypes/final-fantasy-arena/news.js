@@ -14,6 +14,17 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-character-win-rates',
+    id: '6a211c110000000000000126',
+    date: '2026-12-29',
+    title: 'Character win rates are available for playtesters',
+    paragraphs: [
+      'Admins and testers can open Win Rates from the Arena home or character select. See each character’s win percentage, wins and games played in completed Ranked and Quick matches.',
+      'Players only shows player-versus-player matches. Players + bots also includes matches with a matchmaking bot. Results count from the launch of this page.',
+    ],
+    link: { text: 'View character win rates', href: '/final-fantasy/win-rates' },
+  },
+  {
     key: 'ff-arena-astos',
     id: '6a211c110000000000000125',
     date: '2026-12-29',

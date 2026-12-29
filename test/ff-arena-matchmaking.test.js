@@ -10,7 +10,7 @@ const { roster } = require('../prototypes/final-fantasy-arena/roster.js');
 const M = require('../prototypes/final-fantasy-arena/missions.js');
 
 // A tiny users collection and a clock the test moves by hand.
-function setup({ bots = null } = {}) {
+function setup({ bots = null, matchResults = null } = {}) {
   const users = new Map([['kito', { username: 'kito', role: 'admin' }], ['ash', { username: 'ash', role: 'admin' }], ['pat', { username: 'pat', role: 'player' }]]);
   const collection = {
     findOne: async ({ username }) => users.get(username) || null,
@@ -25,7 +25,7 @@ function setup({ bots = null } = {}) {
     },
   };
   const clock = { now: 1_000_000 };
-  const handler = createMatchmaking({ resolveUser: async req => users.get(req.user) || null, getUsers: () => collection, bots, now: () => clock.now });
+  const handler = createMatchmaking({ resolveUser: async req => users.get(req.user) || null, getUsers: () => collection, getMatchResults: () => matchResults, bots, now: () => clock.now });
   async function call(user, method, path, body) {
     const req = Object.assign(new EventEmitter(), { user, method, url: path, body });
     const res = { statusCode: 200, headers: {}, setHeader(k, v) { this.headers[k.toLowerCase()] = v; }, end(text) { this.body = JSON.parse(text); } };
@@ -51,6 +51,54 @@ test('administrators and invited testers can use Ranked and Quick games', async 
   }
   users.get('pat').finalFantasyArenaTester = false;
   assert.equal((await call('pat', 'GET', '/state')).statusCode, 403);
+});
+
+test('character win rates require admin or tester access and are not cached', async () => {
+  const results = { aggregate: () => ({ toArray: async () => [{ _id: 'warrior', wins: 3, games: 5, playerWins: 2, playerGames: 3 }] }) };
+  const { call, users } = setup({ matchResults: results });
+  assert.equal((await call(null, 'GET', '/win-rates')).statusCode, 401);
+  assert.equal((await call('pat', 'GET', '/win-rates')).statusCode, 403);
+  users.get('pat').finalFantasyArenaTester = true;
+  for (const user of ['kito', 'pat']) {
+    const res = await call(user, 'GET', '/win-rates');
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.headers['cache-control'], 'private, no-store');
+    assert.deepEqual(res.body, { characters: [{ id: 'warrior', all: { wins: 3, games: 5 }, players: { wins: 2, games: 3 } }] });
+  }
+  assert.equal((await setup().call('kito', 'GET', '/win-rates')).statusCode, 503);
+});
+
+test('finished Ranked and Quick matches save one anonymous result per match, including bot matches', async () => {
+  const saved = new Map();
+  let writes = 0;
+  const matchResults = { updateOne: async ({ _id }, { $setOnInsert }, options) => {
+    assert.deepEqual(options, { upsert: true });
+    if (!saved.has(_id)) saved.set(_id, $setOnInsert);
+    // Simulate an interrupted acknowledgement after an otherwise successful write.
+    if (++writes === 1) throw new Error('Connection reset');
+  } };
+  const players = setup({ matchResults });
+  const home = ['warrior', 'monk', 'thief'];
+  const away = ['warrior', 'white-mage', 'black-mage'];
+  for (const mode of ['ranked', 'quick']) {
+    await players.call('kito', 'POST', '/queue', { mode, team: home });
+    const { body: { match } } = await players.call('ash', 'POST', '/queue', { mode, team: away });
+    assert.equal(saved.has(match.id), false, 'a live match does not count');
+    await players.call('ash', 'POST', '/surrender', { match: match.id });
+    await players.call('kito', 'GET', '/state');
+    await players.call('ash', 'GET', '/state');
+    assert.deepEqual(saved.get(match.id), { withBot: false, winningTeam: home, losingTeam: away });
+    await players.call('kito', 'POST', '/leave', {});
+    await players.call('ash', 'POST', '/leave', {});
+  }
+  assert.equal(saved.size, 2);
+  assert.equal(writes, 3, 'the failed acknowledgement is retried, completed reads do not resave');
+
+  const botGame = setup({ matchResults, bots: { accounts: [{ username: 'BotUser' }], queueDelay: 0 } });
+  await botGame.call('kito', 'POST', '/queue', { mode: 'quick', team: home });
+  const { body: { match } } = await botGame.call('kito', 'GET', '/state');
+  await botGame.call('kito', 'POST', '/surrender', { match: match.id });
+  assert.deepEqual(saved.get(match.id), { withBot: true, winningTeam: match.teams[1], losingTeam: home });
 });
 
 test('two players queued for the same mode are matched and play the same battle', async () => {
@@ -185,7 +233,7 @@ test('a page opened before a character launched can still replay a battle with t
 });
 
 // ---- Private battles (kito, Dec 29): find a player by name, invite them, they accept or say no. ----
-function privateSetup() {
+function privateSetup({ matchResults = null } = {}) {
   const users = new Map([
     ['kito', { username: 'kito', role: 'admin' }], ['Lily', { username: 'Lily', role: 'Admin' }],
     ['AceHunterIce', { username: 'AceHunterIce', role: 'player', finalFantasyArenaTester: true }],
@@ -209,7 +257,7 @@ function privateSetup() {
     updateOne: async () => { throw new Error('a private battle changes no record'); },
   };
   const clock = { now: 2_000_000 };
-  const handler = createMatchmaking({ resolveUser: async req => users.get(req.user) || null, getUsers: () => collection, now: () => clock.now });
+  const handler = createMatchmaking({ resolveUser: async req => users.get(req.user) || null, getUsers: () => collection, getMatchResults: () => matchResults, now: () => clock.now });
   async function call(user, method, path, body) {
     const req = Object.assign(new EventEmitter(), { user, method, url: path, body });
     const res = { statusCode: 200, headers: {}, setHeader(k, v) { this.headers[k.toLowerCase()] = v; }, end(text) { this.body = JSON.parse(text); } };
@@ -239,7 +287,8 @@ test('private battles: search finds administrators and invited testers by name, 
 });
 
 test('private battles: an invite shows on the other page, and accepting starts the battle with no ranked change', async () => {
-  const { call } = privateSetup();
+  let resultsSaved = 0;
+  const { call } = privateSetup({ matchResults: { updateOne: async () => { resultsSaved += 1; } } });
   const kitoTeam = ['warrior', 'monk', 'thief'];
   const aceTeam = ['red-mage', 'white-mage', 'black-mage'];
   assert.equal((await call('kito', 'POST', '/invite', { to: 'zed', team: kitoTeam })).statusCode, 404);
@@ -271,6 +320,7 @@ test('private battles: an invite shows on the other page, and accepting starts t
   assert.deepEqual(ended.body.me, { name: 'kito', wins: 0, losses: 0, experience: 0, level: 1 });
   // Private wins don't count toward missions (a friend could hand them out).
   assert.deepEqual(M.recordBattle(M.fresh(), { roster, team: kitoTeam, mode: 'private', won: true }), []);
+  assert.equal(resultsSaved, 0, 'private matches do not count toward character win rates');
 });
 
 test('private battles: declining, cancelling, an unanswered invite and two players inviting each other', async () => {

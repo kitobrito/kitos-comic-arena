@@ -10344,6 +10344,7 @@ app.use('/pokemon-campaign', require('./prototypes/pokemon-campaign/access.cjs')
 app.use('/final-fantasy-arena/api', require('./prototypes/final-fantasy-arena/matchmaking.cjs')({
     resolveUser: getSessionUserFromRequest,
     getUsers: () => usersCollection,
+    getMatchResults: () => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection('ff_character_results') : null),
     bots: BATTLE_BOTS_ENABLED ? {
         accounts: FAKE_BATTLE_PLAYER_ACCOUNTS,
         queueDelay: BATTLE_BOT_QUEUE_TIMEOUT_MS,
@@ -10371,6 +10372,10 @@ app.use('/final-fantasy-arena', require('./prototypes/final-fantasy-arena/access
 // Its homepage (like /shinobi for Shinobi Arena), behind the same access check.
 app.get(['/final-fantasy', '/final-fantasy.html'], require('./prototypes/final-fantasy-arena/access.cjs').homePage(
     require('./prototypes/final-fantasy-arena/access.cjs')({ resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname })));
+// Character win rates use the same account permissions as the Arena and its match results.
+app.get('/final-fantasy/win-rates', require('./prototypes/final-fantasy-arena/access.cjs').homePage(
+    require('./prototypes/final-fantasy-arena/access.cjs')({ resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname }),
+    'win-rates.html'));
 // Its Characters & Skills page (and the character editor on it), behind the same check.
 app.get(['/final-fantasy/characters', '/final-fantasy/characters.html'], require('./prototypes/final-fantasy-arena/access.cjs').homePage(
     require('./prototypes/final-fantasy-arena/access.cjs')({ resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname }), 'characters.html'));
