@@ -12,7 +12,7 @@
   const E = window.FFArenaEngine;
   const NEWS = window.FFArenaNews || [];
   // Bump when battle sprite sheets (art/sprites/) are recut, so browsers drop their cached copies.
-  const SPRITE_VERSION = 'ninja-1';
+  const SPRITE_VERSION = 'ninja-2';
   // Missions (missions.js): a fighter with a mission stays locked until it's done. Kept in this browser for now.
   const M = window.FFArenaMissions;
   let missionState = M ? M.load() : { wins: {}, done: [] };
@@ -1249,6 +1249,7 @@
     function tick() {
       const now = performance.now();
       for (const actor of actors.values()) {
+        if (actor.spec?.stealthIdle) actor.node.classList.toggle('is-stealthed', standing(actor.unit) && inStealth(actor.unit));
         if (!actor.spec || now < actor.next) continue;
         if (actor.once) {
           const { name, frame, hold, done } = actor.once;
@@ -1289,7 +1290,13 @@
         const box = el('div', { class: 'pb-sheet', style: `height:${H};width:calc(${H} * ${spec.w / spec.h});left:calc(${H} * ${-spec.ax / spec.h});top:calc(${H} * ${-spec.feet / spec.h})` });
         actor.img = el('img', { alt: '' });
         box.append(actor.img);
+        // The Ninja in Stealth (kito, Dec 29: "looked kinda faded out and surrounded by smoke while stealthed"): pixel
+        // smoke puffs from her Smoke Bomb sheet drift around her, some behind her and some in front, and she fades.
+        const smoke = place => el('div', { class: `pb-stealth-smoke is-${place}`, 'aria-hidden': 'true', style: `--puff-small:url('${spec.base}stealth-puff-small.png?v=${SPRITE_VERSION}');--puff-big:url('${spec.base}stealth-puff-big.png?v=${SPRITE_VERSION}')` },
+          ...[1, 2, 3].map(n => el('i', { class: `pb-puff pb-puff-${n}` })));
+        if (spec.stealthIdle) node.append(smoke('back'));
         node.append(box);
+        if (spec.stealthIdle) node.append(smoke('front'));
         show(actor, idleName(actor), 0);
       } else {
         const picture = fighterUnit.fighter.render || fighterUnit.fighter.portrait;

@@ -268,6 +268,8 @@ test('her pictures exist in both art settings, and every animation frame strip i
     assert.match(smooth, new RegExp(`'${path.basename(picture)}'`), `${picture} has a smooth copy`);
   }
   for (const name of Object.keys(ninja.sprite.frames)) assert.ok(fs.existsSync(path.join(folder, `${ninja.sprite.base}${name}.png`)), name);
+  // The smoke around her in Stealth (kito, Dec 29: "faded out and surrounded by smoke while stealthed").
+  for (const puff of ['stealth-puff-small', 'stealth-puff-big']) assert.ok(fs.existsSync(path.join(folder, `${ninja.sprite.base}${puff}.png`)), puff);
   const editor = fs.readFileSync(path.join(folder, 'editor.cjs'), 'utf8');
   assert.match(editor, /ADMIN_UNLOCKED_FROM_THE_START = \[[^\]]*'ninja'/);
 });

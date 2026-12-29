@@ -17,10 +17,10 @@
     key: 'ff-arena-ninja-katana-smoke',
     id: '6a211c110000000000000113',
     date: '2026-12-29',
-    title: 'Ninja: a Katana kill throws another Smoke Bomb, and Stealth shines silver',
+    title: 'Ninja: a Katana kill throws another Smoke Bomb, and Stealth looks the part',
     paragraphs: [
       'When Katana takes an enemy down, the Ninja now tosses another Smoke Bomb at her feet: the same throw, smoke cloud and sound as the skill, and she slips back into Stealth. It works as before: the kill counts if the enemy is down by the end of her turn, even when an ally finishes them.',
-      'The "Stealth" over her head is now written in shiny silver-grey letters with a light shine passing over them, instead of a pink box.',
+      'While she is in Stealth she is faded out and surrounded by drifting puffs of smoke from her Smoke Bomb, some behind her and some in front. The "Stealth" over her head is now written in shiny silver-grey letters with a light shine passing over them, instead of a pink box.',
     ],
     sections: [{ character: 'ninja' }],
     link: { text: 'View the Ninja in Characters & Skills', href: '/final-fantasy/characters?character=ninja' },

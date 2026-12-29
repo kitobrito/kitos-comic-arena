@@ -618,6 +618,26 @@ body:has(#battle:not([hidden])) {
 .pb-still.is-face { height: calc(var(--sprite-h) * .45); border: calc(.3 * var(--u)) solid #fff; border-radius: calc(.6 * var(--u)); }
 .pb-actor.is-dead .pb-still { filter: grayscale(1) brightness(.45); }
 .pb-actor.is-stunned .pb-still { filter: saturate(.3) brightness(.75); }
+/* The Ninja in Stealth (kito, Dec 29: "looked kinda faded out and surrounded by smoke while stealthed"): she fades and
+   pixel puffs cut from her Smoke Bomb sheet drift around her, some behind and some in front. --u is one pixel of her
+   128-pixel-tall sheet. */
+.pb-actor .pb-sheet { transition: opacity 300ms ease, filter 300ms ease; }
+.pb-actor.is-stealthed .pb-sheet { opacity: .45; filter: saturate(.6) brightness(1.1); }
+.pb-stealth-smoke { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; transition: opacity 300ms ease; pointer-events: none; --u: calc(var(--sprite-h, 120px) / 128); }
+.pb-actor.is-stealthed .pb-stealth-smoke.is-back { opacity: .85; }
+.pb-actor.is-stealthed .pb-stealth-smoke.is-front { opacity: .7; }
+.pb-puff { position: absolute; display: block; background: no-repeat center / 100% 100%; image-rendering: pixelated; animation: pb-puff-drift 2.6s steps(6) infinite alternate paused; }
+.pb-actor.is-stealthed .pb-puff { animation-play-state: running; }
+.pb-puff-1, .pb-puff-3 { background-image: var(--puff-big); width: calc(48 * var(--u)); height: calc(50 * var(--u)); }
+.pb-puff-2 { background-image: var(--puff-small); width: calc(27 * var(--u)); height: calc(21 * var(--u)); }
+.is-back .pb-puff-1 { left: calc(-62 * var(--u)); top: calc(-52 * var(--u)); }
+.is-back .pb-puff-2 { left: calc(6 * var(--u)); top: calc(-92 * var(--u)); animation-delay: -1.3s; }
+.is-back .pb-puff-3 { left: calc(4 * var(--u)); top: calc(-56 * var(--u)); width: calc(40 * var(--u)); height: calc(42 * var(--u)); animation-delay: -.6s; }
+.is-front .pb-puff-1 { left: calc(-20 * var(--u)); top: calc(-34 * var(--u)); width: calc(40 * var(--u)); height: calc(38 * var(--u)); animation-delay: -1.9s; }
+.is-front .pb-puff-2 { left: calc(-52 * var(--u)); top: calc(-24 * var(--u)); animation-delay: -.9s; }
+.is-front .pb-puff-3 { left: calc(14 * var(--u)); top: calc(-30 * var(--u)); width: calc(32 * var(--u)); height: calc(33 * var(--u)); animation-delay: -2.2s; }
+@keyframes pb-puff-drift { from { translate: 0 0; } to { translate: calc(3 * var(--u)) calc(-6 * var(--u)); } }
+@media (prefers-reduced-motion: reduce) { .pb-puff { animation: none; } }
 
 /* Selected move */
 .pb-move { display: grid; grid-template-columns: calc(17 * var(--u)) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: calc(1 * var(--u)) calc(2 * var(--u)); padding: calc(1.2 * var(--u)) calc(2 * var(--u)) calc(1.6 * var(--u)); min-height: calc(26 * var(--u)); }
