@@ -574,7 +574,10 @@ body:has(#battle:not([hidden])) {
   width: 100%; padding: calc(.6 * var(--u)); border-radius: calc(1 * var(--u)); border: calc(.3 * var(--u)) solid transparent; background: none; color: #fff;
 }
 .pb .ff-card.pb-card.is-focus { border-color: rgba(255, 255, 255, .55); background: rgba(255, 255, 255, .06); }
-.pb .pb-card .character-face { grid-row: 1 / 4; width: calc(9 * var(--u)); height: calc(9 * var(--u)); border: calc(.4 * var(--u)) solid #fff; border-radius: calc(.8 * var(--u)); box-sizing: border-box; }
+/* grid-column 1 always (kito, Dec 29: the computer layout broke): a counter label under the face (Combo, Luck, Wrath, an
+   affinity) is placed in column 1 too, and without it the face was pushed into column 2, so the card grew tall and the
+   third character was cut off. */
+.pb .pb-card .character-face { grid-column: 1; grid-row: 1 / 4; width: calc(9 * var(--u)); height: calc(9 * var(--u)); border: calc(.4 * var(--u)) solid #fff; border-radius: calc(.8 * var(--u)); box-sizing: border-box; }
 .pb .pb-card .ff-card-name { margin: 0; font-size: calc(2.4 * var(--u)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pb .pb-card .ff-hp { margin: 0; font-size: calc(1.8 * var(--u)); gap: calc(.2 * var(--u)) calc(.8 * var(--u)); }
 /* A thin edge and a 7px floor so the coloured fill shows on small screens (a 2px edge used to cover it). */
