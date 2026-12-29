@@ -445,7 +445,7 @@
     reduce: status => `Takes ${status.percent ? `${status.percent}%` : status.amount} less damage${status.against?.length ? ` from ${status.against.join(' and ')} skills` : ''}.${status.unpierceable ? ' Works on piercing damage.' : ''}`,
     counter: status => `Counters the first harmful ${status.against?.length ? `${status.against.join(' or ')} ` : ''}skill used on them${status.amount ? `, dealing ${status.amount} damage to its user` : ''}${status.stunTurns ? ` and stunning them for ${status.stunTurns} turn${status.stunTurns === 1 ? '' : 's'}` : ''}.`,
     // Kraken (kito, Dec 28).
-    blind: status => (status.full ? 'Fully blinded: every harmful skill they use misses, of any class.'
+    blind: status => (status.full ? 'Fully blinded: a harmful skill they use misses, of any class. Ends when they use a new skill.'
       : `Blinded: their next harmful ${status.against?.length ? `${status.against.join(' or ')} ` : ''}skill misses.`),
     // The Ninja (kito, Dec 29).
     stealth: () => 'Stealth: harmful skills can\'t target them, Bypassing skills included. Ends when they use a new skill.',
@@ -496,7 +496,7 @@
   // Ink Supremacy's runs out after 2 turns too, so it counts down.
   const endlessBlind = status => status.kind === 'blind' && status.until >= Number.MAX_SAFE_INTEGER;
   const effectTime = (status, left) => endlessBlind(status) ? 'Until they miss' : status.kind === 'blind' && !status.full ? `${left} turn${left === 1 ? '' : 's'} left, or until they miss` :
-    status.kind === 'stealth' ? `${left} turn${left === 1 ? '' : 's'} left, or until a new skill` : status.kind === 'fastChannel' || status.untilUsed ? 'Until used' : status.permanent ? 'Permanent' : status.endless ? 'Until it ends' : `${left} turn${left === 1 ? '' : 's'} left`;
+    status.kind === 'stealth' || status.kind === 'blind' ? `${left} turn${left === 1 ? '' : 's'} left, or until a new skill` : status.kind === 'fastChannel' || status.untilUsed ? 'Until used' : status.permanent ? 'Permanent' : status.endless ? 'Until it ends' : `${left} turn${left === 1 ? '' : 's'} left`;
   // Temper shows how many times it has stacked.
   const effectCounter = (status, left) => status.kind === 'blind' ? (endlessBlind(status) ? '1×' : String(left)) : status.kind === 'fastChannel' || (status.untilUsed && status.kind !== 'temper') ? '1×' : status.kind === 'temper' ? `${status.stacks || 1}×` : status.permanent || status.endless ? '∞' : String(left);
   function effects(fighterUnit) {

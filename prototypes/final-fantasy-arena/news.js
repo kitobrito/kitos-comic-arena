@@ -14,6 +14,18 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-ninja-metsubushi',
+    id: '6a211c110000000000000111',
+    date: '2026-12-29',
+    title: 'Ninja: Metsubushi blinds for 2 turns, or until they use a new skill',
+    paragraphs: [
+      'Metsubushi\'s blind now lasts 2 turns, or until the blinded enemy uses a new skill. If that skill is harmful, it misses, of any class, and either way the blind ends there. The blind\'s icon counts the turns down. Metsubushi still deals 5 affliction damage.',
+      'Metsubushi can\'t be used on an enemy who is already affected by it. Once their blind ends, she can throw it at them again.',
+    ],
+    sections: [{ character: 'ninja' }],
+    link: { text: 'View the Ninja in Characters & Skills', href: '/final-fantasy/characters?character=ninja' },
+  },
+  {
     key: 'ff-arena-streak-team',
     id: '6a211c110000000000000110',
     date: '2026-12-29',

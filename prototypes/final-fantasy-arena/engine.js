@@ -309,7 +309,9 @@
     const skill = effectiveSkill(game, unit, index);
     if (!skill || skill.empty) return { mode: 'one', candidates: [] };
     const enemies = living(game, other(unit.side))
-      .filter(enemy => !isHarmful(skill) || reachable(game, enemy, skill));
+      .filter(enemy => !isHarmful(skill) || reachable(game, enemy, skill))
+      // Metsubushi (kito, Dec 29: "make it unusable on an already affected enemy"): not on an enemy who still has its effects.
+      .filter(enemy => !skill.unlessAffected || !live(game, enemy).some(status => status.harmful && status.skillId === skill.id));
     // Life can also be used on a fallen ally.
     const allies = skill.revives ? game.teams[unit.side] : living(game, unit.side);
     switch (skill.target) {
@@ -663,8 +665,9 @@
    */
   // A blind with `turns` (Ink Supremacy's, kito Dec 29: "only last 2 turns and if they get it again to refresh the duration")
   // runs out after that many turns, or sooner if they miss. Without `turns` it lasts until they miss.
-  // Metsubushi's blind (kito, Dec 29: "fully Blinded for 1 turn ... (all skills)") is `full`: for its turns every harmful
-  // skill they use misses, of any class, and missing doesn't use it up. It takes the place of a blind that's already there.
+  // Metsubushi's blind (kito, Dec 29: "fully Blinded ... (all skills)", then "last 3 turns or until they use a new skill", "Actually make it 2 turns") is
+  // `full`: a harmful skill they use misses, of any class, and the blind ends once they use any new skill (see execute).
+  // It takes the place of a blind that's already there.
   function blind(game, source, target, against, skill, events, turns, full = false) {
     if (!target.alive || target.side === source.side) return;
     const until = turns ? game.turn + 2 * turns : Number.MAX_SAFE_INTEGER;
@@ -1082,6 +1085,19 @@
         events.push({ type: 'cancel', target: ref(unit), skill: status.skill, kind: 'stealth', why: 'new skill' });
         game.log.push(`${unit.fighter.name} leaves Stealth.`);
       }
+      // Metsubushi's full blind (kito, Dec 29: "or until they use a new skill") ends once this skill is done:
+      // the skill that ends it still misses if it is harmful.
+      const fullBlinds = live(game, unit, 'blind').filter(status => status.full);
+      if (fullBlinds.length) {
+        afterTurn.push(() => {
+          for (const status of fullBlinds) {
+            if (status.until <= game.turn) continue;
+            status.until = game.turn;
+            if (unit.alive) events.push({ type: 'cancel', target: ref(unit), skill: status.skill, kind: 'blind', why: 'new skill' });
+            game.log.push(`${unit.fighter.name}'s ${status.skill} blind ends.`);
+          }
+        });
+      }
       // Shuriken: one of its throws. The last one turns its slot into Fukiya once her turn's skills are done.
       if (skill.uses) {
         unit.used = { ...unit.used, [skill.id]: (unit.used?.[skill.id] || 0) + 1 };
@@ -1182,7 +1198,7 @@
       // Blinded: their next harmful skill (of the classes the blind names) misses and does nothing. The blind is used up.
       const blindness = harmful ? statusesOf(game, unit, 'blind').find(status => matches(status.against, classesOf(skill))) : null;
       if (blindness) {
-        // A full blind (Metsubushi) lasts its turn whatever they miss with; any other blind is used up.
+        // A full blind (Metsubushi) ends after this skill whatever it was (see above); any other blind is used up now.
         if (!blindness.full) blindness.until = game.turn;
         events.push({ type: 'blindMiss', actor: ref(unit), name: skill.name, by: blindness.skill });
         game.log.push(`${unit.fighter.name} is blinded, so ${skill.name} misses.`);

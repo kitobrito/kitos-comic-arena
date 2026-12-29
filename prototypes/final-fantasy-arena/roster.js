@@ -818,10 +818,12 @@
   };
   const ninjaMetsubushi = {
     id: 'ninja-metsubushi', name: 'Metsubushi', icon: 'art/ninja-metsubushi-px36.png', anim: 'egg', projectile: 'egg-fly', overlay: 'burst', tool: 'eggshell',
-    description: 'One enemy has their harmful skills fully Blinded for 1 turn and is dealt 5 affliction damage. This blind works on all skills.',
-    cost: ['random'], cooldown: 0, classes: ['Affliction', 'Instant'], target: 'enemy',
-    // `full`: every harmful skill of theirs misses while it lasts, of any class, and missing doesn't use it up.
-    effects: [{ type: 'blind', turns: 1, full: true }, { type: 'afflict', amount: 5, once: true }],
+    description: 'One enemy is fully Blinded for 2 turns, or until they use a new skill, and is dealt 5 affliction damage. A harmful skill they use while Blinded misses, of any class. Metsubushi can\'t be used on an enemy already affected by it.',
+    cost: ['random'], cooldown: 0, classes: ['Affliction', 'Instant'], target: 'enemy', unlessAffected: true,
+    // kito, Dec 29: "make Metsubushi last 3 turns or until they use a new skill and make it unusable on an already affected enemy",
+    // then "Actually make it 2 turns".
+    // `full`: a harmful skill of theirs misses, of any class; the blind ends once they use any new skill.
+    effects: [{ type: 'blind', turns: 2, full: true }, { type: 'afflict', amount: 5, once: true }],
   };
   const ninjaKaginawa = {
     id: 'ninja-kaginawa', name: 'Kaginawa', icon: 'art/ninja-kaginawa-px36.png', anim: 'hook', then: 'stealth-in', tool: 'hook',
