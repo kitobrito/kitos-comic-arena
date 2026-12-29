@@ -14,6 +14,20 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-thief-empty-potions',
+    id: '6a211c110000000000000107',
+    date: '2026-12-29',
+    title: 'The Thief\'s potion drinking is redrawn, ending on the empty bottle',
+    paragraphs: [
+      'When the Thief steals a Health Potion or a Mana Potion, he now drinks it with new frames from a redrawn sheet. He lifts the potion, drinks it, and finishes holding the empty grey bottle. The empty bottle stays in his hand while +15 HEALTH or the +1 Aether shows. When he steals both potions, he drinks them together and ends holding two empty bottles.',
+      'When both labels show at once, +1 Aether now appears under +15 HEALTH instead of on top of it.',
+    ],
+    sections: [
+      { title: 'Red, blue and both', image: { src: 'art/news-thief-empty-potions.png', alt: 'The Thief drinking a red potion, a blue potion and both at once, each ending with an empty grey bottle' } },
+    ],
+    link: { text: 'Play Final Fantasy Arena', href: '/final-fantasy-arena/' },
+  },
+  {
     key: 'ff-arena-sprite-recut',
     id: '6a211c110000000000000106',
     date: '2026-12-29',

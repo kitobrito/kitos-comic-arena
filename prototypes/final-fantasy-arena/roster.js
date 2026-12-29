@@ -320,9 +320,9 @@
     sprite: { base: 'art/sprites/thief-', w: 230, h: 150, ax: 110, feet: 140, faces: 'right', facing: { idle: 'left' },
       frames: { idle: 5, stab: 7, steal: 6, gloves: 8, backflip: 8, hurt: 4, ko: 6,
         'present-health': 4, 'present-mana': 4, 'present-knife': 4, 'present-ring': 4, 'present-coin': 4,
-        // kito's sheet (Dec 28): he drinks a stolen Health or Mana Potion before what it gives shows,
-        // and both at once when he steals both in one go.
-        'drink-health': 8, 'drink-mana': 8, 'drink-both': 8 } },
+        // kito's sheet (Dec 29): he drinks a stolen Health or Mana Potion before what it gives shows, ending on the
+        // empty bottle, and both at once when he steals both in one go (that row's 4th frame left out, on kito's word).
+        'drink-health': 5, 'drink-mana': 5, 'drink-both': 4 } },
     mainAether: 'vitality', // the diamond beside the name in the wide-screen character list
     passive: {
       name: 'Luck', icon: 'art/thief-luck-px36.png', luckMax: 3, luckStart: 1,
