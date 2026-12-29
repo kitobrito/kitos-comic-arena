@@ -224,6 +224,13 @@
         member ? el('img', { src: member.portrait, alt: member.name }) : 'EMPTY'));
     }));
     $('#team-status').textContent = pick.team.length === 3 ? 'Your team is ready.' : `Pick ${3 - pick.team.length} more character${pick.team.length === 2 ? '' : 's'}.`;
+    renderMatchBar();
+  }
+
+  // Match options, the Start button and the online boxes only. Picking a game mode and the page's checks with the
+  // server redraw just these, not the whole character select (kito, Dec 29: picking a mode lagged on iPhone and
+  // sometimes took two taps while the whole screen was being redrawn every few seconds).
+  function renderMatchBar() {
     $('#start').disabled = pick.team.length !== 3 || Boolean(online.queue) || Boolean(online.invite) || (pick.mode === 'private' && !online.privateTo);
     $('#start').textContent = pick.mode === 'private' ? (online.invite ? 'Invite Sent' : online.privateTo ? `Invite ${online.privateTo}` : 'Pick a Player')
       : isOnline(pick.mode) ? `Find ${pick.mode === 'ranked' ? 'a Ranked' : 'a Quick'} Game` : 'Start Match';
@@ -2356,7 +2363,7 @@
     if (!$('#online-info')) return;
     const me = online.me;
     const showRecord = me && (isOnline(pick.mode) || online.queue);
-    $('#online-record').textContent = showRecord ? `Your Ranked record: Level ${me.level} · ${me.wins} W · ${me.losses} L` : '';
+    $('#online-record').textContent = showRecord ? `Ranked record: Lv ${me.level} · ${me.wins} W · ${me.losses} L` : '';
     $('#online-error').textContent = online.error;
     $('#queue-box').hidden = !online.queue && !online.invite;
     if (online.queue) {
@@ -2383,10 +2390,14 @@
       : list.length ? (online.privateTo ? (pick.team.length === 3 ? '' : 'Pick your team, then press Invite.') : 'Pick a player, then press Invite.')
         : text ? `No player called "${text}" can play Final Fantasy Arena yet.`
           : 'Nobody else is on the arena right now. Type a name to find a player.';
+    // Drawn again only when the list or the pick changes, so a tap on a player isn't lost to a redraw.
+    const listKey = JSON.stringify([online.privateTo, list]);
+    if ($('#private-list').dataset.key === listKey) return;
+    $('#private-list').dataset.key = listKey;
     $('#private-list').replaceChildren(...(list || []).map(player => el('li', {}, el('button', {
       type: 'button', role: 'option', class: `ff-private-player${player.name === online.privateTo ? ' is-picked' : ''}`,
       'aria-selected': String(player.name === online.privateTo),
-      onclick: () => { online.privateTo = player.name === online.privateTo ? null : player.name; online.error = ''; sfx('addToTeam'); renderSelect(); },
+      onclick: () => { online.privateTo = player.name === online.privateTo ? null : player.name; online.error = ''; sfx('addToTeam'); renderMatchBar(); },
     }, el('img', { src: player.avatarUrl || 'art/avatar-player.png', alt: '' }),
     el('span', { class: 'ff-private-name' }, player.name),
     el('span', { class: 'ff-private-level' }, `Lv ${player.level}`),
@@ -2402,7 +2413,7 @@
       if (seq !== online.searchSeq) return;
       online.players = result.ok ? result.body.players || [] : [];
       if (!result.ok) online.error = result.body?.error || 'Couldn\'t look for players.';
-      renderSelect();
+      renderMatchBar();
     }, 250);
   }
   async function sendInvite() {
@@ -2411,9 +2422,9 @@
     const to = online.privateTo;
     if (team.length !== 3 || !to) return;
     online.invite = { to, waited: 0 };
-    renderSelect();
+    renderMatchBar();
     const result = await api('invite', { to, team });
-    if (!result.ok) { online.invite = null; online.error = result.body?.error || 'Couldn\'t send the invite.'; renderSelect(); return; }
+    if (!result.ok) { online.invite = null; online.error = result.body?.error || 'Couldn\'t send the invite.'; renderMatchBar(); return; }
     showOnlineState(result.body);
   }
   function renderInvites() {
@@ -2437,7 +2448,7 @@
     online.error = '';
     if (yes && pick.team.length !== 3) return;
     online.invites = online.invites.filter(invite => invite.from !== from);
-    renderSelect();
+    renderMatchBar();
     const result = await api(yes ? 'accept' : 'decline', yes ? { from, team: pick.team.slice() } : { from });
     if (!result.ok) online.error = result.body?.error || 'Couldn\'t answer the invite.';
     showOnlineState(result.ok ? result.body : result.body?.state);
@@ -2458,12 +2469,12 @@
       online.queue = null;
       online.invite = null;
       online.invites = [];
-      renderSelect();
+      renderMatchBar();
       return startOnlineMatch(state.match);
     }
     if (battle.game) return;
     if (online.invites.some(invite => !hadInvites.split(',').includes(invite.from))) sfx('missionComplete');
-    renderSelect();
+    renderMatchBar();
     // Keep checking while you wait, and every few seconds on character select so invites sent to you show up.
     online.poll = setTimeout(() => showOnlineState(), online.queue || online.invite ? 1500 : 4000);
   }
@@ -2473,16 +2484,16 @@
     const team = pick.team.slice();
     if (team.length !== 3) return;
     online.queue = { mode, waited: 0 };
-    renderSelect();
+    renderMatchBar();
     const result = await api('queue', { mode, team });
-    if (!result.ok) { online.queue = null; online.error = result.body?.error || 'Couldn\'t join the queue.'; renderSelect(); return; }
+    if (!result.ok) { online.queue = null; online.error = result.body?.error || 'Couldn\'t join the queue.'; renderMatchBar(); return; }
     showOnlineState(result.body);
   }
   async function leaveQueue() {
     clearTimeout(online.poll);
     const result = await api('leave', {});
     online.queue = null;
-    if (result.ok) showOnlineState(result.body); else renderSelect();
+    if (result.ok) showOnlineState(result.body); else renderMatchBar();
   }
 
   // The characters exactly as the server had them when this battle began. They can differ from
@@ -2693,7 +2704,11 @@
     renderSelect();
     renderNews();
     $('#start').addEventListener('click', startMatch);
-    document.querySelectorAll('#modes button').forEach(button => button.addEventListener('click', () => { pick.mode = button.dataset.mode; renderSelect(); }));
+    document.querySelectorAll('#modes button').forEach(button => button.addEventListener('click', () => {
+      if (pick.mode === button.dataset.mode) return;
+      pick.mode = button.dataset.mode;
+      renderMatchBar();
+    }));
     $('#ready').addEventListener('click', pressReady);
     $('#open-exchange').addEventListener('click', openExchange);
     $('#open-log').addEventListener('click', () => {

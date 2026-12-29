@@ -51,10 +51,17 @@ button, select { font: inherit; color: inherit; }
   background: var(--glove) center/contain no-repeat; opacity: 0; transition: opacity .12s, translate .12s;
   filter: drop-shadow(1px 2px 0 rgba(0, 0, 0, .6));
 }
-.ff-button:hover::before, .ff-button:focus-visible::before,
-.ff-menu button:hover::before, .ff-menu button:focus-visible::before, .ff-menu button[aria-pressed="true"]::before {
+/* Hover shows the glove only where there is a real mouse: on a phone or tablet the glove appearing on touch made
+   Safari treat the first tap as a hover, so a game mode sometimes took two taps (kito, Dec 29). */
+.ff-button:focus-visible::before,
+.ff-menu button:focus-visible::before, .ff-menu button[aria-pressed="true"]::before {
   opacity: 1; animation: ff-glove-bob .8s ease-in-out infinite;
 }
+@media (hover: hover) and (pointer: fine) {
+  .ff-button:hover::before, .ff-menu button:hover::before { opacity: 1; animation: ff-glove-bob .8s ease-in-out infinite; }
+}
+/* No wait for a double-tap zoom on the arena's buttons. */
+.ff-select button, .ff-select input, .ff-invite button { touch-action: manipulation; }
 .ff-button:disabled, .ff-menu button:disabled { opacity: .45; cursor: default; }
 .ff-button:focus-visible, .ff-menu button:focus-visible { outline: 2px solid var(--ff-teal); outline-offset: 2px; }
 @keyframes ff-glove-bob { 50% { translate: -4px -50%; } }
@@ -941,7 +948,10 @@ body:has(#select:not([hidden]))::before { display: none; }
   .ff-roster { padding: calc(1.2 * var(--u)) calc(1.6 * var(--u)) calc(1.4 * var(--u)); min-height: 0; }
   .ff-roster .ff-heading { padding-bottom: calc(.8 * var(--u)); border-bottom: calc(.3 * var(--u)) solid #f3f5ff; }
   /* Seven faces fit on one row, and the faces scroll if more characters come, so the aether key below never gets cut off. */
-  .ff-roster-grid { gap: calc(1 * var(--u)); grid-template-columns: repeat(9, minmax(0, 1fr)); min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #f3f5ff #080f6a; }
+  /* Rows start at the top: centred rows that don't fit spill off both edges, and the top of the first row (its faces) can't
+     be scrolled to (kito, Dec 29: the top row showed names with no faces and the bottom row was cut off). */
+  .ff-roster-grid { gap: calc(1 * var(--u)); grid-template-columns: repeat(9, minmax(0, 1fr)); min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #f3f5ff #080f6a;
+    align-content: start; padding-top: calc(.4 * var(--u)); }
   .ff-roster-item { padding: calc(.6 * var(--u)) calc(.6 * var(--u)) calc(.3 * var(--u)); border-width: calc(.3 * var(--u)); border-radius: calc(1 * var(--u)); }
   .ff-roster-item span { font-size: calc(1.6 * var(--u)); padding: calc(.5 * var(--u)) 0 0; min-height: calc(4 * var(--u)); }
   .ff-roster-item[aria-selected="true"] { border-width: calc(.45 * var(--u)); }
@@ -1765,4 +1775,20 @@ body.ff-hide-field .ff-card.is-dead .ff-card-tags { display: none; }
 }
 @media (max-aspect-ratio: 3/4) and (min-aspect-ratio: 5/8) {
   .cl-info:has(.cl-move-body.has-meta) { grid-template-rows: minmax(0, 1fr); }
+}
+
+/* Wide screens (kito, Dec 29: "The bottom characters are cut off"): every character card fits in Your characters.
+   All eleven sit in one row of smaller cards; more characters start a second row, which scrolls inside the box. The
+   Ranked record and the aether key keep to one line each, so Match options doesn't push the cards out of sight. */
+@media not all and (max-aspect-ratio: 3/4) {
+  .ff-select .ff-roster-grid { grid-template-columns: repeat(11, minmax(0, 1fr)); gap: calc(.6 * var(--u)); }
+  .ff-select .ff-roster-item { padding: calc(.35 * var(--u)) calc(.35 * var(--u)) calc(.2 * var(--u)); border-width: calc(.25 * var(--u)); border-radius: calc(.8 * var(--u)); }
+  .ff-select .ff-roster-item[aria-selected="true"] { border-width: calc(.25 * var(--u)); border-color: #fff; }
+  .ff-select .ff-roster-item > .ff-tile-name { font-size: calc(1.15 * var(--u)); padding-top: calc(.3 * var(--u)); min-height: calc(2.8 * var(--u)); letter-spacing: 0; }
+  .ff-select .ff-roster-item .ff-tile-name > .ff-tile-tag { font-size: calc(.95 * var(--u)); }
+  .ff-select .ff-roster-item .ff-lock { top: calc(-.5 * var(--u)); left: 50%; translate: -50% 0; max-width: 100%; box-sizing: border-box; overflow: hidden;
+    font-size: calc(.75 * var(--u)); letter-spacing: 0; padding: calc(.05 * var(--u)) calc(.25 * var(--u)); }
+  .ff-select .ff-legend { font-size: calc(1.35 * var(--u)); gap: calc(.4 * var(--u)) calc(1.4 * var(--u)); margin-top: calc(.8 * var(--u)); }
+  .ff-select .ff-legend .ff-crystal { width: calc(1.3 * var(--u)); height: calc(1.55 * var(--u)); }
+  .ff-select .ff-online-record { font-size: calc(1.5 * var(--u)); line-height: 1.25; margin-top: calc(.5 * var(--u)); }
 }
