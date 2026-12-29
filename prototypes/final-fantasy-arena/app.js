@@ -439,7 +439,15 @@
     tax: status => `Their skills cost ${status.amount} more random aether.`,
     bleed: status => `Bleeding: takes ${status.amount} piercing damage each turn.`,
     boost: status => `Deals ${status.amount} more damage, except affliction damage.`,
-    temper: status => `The next non-affliction damage they deal is increased by ${status.amount}${status.stacks > 1 ? ` (${status.stacks} stacks)` : ''}. Only the first hit of that skill is increased.`,
+    temper: status => {
+      const charges = (status.charges || [status.amount]).map(charge => (typeof charge === 'number' ? { amount: charge, all: false } : charge));
+      const all = charges.filter(charge => charge.all).length;
+      const kinds = !all ? ' Affliction damage doesn\'t use it.' : all === charges.length ? ' Works on any damage, affliction included.'
+        : ` ${all} of the stacks also work on affliction damage.`;
+      if (charges.length < 2) return `Their next ${all ? '' : 'non-affliction '}hit deals ${status.amount} more damage.${kinds}`;
+      const same = charges.every(charge => charge.amount === charges[0].amount);
+      return `Their next ${charges.length} ${all === charges.length ? '' : 'non-affliction '}hits ${same ? `each deal ${charges[0].amount}` : `deal ${status.amount} in all`} more damage (${charges.length} stacks). A skill that hits more than once uses one stack per hit.${kinds}`;
+    },
     regen: status => `Regen: heals ${status.amount} and cleanses their afflictions each turn.`,
     silence: status => `Silenced: their skills keep only their damage, and each new skill they use deals them ${status.amount} damage.`,
     leech: status => `Loses ${status.amount} health each turn to ${status.source}, ${status.amount + (status.low || 0)} at 50 health or less.`,

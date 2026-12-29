@@ -32,8 +32,9 @@
  *   { type: 'invulnerable', luckOnEnd }        gives the user Luck points when it ends
  *   { type: 'luck', amount }                   gives them Luck points (up to their passive's max; Thief Gloves)
  *   { type: 'boost', amount, turns }           their skills deal `amount` more damage (not affliction damage)
- *   { type: 'temper', amount }                 the next non-affliction damage they deal is `amount` higher (first hit
- *                                              only; stays until used, and each cast stacks another `amount`)
+ *   { type: 'temper', amount, all }            each cast adds a stack; each of their non-affliction hits spends one
+ *                                              stack for `amount` more damage (stays until used). `all`: that stack
+ *                                              also works on affliction damage (improved Temper)
  *   { type: 'cleanse', kind }                  Cleanse: removes every status of that kind from them (Cure: 'afflict')
  *   { type: 'regen', amount, turns }           heals them and cleanses their afflictions now and on each of the user's
  *                                              next turns, `turns` times in all (White Mage's Regen)
@@ -425,11 +426,12 @@
       },
       {
         id: 'red-mage-temper', anim: 'temper', name: 'Temper', icon: 'art/red-mage-temper-px36.png',
-        description: 'The next non-affliction damage one ally deals is increased by 5 (stacks). If that skill hits more than once, only the first hit is increased. For 1 turn, Red Mage\'s damage skills are improved. Targets both allies if improved.',
+        description: 'The next non-affliction hit one ally deals is increased by 5 (stacks). If their skill hits more than once, each hit uses a stack. For 1 turn, Red Mage\'s damage skills are improved. If improved, the stack increases any damage type, affliction included.',
         // kito, Dec 28: was +5 non-affliction damage for 3 turns with a 3-turn cooldown; now the next hit only, stacking, no cooldown.
         cost: ['random'], cooldown: 0, classes: ['Tactical', 'Instant'], target: 'other',
         effects: [{ type: 'temper', amount: 5 }, improvesDamage],
-        modes: { [SUPPORT_UP]: { target: 'others' } },
+        // kito, Dec 28: improved, Temper boosts every damage type (affliction too) instead of targeting both allies.
+        modes: { [SUPPORT_UP]: { effects: [{ type: 'temper', amount: 5, all: true }, improvesDamage] } },
         fx: { delivery: 'self', impact: 'fantasy-spells/spell_attack_up_001' },
       },
       {

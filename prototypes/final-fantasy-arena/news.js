@@ -51,10 +51,11 @@
     date: '2026-12-28',
     title: 'Red Mage: Temper boosts the next hit and has no cooldown',
     paragraphs: [
-      'Temper no longer lasts 3 turns. Instead, the next non-affliction damage the ally deals is increased by 5, and Temper now has no cooldown. Use it again before they attack and it stacks: two Tempers add 10 to that hit. The extra damage stays until they deal non-affliction damage, and the ally’s effect shows how many times it has stacked.',
-      'If that skill hits more than once, only the first hit is increased. Affliction damage neither uses Temper nor gets the extra damage. Improved, Temper still reaches both allies.',
+      'Temper no longer lasts 3 turns. Instead, the ally’s next non-affliction hit is increased by 5, and Temper now has no cooldown. Use it again before they attack and it stacks: each stack boosts one hit by 5. The stacks stay until the ally uses them, and the ally’s effect shows how many are left.',
+      'If the ally’s skill hits more than once, each hit uses a stack, so two stacks make both hits of a two-hit skill 5 higher. A skill that hits once uses one stack and leaves the rest for later. Affliction damage neither uses a normal Temper stack nor gets its extra damage.',
+      'Improved Temper no longer reaches both allies. Instead it still goes on one ally, and its stack boosts any damage type on their next hit, affliction damage included.',
     ],
-    sections: [{ character: 'red-mage', skills: ['red-mage-temper'], text: 'Temper now boosts the ally’s next non-affliction hit by 5 (stacks) instead of lasting 3 turns, and its cooldown is now 0.' }],
+    sections: [{ character: 'red-mage', skills: ['red-mage-temper'], text: 'Temper now boosts the ally’s next non-affliction hit by 5 (stacks) instead of lasting 3 turns, each hit of a multi-hit skill uses a stack, its cooldown is now 0, and improved it boosts any damage type on one ally instead of reaching both allies.' }],
     link: { text: 'View Red Mage in Characters & Skills', href: '/final-fantasy/characters?character=red-mage' },
   },
   {
