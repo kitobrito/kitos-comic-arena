@@ -18,6 +18,8 @@
   else root.FFArenaEngine = engine;
 }(typeof globalThis !== 'undefined' ? globalThis : this, () => {
   const AETHER = ['strength', 'intelligence', 'vitality', 'wisdom'];
+  // Players call aether by its colour, so the battle log does too.
+  const AETHER_WORDS = { strength: 'Red', intelligence: 'Blue', vitality: 'Green', wisdom: 'White' };
   const COST_TYPES = [...AETHER, 'random'];
   const HARMFUL = new Set(['damage', 'afflict', 'stun', 'comboStrike', 'channel', 'chain', 'sleep', 'tax', 'bleed', 'steal', 'silence',
     'leech', 'freeze', 'mark', 'expose', 'burnAether', 'stealAether', 'healBlock', 'damageDown', 'vulnerable']);
@@ -463,6 +465,7 @@
     const items = [];
     for (let i = 0; i < count && left.length; i++) items.push(left.splice(Math.floor(game.random() * left.length) % left.length, 1)[0]);
     events.push({ type: 'steal', actor: ref(source), target: ref(target), items });
+    game.log.push(`${source.fighter.name} steals ${items.map(item => ITEM_NAMES[item]).join(' and ')} from ${target.fighter.name}.`);
     for (const item of items) {
       if (item === 'health') {
         const healed = restoreHealth(game, source, 15);
@@ -475,7 +478,8 @@
           const type = pickOne(game, has);
           pool[type] -= 1;
           game.aether[source.side][type] += 1;
-          events.push({ type: 'drain', actor: ref(source), target: ref(target), from: target.side, to: source.side, aether: type });
+          events.push({ type: 'drain', actor: ref(source), target: ref(target), from: target.side, to: source.side, aether: type, skill: skill.name, item: 'mana' });
+          game.log.push(`${source.fighter.name}'s Mana Potion steals 1 ${AETHER_WORDS[type]} Aether from ${target.fighter.name}'s team.`);
         }
       } else if (item === 'knife') {
         addStatus(game, source, source, { type: 'boost', amount: 5, turns: 3 }, itemSource(skill, 'knife', 'Knife Sharpener'), events, { harmful: false });
@@ -486,7 +490,6 @@
         addLuck(source, 1, events);
       }
     }
-    game.log.push(`${source.fighter.name} steals ${items.map(item => ITEM_NAMES[item]).join(' and ')} from ${target.fighter.name}.`);
     return items;
   }
   const ITEM_NAMES = { health: 'a Health Potion', mana: 'a Mana Potion', knife: 'a Knife Sharpener', ring: 'an Iron Ring', coin: 'a Lucky Coin' };
@@ -690,8 +693,8 @@
         const type = pickOne(game, owned);
         pool[type] -= 1;
         game.aether[source.side][type] += 1;
-        events.push({ type: 'drain', actor: ref(source), target: ref(target), from: target.side, to: source.side, aether: type });
-        game.log.push(`${source.fighter.name}'s ${skill.name} steals 1 ${type} aether from ${target.fighter.name}'s team.`);
+        events.push({ type: 'drain', actor: ref(source), target: ref(target), from: target.side, to: source.side, aether: type, skill: skill.name });
+        game.log.push(`${source.fighter.name}'s ${skill.name} steals 1 ${AETHER_WORDS[type]} Aether from ${target.fighter.name}'s team.`);
         break;
       }
       case 'mark': case 'expose': case 'busy': case 'damageDown':
@@ -707,8 +710,8 @@
         if (owned.length) {
           const type = pickOne(game, owned);
           pool[type] -= 1;
-          events.push({ type: 'burn', actor: ref(source), target: ref(target), side: target.side, aether: type });
-          game.log.push(`${source.fighter.name}'s ${skill.name} removes 1 ${type} aether from ${target.fighter.name}'s team.`);
+          events.push({ type: 'burn', actor: ref(source), target: ref(target), side: target.side, aether: type, skill: skill.name });
+          game.log.push(`${source.fighter.name}'s ${skill.name} removes 1 ${AETHER_WORDS[type]} Aether from ${target.fighter.name}'s team.`);
         }
         break;
       }
@@ -1195,7 +1198,7 @@
   }
 
   return {
-    AETHER, COST_TYPES, MAX_HP, EXCHANGE_COST, ITEMS, HARMFUL, DAMAGING, DAMAGE_CLASSES, ACTION_TYPES, TAGS, IGNORES,
+    AETHER, AETHER_WORDS, COST_TYPES, MAX_HP, EXCHANGE_COST, ITEMS, HARMFUL, DAMAGING, DAMAGE_CLASSES, ACTION_TYPES, TAGS, IGNORES,
     classesOf, actionOf, tagged, bypassing, halted, effectsOn,
     LOW_HP, create, active, unitAt, living, statusesOf, has, invulnerable, stunned, blocked, skillAt, modeStacks, total, affordable, autoPayment, targets, usable,
     cooldownLeft, effectiveSkill, affinityMatch, planCosts, checkPlan, checkPayment, execute, endTurn, exchange, surrender,
