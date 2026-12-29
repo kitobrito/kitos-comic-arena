@@ -272,15 +272,17 @@
     passive: {
       name: 'Mage\'s Spellbook', icon: 'art/black-mage-spellbook-v2-px36.png',
       affinities: ['fire', 'frost', 'lightning'], affinityBonus: 10,
-      description: 'At the start of each turn, the Black Mage randomly gains one of three magical affinities: Fire, Frost, or Lightning. When the Black Mage uses a spell that matches his current affinity, it deals 10 additional damage that turn.',
+      description: 'At the start of each turn, the Black Mage randomly gains one of three magical affinities: Fire, Frost, or Lightning. He can\'t gain the same affinity again until he has gained the other two. When the Black Mage uses a spell that matches his current affinity, it deals 10 additional damage that turn.',
     },
     skills: [
       {
         id: 'black-mage-fire', anim: 'fire', name: 'Fire', icon: 'art/black-mage-fire-v2-px36.png', affinity: 'fire',
-        description: 'The Black Mage engulfs all enemies in flames, dealing 5 affliction damage to all enemies, followed by 5 affliction damage each turn for 2 turns.',
-        cost: ['strength'], cooldown: 1, classes: ['Affliction', 'Instant'], target: 'enemies',
-        effects: [{ type: 'afflict', amount: 5, turns: 3 }],
-        fx: { delivery: 'area', windup: 'magic-bursts/round_sparkle_burst_002', impact: 'type/fire' },
+        // kito (Dec 29): "15 affliction damage to one enemy + 5 affliction the following turn" (was 5 to all enemies
+        // and 5 more on each of his next 2 turns). The 5 comes as the Black Mage ends his next turn.
+        description: 'The Black Mage engulfs one enemy in flames, dealing 15 affliction damage to them, followed by 5 affliction damage the following turn.',
+        cost: ['strength'], cooldown: 1, classes: ['Affliction', 'Instant'], target: 'enemy',
+        effects: [{ type: 'afflict', now: 15, amount: 5, turns: 2 }],
+        fx: { delivery: 'projectile', windup: 'magic-bursts/round_sparkle_burst_002', impact: 'type/fire' },
       },
       {
         id: 'black-mage-ice', anim: 'ice', name: 'Ice', icon: 'art/black-mage-ice-v2-px36.png', affinity: 'frost',

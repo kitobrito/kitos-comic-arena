@@ -101,10 +101,10 @@ test("Fire, Marilith's Coil, Dagger Stab's bleed and Swarm of Bats act at the en
   game.teams[0][1].luck = 3;
   const events = [];
   const record = list => { events.push(...list); return list; };
-  // Turn 0 (ours): Fire on everyone, Dagger Stab with a crit bleed, Swarm of Bats.
+  // Turn 0 (ours): Fire on their Warrior, Dagger Stab with a crit bleed, Swarm of Bats.
   const pay = plan => engine.autoPayment(game.aether[0], plan.flatMap(entry => engine.effectiveSkill(game, game.teams[0][entry.slot], entry.skill).cost));
   const plan = [
-    { slot: 0, skill: skillIndex('black-mage', 'Fire') },
+    { slot: 0, skill: skillIndex('black-mage', 'Fire'), target: { side: 1, slot: 1 } },
     { slot: 1, skill: skillIndex('thief', 'Dagger Stab'), target: { side: 1, slot: 1 } },
   ];
   record(engine.execute(game, plan, pay(plan)));
@@ -117,16 +117,16 @@ test("Fire, Marilith's Coil, Dagger Stab's bleed and Swarm of Bats act at the en
   for (const skill of ['Fire', 'Dagger Stab', 'Coil']) assert.equal(hitsFrom(handOver, skill), 0, `${skill} waits for its user's End Turn`);
   // Turn 2 (ours): Fire and the bleed act as we end it; Coil doesn't.
   const ours = record(endEmpty(game));
-  assert.equal(hitsFrom(ours, 'Fire'), 3);
+  assert.equal(hitsFrom(ours, 'Fire'), 1);
   assert.equal(hitsFrom(ours, 'Dagger Stab'), 1);
   assert.equal(hitsFrom(ours, 'Coil'), 0);
   // Turn 3 (theirs): Coil hits as Marilith ends her turn.
   const theirs = record(endEmpty(game));
   assert.equal(hitsFrom(theirs, 'Coil'), 1);
   assert.equal(hitsFrom(theirs, 'Fire'), 0);
-  // Every effect keeps its length: Fire 3 rounds, the bleed 2.
+  // Every effect keeps its length: Fire 2 rounds (the cast and the following turn), the bleed 2.
   for (let i = 0; i < 4; i++) record(endEmpty(game));
-  assert.equal(hitsFrom(events, 'Fire'), 9);
+  assert.equal(hitsFrom(events, 'Fire'), 2);
   assert.equal(hitsFrom(events, 'Dagger Stab'), 1 + 2);
 });
 

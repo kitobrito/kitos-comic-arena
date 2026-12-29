@@ -118,9 +118,10 @@ test('the stacked soak: Ice after Waterga deals 10 more to a blinded enemy, 5 mo
     for (const pool of game.aether) for (const color of engine.AETHER) pool[color] = 10;
     return game;
   };
-  const both = (game, target) => engine.execute(game, [{ slot: 0, skill: WATERGA, target: foe(0) }, { slot: 1, skill: 1, target }],
+  const both = (game, target) => (game.teams[0][1].affinity = 'fire') && engine.execute(game, [{ slot: 0, skill: WATERGA, target: foe(0) }, { slot: 1, skill: 1, target }],
     engine.autoPayment(game.aether[0], [...kraken.skills[WATERGA].cost, ...engine.effectiveSkill(game, game.teams[0][1], 1).cost]));
   const dry = make();
+  dry.teams[0][1].affinity = 'fire';
   engine.execute(dry, [{ slot: 1, skill: 1, target: foe(1) }], engine.autoPayment(dry.aether[0], engine.effectiveSkill(dry, dry.teams[0][1], 1).cost));
   const ice = 100 - dry.teams[1][1].hp;
   const game = make();
