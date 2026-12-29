@@ -46,7 +46,7 @@ test('the setting starts on Pixel, is kept in this browser and swaps arena art p
   assert.equal(store.get('ff-arena-art-v1'), 'smooth');
   assert.equal(load('smooth').art.smooth(), true);
   assert.equal(art.map('art/warrior-face-pixel.png'), 'art/smooth/warrior-face.jpg');
-  assert.equal(art.map('/final-fantasy-arena/art/vampire-lord-gaze-px36.png'), '/final-fantasy-arena/art/smooth/vampire-lord-gaze.jpg');
+  assert.equal(art.map('/final-fantasy-arena/art/vampire-lord-gaze-v2-px36.png'), '/final-fantasy-arena/art/smooth/vampire-lord-gaze.jpg');
   assert.equal(art.map('art/rank-hats/thief.png'), 'art/smooth/rank-hats/thief.png');
   assert.equal(art.map('art/sprites/warrior-idle.png'), null);
   assert.equal(art.map('/final-fantasy-arena/editor/art/abc.png'), null);

@@ -14,6 +14,18 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-pixel-audit',
+    id: '6a211c110000000000000123',
+    date: '2026-12-29',
+    title: 'Pixel art: every full body and skill picture at the same level',
+    paragraphs: [
+      'The first characters\' Pixel pictures were made with bigger blocks and fewer colours than the newer jobs, so they looked much blockier side by side. The Black Belt, Black Mage, Thief, Red Mage, White Mage and Vampire Lord have new Pixel full bodies, and their skill and passive pictures, along with the Warrior\'s, have been remade from the original art the same way as the Ninja, Knight and Black Wizard: smaller blocks and the full range of colours.',
+      'Nothing else changes: each picture keeps its framing, background and platform, the Smooth art setting looks the same as before, and the battle animations stay pixel art as they were.',
+    ],
+    sections: [{ title: 'Before and after', image: { src: 'art/news-pixel-audit.jpg', alt: 'The Thief, the Red Mage and the Vampire Lord, each with two skill pictures, before and after: smaller blocks and smoother colours after' } }],
+    link: { text: 'Open Characters & Skills', href: '/final-fantasy/characters' },
+  },
+  {
     key: 'ff-arena-black-wizard',
     id: '6a211c110000000000000120',
     date: '2026-12-29',
