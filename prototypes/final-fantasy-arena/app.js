@@ -2314,6 +2314,7 @@
     $('.ff-end-panel').classList.toggle('won', won);
     setTimeout(() => {
       $('#battle-end').hidden = false; $('#end-continue').focus();
+      fx(() => window.FFArenaMusic?.play(won ? 'victory' : 'defeat')); // kito's victory or defeat music in place of the battle theme (music.js)
       sfx(won ? 'victory' : 'defeat');
       if (moved.some(entry => entry.justDone)) sfx('missionComplete', 1700);
     }, 900);

@@ -20,9 +20,9 @@ async function visit(url, headers = {}, method = 'GET') {
 }
 
 test('both tracks are in the arena folder and small enough for phones', () => {
-  for (const name of ['moonwell-sanctuary.mp3', 'battle-scene.mp3']) {
+  for (const name of ['moonwell-sanctuary.mp3', 'battle-scene.mp3', 'victory-fanfare.mp3', 'defeat-fanfare.mp3']) {
     const size = fs.statSync(path.join(folder, 'audio', name)).size;
-    assert.ok(size > 500_000 && size < 3_500_000, `${name} is ${size} bytes`);
+    assert.ok(size > 300_000 && size < 3_500_000, `${name} is ${size} bytes`);
   }
 });
 
@@ -77,11 +77,15 @@ test('the battle theme plays in battle and the select music back on character se
   assert.match(music, /select: 'audio\/moonwell-sanctuary\.mp3'/);
   assert.match(music, /battle: 'audio\/battle-scene\.mp3'/);
   assert.match(music, /audio\.loop = true/);
+  // kito, Dec 29: a win plays the victory fanfare and a loss the defeat fanfare, on the end screen.
+  assert.match(music, /victory: 'audio\/victory-fanfare\.mp3'/);
+  assert.match(music, /defeat: 'audio\/defeat-fanfare\.mp3'/);
   assert.match(music, /createMediaElementSource/); // the volume works on iPhones
   assert.match(music, /localStorage\.setItem\(KEY/);
   const app = read('app.js');
   assert.match(app, /FFArenaMusic\?\.play\('battle'\)/);
   assert.match(app, /FFArenaMusic\?\.play\('select'\)/);
+  assert.match(app, /FFArenaMusic\?\.play\(won \? 'victory' : 'defeat'\)/);
 });
 
 test('the held news post tells players about the music', () => {
@@ -91,6 +95,7 @@ test('the held news post tells players about the music', () => {
   assert.ok(section);
   assert.match(section.text, /Moonwell Sanctuary/);
   assert.match(section.text, /new battle theme/);
+  assert.match(section.text, /victory or defeat fanfare/);
   assert.doesNotMatch(section.text, /Those Who Fight/);
   assert.ok(fs.existsSync(path.join(folder, section.image.src)));
 });

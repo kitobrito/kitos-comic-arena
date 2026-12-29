@@ -1,7 +1,8 @@
 'use strict';
 
 /* Final Fantasy Arena music (kito's tracks, Dec 26): "Moonwell Sanctuary" loops on character select and
- * kito's battle scene track loops in battle (Dec 29, in place of "Those Who Fight"). Each starts from the top when its screen opens. Every [data-ff-sound] box on the
+ * kito's battle scene track loops in battle (Dec 29, in place of "Those Who Fight"), and the Dissidia victory fanfare
+ * and defeat fanfare loop on the end screen when you win or lose a match (Dec 29). Each starts from the top when its screen opens. Every [data-ff-sound] box on the
  * page (the music row of the sound box on character select and in the battle's Selected Move box; the sounds row below it
  * is sfx.js's) has a mute button and a volume bar, kept in
  * step with each other; the choice is kept in this browser. Browsers only start sound after the player touches the
@@ -9,7 +10,7 @@
  * because iPhones ignore an audio element's own volume. */
 (() => {
   const KEY = 'ff-arena-music-v1';
-  const TRACKS = { select: 'audio/moonwell-sanctuary.mp3', battle: 'audio/battle-scene.mp3' };
+  const TRACKS = { select: 'audio/moonwell-sanctuary.mp3', battle: 'audio/battle-scene.mp3', victory: 'audio/victory-fanfare.mp3', defeat: 'audio/defeat-fanfare.mp3' };
   const DEFAULT_VOLUME = 50;
 
   const settings = { volume: DEFAULT_VOLUME, muted: false };
@@ -92,9 +93,12 @@
     apply();
   }
 
-  // app.js calls this when a battle starts ('battle') and when you go back to character select ('select').
+  // app.js calls this when a battle starts ('battle'), when you win or lose it ('victory', 'defeat') and when you go
+  // back to character select ('select').
   function play(next) {
     if (!players[next] || next === scene) return;
+    // Fetch the victory and defeat music during the battle, so the end screen doesn't wait for it.
+    if (next === 'battle') for (const end of ['victory', 'defeat']) if (players[end]) players[end].preload = 'auto';
     players[scene].pause();
     scene = next;
     try { players[scene].currentTime = 0; } catch { /* not loaded yet: it starts at the top anyway */ }
