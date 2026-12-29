@@ -215,7 +215,7 @@ test('his pictures: pixel and smooth face, skills, Ruse and full body; battle fr
   const app = fs.readFileSync(path.join(folder, 'app.js'), 'utf8');
   assert.match(app, /case 'dodge':/);
   assert.match(app, /dodgeNow/, 'he dodges as the attack comes in');
-  assert.match(app, /SPRITE_VERSION = 'knight-1'/);
+  assert.match(app, /SPRITE_VERSION = 'knight-2'/);
 });
 
 test('the held news post has the Knight', () => {
@@ -225,6 +225,7 @@ test('the held news post has the Knight', () => {
   assert.deepEqual(post.sections, [{ character: 'knight' }, { character: 'monk' }]);
   assert.match(post.paragraphs.join(' '), /combo points now show/);
   assert.match(post.paragraphs.join(' '), /5 battles with the Warrior/);
+  assert.match(post.paragraphs.join(' '), /faces the enemy team in every animation/);
 });
 
 test('kito\'s fixes in this update: combo points on the portrait, tooltips beside effects, a clearer description font', () => {
