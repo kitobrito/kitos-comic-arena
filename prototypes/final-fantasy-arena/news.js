@@ -14,6 +14,16 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-portrait-counter-fix',
+    id: '6a211c110000000000000127',
+    date: '2026-12-29',
+    title: 'Fixed: team boxes on computers cut off the third character',
+    paragraphs: [
+      'On computers, a team with the Black Belt, Thief, Black Mage or Marilith could push its third character out of the team box. The counter under their face (Combo, Luck, the Black Mage\'s affinity or Wrath) moved the face to the right and made the whole row taller. The face now stays on the left with its counter underneath, and all three characters fit again. Phones were not affected.',
+    ],
+    link: { text: 'Play the arena', href: '/final-fantasy-arena/' },
+  },
+  {
     key: 'ff-arena-win-rates',
     id: '6a211c110000000000000126',
     date: '2026-12-29',

@@ -177,7 +177,6 @@ test('practice battles are sent from the arena, and the news post explains the p
   const news = require('../prototypes/final-fantasy-arena/news.js');
   const post = news.find(entry => entry.key === 'ff-arena-win-rates');
   assert.ok(post);
-  assert.equal(news.indexOf(post), news.findIndex(entry => !entry.maker && entry.key), 'newest post');
   assert.equal(new Set(news.map(entry => entry.id)).size, news.length, 'news ids are unique');
   assert.match(post.paragraphs.join(' '), /Against players counts only Ranked, Quick and Private battles/);
   assert.equal(post.link.href, '/final-fantasy/win-rates');
