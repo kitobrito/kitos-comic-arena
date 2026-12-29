@@ -12,7 +12,7 @@
   const E = window.FFArenaEngine;
   const NEWS = window.FFArenaNews || [];
   // Bump when battle sprite sheets (art/sprites/) are recut, so browsers drop their cached copies.
-  const SPRITE_VERSION = 'knight-1';
+  const SPRITE_VERSION = 'knight-2';
   // Missions (missions.js): a fighter with a mission stays locked until it's done. Kept in this browser for now.
   const M = window.FFArenaMissions;
   let missionState = M ? M.load() : { wins: {}, done: [] };
