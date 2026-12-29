@@ -25,14 +25,15 @@ function use(match, slot, name, target) {
 }
 
 test('a Mana Potion steal says which skill took it and names the colour in the battle log', () => {
-  const match = game(['thief', 'warrior', 'monk'], ['warrior', 'white-mage', 'black-mage'], () => 0.25); // item 1 = mana, gem 0 = Red
+  // item 1 = mana; the Mana Potion now takes any colour (kito, Dec 28), and 0.25 picks gem 1 = Blue
+  const match = game(['thief', 'warrior', 'monk'], ['warrior', 'white-mage', 'black-mage'], () => 0.25);
   const events = use(match, 0, 'Pickpocket', { side: 1, slot: 0 });
   const drain = events.find(event => event.type === 'drain');
   assert.deepEqual({ skill: drain.skill, item: drain.item, aether: drain.aether, from: drain.from, to: drain.to },
-    { skill: 'Pickpocket', item: 'mana', aether: 'strength', from: 1, to: 0 });
-  assert.ok(match.log.includes('Thief (FFI)\'s Mana Potion steals 1 Red Aether from Warrior (FFI)\'s team.'), match.log.join('\n'));
-  assert.equal(match.aether[0].strength, 6, 'Pickpocket costs Green, so the Thief\'s team ends with 1 more Red');
-  assert.equal(match.aether[1].strength, 4);
+    { skill: 'Pickpocket', item: 'mana', aether: 'intelligence', from: 1, to: 0 });
+  assert.ok(match.log.includes('Thief (FFI)\'s Mana Potion steals 1 Blue Aether from Warrior (FFI)\'s team.'), match.log.join('\n'));
+  assert.equal(match.aether[0].intelligence, 6, 'the Thief\'s team ends with 1 more Blue');
+  assert.equal(match.aether[1].intelligence, 4);
 });
 
 test('Vampire Bite and Lich Drain name their skill and the colour too', () => {
