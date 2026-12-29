@@ -26,7 +26,7 @@
   </style>
   <!-- Final Fantasy Arena's homepage: the same frame as the Comic, Pokémon and Shinobi homepages
        (tri-portal.js loads reference-site.css), in Final Fantasy's blue menus. Private for now:
-       served at /final-fantasy to administrators only, like the arena itself. -->
+       served at /final-fantasy to administrators and invited testers. -->
   <script src="/scripts/tri-portal.js?v=final-fantasy-1"></script>
   <link rel="stylesheet" href="/final-fantasy-arena/ff-home.css?v=5" />
   <!-- Smooth art setting (kito, Dec 26), kept in this browser: smooth copies of kito's art in place of the pixel pictures. -->
@@ -34,8 +34,8 @@
   <script src="/final-fantasy-arena/roster.js?v=53" defer></script>
   <!-- The character editor's saved changes, laid on roster.js (editor.cjs). -->
   <script src="/final-fantasy-arena/editor/edits.js" defer></script>
-  <script src="/final-fantasy-arena/news.js?v=81" defer></script>
-  <script src="/final-fantasy-arena/home.js?v=9" defer></script>
+  <script src="/final-fantasy-arena/news.js?v=82" defer></script>
+  <script src="/final-fantasy-arena/home.js?v=10" defer></script>
 </head>
 <body class="home-classic-page home-arena-ff reference-home tp-native" data-page-arena="final-fantasy">
   <div class="app">
@@ -73,7 +73,7 @@
         <h2 class="group-title">Arena Links</h2>
         <a class="nav-link" href="/final-fantasy-arena/"><span>Play the prototype</span></a>
         <a class="nav-link" href="/final-fantasy/characters">Final Fantasy Characters and Skills</a>
-        <a class="nav-link" href="/final-fantasy/maker">Character Maker</a>
+        <a class="nav-link" href="/final-fantasy/maker" data-ff-admin hidden>Character Maker</a>
         <div class="home-arena-switch has-ff" role="group" aria-label="Choose website arena">
           <a class="home-arena-switch-button" id="home-arena-comic" href="/comic">Comic</a>
           <a class="home-arena-switch-button" id="home-arena-pokemon" href="/pokemon">Pokémon</a>
@@ -99,7 +99,7 @@
           <h1 id="home-arena-title" class="hero-title">Final Fantasy Arena</h1>
           <p id="home-arena-description">Choose your party. Gather your aether. Restore the light.</p>
           <a class="ff-play-link" href="/final-fantasy-arena/">Play Final Fantasy Arena</a>
-          <p class="reference-intro-note"><strong>ADMIN PREVIEW</strong> Only administrators can see this page and the arena until it is announced.</p>
+          <p class="reference-intro-note"><strong>PRIVATE PLAYTEST</strong> Invited testers can play with the full roster.</p>
         </div>
       </section>
       <section class="news-shell">

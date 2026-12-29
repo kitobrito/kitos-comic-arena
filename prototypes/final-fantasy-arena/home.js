@@ -221,15 +221,18 @@
 
   function renderAccount() {
     var box = document.getElementById('ff-account');
+    var access = window.FFArenaAdminUnlock || {};
+    if (access.admin) document.querySelectorAll('[data-ff-admin]').forEach(function (link) { link.hidden = false; });
+    if (!box) return;
     fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
         var user = d && d.user;
         if (!user) { box.textContent = 'Not signed in.'; return; }
         box.replaceChildren(document.createTextNode('Signed in as '), el('b', '', user.username || 'you'),
-          document.createTextNode(' (administrator).'));
+          document.createTextNode(access.admin ? ' (administrator).' : ' (Final Fantasy tester).'));
       })
-      .catch(function () { box.textContent = 'Signed in as an administrator.'; });
+      .catch(function () { box.textContent = 'Signed in.'; });
   }
 
   renderNews();

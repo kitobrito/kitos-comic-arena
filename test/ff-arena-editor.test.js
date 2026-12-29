@@ -153,10 +153,20 @@ test('pictures upload to the database and come back at their path', async () => 
   await call(editor, 'DELETE', '/characters/thief');
 });
 
-test('only administrators can use the editor or load its changes', async () => {
+test('testers can load the current roster and art, while editing requires an administrator', async () => {
   const { editor } = setup();
   const player = await call(editor, 'PUT', '/characters/warrior', { name: 'Hacked' }, { user: { username: 'pat', role: 'player' } });
   assert.equal(player.status, 403);
+  const tester = { username: 'tester', role: 'player', finalFantasyArenaTester: true };
+  const script = await call(editor, 'GET', '/edits.js', undefined, { user: tester });
+  assert.equal(script.status, 200);
+  assert.match(String(script.body), /FFArenaAdminUnlock = \{"admin":false,"ids":\[\],"tester":true\}/);
+  for (const [verb, route, body] of [
+    ['GET', '/characters'], ['PUT', '/characters/warrior', { name: 'Changed' }],
+    ['PUT', '/unlocks/vampire-lord', { on: false }], ['POST', '/art', 'data'],
+  ]) {
+    assert.equal((await call(editor, verb, route, body, { user: tester })).status, 403);
+  }
   const nobody = await call(editor, 'GET', '/edits.js', undefined, { user: null });
   assert.equal(nobody.status, 401);
   assert.equal(byId('warrior').name, 'Warrior (FFI)');
@@ -170,7 +180,7 @@ test('without the database, nothing is saved and the page is told why', async ()
   assert.match(response.json().error, /database/);
 });
 
-test('the Characters & Skills page is served through the same administrators-only check', async () => {
+test('the Characters & Skills page is served through the private arena access check', async () => {
   const handler = access({ resolveUser: async req => req.user, repositoryRoot: require('node:path').join(__dirname, '..') });
   const page = access.homePage(handler, 'characters.html');
   const respond = user => new Promise(resolve => {
@@ -190,7 +200,7 @@ test('the Unlocked for admins switch: the Vampire Lord starts on, a mission char
   const list = await call(editor, 'GET', '/characters');
   assert.deepEqual(list.json().adminUnlocks, ['vampire-lord', 'lich', 'marilith', 'tiamat']);
   const script = await call(editor, 'GET', '/edits.js');
-  assert.match(String(script.body), /globalThis\.FFArenaAdminUnlock = \{"admin":true,"ids":\["vampire-lord","lich","marilith","tiamat"\]\};/);
+  assert.match(String(script.body), /globalThis\.FFArenaAdminUnlock = \{"admin":true,"ids":\["vampire-lord","lich","marilith","tiamat"\],"tester":false\};/);
   // Off, then saved for the next server.
   const off = await call(editor, 'PUT', '/unlocks/vampire-lord', { on: false });
   assert.equal(off.status, 200);

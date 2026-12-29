@@ -1,10 +1,11 @@
 'use strict';
 
 // Final Fantasy Arena prototype: private for now. Served at /final-fantasy-arena/ (and its homepage,
-// home.html, at /final-fantasy) to signed-in administrators only; everyone else gets a sign-in page, and the files under /prototypes/ are never
+// home.html, at /final-fantasy) to signed-in administrators and invited testers. The files under /prototypes/ are never
 // served directly (see isFinalFantasySourcePath, used by server.js).
 const { readFile } = require('node:fs/promises');
 const { join, normalize, sep } = require('node:path');
+const { canPlay, isAdmin } = require('./permissions.cjs');
 
 const TYPES = {
     '.html': 'text/html; charset=utf-8',
@@ -26,20 +27,22 @@ module.exports = function createFinalFantasyArenaHandler({ resolveUser, reposito
         res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
         try {
             const user = await resolveUser(req);
-            if (!user || String(user.role || '').trim().toLowerCase() !== 'admin') {
+            const url = new URL(req.url, 'http://localhost');
+            const name = decodeURIComponent(url.pathname).replace(/^\/+/, '') || 'index.html';
+            const makerFile = ['maker.html', 'maker.js', 'maker-catalog.js'].includes(name);
+            const allowed = makerFile ? isAdmin(user) : canPlay(user);
+            if (!allowed) {
                 res.statusCode = user ? 403 : 401;
                 res.setHeader('Content-Type', 'text/html; charset=utf-8');
                 res.end('<!doctype html><meta name="viewport" content="width=device-width"><title>Private preview</title>' +
-                    '<h1>Private preview</h1><p>Sign in with an administrator account to open this page.</p><a href="/">Return home</a>');
+                    '<h1>Private preview</h1><p>Sign in with an account that has access to this page.</p><a href="/">Return home</a>');
                 return;
             }
             if (!['GET', 'HEAD'].includes(req.method)) { res.statusCode = 405; res.end(); return; }
-            const url = new URL(req.url, 'http://localhost');
             // The page loads its files by relative path, so it needs the trailing slash.
             if (url.pathname === '/' && !String(req.originalUrl || '').split('?')[0].endsWith('/')) {
                 res.statusCode = 302; res.setHeader('Location', `/final-fantasy-arena/${url.search}`); res.end(); return;
             }
-            let name = decodeURIComponent(url.pathname).replace(/^\/+/, '') || 'index.html';
             const ext = name.slice(name.lastIndexOf('.')).toLowerCase();
             const file = normalize(join(folder, name));
             if (name.includes('..') || name.includes('\\') || !file.startsWith(folder + sep) || !TYPES[ext] || ext === '.cjs') {
@@ -82,7 +85,7 @@ module.exports = function createFinalFantasyArenaHandler({ resolveUser, reposito
     };
 };
 
-// /final-fantasy: the arena's homepage (home.html), through the same administrators-only handler.
+// /final-fantasy: the arena's homepage (home.html), through the same access check.
 // Also /final-fantasy/characters (characters.html).
 module.exports.homePage = function (handler, page = 'home.html') {
     return function finalFantasyHome(req, res) {
