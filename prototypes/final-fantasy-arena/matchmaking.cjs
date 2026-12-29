@@ -13,6 +13,12 @@
  * player's account (finalFantasyArena.ranked: wins, losses, experience) with Shinobi Arena's experience rules;
  * quick games keep no record. Battles live in this server's memory: a restart (each deploy) ends them.
  *
+ * Private battles (kito, Dec 29): a player searches for another player by name (GET /players?q=), sends them an
+ * invite with their team (POST /invite), and the other player sees it on their page and accepts with their own team
+ * (POST /accept) or says no (POST /decline). Two players who invite each other start right away. Private battles never
+ * get a stand-in player and, like Quick games, change no ranked record or experience. Only players who can open the
+ * arena (administrators and invited testers) can be found or invited.
+ *
  * Administrators and invited testers only. No Express: a plain (req, res) handler, so it runs
  * in tests and before the site's body parser. */
 const { randomUUID, randomBytes } = require('node:crypto');
@@ -31,6 +37,11 @@ const QUEUE_IDLE_MS = 45_000;
 const BATTLE_IDLE_MS = 5 * 60_000;
 // Finished battles are forgotten after this long (the player has seen the result by then).
 const FINISHED_MS = 10 * 60_000;
+// A private battle invite nobody has answered ends after this long. A player counts as online when their page
+// has checked in within ONLINE_MS (it checks every few seconds while open).
+const INVITE_MS = 3 * 60_000;
+const ONLINE_MS = 30_000;
+const SEARCH_LIMIT = 10;
 
 // Levels and experience: the same curve and the same win and loss amounts as Shinobi Arena (shinobi-router.cjs).
 const MAX_LEVEL = 50;
@@ -72,6 +83,12 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
     const waiting = new Map(); // username -> { mode, team, queuedAt, seen, profile }
     const matches = new Map(); // id -> match
     const current = new Map(); // username -> match id
+    const invites = new Map(); // inviter's username -> { to, team, sentAt, seen, profile }
+    const notices = new Map(); // username -> a line to show them once (an invite was declined or ran out)
+    const seenAt = new Map(); // username -> when their page last checked in
+    const sameName = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+    const isOnlineNow = name => now() - (seenAt.get(name) || 0) <= ONLINE_MS;
+    const inBattle = name => { const match = matches.get(current.get(name)); return Boolean(match && match.game.winner === null); };
 
     function profileOf(user) {
         const ranked = rankedOf(user);
@@ -174,6 +191,14 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
 
     function tidy() {
         for (const [name, entry] of waiting) if (now() - entry.seen > QUEUE_IDLE_MS) waiting.delete(name);
+        for (const [name, invite] of invites) {
+            if (now() - invite.seen > QUEUE_IDLE_MS) invites.delete(name);
+            else if (now() - invite.sentAt > INVITE_MS) {
+                invites.delete(name);
+                notices.set(name, `${invite.to} didn't answer your invite.`);
+            }
+        }
+        for (const [name, at] of seenAt) if (now() - at > FINISHED_MS) seenAt.delete(name);
         for (const [id, match] of matches) {
             if (!match.finishedAt || now() - match.finishedAt < FINISHED_MS) continue;
             matches.delete(id);
@@ -210,6 +235,8 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         fillWithBot(name);
         const entry = waiting.get(name);
         if (entry) entry.seen = now();
+        const sent = invites.get(name);
+        if (sent) sent.seen = now();
         const match = matches.get(current.get(name));
         if (match) {
             const side = match.players.findIndex(player => !player.bot && player.name === name);
@@ -219,8 +246,19 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         return {
             me: { name, ...rankedOf(await getUsers()?.findOne?.({ username: name }) || user) },
             queue: entry ? { mode: entry.mode, waited: now() - entry.queuedAt } : null,
+            // Your own invite while you wait for an answer, and the invites other players have sent you.
+            invite: sent ? { to: sent.to, waited: now() - sent.sentAt } : null,
+            invites: [...invites.entries()].filter(([from, invite]) => sameName(invite.to, name) && from !== name)
+                .map(([from, invite]) => ({ from, avatarUrl: invite.profile.avatarUrl, level: invite.profile.level,
+                    wins: invite.profile.wins, losses: invite.profile.losses, waited: now() - invite.sentAt })),
+            notice: takeNotice(name),
             match: match ? view(name, match, withRoster) : null,
         };
+    }
+    function takeNotice(name) {
+        const text = notices.get(name) || null;
+        notices.delete(name);
+        return text;
     }
 
     async function join(user, body) {
@@ -231,9 +269,8 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         if (!validTeam(body?.team)) return { status: 400, body: { error: 'Pick three different characters.' } };
         current.delete(name);
         waiting.delete(name);
-        const fresh = await getUsers()?.findOne?.({ username: name }) || user;
-        const profile = profileOf(fresh);
-        if (await isTopPlayer(fresh)) profile.top = true;
+        invites.delete(name);
+        const profile = await freshProfile(user);
         const other = [...waiting.entries()].find(([otherName, entry]) => otherName !== name && entry.mode === body.mode);
         if (other) {
             const [otherName, entry] = other;
@@ -241,6 +278,98 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
             createMatch(body.mode, [entry.profile, profile], [entry.team, body.team.slice()]);
         } else {
             waiting.set(name, { mode: body.mode, team: body.team.slice(), queuedAt: now(), seen: now(), profile });
+        }
+        return { status: 200, body: await state(user) };
+    }
+
+    async function freshProfile(user) {
+        const fresh = await getUsers()?.findOne?.({ username: user.username }) || user;
+        const profile = profileOf(fresh);
+        if (await isTopPlayer(fresh)) profile.top = true;
+        return profile;
+    }
+
+    // ---- Private battles ----
+    const escapeRegex = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    // Players you can invite: anyone who can open the arena (an administrator or an invited tester), found by part of
+    // their name. With no name typed, the players who are on the arena right now.
+    async function players(user, query) {
+        const name = user.username;
+        const text = String(query || '').trim().slice(0, 32);
+        const users = getUsers();
+        let found = [];
+        if (users?.find) {
+            const filter = { $or: [{ role: { $regex: '^\\s*admin\\s*$', $options: 'i' } }, { finalFantasyArenaTester: true }] };
+            if (text) filter.username = { $regex: escapeRegex(text), $options: 'i' };
+            else filter.username = { $in: [...seenAt.keys()].filter(isOnlineNow) };
+            try {
+                const cursor = users.find(filter, { projection: { username: 1, role: 1, finalFantasyArenaTester: 1, profile: 1, finalFantasyArena: 1 } });
+                found = await (cursor.limit ? cursor.limit(50) : cursor).toArray();
+            } catch { found = []; }
+        }
+        const list = found.filter(other => canPlay(other) && other.username && !sameName(other.username, name)).map(other => {
+            const profile = profileOf(other);
+            return { name: profile.name, avatarUrl: profile.avatarUrl, level: profile.level, wins: profile.wins, losses: profile.losses,
+                online: isOnlineNow(other.username), inBattle: inBattle(other.username) };
+        });
+        const lower = text.toLowerCase();
+        list.sort((a, b) => (b.name.toLowerCase() === lower) - (a.name.toLowerCase() === lower) || b.online - a.online
+            || (b.name.toLowerCase().startsWith(lower)) - (a.name.toLowerCase().startsWith(lower)) || a.name.localeCompare(b.name));
+        return { status: 200, body: { players: list.slice(0, SEARCH_LIMIT) } };
+    }
+
+    async function startPrivate(inviterName, invite, guestProfile, guestTeam) {
+        invites.delete(inviterName);
+        invites.delete(guestProfile.name);
+        waiting.delete(inviterName);
+        waiting.delete(guestProfile.name);
+        current.delete(inviterName);
+        current.delete(guestProfile.name);
+        return createMatch('private', [invite.profile, guestProfile], [invite.team, guestTeam.slice()]);
+    }
+
+    async function invite(user, body) {
+        const name = user.username;
+        if (inBattle(name)) return { status: 409, body: { error: 'You are already in a battle.' } };
+        if (!validTeam(body?.team)) return { status: 400, body: { error: 'Pick three different characters.' } };
+        const wanted = typeof body?.to === 'string' ? body.to.trim() : '';
+        if (!wanted || wanted.length > 64 || sameName(wanted, name)) return { status: 400, body: { error: 'Pick another player to invite.' } };
+        // Names are found whatever their capitals (AceHunterIce, acehunterice).
+        const target = await getUsers()?.findOne?.({ username: wanted })
+            || await getUsers()?.findOne?.({ username: { $regex: `^${escapeRegex(wanted)}$`, $options: 'i' } });
+        if (!target || !canPlay(target)) return { status: 404, body: { error: `${wanted} can't play Final Fantasy Arena yet.` } };
+        const to = target.username;
+        if (inBattle(to)) return { status: 409, body: { error: `${to} is in a battle right now. Try again when it's over.` } };
+        waiting.delete(name);
+        const profile = await freshProfile(user);
+        // They already invited you: the battle starts now.
+        const theirs = invites.get(to);
+        if (theirs && sameName(theirs.to, name)) {
+            await startPrivate(to, theirs, profile, body.team);
+            return { status: 200, body: await state(user) };
+        }
+        current.delete(name);
+        invites.set(name, { to, team: body.team.slice(), sentAt: now(), seen: now(), profile });
+        return { status: 200, body: await state(user) };
+    }
+
+    async function accept(user, body) {
+        const name = user.username;
+        const from = typeof body?.from === 'string' ? body.from : '';
+        const theirs = invites.get(from);
+        if (!theirs || !sameName(theirs.to, name)) return { status: 404, body: { error: 'That invite has ended.', state: await state(user) } };
+        if (inBattle(name)) return { status: 409, body: { error: 'You are already in a battle.' } };
+        if (!validTeam(body?.team)) return { status: 400, body: { error: 'Pick three different characters to accept.' } };
+        await startPrivate(from, theirs, await freshProfile(user), body.team);
+        return { status: 200, body: await state(user) };
+    }
+
+    async function decline(user, body) {
+        const from = typeof body?.from === 'string' ? body.from : '';
+        const theirs = invites.get(from);
+        if (theirs && sameName(theirs.to, user.username)) {
+            invites.delete(from);
+            notices.set(from, `${user.username} said no to a private battle.`);
         }
         return { status: 200, body: await state(user) };
     }
@@ -289,6 +418,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
 
     async function leave(user) {
         waiting.delete(user.username);
+        invites.delete(user.username);
         const match = matches.get(current.get(user.username));
         if (match && match.game.winner !== null) current.delete(user.username);
         return { status: 200, body: await state(user) };
@@ -317,12 +447,17 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
             const path = new URL(req.url, 'http://localhost').pathname.replace(/\/+$/, '');
             const body = req.method === 'POST' ? await readBody(req) : {};
             const result = await serial(async () => {
+                seenAt.set(user.username, now());
                 tidy();
                 if (req.method === 'GET' && path === '/state') return { status: 200, body: await state(user, new URL(req.url, 'http://localhost').searchParams.get('roster') === '1') };
                 if (req.method === 'POST' && path === '/queue') return join(user, body);
                 if (req.method === 'POST' && path === '/turn') return turn(user, body);
                 if (req.method === 'POST' && path === '/surrender') return surrender(user, body);
                 if (req.method === 'POST' && path === '/leave') return leave(user);
+                if (req.method === 'GET' && path === '/players') return players(user, new URL(req.url, 'http://localhost').searchParams.get('q'));
+                if (req.method === 'POST' && path === '/invite') return invite(user, body);
+                if (req.method === 'POST' && path === '/accept') return accept(user, body);
+                if (req.method === 'POST' && path === '/decline') return decline(user, body);
                 return { status: 404, body: { error: 'Not found.' } };
             });
             return send(result.status, result.body);
