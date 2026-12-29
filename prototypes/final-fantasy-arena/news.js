@@ -14,6 +14,18 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-astos',
+    id: '6a211c110000000000000125',
+    date: '2026-12-29',
+    title: 'Astos is the first boss you can unlock',
+    paragraphs: [
+      'Win four battles in a row with at least one Job character on your team to unlock Astos. Practice, Quick and Ranked wins count. Astos must be unlocked before the Vampire Lord, and existing Vampire Lord unlocks carry over.',
+      'Slow weakens the next harmful skill and lets Bolt fully stun its target. While Fog is active, Reaper can defeat that enemy as long as the full stun from Bolt is still active.',
+    ],
+    sections: [{ character: 'astos' }],
+    link: { text: 'View Astos in Characters & Skills', href: '/final-fantasy/characters?character=astos' },
+  },
+  {
     key: 'ff-arena-black-mage-fire-affinities',
     id: '6a211c110000000000000124',
     date: '2026-12-29',

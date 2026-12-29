@@ -373,7 +373,7 @@
   }
   /** Works out one step of a turn (run gives its events) and plays it, showing health and falls as they happen. */
   async function playStep(game, run) {
-    const shown = new Map(game.teams.flat().map(fighterUnit => [shownKey(fighterUnit), { hp: fighterUnit.hp, alive: fighterUnit.alive, wrath: fighterUnit.wrath || 0,
+    const shown = new Map(game.teams.flat().map(fighterUnit => [shownKey(fighterUnit), { hp: fighterUnit.hp, alive: fighterUnit.alive, executed: fighterUnit.executed, wrath: fighterUnit.wrath || 0,
       stealth: fighterUnit.statuses.some(status => status.kind === 'stealth' && status.until > game.turn) }]));
     battle.shown = shown;
     try {
@@ -478,6 +478,8 @@
     bounce: () => 'His thrown shield bounces to another enemy at the end of his next turn.',
     // Black Wizard (kito, Dec 29).
     fracture: status => `Fractured: ZAP! from ${status.source} deals them more piercing damage.`,
+    slow: () => 'Cooldowns are longer. The next harmful skill hits once per target, deals half damage and lasts at most one turn.',
+    fog: () => 'Skills cannot miss. One Physical attack on each ally misses on the first turn, then one Magical attack on the second.',
     electrify: status => `Electrified: BANE from ${status.source} deals them more affliction damage each turn.`,
     reflect: status => status.to ? 'Reflects the first new enemy harmful skill used on them to the enemy marked by Reflecting Strike.' : `Reflects the first harmful ${status.against?.length ? `${status.against.join(' or ')} ` : ''}skill used on them back at its user.`,
     ignore: status => ({ stun: 'Ignores stuns.', damage: 'Ignores damage.', nonDamage: 'Ignores harmful non-damage effects.' }[status.what] || 'Ignores harmful effects.'),
@@ -530,7 +532,7 @@
     const game = battle.game;
     return el('div', { class: 'ff-effects' }, shownEffects(fighterUnit).map(status => {
       // Stealth stays on through its holder's next turn so they can use it; it counts as 1 turn (kito's "for 1 turn").
-      const left = Math.max(1, Math.ceil((status.until - game.turn - (status.kind === 'stealth' ? 1 : 0)) / 2));
+      const left = Math.max(1, Math.ceil((status.until - game.turn - (['stealth', 'fog'].includes(status.kind) ? 1 : 0)) / 2));
       const show = () => showStatus(status, left);
       return Tip.attach(el('button', { type: 'button', class: `ff-effect${status.harmful ? ' harmful' : ''}${status.halted ? ' is-halted' : ''}`, 'aria-label': `${status.skill}: ${status.kind}`,
         onclick: show, onmouseenter: show }, el('img', { src: status.icon, alt: '' }), el('b', {}, effectCounter(status, left))), () => statusTip(status, left));
@@ -596,7 +598,7 @@
     const list = shownEffects(fighterUnit);
     return [el('b', { class: 'ff-tip-title' }, fighterUnit.fighter.name), el('span', { class: 'ff-tip-tag' }, `${hpOf(fighterUnit)}/${E.MAX_HP} health`),
       ...(list.length ? list.map(status => {
-        const left = Math.max(1, Math.ceil((status.until - game.turn - (status.kind === 'stealth' ? 1 : 0)) / 2));
+        const left = Math.max(1, Math.ceil((status.until - game.turn - (['stealth', 'fog'].includes(status.kind) ? 1 : 0)) / 2));
         return el('p', { class: 'ff-rich ff-tip-line' }, el('b', {}, `${status.skill}: `), statusLine(status), el('span', { class: 'ff-tip-hint' }, ` ${effectTime(status, left)}.`));
       }) : [el('p', { class: 'ff-tip-hint' }, 'No effects on them.')])];
   }
@@ -846,7 +848,7 @@
     }
     for (const status of shownEffects(fighterUnit)) {
       // Stealth stays on through its holder's next turn so they can use it; it counts as 1 turn (kito's "for 1 turn").
-      const left = Math.max(1, Math.ceil((status.until - game.turn - (status.kind === 'stealth' ? 1 : 0)) / 2));
+      const left = Math.max(1, Math.ceil((status.until - game.turn - (['stealth', 'fog'].includes(status.kind) ? 1 : 0)) / 2));
       // An effect the character put on themselves reads "From self", with self in bold.
       const own = status.casterSide === fighterUnit.side && status.casterSlot === fighterUnit.slot;
       rows.push(row(status.harmful ? 'is-theirs' : 'is-mine', status.icon, status.skill,
@@ -956,7 +958,7 @@
     }
     for (const status of statuses) {
       // Stealth stays on through its holder's next turn so they can use it; it counts as 1 turn (kito's "for 1 turn").
-      const left = Math.max(1, Math.ceil((status.until - game.turn - (status.kind === 'stealth' ? 1 : 0)) / 2));
+      const left = Math.max(1, Math.ceil((status.until - game.turn - (['stealth', 'fog'].includes(status.kind) ? 1 : 0)) / 2));
       slots.push(Tip.attach(el('button', { type: 'button', class: `pb-slot${status.harmful ? ' harmful' : ''}${status.halted ? ' is-halted' : ''}`, 'aria-label': `${status.skill}: ${status.kind}`,
         onclick: event => { event.stopPropagation(); showStatus(status, left); } }, el('img', { src: status.icon, alt: '' }), el('b', {}, effectCounter(status, left))), () => statusTip(status, left)));
     }
@@ -984,7 +986,7 @@
     const game = battle.game;
     const lines = shownEffects(fighterUnit).map(status => {
       // Stealth stays on through its holder's next turn so they can use it; it counts as 1 turn (kito's "for 1 turn").
-      const left = Math.max(1, Math.ceil((status.until - game.turn - (status.kind === 'stealth' ? 1 : 0)) / 2));
+      const left = Math.max(1, Math.ceil((status.until - game.turn - (['stealth', 'fog'].includes(status.kind) ? 1 : 0)) / 2));
       return el('p', {}, `${status.skill}: ${statusLine(status)} (${effectTime(status, left)})`);
     });
     phoneMove({ title: `${fighterUnit.fighter.name}'s effects`, tag: `${lines.length} active`, lines });
@@ -1151,7 +1153,7 @@
     }
     for (const status of shownEffects(fighterUnit)) {
       // Stealth stays on through its holder's next turn so they can use it; it counts as 1 turn (kito's "for 1 turn").
-      const left = Math.max(1, Math.ceil((status.until - game.turn - (status.kind === 'stealth' ? 1 : 0)) / 2));
+      const left = Math.max(1, Math.ceil((status.until - game.turn - (['stealth', 'fog'].includes(status.kind) ? 1 : 0)) / 2));
       icons.push(Tip.attach(el('button', { type: 'button', class: `cl-icon${status.harmful ? ' harmful' : ''}${status.halted ? ' is-halted' : ''}`, 'aria-label': `${status.skill}: ${status.kind}`,
         onclick: event => { event.stopPropagation(); showStatus(status, left); } }, el('img', { src: status.icon, alt: '' }), el('b', {}, effectCounter(status, left))), () => statusTip(status, left)));
     }
@@ -1571,6 +1573,51 @@
         if (kind) actor.announced.add(kind);
         drawTags(actor);
       },
+      async execute(ref) {
+        const actor = actors.get(key(ref));
+        const sprite = actor?.node.querySelector('.pb-sheet, .pb-still');
+        if (!sprite || fieldHidden()) return;
+        const label = el('span', { class: 'ff-reaper-label', 'aria-hidden': 'true' }, 'EXECUTED');
+        label.style.scale = actor.node.style.transform === 'scaleX(-1)' ? '-1 1' : '';
+        actor.node.append(label);
+        const animations = [label.animate([
+          { opacity: 0, translate: '-50% 4px' },
+          { opacity: 1, translate: '-50% -3px', offset: .14 },
+          { opacity: 1, translate: '-50% -7px', offset: .66 },
+          { opacity: 0, translate: '-50% -13px' },
+        ], { duration: 900, fill: 'both' }).finished];
+        const layers = [-1, 1].map(direction => {
+          const half = sprite.cloneNode(true);
+          half.classList.add('ff-reaper-half');
+          half.style.clipPath = direction < 0 ? 'polygon(0 0,100% 0,100% 42%,0 61%)' : 'polygon(0 61%,100% 42%,100% 100%,0 100%)';
+          actor.node.append(half);
+          animations.push(half.animate([
+            { transform: 'none', opacity: 1 },
+            { transform: `translate(${direction * 14}px,${direction * 9}px) rotate(${direction * 12}deg)`, opacity: .85, offset: .42 },
+            { transform: `translate(${direction * 28}px,${direction * 15}px) rotate(${direction * 21}deg)`, opacity: 0 },
+          ], { duration: 700, easing: 'ease-out', fill: 'forwards' }).finished);
+          return half;
+        });
+        const burst = el('div', { class: 'ff-reaper-pixels', 'aria-hidden': 'true' });
+        actor.node.append(burst);
+        const box = sprite.getBoundingClientRect();
+        for (let i = 0; i < 144; i++) {
+          const angle = i * 2.39996;
+          const radius = 15 + (i % 23) * 2.6;
+          const pixel = el('i', { style: `background:${['#a081d4', '#672d92', '#f23a54', '#ffe1f0'][i % 4]};left:${Math.cos(angle) * box.width * .32}px;top:${Math.sin(i * .77) * box.height * .36 - box.height * .48}px` });
+          burst.append(pixel);
+          animations.push(pixel.animate([
+            { opacity: 0, transform: 'none' },
+            { opacity: 1, offset: .17 },
+            { opacity: 0, transform: `translate(${Math.cos(angle) * radius}px,${Math.sin(angle) * radius - 12}px) rotate(${i % 6 * 45}deg)` },
+          ], { duration: 560 + i % 9 * 22, delay: 160 + i % 11 * 9, easing: 'ease-out', fill: 'both' }).finished);
+        }
+        actor.node.classList.add('is-executed');
+        await Promise.allSettled(animations);
+        label.remove();
+        burst.remove();
+        layers.forEach(layer => layer.remove());
+      },
       /** Life: a fallen fighter stands back up. */
       revive(ref) {
         const actor = actors.get(key(ref));
@@ -1580,7 +1627,7 @@
         actor.after = null;
         actor.loop = null;
         actor.next = 0;
-        actor.node.classList.remove('is-dead');
+        actor.node.classList.remove('is-dead', 'is-executed');
       },
       update(me, them) {
         const scene = $('#pb-scene');
@@ -1595,6 +1642,7 @@
         }
         for (const actor of actors.values()) {
           actor.node.classList.toggle('is-dead', !standing(actor.unit));
+          actor.node.classList.toggle('is-executed', Boolean(shownOf(actor.unit).executed));
           actor.node.classList.toggle('is-stunned', E.stunned(battle.game, actor.unit));
           actor.node.classList.toggle('is-focus', battle.view === (actor.unit.side === me ? 'ally' : 'enemy')
             && (actor.unit.side === me ? battle.focus.ally : battle.focus.enemy) === actor.unit.slot);
@@ -2384,7 +2432,7 @@
           break;
         case 'revive':
           // Life: they stand back up (the heal that follows brings their health back).
-          setShown(event.target, { alive: true, hp: 0 });
+          setShown(event.target, { alive: true, hp: 0, executed: false });
           fx(() => Scene.revive(event.target));
           cardsOf(event.target).forEach(node => node.classList.remove('is-dead'));
           fx(() => window.BattleFX?.reset(cardsOf(event.target)));
@@ -2469,7 +2517,20 @@
           fx(() => Scene.announce(event.target));
           if (event.why !== 'dead') { number(event.target, 'ENDED', 'small'); await wait(220); }
           break;
+        case 'executed':
+          setShown(event.target, { hp: 0 });
+          setHp(event.target, 0);
+          number(event.target, 'EXECUTED', 'executed');
+          if (recentMove) { recentMove.note = 'Executed'; renderRecent(); }
+          await within(fx(() => Scene.execute(event.target)), 1200);
+          break;
         case 'death': {
+          if (event.executed) {
+            setShown(event.target, { alive: false, executed: true });
+            fx(() => Scene.announce(event.target));
+            cardsOf(event.target).forEach(node => node.classList.add('is-dead'));
+            break;
+          }
           // They fall once the killing hit has shown: the hit's own animation finishes, then the fall follows on.
           fx(() => Scene.play(event.target, 'ko', { hold: true, afterCurrent: true }));
           await within(hurting.get(shownKey(event.target)), 900);

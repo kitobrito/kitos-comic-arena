@@ -535,10 +535,10 @@
     group: 'villain',
     job: 'Boss', // the title under his name (kito, Dec 27)
     description: 'A lord of the night who drinks the blood of his prey. The weaker his enemies grow, the harder his claws, gaze and fangs bite, and when he is in danger he scatters into mist or a swarm of bats.',
-    unlock: 'Mission: win 8 battles with a job character',
+    unlock: 'Mission: unlock Astos and win 8 battles with a job character',
     // Locked until the player wins 8 battles (practice, Quick or Ranked) with a job character on their team (they don't have to be in a row).
-    mission: { id: 'vampire-lord', name: 'The Vampire Lord', wins: 8, group: 'job',
-      text: 'Win 8 battles with a job character on your team: practice, Quick and Ranked wins all count. They don\'t have to be in a row.' },
+    mission: { id: 'vampire-lord', name: 'The Vampire Lord', wins: 8, group: 'job', requiresMission: 'astos',
+      text: 'Win 8 battles with a job character on your team: practice, Quick and Ranked wins all count. They don\'t have to be in a row. Unlock Astos first.' },
     portrait: 'art/vampire-lord-face-v2-pixel.png',
     render: 'art/vampire-lord-full-body-v2-pixel.png',
     // Battlefield sprite cut from kito's Vampire Lord sheet. Gaze is the cast and eye beam rows together;
@@ -1099,6 +1099,52 @@
     ],
   };
 
+  const astos = {
+    id: 'astos',
+    group: 'villain',
+    name: 'Astos',
+    job: 'Boss',
+    description: 'The Dark Elf king twists time and cloaks his allies in fog. His lightning can leave a slowed enemy helpless against the Reaper.',
+    unlock: 'Mission: The Dark Elf',
+    mission: { id: 'astos', name: 'The Dark Elf', wins: 4, streak: 4, group: 'job',
+      text: 'Win 4 battles in a row with at least one Job character on your team. Practice, Quick and Ranked wins count.' },
+    portrait: 'art/astos-face-pixel.png',
+    render: 'art/astos-full-body-pixel.png',
+    mainAether: 'intelligence',
+    sprite: { base: 'art/sprites/astos-', w: 150, h: 132, ax: 62, feet: 125, faces: 'right',
+      frames: { idle: 5, hurt: 3, walk: 5, victory: 4, ko: 4, cast: 3, charge: 5, bolt: 2, lightning: 4,
+        slow: 3, hourglass: 4, fog: 3, 'fog-cloud': 4, reaper: 3, 'reaper-cut': 5 },
+      overlays: { hourglass: { w: 48, h: 52, feet: 123 }, 'fog-cloud': { w: 150, h: 70, feet: 88 },
+        'reaper-cut': { w: 215, h: 164, feet: 137 } } },
+    skills: [
+      {
+        id: 'astos-bolt', name: 'Bolt', icon: 'art/astos-bolt-px36.png', windup: 'charge', anim: 'bolt', projectile: 'lightning',
+        description: 'Deals 25 piercing damage to one enemy and paralyzes their cooldowns and stuns their helpful skills for 2 turns. An enemy affected by Slow is fully stunned instead.',
+        cost: ['intelligence'], cooldown: 1, classes: ['Magical', 'Instant'], target: 'enemy',
+        effects: [{ type: 'damage', amount: 25, piercing: true }, { type: 'boltStun', turns: 2 }, { type: 'freeze', turns: 2 }],
+      },
+      {
+        id: 'astos-slow', name: 'Slow', icon: 'art/astos-slow-px36.png', anim: 'slow', overlay: 'hourglass', overlayWait: 100,
+        description: 'For 3 turns, one enemy’s cooldowns are increased by 2 turns. Their next harmful skill deals half damage, hits each target at most once, and any effects that would last longer than 1 turn last just 1 turn. Slow then ends. Cannot be used on an enemy already affected by Slow.',
+        cost: ['random'], cooldown: 1, classes: ['Tactical', 'Instant'], target: 'enemy', unlessAffected: true,
+        effects: [{ type: 'slow', turns: 3 }],
+      },
+      {
+        id: 'astos-fog', name: 'Fog', icon: 'art/astos-fog-px36.png', anim: 'fog', overlay: 'fog-cloud', overlayWait: 120,
+        description: 'For 2 turns, the team’s skills cannot miss. The first enemy Physical skill used on each ally during the first turn misses them. During the second turn, the first enemy Magical skill used on each ally misses them. Fog cannot be ignored.',
+        cost: ['intelligence', 'wisdom'], cooldown: 4, classes: ['Tactical', 'Instant', 'True'], target: 'allies',
+        effects: [{ type: 'fog', turns: 2, lingers: true }],
+      },
+      {
+        id: 'astos-reaper', name: 'Reaper', icon: 'art/astos-reaper-px36.png', anim: 'reaper', overlay: 'reaper-cut', overlayWait: 160,
+        description: 'Instantly defeats one enemy. Astos must be in Fog, and the enemy must still be fully stunned by the improved Bolt. Slow itself does not have to be active.',
+        cost: ['random'], cooldown: 3, classes: ['Magical', 'Instant'], target: 'enemy',
+        requires: { reaper: true },
+        effects: [{ type: 'execute' }],
+      },
+    ],
+  };
+
   const roster = [
     warrior,
     monk,
@@ -1110,6 +1156,7 @@
     master, // a job: the Black Belt unlocks him (kito, Dec 29)
     knight, // a job: the Warrior unlocks him (kito, Dec 29)
     blackWizard, // a job: the Black Mage unlocks him (kito, Dec 29)
+    astos,
     vampireLord,
     lich,
     marilith, // before Tiamat (kito, Dec 28)

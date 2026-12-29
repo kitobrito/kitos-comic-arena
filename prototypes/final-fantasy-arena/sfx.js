@@ -106,6 +106,10 @@
     'black-wizard-qake': 'big-hit',               // big hit (100_se05), the ground splitting
     'black-wizard-zap': 'thundara',               // Thundara, the lightning ball
     'black-wizard-bane': 'poison-gas',            // poison gas (107_se25), the cloud
+    'astos-bolt': 'thundara',
+    'astos-slow': 'paralyzing-gaze',
+    'astos-fog': 'poison-gas',
+    'astos-reaper': 'knife-slash',
     'black-wizard-nuke': 'fira',                  // Fira, the blast
   };
   const CLASS_SOUNDS = {

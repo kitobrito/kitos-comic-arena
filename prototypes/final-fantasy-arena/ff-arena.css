@@ -1877,3 +1877,31 @@ body.ff-hide-field .ff-card.is-dead .ff-card-tags { display: none; }
 .ff-tip .ff-tip-line { margin-top: 4px; }
 .ff-tip .ff-tip-line b { color: #fff; font-weight: 700; }
 .ff-tip .ff-tip-hint { color: #b8c4ff; font-size: 12.5px; }
+
+
+/* Astos's Reaper cuts the visible sprite before the pieces dissolve. */
+.ff-number.executed, .ff-reaper-label {
+  color: #ef233c;
+  font-size: clamp(18px, 3.5vw, 36px);
+  letter-spacing: .05em;
+  text-shadow: 0 2px #670915, 0 5px #34030a, 0 0 12px #ff3554;
+}
+.ff-reaper-label {
+  position: absolute;
+  z-index: 7;
+  left: 0;
+  bottom: calc(var(--sprite-h) * .82);
+  font: 800 clamp(8px, 1vw, 15px)/1 var(--ff-title);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.pb-actor.is-executed > .pb-sheet:not(.ff-reaper-half),
+.pb-actor.is-executed > .pb-still:not(.ff-reaper-half) { visibility: hidden; }
+.ff-reaper-half, .ff-reaper-pixels { pointer-events: none; }
+.ff-reaper-pixels { position: absolute; left: 0; top: 0; z-index: 6; }
+.ff-reaper-pixels > i {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  box-shadow: 0 0 2px #a939a2;
+}

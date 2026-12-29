@@ -32,9 +32,9 @@
     // Knight (kito, Dec 29): Sword Lunge's taunt, and Shield Throw ending their active harmful non-Instant skills.
     'taunt', 'cancelActive',
     // Black Wizard (kito, Dec 29): QAKE leaves enemies Fractured and ZAP! leaves them Electrified.
-    'fracture', 'electrify']);
+    'fracture', 'electrify', 'slow', 'boltStun', 'execute']);
   // White Mage's Silence: while it lasts, a skill the target uses keeps only these.
-  const DAMAGING = new Set(['damage', 'afflict', 'comboStrike', 'channel', 'chain', 'bleed', 'leech']);
+  const DAMAGING = new Set(['damage', 'afflict', 'comboStrike', 'channel', 'chain', 'bleed', 'leech', 'execute']);
   // The Vampire Lord's skills that do more to a target at this much health or less.
   const LOW_HP = 50;
   // Pickpocket's five items, in the order kito listed them.
@@ -276,6 +276,7 @@
     let tax = skill.empty ? 0 : Math.max(0, ...statusesOf(game, unit, 'tax').map(status => status.amount));
     // Stop Time: while it waits for the next harmful skill, the user's other skills cost more random aether.
     if (!skill.empty) tax += statusesOf(game, unit, 'fastChannel').filter(status => status.skillId !== skill.id).reduce((sum, status) => sum + (status.selfTax || 0), 0);
+    if (statusesOf(game, unit, 'slow').length) result = { ...result, cooldown: result.cooldown + 2 };
     if (tax) result = { ...result, cost: [...result.cost, ...Array(tax).fill('random')] };
     return result;
   }
@@ -320,6 +321,12 @@
    * Who a skill can be used on right now: { mode, candidates }. mode 'one' picks one of the candidates, 'two' picks
    * two different ones, 'random' hits `count` of them at random when used, and 'all' hits every one.
    */
+  function canReap(game, source, target) {
+    return target.side !== source.side &&
+      fromCaster(game, source, 'fog', source).length > 0 &&
+      fromCaster(game, target, 'stun', source).some(status => status.fullBolt);
+  }
+
   function targets(game, unit, index) {
     const skill = effectiveSkill(game, unit, index);
     if (!skill || skill.empty) return { mode: 'one', candidates: [] };
@@ -327,6 +334,7 @@
       .filter(enemy => !isHarmful(skill) || reachable(game, enemy, skill))
       // Metsubushi (kito, Dec 29: "make it unusable on an already affected enemy"): not on an enemy who still has its effects.
       .filter(enemy => !skill.unlessAffected || !live(game, enemy).some(status => status.harmful && status.skillId === skill.id));
+    if (skill.requires?.reaper) enemies = enemies.filter(enemy => canReap(game, unit, enemy));
     // Sword Lunge's taunt (kito, Dec 29: "forces them to only be able to target Knight with new harmful skills for 1 turn"):
     // while the Knight is up, a harmful skill of theirs can only be used on him, a skill on the whole team included.
     const taunt = isHarmful(skill) && statusesOf(game, unit, 'taunt').map(status => unitAt(game, status.to)).find(to => to?.alive);
@@ -598,7 +606,8 @@
   const vsBonus = (game, source, target, holder) => (holder?.vsKind && holder.vsAmount && fromCaster(game, target, holder.vsKind, source).length
     ? holder.vsAmount : 0);
   function hurt(game, source, target, amount, skill, events, { piercing = false, affliction = false, fromSkill = false, direct = false, noWrath = false, linked = false } = {}) {
-    if (!target.alive) return 0;
+    if (!target.alive || skill.slowHits?.has(target)) return 0;
+    skill.slowHits?.add(target);
     // A skill of the Affliction class deals affliction damage with every hit.
     if (classesOf(skill).includes('Affliction')) affliction = true;
     // A character who ignores damage takes none from the other team, unless the skill is True.
@@ -625,6 +634,7 @@
     // Sleep: the next skill that damages them hits harder, and any damage wakes them.
     const sleep = statusesOf(game, target, 'sleep')[0];
     if (sleep && fromSkill) damage += sleep.bonus;
+    if (skill.slowHits) damage = Math.round(damage / 2);
     if (sleep && damage > 0) {
       target.statuses.filter(status => status.kind === 'sleep').forEach(status => { status.until = game.turn; });
       events.push({ type: 'wake', target: ref(target) });
@@ -677,25 +687,29 @@
       else addStatus(game, source, target, { type: 'healBlock', turns: 1 }, source.fighter.passive, events);
     }
     const dealt = before - target.hp;
-    if (target.hp <= 0) {
-      target.alive = false;
-      target.statuses = target.statuses.filter(status => status.permanent && status.harmful);
-      target.combo = 0;
-      target.wrath = 0;
-      events.push({ type: 'death', target: ref(target), killer: ref(source), killerId: source.id, skillId: skill.id });
-      game.log.push(`${target.fighter.name} is defeated.`);
-      // Soulbound effects end when their user dies, and so do Ongoing, Control and Channeled ones (Instant ones carry on).
-      for (const team of game.teams) for (const unit of team) {
-        for (const status of live(game, unit)) {
-          if (status.casterSide !== target.side || status.casterSlot !== target.slot) continue;
-          if (!status.soulbound && (!status.action || status.action === 'Instant')) continue;
-          status.until = game.turn;
-          events.push({ type: 'cancel', target: ref(unit), skill: status.skill, kind: status.kind, why: 'dead' });
-        }
-      }
-    }
+    if (target.hp <= 0) defeat(game, source, target, skill, events);
     if (dealt > 0 && target.alive) linkedPoison(game, source, target, skill, events);
     return dealt;
+  }
+
+  function defeat(game, source, target, skill, events, executed = false) {
+    target.hp = 0;
+    if (executed) target.executed = true;
+    target.alive = false;
+    target.statuses = target.statuses.filter(status => status.permanent && status.harmful);
+    target.combo = 0;
+    target.wrath = 0;
+    events.push({ type: 'death', target: ref(target), killer: ref(source), killerId: source.id, skillId: skill.id, ...(executed ? { executed: true } : {}) });
+    game.log.push(`${target.fighter.name} is defeated.`);
+    // Soulbound effects end when their user dies, and so do Ongoing, Control and Channeled ones (Instant ones carry on).
+    for (const team of game.teams) for (const unit of team) {
+      for (const status of live(game, unit)) {
+        if (status.casterSide !== target.side || status.casterSlot !== target.slot) continue;
+        if (!status.soulbound && (!status.action || status.action === 'Instant')) continue;
+        status.until = game.turn;
+        events.push({ type: 'cancel', target: ref(unit), skill: status.skill, kind: status.kind, why: 'dead' });
+      }
+    }
   }
 
   /**
@@ -816,17 +830,38 @@
       return;
     }
     // An ignored harmful effect from the other team doesn't land, unless the skill is True (unignorable).
-    if (source.side !== target.side && HARMFUL.has(effect.type) && !tagged(skill, 'True') && ignores(game, target, effect.type)) {
+    const ignoreKind = effect.type === 'boltStun' ? 'stun' : effect.type;
+    if (source.side !== target.side && HARMFUL.has(effect.type) && !tagged(skill, 'True') && ignores(game, target, ignoreKind)) {
       events.push({ type: 'ignored', target: ref(target), skill: skill.name });
       return;
     }
     // Knife Sharpener (ctx.boost) adds to every hit but affliction damage. Temper (ctx.temper) adds one stack's
     // damage to each hit until its stacks run out; only an improved Temper's stacks work on affliction damage (kito, Dec 28).
     const strike = (amount, affliction = false) => {
+      if (skill.slowHits?.has(target)) return 0;
       const tempered = spendTemper(game, ctx.temper, events, source, affliction);
       return Math.round(amount * ctx.scale) + ctx.bonus + (affliction ? 0 : ctx.boost || 0) + tempered;
     };
     switch (effect.type) {
+      case 'slow':
+        addStatus(game, source, target, effect, skill, events);
+        delayCooldowns(game, target, 2, events, skill);
+        break;
+      case 'boltStun': {
+        const fullBolt = fromCaster(game, target, 'slow', source).length > 0;
+        addStatus(game, source, target, { ...effect, type: 'stun', only: fullBolt ? undefined : 'helpful' },
+          skill, events, { fullBolt });
+        break;
+      }
+      case 'fog':
+        addStatus(game, source, target, effect, skill, events);
+        break;
+      case 'execute':
+        if (canReap(game, source, target)) {
+          events.push({ type: 'executed', target: ref(target), skill: skill.name });
+          defeat(game, source, target, skill, events, true);
+        }
+        break;
       // Dagger Stab: piercing when this cast spends a Luck point on its critical strike (ctx.lucky).
       case 'damage': {
         // NUKE (`consume`): this much more for each of the user's other skills affecting them, then those effects end.
@@ -859,6 +894,7 @@
         // `now` is a bigger first hit (Fira); `once` deals it all at once with nothing after.
         if (!effect.once) {
           addStatus(game, source, target, effect, skill, events, {
+            ...(skill.slowHits && effect.delay ? { until: game.turn + 3, halfDamage: true } : {}),
             ...(effect.damageDown && !ctx.silence ? { damageDown: effect.damageDown } : {}), ...(effect.noWrath ? { noWrath: true } : {}),
             // Poison Gas: more affliction damage when the user's other skills damage them (see linkedPoison).
             ...(effect.extraOnHit && !ctx.silence ? { extraOnHit: effect.extraOnHit, extraOnHitMax: effect.extraOnHitMax || 1 } : {}),
@@ -928,7 +964,7 @@
       }
       case 'chain':
         hurt(game, source, target, strike(effect.amount), skill, events, { piercing: effect.piercing, fromSkill: true });
-        addStatus(game, source, source, { ...effect, turns: game.teams[target.side].length }, skill, events,
+        if (!skill.slowHits) addStatus(game, source, source, { ...effect, turns: game.teams[target.side].length }, skill, events,
           { struck: [target.slot], enemySide: target.side, harmful: false });
         break;
       case 'comboStrike': {
@@ -978,6 +1014,7 @@
         if (!target.alive) {
           // Life on a fallen ally: they stand back up with the heal as their health, and Life's cooldown grows for good.
           target.alive = true;
+          delete target.executed;
           target.hp = 0;
           target.statuses = target.statuses.filter(status => status.permanent && status.harmful);
           target.combo = 0;
@@ -1226,13 +1263,19 @@
     try { plan.forEach((entry, order) => {
       if (game.winner !== null) return;
       const unit = game.teams[side][entry.slot];
-      const skill = skills[order];
+      let skill = skills[order];
       // Who it reaches is settled before its cooldown starts: Flee's slot turns into Swarm of Bats as soon as Flee cools down.
       const { mode, candidates } = targets(game, unit, entry.skill);
       const readyAgain = game.turn + 2 * (skill.cooldown + 1);
       if (perSkill(unit.fighter.skills[entry.skill])) unit.readyBy = { ...unit.readyBy, [skill.id]: readyAgain };
       else unit.readyAt[entry.skill] = readyAgain;
       if (!unit.alive || (blocked(game, unit, skill) && !(skill.whileStunned && !has(game, unit, 'busy')))) return;
+      const slowed = isHarmful(skill) ? statusesOf(game, unit, 'slow')[0] : null;
+      if (slowed) {
+        slowed.until = game.turn;
+        events.push({ type: 'cancel', target: ref(unit), skill: slowed.skill, kind: 'slow', why: 'new skill' });
+        skill = { ...skill, hits: 1, slowHits: new Set() };
+      }
       game.cast = (game.cast || 0) + 1;
       // Ruse (kito, Dec 29: "After Knight uses 3 new skills, the next enemy harmful skill used on him will miss. This effect
       // cannot stack"): each new skill he uses counts, while he doesn't already hold the miss; the third gives it to him,
@@ -1372,6 +1415,12 @@
       const silence = statusesOf(game, unit, 'silence')[0];
       let effects = silence ? skill.effects.filter(effect => !ALLY_SIDE.has(effect.on) && DAMAGING.has(effect.type)) : skill.effects;
       // Used from Stealth, each of its hits deals `stealthBonus` more (Shuriken's two hits, Fukiya's hit every turn).
+      if (slowed) {
+        effects = effects.filter(effect => effect.type !== 'bounce').map(effect => {
+          if (!(effect.turns > 1 || effect.permanent || effect.endless || effect.lingers)) return effect;
+          return { ...effect, turns: 1, permanent: false, endless: false, lingers: false };
+        });
+      }
       if (fromStealth && skill.stealthBonus) {
         effects = effects.map(effect => ((effect.type === 'damage' || effect.type === 'afflict') && !ALLY_SIDE.has(effect.on)
           ? { ...effect, amount: effect.amount + skill.stealthBonus } : effect));
@@ -1402,7 +1451,8 @@
         return;
       }
       // Blinded: their next harmful skill (of the classes the blind names) misses and does nothing. The blind is used up.
-      const blindness = harmful ? statusesOf(game, unit, 'blind').find(status => matches(status.against, classesOf(skill))) : null;
+      const sureHit = has(game, unit, 'fog');
+      const blindness = harmful && !sureHit ? statusesOf(game, unit, 'blind').find(status => matches(status.against, classesOf(skill))) : null;
       if (blindness) {
         // A full blind (Metsubushi) ends after this skill whatever it was (see above); any other blind is used up now.
         if (!blindness.full) blindness.until = game.turn;
@@ -1414,17 +1464,21 @@
         sweep(game, events);
         return;
       }
-      // Ruse: the skill misses the Knight (only him: the rest of a skill on his whole team still lands), and the effect is
-      // used up.
-      if (harmful) {
+      // Fog and Ruse make the skill miss only the protected target, consuming that protection.
+      if (harmful && !sureHit) {
         for (const target of [...hit]) {
           if (target.side === unit.side) continue;
-          const ruse = statusesOf(game, target, 'ruse')[0];
-          if (!ruse) continue;
-          ruse.until = game.turn;
+          const fog = statusesOf(game, target, 'fog').find(status => {
+            const phase = Math.floor((game.turn - status.at) / 2);
+            return phase < 2 && phase !== status.usedPhase && matches([phase === 0 ? 'Physical' : 'Magical'], classesOf(skill));
+          });
+          const dodge = fog || statusesOf(game, target, 'ruse')[0];
+          if (!dodge) continue;
+          if (fog) fog.usedPhase = Math.floor((game.turn - fog.at) / 2);
+          else dodge.until = game.turn;
           hit = hit.filter(other => other !== target);
-          events.push({ type: 'dodge', actor: ref(unit), target: ref(target), name: skill.name, by: ruse.skill, all: !hit.length });
-          game.log.push(`${target.fighter.name}'s ${ruse.skill}: ${unit.fighter.name}'s ${skill.name} misses ${target.fighter.name}.`);
+          events.push({ type: 'dodge', actor: ref(unit), target: ref(target), name: skill.name, by: dodge.skill, all: !hit.length });
+          game.log.push(`${target.fighter.name}'s ${dodge.skill}: ${unit.fighter.name}'s ${skill.name} misses ${target.fighter.name}.`);
         }
         if (!hit.length) {
           windCrystal(game, unit, events);
@@ -1439,7 +1493,7 @@
       if (harmful && !tagged(skill, 'Uncounterable')) {
         for (const target of hit) {
           if (target.side === unit.side) continue;
-          const counter = statusesOf(game, target, 'counter').find(status => matches(status.against, classesOf(skill)));
+          const counter = statusesOf(game, target, 'counter').find(status => (!sureHit || !status.miss) && matches(status.against, classesOf(skill)));
           if (!counter) continue;
           counter.until = game.turn;
           // Evasion Guard's counter makes the skill miss: the guard plays on the Master who set it (`owner`).
@@ -1585,7 +1639,7 @@
         const source = game.teams[status.casterSide][status.casterSlot] || unit;
         const skill = { name: status.skill, id: status.skillId, icon: status.icon, classes: status.classes, unignorable: status.unignorable };
         if (status.kind === 'afflict') {
-          hurt(game, source, unit, status.amount + vsBonus(game, source, unit, status), skill, events, { affliction: true, noWrath: status.noWrath });
+          hurt(game, source, unit, status.amount + vsBonus(game, source, unit, status), status.halfDamage ? { ...skill, slowHits: new Set() } : skill, events, { affliction: true, noWrath: status.noWrath });
           if (status.damageDown) lowerDamage(game, source, unit, status.damageDown, skill, events);
           if (status.freezes && unit.alive && !ignores(game, unit, 'freeze')) {
             addStatus(game, source, unit, { type: 'freeze', turns: status.freezes }, skill, events);
@@ -1710,7 +1764,8 @@
       if (effect.type === 'channel') score += effect.amount * (effect.endless ? 3 : effect.turns || 1);
       if (effect.type === 'chain') score += effect.amount * 2;
       if (effect.type === 'comboStrike') score += effect.perPoint * unit.combo;
-      if (effect.type === 'stun' || effect.type === 'sleep') score += 12;
+      if (effect.type === 'stun' || effect.type === 'sleep' || effect.type === 'boltStun' || effect.type === 'slow') score += 12;
+      if (effect.type === 'execute') score += MAX_HP;
       if (effect.type === 'bleed' && unit.luck >= (effect.luck || 0)) score += effect.amount * effect.turns;
       if (effect.type === 'steal') score += 8;
       if (effect.type === 'leech') score += effect.amount * (effect.turns || 1);
