@@ -18,6 +18,8 @@
   else root.FFArenaEngine = engine;
 }(typeof globalThis !== 'undefined' ? globalThis : this, () => {
   const AETHER = ['strength', 'intelligence', 'vitality', 'wisdom'];
+  // Players call aether by its colour, so the battle log does too.
+  const AETHER_WORDS = { strength: 'Red', intelligence: 'Blue', vitality: 'Green', wisdom: 'White' };
   const COST_TYPES = [...AETHER, 'random'];
   const HARMFUL = new Set(['damage', 'afflict', 'stun', 'comboStrike', 'channel', 'chain', 'sleep', 'tax', 'bleed', 'steal', 'silence',
     'leech', 'freeze', 'mark', 'expose', 'burnAether', 'stealAether', 'healBlock', 'damageDown', 'vulnerable',
@@ -214,8 +216,10 @@
     if (skill?.swap) return (unit.readyBy?.[skill.id] || 0) > nextOwnTurn(game, unit) ? skill.swap : skill;
     return (skill?.jack && unit.jack && skill.jack[unit.jack]) || skill;
   }
-  // A slot whose skills keep a cooldown each (Red Mage's slot 1, Flee and Swarm of Bats).
-  const perSkill = skill => Boolean(skill?.jack || skill?.swap);
+  // A slot whose skills keep a cooldown each (Flee and Swarm of Bats, Pickpocket and Mug). Red Mage's slot 1 is not one:
+  // kito, Dec 28: whichever skill she uses there, the slot itself goes on that skill's cooldown and stays on it when it
+  // changes to a different skill.
+  const perSkill = skill => Boolean(skill?.swap);
   const nextOwnTurn = (game, unit) => (unit.side === active(game) ? game.turn : game.turn + 1);
 
   /** The skill as it works right now: a mode the user is in can change its cost, targets or effects, or make it hit twice. */
@@ -321,8 +325,8 @@
   }
 
   /**
-   * The turn a slot's skill is ready again. Red Mage's slot 1 keeps a cooldown for each of its skills, so a
-   * cooldown follows the skill that was used (Blizzard) and not the slot: the others stay ready when they come up.
+   * The turn a slot's skill is ready again. Flee's and Pickpocket's slots keep a cooldown for each of their skills;
+   * every other slot, Red Mage's slot 1 included, keeps one cooldown for the slot, whichever skill sits in it.
    */
   const readyTurn = (game, unit, index) => (perSkill(unit.fighter.skills[index])
     ? (unit.readyBy?.[skillAt(game, unit, index).id] || 0) : unit.readyAt[index]);
@@ -434,12 +438,27 @@
     return status;
   }
 
-  /** Temper is used up by the first non-affliction damage its holder deals. */
-  function useTemper(game, unit, events) {
-    for (const status of live(game, unit, 'temper')) {
+  /**
+   * Temper: each hit by its holder spends one stack and gets that stack's extra damage (kito, Dec 28: "If the skill
+   * hits more than once each hit will use a stack"). A non-affliction hit spends the oldest stack; an affliction hit
+   * spends only a stack from an improved Temper, which boosts every damage type. The effect ends with its last stack.
+   */
+  const temperCharges = status => (status.charges || Array.from({ length: status.stacks || 1 }, () => status.amount / (status.stacks || 1)))
+    .map(charge => (typeof charge === 'number' ? { amount: charge, all: false } : charge));
+  function spendTemper(game, status, events, unit, affliction) {
+    if (!status || status.until <= game.turn) return 0;
+    const charges = temperCharges(status);
+    const index = affliction ? charges.findIndex(charge => charge.all) : 0;
+    if (index < 0 || !charges.length) return 0;
+    const [spent] = charges.splice(index, 1);
+    status.charges = charges;
+    status.stacks = charges.length;
+    status.amount = charges.reduce((sum, charge) => sum + charge.amount, 0);
+    if (!charges.length) {
       status.until = game.turn;
       events.push({ type: 'used', target: ref(unit), kind: 'temper', skill: status.skill });
     }
+    return spent.amount;
   }
 
   function addCombo(source, amount, events) {
@@ -466,28 +485,31 @@
     const items = [];
     for (let i = 0; i < count && left.length; i++) items.push(left.splice(Math.floor(game.random() * left.length) % left.length, 1)[0]);
     events.push({ type: 'steal', actor: ref(source), target: ref(target), items });
+    game.log.push(`${source.fighter.name} steals ${items.map(item => ITEM_NAMES[item]).join(' and ')} from ${target.fighter.name}.`);
     for (const item of items) {
       if (item === 'health') {
         const healed = restoreHealth(game, source, 15);
         events.push({ type: 'heal', target: ref(source), amount: healed, hp: source.hp, skill: 'Health Potion' });
       } else if (item === 'mana') {
         const pool = game.aether[target.side];
-        const has = ['strength', 'wisdom'].filter(type => pool[type] > 0);
+        // Any color they have (kito, Dec 28; it used to be only Red or White).
+        const has = AETHER.filter(type => pool[type] > 0);
         if (has.length) {
           const type = pickOne(game, has);
           pool[type] -= 1;
           game.aether[source.side][type] += 1;
-          events.push({ type: 'drain', actor: ref(source), target: ref(target), from: target.side, to: source.side, aether: type });
+          events.push({ type: 'drain', actor: ref(source), target: ref(target), from: target.side, to: source.side, aether: type, skill: skill.name, item: 'mana' });
+          game.log.push(`${source.fighter.name}'s Mana Potion steals 1 ${AETHER_WORDS[type]} Aether from ${target.fighter.name}'s team.`);
         }
       } else if (item === 'knife') {
         addStatus(game, source, source, { type: 'boost', amount: 5, turns: 3 }, itemSource(skill, 'knife', 'Knife Sharpener'), events, { harmful: false });
       } else if (item === 'ring') {
-        addStatus(game, source, source, { type: 'defense', amount: 15, turns: 2 }, itemSource(skill, 'ring', 'Iron Ring'), events, { harmful: false });
+        // Permanent: lasts until it is broken (kito, Dec 28).
+        addStatus(game, source, source, { type: 'defense', amount: 15, permanent: true }, itemSource(skill, 'ring', 'Iron Ring'), events, { harmful: false });
       } else if (item === 'coin') {
         addLuck(source, 1, events);
       }
     }
-    game.log.push(`${source.fighter.name} steals ${items.map(item => ITEM_NAMES[item]).join(' and ')} from ${target.fighter.name}.`);
     return items;
   }
   const ITEM_NAMES = { health: 'a Health Potion', mana: 'a Mana Potion', knife: 'a Knife Sharpener', ring: 'an Iron Ring', coin: 'a Lucky Coin' };
@@ -680,15 +702,10 @@
       events.push({ type: 'ignored', target: ref(target), skill: skill.name });
       return;
     }
-    // Knife Sharpener (ctx.boost) adds to every hit but affliction damage. Temper (ctx.temper) adds to the first
-    // non-affliction hit only, then it is used up (kito, Dec 28).
+    // Knife Sharpener (ctx.boost) adds to every hit but affliction damage. Temper (ctx.temper) adds one stack's
+    // damage to each hit until its stacks run out; only an improved Temper's stacks work on affliction damage (kito, Dec 28).
     const strike = (amount, affliction = false) => {
-      let tempered = 0;
-      if (!affliction && ctx.temper) {
-        tempered = ctx.temper;
-        ctx.temper = 0;
-        useTemper(game, source, events);
-      }
+      const tempered = spendTemper(game, ctx.temper, events, source, affliction);
       return Math.round(amount * ctx.scale) + ctx.bonus + (affliction ? 0 : ctx.boost || 0) + tempered;
     };
     switch (effect.type) {
@@ -737,8 +754,8 @@
         const type = pickOne(game, owned);
         pool[type] -= 1;
         game.aether[source.side][type] += 1;
-        events.push({ type: 'drain', actor: ref(source), target: ref(target), from: target.side, to: source.side, aether: type });
-        game.log.push(`${source.fighter.name}'s ${skill.name} steals 1 ${type} aether from ${target.fighter.name}'s team.`);
+        events.push({ type: 'drain', actor: ref(source), target: ref(target), from: target.side, to: source.side, aether: type, skill: skill.name });
+        game.log.push(`${source.fighter.name}'s ${skill.name} steals 1 ${AETHER_WORDS[type]} Aether from ${target.fighter.name}'s team.`);
         break;
       }
       case 'mark': case 'expose': case 'busy': case 'damageDown':
@@ -754,8 +771,8 @@
         if (owned.length) {
           const type = pickOne(game, owned);
           pool[type] -= 1;
-          events.push({ type: 'burn', actor: ref(source), target: ref(target), side: target.side, aether: type });
-          game.log.push(`${source.fighter.name}'s ${skill.name} removes 1 ${type} aether from ${target.fighter.name}'s team.`);
+          events.push({ type: 'burn', actor: ref(source), target: ref(target), side: target.side, aether: type, skill: skill.name });
+          game.log.push(`${source.fighter.name}'s ${skill.name} removes 1 ${AETHER_WORDS[type]} Aether from ${target.fighter.name}'s team.`);
         }
         break;
       }
@@ -788,7 +805,16 @@
         events.push({ type: 'crit', actor: ref(source), target: ref(target) });
         addStatus(game, source, target, effect, skill, events, { until: game.turn + 2 * effect.turns + 1 });
         break;
-      case 'steal': steal(game, source, target, ctx.steals || effect.count || 1, skill, events); break;
+      case 'steal': {
+        // Pickpocket and Mug: a Luck point, if he has one, buys 1 more item (kito, Dec 28).
+        let count = ctx.steals || effect.count || 1;
+        if (effect.luck && (source.luck || 0) >= effect.luck) {
+          addLuck(source, -effect.luck, events);
+          count += 1;
+        }
+        steal(game, source, target, count, skill, events);
+        break;
+      }
       case 'cleanse': {
         // Cleanse: takes off every effect of that kind on them ('harmful' or 'helpful' for all of those).
         const before = target.statuses.length;
@@ -833,15 +859,18 @@
         game.log.push(`${source.fighter.name}'s ${skill.name} affects ${target.fighter.name}.`);
         break;
       case 'temper': {
-        // Temper (kito, Dec 28): the next non-affliction damage they deal is `amount` higher. It stays until they deal
-        // some, and each new Temper adds to the same effect (stacks), so two casts make that hit 10 higher.
+        // Temper (kito, Dec 28): each stack makes one of their hits `amount` higher: non-affliction hits, or any damage
+        // with `all` (an improved Temper). Stacks stay until used; each new Temper adds a stack to the same effect,
+        // and a skill that hits more than once uses one per hit.
+        const charge = { amount: effect.amount, all: Boolean(effect.all) };
         const held = live(game, target, 'temper')[0];
         if (held) {
+          held.charges = [...temperCharges(held), charge];
           held.amount += effect.amount;
-          held.stacks += 1;
+          held.stacks = held.charges.length;
           events.push({ type: 'status', target: ref(target), kind: 'temper', harmful: false, skill: skill.name });
         } else {
-          addStatus(game, source, target, effect, skill, events, { until: Number.MAX_SAFE_INTEGER, stacks: 1, untilUsed: true, harmful: false });
+          addStatus(game, source, target, effect, skill, events, { until: Number.MAX_SAFE_INTEGER, stacks: 1, charges: [charge], untilUsed: true, harmful: false });
         }
         game.log.push(`${source.fighter.name}'s ${skill.name} affects ${target.fighter.name}.`);
         break;
@@ -1008,8 +1037,8 @@
         bonus: (boosted ? unit.fighter.passive.affinityBonus : 0) + (skill.bonus ? skill.bonus.damage * modeStacks(game, unit, skill.bonus.mode) : 0),
         // Knife Sharpener: more damage while it lasts (these stack), but not on affliction damage.
         boost: statusesOf(game, unit, 'boost').reduce((sum, status) => sum + status.amount, 0),
-        // Temper: extra damage on this skill's first non-affliction hit only (see strike in apply).
-        temper: statusesOf(game, unit, 'temper').reduce((sum, status) => sum + status.amount, 0),
+        // Temper: one stack of extra damage on each of this skill's non-affliction hits (see strike in apply).
+        temper: statusesOf(game, unit, 'temper')[0] || null,
       };
       // Silence: the skill keeps only its damage, and using it costs them more health afterwards.
       const silence = statusesOf(game, unit, 'silence')[0];
@@ -1287,7 +1316,7 @@
   }
 
   return {
-    AETHER, COST_TYPES, MAX_HP, EXCHANGE_COST, ITEMS, HARMFUL, DAMAGING, DAMAGE_CLASSES, ACTION_TYPES, TAGS, IGNORES,
+    AETHER, AETHER_WORDS, COST_TYPES, MAX_HP, EXCHANGE_COST, ITEMS, HARMFUL, DAMAGING, DAMAGE_CLASSES, ACTION_TYPES, TAGS, IGNORES,
     classesOf, actionOf, tagged, bypassing, halted, effectsOn,
     LOW_HP, create, active, unitAt, living, statusesOf, has, invulnerable, stunned, blocked, skillAt, modeStacks, total, affordable, autoPayment, targets, usable,
     cooldownLeft, effectiveSkill, affinityMatch, planCosts, checkPlan, checkPayment, execute, endTurn, exchange, surrender,

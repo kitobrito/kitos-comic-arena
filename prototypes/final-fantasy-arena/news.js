@@ -28,6 +28,30 @@
     link: { text: 'View Kraken in Characters & Skills', href: '/final-fantasy/characters?character=kraken' },
   },
   {
+    key: 'ff-arena-red-mage-slot-cooldown',
+    id: '6a211c1100000000000000ff',
+    date: '2026-12-28',
+    title: 'Red Mage: her first skill slot keeps its cooldown',
+    paragraphs: [
+      'When Red Mage uses the skill in her first slot, the slot itself now goes on that skill\'s cooldown. If her Aether changes the slot to a different skill next turn, the slot stays on cooldown until the cooldown ends.',
+      'For example, after Blizzard (1 turn cooldown), her first slot sits out her next turn even if it has become Sword Slice, Fira or Thundera. Sword Slice, Fira and Thundera have no cooldown, so they still leave the slot ready for her next turn.',
+    ],
+    sections: [{ character: 'red-mage', text: 'Jack of All Trades now says that slot 1 goes on the cooldown of whichever skill she used there, even if it changes to a different skill.' }],
+    link: { text: 'View Red Mage in Characters & Skills', href: '/final-fantasy/characters?character=red-mage' },
+  },
+  {
+    key: 'ff-arena-thief-items',
+    id: '6a211c1100000000000000fe',
+    date: '2026-12-28',
+    title: 'Thief: Luck buys an extra item, a lasting Iron Ring, and Mug hits for 15',
+    paragraphs: [
+      'Pickpocket and Mug now steal 1 more item when the Thief has a Luck point, and he consumes the point to do it. Pickpocket steals 2 instead of 1, and Mug 3 instead of 2.',
+      'The Iron Ring\'s 15 destructible defense is now permanent and lasts until it is broken. The Mana Potion can steal Aether of any color, not only Red or White. Mug deals 15 damage instead of 10.',
+    ],
+    sections: [{ character: 'thief', skills: ['thief-pickpocket', 'thief-mug', 'thief-gloves'], text: 'Pickpocket and Mug spend a Luck point for 1 more item. The Iron Ring and Mana Potion pictures under them show their new effects, and Mug now deals 15 damage.' }],
+    link: { text: 'View Thief in Characters & Skills', href: '/final-fantasy/characters?character=thief' },
+  },
+  {
     key: 'ff-arena-tester-access',
     id: '6a211c1100000000000000fd',
     date: '2026-12-28',
@@ -53,10 +77,11 @@
     date: '2026-12-28',
     title: 'Red Mage: Temper boosts the next hit and has no cooldown',
     paragraphs: [
-      'Temper no longer lasts 3 turns. Instead, the next non-affliction damage the ally deals is increased by 5, and Temper now has no cooldown. Use it again before they attack and it stacks: two Tempers add 10 to that hit. The extra damage stays until they deal non-affliction damage, and the ally’s effect shows how many times it has stacked.',
-      'If that skill hits more than once, only the first hit is increased. Affliction damage neither uses Temper nor gets the extra damage. Improved, Temper still reaches both allies.',
+      'Temper no longer lasts 3 turns. Instead, the ally’s next non-affliction hit is increased by 5, and Temper now has no cooldown. Use it again before they attack and it stacks: each stack boosts one hit by 5. The stacks stay until the ally uses them, and the ally’s effect shows how many are left.',
+      'If the ally’s skill hits more than once, each hit uses a stack, so two stacks make both hits of a two-hit skill 5 higher. A skill that hits once uses one stack and leaves the rest for later. Affliction damage neither uses a normal Temper stack nor gets its extra damage.',
+      'Improved Temper no longer reaches both allies. Instead it still goes on one ally, and its stack boosts any damage type on their next hit, affliction damage included.',
     ],
-    sections: [{ character: 'red-mage', skills: ['red-mage-temper'], text: 'Temper now boosts the ally’s next non-affliction hit by 5 (stacks) instead of lasting 3 turns, and its cooldown is now 0.' }],
+    sections: [{ character: 'red-mage', skills: ['red-mage-temper'], text: 'Temper now boosts the ally’s next non-affliction hit by 5 (stacks) instead of lasting 3 turns, each hit of a multi-hit skill uses a stack, its cooldown is now 0, and improved it boosts any damage type on one ally instead of reaching both allies.' }],
     link: { text: 'View Red Mage in Characters & Skills', href: '/final-fantasy/characters?character=red-mage' },
   },
   {
@@ -214,6 +239,11 @@
         title: 'Enemy aether is hidden',
         image: { src: 'art/news-hidden-aether.jpg', alt: 'The opponent box on a phone in the modern and classic layouts, showing the enemy\'s record, team health and characters with no aether' },
         text: 'You no longer see how much aether your opponent has. Their box still shows their record, team health and characters, and your own aether shows as before.',
+      },
+      {
+        title: 'Stolen aether',
+        image: { src: 'art/news-aether-steal.jpg', alt: 'A battle on a phone: a big glowing Red Aether gem flying from the enemy Thief to your aether bar as your Thief\'s Mana Potion steals it, with "You stole 1 Red Aether" in the info box' },
+        text: 'When a skill steals or removes aether, like Mana Potion, Lich Drain or Vampire Bite, the gem itself now flies across, labelled with its colour, and that colour flashes in your aether bar. Recent moves name it too. The enemy\'s aether stays hidden.',
       },
       {
         title: 'Titles: Job and Boss',
