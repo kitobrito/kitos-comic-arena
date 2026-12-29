@@ -137,10 +137,24 @@
   var on = false;
   try { on = localStorage.getItem(KEY) === 'smooth'; } catch (e) { /* private mode */ }
 
+  // A face uploaded on the Characters & Skills page: the editor makes its pixel copy, and the character keeps the
+  // uploaded picture as portraitSmooth (character-edits.js). Found through the roster, so saved edits need no list here.
+  var EDITOR = /editor\/art\/[a-f0-9]{24}\.(?:png|jpg|webp|gif)/;
+  function uploadedSmooth(src) {
+    var m = EDITOR.exec(src || '');
+    var roster = m && window.FFArenaRoster && window.FFArenaRoster.roster;
+    if (!roster) return null;
+    for (var i = 0; i < roster.length; i++) {
+      var f = roster[i];
+      if (f && f.portraitSmooth && f.portrait === m[0]) return src.slice(0, m.index) + f.portraitSmooth + src.slice(m.index + m[0].length);
+    }
+    return null;
+  }
+
   // The smooth copy for a picture's src, or null when it has none.
   function map(src) {
     var m = STATIC.exec(src || '');
-    if (!m || !SMOOTH[m[1]]) return null;
+    if (!m || !SMOOTH[m[1]]) return uploadedSmooth(src);
     return src.slice(0, m.index) + src.slice(m.index).replace(/art\/[^?#]+/, 'art/' + SMOOTH[m[1]]);
   }
   // Pictures from outside the arena's own art folder (the editor and the Character Maker): kito's own art, drawn smooth.
