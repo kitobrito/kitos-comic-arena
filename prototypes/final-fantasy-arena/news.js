@@ -202,6 +202,11 @@
         text: 'You no longer see how much aether your opponent has. Their box still shows their record, team health and characters, and your own aether shows as before.',
       },
       {
+        title: 'Stolen aether',
+        image: { src: 'art/news-aether-steal.jpg', alt: 'A battle on a phone: a big glowing Red Aether gem flying from the enemy Thief to your aether bar as your Thief\'s Mana Potion steals it, with "You stole 1 Red Aether" in the info box' },
+        text: 'When a skill steals or removes aether, like Mana Potion, Lich Drain or Vampire Bite, the gem itself now flies across, labelled with its colour, and that colour flashes in your aether bar. Recent moves name it too. The enemy\'s aether stays hidden.',
+      },
+      {
         title: 'Titles: Job and Boss',
         image: { src: 'art/news-titles.jpg', alt: 'Character select on a phone with Warrior titled Job, and Vampire Lord and Lich titled Boss under their names' },
         text: 'Every character now has a title under their name: the six heroes are Job, and Vampire Lord and Lich are Boss. It shows on character select, in battle when you press a character, on Characters & Skills and in news posts. Missions now call them bosses too.',
