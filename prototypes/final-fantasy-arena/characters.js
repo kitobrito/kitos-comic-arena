@@ -244,11 +244,61 @@
     });
   }
 
+  // A face made pixel from a smooth picture (kito, Dec 29): the middle square, averaged down to 36 by 36 cells and drawn
+  // at 144 pixels, like the faces in the game's files. Resolves to a PNG file, or null if the browser can't draw it.
+  var PIXEL_CELLS = 36, PIXEL_SIZE = 144;
+  function pixelCopy(file) {
+    return new Promise(function (resolve) {
+      var url = URL.createObjectURL(file);
+      var picture = new Image();
+      picture.onerror = function () { URL.revokeObjectURL(url); resolve(null); };
+      picture.onload = function () {
+        try {
+          var w = picture.naturalWidth, h = picture.naturalHeight, side = Math.min(w, h);
+          // Halve in steps so every cell is the average of the picture under it, not one sampled pixel.
+          var step = document.createElement('canvas');
+          step.width = step.height = side;
+          var ctx = step.getContext('2d');
+          ctx.drawImage(picture, (w - side) / 2, (h - side) / 2, side, side, 0, 0, side, side);
+          var size = side;
+          while (size / 2 >= PIXEL_CELLS) {
+            var half = document.createElement('canvas');
+            half.width = half.height = Math.floor(size / 2);
+            var hctx = half.getContext('2d');
+            hctx.imageSmoothingEnabled = true; hctx.imageSmoothingQuality = 'high';
+            hctx.drawImage(step, 0, 0, size, size, 0, 0, half.width, half.height);
+            step = half; size = half.width;
+          }
+          var cells = document.createElement('canvas');
+          cells.width = cells.height = PIXEL_CELLS;
+          var cctx = cells.getContext('2d');
+          cctx.imageSmoothingEnabled = true; cctx.imageSmoothingQuality = 'high';
+          cctx.drawImage(step, 0, 0, size, size, 0, 0, PIXEL_CELLS, PIXEL_CELLS);
+          var out = document.createElement('canvas');
+          out.width = out.height = PIXEL_SIZE;
+          var octx = out.getContext('2d');
+          octx.imageSmoothingEnabled = false;
+          octx.fillStyle = '#000'; octx.fillRect(0, 0, PIXEL_SIZE, PIXEL_SIZE);
+          octx.drawImage(cells, 0, 0, PIXEL_SIZE, PIXEL_SIZE);
+          URL.revokeObjectURL(url);
+          out.toBlob(function (blob) { resolve(blob); }, 'image/png');
+        } catch (error) { URL.revokeObjectURL(url); resolve(null); }
+      };
+      picture.src = url;
+    });
+  }
+
   // A picture with Change (upload) and Use the original. The chosen path is kept on the returned node.
-  function pictureField(labelText, current, base, pixel) {
+  // With `smooth` (the face), an upload is taken as the smooth picture and its pixel copy is made here: the pixel copy
+  // is the value, and the uploaded picture is kept on wrap.smooth for the Smooth art setting.
+  function pictureField(labelText, current, base, pixel, smooth) {
     var wrap = el('div', 'ff-ed-picture');
     wrap.value = current;
+    if (smooth) wrap.smooth = smooth.current || null;
     var preview = img(current, labelText, 'ff-ed-preview' + (pixel ? ' is-pixel' : ''));
+    var smoothPreview = smooth ? img(smooth.current || current, labelText + ' (Smooth)', 'ff-ed-preview ff-ed-preview-smooth') : null;
+    var pixelCaption = smooth ? el('small', 'ff-ed-preview-caption', 'Pixel') : null;
+    var smoothCell = null;
     var side = el('div', 'ff-ed-picture-side');
     side.appendChild(el('span', 'ff-ed-label', labelText));
     var file = el('input'); file.type = 'file'; file.accept = 'image/png,image/jpeg,image/webp,image/gif'; file.className = 'ff-ed-file';
@@ -256,9 +306,17 @@
     var reset = button('Use the first picture');
     reset.title = 'Go back to the picture this character was first made with.';
     var note = el('small', 'ff-ed-hint');
-    function show() { preview.src = H.art(wrap.value); reset.hidden = wrap.value === base; }
+    function show() {
+      preview.src = H.art(wrap.value);
+      reset.hidden = wrap.value === base;
+      if (smoothPreview) {
+        smoothCell.hidden = !wrap.smooth;
+        pixelCaption.hidden = !wrap.smooth;
+        if (wrap.smooth) smoothPreview.src = H.art(wrap.smooth);
+      }
+    }
     change.addEventListener('click', function () { file.click(); });
-    reset.addEventListener('click', function () { wrap.value = base; dirty = true; show(); message(note, ''); });
+    reset.addEventListener('click', function () { wrap.value = base; if (smooth) wrap.smooth = smooth.base || null; dirty = true; show(); message(note, ''); });
     file.addEventListener('change', function () {
       var picked = file.files && file.files[0];
       file.value = '';
@@ -266,15 +324,33 @@
       if (picked.size > 4 * 1024 * 1024) { message(note, 'Pictures can be up to 4 MB.', true); return; }
       message(note, 'Uploading…');
       change.disabled = true;
-      request('POST', 'art', picked, picked.type || 'application/octet-stream').then(function (json) {
-        wrap.value = json.path; dirty = true; show(); message(note, 'Uploaded. Save to use it.');
+      var upload = request('POST', 'art', picked, picked.type || 'application/octet-stream');
+      (smooth ? upload.then(function (json) {
+        return pixelCopy(picked).then(function (blob) {
+          if (!blob) throw new Error('The pixel copy could not be made from that picture. Please try a PNG or JPG.');
+          message(note, 'Making the pixel copy…');
+          return request('POST', 'art', blob, 'image/png').then(function (made) { return { path: made.path, smooth: json.path }; });
+        });
+      }) : upload).then(function (json) {
+        wrap.value = json.path;
+        if (smooth) wrap.smooth = json.smooth;
+        dirty = true; show();
+        message(note, smooth ? 'Uploaded, and its Pixel copy is made. Save to use them.' : 'Uploaded. Save to use it.');
       }).catch(function (error) { message(note, error.message, true); })
         .then(function () { change.disabled = false; });
     });
     var row = el('div', 'ff-ed-picture-buttons');
     row.append(change, reset);
     side.append(row, note, file);
-    wrap.append(preview, side);
+    if (smoothPreview) {
+      var both = el('div', 'ff-ed-preview-pair');
+      var pixelCell = el('div', 'ff-ed-preview-cell');
+      pixelCell.append(preview, pixelCaption);
+      smoothCell = el('div', 'ff-ed-preview-cell');
+      smoothCell.append(smoothPreview, el('small', 'ff-ed-preview-caption', 'Smooth'));
+      both.append(pixelCell, smoothCell);
+      wrap.append(both, side);
+    } else wrap.append(preview, side);
     show();
     return wrap;
   }
@@ -445,7 +521,7 @@
     who.appendChild(el('legend', '', 'Character'));
     var name = input(fighter.name);
     var description = area(fighter.description, 4);
-    var portrait = pictureField('Face', fighter.portrait, base.portrait, true);
+    var portrait = pictureField('Face', fighter.portrait, base.portrait, true, { current: fighter.portraitSmooth, base: base.portraitSmooth });
     var render = base.render ? pictureField('Full body (character select and news)', fighter.render, base.render, true) : null;
     var pictures = el('div', 'ff-ed-row');
     pictures.appendChild(portrait);
@@ -525,6 +601,7 @@
     form.addEventListener('submit', function (event) {
       event.preventDefault();
       var body = { name: name.value, description: description.value, portrait: portrait.value, skills: {} };
+      if (portrait.smooth) body.portraitSmooth = portrait.smooth;
       if (render) body.render = render.value;
       if (passive) body.passive = passive();
       skills.forEach(function (entry) { body.skills[entry.id] = entry.read(); });
