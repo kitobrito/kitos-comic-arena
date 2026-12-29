@@ -408,32 +408,38 @@
 
   function card(fighterUnit, targetable) {
     const game = battle.game;
-    return el('button', {
+    return withPortraitTip(el('button', {
       type: 'button',
       class: `ff-card character-card${standing(fighterUnit) ? '' : ' is-dead'}${targetable ? ' is-targetable' : ''}${E.stunned(game, fighterUnit) ? ' is-stunned' : ''}`,
       dataset: { characterId: fighterUnit.id, sideIndex: String(fighterUnit.side), slot: String(fighterUnit.slot) },
       'aria-label': `${fighterUnit.fighter.name}, ${hpOf(fighterUnit)} health${targetable ? ', can be targeted' : ''}`,
       onclick: () => clickCard(fighterUnit),
     }, el('img', { class: 'character-face', src: faceOf(fighterUnit), alt: '' }),
-    nameLine(fighterUnit.fighter.name, { class: 'ff-card-name' }), passiveBadge(fighterUnit), hpBox(fighterUnit));
+    nameLine(fighterUnit.fighter.name, { class: 'ff-card-name' }), passiveBadge(fighterUnit), hpBox(fighterUnit)), fighterUnit);
   }
 
-  // Combo points and the Black Mage's affinity, shown under the name.
+  // Combo points and the Black Mage's affinity, shown under the name. A counter badge has its points as dots, and also as a
+  // number, which the phone and classic layouts show on the portrait where the dots don't fit (kito, Dec 29: the Black
+  // Belt "does not show how much of combo points stacks I had").
+  function counterBadge(kind, label, count, most, title, extra = '') {
+    return el('span', { class: `ff-badge ff-combo${kind ? ` ff-${kind}` : ''}${extra}`, dataset: { [kind || 'combo']: String(count) }, title },
+      el('span', { class: 'ff-badge-label' }, `${label} `), ...Array.from({ length: most }, (_, i) => el('i', { class: i < count ? 'on' : '' })),
+      el('b', { class: 'ff-badge-count' }, `${count}/${most}`));
+  }
   function passiveBadge(fighterUnit) {
     const passive = fighterUnit.fighter.passive;
     if (!passive || !standing(fighterUnit)) return null;
-    if (passive.comboMax) {
-      return el('span', { class: 'ff-badge ff-combo', dataset: { combo: String(fighterUnit.combo) }, title: passive.name },
-        'COMBO ', ...Array.from({ length: passive.comboMax }, (_, i) => el('i', { class: i < fighterUnit.combo ? 'on' : '' })));
-    }
-    if (passive.luckMax) {
-      return el('span', { class: 'ff-badge ff-combo ff-luck', dataset: { luck: String(fighterUnit.luck) }, title: passive.name },
-        'LUCK ', ...Array.from({ length: passive.luckMax }, (_, i) => el('i', { class: i < fighterUnit.luck ? 'on' : '' })));
-    }
+    if (passive.comboMax) return counterBadge('', 'COMBO', fighterUnit.combo, passive.comboMax, `${passive.name}: ${fighterUnit.combo} of ${passive.comboMax} combo points`);
+    if (passive.luckMax) return counterBadge('luck', 'LUCK', fighterUnit.luck, passive.luckMax, `${passive.name}: ${fighterUnit.luck} of ${passive.luckMax} Luck points`);
     if (passive.wrathMax) {
       const wrath = wrathOf(fighterUnit);
-      return el('span', { class: 'ff-badge ff-combo ff-wrath', dataset: { wrath: String(wrath) }, title: passive.name },
-        'WRATH ', ...Array.from({ length: passive.wrathMax }, (_, i) => el('i', { class: i < wrath ? 'on' : '' })));
+      return counterBadge('wrath', 'WRATH', wrath, passive.wrathMax, `${passive.name}: ${wrath} of ${passive.wrathMax} sword stacks`);
+    }
+    // Ruse (the Knight): how many of the 3 new skills he has used, and a lit badge while he holds the miss.
+    if (passive.ruse) {
+      const held = Boolean(battle.game && E.statusesOf(battle.game, fighterUnit, 'ruse').length);
+      const count = held ? passive.ruse : fighterUnit.ruseCount || 0;
+      return counterBadge('ruse', 'RUSE', count, passive.ruse, `${passive.name}: ${held ? 'the next enemy harmful skill on him misses' : `${count} of ${passive.ruse} new skills`}`, held ? ' is-ready' : '');
     }
     if (fighterUnit.affinity) {
       const affinity = AFFINITY_INFO[fighterUnit.affinity] || { name: fighterUnit.affinity, colour: '#fff' };
@@ -468,7 +474,7 @@
     endure: () => 'Their health can\'t be reduced below 1.',
     // Knight (kito, Dec 29).
     taunt: status => `Can only use new harmful skills on ${status.source}.`,
-    ruse: status => (status.sure ? 'Ruse: the first enemy skill used on them misses.' : `Ruse: enemy skills have a ${status.chance}% chance to miss them (one a turn).`),
+    ruse: () => 'Ruse: the next enemy harmful skill used on them misses.',
     bounce: () => 'His thrown shield bounces to another enemy at the end of his next turn.',
     reflect: status => status.to ? 'Reflects the first new enemy harmful skill used on them to the enemy marked by Reflecting Strike.' : `Reflects the first harmful ${status.against?.length ? `${status.against.join(' or ')} ` : ''}skill used on them back at its user.`,
     ignore: status => ({ stun: 'Ignores stuns.', damage: 'Ignores damage.', nonDamage: 'Ignores harmful non-damage effects.' }[status.what] || 'Ignores harmful effects.'),
@@ -522,10 +528,79 @@
       // Stealth stays on through its holder's next turn so they can use it; it counts as 1 turn (kito's "for 1 turn").
       const left = Math.max(1, Math.ceil((status.until - game.turn - (status.kind === 'stealth' ? 1 : 0)) / 2));
       const show = () => showStatus(status, left);
-      return el('button', { type: 'button', class: `ff-effect${status.harmful ? ' harmful' : ''}${status.halted ? ' is-halted' : ''}`, 'aria-label': `${status.skill}: ${status.kind}`,
-        onclick: show, onmouseenter: show }, el('img', { src: status.icon, alt: '' }), el('b', {}, effectCounter(status, left)));
+      return Tip.attach(el('button', { type: 'button', class: `ff-effect${status.harmful ? ' harmful' : ''}${status.halted ? ' is-halted' : ''}`, 'aria-label': `${status.skill}: ${status.kind}`,
+        onclick: show, onmouseenter: show }, el('img', { src: status.icon, alt: '' }), el('b', {}, effectCounter(status, left))), () => statusTip(status, left));
     }));
   }
+
+  /**
+   * Tooltips beside a character's effect icons and portrait (kito, Dec 29: players expect the effect "on tooltip besides
+   * your character pfp like in all arenas", not only at the bottom of the screen). A mouse shows it on hover; a tap shows
+   * it beside what was tapped (the bottom panel still fills in too), and a tap anywhere else closes it.
+   */
+  const Tip = (() => {
+    let node = null;
+    let owner = null;
+    const hoverable = () => window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
+    function hide() { node?.remove(); node = null; owner = null; }
+    function show(anchor, parts) {
+      hide();
+      if (!anchor?.isConnected || !parts?.length) return;
+      owner = anchor;
+      node = el('div', { class: 'ff-tip', role: 'tooltip' }, ...parts);
+      document.body.append(node);
+      const a = anchor.getBoundingClientRect();
+      const t = node.getBoundingClientRect();
+      const W = window.innerWidth; const H = window.innerHeight; const pad = 6;
+      // Beside it (right, else left); where neither side has room (a phone), above it, else below it.
+      let left = a.right + 8;
+      let top = a.top + a.height / 2 - t.height / 2;
+      if (left + t.width > W - pad) left = a.left - t.width - 8;
+      if (left < pad) {
+        left = Math.min(W - t.width - pad, Math.max(pad, a.left + a.width / 2 - t.width / 2));
+        top = a.top - t.height - 8;
+        if (top < pad) top = a.bottom + 8;
+      }
+      node.style.left = `${Math.round(left)}px`;
+      node.style.top = `${Math.round(Math.min(H - t.height - pad, Math.max(pad, top)))}px`;
+    }
+    document.addEventListener('pointerdown', event => { if (node && !owner?.contains(event.target)) hide(); }, true);
+    window.addEventListener('scroll', hide, true);
+    window.addEventListener('resize', hide);
+    // A redraw replaces what it stood beside: it goes with it.
+    setInterval(() => { if (node && !owner?.isConnected) hide(); }, 250);
+    return {
+      show, hide,
+      /** Hover (and keyboard focus) shows `parts()` beside `anchor`; `tap` also shows it on a press. */
+      attach(anchor, parts, { tap = true } = {}) {
+        anchor.addEventListener('mouseenter', () => { if (hoverable()) show(anchor, parts()); });
+        anchor.addEventListener('mouseleave', () => { if (owner === anchor && hoverable()) hide(); });
+        anchor.addEventListener('focus', () => { if (hoverable()) show(anchor, parts()); });
+        anchor.addEventListener('blur', () => { if (owner === anchor) hide(); });
+        if (tap) anchor.addEventListener('click', () => show(anchor, parts()));
+        return anchor;
+      },
+    };
+  })();
+  const statusTip = (status, left) => [el('b', { class: 'ff-tip-title' }, status.skill),
+    el('span', { class: `ff-tip-tag${status.harmful ? ' is-harmful' : ''}` }, status.harmful ? 'Harmful effect' : 'Effect'),
+    el('p', { class: 'ff-rich' }, statusLine(status)), el('p', { class: 'ff-tip-hint' }, `From ${status.source}. ${effectTime(status, left)}.`)];
+  // Hovering a portrait (with a mouse) lists everything on that character.
+  function portraitTip(fighterUnit) {
+    const game = battle.game;
+    if (!game) return [];
+    const list = shownEffects(fighterUnit);
+    return [el('b', { class: 'ff-tip-title' }, fighterUnit.fighter.name), el('span', { class: 'ff-tip-tag' }, `${hpOf(fighterUnit)}/${E.MAX_HP} health`),
+      ...(list.length ? list.map(status => {
+        const left = Math.max(1, Math.ceil((status.until - game.turn - (status.kind === 'stealth' ? 1 : 0)) / 2));
+        return el('p', { class: 'ff-rich ff-tip-line' }, el('b', {}, `${status.skill}: `), statusLine(status), el('span', { class: 'ff-tip-hint' }, ` ${effectTime(status, left)}.`));
+      }) : [el('p', { class: 'ff-tip-hint' }, 'No effects on them.')])];
+  }
+  const withPortraitTip = (cardNode, fighterUnit) => {
+    const face = cardNode.querySelector('.character-face');
+    if (face) Tip.attach(face, () => portraitTip(fighterUnit), { tap: false });
+    return cardNode;
+  };
 
   function showStatus(status, left) {
     info(el('h3', {}, status.skill), el('p', {}, statusLine(status)),
@@ -878,8 +953,8 @@
     for (const status of statuses) {
       // Stealth stays on through its holder's next turn so they can use it; it counts as 1 turn (kito's "for 1 turn").
       const left = Math.max(1, Math.ceil((status.until - game.turn - (status.kind === 'stealth' ? 1 : 0)) / 2));
-      slots.push(el('button', { type: 'button', class: `pb-slot${status.harmful ? ' harmful' : ''}${status.halted ? ' is-halted' : ''}`, 'aria-label': `${status.skill}: ${status.kind}`,
-        onclick: event => { event.stopPropagation(); showStatus(status, left); } }, el('img', { src: status.icon, alt: '' }), el('b', {}, effectCounter(status, left))));
+      slots.push(Tip.attach(el('button', { type: 'button', class: `pb-slot${status.harmful ? ' harmful' : ''}${status.halted ? ' is-halted' : ''}`, 'aria-label': `${status.skill}: ${status.kind}`,
+        onclick: event => { event.stopPropagation(); showStatus(status, left); } }, el('img', { src: status.icon, alt: '' }), el('b', {}, effectCounter(status, left))), () => statusTip(status, left)));
     }
     // Six boxes (two rows of three): with more than six things on a character, the last box shows how
     // many more, and pressing it lists every effect in the Selected Move box.
@@ -890,7 +965,7 @@
     }
     while (slots.length < 6) slots.push(el('span', { class: 'pb-slot', 'aria-hidden': 'true' }));
     const open = () => phoneCardClick(fighterUnit);
-    return pickAnywhere(el('div', {
+    return withPortraitTip(pickAnywhere(el('div', {
       class: `ff-card character-card pb-card${standing(fighterUnit) ? '' : ' is-dead'}${targetable ? ' is-targetable' : ''}${E.stunned(game, fighterUnit) ? ' is-stunned' : ''}${focused ? ' is-focus' : ''}`,
       role: 'button', tabindex: '0',
       dataset: { characterId: fighterUnit.id, sideIndex: String(fighterUnit.side), slot: String(fighterUnit.slot) },
@@ -898,7 +973,7 @@
       onclick: open, onkeydown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } },
     }, el('img', { class: 'character-face', src: faceOf(fighterUnit), alt: '' }),
     nameLine(fighterUnit.fighter.name, { class: 'ff-card-name' }), passiveBadge(fighterUnit),
-    el('span', { class: 'pb-slots' }, slots.slice(0, 6)), hpBox(fighterUnit)), fighterUnit);
+    el('span', { class: 'pb-slots' }, slots.slice(0, 6)), hpBox(fighterUnit)), fighterUnit), fighterUnit);
   }
 
   function showAllEffects(fighterUnit) {
@@ -1073,8 +1148,8 @@
     for (const status of shownEffects(fighterUnit)) {
       // Stealth stays on through its holder's next turn so they can use it; it counts as 1 turn (kito's "for 1 turn").
       const left = Math.max(1, Math.ceil((status.until - game.turn - (status.kind === 'stealth' ? 1 : 0)) / 2));
-      icons.push(el('button', { type: 'button', class: `cl-icon${status.harmful ? ' harmful' : ''}${status.halted ? ' is-halted' : ''}`, title: status.skill, 'aria-label': `${status.skill}: ${status.kind}`,
-        onclick: event => { event.stopPropagation(); showStatus(status, left); } }, el('img', { src: status.icon, alt: '' }), el('b', {}, effectCounter(status, left))));
+      icons.push(Tip.attach(el('button', { type: 'button', class: `cl-icon${status.harmful ? ' harmful' : ''}${status.halted ? ' is-halted' : ''}`, 'aria-label': `${status.skill}: ${status.kind}`,
+        onclick: event => { event.stopPropagation(); showStatus(status, left); } }, el('img', { src: status.icon, alt: '' }), el('b', {}, effectCounter(status, left))), () => statusTip(status, left)));
     }
     if (icons.length > 8) {
       const extra = icons.length - 7;
@@ -1116,13 +1191,13 @@
     const game = battle.game;
     const open = () => classicCardClick(fighterUnit);
     const peeked = battle.peek && battle.peek.side === fighterUnit.side && battle.peek.slot === fighterUnit.slot;
-    return el('div', {
+    return withPortraitTip(el('div', {
       class: `ff-card character-card cl-card${standing(fighterUnit) ? '' : ' is-dead'}${targetable ? ' is-targetable' : ''}${E.stunned(game, fighterUnit) ? ' is-stunned' : ''}${peeked ? ' is-focus' : ''}`,
-      role: 'button', tabindex: '0', title: fighterUnit.fighter.name,
+      role: 'button', tabindex: '0',
       dataset: { characterId: fighterUnit.id, sideIndex: String(fighterUnit.side), slot: String(fighterUnit.slot) },
       'aria-label': `${fighterUnit.fighter.name}, ${hpOf(fighterUnit)} health${targetable ? ', can be targeted' : ''}`,
       onclick: open, onkeydown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } },
-    }, el('img', { class: 'character-face', src: faceOf(fighterUnit), alt: '' }), rankHat(fighterUnit.side), hpBox(fighterUnit));
+    }, el('img', { class: 'character-face', src: faceOf(fighterUnit), alt: '' }), rankHat(fighterUnit.side), passiveBadge(fighterUnit), hpBox(fighterUnit)), fighterUnit);
   }
   function classicSkill(fighterUnit, index, mine, queued) {
     const game = battle.game;
@@ -1404,11 +1479,12 @@
       const flipped = to.x < from.x;
       const node = el('div', { class: 'pb-sheet pb-missile', style: `width:${width}px;height:${height}px;left:${-width / 2}px;top:${-height / 2}px` }, img);
       scene.append(node);
-      const lift = size => size * 0.55;
+      // Chest height. A sprite drawn in a taller box (`size`: the Knight, the Master) has its chest lower in that box.
+      const lift = (size, who) => size * 0.55 / (who?.spec?.size || 1);
       const turn = flipped ? ' scaleX(-1)' : '';
       const path = [
-        { transform: `translate(${from.x + (start === actor ? (flipped ? -1 : 1) * from.size * 0.3 : 0)}px, ${from.y - lift(from.size)}px)${turn}` },
-        { transform: `translate(${to.x}px, ${to.y - lift(to.size)}px)${turn}` },
+        { transform: `translate(${from.x + (start === actor ? (flipped ? -1 : 1) * from.size * 0.3 / (start.spec?.size || 1) : 0)}px, ${from.y - lift(from.size, start)}px)${turn}` },
+        { transform: `translate(${to.x}px, ${to.y - lift(to.size, other)}px)${turn}` },
       ];
       const duration = 380;
       const run = node.animate ? node.animate(path, { duration, easing: 'linear' }) : null;
@@ -2217,7 +2293,9 @@
         case 'combo': {
           const badge = cardOf(event.target)?.querySelector('.ff-combo');
           badge?.querySelectorAll('i').forEach((dot, i) => dot.classList.toggle('on', i < event.combo));
-          if (badge) badge.dataset.combo = String(event.combo);
+          if (badge) { badge.dataset.combo = String(event.combo); const count = badge.querySelector('.ff-badge-count'); if (count) count.textContent = `${event.combo}/${badge.querySelectorAll('i').length}`; }
+          // The points he has now, over him as they change (kito, Dec 29).
+          number(event.target, `COMBO ${event.combo}`, 'small combo');
           break;
         }
         case 'wrath': {

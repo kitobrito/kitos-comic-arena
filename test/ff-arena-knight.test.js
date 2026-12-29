@@ -32,6 +32,8 @@ const foe = slot => ({ side: 1, slot });
 const ally = slot => ({ side: 0, slot });
 const me = ally(0);
 const turn = (game, slot, skill, target) => { const events = cast(game, slot, skill, target); events.push(...pass(game)); return events; };
+// One of his turns, then the enemy passes: back to him.
+const round = (game, skill, target) => { cast(game, 0, skill, target); pass(game); pass(game); };
 
 test('the Knight is a Job with the kit on kito\'s sheet, unlocked through the Warrior', () => {
   assert.equal(knight.name, 'Knight (FFI)');
@@ -45,7 +47,8 @@ test('the Knight is a Job with the kit on kito\'s sheet, unlocked through the Wa
     'Shield Guard|random|2|Tactical,Instant',
   ]);
   assert.equal(knight.passive.name, 'Ruse');
-  assert.equal(knight.passive.ruse, 20);
+  assert.equal(knight.passive.ruse, 3);
+  assert.equal(knight.passive.description, 'After Knight uses 3 new skills, the next enemy harmful skill used on him will miss. This effect cannot stack.');
   assert.deepEqual(knight.passive.classes, ['Passive', 'Instant']);
   assert.deepEqual(knight.mission, { id: 'knight', name: 'Oath of the Knight', wins: 5, characters: ['warrior'], text: knight.mission.text });
   assert.ok(roster.indexOf(knight) === roster.findIndex(f => f.id === 'master') + 1, 'after the Master');
@@ -104,14 +107,15 @@ test('Shield Throw: 20 damage, silence, cancels their non-Instant harmful skills
   assert.match(engine.usable(game, him, SLAM).reason, /shield/);
   assert.equal(engine.usable(game, him, GUARD).ok, false);
   assert.equal(engine.effectiveSkill(game, him, LUNGE).effects.some(e => e.type === 'defense'), false);
-  // As he ends this turn the shield bounces to a different enemy: same hit, silence and cancel.
+  // As he ends this turn the shield bounces to a different enemy (kito: "only 10 damage and silence ... without cancelling").
   const later = cast(game, 0, LUNGE, foe(0));
   const bounce = later.find(e => e.type === 'cast' && e.bounced);
   assert.ok(bounce, 'it bounces');
   assert.notEqual(bounce.targets[0].slot, 0);
   const second = foes[bounce.targets[0].slot];
-  assert.equal(second.hp, 80);
+  assert.equal(second.hp, 90);
   assert.ok(engine.statusesOf(game, second, 'silence').length);
+  assert.equal(later.filter(e => e.type === 'cancel' && e.why === 'cancelled').length, 0, 'the bounce cancels nothing');
   assert.equal(engine.statusesOf(game, him, 'defense').length, 0, 'Sword Lunge without the shield gives no defense');
   pass(game);
   assert.equal(engine.modeStacks(game, him, 'shieldless'), 0, 'his shield is back');
@@ -139,17 +143,44 @@ test('Shield Slam: 35 damage, stuns harmful skills, and the first enemy skill on
   const events = cast(game, 0, 0, me);
   assert.ok(events.some(e => e.type === 'dodge' && e.target.side === 0 && e.target.slot === 0));
   assert.equal(him.hp, 100);
-  // Only one miss a turn: the next skill on him lands (and 0.99 never passes the 20%).
+  // Used up: the next skill on him lands.
   cast(game, 2, 0, me);
   assert.ok(dice);
   assert.ok(him.hp < 100);
 });
 
-test('Ruse: after a new skill, 20% for each enemy skill to miss him, once a turn, and only him', () => {
-  const { game, him, foes, dice } = setup(['kraken', 'black-mage', 'white-mage']);
-  turn(game, 0, GUARD, me);
-  assert.equal(engine.statusesOf(game, him, 'ruse')[0].chance, 20);
-  dice.roll = 0; // passes the 20%
+test("Shield Slam's miss doesn't stack with one he already holds from Ruse", () => {
+  const { game, him } = setup();
+  round(game, LUNGE, foe(1)); round(game, LUNGE, foe(1)); round(game, LUNGE, foe(1));
+  const held = engine.statusesOf(game, him, 'ruse');
+  assert.equal(held.length, 1);
+  assert.equal(held[0].untilUsed, true);
+  cast(game, 0, SLAM, foe(1));
+  assert.equal(engine.statusesOf(game, him, 'ruse').length, 1, 'still one');
+  pass(game);
+  cast(game, 0, 0, me);
+  assert.equal(him.hp, 100, 'the first one misses');
+  cast(game, 2, 0, me);
+  assert.ok(him.hp < 100, 'the second one lands');
+});
+
+test('Ruse: after 3 new skills, the next enemy harmful skill used on him misses (only him), and it stays until then', () => {
+  const { game, him, foes } = setup(['kraken', 'black-mage', 'white-mage']);
+  round(game, GUARD, me);
+  assert.equal(him.ruseCount, 1);
+  assert.equal(engine.statusesOf(game, him, 'ruse').length, 0);
+  round(game, LUNGE, foe(1));
+  cast(game, 0, LUNGE, foe(1));
+  pass(game);
+  assert.equal(him.ruseCount, 0);
+  assert.equal(engine.statusesOf(game, him, 'ruse').length, 1, 'he holds the miss');
+  // Nothing on him that turn: it stays.
+  pass(game);
+  assert.equal(engine.statusesOf(game, him, 'ruse').length, 1, 'still held a turn later');
+  // While he holds it, his new skills don't count toward another (it can't stack).
+  cast(game, 0, LUNGE, foe(1));
+  assert.equal(him.ruseCount, 0);
+  pass(game);
   const waterga = foes[0].fighter.skills.findIndex(skill => skill.target === 'enemies');
   const events = cast(game, 0, waterga, me);
   const dodge = events.find(e => e.type === 'dodge');
@@ -157,14 +188,6 @@ test('Ruse: after a new skill, 20% for each enemy skill to miss him, once a turn
   assert.equal(him.hp, 100);
   assert.ok(game.teams[0][1].hp < 100);
   assert.equal(engine.statusesOf(game, him, 'ruse').length, 0, 'used up');
-});
-
-test('Ruse doesn\'t start before he uses a skill, and a miss roll lets the skill land', () => {
-  const { game, him, dice } = setup();
-  pass(game);
-  dice.roll = 0;
-  cast(game, 0, 0, me);
-  assert.ok(him.hp < 100, 'no Ruse yet');
 });
 
 test('Shield Guard: 50% unpierceable damage reduction on his whole team for 1 turn', () => {
@@ -199,6 +222,24 @@ test('the held news post has the Knight', () => {
   const news = require('../prototypes/final-fantasy-arena/news');
   const post = news.find(entry => entry.key === 'ff-arena-knight');
   assert.ok(post);
-  assert.deepEqual(post.sections, [{ character: 'knight' }]);
+  assert.deepEqual(post.sections, [{ character: 'knight' }, { character: 'monk' }]);
+  assert.match(post.paragraphs.join(' '), /combo points now show/);
   assert.match(post.paragraphs.join(' '), /5 battles with the Warrior/);
+});
+
+test('kito\'s fixes in this update: combo points on the portrait, tooltips beside effects, a clearer description font', () => {
+  const app = fs.readFileSync(path.join(folder, 'app.js'), 'utf8');
+  const css = fs.readFileSync(path.join(folder, 'ff-arena.css'), 'utf8');
+  // The classic card shows the passive's counter now, and the phone card no longer hides it.
+  assert.match(app, /rankHat\(fighterUnit\.side\), passiveBadge\(fighterUnit\), hpBox\(fighterUnit\)/);
+  assert.match(css, /\.pb \.pb-card \.ff-badge, \.cl \.cl-card \.ff-badge \{\n  display: inline-flex;/);
+  assert.match(app, /number\(event\.target, `COMBO \$\{event\.combo\}`/);
+  // Tooltips on every layout's effect icons and portraits.
+  assert.equal((app.match(/\(\) => statusTip\(status, left\)/g) || []).length, 3);
+  assert.equal((app.match(/withPortraitTip\(/g) || []).length, 3, "the wide, phone and classic cards");
+  // Descriptions in Atkinson Hyperlegible, bundled with its licence.
+  assert.match(css, /\.ff-rich, \.ff-rich \* \{ font-family: 'Atkinson Hyperlegible'/);
+  for (const file of ['atkinson-hyperlegible-latin-400-normal.woff2', 'atkinson-hyperlegible-latin-700-normal.woff2', 'AtkinsonHyperlegible-OFL.txt']) {
+    assert.ok(fs.existsSync(path.join(folder, 'fonts', file)), file);
+  }
 });

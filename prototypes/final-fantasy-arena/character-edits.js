@@ -31,7 +31,7 @@
   const SKILL_KEYS = ['name', 'description', 'icon', 'cost', 'cooldown', 'classes', 'effects', 'modes', 'bonus', 'requires', 'items'];
   // Where a skill's numbers live. Everything else in a skill (animations, targets, effect kinds) is code.
   const NUMBER_ROOTS = ['effects', 'modes', 'bonus', 'requires'];
-  const PASSIVE_NUMBERS = { comboMax: 'Most combo points', affinityBonus: 'Affinity bonus damage', luckMax: 'Most Luck points', luckStart: 'Luck points at the start', ruse: 'Ruse: chance an enemy skill misses (%)' };
+  const PASSIVE_NUMBERS = { comboMax: 'Most combo points', affinityBonus: 'Affinity bonus damage', luckMax: 'Most Luck points', luckStart: 'Luck points at the start', ruse: 'Ruse: new skills before the next enemy skill misses' };
 
   const clone = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
   let pristine = null; // id -> the character as roster.js wrote it

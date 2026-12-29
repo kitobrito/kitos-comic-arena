@@ -20,11 +20,12 @@
     title: 'The Knight joins Final Fantasy Arena',
     paragraphs: [
       'The Knight is a new job, the next step for the Warrior. Sword Lunge deals 15 damage to one enemy and, for 1 turn, they can only use new harmful skills on the Knight, even skills that hit the whole team. If he has his shield, he raises it for 15 destructible defense for 1 turn.',
-      'Shield Slam deals 35 damage and stuns the enemy\'s harmful skills for 1 turn, and the first enemy skill used on him before his next turn is sure to miss him. Shield Throw deals 20 damage, silences the enemy for 1 turn and cancels their harmful skills that aren\'t Instant. As the Knight ends his next turn, the shield bounces and does the same to a different enemy at random. Until then he has no shield: Shield Slam and Shield Guard can\'t be used, and Sword Lunge gives no defense.',
-      'Shield Guard gives his whole team 50% damage reduction for 1 turn, even against piercing damage. His passive, Ruse, gives each enemy skill used on him a 20% chance to miss him for 1 turn after he uses a new skill, once a turn. When a skill misses him he dodges it as it comes in, with or without his shield.',
+      'Shield Slam deals 35 damage and stuns the enemy\'s harmful skills for 1 turn, and the first enemy skill used on him before his next turn is sure to miss him. Shield Throw deals 20 damage, silences the enemy for 1 turn and cancels their harmful skills that aren\'t Instant. As the Knight ends his next turn, the shield bounces to a different enemy at random, dealing 10 damage and silencing them for 1 turn. Until then he has no shield: Shield Slam and Shield Guard can\'t be used, and Sword Lunge gives no defense.',
+      'Shield Guard gives his whole team 50% damage reduction for 1 turn, even against piercing damage. His passive, Ruse: after the Knight uses 3 new skills, the next enemy harmful skill used on him will miss. It doesn\'t stack, and RUSE on his portrait counts his skills toward it. When a skill misses him he dodges it as it comes in, with or without his shield.',
       'Unlock the Knight by winning 5 battles with the Warrior on your team. Practice, Quick and Ranked wins count. Admins and testers can play him right away. His portrait, full-body art and skill pictures come in both the Pixel and Smooth art settings, and in battle he fights with his shield until he throws it.',
+      'Also in this update: the Black Belt\'s combo points now show on his portrait in the phone and classic layouts (COMBO and how many he has), and a number pops over him each time they change. Hovering an effect icon or a portrait with a mouse shows what it does in a box right beside it, and tapping an effect icon on a phone does the same. Skill and effect descriptions use a clearer font, so their words and keywords no longer run together.',
     ],
-    sections: [{ character: 'knight' }],
+    sections: [{ character: 'knight' }, { character: 'monk' }],
     link: { text: 'View the Knight in Characters & Skills', href: '/final-fantasy/characters?character=knight' },
   },
   {

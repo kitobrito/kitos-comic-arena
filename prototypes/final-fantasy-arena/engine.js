@@ -1009,20 +1009,20 @@
         break;
       }
       case 'bounce':
-        // Shield Throw (kito, Dec 29: "The following turn, this same effect bounces to a random different enemy"): the
-        // shield's hit, silence and cancel land on another enemy as the Knight ends his next turn (see tick).
+        // Shield Throw (kito, Dec 29: "The following turn, this same effect bounces to a random different enemy", then "have the
+        // ricochet deal only 10 damage and silence the second enemy without cancelling their active skills"): the skill's
+        // `bounce` effects land on another enemy as the Knight ends his next turn (see tick).
         if (target.side === source.side) break;
         source.statuses.filter(status => status.kind === 'bounce').forEach(status => { status.until = game.turn; });
         addStatus(game, source, source, effect, skill, events, { harmful: false, until: game.turn + 3, struck: [target.slot], enemySide: target.side,
-          carries: skill.effects.filter(other => !other.on && other.type !== 'bounce') });
+          carries: skill.bounce || skill.effects.filter(other => !other.on && other.type !== 'bounce') });
         break;
-      case 'ruse': {
-        // Shield Slam (kito, Dec 29: "Passive: Ruse will guarantee the first enemy skill used against him misses for 1 turn").
-        const held = live(game, target, 'ruse')[0];
-        if (held) Object.assign(held, { sure: true, until: Math.max(held.until, game.turn + 2) });
-        else addStatus(game, source, target, { type: 'ruse', turns: 1 }, target.fighter.passive || skill, events, { harmful: false, sure: true });
+      case 'ruse':
+        // Shield Slam (kito, Dec 29: "Passive: Ruse will guarantee the first enemy skill used against him misses for 1 turn"):
+        // he gets Ruse's miss for 1 turn. It doesn't stack: if he already holds it, nothing changes.
+        if (live(game, target, 'ruse').length) break;
+        addStatus(game, source, target, { type: 'ruse', turns: 1 }, target.fighter.passive || skill, events, { harmful: false });
         break;
-      }
       case 'retaliate':
         // Retaliatory Strikes (kito, Dec 29): tied to the destructible defense the same cast gave them (see execute).
         addStatus(game, source, target, effect, skill, events, { harmful: false });
@@ -1154,11 +1154,18 @@
       else unit.readyAt[entry.skill] = readyAgain;
       if (!unit.alive || (blocked(game, unit, skill) && !(skill.whileStunned && !has(game, unit, 'busy')))) return;
       game.cast = (game.cast || 0) + 1;
-      // Ruse (kito, Dec 29: "After using a new skill, enemy skills have a 20% chance to miss Knight for 1 turn. Only one skill
-      // can miss per turn"): each new skill he uses gives him that chance until his next turn.
-      if (unit.fighter.passive?.ruse) {
-        unit.statuses.filter(status => status.kind === 'ruse').forEach(status => { status.until = game.turn; });
-        addStatus(game, unit, unit, { type: 'ruse', turns: 1 }, unit.fighter.passive, events, { harmful: false, chance: unit.fighter.passive.ruse });
+      // Ruse (kito, Dec 29: "After Knight uses 3 new skills, the next enemy harmful skill used on him will miss. This effect
+      // cannot stack"): each new skill he uses counts, while he doesn't already hold the miss; the third gives it to him,
+      // and it stays until a skill misses him.
+      const ruse = unit.fighter.passive?.ruse;
+      if (ruse && !live(game, unit, 'ruse').length) {
+        unit.ruseCount = (unit.ruseCount || 0) + 1;
+        if (unit.ruseCount >= ruse) {
+          unit.ruseCount = 0;
+          addStatus(game, unit, unit, { type: 'ruse' }, unit.fighter.passive, events, { harmful: false, until: Number.MAX_SAFE_INTEGER, untilUsed: true });
+          game.log.push(`${unit.fighter.name}'s ${unit.fighter.passive.name}: the next enemy harmful skill used on him will miss.`);
+        }
+        events.push({ type: 'ruse', target: ref(unit), count: unit.ruseCount, held: Boolean(live(game, unit, 'ruse').length) });
       }
       // Stealth ends when its holder uses a new skill (kito, Dec 29). Whether this skill was used from it is kept:
       // Shuriken and Fukiya hit harder from Stealth.
@@ -1327,13 +1334,13 @@
         sweep(game, events);
         return;
       }
-      // Ruse: the skill can miss the Knight (only him: the rest of a skill on his whole team still lands). One miss per turn:
-      // the effect is used up by the skill it makes miss. Shield Slam makes the first one a sure miss.
+      // Ruse: the skill misses the Knight (only him: the rest of a skill on his whole team still lands), and the effect is
+      // used up.
       if (harmful) {
         for (const target of [...hit]) {
           if (target.side === unit.side) continue;
           const ruse = statusesOf(game, target, 'ruse')[0];
-          if (!ruse || !(ruse.sure || game.random() * 100 < (ruse.chance || 0))) continue;
+          if (!ruse) continue;
           ruse.until = game.turn;
           hit = hit.filter(other => other !== target);
           events.push({ type: 'dodge', actor: ref(unit), target: ref(target), name: skill.name, by: ruse.skill, all: !hit.length });

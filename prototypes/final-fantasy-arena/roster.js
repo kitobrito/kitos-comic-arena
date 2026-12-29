@@ -77,10 +77,10 @@
  *   Skill flag `whileStunned`: it can be used while the user is stunned or asleep (Awakening Breath).
  *   { type: 'taunt', turns }                  their new harmful skills can only target the user (Sword Lunge)
  *   { type: 'cancelActive' }                  their harmful effects that aren't Instant end now (Shield Throw)
- *   { type: 'bounce' }                         as the user ends their next turn, the skill's other target effects land on
- *                                              a random enemy it didn't hit (Shield Throw)
- *   { type: 'ruse' }                           the user's Ruse (a passive with `ruse`: that % chance that an enemy skill
- *                                              misses them after each new skill they use, once a turn) is a sure miss
+ *   { type: 'bounce' }                         as the user ends their next turn, the skill's `bounce` effects (or else its
+ *                                              other target effects) land on a random enemy it didn't hit (Shield Throw)
+ *   { type: 'ruse' }                           for 1 turn, the next enemy harmful skill used on the user misses them, unless
+ *                                              they already hold that (a passive with `ruse: n` gives it after n new skills)
  *   Skill `requires: { notMode, reason }`: it can't be used while the user is in that mode (no shield, the Knight).
  *   Any effect can take `above: n`: it only works on a target with more than n health.
  * Classes (kito, Dec 25): one damage class (Physical, Magical, Mental, Affliction, Tactical), one action type (Instant,
@@ -987,14 +987,15 @@
     // Battlefield sprite cut from kito's Knight sheets (Dec 29). `dual`: while his shield is thrown each animation's
     // name with a 2 plays (frames where he has no shield). `dodge` plays when a skill misses him; `shield-fly` is the
     // thrown shield. `size` draws the box larger so Shield Guard's dome fits while he stands as tall as the Warrior.
-    sprite: { base: 'art/sprites/knight-', w: 455, h: 203, ax: 173, feet: 172, faces: 'right', size: 1.34, dual: 'shieldless',
+    sprite: { base: 'art/sprites/knight-', w: 438, h: 186, ax: 156, feet: 155, faces: 'right', size: 1.22, dual: 'shieldless',
       frames: { idle: 8, walk: 8, move: 8, victory: 8, hurt: 4, ko: 8, lunge: 6, slam: 7, throw: 5, guard: 7, dodge: 8,
         idle2: 2, walk2: 2, move2: 2, hurt2: 3, victory2: 3, lunge2: 7, dodge2: 8, 'shield-fly': 4 },
       overlays: { 'shield-fly': { w: 117, h: 85, feet: 85 } },
       dashMotion: 'move' },
     passive: {
-      id: 'knight-ruse', name: 'Ruse', icon: 'art/knight-ruse-px36.png', classes: ['Passive', 'Instant'], ruse: 20,
-      description: 'After using a new skill, enemy skills have a 20% chance to miss Knight for 1 turn. Only one skill can miss per turn.',
+      // kito, Dec 29: "make the passive this instead" (it was a 20% chance after each new skill). `ruse`: the new skills it takes.
+      id: 'knight-ruse', name: 'Ruse', icon: 'art/knight-ruse-px36.png', classes: ['Passive', 'Instant'], ruse: 3,
+      description: 'After Knight uses 3 new skills, the next enemy harmful skill used on him will miss. This effect cannot stack.',
     },
     skills: [
       {
@@ -1015,8 +1016,10 @@
       },
       {
         id: 'knight-shield-throw', name: 'Shield Throw', icon: 'art/knight-shield-throw-px36.png', anim: 'throw', projectile: 'shield-fly',
-        description: 'Deals 20 damage to one enemy, silences their skills for 1 turn, and cancels their active harmful non-instant skills. The following turn, this same effect bounces to a random different enemy. For 1 turn, Knight loses his shield.',
+        // kito, Dec 29: "have the ricochet deal only 10 damage and silence the second enemy without cancelling their active skills".
+        description: 'Deals 20 damage to one enemy, silences their skills for 1 turn, and cancels their active harmful non-instant skills. The following turn, the shield bounces to a random different enemy, dealing 10 damage to them and silencing their skills for 1 turn. For 1 turn, Knight loses his shield.',
         cost: ['vitality'], cooldown: 2, classes: ['Physical', 'Instant'], target: 'enemy',
+        bounce: [{ type: 'damage', amount: 10 }, { type: 'silence', turns: 1, extra: 0 }],
         effects: [{ type: 'damage', amount: 20 }, { type: 'silence', turns: 1, extra: 0 }, { type: 'cancelActive' }, { type: 'bounce' },
           { type: 'mode', mode: 'shieldless', label: 'Shield Thrown', turns: 1, lingers: true, on: 'self' }],
       },

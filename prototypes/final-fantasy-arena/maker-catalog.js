@@ -182,9 +182,9 @@
       params: [turns(3)] },
     cancelActive: { name: 'Cancel their skills', harmful: true, text: 'Their harmful effects that aren\'t Instant (Ongoing, Control and Channeled) end now (Shield Throw).',
       params: [] },
-    bounce: { name: 'Bounce to another enemy', harmful: true, text: 'As the user ends their next turn, this skill\'s other effects on the target land again on a random different enemy (Shield Throw).',
+    bounce: { name: 'Bounce to another enemy', harmful: true, text: 'As the user ends their next turn, this skill\'s other effects on the target land again on a random different enemy (Shield Throw keeps its own lighter bounce in a Rework).',
       params: [] },
-    ruse: { name: 'Sure dodge (Ruse)', text: 'With a Ruse passive: the first enemy skill used on the user before their next turn misses them (Shield Slam).',
+    ruse: { name: 'Sure dodge (Ruse)', text: 'For 1 turn, the next enemy harmful skill used on the user misses them, unless they already hold that (Shield Slam).',
       params: [] },
     caltrops: { name: 'Caltrops', harmful: true, text: 'Permanently, each time they use a new harmful skill they take this much piercing damage. Stacks.',
       params: [n('amount', 'Piercing damage', 1, 20, { default: 3 })] },
@@ -504,7 +504,7 @@
       case 'taunt': return `${who[0].toUpperCase()}${who.slice(1)} can only use new harmful skills on the user for ${plural(t, 'turn')}.`;
       case 'cancelActive': return `Cancels ${who}'s active harmful non-instant skills.`;
       case 'bounce': return 'The following turn, this same effect bounces to a random different enemy.';
-      case 'ruse': return 'The first enemy skill used on the user before their next turn misses them.';
+      case 'ruse': return 'For 1 turn, the next enemy harmful skill used on the user misses them.';
       case 'endure': return `${who[0].toUpperCase()}${who.slice(1)} can't have their health reduced below 1 for ${plural(t, 'turn')}.`;
       case 'redirect': return `For ${plural(t, 'turn')}, harmful skills on ${who}'s team go to ${who}${effect.blinds ? ', and whoever uses one on them is blinded' : ''}.`;
       case 'combo': return `The user gains ${plural(effect.amount, 'combo point')}.`;
