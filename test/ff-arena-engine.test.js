@@ -511,31 +511,45 @@ test('Temper: affliction damage neither uses it nor gets it', () => {
   assert.equal(temperGame.after, 0, 'then it is used up');
 });
 
-test('Red Mage: Blizzard\'s 1 turn cooldown follows Blizzard, not her slot 1', () => {
+test('Red Mage: slot 1 goes on the used skill\'s cooldown, whichever skill it changes to', () => {
   const game = setup(['red-mage', 'warrior', 'monk'], ['thief', 'black-mage', 'white-mage']);
   const red = game.teams[0][0];
   red.jack = 'wisdom';
   use(game, 0, 'Blizzard');
   fullRound(game);
-  // Her next turn: Blizzard sits out 1 turn, but whatever else her aether brings is ready.
+  // Her next turn: the slot sits out Blizzard's 1 turn cooldown, whatever her aether turns it into.
   game.aether[0] = { ...all };
-  red.jack = 'wisdom';
-  assert.equal(engine.usable(game, red, 0).ok, false, 'Blizzard is on cooldown');
-  assert.equal(engine.cooldownLeft(game, red, 0), 1);
-  for (const type of ['vitality', 'strength', 'intelligence']) {
+  for (const type of ['wisdom', 'vitality', 'strength', 'intelligence']) {
+    red.jack = type;
+    assert.equal(engine.usable(game, red, 0).ok, false, `${engine.skillAt(game, red, 0).name} is on cooldown`);
+    assert.equal(engine.cooldownLeft(game, red, 0), 1);
+  }
+  // The turn after, the slot is ready again, whichever skill it shows.
+  fullRound(game);
+  game.aether[0] = { ...all };
+  for (const type of ['wisdom', 'vitality', 'strength', 'intelligence']) {
     red.jack = type;
     assert.equal(engine.usable(game, red, 0).ok, true, `${engine.skillAt(game, red, 0).name} is ready`);
-    assert.equal(engine.cooldownLeft(game, red, 0), 0);
   }
-  // Using Fira now doesn't touch Blizzard's cooldown, and the turn after, Blizzard is ready again.
+  // A skill with no cooldown (Fira) leaves the slot ready next turn, Blizzard included.
   red.jack = 'strength';
   use(game, 0, 'Fira', enemy(0));
   fullRound(game);
   game.aether[0] = { ...all };
   red.jack = 'wisdom';
-  assert.equal(engine.usable(game, red, 0).ok, true, 'Blizzard is ready after sitting out 1 turn');
+  assert.equal(engine.usable(game, red, 0).ok, true, 'Blizzard is ready after Fira');
+  // A cooldown changed in the editor is the one the slot goes on.
   red.jack = 'strength';
-  assert.equal(engine.usable(game, red, 0).ok, true, 'Fira has no cooldown');
+  const fira = byId('red-mage').skills[0].jack.strength;
+  const before = fira.cooldown;
+  fira.cooldown = 2;
+  try {
+    use(game, 0, 'Fira', enemy(0));
+    fullRound(game);
+    game.aether[0] = { ...all };
+    red.jack = 'vitality';
+    assert.equal(engine.cooldownLeft(game, red, 0), 2, 'Sword Slice waits out Fira\'s 2 turns');
+  } finally { fira.cooldown = before; }
 });
 
 test('effects for future kits: defense, reduction, afflictions, heals and stuns', () => {

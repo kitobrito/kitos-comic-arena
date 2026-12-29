@@ -212,8 +212,10 @@
     if (skill?.swap) return (unit.readyBy?.[skill.id] || 0) > nextOwnTurn(game, unit) ? skill.swap : skill;
     return (skill?.jack && unit.jack && skill.jack[unit.jack]) || skill;
   }
-  // A slot whose skills keep a cooldown each (Red Mage's slot 1, Flee and Swarm of Bats).
-  const perSkill = skill => Boolean(skill?.jack || skill?.swap);
+  // A slot whose skills keep a cooldown each (Flee and Swarm of Bats, Pickpocket and Mug). Red Mage's slot 1 is not one:
+  // kito, Dec 28: whichever skill she uses there, the slot itself goes on that skill's cooldown and stays on it when it
+  // changes to a different skill.
+  const perSkill = skill => Boolean(skill?.swap);
   const nextOwnTurn = (game, unit) => (unit.side === active(game) ? game.turn : game.turn + 1);
 
   /** The skill as it works right now: a mode the user is in can change its cost, targets or effects, or make it hit twice. */
@@ -319,8 +321,8 @@
   }
 
   /**
-   * The turn a slot's skill is ready again. Red Mage's slot 1 keeps a cooldown for each of its skills, so a
-   * cooldown follows the skill that was used (Blizzard) and not the slot: the others stay ready when they come up.
+   * The turn a slot's skill is ready again. Flee's and Pickpocket's slots keep a cooldown for each of their skills;
+   * every other slot, Red Mage's slot 1 included, keeps one cooldown for the slot, whichever skill sits in it.
    */
   const readyTurn = (game, unit, index) => (perSkill(unit.fighter.skills[index])
     ? (unit.readyBy?.[skillAt(game, unit, index).id] || 0) : unit.readyAt[index]);

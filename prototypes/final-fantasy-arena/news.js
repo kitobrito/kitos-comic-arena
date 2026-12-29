@@ -14,6 +14,18 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-red-mage-slot-cooldown',
+    id: '6a211c1100000000000000fd',
+    date: '2026-12-28',
+    title: 'Red Mage: her first skill slot keeps its cooldown',
+    paragraphs: [
+      'When Red Mage uses the skill in her first slot, the slot itself now goes on that skill\'s cooldown. If her Aether changes the slot to a different skill next turn, the slot stays on cooldown until the cooldown ends.',
+      'For example, after Blizzard (1 turn cooldown), her first slot sits out her next turn even if it has become Sword Slice, Fira or Thundera. Sword Slice, Fira and Thundera have no cooldown, so they still leave the slot ready for her next turn.',
+    ],
+    sections: [{ character: 'red-mage', text: 'Jack of All Trades now says that slot 1 goes on the cooldown of whichever skill she used there, even if it changes to a different skill.' }],
+    link: { text: 'View Red Mage in Characters & Skills', href: '/final-fantasy/characters?character=red-mage' },
+  },
+  {
     key: 'ff-arena-aether-animation',
     id: '6a211c1100000000000000fc',
     date: '2026-12-28',

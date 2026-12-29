@@ -409,7 +409,7 @@
     mainAether: 'intelligence', // the diamond beside the name in the wide-screen character list
     passive: {
       name: 'Jack of All Trades', icon: 'art/red-mage-jack-of-all-trades-px36.png', jack: true,
-      description: 'Red Mage\'s skill slot 1 will change to a new alternate skill depending on the Aether Red Mage generated at the start of her turn: Green Aether gives Sword Slice, Red Aether gives Fira, Blue Aether gives Thundera and White Aether gives Blizzard.',
+      description: 'Red Mage\'s skill slot 1 will change to a new alternate skill depending on the Aether Red Mage generated at the start of her turn: Green Aether gives Sword Slice, Red Aether gives Fira, Blue Aether gives Thundera and White Aether gives Blizzard. Whichever skill Red Mage uses from slot 1, the slot goes on that skill\'s cooldown and stays on cooldown even if it changes to a different skill.',
     },
     skills: [
       { ...swordSlice, jack: { strength: fira, intelligence: thundera, wisdom: blizzard } },
