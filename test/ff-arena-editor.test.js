@@ -198,29 +198,29 @@ test('the Characters & Skills page is served through the private arena access ch
 test('the Unlocked for admins switch: the Vampire Lord starts on, a mission character can be switched, and it is remembered', async () => {
   const { db, editor } = setup();
   const list = await call(editor, 'GET', '/characters');
-  assert.deepEqual(list.json().adminUnlocks, ['vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat']);
+  assert.deepEqual(list.json().adminUnlocks, ['ninja', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat']);
   const script = await call(editor, 'GET', '/edits.js');
-  assert.match(String(script.body), /globalThis\.FFArenaAdminUnlock = \{"admin":true,"ids":\["vampire-lord","lich","marilith","kraken","tiamat"\],"tester":false\};/);
+  assert.match(String(script.body), /globalThis\.FFArenaAdminUnlock = \{"admin":true,"ids":\["ninja","vampire-lord","lich","marilith","kraken","tiamat"\],"tester":false\};/);
   // Off, then saved for the next server.
   const off = await call(editor, 'PUT', '/unlocks/vampire-lord', { on: false });
   assert.equal(off.status, 200);
-  assert.deepEqual(off.json().adminUnlocks, ['lich', 'marilith', 'kraken', 'tiamat']);
+  assert.deepEqual(off.json().adminUnlocks, ['ninja', 'lich', 'marilith', 'kraken', 'tiamat']);
   assert.equal(db.stores.ff_admin_unlocks[0].on, false);
   assert.equal(db.stores.ff_admin_unlocks[0].updatedBy, 'kito');
   const changed = await call(editor, 'GET', '/edits.js');
   assert.notEqual(changed.headers.etag, script.headers.etag);
-  assert.match(String(changed.body), /"ids":\["lich","marilith","kraken","tiamat"\]/);
+  assert.match(String(changed.body), /"ids":\["ninja","lich","marilith","kraken","tiamat"\]/);
   const again = createEditor({ resolveUser: async req => req.user, getCollection: db.collection, retryMs: 0 });
   assert.equal(await again.load(), true);
-  assert.deepEqual(again.adminUnlocks(), ['lich', 'marilith', 'kraken', 'tiamat']);
+  assert.deepEqual(again.adminUnlocks(), ['ninja', 'lich', 'marilith', 'kraken', 'tiamat']);
   // On again.
   const on = await call(editor, 'PUT', '/unlocks/vampire-lord', { on: true });
-  assert.deepEqual(on.json().adminUnlocks, ['vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat']);
+  assert.deepEqual(on.json().adminUnlocks, ['ninja', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat']);
   // Starters have no mission, so no switch; unknown characters and unclear answers are refused.
   assert.equal((await call(editor, 'PUT', '/unlocks/warrior', { on: true })).status, 400);
   assert.equal((await call(editor, 'PUT', '/unlocks/nobody', { on: true })).status, 404);
   assert.equal((await call(editor, 'PUT', '/unlocks/vampire-lord', { on: 'yes' })).status, 400);
   // Only administrators can flip it.
   assert.equal((await call(editor, 'PUT', '/unlocks/vampire-lord', { on: false }, { user: { username: 'player', role: 'user' } })).status, 403);
-  assert.deepEqual(editor.adminUnlocks(), ['vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat']);
+  assert.deepEqual(editor.adminUnlocks(), ['ninja', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat']);
 });

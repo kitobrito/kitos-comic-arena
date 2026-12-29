@@ -88,6 +88,13 @@
     'kraken-ink-defense': 'cloak-guard',          // cloak guard (108_se11)
     'kraken-ink-supremacy': 'poison-gas',         // poison gas (107_se25), as the ink lands
     'vampire-lord-swarm-of-bats': 'bats',          // turning into bats (023_se00), first 3 seconds
+    'ninja-katana': 'big-slash',                  // big slash (100_se09)
+    'ninja-shuriken': 'knife-slash',              // knife slash (100_se07), the stars flying
+    'ninja-fukiya': 'poison-gas',                 // poison gas damage (107_se25), the poison dart
+    'ninja-caltrops': 'stab',                     // stab and strike (107_se09), spikes on the ground
+    'ninja-metsubushi': 'fire',                   // Fire (105_se00), the eggshell bursting into embers
+    'ninja-kaginawa': 'run-away',                 // running away (200_se09), up the rope
+    'ninja-smoke-bomb': 'cloak-guard',            // cloak guard (108_se11), into the smoke
   };
   const CLASS_SOUNDS = {
     Physical: 'small-hit',                         // small hit (100_se03)

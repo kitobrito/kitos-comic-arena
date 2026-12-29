@@ -142,7 +142,8 @@ test('nobody else queued: a stand-in from the shared bot list takes the seat and
 test('Quick and Ranked wins count toward missions, local games still don\'t', () => {
   for (const mode of ['bot', 'quick', 'ranked']) {
     const state = M.fresh();
-    assert.equal(M.recordBattle(state, { roster, team: ['warrior', 'monk', 'thief'], mode, won: true }).length, 1, mode);
+    // The Vampire Lord's mission (job characters) and the Ninja's (the Thief) both move.
+    assert.equal(M.recordBattle(state, { roster, team: ['warrior', 'monk', 'thief'], mode, won: true }).length, 2, mode);
   }
   assert.deepEqual(M.recordBattle(M.fresh(), { roster, team: ['warrior', 'monk', 'thief'], mode: 'local', won: true }), []);
 });

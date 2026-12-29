@@ -469,7 +469,9 @@
         var info = data.aether[type] || { name: type };
         slots[skill.jack[type].id] = 'Skill ' + (index + 1) + ' with ' + info.name + ' aether';
       });
-      if (skill.swap) slots[skill.swap.id] = 'Skill ' + (index + 1) + (skill.swapWhile ? ' while ' + modeLabel(fighter, skill.swapWhile) + ' is on' : ' while ' + skill.name + ' cools down');
+      if (skill.swap) slots[skill.swap.id] = 'Skill ' + (index + 1) + (skill.swapWhile ? ' while ' + modeLabel(fighter, skill.swapWhile) + ' is on'
+        : skill.swapWhen === 'spent' ? ' once ' + skill.name + ' is used up' : ' while ' + skill.name + ' cools down');
+      (skill.tools || []).forEach(function (tool) { slots[tool.id] = 'Skill ' + (index + 1) + ', one of the Ninja Tools'; });
     });
     var skills = T.skillsOf(base).map(function (skillBase) {
       var skill = current.find(function (entry) { return entry.id === skillBase.id; });

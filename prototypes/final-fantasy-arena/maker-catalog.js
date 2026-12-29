@@ -68,7 +68,7 @@
     ['reduce', 'damage reduction'], ['afflict', 'an affliction'], ['bleed', 'bleeding'], ['channel', 'a damage-over-time hit'],
     ['tax', 'higher skill costs'], ['silence', 'silenced'], ['mark', 'marked'], ['expose', 'exposed'], ['boost', 'extra damage'], ['temper', 'extra damage on the next hit'],
     ['regen', 'regen'], ['counter', 'a counter'], ['reflect', 'a reflect'], ['ignore', 'ignoring effects'], ['freeze', 'paralyzed cooldowns'],
-    ['mode', 'a state'], ['leech', 'being drained'], ['blind', 'blinded'],
+    ['mode', 'a state'], ['leech', 'being drained'], ['blind', 'blinded'], ['stealth', 'in Stealth'], ['caltrops', 'on Caltrops'],
   ].map(([id, name]) => ({ id, name }));
 
   const n = (key, label, min, max, extra = {}) => ({ key, label, kind: 'int', min, max, ...extra });
@@ -88,7 +88,8 @@
       params: [n('amount', 'Damage each turn', 0, 100, { default: 5 }), n('turns', 'Hits in all (turns)', 1, 10, { default: 3 }),
         n('damageDown', 'Lower non-affliction damage after each hit', 0, 100, { optional: true }), n('now', 'First hit (blank: same as the others)', 0, 100, { optional: true }), { key: 'once', label: 'All at once (one hit, nothing after)', kind: 'bool' },
         { key: 'delay', label: 'No hit now: the hits start on the user\'s next turn', kind: 'bool' },
-        { key: 'noWrath', label: 'Gets no bonus from Wrath of a Snake stacks', kind: 'bool' }] },
+        { key: 'noWrath', label: 'Gets no bonus from Wrath of a Snake stacks', kind: 'bool' },
+        n('freezes', 'Each later hit also paralyzes their cooldowns for this many turns (Fukiya)', 0, 3, { optional: true })] },
     randomFollowup: { name: 'Random follow-up hits', text: 'The user hits a random enemy on each of their next turns.',
       params: [n('amount', 'Damage each hit', 0, 100, { default: 10 }), n('turns', 'Duration including the cast turn', 2, 10, { default: 3 })] },
     channel: { name: 'Damage each turn', harmful: true, text: 'Damage now and on each of the user\'s next turns, `turns` hits in all. Its class decides if a stun or invulnerability stops it.',
@@ -154,7 +155,8 @@
       params: [n('tax', 'Extra random aether on the user\'s other skills until then', 0, 5, { optional: true })] },
     // Kraken (kito, Dec 28).
     blind: { name: 'Blind', harmful: true, text: 'Their next harmful skill misses and does nothing. Lasts until it makes them miss. With damage classes ticked, only skills of those classes miss. Blinding them again doesn\'t stack.',
-      params: [against] },
+      params: [against, n('turns', 'Turns (blank: until it makes them miss)', 1, 5, { optional: true }),
+        { key: 'full', label: 'Fully blinded: every harmful skill misses for its turns, of any class (Metsubushi)', kind: 'bool' }] },
     soak: { name: 'Take more damage', harmful: true, text: 'They take this much more damage from every hit of skills of these classes, whoever uses them (Waterga).',
       params: [n('amount', 'More damage', 1, 50, { default: 5 }), turns(5), against] },
     snare: { name: 'Counter their next skill', harmful: true, text: 'The first harmful skill they use is countered: it does nothing, and they take damage and can be blinded (Tentacle Counter). Uncounterable skills get through.',
@@ -162,6 +164,11 @@
         { key: 'blindsAll', label: 'Blinds them for every class of skill when it counters', kind: 'bool' }] },
     redirect: { name: 'Draw attacks', text: 'Harmful skills the enemy uses on this character\'s team land on them instead (Ink Defense).',
       params: [turns(5), { key: 'blinds', label: 'Blinds whoever uses a harmful skill on them', kind: 'bool' }] },
+    // Ninja (kito, Dec 29).
+    stealth: { name: 'Stealth', text: 'An invulnerability nothing gets through, Bypassing skills included. It lasts through the user\'s next turn and ends as soon as they use a new skill.',
+      params: [turns(5)] },
+    caltrops: { name: 'Caltrops', harmful: true, text: 'Permanently, each time they use a new harmful skill they take this much piercing damage. Stacks.',
+      params: [n('amount', 'Piercing damage', 1, 20, { default: 3 })] },
     busy: { name: 'Can\'t use new skills', text: 'They can\'t use a new skill while it lasts (Swarm of Bats puts it on the user).', params: [turns(5)] },
     combo: { name: 'Combo points', needs: 'combo', text: 'Gives combo points, up to the passive\'s most.', params: [n('amount', 'Points', 1, 10, { default: 1 })] },
     luck: { name: 'Luck points', needs: 'luck', text: 'Gives Luck points, up to the passive\'s most (Thief Gloves).', params: [n('amount', 'Points', 1, 5, { default: 1 })] },
@@ -205,7 +212,7 @@
     if (!spec) { problems.push(`${where}: pick what the effect does.`); return null; }
     if (spec.needs === 'combo' && !passive?.comboMax) problems.push(`${where}: ${spec.name} needs a passive that stores combo points.`);
     if (spec.needs === 'luck' && !passive?.luckMax) problems.push(`${where}: ${spec.name} needs a passive that stores Luck points.`);
-    const effect = type === 'fastChannel' ? { type, permanent: true } : { type };
+    const effect = type === 'fastChannel' || type === 'caltrops' ? { type, permanent: true } : { type };
     for (const param of [...spec.params, ...CONDITIONS]) {
       const value = raw?.[param.key];
       if (param.kind === 'int') {
@@ -277,6 +284,8 @@
     if (hits > 1) skill.hits = hits;
     const combo = int(raw?.requires?.combo, 0, 10);
     if (combo && passive?.comboMax) skill.requires = { combo };
+    // Katana: only from Stealth. A Rework keeps it as it is.
+    if (base?.requires?.stealth) skill.requires = { ...(skill.requires || {}), stealth: true };
     const effects = (Array.isArray(raw?.effects) ? raw.effects : []).slice(0, 8)
       .map((effect, i) => {
         const cleaned = cleanEffect(effect, `${where}, effect ${i + 1}`, problems, passive);
@@ -400,6 +409,8 @@
         const next = rework(skill, `Skill ${i + 1}`);
         if (skill.jack) next.jack = Object.fromEntries(Object.entries(skill.jack).map(([key, alt]) => [key, rework(alt, `${skill.name} (${key})`)]));
         if (skill.swap) next.swap = rework(skill.swap, `${skill.name} (swap)`);
+        // The Ninja's slot 3: each of her tools (the slot itself is the first one).
+        if (skill.tools) next.tools = skill.tools.map(tool => rework(tool, tool.id === skill.id ? `Skill ${i + 1}` : `${skill.name} (tool)`));
         return next;
       });
     } else {
@@ -513,6 +524,7 @@
     for (const skill of fighter.skills || []) {
       for (const alt of Object.values(skill.jack || {})) extra.push(alt);
       if (skill.swap) extra.push(skill.swap);
+      for (const tool of skill.tools || []) if (tool.id !== skill.id) extra.push(tool);
     }
     return [...(fighter.skills || []), ...extra];
   }

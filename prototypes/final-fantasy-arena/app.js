@@ -12,7 +12,7 @@
   const E = window.FFArenaEngine;
   const NEWS = window.FFArenaNews || [];
   // Bump when battle sprite sheets (art/sprites/) are recut, so browsers drop their cached copies.
-  const SPRITE_VERSION = 'empty-potions-1';
+  const SPRITE_VERSION = 'ninja-1';
   // Missions (missions.js): a fighter with a mission stays locked until it's done. Kept in this browser for now.
   const M = window.FFArenaMissions;
   let missionState = M ? M.load() : { wins: {}, done: [] };
@@ -84,7 +84,9 @@
   // Flee's slot also holds Swarm of Bats.
   // The name a fighter's skills give a mode (Thief Gloves for 'gloves').
   const modeName = (fighter, mode) => fighter.skills.flatMap(skill => skill.effects || []).find(effect => effect.type === 'mode' && effect.mode === mode)?.label || mode;
-  const allSkills = fighter => [...fighter.skills, ...fighter.skills.flatMap(skill => [...Object.values(skill.jack || {}), ...(skill.swap ? [skill.swap] : [])])];
+  // The Ninja's slot 3 also holds her other tools (Ninja Tools).
+  const allSkills = fighter => [...fighter.skills, ...fighter.skills.flatMap(skill => [...Object.values(skill.jack || {}), ...(skill.swap ? [skill.swap] : []),
+    ...(skill.tools || []).filter(tool => tool.id !== skill.id)])];
   const KEY_TERMS = ['destructible defense', 'affliction damage', 'combo points?', 'affinit(?:y|ies)', 'invulnerable', 'invulnerability',
     'stun(?:ned|ning|s)?', 'asleep', 'sleep(?:ing)?', 'stacks?', 'aether', 'Fire', 'Frost', 'Lightning', 'Strength', 'Intelligence',
     'Vitality', 'Wisdom', 'cooldowns?', 'evades?', 'evasion', 'damage reduction', 'reduces? damage', 'Luck points?', 'bleed(?:ing)?',
@@ -353,6 +355,8 @@
   const shownOf = fighterUnit => battle.shown?.get(shownKey(fighterUnit)) || fighterUnit;
   const hpOf = fighterUnit => shownOf(fighterUnit).hp;
   const standing = fighterUnit => shownOf(fighterUnit).alive;
+  // The Ninja's Stealth as far as the turn has played (her Stealth loop stands in for her idle while she has it).
+  const inStealth = fighterUnit => Boolean(battle.game) && (battle.shown ? Boolean(shownOf(fighterUnit).stealth) : E.stealthed(battle.game, fighterUnit));
   // Marilith's Wrath of a Snake: her sword stacks as far as the turn has played, and her angry face while she has any.
   const wrathOf = fighterUnit => (standing(fighterUnit) ? shownOf(fighterUnit).wrath ?? fighterUnit.wrath ?? 0 : 0);
   const faceOf = fighterUnit => (fighterUnit.fighter.angryPortrait && wrathOf(fighterUnit) > 0 ? fighterUnit.fighter.angryPortrait : fighterUnit.fighter.portrait);
@@ -362,7 +366,8 @@
   }
   /** Works out one step of a turn (run gives its events) and plays it, showing health and falls as they happen. */
   async function playStep(game, run) {
-    const shown = new Map(game.teams.flat().map(fighterUnit => [shownKey(fighterUnit), { hp: fighterUnit.hp, alive: fighterUnit.alive, wrath: fighterUnit.wrath || 0 }]));
+    const shown = new Map(game.teams.flat().map(fighterUnit => [shownKey(fighterUnit), { hp: fighterUnit.hp, alive: fighterUnit.alive, wrath: fighterUnit.wrath || 0,
+      stealth: fighterUnit.statuses.some(status => status.kind === 'stealth' && status.until > game.turn) }]));
     battle.shown = shown;
     try {
       await playEvents(run());
@@ -440,7 +445,11 @@
     reduce: status => `Takes ${status.percent ? `${status.percent}%` : status.amount} less damage${status.against?.length ? ` from ${status.against.join(' and ')} skills` : ''}.${status.unpierceable ? ' Works on piercing damage.' : ''}`,
     counter: status => `Counters the first harmful ${status.against?.length ? `${status.against.join(' or ')} ` : ''}skill used on them${status.amount ? `, dealing ${status.amount} damage to its user` : ''}${status.stunTurns ? ` and stunning them for ${status.stunTurns} turn${status.stunTurns === 1 ? '' : 's'}` : ''}.`,
     // Kraken (kito, Dec 28).
-    blind: status => `Blinded: their next harmful ${status.against?.length ? `${status.against.join(' or ')} ` : ''}skill misses.`,
+    blind: status => (status.full ? 'Fully blinded: every harmful skill they use misses, of any class.'
+      : `Blinded: their next harmful ${status.against?.length ? `${status.against.join(' or ')} ` : ''}skill misses.`),
+    // The Ninja (kito, Dec 29).
+    stealth: () => 'Stealth: harmful skills can\'t target them, Bypassing skills included. Ends when they use a new skill.',
+    caltrops: status => `Caltrops: takes ${status.amount} piercing damage each time they use a new harmful skill.`,
     snare: status => `The first harmful skill they use is countered: they take ${status.amount} damage and are blinded.`,
     soak: status => `Takes ${status.amount} more damage from ${status.against?.length ? status.against.join(' and ') : 'all'} skills.`,
     redirect: status => `Harmful skills used on their team go to them instead.${status.blinds ? ' Anyone who uses one on them is blinded.' : ''}`,
@@ -486,13 +495,15 @@
   // Kraken's blinds last until they make them miss (kito, Dec 29: it showed "494", the end of a never-ending turn count);
   // Ink Supremacy's runs out after 2 turns too, so it counts down.
   const endlessBlind = status => status.kind === 'blind' && status.until >= Number.MAX_SAFE_INTEGER;
-  const effectTime = (status, left) => endlessBlind(status) ? 'Until they miss' : status.kind === 'blind' ? `${left} turn${left === 1 ? '' : 's'} left, or until they miss` : status.kind === 'fastChannel' || status.untilUsed ? 'Until used' : status.permanent ? 'Permanent' : status.endless ? 'Until it ends' : `${left} turn${left === 1 ? '' : 's'} left`;
+  const effectTime = (status, left) => endlessBlind(status) ? 'Until they miss' : status.kind === 'blind' && !status.full ? `${left} turn${left === 1 ? '' : 's'} left, or until they miss` :
+    status.kind === 'stealth' ? `${left} turn${left === 1 ? '' : 's'} left, or until a new skill` : status.kind === 'fastChannel' || status.untilUsed ? 'Until used' : status.permanent ? 'Permanent' : status.endless ? 'Until it ends' : `${left} turn${left === 1 ? '' : 's'} left`;
   // Temper shows how many times it has stacked.
   const effectCounter = (status, left) => status.kind === 'blind' ? (endlessBlind(status) ? '1×' : String(left)) : status.kind === 'fastChannel' || (status.untilUsed && status.kind !== 'temper') ? '1×' : status.kind === 'temper' ? `${status.stacks || 1}×` : status.permanent || status.endless ? '∞' : String(left);
   function effects(fighterUnit) {
     const game = battle.game;
     return el('div', { class: 'ff-effects' }, shownEffects(fighterUnit).map(status => {
-      const left = Math.max(1, Math.ceil((status.until - game.turn) / 2));
+      // Stealth stays on through its holder's next turn so they can use it; it counts as 1 turn (kito's "for 1 turn").
+      const left = Math.max(1, Math.ceil((status.until - game.turn - (status.kind === 'stealth' ? 1 : 0)) / 2));
       const show = () => showStatus(status, left);
       return el('button', { type: 'button', class: `ff-effect${status.harmful ? ' harmful' : ''}${status.halted ? ' is-halted' : ''}`, 'aria-label': `${status.skill}: ${status.kind}`,
         onclick: show, onmouseenter: show }, el('img', { src: status.icon, alt: '' }), el('b', {}, effectCounter(status, left)));
@@ -658,6 +669,14 @@
       const left = Math.max(1, Math.ceil(((fighterUnit.readyBy?.[base.id] || 0) - (fighterUnit.side === E.active(battle.game) ? battle.game.turn : battle.game.turn + 1)) / 2));
       notes.push(`${base.name} is cooling down, so this slot is ${skill.name} for ${left} more turn${left === 1 ? '' : 's'}.`);
     }
+    // The Ninja: Shuriken's throws left, Fukiya once they're spent, this turn's tool, and Katana's Stealth.
+    if (battle.game && base?.uses) {
+      const left = Math.max(0, base.uses - (fighterUnit.used?.[base.id] || 0));
+      notes.push(skill === base.swap ? `Out of ${base.name}, so this slot is ${skill.name} for the rest of the battle.`
+        : `${left} of ${base.uses} ${base.name} uses left this battle.`);
+    }
+    if (battle.game && base?.tools) notes.push(`Ninja Tools: slot 3 is ${skill.name} this turn. It changes to another tool next turn.`);
+    if (battle.game && skill.requires?.stealth && !E.stealthed(battle.game, fighterUnit) && fighterUnit.alive) notes.push(`Only from Stealth: use Smoke Bomb or Kaginawa first.`);
     // Red Mage's slot 1 (kito, Dec 28): the slot keeps the cooldown of the skill she used there, whichever skill it shows now.
     const slotLeft = battle.game && base?.jack ? E.cooldownLeft(battle.game, fighterUnit, index) : 0;
     if (slotLeft && fighterUnit.alive) notes.push(`Slot 1 is on cooldown for ${slotLeft} more turn${slotLeft === 1 ? '' : 's'}, whichever skill it changes to.`);
@@ -676,6 +695,7 @@
     const now = passive.comboMax ? `${fighterUnit.combo} of ${passive.comboMax} combo points stored.`
       : passive.wrathMax ? `${wrathOf(fighterUnit)} of ${passive.wrathMax} sword stacks: +${wrathOf(fighterUnit) * passive.wrath} damage on her hits (not Flame Sword's burn).`
       : passive.luckMax ? `${fighterUnit.luck} of ${passive.luckMax} Luck points stored.`
+      : fighterUnit.tool && battle.game ? `Slot 3 this turn: ${E.skillAt(battle.game, fighterUnit, fighterUnit.fighter.skills.findIndex(skill => skill.tools)).name}.`
       : fighterUnit.affinity ? `Current affinity: ${AFFINITY_INFO[fighterUnit.affinity]?.name || fighterUnit.affinity}.` : '';
     info(el('h3', {}, `${fighterUnit.fighter.name}: Passive: ${passive.name}`), el('p', { class: 'ff-rich' }, rich(passive.description)), now ? el('p', { class: 'ff-hint ff-now' }, now) : null);
     phoneMove({ icon: passive.icon, title: passive.name, tag: `${fighterUnit.fighter.name} Passive`,
@@ -729,7 +749,8 @@
       rows.push(row('is-pending', skill.icon, skill.name, `From ${actor.fighter.name}, used when you press Confirm.`, 'Confirm'));
     }
     for (const status of shownEffects(fighterUnit)) {
-      const left = Math.max(1, Math.ceil((status.until - game.turn) / 2));
+      // Stealth stays on through its holder's next turn so they can use it; it counts as 1 turn (kito's "for 1 turn").
+      const left = Math.max(1, Math.ceil((status.until - game.turn - (status.kind === 'stealth' ? 1 : 0)) / 2));
       // An effect the character put on themselves reads "From self", with self in bold.
       const own = status.casterSide === fighterUnit.side && status.casterSlot === fighterUnit.slot;
       rows.push(row(status.harmful ? 'is-theirs' : 'is-mine', status.icon, status.skill,
@@ -838,7 +859,8 @@
         onclick: event => { event.stopPropagation(); showSkill(actor, index); } }, el('img', { src: aimed.icon, alt: '' })));
     }
     for (const status of statuses) {
-      const left = Math.max(1, Math.ceil((status.until - game.turn) / 2));
+      // Stealth stays on through its holder's next turn so they can use it; it counts as 1 turn (kito's "for 1 turn").
+      const left = Math.max(1, Math.ceil((status.until - game.turn - (status.kind === 'stealth' ? 1 : 0)) / 2));
       slots.push(el('button', { type: 'button', class: `pb-slot${status.harmful ? ' harmful' : ''}${status.halted ? ' is-halted' : ''}`, 'aria-label': `${status.skill}: ${status.kind}`,
         onclick: event => { event.stopPropagation(); showStatus(status, left); } }, el('img', { src: status.icon, alt: '' }), el('b', {}, effectCounter(status, left))));
     }
@@ -865,7 +887,8 @@
   function showAllEffects(fighterUnit) {
     const game = battle.game;
     const lines = shownEffects(fighterUnit).map(status => {
-      const left = Math.max(1, Math.ceil((status.until - game.turn) / 2));
+      // Stealth stays on through its holder's next turn so they can use it; it counts as 1 turn (kito's "for 1 turn").
+      const left = Math.max(1, Math.ceil((status.until - game.turn - (status.kind === 'stealth' ? 1 : 0)) / 2));
       return el('p', {}, `${status.skill}: ${statusLine(status)} (${effectTime(status, left)})`);
     });
     phoneMove({ title: `${fighterUnit.fighter.name}'s effects`, tag: `${lines.length} active`, lines });
@@ -1031,7 +1054,8 @@
         onclick: event => { event.stopPropagation(); showSkill(actor, index); } }, el('img', { src: aimed.icon, alt: '' })));
     }
     for (const status of shownEffects(fighterUnit)) {
-      const left = Math.max(1, Math.ceil((status.until - game.turn) / 2));
+      // Stealth stays on through its holder's next turn so they can use it; it counts as 1 turn (kito's "for 1 turn").
+      const left = Math.max(1, Math.ceil((status.until - game.turn - (status.kind === 'stealth' ? 1 : 0)) / 2));
       icons.push(el('button', { type: 'button', class: `cl-icon${status.harmful ? ' harmful' : ''}${status.halted ? ' is-halted' : ''}`, title: status.skill, 'aria-label': `${status.skill}: ${status.kind}`,
         onclick: event => { event.stopPropagation(); showStatus(status, left); } }, el('img', { src: status.icon, alt: '' }), el('b', {}, effectCounter(status, left))));
     }
@@ -1194,6 +1218,7 @@
       const { unit: fighterUnit, spec } = actor;
       if (!standing(fighterUnit) && spec.frames.ko) return 'ko';
       if (battle.game && E.stunned(battle.game, fighterUnit) && spec.frames.stun) return 'stun';
+      if (spec.stealthIdle && spec.frames[spec.stealthIdle] && inStealth(fighterUnit)) return spec.stealthIdle;
       return variant(actor, 'idle');
     }
     // Battle sprite sheets carry a version so a browser fetches recut pictures instead of its cached copy.
@@ -1249,6 +1274,9 @@
       const cardTags = el('div', { class: 'ff-tags ff-card-tags', 'aria-hidden': 'true' });
       const actor = { unit: fighterUnit, spec, node, tags, cardTags, announced: new Set(), facesLeft, img: null, sheet: null, once: null, after: null, loop: null, frame: 0, next: 0 };
       if (spec) {
+        // Every sheet starts loading now, so an animation's first use plays its frames instead of waiting on the picture
+        // (the Ninja's smoke cloud was skipped the first time she used Smoke Bomb).
+        actor.preload = Object.keys(spec.frames).map(name => { const sheet = new Image(); sheet.src = spriteSrc(spec, name); return sheet; });
         // The box is --sprite-h tall (a share of the battlefield's height); the feet sit on the actor's point.
         const H = 'var(--sprite-h)';
         const box = el('div', { class: 'pb-sheet', style: `height:${H};width:calc(${H} * ${spec.w / spec.h});left:calc(${H} * ${-spec.ax / spec.h});top:calc(${H} * ${-spec.feet / spec.h})` });
@@ -1331,6 +1359,39 @@
           setTimeout(step, 65);
         };
         step();
+      });
+    }
+    /**
+     * One of the caster's effect sheets flying from them to the target (the Ninja's shuriken, eggshell and dart), its
+     * frames turning as it goes. Drawn at the caster's scale, pointing the way it flies.
+     */
+    function missile(actor, other, name) {
+      const spec = actor?.spec;
+      const count = spec?.frames[name];
+      const scene = actor?.node.closest('.pb-scene');
+      if (!count || !scene || !other) return Promise.resolve();
+      const from = spot(actor);
+      const to = spot(other);
+      const { w, h } = spec.overlays?.[name] || spec;
+      const px = from.size / spec.h;
+      const width = w * px; const height = h * px;
+      const img = el('img', { alt: '', src: spriteSrc(spec, name), style: `width:${count * 100}%` });
+      const flipped = to.x < from.x;
+      const node = el('div', { class: 'pb-sheet pb-missile', style: `width:${width}px;height:${height}px;left:${-width / 2}px;top:${-height / 2}px` }, img);
+      scene.append(node);
+      const lift = size => size * 0.55;
+      const turn = flipped ? ' scaleX(-1)' : '';
+      const path = [
+        { transform: `translate(${from.x + (flipped ? -1 : 1) * from.size * 0.3}px, ${from.y - lift(from.size)}px)${turn}` },
+        { transform: `translate(${to.x}px, ${to.y - lift(to.size)}px)${turn}` },
+      ];
+      const duration = 380;
+      const run = node.animate ? node.animate(path, { duration, easing: 'linear' }) : null;
+      let frame = 0;
+      const spin = setInterval(() => { frame = (frame + 1) % count; img.style.left = `${-frame * 100}%`; }, 70);
+      return new Promise(resolve => {
+        const done = () => { clearInterval(spin); node.remove(); resolve(); };
+        if (run && run.finished) run.finished.then(done, done); else setTimeout(done, duration);
       });
     }
     /** A glowing spell that flies from the caster's hands to the target. */
@@ -1505,6 +1566,11 @@
           await wait(240);
           await Promise.all(aimed.map(other => bolt(actor, other, skill)));
         }
+        // The Ninja throws her shuriken, eggshell or dart: it leaves her hand on the throw's last frames and flies there.
+        if (actor && skill.projectile && actor.spec?.frames[skill.projectile] && aimed.length) {
+          await wait(Math.max(0, ((actor.spec.frames[name] || 3) - 1) * 95));
+          await Promise.all(aimed.map(other => missile(actor, other, skill.projectile)));
+        }
         if ((skill.overlay || skill.overlays) && actor) {
           const on = targets.map(ref => actors.get(key(ref))).filter(other => other && (other !== actor || !skill.selfAnim));
           if (on.length) {
@@ -1513,6 +1579,8 @@
           }
         }
         await anim;
+        // What she does once it's done (the Ninja slipping into Stealth after Smoke Bomb and Kaginawa).
+        if (skill.then) await this.play(fighterUnit, skill.then);
       },
     };
   })();
@@ -2029,7 +2097,23 @@
           }
           break;
         }
+        case 'equip': {
+          // Ninja Tools: she takes out this turn's tool (or her blowgun once Shuriken is spent), with its equip animation.
+          number(event.target, event.skill.toUpperCase(), 'small');
+          await within(fx(() => Scene.play(event.target, event.anim)), 900);
+          break;
+        }
+        case 'caltrops':
+          number(event.target, 'CALTROPS', 'small');
+          await wait(200);
+          break;
+        case 'restealth':
+          // Katana took an enemy down: Smoke Bomb's Stealth again.
+          number(event.target, 'STEALTH', 'small heal');
+          await within(fx(() => Scene.play(event.target, 'stealth-in')), 700);
+          break;
         case 'status':
+          if (event.kind === 'stealth') setShown(event.target, { stealth: true });
           if (event.invisible && event.target.side === viewSide()) break; // hidden from the team it's on
           if (event.kind === 'blind') {
             // Kraken's ink flies onto whoever he blinds.
@@ -2183,6 +2267,8 @@
           await wait(220);
           break;
         case 'cancel':
+          // Stealth ends quietly as the Ninja uses a new skill: she steps out of it into the move.
+          if (event.kind === 'stealth') { setShown(event.target, { stealth: false }); fx(() => Scene.announce(event.target)); break; }
           fx(() => Scene.announce(event.target));
           if (event.why !== 'dead') { number(event.target, 'ENDED', 'small'); await wait(220); }
           break;

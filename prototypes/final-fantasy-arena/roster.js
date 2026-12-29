@@ -795,6 +795,98 @@
     },
   };
 
+  // Ninja (kito, Dec 29): a job, unlocked through the Thief (in Final Fantasy I the Thief becomes the Ninja). Kit from
+  // kito's kit sheet. Stealth is a new invulnerability: nothing gets through it, Bypassing skills included, and it ends
+  // as soon as she uses a new skill. Smoke Bomb and Kaginawa give it for 1 turn, and it stays on through her next turn so
+  // she can use Katana from it (`lingers`, the way Red Mage's "for 1 turn" modes do).
+  // Ninja Tools: slot 3 shows a different one of its three tools each turn (`tools`), and Shuriken's slot turns into
+  // Fukiya once its 3 throws are spent (`swap` with `swapWhen: 'spent'`). Each tool has an equip animation (equip-*).
+  const ninjaStealth = { type: 'stealth', turns: 1, on: 'self' };
+  const ninjaFukiya = {
+    id: 'ninja-fukiya', name: 'Fukiya', icon: 'art/ninja-fukiya-px36.png', anim: 'blowgun', projectile: 'dart',
+    description: 'One enemy is dealt 10 affliction damage, has their cooldowns paralyzed, and their non-affliction damage reduced by 10 for 1 turn, each turn for 2 turns. This deals 5 more damage each turn if used from Stealth.',
+    cost: [], cooldown: 1, classes: ['Affliction', 'Instant'], target: 'enemy',
+    // `stealthBonus`: used from Stealth, each of its hits deals that much more (the hit on her next turn too).
+    stealthBonus: 5,
+    effects: [{ type: 'afflict', amount: 10, turns: 2, damageDown: 10, freezes: 1 }, { type: 'freeze', turns: 1 }],
+  };
+  const ninjaCaltrops = {
+    id: 'ninja-caltrops', name: 'Caltrops', icon: 'art/ninja-caltrops-px36.png', anim: 'caltrops', tool: 'caltrops',
+    description: 'Permanently, enemies that use a new harmful skill are dealt 3 piercing damage (stacks).',
+    cost: ['random'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemies',
+    effects: [{ type: 'caltrops', amount: 3, permanent: true }],
+  };
+  const ninjaMetsubushi = {
+    id: 'ninja-metsubushi', name: 'Metsubushi', icon: 'art/ninja-metsubushi-px36.png', anim: 'egg', projectile: 'egg-fly', overlay: 'burst', tool: 'eggshell',
+    description: 'One enemy has their harmful skills fully Blinded for 1 turn and is dealt 5 affliction damage. This blind works on all skills.',
+    cost: ['random'], cooldown: 0, classes: ['Affliction', 'Instant'], target: 'enemy',
+    // `full`: every harmful skill of theirs misses while it lasts, of any class, and missing doesn't use it up.
+    effects: [{ type: 'blind', turns: 1, full: true }, { type: 'afflict', amount: 5, once: true }],
+  };
+  const ninjaKaginawa = {
+    id: 'ninja-kaginawa', name: 'Kaginawa', icon: 'art/ninja-kaginawa-px36.png', anim: 'hook', then: 'stealth-in', tool: 'hook',
+    description: 'The Ninja removes all enemy skills from herself and is Stealthed for 1 turn. Stealth\'s invulnerability cannot be bypassed.',
+    cost: ['random', 'random'], cooldown: 3, classes: ['Tactical', 'Instant'], target: 'self',
+    effects: [{ type: 'cleanse', kind: 'harmful' }, ninjaStealth],
+  };
+  const ninja = {
+    id: 'ninja',
+    group: 'job', // a job, like the six starters (kito's kit sheet: "Ninja (Job)")
+    name: 'Ninja (FFI)',
+    job: 'Job',
+    description: 'A shadow of the Thief\'s trade. The Ninja slips into Stealth where no attack can follow, strikes from it with her katana, and pulls a different tool from her kit every turn.',
+    unlock: 'Mission: Class Change',
+    // kito, Dec 29: "to unlock its 10 wins with thief and 6 wins in a row with thief". Counted like the bosses' missions.
+    mission: { id: 'ninja', name: 'Class Change', wins: 10, streak: 6, characters: ['thief'],
+      text: 'Win 10 battles with the Thief on your team, including 6 wins in a row. Practice, Quick and Ranked wins count.' },
+    portrait: 'art/ninja-face-pixel.png',
+    render: 'art/ninja-full-body-pixel.png',
+    mainAether: 'strength',
+    // Battlefield sprite cut from kito's Ninja sheet (Dec 29): every frame drawn on it. Her own animations share one box;
+    // the shuriken, egg, dart and the egg's burst are effects that fly or play on whoever she aims at (overlays).
+    // While she's in Stealth she stands in her Stealth loop instead of her idle.
+    sprite: { base: 'art/sprites/ninja-', w: 353, h: 128, ax: 105, feet: 120, faces: 'right', stealthIdle: 'stealth',
+      frames: { idle: 3, move: 7, hurt: 3, victory: 3, ko: 4, katana: 4, throw: 3, shuriken: 4, caltrops: 4, toss: 2, smoke: 5,
+        egg: 4, 'egg-fly': 2, burst: 4, blowgun: 3, dart: 4, hook: 3, 'stealth-in': 4, stealth: 4,
+        'equip-eggshell': 4, 'equip-blowgun': 4, 'equip-hook': 4, 'equip-caltrops': 4 },
+      overlays: { shuriken: { w: 48, h: 48, feet: 72 }, 'egg-fly': { w: 73, h: 42, feet: 69 }, dart: { w: 67, h: 29, feet: 62 },
+        burst: { w: 105, h: 100, feet: 150 } },
+      dashMotion: 'move' },
+    passive: {
+      id: 'ninja-tools', name: 'Ninja Tools', icon: 'art/ninja-tools-px36.png', classes: ['Passive', 'Instant'],
+      description: 'Skill slot 3 will randomly cycle through its 3 different alternates each turn. The same skill cannot repeat two turns in a row.',
+    },
+    skills: [
+      {
+        id: 'ninja-katana', name: 'Katana', icon: 'art/ninja-katana-px36.png', anim: 'katana',
+        description: 'Deals 33 piercing damage to one enemy. May only be used from Stealth. If this contributes to the kill of an enemy (they die the same turn it\'s used on them), Smoke Bomb has its effect re-applied to the Ninja.',
+        cost: ['random', 'random'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemy',
+        requires: { stealth: true },
+        // `killStealth`: an enemy it hit who is down by the end of her turn gives her Smoke Bomb's Stealth again.
+        killStealth: 'ninja-smoke-bomb',
+        effects: [{ type: 'damage', amount: 33, piercing: true }],
+        fx: { delivery: 'melee', impact: 'impacts/directional_impact_004' },
+      },
+      {
+        id: 'ninja-shuriken', name: 'Shuriken', icon: 'art/ninja-shuriken-px36.png', anim: 'throw', projectile: 'shuriken',
+        description: 'Deals 10 damage to one enemy then deals 10 piercing damage to them. This skill may only be used 3 times per match. Both hits deal +5 damage from Stealth. Swaps to Fukiya when out of Shuriken.',
+        cost: ['random'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemy',
+        uses: 3, stealthBonus: 5,
+        effects: [{ type: 'damage', amount: 10 }, { type: 'damage', amount: 10, piercing: true }],
+        // Out of Shuriken, the slot is Fukiya for the rest of the battle, with her blowgun equip animation.
+        swap: ninjaFukiya, swapWhen: 'spent', equip: 'equip-blowgun',
+      },
+      // Ninja Tools: the slot shows one of these, a different one each turn.
+      { ...ninjaCaltrops, tools: [ninjaCaltrops, ninjaMetsubushi, ninjaKaginawa] },
+      {
+        id: 'ninja-smoke-bomb', name: 'Smoke Bomb', icon: 'art/ninja-smoke-bomb-px36.png', windup: 'toss', anim: 'smoke', then: 'stealth-in',
+        description: 'The Ninja becomes stealthed for 1 turn. Stealth\'s invulnerability cannot be bypassed and ends if the Ninja uses a new skill.',
+        cost: ['random'], cooldown: 4, classes: ['Tactical', 'Instant'], target: 'self',
+        effects: [ninjaStealth],
+      },
+    ],
+  };
+
   const roster = [
     warrior,
     monk,
@@ -802,6 +894,7 @@
     redMage,
     whiteMage,
     blackMage,
+    ninja, // a job, after the six starters: the Thief unlocks her (kito, Dec 29)
     vampireLord,
     lich,
     marilith, // before Tiamat (kito, Dec 28)

@@ -91,7 +91,8 @@ test('every skill in the roster has its own sound, and every sound file is there
   const skills = skillTable('SKILL_SOUNDS');
   const classes = skillTable('CLASS_SOUNDS');
   const { roster } = require('../prototypes/final-fantasy-arena/roster.js');
-  const all = roster.flatMap(fighter => [...fighter.skills, ...fighter.skills.flatMap(skill => [...Object.values(skill.jack || {}), ...(skill.swap ? [skill.swap] : [])])]);
+  const all = roster.flatMap(fighter => [...fighter.skills, ...fighter.skills.flatMap(skill => [...Object.values(skill.jack || {}), ...(skill.swap ? [skill.swap] : []),
+    ...(skill.tools || [])])]);
   for (const skill of all) assert.ok(skills[skill.id], `${skill.id} has a sound`);
   const passives = roster.map(fighter => fighter.passive).filter(Boolean);
   for (const id of Object.keys(skills)) assert.ok([...all, ...passives].some(skill => skill.id === id), `${id} is a real skill`);

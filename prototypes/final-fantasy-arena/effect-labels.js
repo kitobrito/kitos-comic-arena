@@ -38,7 +38,12 @@
     soak: () => 'Soaked',
     channel: status => status.classes?.includes('Affliction') ? 'Afflicted' : status.endless ? 'Coiled' : null,
   };
-  const ORDER = Object.keys(NAMES);
+  // Helpful effects with a name over the head (kito, Dec 29: "for being in stealth make sure to put it above the ninja's
+  // head"). Stealth comes first, so it's the name that shows while she has it.
+  const HELPFUL_NAMES = {
+    stealth: () => 'Stealth',
+  };
+  const ORDER = [...Object.keys(HELPFUL_NAMES), ...Object.keys(NAMES)];
   // How many names stand over one head at once; past that the last place takes turns through the rest.
   // One: the battlefield's top row has no room for a second line. A layout with more room can pass `max`.
   const MAX_SHOWN = 1;
@@ -53,10 +58,11 @@
     if (!game || !unit || !alive) return [];
     const shown = new Map();
     const list = engine.effectsOn(game, unit, viewer)
-      .filter(status => status.harmful && status.casterSide !== unit.side && NAMES[status.kind] && !status.ignored)
+      .filter(status => (status.harmful && status.casterSide !== unit.side && NAMES[status.kind] && !status.ignored) ||
+        (!status.harmful && HELPFUL_NAMES[status.kind]))
       .sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
     for (const status of list) {
-      const text = NAMES[status.kind](status);
+      const text = (status.harmful ? NAMES : HELPFUL_NAMES)[status.kind](status);
       if (!text) continue;
       const old = shown.get(text);
       // The same name twice (two afflictions): it only fades when every one of them is paused.
@@ -148,5 +154,5 @@
     } else cycling.delete(holder);
   }
 
-  return { NAMES, ORDER, MAX_SHOWN, CYCLE_MS, labelsFor, render };
+  return { NAMES, HELPFUL_NAMES, ORDER, MAX_SHOWN, CYCLE_MS, labelsFor, render };
 }));

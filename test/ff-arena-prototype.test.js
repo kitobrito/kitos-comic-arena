@@ -261,7 +261,9 @@ test('the Vampire Lord is locked behind his mission: 8 wins with a job character
   const lord = roster.find(fighter => fighter.id === 'vampire-lord');
   const state = M.fresh();
   assert.equal(M.unlocked(state, lord), false);
-  assert.ok(roster.filter(fighter => fighter.group === 'job').every(fighter => M.unlocked(state, fighter)));
+  // The six starters are open from the start (the Ninja, a job too, has her own mission).
+  assert.ok(roster.filter(fighter => fighter.group === 'job' && !fighter.mission).length === 6);
+  assert.ok(roster.filter(fighter => fighter.group === 'job' && !fighter.mission).every(fighter => M.unlocked(state, fighter)));
   // Local games, losses and a team with no job character don't count.
   assert.deepEqual(M.recordBattle(state, { roster, team: ['warrior', 'monk', 'thief'], mode: 'local', won: true }), []);
   assert.deepEqual(M.recordBattle(state, { roster, team: ['warrior', 'monk', 'thief'], mode: 'bot', won: false }), []);

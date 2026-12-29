@@ -43,6 +43,7 @@
     for (const skill of fighter.skills || []) {
       for (const version of Object.values(skill.jack || {})) extra.push(version);
       if (skill.swap) extra.push(skill.swap);
+      for (const tool of skill.tools || []) if (tool.id !== skill.id) extra.push(tool);
     }
     return [...(fighter.skills || []), ...extra];
   }

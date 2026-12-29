@@ -30,6 +30,7 @@
     fighter.skills.forEach(function (skill) {
       Object.keys(skill.jack || {}).forEach(function (key) { extra.push(skill.jack[key]); });
       if (skill.swap) extra.push(skill.swap); // Flee's slot also holds Swarm of Bats
+      (skill.tools || []).forEach(function (tool) { if (tool.id !== skill.id) extra.push(tool); }); // the Ninja's other tools
     });
     return fighter.skills.concat(extra);
   }
