@@ -31,7 +31,7 @@
   const SKILL_KEYS = ['name', 'description', 'icon', 'cost', 'cooldown', 'classes', 'effects', 'modes', 'bonus', 'requires', 'items'];
   // Where a skill's numbers live. Everything else in a skill (animations, targets, effect kinds) is code.
   const NUMBER_ROOTS = ['effects', 'modes', 'bonus', 'requires'];
-  const PASSIVE_NUMBERS = { comboMax: 'Most combo points', affinityBonus: 'Affinity bonus damage', luckMax: 'Most Luck points', luckStart: 'Luck points at the start' };
+  const PASSIVE_NUMBERS = { comboMax: 'Most combo points', affinityBonus: 'Affinity bonus damage', luckMax: 'Most Luck points', luckStart: 'Luck points at the start', ruse: 'Ruse: chance an enemy skill misses (%)' };
 
   const clone = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
   let pristine = null; // id -> the character as roster.js wrote it
@@ -63,7 +63,7 @@
     invulnerable: 'Invulnerable', stun: 'Stun', combo: 'Combo points', luck: 'Luck points', comboStrike: 'Combo strike', channel: 'Damage each turn',
     chain: 'Chain damage', sleep: 'Sleep', tax: 'Extra random aether', bleed: 'Bleed damage', steal: 'Items stolen',
     boost: 'Damage boost', temper: 'Damage on the next hit', regen: 'Regen heal', silence: 'Silence', leech: 'Health stolen', freeze: 'Freeze', mark: 'Mark health stolen',
-    expose: 'Expose', busy: 'Busy', cleanse: 'Cleanse', burnAether: 'Remove aether', fastChannel: 'Next harmful skill all at once',
+    expose: 'Expose', busy: 'Busy', cleanse: 'Cleanse', taunt: 'Taunt', burnAether: 'Remove aether', fastChannel: 'Next harmful skill all at once',
   };
   const FIELD = {
     turns: 'turns', now: 'first hit', bonus: 'bonus damage on the next hit', extra: 'damage for each new skill they use',

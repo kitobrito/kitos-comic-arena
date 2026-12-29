@@ -28,7 +28,9 @@
     // Ninja (kito, Dec 29): Caltrops, on every enemy for good.
     'caltrops',
     // Master (kito, Dec 29): Reflecting Strike's hidden mark on the enemy his reflect sends the next skill to.
-    'reflectMark']);
+    'reflectMark',
+    // Knight (kito, Dec 29): Sword Lunge's taunt, and Shield Throw ending their active harmful non-Instant skills.
+    'taunt', 'cancelActive']);
   // White Mage's Silence: while it lasts, a skill the target uses keeps only these.
   const DAMAGING = new Set(['damage', 'afflict', 'comboStrike', 'channel', 'chain', 'bleed', 'leech']);
   // The Vampire Lord's skills that do more to a target at this much health or less.
@@ -310,10 +312,14 @@
   function targets(game, unit, index) {
     const skill = effectiveSkill(game, unit, index);
     if (!skill || skill.empty) return { mode: 'one', candidates: [] };
-    const enemies = living(game, other(unit.side))
+    let enemies = living(game, other(unit.side))
       .filter(enemy => !isHarmful(skill) || reachable(game, enemy, skill))
       // Metsubushi (kito, Dec 29: "make it unusable on an already affected enemy"): not on an enemy who still has its effects.
       .filter(enemy => !skill.unlessAffected || !live(game, enemy).some(status => status.harmful && status.skillId === skill.id));
+    // Sword Lunge's taunt (kito, Dec 29: "forces them to only be able to target Knight with new harmful skills for 1 turn"):
+    // while the Knight is up, a harmful skill of theirs can only be used on him, a skill on the whole team included.
+    const taunt = isHarmful(skill) && statusesOf(game, unit, 'taunt').map(status => unitAt(game, status.to)).find(to => to?.alive);
+    if (taunt) enemies = enemies.filter(enemy => enemy === taunt);
     // Life can also be used on a fallen ally.
     const allies = skill.revives ? game.teams[unit.side] : living(game, unit.side);
     switch (skill.target) {
@@ -348,6 +354,10 @@
     if (blocked(game, unit, skill) && !skill.whileStunned) return { ok: false, reason: `${unit.fighter.name}'s ${isHarmful(skill) ? 'harmful' : 'helpful'} skills are stunned.` };
     if (readyTurn(game, unit, index) > game.turn) return { ok: false, reason: `On cooldown for ${cooldownLeft(game, unit, index)} more turn(s).` };
     if (skill.requires?.stealth && !stealthed(game, unit)) return { ok: false, reason: `${skill.name} may only be used from Stealth.` };
+    // Shield Slam and Shield Guard (kito, Dec 29: "This cannot be used without his shield"): not while his shield is thrown.
+    if (skill.requires?.notMode && modeStacks(game, unit, skill.requires.notMode)) {
+      return { ok: false, reason: skill.requires.reason || `${skill.name} can't be used right now.` };
+    }
     if (skill.uses && (unit.used?.[skill.id] || 0) >= skill.uses) return { ok: false, reason: `${skill.name} is used up.` };
     if (skill.requires?.combo && unit.combo < skill.requires.combo) {
       return { ok: false, reason: `Needs at least ${skill.requires.combo} combo point${skill.requires.combo === 1 ? '' : 's'}.` };
@@ -977,6 +987,42 @@
         addStatus(game, source, source, { type: 'reflect', turns: effect.turns || 1 }, skill, events, { harmful: false, to: ref(target) });
         break;
       }
+      case 'taunt':
+        // Sword Lunge (kito, Dec 29): their new harmful skills can only target the Knight (see targets).
+        if (target.side === source.side) break;
+        addStatus(game, source, target, effect, skill, events, { to: ref(source) });
+        game.log.push(`${source.fighter.name}'s ${skill.name}: ${target.fighter.name} can only use harmful skills on ${source.fighter.name}.`);
+        break;
+      case 'cancelActive': {
+        // Shield Throw (kito, Dec 29: "cancels their active harmful non-instant skills"): every harmful effect of theirs
+        // that isn't Instant ends now.
+        if (target.side === source.side) break;
+        for (const team of game.teams) for (const held of team) {
+          for (const status of live(game, held)) {
+            if (status.casterSide !== target.side || status.casterSlot !== target.slot || !status.harmful) continue;
+            if (!status.action || status.action === 'Instant') continue;
+            status.until = game.turn;
+            events.push({ type: 'cancel', target: ref(held), skill: status.skill, kind: status.kind, why: 'cancelled', by: skill.name });
+            game.log.push(`${skill.name} cancels ${target.fighter.name}'s ${status.skill}.`);
+          }
+        }
+        break;
+      }
+      case 'bounce':
+        // Shield Throw (kito, Dec 29: "The following turn, this same effect bounces to a random different enemy"): the
+        // shield's hit, silence and cancel land on another enemy as the Knight ends his next turn (see tick).
+        if (target.side === source.side) break;
+        source.statuses.filter(status => status.kind === 'bounce').forEach(status => { status.until = game.turn; });
+        addStatus(game, source, source, effect, skill, events, { harmful: false, until: game.turn + 3, struck: [target.slot], enemySide: target.side,
+          carries: skill.effects.filter(other => !other.on && other.type !== 'bounce') });
+        break;
+      case 'ruse': {
+        // Shield Slam (kito, Dec 29: "Passive: Ruse will guarantee the first enemy skill used against him misses for 1 turn").
+        const held = live(game, target, 'ruse')[0];
+        if (held) Object.assign(held, { sure: true, until: Math.max(held.until, game.turn + 2) });
+        else addStatus(game, source, target, { type: 'ruse', turns: 1 }, target.fighter.passive || skill, events, { harmful: false, sure: true });
+        break;
+      }
       case 'retaliate':
         // Retaliatory Strikes (kito, Dec 29): tied to the destructible defense the same cast gave them (see execute).
         addStatus(game, source, target, effect, skill, events, { harmful: false });
@@ -1108,6 +1154,12 @@
       else unit.readyAt[entry.skill] = readyAgain;
       if (!unit.alive || (blocked(game, unit, skill) && !(skill.whileStunned && !has(game, unit, 'busy')))) return;
       game.cast = (game.cast || 0) + 1;
+      // Ruse (kito, Dec 29: "After using a new skill, enemy skills have a 20% chance to miss Knight for 1 turn. Only one skill
+      // can miss per turn"): each new skill he uses gives him that chance until his next turn.
+      if (unit.fighter.passive?.ruse) {
+        unit.statuses.filter(status => status.kind === 'ruse').forEach(status => { status.until = game.turn; });
+        addStatus(game, unit, unit, { type: 'ruse', turns: 1 }, unit.fighter.passive, events, { harmful: false, chance: unit.fighter.passive.ruse });
+      }
       // Stealth ends when its holder uses a new skill (kito, Dec 29). Whether this skill was used from it is kept:
       // Shuriken and Fukiya hit harder from Stealth.
       const fromStealth = stealthed(game, unit);
@@ -1172,7 +1224,7 @@
       const picked = mode === 'one' || mode === 'two' ? candidates.filter(candidate => chosen.includes(candidate))
         : mode === 'random' ? pickSome(game, candidates, skill.count || 1) : candidates;
       // Kraken's Ink Defense pulls the other team's harmful skills onto him.
-      const hit = redirected(game, unit, picked, skill);
+      let hit = redirected(game, unit, picked, skill);
       // Retaliatory Strikes (kito, Dec 29: "Any enemy that uses a new skill on a member of your team is dealt 15 damage
       // (once). If the DD is destroyed on an ally, this will not deal damage to an enemy who attacks them"): a harmful skill
       // used on someone whose Retaliatory Strikes defense is still up when it's used deals its user the damage once the
@@ -1274,6 +1326,26 @@
         caltrops();
         sweep(game, events);
         return;
+      }
+      // Ruse: the skill can miss the Knight (only him: the rest of a skill on his whole team still lands). One miss per turn:
+      // the effect is used up by the skill it makes miss. Shield Slam makes the first one a sure miss.
+      if (harmful) {
+        for (const target of [...hit]) {
+          if (target.side === unit.side) continue;
+          const ruse = statusesOf(game, target, 'ruse')[0];
+          if (!ruse || !(ruse.sure || game.random() * 100 < (ruse.chance || 0))) continue;
+          ruse.until = game.turn;
+          hit = hit.filter(other => other !== target);
+          events.push({ type: 'dodge', actor: ref(unit), target: ref(target), name: skill.name, by: ruse.skill, all: !hit.length });
+          game.log.push(`${target.fighter.name}'s ${ruse.skill}: ${unit.fighter.name}'s ${skill.name} misses ${target.fighter.name}.`);
+        }
+        if (!hit.length) {
+          windCrystal(game, unit, events);
+          checkWinner(game);
+          caltrops();
+          sweep(game, events);
+          return;
+        }
       }
       // Counter: the first harmful skill used on a countering enemy does nothing at all (unless it is Uncounterable).
       // The counter can hurt or stun the user back.
@@ -1459,6 +1531,20 @@
           }
           leech(game, source, unit, status.amount + (unit.hp <= LOW_HP ? status.low || 0 : 0), skill, events);
         }
+        if (status.kind === 'bounce') {
+          // Shield Throw's shield bounces once, to an enemy it didn't hit, at random. Jumping to a new enemy is a new
+          // target, so it skips invulnerable ones (and Stealth); with no one to bounce to, it comes back with nothing.
+          status.until = game.turn;
+          const open = living(game, status.enemySide).filter(enemy => !status.struck.includes(enemy.slot) && !stealthed(game, enemy) &&
+            (status.bypassing || !invulnerable(game, enemy, skill)));
+          if (!open.length) continue;
+          const next = pickOne(game, open);
+          const thrown = { ...skill, effects: status.carries };
+          events.push({ type: 'cast', actor: ref(unit), skillId: status.skillId, characterId: unit.id, name: status.skill,
+            harmful: true, targets: [ref(next)], bounced: true, from: { side: status.enemySide, slot: status.struck[0] } });
+          for (const effect of status.carries || []) apply(game, unit, next, effect, thrown, events, { scale: 1, bonus: 0 });
+          continue;
+        }
         if (status.kind === 'chain') {
           const unstruck = living(game, status.enemySide).filter(enemy => !status.struck.includes(enemy.slot));
           if (!unstruck.length) { status.until = game.turn; continue; }
@@ -1544,6 +1630,7 @@
       if (effect.type === 'freeze' || effect.type === 'mark') score += 6;
       if (effect.type === 'caltrops') score += 6;
       if (effect.type === 'blind') score += effect.full ? 10 : 6;
+      if (effect.type === 'silence' || effect.type === 'taunt') score += 6;
     }
     if (skill.target === 'enemies' || skill.target === 'everyone') score *= 1.5;
     if (skill.target === 'twoEnemies' || skill.target === 'randomEnemies') score *= 1.3;

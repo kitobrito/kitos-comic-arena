@@ -12,7 +12,7 @@
   const E = window.FFArenaEngine;
   const NEWS = window.FFArenaNews || [];
   // Bump when battle sprite sheets (art/sprites/) are recut, so browsers drop their cached copies.
-  const SPRITE_VERSION = 'master-1';
+  const SPRITE_VERSION = 'knight-1';
   // Missions (missions.js): a fighter with a mission stays locked until it's done. Kept in this browser for now.
   const M = window.FFArenaMissions;
   let missionState = M ? M.load() : { wins: {}, done: [] };
@@ -466,6 +466,10 @@
     reflectMark: () => 'Marked by Reflecting Strike: the next harmful skill used on the Master is reflected to them.',
     retaliate: status => `Any enemy that uses a new skill on them while this destructible defense holds takes ${status.amount} damage (once).`,
     endure: () => 'Their health can\'t be reduced below 1.',
+    // Knight (kito, Dec 29).
+    taunt: status => `Can only use new harmful skills on ${status.source}.`,
+    ruse: status => (status.sure ? 'Ruse: the first enemy skill used on them misses.' : `Ruse: enemy skills have a ${status.chance}% chance to miss them (one a turn).`),
+    bounce: () => 'His thrown shield bounces to another enemy at the end of his next turn.',
     reflect: status => status.to ? 'Reflects the first new enemy harmful skill used on them to the enemy marked by Reflecting Strike.' : `Reflects the first harmful ${status.against?.length ? `${status.against.join(' or ')} ` : ''}skill used on them back at its user.`,
     ignore: status => ({ stun: 'Ignores stuns.', damage: 'Ignores damage.', nonDamage: 'Ignores harmful non-damage effects.' }[status.what] || 'Ignores harmful effects.'),
     healBlock: () => 'Cannot be healed.',
@@ -1386,12 +1390,12 @@
      * One of the caster's effect sheets flying from them to the target (the Ninja's shuriken, eggshell and dart), its
      * frames turning as it goes. Drawn at the caster's scale, pointing the way it flies.
      */
-    function missile(actor, other, name) {
+    function missile(actor, other, name, start = actor) {
       const spec = actor?.spec;
       const count = spec?.frames[name];
       const scene = actor?.node.closest('.pb-scene');
-      if (!count || !scene || !other) return Promise.resolve();
-      const from = spot(actor);
+      if (!count || !scene || !other || !start) return Promise.resolve();
+      const from = spot(start);
       const to = spot(other);
       const { w, h } = spec.overlays?.[name] || spec;
       const px = from.size / spec.h;
@@ -1403,7 +1407,7 @@
       const lift = size => size * 0.55;
       const turn = flipped ? ' scaleX(-1)' : '';
       const path = [
-        { transform: `translate(${from.x + (flipped ? -1 : 1) * from.size * 0.3}px, ${from.y - lift(from.size)}px)${turn}` },
+        { transform: `translate(${from.x + (start === actor ? (flipped ? -1 : 1) * from.size * 0.3 : 0)}px, ${from.y - lift(from.size)}px)${turn}` },
         { transform: `translate(${to.x}px, ${to.y - lift(to.size)}px)${turn}` },
       ];
       const duration = 380;
@@ -1574,14 +1578,26 @@
        * Uses a skill on the battlefield. Fighters who hit up close (Warrior, Black Belt, Thief) dash to their target,
        * strike there and come back; the Black Mage's spells fly across to whoever they're aimed at.
        */
-      async cast(fighterUnit, skill, targets = [], { anim: animName } = {}) {
+      async cast(fighterUnit, skill, targets = [], { anim: animName, dodge = [], bounceFrom = null } = {}) {
         if (fieldHidden()) return;
         const actor = actors.get(key(fighterUnit));
         const aimed = targets.map(ref => actors.get(key(ref))).filter(other => other && other !== actor);
+        // kito, Dec 29: "Wanna use the bottom row for if he dodges an attack", and "realtime dodging": whoever the skill
+        // will miss (the Knight's Ruse) starts his dodge as the attack reaches him, not after it.
+        let dodged = false;
+        const dodgeNow = () => { if (dodged) return; dodged = true; for (const ref of dodge) this.play(ref, 'dodge'); };
+        // Shield Throw's bounce: the shield flies on from the enemy it hit to the next one; the Knight stays where he is.
+        if (bounceFrom && actor && skill.projectile && aimed.length) {
+          const start = actors.get(key(bounceFrom));
+          await Promise.all(aimed.map(other => missile(actor, other, skill.projectile, start || actor)));
+          return;
+        }
         if (fighterUnit.fighter.sprite?.frames.spellbook && E.affinityMatch(fighterUnit, skill)) await this.play(fighterUnit, 'spellbook');
         const delivery = skill.fx?.delivery;
         if (actor && delivery === 'melee' && aimed.length === 1) {
           if (actor.spec?.dashMotion) this.play(fighterUnit, actor.spec.dashMotion);
+          // He steps out of the way as they close in.
+          setTimeout(dodgeNow, 90);
           await dash(actor, aimed[0]);
           if (skill.anim) await this.play(fighterUnit, skill.anim, skill.linger ? { linger: skill.linger } : {});
           if (skill.linger) await wait(skill.linger);
@@ -1593,6 +1609,8 @@
         const onSelf = targets.length > 0 && !aimed.length;
         const name = animName || (onSelf && skill.selfAnim ? skill.selfAnim : skill.anim);
         if (skill.windup) await this.play(fighterUnit, skill.windup);
+        // A spell or throw that will miss him: he dodges as it comes in (a missile or bolt starts it below, sooner).
+        if (dodge.length) setTimeout(dodgeNow, skill.projectile || skill.beam || delivery === 'projectile' || delivery === 'area' ? 600 : 200);
         // `linger` (the Master's palm barrier and awakened stance): the last frame stays up a moment before he stands again.
         const anim = name ? this.play(fighterUnit, name, skill.linger ? { linger: skill.linger } : {}) : Promise.resolve();
         if (skill.beam && aimed.length) {
@@ -1601,11 +1619,13 @@
         }
         if (actor && (delivery === 'projectile' || delivery === 'area') && aimed.length) {
           await wait(240);
+          dodgeNow();
           await Promise.all(aimed.map(other => bolt(actor, other, skill)));
         }
         // The Ninja throws her shuriken, eggshell or dart: it leaves her hand on the throw's last frames and flies there.
         if (actor && skill.projectile && actor.spec?.frames[skill.projectile] && aimed.length) {
           await wait(Math.max(0, ((actor.spec.frames[name] || 3) - 1) * 95));
+          dodgeNow();
           await Promise.all(aimed.map(other => missile(actor, other, skill.projectile)));
         }
         if ((skill.overlay || skill.overlays) && actor) {
@@ -2047,6 +2067,19 @@
         if (later.type === 'countered' && refKey(later.actor) === refKey(event.actor)) { stopped.set(event, later); break; }
       }
     });
+    // A skill that misses someone (the Knight's Ruse, or a blind) on its way: who it misses, so they dodge as it comes in.
+    const misses = new Map();
+    events.forEach((event, at) => {
+      if (event.type !== 'cast') return;
+      const dodgers = [];
+      for (const later of events.slice(at + 1)) {
+        if (later.type === 'cast') break;
+        if (later.type === 'dodge') dodgers.push(later.target);
+        if (later.type === 'blindMiss' && refKey(later.actor) === refKey(event.actor)) dodgers.push(...event.targets.filter(ref => ref.side !== event.actor.side));
+      }
+      const able = dodgers.filter(ref => unit(ref)?.fighter.sprite?.frames.dodge);
+      if (able.length) misses.set(event, able);
+    });
     let interrupted = null; // who is standing mid-step until the counter has hit back
     for (const event of events) {
       if (battle.game !== game) return;
@@ -2062,12 +2095,12 @@
           if (event.invisible && event.actor.side !== viewSide()) { recentMove = null; break; }
           const actor = unit(event.actor);
           const skill = allSkills(actor.fighter).find(entry => entry.id === event.skillId) || actor.fighter.skills[event.skill];
-          info(el('h3', {}, event.chained ? `${skill.name} chains to another enemy` : event.again ? `${skill.name} strikes again` : `${actor.fighter.name} uses ${skill.name}`),
+          info(el('h3', {}, event.chained ? `${skill.name} chains to another enemy` : event.bounced ? `${skill.name} bounces to another enemy` : event.again ? `${skill.name} strikes again` : `${actor.fighter.name} uses ${skill.name}`),
             el('p', { class: 'ff-rich' }, rich(skill.description)), itemsLine(skill));
           battle.recent = battle.recent || [];
           recentMove = { mine: event.actor.side === viewSide(), face: actor.fighter.portrait, icon: skill.icon, skill: skill.name,
             targets: event.targets.map(ref => unit(ref)?.fighter.name).filter(Boolean), hits: [], note: '' };
-          chained = !!event.chained;
+          chained = !!(event.chained || event.bounced);
           ticks.clear();
           battle.recent.push(recentMove);
           renderRecent();
@@ -2085,7 +2118,8 @@
           $('#announce').textContent = `${actor.fighter.name} uses ${skill.name}.`;
           fx(() => window.FFArenaSfx?.skill(skill)); // the skill's sound from the pack (sfx.js)
           // Swarm of Bats' second steal plays its own animation (the aerial swarm).
-          const moves = fx(() => Scene.cast(actor, skill, event.targets, { anim: event.again ? skill.again : null }));
+          const moves = fx(() => Scene.cast(actor, skill, event.targets, { anim: event.again ? skill.again : null, dodge: misses.get(event) || [],
+            bounceFrom: event.bounced ? event.from : null }));
           await within(fx(() => window.BattleFX?.cast({
             actor: cardOf(event.actor), targets: event.targets.map(cardOf), characterId: event.characterId,
             skillId: event.skillId, fallbackProfile: fxProfile(skill),
@@ -2289,6 +2323,8 @@
           const guardian = event.owner && unit(event.owner);
           const guardSkill = guardian && allSkills(guardian.fighter).find(entry => entry.name === event.by && entry.counterAnim);
           number(event.miss ? event.actor : event.target, event.miss ? 'MISS' : 'COUNTER', 'small');
+          // A skill that misses the Knight (Evasion Guard on him): he dodges it.
+          if (event.miss && unit(event.target)?.fighter.sprite?.frames.dodge) fx(() => Scene.play(event.target, 'dodge'));
           // Kraken's Tentacle Counter shows itself only now: he blocks and sweeps back.
           if (event.snare) await within(fx(() => Scene.play(event.target, 'counter')), 1600);
           else if (guardSkill && guardian.fighter.sprite?.frames[guardSkill.counterAnim]) await within(fx(() => Scene.play(event.owner, guardSkill.counterAnim)), 1200);
@@ -2317,6 +2353,12 @@
           else await wait(260);
           break;
         }
+        case 'dodge':
+          // Ruse (kito, Dec 29): the skill misses the Knight. He dodged as it came in (above); the dodge plays here if not.
+          number(event.target, 'MISS', 'small');
+          if (recentMove && event.all) { recentMove.note = 'Missed'; renderRecent(); }
+          await wait(320);
+          break;
         case 'blindMiss':
           // Blinded: the skill misses, and the blind is used up.
           number(event.actor, 'MISS', 'small');

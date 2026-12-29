@@ -70,6 +70,7 @@
     ['regen', 'regen'], ['counter', 'a counter'], ['reflect', 'a reflect'], ['ignore', 'ignoring effects'], ['freeze', 'paralyzed cooldowns'],
     ['mode', 'a state'], ['leech', 'being drained'], ['blind', 'blinded'], ['stealth', 'in Stealth'], ['caltrops', 'on Caltrops'],
     ['reflectMark', 'marked by Reflecting Strike'], ['retaliate', 'retaliating'], ['endure', 'kept above 1 health'],
+    ['taunt', 'taunted'], ['ruse', 'dodging with Ruse'], ['bounce', 'waiting for a shield to bounce'],
   ].map(([id, name]) => ({ id, name }));
 
   const n = (key, label, min, max, extra = {}) => ({ key, label, kind: 'int', min, max, ...extra });
@@ -176,6 +177,15 @@
     retaliate: { name: 'Strike back', text: 'While the destructible defense from this same skill holds on them, any enemy that uses a new skill on them takes this much damage, once per enemy (Retaliatory Strikes).',
       params: [n('amount', 'Damage', 1, 50, { default: 15 }), turns(5)] },
     endure: { name: 'Can\'t drop below 1 health', text: 'Their health can\'t be reduced below 1 (Awakening Breath).', params: [turns(5)] },
+    // Knight (kito, Dec 29).
+    taunt: { name: 'Taunt', harmful: true, text: 'Their new harmful skills can only target the user, a skill on the whole team included (Sword Lunge).',
+      params: [turns(3)] },
+    cancelActive: { name: 'Cancel their skills', harmful: true, text: 'Their harmful effects that aren\'t Instant (Ongoing, Control and Channeled) end now (Shield Throw).',
+      params: [] },
+    bounce: { name: 'Bounce to another enemy', harmful: true, text: 'As the user ends their next turn, this skill\'s other effects on the target land again on a random different enemy (Shield Throw).',
+      params: [] },
+    ruse: { name: 'Sure dodge (Ruse)', text: 'With a Ruse passive: the first enemy skill used on the user before their next turn misses them (Shield Slam).',
+      params: [] },
     caltrops: { name: 'Caltrops', harmful: true, text: 'Permanently, each time they use a new harmful skill they take this much piercing damage. Stacks.',
       params: [n('amount', 'Piercing damage', 1, 20, { default: 3 })] },
     busy: { name: 'Can\'t use new skills', text: 'They can\'t use a new skill while it lasts (Swarm of Bats puts it on the user).', params: [turns(5)] },
@@ -295,6 +305,8 @@
     if (combo && passive?.comboMax) skill.requires = { combo };
     // Katana: only from Stealth. A Rework keeps it as it is.
     if (base?.requires?.stealth) skill.requires = { ...(skill.requires || {}), stealth: true };
+    // Shield Slam and Shield Guard: not without his shield. A Rework keeps it as it is.
+    if (base?.requires?.notMode) skill.requires = { ...(skill.requires || {}), notMode: base.requires.notMode, ...(base.requires.reason ? { reason: base.requires.reason } : {}) };
     const effects = (Array.isArray(raw?.effects) ? raw.effects : []).slice(0, 8)
       .map((effect, i) => {
         const cleaned = cleanEffect(effect, `${where}, effect ${i + 1}`, problems, passive);
@@ -489,6 +501,10 @@
       case 'snare': return `Counters the first harmful skill ${who} uses in the next ${plural(t, 'turn')}${effect.amount ? `, dealing ${effect.amount} damage to them` : ''}${effect.blindsAll ? ' and blinding them' : ''}.`;
       case 'reflectMark': return `Marks ${who} for ${plural(t, 'turn')} (hidden): the first new enemy harmful skill used on the user is reflected to them.`;
       case 'retaliate': return `For ${plural(t, 'turn')}, any enemy that uses a new skill on ${who} while their destructible defense holds is dealt ${effect.amount} damage (once).`;
+      case 'taunt': return `${who[0].toUpperCase()}${who.slice(1)} can only use new harmful skills on the user for ${plural(t, 'turn')}.`;
+      case 'cancelActive': return `Cancels ${who}'s active harmful non-instant skills.`;
+      case 'bounce': return 'The following turn, this same effect bounces to a random different enemy.';
+      case 'ruse': return 'The first enemy skill used on the user before their next turn misses them.';
       case 'endure': return `${who[0].toUpperCase()}${who.slice(1)} can't have their health reduced below 1 for ${plural(t, 'turn')}.`;
       case 'redirect': return `For ${plural(t, 'turn')}, harmful skills on ${who}'s team go to ${who}${effect.blinds ? ', and whoever uses one on them is blinded' : ''}.`;
       case 'combo': return `The user gains ${plural(effect.amount, 'combo point')}.`;

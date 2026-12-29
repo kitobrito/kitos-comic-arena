@@ -75,6 +75,13 @@
  *                                              new harmful skill on them takes `amount` damage, once (Retaliatory Strikes)
  *   { type: 'endure', turns }                  their health can't drop below 1 (Awakening Breath)
  *   Skill flag `whileStunned`: it can be used while the user is stunned or asleep (Awakening Breath).
+ *   { type: 'taunt', turns }                  their new harmful skills can only target the user (Sword Lunge)
+ *   { type: 'cancelActive' }                  their harmful effects that aren't Instant end now (Shield Throw)
+ *   { type: 'bounce' }                         as the user ends their next turn, the skill's other target effects land on
+ *                                              a random enemy it didn't hit (Shield Throw)
+ *   { type: 'ruse' }                           the user's Ruse (a passive with `ruse`: that % chance that an enemy skill
+ *                                              misses them after each new skill they use, once a turn) is a sure miss
+ *   Skill `requires: { notMode, reason }`: it can't be used while the user is in that mode (no shield, the Knight).
  *   Any effect can take `above: n`: it only works on a target with more than n health.
  * Classes (kito, Dec 25): one damage class (Physical, Magical, Mental, Affliction, Tactical), one action type (Instant,
  * Ongoing, Control, Channeled) and any tags (Soulbound, Bypassing, Uncounterable, Unreflectable, True, Invisible).
@@ -958,6 +965,71 @@
     ],
   };
 
+  // Knight (kito, Dec 29): a job, the Warrior's class change, unlocked through him. Kit from kito's kit sheet.
+  // Shield Throw puts him in the `shieldless` mode through his next turn: Shield Slam and Shield Guard can't be used,
+  // Sword Lunge gives no destructible defense, and his battle frames switch to the set where he has no shield (kito: "Make
+  // sure to use the frames without a shield when he throws his and doesn't have one").
+  const noShield = 'Can\'t be used without his shield: it was thrown.';
+  const knightLunge = [{ type: 'damage', amount: 15 }, { type: 'taunt', turns: 1 }];
+  const knight = {
+    id: 'knight',
+    group: 'job', // a job, like the six starters (kito's kit sheet: "Knight")
+    name: 'Knight (FFI)',
+    job: 'Job',
+    description: 'The Warrior\'s oath fulfilled. The Knight draws every blow to himself, slams and hurls his shield to shut enemies down, and raises it over his whole team.',
+    unlock: 'Mission: Oath of the Knight',
+    // Following kito's latest job missions (Ninja and Master, Dec 29: 5 wins with the job they come from).
+    mission: { id: 'knight', name: 'Oath of the Knight', wins: 5, characters: ['warrior'],
+      text: 'Win 5 battles with the Warrior on your team. Practice, Quick and Ranked wins count.' },
+    portrait: 'art/knight-face-pixel.png',
+    render: 'art/knight-full-body-pixel.png',
+    mainAether: 'strength',
+    // Battlefield sprite cut from kito's Knight sheets (Dec 29). `dual`: while his shield is thrown each animation's
+    // name with a 2 plays (frames where he has no shield). `dodge` plays when a skill misses him; `shield-fly` is the
+    // thrown shield. `size` draws the box larger so Shield Guard's dome fits while he stands as tall as the Warrior.
+    sprite: { base: 'art/sprites/knight-', w: 455, h: 203, ax: 173, feet: 172, faces: 'right', size: 1.34, dual: 'shieldless',
+      frames: { idle: 8, walk: 8, move: 8, victory: 8, hurt: 4, ko: 8, lunge: 6, slam: 7, throw: 5, guard: 7, dodge: 8,
+        idle2: 2, walk2: 2, move2: 2, hurt2: 3, victory2: 3, lunge2: 7, dodge2: 8, 'shield-fly': 4 },
+      overlays: { 'shield-fly': { w: 117, h: 85, feet: 85 } },
+      dashMotion: 'move' },
+    passive: {
+      id: 'knight-ruse', name: 'Ruse', icon: 'art/knight-ruse-px36.png', classes: ['Passive', 'Instant'], ruse: 20,
+      description: 'After using a new skill, enemy skills have a 20% chance to miss Knight for 1 turn. Only one skill can miss per turn.',
+    },
+    skills: [
+      {
+        id: 'knight-sword-lunge', name: 'Sword Lunge', icon: 'art/knight-sword-lunge-px36.png', anim: 'lunge',
+        description: 'Deals 15 damage to one enemy and forces them to only be able to target Knight with new harmful skills for 1 turn. If Knight has his shield, he raises it gaining 15 destructible defense for 1 turn.',
+        cost: ['strength'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemy',
+        effects: [...knightLunge, { type: 'defense', amount: 15, turns: 1, on: 'self' }],
+        modes: { shieldless: { effects: knightLunge } },
+        fx: { delivery: 'melee', impact: 'impacts/directional_impact_004' },
+      },
+      {
+        id: 'knight-shield-slam', name: 'Shield Slam', icon: 'art/knight-shield-slam-px36.png', anim: 'slam',
+        description: 'Deals 35 damage to one enemy and stuns their harmful skills for 1 turn. Passive: Ruse will guarantee the first enemy skill used against him misses for 1 turn. This cannot be used without his shield.',
+        cost: ['vitality', 'strength'], cooldown: 2, classes: ['Physical', 'Instant'], target: 'enemy',
+        requires: { notMode: 'shieldless', reason: noShield },
+        effects: [{ type: 'damage', amount: 35 }, { type: 'stun', turns: 1, only: 'harmful' }, { type: 'ruse', on: 'self' }],
+        fx: { delivery: 'melee', impact: 'impacts/directional_impact_003' },
+      },
+      {
+        id: 'knight-shield-throw', name: 'Shield Throw', icon: 'art/knight-shield-throw-px36.png', anim: 'throw', projectile: 'shield-fly',
+        description: 'Deals 20 damage to one enemy, silences their skills for 1 turn, and cancels their active harmful non-instant skills. The following turn, this same effect bounces to a random different enemy. For 1 turn, Knight loses his shield.',
+        cost: ['vitality'], cooldown: 2, classes: ['Physical', 'Instant'], target: 'enemy',
+        effects: [{ type: 'damage', amount: 20 }, { type: 'silence', turns: 1, extra: 0 }, { type: 'cancelActive' }, { type: 'bounce' },
+          { type: 'mode', mode: 'shieldless', label: 'Shield Thrown', turns: 1, lingers: true, on: 'self' }],
+      },
+      {
+        id: 'knight-shield-guard', name: 'Shield Guard', icon: 'art/knight-shield-guard-px36.png', anim: 'guard', linger: 600,
+        description: 'For 1 turn, all members of your team gain 50% unpierceable damage reduction. This cannot be used without a shield.',
+        cost: ['random'], cooldown: 2, classes: ['Tactical', 'Instant'], target: 'allies',
+        requires: { notMode: 'shieldless', reason: noShield },
+        effects: [{ type: 'reduce', amount: 0, percent: 50, unpierceable: true, turns: 1 }],
+      },
+    ],
+  };
+
   const roster = [
     warrior,
     monk,
@@ -967,6 +1039,7 @@
     blackMage,
     ninja, // a job, after the six starters: the Thief unlocks her (kito, Dec 29)
     master, // a job: the Black Belt unlocks him (kito, Dec 29)
+    knight, // a job: the Warrior unlocks him (kito, Dec 29)
     vampireLord,
     lich,
     marilith, // before Tiamat (kito, Dec 28)

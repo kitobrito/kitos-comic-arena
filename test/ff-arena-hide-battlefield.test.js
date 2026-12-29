@@ -40,7 +40,7 @@ test('effect names move onto the cards, and turns do not wait for sprites nobody
   assert.match(css, /\.ff-card-tags \{ display: none; \}/);
   assert.match(css, /body\.ff-hide-field \.ff-card-tags \{/);
   assert.match(app, /if \(!actor \|\| !actor\.spec \|\| fieldHidden\(\)\) return Promise\.resolve\(\);/);
-  assert.match(app, /async cast\(fighterUnit, skill, targets = \[\], \{ anim: animName \} = \{\}\) \{\n {8}if \(fieldHidden\(\)\) return;/);
+  assert.match(app, /async cast\(fighterUnit, skill, targets = \[\], \{ anim: animName[^}]*\} = \{\}\) \{\n {8}if \(fieldHidden\(\)\) return;/);
 });
 
 test('the held news post has the change and its picture', () => {
