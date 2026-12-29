@@ -664,7 +664,10 @@
         el('img', { class: 'pb-recent-face', src: move.face, alt: '' }), el('img', { class: 'pb-recent-icon', src: move.icon, alt: '' }),
         el('span', { class: 'pb-recent-text' }, el('b', {}, move.skill), ' ', move.targets.length ? `on ${[...new Set(move.targets)].join(', ')}` : '',
           !one && hits.length ? el('small', { class: 'pb-recent-hits' }, hits.map(hit => `${hit.name} ${change(hit)}`).join(' · ')) : null),
-        el('span', { class: 'pb-recent-amount' }, one ? change(hits[0]) : move.note || ''));
+        el('span', { class: 'pb-recent-amount' }, one ? change(hits[0]) : move.note || '',
+          // Aether a skill stole or removed: its gem, +1 when you gained it and -1 when a team lost it.
+          ...(move.aether || []).map(entry => el('span', { class: `pb-recent-aether ${entry.good ? 'is-good' : 'is-bad'}`, title: `${entry.sign === '+' ? 'Gained' : 'Lost'} 1 ${AETHER_WORD[entry.type]} Aether` },
+            `${entry.sign}1`, crystal(entry.type)))));
     });
     box.replaceChildren(el('h4', {}, 'Recent moves'), rows.length ? el('ol', {}, ...rows) : el('p', { class: 'ff-hint' }, 'No moves yet.'));
   }
@@ -1936,16 +1939,9 @@
           for (const item of event.items) await within(fx(() => Scene.play(event.actor, `present-${item}`, {})), 900);
           break;
         }
-        case 'drain':
-          number(event.target, `-1 ${AETHER_INFO[event.aether].name.toUpperCase()}`, 'small');
-          number(event.actor, `+1 ${AETHER_INFO[event.aether].name.toUpperCase()}`, 'small');
-          renderBattle();
-          break;
-        case 'burn':
-          // Vampire Bite: 1 aether leaves their team.
-          number(event.target, `-1 ${AETHER_INFO[event.aether].name.toUpperCase()}`, 'small');
-          renderBattle();
-          await wait(220);
+        case 'drain': // Mana Potion, Drain: 1 aether goes from one team to the other
+        case 'burn': // Vampire Bite: 1 aether leaves their team
+          await aetherMoves(event, recentMove, ticks);
           break;
         case 'cooldowns':
           if (event.delayed) number(event.target, `+${event.turns} COOLDOWN`, 'small');
@@ -2009,6 +2005,131 @@
       }
     }
     renderBattle();
+  }
+
+  // Stolen or removed aether (kito, Dec 28: "make it very obvious which one you take"). The gem itself,
+  // big and in its own colour, lifts off the team that loses it and flies to the one that takes it,
+  // the aether bar's gem for that colour flashes as its number changes, and the info box, recent moves
+  // and battle log name the colour. Only your own aether bar is ever shown: when the enemy loses or
+  // gains a gem, it flies from or to their character instead, so their totals stay hidden.
+  const AETHER_WORD = { strength: 'Red', intelligence: 'Blue', vitality: 'Green', wisdom: 'White' };
+  const AETHER_BARS = ['#aether-bar', '#pb-aether', '#cl-aether'];
+  const spotOf = node => {
+    const box = node?.getBoundingClientRect?.();
+    return box && box.width ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null;
+  };
+  // Your aether bar's gem for that colour, in whichever layout is on screen.
+  const aetherChip = type => AETHER_BARS.map(bar => document.querySelector(`${bar} [data-aether="${type}"] .chakra-box`))
+    .find(node => node && node.getClientRects().length && node.getBoundingClientRect().width) || null;
+  const faceSpot = ref => spotOf(cardOf(ref)?.querySelector('.character-face') || cardOf(ref));
+  function aetherPop(spot, text, good) {
+    if (!spot) return;
+    const tag = el('span', { class: `ff-number ff-aether-pop ${good ? 'is-good' : 'is-bad'}`, 'aria-hidden': 'true' }, text);
+    tag.style.left = `${spot.x}px`;
+    tag.style.top = `${spot.y}px`;
+    document.body.append(tag);
+    const up = spot.y > 90 ? -1 : 1; // near the top of the screen (the phone's aether bar) it drops below instead
+    const animation = tag.animate?.([
+      { transform: 'translateY(0) scale(.6)', opacity: 0 },
+      { transform: `translateY(${28 * up}px) scale(1.15)`, opacity: 1, offset: 0.2 },
+      { transform: `translateY(${30 * up}px) scale(1)`, opacity: 1, offset: 0.8 },
+      { transform: `translateY(${40 * up}px)`, opacity: 0 },
+    ], { duration: 1500, easing: 'ease-out' });
+    if (animation) animation.finished.catch(() => {}).then(() => tag.remove());
+    else setTimeout(() => tag.remove(), 1500);
+  }
+  function flyAether(type, from, to, label, burn) {
+    if (!from || !document.body.animate) return Promise.resolve();
+    // Kept clear of the screen's sides, so its label is never cut off on a character at the edge.
+    const edge = x => Math.min(Math.max(x, 100), window.innerWidth - 100);
+    from = { ...from, x: edge(from.x) };
+    if (to) to = { ...to, x: edge(to.x) };
+    const gem = el('span', { class: `ff-aether-fly${burn ? ' is-burn' : ''}`, style: `--gem:${AETHER_INFO[type]?.colour || '#fff'}`, 'aria-hidden': 'true' },
+      crystal(type), el('b', {}, label));
+    gem.style.left = `${from.x}px`;
+    gem.style.top = `${from.y}px`;
+    document.body.append(gem);
+    const dx = to ? to.x - from.x : 0;
+    const dy = to ? to.y - from.y : 0;
+    // It arcs up on its way over, but never off the top of the screen.
+    const arc = Math.max(Math.min(dy, 0) - Math.max(50, Math.abs(dx) * 0.25), 36 - (from.y + dy / 2));
+    const rise = Math.max(-26, 30 - from.y); // held up over where it came from (lower if that's near the top)
+    const frames = burn ? [
+      { transform: 'translate(0, 0) scale(.4)', opacity: 0 },
+      { transform: `translate(0, ${rise}px) scale(1.5)`, opacity: 1, offset: 0.2 },
+      { transform: `translate(0, ${rise - 4}px) scale(1.5) rotate(0deg)`, opacity: 1, offset: 0.65 },
+      { transform: `translate(0, ${rise - 10}px) scale(2) rotate(20deg)`, opacity: 0 },
+    ] : [
+      { transform: 'translate(0, 0) scale(.4)', opacity: 0 },
+      { transform: `translate(0, ${rise}px) scale(1.6)`, opacity: 1, offset: 0.18 },
+      { transform: `translate(0, ${rise}px) scale(1.6)`, opacity: 1, offset: 0.36 }, // held up so you can see which one
+      { transform: `translate(${dx / 2}px, ${dy / 2 + arc}px) scale(1.45)`, opacity: 1, offset: 0.68 },
+      { transform: `translate(${dx}px, ${dy}px) scale(1.05)`, opacity: 1, offset: 0.9 },
+      { transform: `translate(${dx}px, ${dy}px) scale(.7)`, opacity: 0 },
+    ];
+    const animation = gem.animate(frames, { duration: burn ? 1300 : 1700, easing: 'ease-in-out' });
+    return animation.finished.catch(() => {}).then(() => gem.remove());
+  }
+  // The gem in your aether bar (or the enemy character) that just gained or lost it glows in its colour.
+  function aetherFlash(type, ref, gained) {
+    const nodes = ref ? cardsOf(ref) : AETHER_BARS.flatMap(bar => [...document.querySelectorAll(`${bar} [data-aether="${type}"]`)]);
+    for (const node of nodes) {
+      node.style.setProperty('--gem', AETHER_INFO[type]?.colour || '#fff');
+      node.classList.remove('is-aether-gained', 'is-aether-lost');
+      void node.offsetWidth;
+      node.classList.add(gained ? 'is-aether-gained' : 'is-aether-lost');
+      setTimeout(() => node.classList.remove('is-aether-gained', 'is-aether-lost'), 2200);
+    }
+  }
+  async function aetherMoves(event, move, ticks) {
+    const me = viewSide();
+    const stolen = event.type === 'drain';
+    const lostSide = stolen ? event.from : event.side;
+    const type = event.aether;
+    const word = AETHER_WORD[type] || AETHER_INFO[type]?.name || type;
+    const actor = unit(event.actor);
+    const target = unit(event.target);
+    const good = stolen ? event.to === me : lostSide !== me; // good news for you
+    const sentence = stolen
+      ? (event.to === me ? `You stole 1 ${word} Aether from ${target.fighter.name}` : `${actor.fighter.name} stole 1 ${word} Aether from you`)
+      : (lostSide === me ? `${actor.fighter.name} removed 1 ${word} Aether from you` : `You removed 1 ${word} Aether from ${target.fighter.name}`);
+    // Words: added under the skill in the info box (or on its own for a channel's last turn), and read out.
+    const line = el('p', { class: `ff-aether-taken ${good ? 'is-good' : 'is-bad'}` }, crystal(type), el('b', {}, `${sentence}.`));
+    if (move && move.skill === event.skill) {
+      $('#info').append(line);
+      for (const at of ['#pb-move-body', '#cl-move-body']) $(at)?.append(line.cloneNode(true));
+    } else {
+      info(el('h3', {}, `${event.skill || actor.fighter.name}: ${stolen ? 'steals' : 'removes'} 1 ${word} Aether`), line);
+    }
+    $('#announce').textContent = `${sentence}.`;
+    // Recent moves: a gem with +1 or -1 on the row of the skill that took it.
+    let row = move && move.skill === event.skill ? move : event.skill && ticks.get(event.skill);
+    if (!row && event.skill) {
+      const skill = allSkills(actor.fighter).find(entry => entry.name === event.skill);
+      if (skill) {
+        row = { mine: actor.side === me, face: actor.fighter.portrait, icon: skill.icon, skill: skill.name, targets: [target.fighter.name], hits: [], note: '', tick: true };
+        ticks.set(event.skill, row);
+        (battle.recent ||= []).push(row);
+      }
+    }
+    if (row) {
+      (row.aether ||= []).push({ type, good, sign: stolen && event.to === me ? '+' : '-' });
+      renderRecent();
+    }
+    // The gem: from your bar if it's yours, else from the character it's taken from; to your bar if you
+    // took it, else to the enemy who took it. A removed gem shatters where it was.
+    const from = lostSide === me ? spotOf(aetherChip(type)) || faceSpot(event.target) : faceSpot(event.target);
+    const to = !stolen ? null : event.to === me ? spotOf(aetherChip(type)) || faceSpot(event.actor) : faceSpot(event.actor);
+    aetherPop(from, `-1 ${word.toUpperCase()}`, lostSide !== me);
+    if (lostSide === me) aetherFlash(type, null, false);
+    await flyAether(type, from, to, `${word.toUpperCase()} AETHER`, !stolen);
+    renderBattle();
+    if (stolen) {
+      aetherPop(to, `+1 ${word.toUpperCase()}`, event.to === me);
+      aetherFlash(type, event.to === me ? null : event.actor, true);
+    }
+    if (lostSide === me) aetherFlash(type, null, false);
+    await wait(stolen ? 700 : 300);
   }
 
   function endMatch() {
