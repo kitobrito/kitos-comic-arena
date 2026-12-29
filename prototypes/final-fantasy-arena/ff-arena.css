@@ -1546,8 +1546,20 @@ body.ff-layout-classic .ff-battle { background: #02031a url('art/character-selec
 .ff-tag.is-halted { opacity: .5; }
 .ff-tag.is-new { animation: ff-tag-pop 420ms cubic-bezier(.2, 1.6, .4, 1) both; }
 @keyframes ff-tag-pop { 0% { transform: translateY(40%) scale(.3); opacity: 0; } 100% { transform: none; opacity: 1; } }
+/* The Ninja's Stealth (kito, Dec 29: "write the text above her in shiny grey font"): no box, just the word in polished
+   silver, outlined so it reads on any background, with a light shine passing over it. */
+.ff-tag[data-kind="stealth"] {
+  background: linear-gradient(100deg, #5d636c 0%, #aeb4bd 22%, #e9ecf0 38%, #ffffff 46%, #c3c8cf 54%, #737a84 72%, #b9bec6 88%, #5d636c 100%);
+  background-size: 250% 100%; background-position: 100% 0;
+  -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
+  border-color: transparent; box-shadow: none; text-shadow: none; font-weight: 700; letter-spacing: .06em;
+  filter: drop-shadow(1px 0 0 #02031a) drop-shadow(-1px 0 0 #02031a) drop-shadow(0 1px 0 #02031a) drop-shadow(0 -1px 0 #02031a) drop-shadow(0 2px 3px rgba(0, 0, 0, .6));
+  animation: ff-tag-shine 2.6s linear infinite;
+}
+.ff-tag[data-kind="stealth"].is-new { animation: ff-tag-pop 420ms cubic-bezier(.2, 1.6, .4, 1) both, ff-tag-shine 2.6s linear infinite; }
+@keyframes ff-tag-shine { 0% { background-position: 100% 0; } 60%, 100% { background-position: 0% 0; } }
 .pb-actor.is-dead .ff-tags { display: none; }
-@media (prefers-reduced-motion: reduce) { .ff-tag.is-new { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ff-tag.is-new, .ff-tag[data-kind="stealth"] { animation: none; } }
 
 /* Character art setting (smooth-art.js, kito Dec 26): its own switch on character select, under Battle layout. */
 .ff-art-pick { margin-top: .4em; }

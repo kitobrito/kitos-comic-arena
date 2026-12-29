@@ -1303,13 +1303,14 @@
         checkWinner(game);
       }
       // Katana: an enemy it hit who is down once her turn's skills are done (kito: "they die the same turn it's used on
-      // them") gives her Smoke Bomb's Stealth again.
+      // them") gives her Smoke Bomb's Stealth again. kito, Dec 29: "make ninja toss another smoke bomb at her feet if she
+      // gets a kill with katana": the event names the bomb, and the screen plays its toss and cloud.
       if (skill.killStealth) {
         afterTurn.push(() => {
           if (!unit.alive || game.winner !== null || !hit.some(target => target.side !== unit.side && !target.alive)) return;
           const bomb = unit.fighter.skills.find(slot => slot.id === skill.killStealth);
           if (!bomb) return;
-          events.push({ type: 'restealth', target: ref(unit), skill: skill.name, by: bomb.name });
+          events.push({ type: 'restealth', target: ref(unit), skill: skill.name, by: bomb.name, bomb: bomb.id });
           game.log.push(`${skill.name} took down an enemy: ${bomb.name} puts ${unit.fighter.name} back in Stealth.`);
           for (const effect of bomb.effects) apply(game, unit, unit, effect, bomb, events, { scale: 1, bonus: 0 });
         });

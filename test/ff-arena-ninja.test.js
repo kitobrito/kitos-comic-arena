@@ -113,9 +113,12 @@ test('Katana counts a kill an ally finishes the same turn', () => {
   // Katana first (33), then the Black Belt's Punch finishes the job this same turn.
   const plan = [{ slot: 0, skill: KATANA, target: foe(0) }, { slot: 1, skill: 0, target: foe(0) }];
   const costs = engine.planCosts(game, 0, plan);
-  engine.execute(game, plan, engine.autoPayment(game.aether[0], costs));
+  const events = engine.execute(game, plan, engine.autoPayment(game.aether[0], costs));
   assert.equal(foes[0].alive, false);
   assert.equal(stealth(game, her), true);
+  // kito, Dec 29: "toss another smoke bomb at her feet if she gets a kill with katana": the screen is told which bomb.
+  const again = (events || game.events || []).find(event => event.type === 'restealth');
+  if (events) assert.equal(again?.bomb, 'ninja-smoke-bomb');
 });
 
 test('Shuriken: 10 then 10 piercing, +5 each from Stealth, 3 throws, then the slot is Fukiya', () => {

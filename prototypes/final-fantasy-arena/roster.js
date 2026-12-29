@@ -861,7 +861,7 @@
     skills: [
       {
         id: 'ninja-katana', name: 'Katana', icon: 'art/ninja-katana-px36.png', anim: 'katana',
-        description: 'Deals 33 piercing damage to one enemy. May only be used from Stealth. If this contributes to the kill of an enemy (they die the same turn it\'s used on them), Smoke Bomb has its effect re-applied to the Ninja.',
+        description: 'Deals 33 piercing damage to one enemy. May only be used from Stealth. If this contributes to the kill of an enemy (they die the same turn it\'s used on them), the Ninja tosses another Smoke Bomb at her feet and its effect is re-applied to her.',
         cost: ['random', 'random'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemy',
         requires: { stealth: true },
         // `killStealth`: an enemy it hit who is down by the end of her turn gives her Smoke Bomb's Stealth again.
