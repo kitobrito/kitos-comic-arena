@@ -28,6 +28,9 @@
   const TURN_SECONDS = 60;
   const $ = selector => document.querySelector(selector);
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  // The Thief's potion-drinking animations (drink-health, drink-mana), when his sprite has them.
+  const hasDrink = (ref, item) => Boolean(unit(ref)?.fighter.sprite?.frames?.[`drink-${item}`]);
+  const sameRef = (a, b) => Boolean(a && b) && a.side === b.side && a.slot === b.slot;
   const within = (promise, ms) => Promise.race([Promise.resolve(promise).catch(() => {}), wait(ms)]);
   // The shared animations are extras: if one fails, the battle carries on without it.
   const fx = run => { try { return run(); } catch (error) { return null; } };
@@ -1809,6 +1812,9 @@
     tag.style.left = `${box.left + box.width / 2}px`;
     tag.style.top = `${box.top + box.height * 0.45}px`;
     document.body.append(tag);
+    // A long label (+15 HEALTH, +1 BLUE) stays on screen on a card at the edge.
+    const half = tag.offsetWidth / 2 + 4;
+    if (half > 4) tag.style.left = `${Math.min(Math.max(box.left + box.width / 2, half), window.innerWidth - half)}px`;
     const animation = tag.animate?.([
       { transform: 'translateY(0) scale(.6)', opacity: 0 },
       { transform: 'translateY(-34px) scale(1.15)', opacity: 1, offset: 0.25 },
@@ -1842,8 +1848,27 @@
     let chained = false;
     const ticks = new Map();
     const hurting = new Map(); // each fighter's hurt animation, so a fall waits for the hit to finish
+    // The Thief's stolen potions this batch: whether he drinks both at once, and whether that has played yet.
+    const potions = new Map();
+    const refKey = ref => `${ref.side}-${ref.slot}`;
+    async function drinkPotion(ref, kind) {
+      const state = potions.get(refKey(ref));
+      if (state?.both) {
+        if (state.played) return;
+        state.played = true;
+        await within(fx(() => Scene.play(ref, 'drink-both', {})), 1000);
+        return;
+      }
+      await within(fx(() => Scene.play(ref, `drink-${kind}`, {})), 1000);
+    }
     for (const event of events) {
       if (battle.game !== game) return;
+      // A stolen Mana Potion: the Thief drinks it, then the Aether it took shows as +1 of its colour over him
+      // (then the gem flies as for any stolen Aether).
+      if (event.type === 'drain' && event.item === 'mana' && hasDrink(event.actor, 'mana')) {
+        await drinkPotion(event.actor, 'mana');
+        number(event.actor, `+1 ${(AETHER_WORD[event.aether] || event.aether).toUpperCase()}`, `potion aether-${event.aether}`);
+      }
       switch (event.type) {
         case 'cast': {
           // An Invisible skill (Kraken's Tentacle Counter) is hidden from the other team: they don't see it used.
@@ -1884,14 +1909,18 @@
           }
           await wait(260);
           break;
-        case 'heal':
+        case 'heal': {
+          // A stolen Health Potion: the Thief drinks it first, then +15 health shows.
+          const potion = event.skill === 'Health Potion' && hasDrink(event.target, 'health');
+          if (potion) await drinkPotion(event.target, 'health');
           recordHit(recentMove, event, true, ticks);
           setShown(event.target, { hp: event.hp });
           setHp(event.target, event.hp);
-          if (event.amount) number(event.target, String(event.amount), 'heal');
+          if (event.amount) number(event.target, potion ? `+${event.amount} HEALTH` : String(event.amount), potion ? 'heal potion' : 'heal');
           if (event.amount) fx(() => window.BattleFX?.recoil(cardOf(event.target), event.amount));
           await wait(260);
           break;
+        }
         case 'channelPulse':
         case 'passivePulse': {
           const actor = unit(event.actor);
@@ -1964,7 +1993,23 @@
             ...names.map(item => el('p', { class: 'ff-rich ff-stolen' }, el('img', { src: item.icon, alt: '' }), rich(`${item.name}: ${item.text}`))));
           $('#announce').textContent = `Stole ${names.map(item => item.name).join(' and ')}.`;
           if (recentMove) { recentMove.note = `Stole ${event.items.length}`; renderRecent(); }
-          for (const item of event.items) await within(fx(() => Scene.play(event.actor, `present-${item}`, {})), 900);
+          // A stolen Health or Mana Potion is drunk (kito, Dec 28) just before what it gives shows, so those play at
+          // their own heal or Aether event; both potions in one steal are drunk together (drink-both). A Mana Potion
+          // that found no Aether is still drunk, here (or with the Health Potion when he stole both).
+          const later = events.slice(events.indexOf(event) + 1);
+          const drinksHealth = event.items.includes('health') && hasDrink(event.actor, 'health');
+          const drinksMana = event.items.includes('mana') && hasDrink(event.actor, 'mana');
+          const manaGives = later.some(next => next.type === 'drain' && next.item === 'mana' && sameRef(next.actor, event.actor));
+          potions.set(refKey(event.actor), { both: drinksHealth && drinksMana && hasDrink(event.actor, 'both'), played: false });
+          for (const item of event.items) {
+            if (item === 'health' && drinksHealth) continue;
+            if (item === 'mana' && drinksMana) {
+              if (manaGives || potions.get(refKey(event.actor)).both) continue;
+              await drinkPotion(event.actor, 'mana');
+              continue;
+            }
+            await within(fx(() => Scene.play(event.actor, `present-${item}`, {})), 1000);
+          }
           break;
         }
         case 'drain': // Mana Potion, Drain: 1 aether goes from one team to the other
