@@ -3,6 +3,13 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const engine = require('../prototypes/final-fantasy-arena/engine');
+// Passes the turn. Effects from earlier turns act as their user ends a turn (kito, Dec 29), so the new side's
+// effects act here too, as if it ended its turn: these tests check what the effects do, and
+// ff-arena-tick-timing.test.js checks when.
+function nextTurn(game) {
+  const events = engine.endTurn(game);
+  return game.winner === null ? events.concat(engine.execute(game, [], [])) : events;
+}
 const missions = require('../prototypes/final-fantasy-arena/missions');
 const { roster } = require('../prototypes/final-fantasy-arena/roster');
 const lich = roster.find(fighter => fighter.id === 'lich');
@@ -20,8 +27,8 @@ function cast(game, slot, skill, target) {
 }
 
 function round(game) {
-  engine.endTurn(game);
-  return engine.endTurn(game);
+  nextTurn(game);
+  return nextTurn(game);
 }
 const target = { side: 1, slot: 0 };
 
@@ -32,10 +39,10 @@ test('Lich Drain steals health three times, blocks heals, and steals Aether on c
   assert.equal(victim.hp, 90);
   assert.equal(caster.hp, 50);
   assert.equal(engine.has(game, victim, 'healBlock'), true);
-  engine.endTurn(game);
+  nextTurn(game);
   cast(game, 1, 1);
   assert.equal(victim.hp, 90, 'Regen cannot heal a target affected by Rotting Earth');
-  assert.equal(engine.endTurn(game).some(event => event.type === 'drain'), false);
+  assert.equal(nextTurn(game).some(event => event.type === 'drain'), false);
   assert.equal(victim.hp, 80);
   assert.equal(round(game).filter(event => event.type === 'drain').length, 1);
   assert.equal(victim.hp, 70);
@@ -69,7 +76,7 @@ test('completed Decays stack permanent damage changes, and only Lich benefits fr
   assert.equal(engine.statusesOf(game, victim, 'vulnerable')[0].amount, 10);
   cast(game, 1, 0, target);
   assert.equal(victim.hp, 5, 'Lich’s teammate still deals 20');
-  engine.endTurn(game);
+  nextTurn(game);
   cast(game, 0, 0, { side: 0, slot: 0 });
   assert.equal(caster.hp, 100, 'Decay reduces outgoing non-affliction damage');
 });

@@ -3,6 +3,13 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const engine = require('../prototypes/final-fantasy-arena/engine');
+// Passes the turn. Effects from earlier turns act as their user ends a turn (kito, Dec 29), so the new side's
+// effects act here too, as if it ended its turn: these tests check what the effects do, and
+// ff-arena-tick-timing.test.js checks when.
+function nextTurn(game) {
+  const events = engine.endTurn(game);
+  return game.winner === null ? events.concat(engine.execute(game, [], [])) : events;
+}
 const missions = require('../prototypes/final-fantasy-arena/missions');
 const catalog = require('../prototypes/final-fantasy-arena/maker-catalog');
 const { roster } = require('../prototypes/final-fantasy-arena/roster');
@@ -22,8 +29,8 @@ function cast(game, slot, skill, target) {
   return engine.execute(game, [{ slot, skill, target }], engine.autoPayment(game.aether[fighter.side], cost));
 }
 function round(game) {
-  engine.endTurn(game);
-  return engine.endTurn(game);
+  nextTurn(game);
+  return nextTurn(game);
 }
 const damage = (events, name) => events.filter(event => event.type === 'damage' && event.skill === name).map(event => event.amount);
 
@@ -70,11 +77,11 @@ test('Poison Gas damages the team and renews its damage penalty for three turns'
   assert.deepEqual(damage(cast(game, 0, 2), 'Poison Gas'), [10, 10, 10]);
   const gasPenalty = unit => engine.statusesOf(game, unit, 'damageDown').find(status => status.skillId === 'tiamat-poison-gas');
   assert.ok(enemies.every(unit => gasPenalty(unit)?.amount === 5 && !gasPenalty(unit).allDamage));
-  let attack = engine.endTurn(game);
+  let attack = nextTurn(game);
   assert.equal(attack.some(event => event.skill === 'Poison Gas'), false);
   attack = cast(game, 0, 0, { side: 0, slot: 0 });
   assert.deepEqual(damage(attack, 'Sword Slash'), [10], 'Poison Gas and Wind Crystal stack');
-  assert.deepEqual(damage(engine.endTurn(game), 'Poison Gas'), [10, 10, 10]);
+  assert.deepEqual(damage(nextTurn(game), 'Poison Gas'), [10, 10, 10]);
   assert.ok(enemies.every(unit => gasPenalty(unit)?.amount === 5));
   assert.deepEqual(damage(round(game), 'Poison Gas'), [10, 10, 10]);
   assert.deepEqual(damage(round(game), 'Poison Gas'), []);
@@ -87,10 +94,10 @@ test('Magic Resistance protects from piercing Magical damage, but lets Physical 
   const events = cast(game, 0, 3);
   assert.deepEqual(damage(events, 'Wind Crystal'), [5], 'a helpful skill still triggers Wind Crystal');
   assert.equal(engine.statusesOf(game, caster, 'reduce')[0].percent, 75);
-  engine.endTurn(game);
+  nextTurn(game);
   assert.deepEqual(damage(cast(game, 1, 2, { side: 0, slot: 0 }), 'Thunder'), [4]);
   assert.deepEqual(damage(cast(game, 0, 0, { side: 0, slot: 0 }), 'Sword Slash'), [20]);
-  engine.endTurn(game);
+  nextTurn(game);
   round(game);
   round(game);
   assert.equal(engine.has(game, caster, 'reduce'), false);

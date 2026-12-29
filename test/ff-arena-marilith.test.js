@@ -6,6 +6,13 @@ const test = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
 const engine = require('../prototypes/final-fantasy-arena/engine');
+// Passes the turn. Effects from earlier turns act as their user ends a turn (kito, Dec 29), so the new side's
+// effects act here too, as if it ended its turn: these tests check what the effects do, and
+// ff-arena-tick-timing.test.js checks when.
+function nextTurn(game) {
+  const events = engine.endTurn(game);
+  return game.winner === null ? events.concat(engine.execute(game, [], [])) : events;
+}
 const missions = require('../prototypes/final-fantasy-arena/missions');
 const { roster } = require('../prototypes/final-fantasy-arena/roster');
 
@@ -23,7 +30,7 @@ function cast(game, slot, skill, target) {
   const costs = engine.effectiveSkill(game, source, skill).cost;
   return engine.execute(game, [{ slot, skill, target }], engine.autoPayment(game.aether[source.side], costs));
 }
-const round = game => { engine.endTurn(game); return engine.endTurn(game); };
+const round = game => { nextTurn(game); return nextTurn(game); };
 const foe = slot => ({ side: 1, slot });
 const hp = units => units.map(unit => unit.hp);
 
@@ -92,12 +99,12 @@ test('Coil ends if Marilith is stunned, put to sleep or dies', () => {
   for (const how of ['stun', 'sleep', 'die']) {
     const { game, her, foes } = setup();
     cast(game, 0, COIL, foe(0));
-    engine.endTurn(game);
+    nextTurn(game);
     if (how === 'stun') cast(game, 2, 1, { side: 0, slot: 0 }); // Black Mage's Ice
     if (how === 'sleep') cast(game, 2, 3, { side: 0, slot: 0 }); // Black Mage's Sleep
     if (how === 'die') { her.hp = 10; cast(game, 0, 1, { side: 0, slot: 0 }); } // Warrior's Sword Stab
     assert.equal(engine.has(game, foes[0], 'channel'), false, how);
-    engine.endTurn(game);
+    nextTurn(game);
     assert.equal(foes[0].hp, 90, `${how}: no more hits`);
   }
 });
@@ -117,11 +124,11 @@ test('Coil is on one enemy at a time: using it on another ends the first', () =>
 test('Coil can\'t be removed by helpful effects (Cleanse, Regen)', () => {
   const { game, foes } = setup(['red-mage', 'white-mage', 'black-mage']);
   cast(game, 0, COIL, foe(1));
-  engine.endTurn(game);
+  nextTurn(game);
   cast(game, 1, 1); // Regen on the whole team
-  engine.endTurn(game);
+  nextTurn(game);
   assert.equal(engine.has(game, foes[1], 'channel'), true);
-  engine.endTurn(game);
+  nextTurn(game);
   cast(game, 0, 1, foe(1)); // Cure cleanses afflictions
   assert.equal(engine.has(game, foes[1], 'channel'), true);
   assert.ok(foes[1].statuses.filter(status => status.kind === 'channel').every(status => status.uncleansable));
@@ -130,28 +137,28 @@ test('Coil can\'t be removed by helpful effects (Cleanse, Regen)', () => {
 test('Slither Away makes her invulnerable for 1 turn', () => {
   const { game, her } = setup();
   cast(game, 0, SLITHER);
-  engine.endTurn(game);
+  nextTurn(game);
   assert.equal(engine.invulnerable(game, her), true);
   assert.equal(engine.targets(game, game.teams[1][0], 0).candidates.includes(her), false);
-  engine.endTurn(game);
+  nextTurn(game);
   assert.equal(engine.invulnerable(game, her), false);
 });
 
 test('Wrath of a Snake: each enemy skill that damages her adds a stack, +5 to all her damage, up to 5', () => {
   const { game, her, foes } = setup();
-  engine.endTurn(game);
+  nextTurn(game);
   cast(game, 0, 0, { side: 0, slot: 0 }); // Warrior's Sword Slash: 20
   assert.equal(her.wrath, 1);
   assert.equal(her.hp, 80);
-  engine.endTurn(game);
+  nextTurn(game);
   cast(game, 0, SLASH, foe(0));
   assert.equal(foes[0].hp, 85, '10 + 5');
   // Five more hits: the stacks stop at 5.
   for (let i = 0; i < 5; i++) {
-    engine.endTurn(game);
+    nextTurn(game);
     her.hp = 100;
     cast(game, 0, 0, { side: 0, slot: 0 });
-    engine.endTurn(game);
+    nextTurn(game);
   }
   assert.equal(her.wrath, 5);
   foes[0].hp = 100;
@@ -163,14 +170,14 @@ test('Wrath of a Snake: each enemy skill that damages her adds a stack, +5 to al
 
 test('Wrath: damage over time from earlier turns and her own team add no stacks, and one skill adds one', () => {
   const { game, her } = setup();
-  engine.endTurn(game);
+  nextTurn(game);
   cast(game, 2, 0); // Black Mage's Fire: 5 now and 5 on each of his next 2 turns
   assert.equal(her.wrath, 1);
   round(game);
   round(game);
   assert.equal(her.wrath, 1, 'the burn on later turns adds nothing');
   const twice = setup();
-  engine.endTurn(twice.game);
+  nextTurn(twice.game);
   twice.game.teams[1][0].statuses.push({ kind: 'mode', mode: 'dual-wield', until: 99 });
   cast(twice.game, 0, 0, { side: 0, slot: 0 }); // Dual Wield Sword Slash hits twice
   assert.equal(twice.her.wrath, 1);
@@ -178,7 +185,7 @@ test('Wrath: damage over time from earlier turns and her own team add no stacks,
 
 test('her stacks show in the events, and the battle page swaps her face and plays her anger', () => {
   const { game } = setup();
-  engine.endTurn(game);
+  nextTurn(game);
   const events = cast(game, 0, 0, { side: 0, slot: 0 });
   assert.deepEqual(events.find(event => event.type === 'wrath'), { type: 'wrath', target: { side: 0, slot: 0 }, wrath: 1, max: 5 });
   const app = fs.readFileSync(path.join(folder, 'app.js'), 'utf8');

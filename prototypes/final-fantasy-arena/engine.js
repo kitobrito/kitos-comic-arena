@@ -1002,6 +1002,11 @@
     planCosts(game, side, plan).filter(cost => cost !== 'random').forEach(cost => { pool[cost] -= 1; });
     payment.forEach(type => { pool[type] -= 1; });
     const events = [];
+    // Effects from earlier turns act as the user ends their turn, before this turn's new skills (kito, Dec 29:
+    // continuous moves happen at the end of the user's turn, not the start). Going first keeps every effect's
+    // number of hits the same: a Channeled effect still gets this turn's hit before a new skill ends it.
+    endOfTurnEffects(game, side, events);
+    if (game.winner !== null) return events;
     // While a turn's skills are used (not their effects on later turns): Wrath of a Snake counts skills as they hit.
     game.casting = true;
     try { plan.forEach((entry, order) => {
@@ -1190,7 +1195,21 @@
     return events;
   }
 
-  /** Effects that act at the start of their caster's turn: afflictions, Flurry, Thunder's chain. */
+  /**
+   * Effects from earlier turns that act again as their caster ends a turn: afflictions, Regen, bleeds, channels,
+   * Swarm of Bats, Flurry and Thunder's chain. Once per turn: when the turn's skills are used, or, on a turn with no
+   * skills used (a pass), as the turn ends.
+   */
+  function endOfTurnEffects(game, side, events) {
+    if (game.winner !== null || game.ticked === game.turn) return;
+    game.ticked = game.turn;
+    sweep(game, events);
+    tick(game, side, events);
+    sweep(game, events);
+    checkWinner(game);
+  }
+
+  /** One round of the effects above, for the side whose turn it is. */
   function tick(game, side, events) {
     const again = new Set();
     for (const team of game.teams) for (const unit of team) {
@@ -1245,9 +1264,11 @@
     }
   }
 
-  /** Pass the turn: effects that ran out end, ongoing effects act, and the new side gains aether. */
+  /** Pass the turn: ongoing effects act (if they haven't yet), effects that ran out end, and the new side gains aether. */
   function endTurn(game) {
     const events = [];
+    if (game.winner !== null) return events;
+    endOfTurnEffects(game, active(game), events);
     if (game.winner !== null) return events;
     // Sleep (kito, Dec 27): a sleeping character's cooldowns are paralyzed. A turn they spend asleep doesn't count
     // toward any cooldown, so whatever is cooling down picks up where it stopped once they wake.
@@ -1256,8 +1277,6 @@
     game.turn += 1;
     for (const unit of sleepers) pauseCooldowns(game, unit, turnAsleep);
     const side = active(game);
-    sweep(game, events);
-    tick(game, side, events);
     sweep(game, events);
     for (const team of game.teams) for (const unit of team) {
       // Backflip: a Luck point when it ends.

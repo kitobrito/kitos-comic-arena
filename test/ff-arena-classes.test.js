@@ -4,6 +4,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const engine = require('../prototypes/final-fantasy-arena/engine.js');
+// Passes the turn. Effects from earlier turns act as their user ends a turn (kito, Dec 29), so the new side's
+// effects act here too, as if it ended its turn: these tests check what the effects do, and
+// ff-arena-tick-timing.test.js checks when.
+function nextTurn(game) {
+  const events = engine.endTurn(game);
+  return game.winner === null ? events.concat(engine.execute(game, [], [])) : events;
+}
 const { roster, classes } = require('../prototypes/final-fantasy-arena/roster.js');
 
 const all = { strength: 9, intelligence: 9, vitality: 9, wisdom: 9 };
@@ -27,7 +34,7 @@ function use(game, slot, index, target) {
   return engine.execute(game, [{ slot, skill: index, target }], engine.autoPayment(game.aether[unit.side], costs));
 }
 const named = (id, name) => byId(id).skills.findIndex(s => s.name === name || s.swap?.name === name);
-const pass = game => engine.endTurn(game);
+const pass = game => nextTurn(game);
 const round = game => { pass(game); pass(game); };
 
 const stunner = tester('stunner', [
