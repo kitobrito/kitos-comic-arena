@@ -14,6 +14,21 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-thief-potions',
+    id: '6a211c110000000000000101',
+    date: '2026-12-28',
+    title: 'Thief: he drinks the potions he steals',
+    paragraphs: [
+      'When the Thief steals a Health Potion or a Mana Potion, he now drinks it on the battlefield. When he finishes, +15 HEALTH shows over him for the Health Potion, and +1 with the colour of the Aether he took for the Mana Potion. If he steals both in one go, he drinks them both together.',
+    ],
+    sections: [
+      { title: 'Drinking a Health Potion, a Mana Potion, and both', image: { src: 'art/news-thief-potions.png', alt: 'The Thief raising, drinking and lowering a red Health Potion, a blue Mana Potion, and both at once' },
+        text: 'The other items are still held up when he steals them.' },
+      { character: 'thief', skills: ['thief-pickpocket', 'thief-mug'], text: 'Pickpocket and Mug, the two skills that steal the potions.' },
+    ],
+    link: { text: 'View Thief in Characters & Skills', href: '/final-fantasy/characters?character=thief' },
+  },
+  {
     key: 'ff-arena-red-mage-slot-cooldown',
     id: '6a211c1100000000000000ff',
     date: '2026-12-28',
