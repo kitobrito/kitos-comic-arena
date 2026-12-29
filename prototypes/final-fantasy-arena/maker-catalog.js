@@ -120,8 +120,8 @@
     expose: { name: 'Expose', harmful: true, text: 'Their damage reduction and invulnerability don\'t work.', params: [turns(5)] },
     burnAether: { name: 'Remove aether', harmful: true, text: 'Removes 1 aether of one of these colours from their team, if they have one.',
       params: [{ key: 'from', label: 'Colours it can take', kind: 'aethers' }] },
-    steal: { name: 'Pickpocket items', harmful: true, text: 'Steals different random items, like the Thief: Health Potion, Mana Potion, Knife Sharpener, Iron Ring or Lucky Coin.',
-      params: [n('count', 'Items', 1, 5, { default: 1 })] },
+    steal: { name: 'Pickpocket items', harmful: true, text: 'Steals different random items, like the Thief: Health Potion, Mana Potion, Knife Sharpener, Iron Ring or Lucky Coin. Can spend Luck points for 1 more item.',
+      params: [n('count', 'Items', 1, 5, { default: 1 }), n('luck', 'Luck points it spends for 1 more item', 0, 3, { optional: true, needs: 'luck' })] },
     heal: { name: 'Heal', text: 'Restores health. Can bring a fallen ally back, which can make the skill\'s cooldown longer for good.',
       params: [n('amount', 'Health', 0, 200, { default: 20 }), { key: 'revives', label: 'Can be used on a fallen ally', kind: 'bool' },
         n('cooldownUp', 'Turns added to the cooldown for every revive', 0, 10, { optional: true })] },
@@ -439,7 +439,7 @@
       case 'mark': return `The next new skill the user uses on ${who} steals ${effect.amount} health from them.`;
       case 'expose': return `${who[0].toUpperCase()}${who.slice(1)} can't reduce damage or become invulnerable for ${plural(t, 'turn')}.`;
       case 'burnAether': return `Removes 1 aether from ${who}'s team.`;
-      case 'steal': return `Steals ${plural(effect.count || 1, 'random item')} from ${who}.`;
+      case 'steal': return `Steals ${plural(effect.count || 1, 'random item')} from ${who}${effect.luck ? ` (1 more if the user spends ${plural(effect.luck, 'Luck point')})` : ''}.`;
       case 'heal': return `Heals ${who} ${effect.amount} health${effect.revives ? '. Can bring back a fallen ally' : ''}.`;
       case 'regen': return `Heals ${who} ${effect.amount} health and cleanses their afflictions each turn for ${plural(t, 'turn')}.`;
       case 'defense': return `Gives ${who} ${effect.amount} destructible defense for ${plural(t, 'turn')}.`;

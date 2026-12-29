@@ -15,7 +15,7 @@
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
     key: 'ff-arena-red-mage-slot-cooldown',
-    id: '6a211c1100000000000000fe',
+    id: '6a211c1100000000000000ff',
     date: '2026-12-28',
     title: 'Red Mage: her first skill slot keeps its cooldown',
     paragraphs: [
@@ -24,6 +24,18 @@
     ],
     sections: [{ character: 'red-mage', text: 'Jack of All Trades now says that slot 1 goes on the cooldown of whichever skill she used there, even if it changes to a different skill.' }],
     link: { text: 'View Red Mage in Characters & Skills', href: '/final-fantasy/characters?character=red-mage' },
+  },
+  {
+    key: 'ff-arena-thief-items',
+    id: '6a211c1100000000000000fe',
+    date: '2026-12-28',
+    title: 'Thief: Luck buys an extra item, a lasting Iron Ring, and Mug hits for 15',
+    paragraphs: [
+      'Pickpocket and Mug now steal 1 more item when the Thief has a Luck point, and he consumes the point to do it. Pickpocket steals 2 instead of 1, and Mug 3 instead of 2.',
+      'The Iron Ring\'s 15 destructible defense is now permanent and lasts until it is broken. The Mana Potion can steal Aether of any color, not only Red or White. Mug deals 15 damage instead of 10.',
+    ],
+    sections: [{ character: 'thief', skills: ['thief-pickpocket', 'thief-mug', 'thief-gloves'], text: 'Pickpocket and Mug spend a Luck point for 1 more item. The Iron Ring and Mana Potion pictures under them show their new effects, and Mug now deals 15 damage.' }],
+    link: { text: 'View Thief in Characters & Skills', href: '/final-fantasy/characters?character=thief' },
   },
   {
     key: 'ff-arena-tester-access',
