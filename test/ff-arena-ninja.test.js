@@ -143,30 +143,70 @@ test('Shuriken: 10 then 10 piercing, +5 each from Stealth, 3 throws, then the sl
   assert.equal(engine.skillAt(game, her, SHURIKEN).name, 'Fukiya');
 });
 
-test('Fukiya: 10 affliction, cooldowns paralyzed and 10 less damage, twice; 15 from Stealth', () => {
+test('Fukiya: 10 affliction and 10 less damage twice, removes Aether on first hit; both hits with Stealth', () => {
   const { game, her, foes } = setup();
   her.used['ninja-shuriken'] = 3;
   const target = foes[1];
   target.readyAt[1] = game.turn + 5; // a skill cooling down
-  cast(game, 0, SHURIKEN, foe(1));
+  const enemyBefore = { ...game.aether[1] };
+  const ownBefore = { ...game.aether[0] };
+  const first = cast(game, 0, SHURIKEN, foe(1));
   assert.equal(target.hp, 90);
-  assert.equal(target.readyAt[1], game.turn + 7, 'paralyzed: it waits a turn more');
+  const burns = events => events.filter(event => event.type === 'burn');
+  assert.equal(burns(first).length, 1);
+  assert.equal(game.aether[1][burns(first)[0].aether], enemyBefore[burns(first)[0].aether] - 1);
+  assert.deepEqual(game.aether[0], ownBefore, 'removed, not stolen');
+  assert.equal(target.readyAt[1], game.turn + 5, 'cooldown unchanged');
+  assert.equal(engine.statusesOf(game, target, 'freeze').length, 0);
   assert.equal(engine.statusesOf(game, target, 'damageDown')[0]?.amount, 10);
   pass(game); pass(game);
   // Her next turn: the second hit as she ends it (any skill or a pass).
-  pass(game);
+  const second = pass(game);
   assert.equal(target.hp, 80);
-  assert.ok(engine.statusesOf(game, target, 'freeze').length);
+  assert.equal(burns(second).length, 0);
+  assert.equal(engine.statusesOf(game, target, 'freeze').length, 0);
   // From Stealth
   const fresh = setup();
   fresh.her.used['ninja-shuriken'] = 3;
   cast(fresh.game, 0, SMOKE, me);
   round(fresh.game);
-  cast(fresh.game, 0, SHURIKEN, foe(1));
+  const stealthFirst = cast(fresh.game, 0, SHURIKEN, foe(1));
   assert.equal(fresh.foes[1].hp, 85);
+  assert.equal(burns(stealthFirst).length, 1);
+  assert.equal(stealth(fresh.game, fresh.her), false, 'cast consumed Stealth');
   round(fresh.game);
-  pass(fresh.game);
+  const stealthSecond = pass(fresh.game);
   assert.equal(fresh.foes[1].hp, 70);
+  assert.equal(burns(stealthSecond).length, 1);
+  assert.equal(engine.statusesOf(fresh.game, fresh.foes[1], 'freeze').length, 0);
+  pass(fresh.game);
+  assert.equal(burns(pass(fresh.game)).length, 0, 'no third burn');
+});
+
+test('Fukiya removes only available Aether, never creates negative Aether', () => {
+  const { game, her } = setup();
+  her.used['ninja-shuriken'] = 3;
+  for (const type of engine.AETHER) game.aether[1][type] = 0;
+  game.aether[1].wisdom = 1;
+  const events = cast(game, 0, SHURIKEN, foe(1));
+  assert.equal(events.find(event => event.type === 'burn')?.aether, 'wisdom');
+  assert.ok(Object.values(game.aether[1]).every(count => count === 0));
+  const empty = setup();
+  empty.her.used['ninja-shuriken'] = 3;
+  for (const type of engine.AETHER) empty.game.aether[1][type] = 0;
+  assert.equal(cast(empty.game, 0, SHURIKEN, foe(1)).filter(event => event.type === 'burn').length, 0);
+  assert.ok(Object.values(empty.game.aether[1]).every(count => count === 0));
+});
+
+test('Fukiya round-trips its conditional burn in Character Maker', () => {
+  const maker = require('../prototypes/final-fantasy-arena/maker-catalog');
+  const skill = ninja.skills[SHURIKEN].swap;
+  const body = maker.skillToBody(skill);
+  const problems = [];
+  const rebuilt = maker.cleanSkill(body, 'Fukiya', problems, ninja.passive, skill);
+  assert.deepEqual(problems, []);
+  assert.deepEqual(rebuilt.effects, skill.effects);
+  assert.match(maker.describe(rebuilt), /cast from Stealth.*removes 1 random Aether/);
 });
 
 test('Ninja Tools: slot 3 takes out a different tool every one of her turns, with its equip animation', () => {

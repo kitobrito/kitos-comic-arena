@@ -14,6 +14,17 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-ninja-fukiya-aether',
+    id: '6a211c11f0a159d7261a4df2',
+    date: '2026-12-29',
+    title: 'Ninja: Fukiya removes Aether instead of paralyzing cooldowns',
+    paragraphs: [
+      'Fukiya now removes 1 random Aether from the enemy team on its first turn, instead of paralyzing cooldowns. If used from Stealth, it removes 1 random Aether on both turns. Its damage, non-affliction damage penalty, cost and cooldown are unchanged.',
+    ],
+    sections: [{ character: 'ninja', skills: ['ninja-fukiya'] }],
+    link: { text: 'View the Ninja in Characters & Skills', href: '/final-fantasy/characters?character=ninja' },
+  },
+  {
     key: 'ff-arena-ninja-katana-smoke',
     id: '6a211c110000000000000113',
     date: '2026-12-29',
@@ -69,7 +80,7 @@
     title: 'The Ninja joins Final Fantasy Arena',
     paragraphs: [
       'The Ninja is a new job, the next step for the Thief. She fights from Stealth, a new kind of invulnerability: nothing can get through it, Bypassing skills included, and it ends as soon as she uses a new skill. Smoke Bomb and Kaginawa put her in Stealth for 1 turn, and it stays on through her next turn so she can strike from it. "Stealth" shows over her head while she has it.',
-      'Katana deals 33 piercing damage and can only be used from Stealth. If the enemy it hits is down by the end of her turn, Smoke Bomb\'s Stealth goes back on her. Shuriken deals 10 damage then 10 piercing damage, 5 more each from Stealth. She has 3 Shuriken a battle, and once they are gone that slot turns into Fukiya for good, a blowgun dart that deals 10 affliction damage, paralyzes their cooldowns and lowers their non-affliction damage by 10, now and again next turn.',
+      'Katana deals 33 piercing damage and can only be used from Stealth. If the enemy it hits is down by the end of her turn, Smoke Bomb\'s Stealth goes back on her. Shuriken deals 10 damage then 10 piercing damage, 5 more each from Stealth. She has 3 Shuriken a battle, and once they are gone that slot turns into Fukiya for good, a blowgun dart that deals 10 affliction damage, lowers their non-affliction damage by 10, now and again next turn, and removes 1 random Aether on the first turn (both turns from Stealth).',
       'Her passive, Ninja Tools, gives her slot 3 a different tool every turn, never the same one twice in a row: Caltrops (every enemy takes 3 piercing damage each time they use a new harmful skill, for the rest of the battle, and it stacks), Metsubushi (one enemy is fully blinded for 1 turn: every harmful skill they use misses, of any class, and they take 5 affliction damage) or Kaginawa. You see her take out each new tool with its own equip animation, and her blowgun when Shuriken runs out. "Blinded" shows over the heads of enemies she blinds.',
       'Unlock the Ninja by winning 10 battles with the Thief on your team, including 6 wins in a row. Practice, Quick and Ranked wins count. Admins can play her right away. Her portrait, full-body art and skill pictures come in both the Pixel and Smooth art settings, and her battle animations use every frame of her sprite sheet.',
     ],
