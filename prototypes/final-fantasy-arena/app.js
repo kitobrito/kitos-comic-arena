@@ -11,6 +11,8 @@
   const classList = skill => (skill.classes.length ? skill.classes.map((name, i) => [i ? ', ' : '', el('abbr', { title: classText(name === 'Action' ? 'Ongoing' : name) }, name === 'Action' ? 'Ongoing' : name)]).flat() : 'None');
   const E = window.FFArenaEngine;
   const NEWS = window.FFArenaNews || [];
+  // Bump when battle sprite sheets (art/sprites/) are recut, so browsers drop their cached copies.
+  const SPRITE_VERSION = 'recut-1';
   // Missions (missions.js): a fighter with a mission stays locked until it's done. Kept in this browser for now.
   const M = window.FFArenaMissions;
   let missionState = M ? M.load() : { wins: {}, done: [] };
@@ -1187,11 +1189,15 @@
       if (battle.game && E.stunned(battle.game, fighterUnit) && spec.frames.stun) return 'stun';
       return variant(actor, 'idle');
     }
+    // Battle sprite sheets carry a version so a browser fetches recut pictures instead of its cached copy.
+    function spriteSrc(spec, name) {
+      return `${spec.sheets?.[name] || `${spec.base}${name}.png`}?v=${SPRITE_VERSION}`;
+    }
     function show(actor, name, frame) {
       const count = actor.spec.frames[name];
       if (!count) return;
       if (actor.sheet !== name) {
-        actor.img.src = actor.spec.sheets?.[name] || `${actor.spec.base}${name}.png`; actor.sheet = name; actor.img.style.width = `${count * 100}%`;
+        actor.img.src = spriteSrc(actor.spec, name); actor.sheet = name; actor.img.style.width = `${count * 100}%`;
         // Turn the drawing to face the other team. A sheet drawn the other way round names it in spec.facing.
         const drawn = actor.spec.facing?.[name] || actor.spec.faces;
         const flipped = actor.facesLeft ? drawn === 'right' : drawn === 'left';
@@ -1277,7 +1283,7 @@
       if (!count || !actor) return Promise.resolve();
       const H = 'var(--sprite-h)';
       const { w, h, ax = w / 2, feet = h } = spec.overlays?.[name] || spec;
-      const img = el('img', { alt: '', src: spec.sheets?.[name] || `${spec.base}${name}.png`, style: `width:${count * 100}%` });
+      const img = el('img', { alt: '', src: spriteSrc(spec, name), style: `width:${count * 100}%` });
       const box = el('div', { class: 'pb-sheet pb-overlay', style: `height:calc(${H} * ${h / spec.h});width:calc(${H} * ${w / spec.h});left:calc(${H} * ${-ax / spec.h});top:calc(${H} * ${-feet / spec.h})` }, img);
       actor.node.append(box);
       return new Promise(resolve => {
@@ -1300,7 +1306,7 @@
       const dx = to.x - from.x;
       const dy = to.y - to.size * 0.55 - (from.y - from.size * 0.55);
       const strip = el('div', { class: 'pb-lich-beam', style: `left:${from.x}px;top:${from.y - from.size * 0.55}px;width:${Math.hypot(dx, dy)}px;height:${from.size}px;rotate:${Math.atan2(dy, dx)}rad` });
-      const sheet = el('img', { alt: '', src: `${actor.spec.base}${skill.beam}.png` });
+      const sheet = el('img', { alt: '', src: spriteSrc(actor.spec, skill.beam) });
       strip.append(sheet);
       scene.append(strip);
       return new Promise(resolve => {
