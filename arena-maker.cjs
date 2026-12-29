@@ -17,6 +17,7 @@
 //   GET    /:arena/roster                  the characters in the game, to rework or check names against
 const express = require('express');
 const { createHash, randomUUID } = require('node:crypto');
+const { makerOwners } = require('./maker-owners.cjs');
 const Catalog = require('./scripts/arena-maker-catalog.js');
 
 const ENTRIES = 'arena_made_characters';
@@ -31,9 +32,8 @@ module.exports = function createArenaMaker(deps) {
         postNews, owners = process.env.ARENA_MAKER_OWNERS, now = () => new Date(),
     } = deps;
     const router = express.Router();
-    const ownerList = String(owners || '').split(',').map(name => name.trim().toLowerCase()).filter(Boolean);
-    const isAdmin = user => String(user?.role || '').trim().toLowerCase() === 'admin';
-    const isOwner = user => isAdmin(user) && (!ownerList.length || ownerList.includes(String(user.username || '').toLowerCase()));
+    const isAdmin = user => String(user?.role ?? '').trim().toLowerCase() === 'admin';
+    const { isOwner } = makerOwners(owners); // only kito unless the env names others (maker-owners.cjs)
     const arenaOf = character => (String(character?.arena || character?.universe || '').toLowerCase() === 'pokemon' ? 'pokemon' : 'comic');
     const rosterOf = arena => (getCharacters() || []).filter(character => arenaOf(character) === arena && !character.hidden);
 

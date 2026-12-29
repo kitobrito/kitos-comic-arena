@@ -10,7 +10,7 @@
  * (editor.cjs -> character-edits.js), so they reach new battles, character select, the homepage and Characters & Skills
  * without a deploy. Each launch adds its own news post (kito's rule: anything added or changed gets a news post).
  *
- * Only `owners` (kito: the usernames in FF_MAKER_OWNERS, or every administrator if it isn't set) can add art, launch,
+ * Only `owners` (kito, unless FF_MAKER_OWNERS names others; '*' = every administrator; see maker-owners.cjs) can add art, launch,
  * roll back or retire. Everyone else with an administrator account can make, rework, save and send characters.
  *
  *   GET    entries               { entries, owner }
@@ -27,6 +27,7 @@ const { randomBytes } = require('node:crypto');
 const catalog = require('./maker-catalog.js');
 const tools = require('./character-edits.js');
 const { roster } = require('./roster.js');
+const { makerOwners } = require('../../maker-owners.cjs');
 
 const ENTRIES = 'ff_made_characters';
 const EDITS = 'ff_character_edits';
@@ -54,8 +55,7 @@ const ANIMATIONS = ['idle', 'attack', 'cast', 'hurt', 'ko', 'victory', 'stun', '
 
 module.exports = function createFinalFantasyMaker({ resolveUser, getCollection = () => null, editor = null, owners = process.env.FF_MAKER_OWNERS, retryMs = 5000, now = () => new Date() }) {
     const collection = (name) => getCollection(name) || null;
-    const ownerNames = String(owners || '').split(',').map((name) => name.trim().toLowerCase()).filter(Boolean);
-    const isOwner = (user) => isAdmin(user) && (!ownerNames.length || ownerNames.includes(String(user.username || '').toLowerCase()));
+    const { isOwner } = makerOwners(owners);
     let live = [];
     let loaded = false;
 

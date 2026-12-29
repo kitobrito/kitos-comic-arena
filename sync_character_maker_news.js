@@ -12,7 +12,7 @@ const p = (text) => ({ type: 'paragraph', text });
 const divider = { type: 'divider', text: '' };
 
 const makerBlocks = (arenaName, who, energy) => [
-    p(`${arenaName} has a Character Maker. Administrators can now build new ${who} on the site, or rework one already in the game, and launch them straight into battles.`),
+    p(`${arenaName} has a Character Maker. Administrators can now build new ${who} on the site, or rework one already in the game, and kito launches them straight into battles.`),
     divider,
     p(`Every skill is built from the effects the battles already use: damage, affliction, health steal, stuns that can stop only some classes, silence, invulnerability, damage reduction, destructible defense, damage over time, healing, counters, reflects, dodging, taunts, cleansing, ${energy} and cooldown effects, and more.`),
     p('Each effect can land on the target, the user, every enemy, the other enemies, a random enemy, a random different enemy or the user\'s whole team, and can wait on conditions like a chance or the target having a state another skill put on them.'),

@@ -33,3 +33,4 @@ html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-buttons-help ul { margin: 0; padding-left: 18px; }
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-buttons-help li { margin: 0 0 4px; }
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-moves .ff-maker-note { flex-basis: 100%; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-maker-owner-note { margin: 6px 0 10px; padding: 6px 10px; border-left: 3px solid var(--ff-teal); background: rgba(10, 20, 60, .55); color: #e6ecff; font: 12px/1.4 'Trebuchet MS', Verdana, sans-serif; }

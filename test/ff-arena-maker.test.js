@@ -247,3 +247,18 @@ test('kito can take a made character out of the game, and characters with the sa
   assert.equal((await json('POST', `/entries/${live.id}/retire`)).entry.status, 'retired');
   assert.ok(!roster.some(f => f.id === 'made-dragoon-test'));
 });
+
+test('with no owner list set, only kito can launch; other admins can still make and send', async () => {
+  const plain = createMaker({ resolveUser: async () => who, getCollection: db, editor, retryMs: 0 });
+  const before = who;
+  try {
+    who = { username: 'helper', role: 'admin' };
+    const made = await call(plain, 'POST', '/entries', { kind: 'new' });
+    assert.ok(made.status < 300, 'other admins can still make drafts');
+    const id = JSON.parse(made.body).entry.id;
+    assert.equal((await call(plain, 'POST', `/entries/${id}/launch`, {})).status, 403);
+    assert.equal(JSON.parse((await call(plain, 'GET', '/entries')).body).owner, false);
+    who = { username: 'kito', role: 'admin' };
+    assert.equal(JSON.parse((await call(plain, 'GET', '/entries')).body).owner, true);
+  } finally { who = before; }
+});

@@ -25,6 +25,7 @@ const express = require('express');
 const fs = require('node:fs');
 const path = require('node:path');
 const { createHash, randomUUID } = require('node:crypto');
+const { makerOwners } = require('./maker-owners.cjs');
 
 const ENTRIES = 'shinobi_made_characters';
 const ART = 'shinobi_maker_art';
@@ -43,9 +44,8 @@ module.exports = function shinobiMaker(router, deps) {
     } = deps;
     const Made = globalThis.ShinobiMade;
     const { roster } = globalThis.shinobiRoster;
-    const ownerList = String(owners || '').split(',').map(name => name.trim().toLowerCase()).filter(Boolean);
     const isAdmin = user => String(user?.role ?? '').trim().toLowerCase() === 'admin';
-    const isOwner = user => isAdmin(user) && (!ownerList.length || ownerList.includes(String(user.username || '').toLowerCase()));
+    const { isOwner } = makerOwners(owners); // only kito unless the env names others (maker-owners.cjs)
     const collection = name => getCollection(name);
     const entries = () => collection(ENTRIES);
     let version = 0;

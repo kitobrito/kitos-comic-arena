@@ -77,6 +77,7 @@ const { syncPokemonBattleAuditNews } = require('./sync_pokemon_battle_audit_news
 const { syncClassRulesNews } = require('./sync_class_rules_news');
 const { syncOngoingClassNews } = require('./sync_ongoing_class_news');
 const { syncCharacterMakerNews } = require('./sync_character_maker_news');
+const { syncMakerLaunchOwnerNews } = require('./sync_maker_launch_owner_news');
 const { syncNewsSkillPicturesNews } = require('./sync_news_skill_pictures_news');
 const { syncHulkRageMeterNews } = require('./sync_hulk_rage_meter_news');
 const { syncPokemonArenaClassicKitsNews } = require('./sync_pokemon_arena_classic_kits_news');
@@ -15042,6 +15043,7 @@ async function initDb() {
         await require('./shinobi-class-rules-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-character-maker-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-maker-missions-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-maker-launch-owner-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-ongoing-channeled-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-admin-bot-tags-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         // Retire Chiriku's two balance posts while keeping the launch announcement public.
@@ -15154,6 +15156,8 @@ async function initDb() {
     console.log('Synced the Comic Arena and Pokemon Arena Ongoing class news posts.');
     await syncCharacterMakerNews(db);
     console.log('Synced the Comic Arena and Pokemon Arena Character Maker news posts.');
+    await syncMakerLaunchOwnerNews(db);
+    console.log('Synced the Comic Arena and Pokemon Arena maker launch news posts.');
     await syncNewsSkillPicturesNews(db);
     console.log('Synced the news skill pictures news posts.');
     await syncHulkRageMeterNews(db);

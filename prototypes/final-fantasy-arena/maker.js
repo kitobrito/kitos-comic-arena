@@ -162,7 +162,9 @@
       });
       return section;
     });
-    box.replaceChildren.apply(box, [tools, help, status].concat(lists));
+    var top = [tools, help];
+    if (!state.owner) top.push(el('p', 'ff-maker-owner-note', 'Only kito can add art, launch characters into the game, roll back a Rework or take a character out. You can make, rework, save and send characters to kito.'));
+    box.replaceChildren.apply(box, top.concat([status], lists));
   }
   function load() {
     return api('').then(function (json) { state.entries = json.entries || []; state.owner = Boolean(json.owner); })
@@ -629,6 +631,9 @@
           return save().then(function () { return api(entry.id + '/launch', 'POST', {}); }).then(load).then(drawList).then(function () { return 'Launched. New battles have them now, and the news post is up.'; });
         }, 'Puts it in the game for everyone and writes a news post. A Rework replaces the version in the game now.'));
       }
+    }
+    if (!state.owner && (entry.status === 'art' || entry.status === 'live')) {
+      form.appendChild(el('p', 'ff-maker-owner-note', entry.status === 'art' ? 'Only kito can add the art and launch this into the game.' : 'Only kito can roll this back or take it out of the game.'));
     }
     if (entry.status === 'live' && state.owner) {
       if (rework) bar.appendChild(act('Roll back to the version before', 'ff-chars-danger', function () { if (!window.confirm('Put the version before this Rework back in the game?')) return 'Kept.'; return api(entry.id + '/rollback', 'POST', {}).then(load).then(drawList).then(function () { return 'Rolled back.'; }); }, 'Puts the version from before this Rework back in the game. This Rework stays in the list.'));
