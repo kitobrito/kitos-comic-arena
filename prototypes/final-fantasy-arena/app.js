@@ -12,7 +12,7 @@
   const E = window.FFArenaEngine;
   const NEWS = window.FFArenaNews || [];
   // Bump when battle sprite sheets (art/sprites/) are recut, so browsers drop their cached copies.
-  const SPRITE_VERSION = 'recut-1';
+  const SPRITE_VERSION = 'empty-potions-1';
   // Missions (missions.js): a fighter with a mission stays locked until it's done. Kept in this browser for now.
   const M = window.FFArenaMissions;
   let missionState = M ? M.load() : { wins: {}, done: [] };
@@ -1215,6 +1215,9 @@
           const { name, frame, hold, done } = actor.once;
           if (frame < actor.spec.frames[name]) { show(actor, name, frame); actor.once.frame += 1; actor.next = now + 95; continue; }
           if (hold) { actor.next = Infinity; done(); continue; }
+          if (actor.once.linger > 0 && !actor.after) {
+            actor.next = now + actor.once.linger; actor.once.linger = 0; actor.once.done = () => {}; done(); continue;
+          }
           // An animation waiting its turn (a fall after the hurt one) starts straight away, with no idle frame between.
           const after = actor.after;
           actor.once = after || null; actor.after = null; done();
@@ -1417,14 +1420,16 @@
        * Plays one animation, then goes back to standing (or holds the last frame). With afterCurrent it waits
        * for the animation already playing to finish instead of cutting it short.
        */
-      play(ref, name, { hold = false, afterCurrent = false } = {}) {
+      // linger: once the last frame shows, the turn goes on but that frame stays up this many ms before idle
+      // (the Thief's empty bottle while +15 HEALTH or +1 Aether shows).
+      play(ref, name, { hold = false, afterCurrent = false, linger = 0 } = {}) {
         const actor = actors.get(key(ref));
         // With the battlefield hidden nobody sees the sprites, so the turn doesn't wait for them (a fall shows on the card).
         if (!actor || !actor.spec || fieldHidden()) return Promise.resolve();
         const sheet = variant(actor, name);
         if (!actor.spec.frames[sheet]) return Promise.resolve();
         return new Promise(resolve => {
-          const next = { name: sheet, frame: 0, hold, done: resolve };
+          const next = { name: sheet, frame: 0, hold, linger, done: resolve };
           if (afterCurrent && actor.once && !actor.once.hold) { actor.after?.done(); actor.after = next; return; }
           if (actor.after) { actor.after.done(); actor.after = null; }
           if (actor.once) actor.once.done();
@@ -1864,6 +1869,12 @@
     tag.style.left = `${box.left + box.width / 2}px`;
     tag.style.top = `${box.top + box.height * 0.45}px`;
     document.body.append(tag);
+    // Two potion labels on one card at once (+15 HEALTH and +1 BLUE from drinking both) stack instead of overlapping.
+    if (kind.includes('potion')) {
+      tag.dataset.on = `${ref.side}-${ref.slot}`;
+      const above = [...document.querySelectorAll('.ff-number.potion')].filter(other => other !== tag && other.dataset.on === tag.dataset.on).length;
+      if (above) tag.style.top = `${box.top + box.height * 0.45 + above * (tag.offsetHeight + 6)}px`;
+    }
     // A long label (+15 HEALTH, +1 BLUE) stays on screen on a card at the edge.
     const half = tag.offsetWidth / 2 + 4;
     if (half > 4) tag.style.left = `${Math.min(Math.max(box.left + box.width / 2, half), window.innerWidth - half)}px`;
@@ -1903,15 +1914,17 @@
     // The Thief's stolen potions this batch: whether he drinks both at once, and whether that has played yet.
     const potions = new Map();
     const refKey = ref => `${ref.side}-${ref.slot}`;
+    // kito, Dec 29: each drink ends on the empty bottle, which stays up while what it gave shows.
+    const DRINK_LINGER = 650;
     async function drinkPotion(ref, kind) {
       const state = potions.get(refKey(ref));
       if (state?.both) {
         if (state.played) return;
         state.played = true;
-        await within(fx(() => Scene.play(ref, 'drink-both', {})), 1000);
+        await within(fx(() => Scene.play(ref, 'drink-both', { linger: DRINK_LINGER })), 1000);
         return;
       }
-      await within(fx(() => Scene.play(ref, `drink-${kind}`, {})), 1000);
+      await within(fx(() => Scene.play(ref, `drink-${kind}`, { linger: DRINK_LINGER })), 1000);
     }
     // A cast that a counter stops (the next event of its user before another cast is "countered") only starts.
     const stopped = new Set();
@@ -2060,8 +2073,18 @@
         case 'steal': {
           // Pickpocket: say what was stolen and hold the first item up.
           const names = event.items.map(item => ITEM_INFO[item]);
+          // kito, Dec 29: the Mana Potion says which Aether it took (the drain that follows names it).
+          const manaDrain = events.slice(events.indexOf(event) + 1)
+            .find(next => next.type === 'drain' && next.item === 'mana' && sameRef(next.actor, event.actor));
+          const itemText = (id, item) => {
+            if (id !== 'mana' || !event.target) return item.text;
+            const robbed = unit(manaDrain?.target || event.target);
+            const whom = robbed?.side === viewSide() ? 'you' : robbed?.fighter.name;
+            if (!manaDrain) return `${whom === 'you' ? 'You had' : `${whom} had`} no Aether to steal.`;
+            return `Stole 1 ${AETHER_WORD[manaDrain.aether] || manaDrain.aether} Aether from ${whom}.`;
+          };
           info(el('h3', {}, `${unit(event.actor).fighter.name} steals ${names.map(item => item.name).join(' and ')}`),
-            ...names.map(item => el('p', { class: 'ff-rich ff-stolen' }, el('img', { src: item.icon, alt: '' }), rich(`${item.name}: ${item.text}`))));
+            ...event.items.map((id, i) => el('p', { class: 'ff-rich ff-stolen' }, el('img', { src: names[i].icon, alt: '' }), rich(`${names[i].name}: ${itemText(id, names[i])}`))));
           $('#announce').textContent = `Stole ${names.map(item => item.name).join(' and ')}.`;
           if (recentMove) { recentMove.note = `Stole ${event.items.length}`; renderRecent(); }
           // A stolen Health or Mana Potion is drunk (kito, Dec 28) just before what it gives shows, so those play at
@@ -2261,7 +2284,9 @@
       : (lostSide === me ? `${actor.fighter.name} removed 1 ${word} Aether from you` : `You removed 1 ${word} Aether from ${target.fighter.name}`);
     // Words: added under the skill in the info box (or on its own for a channel's last turn), and read out.
     const line = el('p', { class: `ff-aether-taken ${good ? 'is-good' : 'is-bad'}` }, crystal(type), el('b', {}, `${sentence}.`));
-    if (move && move.skill === event.skill) {
+    if (event.item === 'mana') {
+      // The Mana Potion's own line in the info box already says which Aether it stole.
+    } else if (move && move.skill === event.skill) {
       $('#info').append(line);
       for (const at of ['#pb-move-body', '#cl-move-body']) $(at)?.append(line.cloneNode(true));
     } else {

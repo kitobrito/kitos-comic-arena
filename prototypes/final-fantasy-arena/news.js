@@ -14,6 +14,21 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-thief-empty-potions',
+    id: '6a211c110000000000000107',
+    date: '2026-12-29',
+    title: 'The Thief\'s potion drinking is redrawn, and the Mana Potion names the Aether it steals',
+    paragraphs: [
+      'When the Thief steals a Health Potion or a Mana Potion, he now drinks it with new frames from a redrawn sheet. He lifts the potion, drinks it, and finishes holding the empty grey bottle. The empty bottle stays in his hand while +15 HEALTH or the +1 Aether shows. When he steals both potions, he drinks them together and ends holding two empty bottles.',
+      'When both labels show at once, +1 Aether now appears under +15 HEALTH instead of on top of it.',
+      'The Mana Potion now steals 1 random Aether of any color from that enemy, not from "the enemy team". Stealing Aether always takes it from one enemy unless the skill hits every enemy. When the Thief steals a Mana Potion, its line in the Selected Move box now says which Aether he took, for example "Stole 1 Blue Aether from Red Mage", or that the enemy had no Aether to steal.',
+    ],
+    sections: [
+      { title: 'Red, blue and both', image: { src: 'art/news-thief-empty-potions.png', alt: 'The Thief drinking a red potion, a blue potion and both at once, each ending with an empty grey bottle' } },
+    ],
+    link: { text: 'Play Final Fantasy Arena', href: '/final-fantasy-arena/' },
+  },
+  {
     key: 'ff-arena-sprite-recut',
     id: '6a211c110000000000000106',
     date: '2026-12-29',

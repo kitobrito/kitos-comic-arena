@@ -289,7 +289,7 @@
   // {strength} and {wisdom} draw that aether's crystal); tapping one shows its full `text`. Ids match the engine's ITEMS.
   const thiefItems = [
     { id: 'health', name: 'Health Potion', icon: 'art/thief-item-health-px16.png', short: '+15 health', text: 'Restores 15 health to the Thief.' },
-    { id: 'mana', name: 'Mana Potion', icon: 'art/thief-item-mana-px16.png', short: 'Steal 1 Aether', text: 'Steals 1 random Aether of any color from the enemy team.' },
+    { id: 'mana', name: 'Mana Potion', icon: 'art/thief-item-mana-px16.png', short: 'Steal 1 Aether', text: 'Steals 1 random Aether of any color from that enemy.' },
     { id: 'knife', name: 'Knife Sharpener', icon: 'art/thief-item-knife-px16.png', short: '+5 damage, 3 turns', text: 'Increases the Thief\'s damage by 5 for 3 turns.' },
     { id: 'ring', name: 'Iron Ring', icon: 'art/thief-item-ring-px16.png', short: '+15 DD', text: 'Grants the Thief 15 permanent destructible defense, which lasts until it is broken.' },
     { id: 'coin', name: 'Lucky Coin', icon: 'art/thief-item-coin-px16.png', short: '+1 Luck', text: 'Generates 1 Luck point.' },
@@ -320,9 +320,9 @@
     sprite: { base: 'art/sprites/thief-', w: 230, h: 150, ax: 110, feet: 140, faces: 'right', facing: { idle: 'left' },
       frames: { idle: 5, stab: 7, steal: 6, gloves: 8, backflip: 8, hurt: 4, ko: 6,
         'present-health': 4, 'present-mana': 4, 'present-knife': 4, 'present-ring': 4, 'present-coin': 4,
-        // kito's sheet (Dec 28): he drinks a stolen Health or Mana Potion before what it gives shows,
-        // and both at once when he steals both in one go.
-        'drink-health': 8, 'drink-mana': 8, 'drink-both': 8 } },
+        // kito's sheet (Dec 29): he drinks a stolen Health or Mana Potion before what it gives shows, ending on the
+        // empty bottle, and both at once when he steals both in one go (that row's 4th frame left out, on kito's word).
+        'drink-health': 5, 'drink-mana': 5, 'drink-both': 4 } },
     mainAether: 'vitality', // the diamond beside the name in the wide-screen character list
     passive: {
       name: 'Luck', icon: 'art/thief-luck-px36.png', luckMax: 3, luckStart: 1,
@@ -576,7 +576,7 @@
     skills: [
       {
         id: 'lich-drain', name: 'Lich Drain', icon: 'art/lich-drain-px36.png', anim: 'cast', beam: 'drain-beam',
-        description: 'Steals 10 HP from one enemy each turn for 3 turns. On the last turn, also steals 1 random Aether from their team.',
+        description: 'Steals 10 HP from one enemy each turn for 3 turns. On the last turn, also steals 1 random Aether from them.',
         cost: ['intelligence'], cooldown: 1, classes: ['Magical', 'Channeled'], target: 'enemy',
         effects: [{ type: 'channel', amount: 10, turns: 3, drainHealth: true, finish: [{ type: 'stealAether' }] }],
       },
