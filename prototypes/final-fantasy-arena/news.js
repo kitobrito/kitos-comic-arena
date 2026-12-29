@@ -14,6 +14,20 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-sprite-recut',
+    id: '6a211c110000000000000106',
+    date: '2026-12-29',
+    title: 'Cleaner battle sprites for Tiamat, the Thief and five more',
+    paragraphs: [
+      'Tiamat and the Thief have been cut out again from their original sprite sheets, so their battle animations look the way they were drawn. Tiamat no longer has white and grey patches between his heads or a pale outline around him, and his claws and fangs are kept. The Thief no longer has a white rim or grey floor shadows, and his KO, Steal and Dagger Stab poses no longer have his cape cut off in a straight line: the whole cape shows now. He still stands in the same spot.',
+      'The Warrior no longer has a faint see-through box around him, and the Vampire Lord, Black Belt, Black Mage and White Mage have crisp edges with no pale outline. Every character stays the same size and in the same place in battle. Your browser fetches the new pictures straight away.',
+    ],
+    sections: [
+      { title: 'Before and after', image: { src: 'art/news-sprite-recut.jpg', alt: 'Tiamat, the Thief knocked out and the Warrior, before and after: no white patches, the Thief\'s whole cape, no box around the Warrior' } },
+    ],
+    link: { text: 'Play Final Fantasy Arena', href: '/final-fantasy-arena/' },
+  },
+  {
     key: 'ff-arena-end-of-turn-effects',
     id: '6a211c110000000000000105',
     date: '2026-12-29',

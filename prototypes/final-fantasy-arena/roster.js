@@ -317,7 +317,7 @@
     // Battlefield sprite cut from kito's Thief sheet. After Pickpocket he holds up what he stole (present-*),
     // and drinks a Health or Mana Potion (drink-*).
     // His standing frames are drawn looking left, the opposite way to every other sheet of his.
-    sprite: { base: 'art/sprites/thief-', w: 170, h: 150, ax: 70, feet: 140, faces: 'right', facing: { idle: 'left' },
+    sprite: { base: 'art/sprites/thief-', w: 230, h: 150, ax: 110, feet: 140, faces: 'right', facing: { idle: 'left' },
       frames: { idle: 5, stab: 7, steal: 6, gloves: 8, backflip: 8, hurt: 4, ko: 6,
         'present-health': 4, 'present-mana': 4, 'present-knife': 4, 'present-ring': 4, 'present-coin': 4,
         // kito's sheet (Dec 28): he drinks a stolen Health or Mana Potion before what it gives shows,
