@@ -1305,7 +1305,10 @@
       const to = spot(target);
       const dx = to.x - from.x;
       const dy = to.y - to.size * 0.55 - (from.y - from.size * 0.55);
-      const strip = el('div', { class: 'pb-lich-beam', style: `left:${from.x}px;top:${from.y - from.size * 0.55}px;width:${Math.hypot(dx, dy)}px;height:${from.size}px;rotate:${Math.atan2(dy, dx)}rad` });
+      // The strip turns on its left middle, so that point sits on the caster's chest: the beam starts at them (kito,
+      // Dec 29: "It's not coming directly from Lich") and its far end lands on the target, on every hit.
+      const startY = from.y - from.size * 0.55;
+      const strip = el('div', { class: 'pb-lich-beam', style: `left:${from.x}px;top:${startY - from.size / 2}px;width:${Math.hypot(dx, dy)}px;height:${from.size}px;rotate:${Math.atan2(dy, dx)}rad` });
       const sheet = el('img', { alt: '', src: spriteSrc(actor.spec, skill.beam) });
       strip.append(sheet);
       scene.append(strip);

@@ -36,6 +36,7 @@
       'Skills that keep working over several turns used to act again at the start of their user\'s next turn. Now every later hit, heal or steal happens when their user ends their turn, the same moment as the first one. This is the same for you and for the other team.',
       'For example, Regen heals when the White Mage uses it and again when she ends her next turn, not when that turn begins. The Lich\'s Drain, Decay and Deathfrost hit when he uses them and again as he ends each of his next two turns. The same goes for Fire, Poison Gas, Tri-Attack\'s and Flame Sword\'s burns, Dagger Stab\'s bleed, Flurry of Punches, Thunder\'s chain, Hydra Strike\'s extra hits, Vampire Claw, Swarm of Bats and Marilith\'s Coil.',
       'These effects act before the new skills used that turn, so each one still acts the same number of times as before. A Channeled effect, like the Lich\'s, still gets that turn\'s hit before a new skill ends it. A stunned user still pauses or ends their Ongoing, Control and Channeled effects as before, and a sleeping character\'s cooldowns stay paused.',
+      'The Lich\'s Drain, Decay and Deathfrost beams now come straight from the Lich and land on the character they hit, on the first hit and every hit after it. Before, an enemy Lich\'s beam started lower down the battlefield, between Marilith and Tiamat, and could end on the wrong character.',
     ],
     link: { text: 'Play Final Fantasy Arena', href: '/final-fantasy-arena/' },
   },

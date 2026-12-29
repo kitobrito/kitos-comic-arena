@@ -1595,7 +1595,8 @@ body.ff-hide-field .ff-card.is-dead .ff-card-tags { display: none; }
   z-index: 8;
   overflow: hidden;
   pointer-events: none;
-  transform: translateY(-50%);
+  /* Turns on its left middle, which beam() puts on the caster. (A translate here would move the strip off that point
+     once it turns.) */
   transform-origin: left center;
 }
 .pb-lich-beam img {
