@@ -2073,8 +2073,18 @@
         case 'steal': {
           // Pickpocket: say what was stolen and hold the first item up.
           const names = event.items.map(item => ITEM_INFO[item]);
+          // kito, Dec 29: the Mana Potion says which Aether it took (the drain that follows names it).
+          const manaDrain = events.slice(events.indexOf(event) + 1)
+            .find(next => next.type === 'drain' && next.item === 'mana' && sameRef(next.actor, event.actor));
+          const itemText = (id, item) => {
+            if (id !== 'mana' || !event.target) return item.text;
+            const robbed = unit(manaDrain?.target || event.target);
+            const whom = robbed?.side === viewSide() ? 'you' : robbed?.fighter.name;
+            if (!manaDrain) return `${whom === 'you' ? 'You had' : `${whom} had`} no Aether to steal.`;
+            return `Stole 1 ${AETHER_WORD[manaDrain.aether] || manaDrain.aether} Aether from ${whom}.`;
+          };
           info(el('h3', {}, `${unit(event.actor).fighter.name} steals ${names.map(item => item.name).join(' and ')}`),
-            ...names.map(item => el('p', { class: 'ff-rich ff-stolen' }, el('img', { src: item.icon, alt: '' }), rich(`${item.name}: ${item.text}`))));
+            ...event.items.map((id, i) => el('p', { class: 'ff-rich ff-stolen' }, el('img', { src: names[i].icon, alt: '' }), rich(`${names[i].name}: ${itemText(id, names[i])}`))));
           $('#announce').textContent = `Stole ${names.map(item => item.name).join(' and ')}.`;
           if (recentMove) { recentMove.note = `Stole ${event.items.length}`; renderRecent(); }
           // A stolen Health or Mana Potion is drunk (kito, Dec 28) just before what it gives shows, so those play at
@@ -2274,7 +2284,9 @@
       : (lostSide === me ? `${actor.fighter.name} removed 1 ${word} Aether from you` : `You removed 1 ${word} Aether from ${target.fighter.name}`);
     // Words: added under the skill in the info box (or on its own for a channel's last turn), and read out.
     const line = el('p', { class: `ff-aether-taken ${good ? 'is-good' : 'is-bad'}` }, crystal(type), el('b', {}, `${sentence}.`));
-    if (move && move.skill === event.skill) {
+    if (event.item === 'mana') {
+      // The Mana Potion's own line in the info box already says which Aether it stole.
+    } else if (move && move.skill === event.skill) {
       $('#info').append(line);
       for (const at of ['#pb-move-body', '#cl-move-body']) $(at)?.append(line.cloneNode(true));
     } else {

@@ -289,7 +289,7 @@
   // {strength} and {wisdom} draw that aether's crystal); tapping one shows its full `text`. Ids match the engine's ITEMS.
   const thiefItems = [
     { id: 'health', name: 'Health Potion', icon: 'art/thief-item-health-px16.png', short: '+15 health', text: 'Restores 15 health to the Thief.' },
-    { id: 'mana', name: 'Mana Potion', icon: 'art/thief-item-mana-px16.png', short: 'Steal 1 Aether', text: 'Steals 1 random Aether of any color from the enemy team.' },
+    { id: 'mana', name: 'Mana Potion', icon: 'art/thief-item-mana-px16.png', short: 'Steal 1 Aether', text: 'Steals 1 random Aether of any color from that enemy.' },
     { id: 'knife', name: 'Knife Sharpener', icon: 'art/thief-item-knife-px16.png', short: '+5 damage, 3 turns', text: 'Increases the Thief\'s damage by 5 for 3 turns.' },
     { id: 'ring', name: 'Iron Ring', icon: 'art/thief-item-ring-px16.png', short: '+15 DD', text: 'Grants the Thief 15 permanent destructible defense, which lasts until it is broken.' },
     { id: 'coin', name: 'Lucky Coin', icon: 'art/thief-item-coin-px16.png', short: '+1 Luck', text: 'Generates 1 Luck point.' },
@@ -576,7 +576,7 @@
     skills: [
       {
         id: 'lich-drain', name: 'Lich Drain', icon: 'art/lich-drain-px36.png', anim: 'cast', beam: 'drain-beam',
-        description: 'Steals 10 HP from one enemy each turn for 3 turns. On the last turn, also steals 1 random Aether from their team.',
+        description: 'Steals 10 HP from one enemy each turn for 3 turns. On the last turn, also steals 1 random Aether from them.',
         cost: ['intelligence'], cooldown: 1, classes: ['Magical', 'Channeled'], target: 'enemy',
         effects: [{ type: 'channel', amount: 10, turns: 3, drainHealth: true, finish: [{ type: 'stealAether' }] }],
       },

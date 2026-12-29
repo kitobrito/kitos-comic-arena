@@ -46,3 +46,15 @@ test('the +1 Aether shows in its own colour', () => {
   const css = fs.readFileSync(path.join(folder, 'ff-arena.css'), 'utf8');
   for (const type of ['strength', 'intelligence', 'vitality', 'wisdom']) assert.match(css, new RegExp(`\\.ff-number\\.aether-${type} \\{ color:`));
 });
+
+// kito, Dec 29: stealing Aether takes from one enemy, never "the enemy team" (unless the skill hits everyone),
+// and the Mana Potion says which Aether it stole.
+test('the Mana Potion steals from that enemy and names the Aether it took', () => {
+  const thief = roster.find(fighter => fighter.id === 'thief');
+  const mana = (thief.items || []).find(item => item.id === 'mana') || JSON.stringify(thief).match(/Mana Potion[^}]*/)[0];
+  assert.match(JSON.stringify(mana), /from that enemy/);
+  assert.doesNotMatch(JSON.stringify(roster), /Aether[^"]*from (the enemy|their) team/);
+  assert.match(app, /return `Stole 1 \$\{AETHER_WORD\[manaDrain\.aether\] \|\| manaDrain\.aether\} Aether from \$\{whom\}\.`;/);
+  assert.match(app, /no Aether to steal\./);
+  assert.match(app, /if \(event\.item === 'mana'\) \{\n\s+\/\/ The Mana Potion's own line/);
+});
