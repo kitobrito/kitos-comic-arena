@@ -14,6 +14,17 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-auto-pixel-face',
+    id: '6a211c110000000000000118',
+    date: '2026-12-29',
+    title: 'Characters & Skills: face uploads get their Pixel copy made for you',
+    paragraphs: [
+      'When an admin uploads a new face picture for a character on the Characters & Skills page, the arena now makes its Pixel copy automatically, the same size and cell count as the faces already in the game. The Pixel art setting shows that copy, and the Smooth art setting shows the picture as it was uploaded.',
+      'The page shows both side by side before you save, and Use the first picture puts both back. Faces uploaded before this update show the same picture in both settings until they are uploaded again.',
+    ],
+    link: { text: 'Open Characters & Skills', href: '/final-fantasy/characters' },
+  },
+  {
     key: 'ff-arena-knight',
     id: '6a211c110000000000000117',
     date: '2026-12-29',

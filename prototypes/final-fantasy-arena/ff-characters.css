@@ -59,9 +59,13 @@ html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-hint.is-bad { color: #ffb3bf; }
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-hint:empty { display: none; }
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 9px; }
-html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-picture { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 9px; align-items: center; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-picture { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 9px; align-items: center; }
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-preview { width: 64px; height: 64px; object-fit: contain; border: 2px solid var(--ff-border); border-radius: 5px; background: #0a1050; }
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-preview.is-pixel { image-rendering: pixelated; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-preview-pair { display: flex; gap: 6px; align-items: flex-start; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-preview-cell { display: grid; justify-items: center; gap: 2px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-preview-cell[hidden], html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-preview-caption[hidden] { display: none; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-preview-caption { font-size: 11px; color: var(--ff-muted, #b8c0ff); }
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-picture-side { display: grid; gap: 4px; min-width: 0; }
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-picture-buttons { display: flex; flex-wrap: wrap; gap: 5px; }
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed-file { display: none; }

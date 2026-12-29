@@ -7,13 +7,15 @@
  * editor/edits.js, this file plus the saved changes, right after roster.js) and on the server for online
  * battles. So a saved change reaches new battles, the homepage, the news and character select without a deploy.
  *
- * One edit per character: { id, name, description, portrait, render,
+ * One edit per character: { id, name, description, portrait, portraitSmooth, render,
  *   passive: { name, description, icon, numbers },
  *   skills: { [skill id]: { name, description, icon, cost, cooldown, classes, numbers, items } } }
  * Every field is optional and only kept when it differs from the code. `numbers` maps a path inside the skill
  * (or passive) as roster.js wrote it to its new value, e.g. { 'effects.0.amount': 25 }: these are the numbers the
  * battle engine itself reads, so changing one changes the game. Text is only text: a description doesn't change
  * the game, so the editor keeps the two in step (see characters.js).
+ * portraitSmooth is the face picture as uploaded: the editor makes the pixel copy kept in portrait from it (kito, Dec 29),
+ * and the Smooth art setting shows it in its place (smooth-art.js).
  *
  * Pure data, no page code: runs in the browser (window.FFArenaEdits) and in Node.
  */
@@ -215,6 +217,9 @@
       const art = picture(body[key]);
       if (art && art !== base[key]) edit[key] = art;
     }
+    // The smooth face only goes with an uploaded face, since it is the picture that face was made from.
+    const smooth = picture(body.portraitSmooth);
+    if (edit.portrait && smooth && smooth !== edit.portrait) edit.portraitSmooth = smooth;
     if (base.passive && body.passive && typeof body.passive === 'object') {
       const passive = {};
       const pname = text(body.passive.name, 60);
@@ -244,6 +249,7 @@
     const base = original(fighter.id);
     if (!base) return;
     for (const key of ['name', 'description', 'portrait', 'render']) fighter[key] = base[key];
+    if (base.portraitSmooth) fighter.portraitSmooth = base.portraitSmooth; else delete fighter.portraitSmooth;
     if (fighter.passive && base.passive) for (const key of Object.keys(base.passive)) fighter.passive[key] = clone(base.passive[key]);
     const bases = new Map(skillsOf(base).map((skill) => [skill.id, skill]));
     for (const skill of skillsOf(fighter)) {
@@ -254,6 +260,7 @@
   }
   function layOn(fighter, edit) {
     for (const key of ['name', 'description', 'portrait', 'render']) if (edit[key]) fighter[key] = edit[key];
+    if (edit.portrait && edit.portraitSmooth) fighter.portraitSmooth = edit.portraitSmooth;
     if (edit.passive && fighter.passive) {
       for (const key of ['name', 'description', 'icon']) if (edit.passive[key]) fighter.passive[key] = edit.passive[key];
       for (const [path, value] of Object.entries(edit.passive.numbers || {})) set(fighter.passive, path, value);
