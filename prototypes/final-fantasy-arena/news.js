@@ -14,6 +14,20 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-kraken',
+    id: '6a211c110000000000000100',
+    date: '2026-12-29',
+    title: 'Kraken joins Final Fantasy Arena',
+    paragraphs: [
+      'Kraken, the tentacled fiend of water, is the newest boss. Tentacle Slam hits one enemy 4 times for 5 damage, Waterga floods the whole enemy team for 10 and makes them take 5 more damage from Magical skills for 1 turn, and Ink Defense draws every enemy attack on his team onto him for 1 turn, with 20% less damage, blinding whoever hits him.',
+      'His passive, Ink Supremacy, blinds every enemy his harmful skills land on. A blinded character\'s next Physical skill misses and does nothing, and then the blind is gone. Kraken hits blinded enemies twice as often: Tentacle Slam hits 8 times and Waterga hits twice. "Blinded" shows over a character\'s head while they are blinded.',
+      'Tentacle Counter is invisible: the enemy team can\'t see him use it or see it on them. The first harmful skill the chosen enemy uses is countered, and they take 20 damage and are blinded. That blind makes their next harmful skill of any class miss, not only a Physical one. Only the character it counters is blinded.',
+      'Unlock Kraken by winning 10 battles with Marilith on your team, including 4 in a row. Wins with Kraken now unlock Tiamat in place of Marilith. Admins can play Kraken right away. His portrait, full-body art and skill pictures come in both the Pixel and Smooth art settings, and his battle animations include his Tentacle Slam, Waterga\'s fountain and his ink.',
+    ],
+    sections: [{ character: 'kraken' }],
+    link: { text: 'View Kraken in Characters & Skills', href: '/final-fantasy/characters?character=kraken' },
+  },
+  {
     key: 'ff-arena-tester-access',
     id: '6a211c1100000000000000fd',
     date: '2026-12-28',
@@ -76,7 +90,7 @@
     paragraphs: [
       'Marilith, the six-armed snake queen, is the newest boss. Sword Slash cuts one enemy, Coil crushes one enemy every turn until she is stunned, put to sleep or dies, Flame Sword sets her swords on fire so Sword Slash hits the whole enemy team and burns them on her next turn, and Slither Away makes her invulnerable.',
       'Her passive, Wrath of a Snake, gives her a sword stack each time an enemy skill damages her: +5 damage on her hits, Coil included (not Flame Sword’s burn), up to 5 stacks, and her face turns angry. Her battle animations change to flaming swords while Flame Sword is on.',
-      'Unlock Marilith by winning 10 battles with Lich on your team, including four in a row. Admins can play Marilith right away. Her portrait, full-body art and skills support both Pixel and Smooth. In the character list she comes right before Tiamat. First added as Marlith, her name is now spelled Marilith.',
+      'Unlock Marilith by winning 10 battles with Lich on your team, including four in a row. Admins can play Marilith right away. Her portrait, full-body art and skills support both Pixel and Smooth. In the character list she comes right before Kraken. First added as Marlith, her name is now spelled Marilith. Wins with Marilith now unlock Kraken.',
     ],
     sections: [{ character: 'marilith' }],
     link: { text: 'View Marilith in Characters & Skills', href: '/final-fantasy/characters?character=marilith' },
@@ -87,7 +101,7 @@
     date: '2026-12-28',
     title: 'Tiamat joins Final Fantasy Arena',
     paragraphs: [
-      'Tiamat is a six-headed Boss. Admins can play Tiamat right away. To unlock Tiamat, win 10 battles with Marilith on your team, including 4 in a row. Hydra Strike keeps attacking on later turns, and Wind Crystal sends a gust at a random enemy whenever Tiamat uses a new skill.',
+      'Tiamat is a six-headed Boss. Admins can play Tiamat right away. To unlock Tiamat, win 10 battles with Kraken on your team, including 4 in a row (it was Marilith before Kraken joined). Hydra Strike keeps attacking on later turns, and Wind Crystal sends a gust at a random enemy whenever Tiamat uses a new skill.',
       'See Tiamat’s teal sky and stone platform in both Pixel and Smooth art settings.',
       'Tiamat’s name now ends with (FFI), like every other Final Fantasy I character.',
     ],
