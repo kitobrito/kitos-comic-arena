@@ -15,7 +15,7 @@
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
     key: 'ff-arena-quake-zap',
-    id: '6a211c110000000000000158',
+    id: '6a211c110000000000000159',
     date: '2026-12-30',
     title: 'QUAKE gets its U back, and ZAP! lights up',
     paragraphs: [
@@ -24,6 +24,16 @@
     ],
     sections: [{ character: 'black-wizard' }],
     link: { text: 'View Black Wizard in Characters & Skills', href: '/final-fantasy/characters?character=black-wizard' },
+  },
+  {
+    key: 'ff-arena-warmech-visuals',
+    id: '6a211c110000000000000158',
+    date: '2026-12-30',
+    title: 'Warmech gets new battle art',
+    paragraphs: [
+      'Warmech has a new portrait, full-body illustration, and skill icons in both Pixel and Smooth. Watch for its new battle animations, from its twin lasers and missile launches to the green Regenerator field.',
+    ],
+    link: { text: 'View Warmech in Characters & Skills', href: '/final-fantasy/characters?character=warmech' },
   },
   {
     key: 'ff-arena-protera-healing',

@@ -1346,7 +1346,7 @@
     // him bigger than the others, as the bosses are. `beamFrom` starts War Lasers' beams at his head, not his middle.
     // The effects: his missile and nuclear shell in flight, the lock-on reticle, the missile strike, the burn and the
     // mushroom cloud (from the sheet's effect rows; `scale` draws them bigger), and the twin laser beam that stretches to each enemy.
-    sprite: { base: 'art/sprites/warmech-', w: 400, h: 224, ax: 192, feet: 208, faces: 'right', size: 1.8, beamFrom: { x: 0.2, y: 0.42 },
+    sprite: { base: 'art/sprites/warmech-', assetVersion: 'warmech-remake-1', w: 400, h: 224, ax: 192, feet: 208, faces: 'right', size: 1.8, beamFrom: { x: 0.2, y: 0.42 },
       frames: { idle: 8, walk: 7, hurt: 6, ko: 12, victory: 6, cast: 8, repair: 9, missiles: 12, laser: 10, nuke: 10, boost: 11,
         missile: 4, shell: 4, lock: 9, strike: 11, burn: 9, mushroom: 12 },
       overlays: { missile: { w: 112, h: 52 }, shell: { w: 168, h: 80 }, lock: { w: 168, h: 224, feet: 208, scale: 1.2 },
