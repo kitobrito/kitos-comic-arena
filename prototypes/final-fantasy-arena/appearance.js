@@ -87,12 +87,12 @@
       const storedImage = imageUrl(uploaded(layout.value, device.value));
       options.querySelector('[value=custom]').hidden = !storedImage;
       options.value = value === 'custom' && storedImage ? 'custom' : backgrounds[value] ? value : 'default';
-      const template = `art/templates/${layout.value}-${device.value}.png`;
+      const template = `art/templates/${layout.value}-${device.value}.png?v=2`;
       const thumb = url || (layout.value === 'classic' ? backgrounds.castle : '');
       paint(preview, thumb);
       outline.src = template;
       download.href = template;
-      download.download = `fantasy-arena-${layout.value}-${device.value}-outline.png`;
+      download.download = `fantasy-arena-${layout.value}-${device.value}-open-field.png`;
       preview.dataset.screen = device.value;
       preview.dataset.layout = layout.value;
     }
