@@ -1908,3 +1908,8 @@ body.ff-hide-field .ff-card.is-dead .ff-card-tags { display: none; }
   height: 3px;
   box-shadow: 0 0 2px #a939a2;
 }
+
+/* White Wizard's Guardian Spirit (kito, Dec 30): the guardian angel lingers above the ally it protects, floating a little. */
+.pb-angel { z-index: 3; animation: ff-angel-float 2.4s ease-in-out infinite; }
+@keyframes ff-angel-float { 50% { translate: 0 calc(var(--sprite-h) * -.035); } }
+@media (prefers-reduced-motion: reduce) { .pb-angel { animation: none; } }

@@ -196,7 +196,8 @@ test('his battle frames all face right, toward the enemy team, and his effects p
   }
   assert.ok(frames['zap-bolt'] && overlays['zap-bolt']);
   const app = fs.readFileSync(path.join(folder, 'app.js'), 'utf8');
-  assert.match(app, /const SPRITE_VERSION = 'black-wizard-1';/);
+  // A newer sprite update (the White Wizard's, Dec 30) raised the version past his own.
+  assert.match(app, /const SPRITE_VERSION = '[a-z-]+-\d+';/);
   assert.match(app, /skill\.overlayWait \?\? 260/);
   assert.match(app, /case 'extend':/);
 });
