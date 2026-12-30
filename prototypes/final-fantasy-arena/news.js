@@ -19,10 +19,51 @@
     date: '2026-12-30',
     title: 'Reset your stats whenever you like',
     paragraphs: [
-      'There is a new Reset my stats button on the character select screen, under your record. Press it and it asks once more before anything changes. Yes, reset puts your Ranked wins, losses, win streak and best streak back to 0, and your practice record against the computer starts again too. Your level, experience, missions and unlocked characters stay just as they are.',
+      'There is a new Reset my stats button on the character select screen, under your record. Press it and it asks once more before anything changes. Yes, reset puts your Ranked wins, losses, win streak and best streak back to 0. Your level, experience, missions and unlocked characters stay just as they are.',
       'You can\'t reset while you are searching for an opponent, waiting on a private battle invite or in the middle of a battle. Finish or cancel first.',
     ],
     link: { text: 'Play the arena', href: '/final-fantasy-arena/' },
+  },
+  {
+    key: 'ff-arena-team-saver-exchange',
+    id: '6a211c110000000000000140',
+    date: '2026-12-30',
+    title: 'Save your teams, and Exchange Aether in the Modern layout',
+    paragraphs: [
+      'Team Saver: under Your team on character select, pick three characters and press Save Team, give the team a name and press Save. Your saved teams show as a list of three faces and a name; tap one to load it as your team. Saving under a name you already used replaces that team. You can keep up to 10 teams, and pressing the cross next to a team twice deletes it. Teams are kept on your account, so they follow you to any phone or computer. If a saved team has a character you have locked, their face is greyed out and loading the team leaves them out.',
+      'Exchange Aether in the Modern layout: the Exchange Aether button now sits right by your aether in the box at the top of the battle, like it does in the Classic layout. On computers it is at the end of the aether row; on phones it is under your aether. It trades 2 of one aether for 1 of another and works on your turn only, as before. It is still in the battle menu too.',
+    ],
+    sections: [
+      { title: 'Saved teams', image: { src: 'art/news-team-saver.jpg', alt: 'Your team with three saved teams under it, each three faces and a name, and the Save team window asking for a team name' } },
+      { title: 'Exchange Aether by your aether', image: { src: 'art/news-exchange-modern.jpg', alt: 'The top of the Modern battle on a computer and on a phone, with the Exchange Aether button beside the aether' } },
+    ],
+    link: { text: 'Play Final Fantasy Arena', href: '/final-fantasy-arena/' },
+  },
+  {
+    key: 'ff-arena-recent-moves-room',
+    id: '6a211c110000000000000129',
+    date: '2026-12-30',
+    title: 'Recent moves has more room on phones, and the win/loss record is gone',
+    paragraphs: [
+      'The Selected Move box no longer shows a win/loss record for your opponent: "Record vs you" is gone in Practice, and so is a Ranked, Quick or Private opponent\'s record.',
+      'On phones in the Modern layout, while the box shows who you\'re up against, Recent moves now gets its room first, so the latest move shows in full instead of being cut off. Your opponent\'s name stays on top, and their team health and characters scroll in the room left above it.',
+    ],
+    link: { text: 'Play the arena', href: '/final-fantasy-arena/' },
+  },
+  {
+    key: 'ff-arena-white-wizard',
+    id: '6a211c110000000000000128',
+    date: '2026-12-30',
+    title: 'The White Wizard joins Final Fantasy Arena',
+    paragraphs: [
+      'The White Wizard is a new job, the next step for the White Mage. His holy magic heals his team, burns his enemies, and keeps his allies standing.',
+      'Focused Holy is used on one ally or one enemy: it heals an ally 15 health, or deals an enemy 15 affliction damage, now and each turn for 3 turns in all. It is Channeled, so it ends if he uses a new skill or is stunned, or if the enemy becomes invulnerable. Holy deals 20 damage to all enemies and heals his whole team 20 health.',
+      'Guardian Spirit gives one ally a guardian angel for 3 turns. The angel heals them 15 health each turn, and if they would die, their health is set to 30 instead, they become invulnerable for 1 turn, and the angel leaves. The skill is invisible, so the enemy team doesn\'t see it until it saves someone. While it lasts, the angel floats above the ally it protects like another character and stays there through every turn until it runs out. It plays its healing animation each time it heals them, at the end of the White Wizard\'s turns. If it saves them, they fall first, then the angel pours light down on them, they stand back up, and the angel fades away.',
+      'Protera protects the White Wizard or one ally: the next 3 enemy skills that damage them deal 25 damage to them at most. It can\'t be used on an ally who already has it, and a small counter on its box shows how many skills it has left.',
+      'Unlock the White Wizard by winning 5 battles with the White Mage on your team. Practice, Quick and Ranked wins count. Admins and testers can play him right away. He faces the enemy team in every animation, and his portrait, full-body art and skill pictures come in both the Pixel and Smooth art settings.',
+    ],
+    sections: [{ character: 'white-wizard' }],
+    link: { text: 'View the White Wizard in Characters & Skills', href: '/final-fantasy/characters?character=white-wizard' },
   },
   {
     key: 'ff-arena-portrait-counter-fix',

@@ -90,7 +90,7 @@ test('the select screen has the button, the confirm step, and missions are never
   assert.match(html, /id="reset-stats-open"[^>]*>Reset my stats</);
   assert.match(html, /id="reset-stats-yes"/);
   assert.match(html, /missions and unlocked characters stay/);
-  const follow = app.slice(app.indexOf('function followStatsReset'), app.indexOf('function followStatsReset') + 400);
   const reset = app.slice(app.indexOf('function renderResetStats'), app.indexOf('// ---- Private battles'));
-  for (const block of [follow, reset]) assert.doesNotMatch(block, /M\.save|missionState|ff-arena-missions/);
+  assert.ok(reset.length > 200);
+  assert.doesNotMatch(reset, /M\.save|missionState|ff-arena-missions/);
 });

@@ -10,24 +10,24 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&display=swap">
   <link rel="stylesheet" href="../styles/battle-fx.css">
   <link rel="stylesheet" href="../styles/energy-fx.css?v=energy-fx-ff-1">
-  <link rel="stylesheet" href="ff-arena.css?v=67">
+  <link rel="stylesheet" href="ff-arena.css?v=70">
   <!-- Smooth art setting (kito, Dec 26): swaps the pixel pictures for smooth copies of kito's art. Not deferred, so
        pictures swap as they appear. -->
-  <script src="smooth-art.js?v=19"></script>
-  <script defer src="roster.js?v=80"></script>
+  <script src="smooth-art.js?v=20"></script>
+  <script defer src="roster.js?v=81"></script>
   <!-- The character editor's saved changes (Characters & Skills page), laid on roster.js. -->
   <script defer src="editor/edits.js"></script>
   <script defer src="missions.js?v=7"></script>
-  <script defer src="engine.js?v=38"></script>
-  <script defer src="news.js?v=120"></script>
+  <script defer src="engine.js?v=39"></script>
+  <script defer src="news.js?v=123"></script>
   <script defer src="../scripts/battle-fx.js" data-asset-root="../"></script>
   <script defer src="../scripts/energy-fx.js?v=energy-fx-ff-1"></script>
   <script defer src="music.js?v=5"></script>
   <!-- UI sounds (sfx.js): taps, windows, battle start and end, under the same mute button and volume bar. -->
-  <script defer src="sfx.js?v=13"></script>
+  <script defer src="sfx.js?v=14"></script>
   <!-- Status effect names over a character's head in battle (any battle layout can use it). -->
   <script defer src="effect-labels.js?v=9"></script>
-  <script defer src="app.js?v=82"></script>
+  <script defer src="app.js?v=85"></script>
 </head>
 <body class="arena-mode-ff" data-energy-word="AETHER">
   <main id="select" class="ff-screen ff-select" aria-label="Character select">
@@ -86,6 +86,16 @@
       <h2 class="ff-heading" id="team-title">Your team</h2>
       <ol id="team" class="ff-team-slots"></ol>
       <p id="team-status" class="ff-team-status" role="status"></p>
+      <!-- Team Saver (kito's launch list, Dec 30): save the team above with a name, and load a saved team with one tap.
+           Kept on your account (teams.cjs), so your teams follow you to any device. -->
+      <div class="ff-saved" id="saved-box">
+        <div class="ff-saved-head">
+          <span class="ff-label" id="saved-title">Saved teams</span>
+          <button type="button" class="ff-saved-save" id="team-save" disabled>SAVE TEAM</button>
+        </div>
+        <ul class="ff-saved-list" id="saved-list" aria-labelledby="saved-title"></ul>
+        <p class="ff-saved-note" id="saved-note" role="status"></p>
+      </div>
       <!-- Private battles (kito, Dec 29): find another player by name and invite them; they accept or say no.
            It sits under Your team, which has room for it on every screen size. -->
       <div class="ff-private" id="private-box" hidden>
@@ -178,6 +188,8 @@
           <div class="pb-time" id="pb-time" aria-label="Time left this turn">1:00</div>
           <div class="ff-gauge" aria-hidden="true"><i id="pb-timer-fill"></i></div>
           <div class="pb-aether" id="pb-aether" aria-label="Your aether"></div>
+          <!-- Exchange under your aether in the Modern layout too (kito's launch list, Dec 30: computers only had it in Classic). -->
+          <button type="button" class="pb-exchange" id="pb-exchange-btn">EXCHANGE AETHER</button>
         </div>
         <div class="ff-panel pb-who pb-them" id="pb-them"></div>
       </div>
@@ -306,6 +318,18 @@
     <div class="ff-dialog-buttons">
       <button type="button" class="ff-button" id="exchange-ok">EXCHANGE</button>
       <button type="button" class="ff-button" id="exchange-close">CLOSE</button>
+    </div>
+  </dialog>
+
+  <dialog id="save-team-dialog" class="ff-panel ff-dialog ff-save-dialog" aria-labelledby="save-team-title">
+    <h2 class="ff-heading" id="save-team-title">Save team</h2>
+    <div class="ff-save-faces" id="save-team-faces"></div>
+    <label class="ff-save-label" for="save-team-name">Team name</label>
+    <input id="save-team-name" class="ff-private-search ff-save-name" type="text" maxlength="24" autocomplete="off" spellcheck="false" enterkeyhint="done">
+    <p class="ff-save-status" id="save-team-status" role="status"></p>
+    <div class="ff-dialog-buttons">
+      <button type="button" class="ff-button" id="save-team-ok">SAVE</button>
+      <button type="button" class="ff-button" id="save-team-cancel">CANCEL</button>
     </div>
   </dialog>
 
