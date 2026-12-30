@@ -14,6 +14,16 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-warmech-visuals',
+    id: '6a211c110000000000000158',
+    date: '2026-12-30',
+    title: 'Warmech gets new battle art',
+    paragraphs: [
+      'Warmech has a new portrait, full-body illustration, and skill icons in both Pixel and Smooth. Watch for its new battle animations, from its twin lasers and missile launches to the green Regenerator field.',
+    ],
+    link: { text: 'View Warmech in Characters & Skills', href: '/final-fantasy/characters?character=warmech' },
+  },
+  {
     key: 'ff-arena-protera-healing',
     id: '6a211c110000000000000157',
     date: '2026-12-30',

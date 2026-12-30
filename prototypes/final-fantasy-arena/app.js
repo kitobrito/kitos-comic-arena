@@ -1485,7 +1485,7 @@
     }
     // Battle sprite sheets carry a version so a browser fetches recut pictures instead of its cached copy.
     function spriteSrc(spec, name) {
-      return `${spec.sheets?.[name] || `${spec.base}${name}.png`}?v=${SPRITE_VERSION}`;
+      return `${spec.sheets?.[name] || `${spec.base}${name}.png`}?v=${spec.assetVersion || SPRITE_VERSION}`;
     }
     function show(actor, name, frame) {
       const count = actor.spec.frames[name];

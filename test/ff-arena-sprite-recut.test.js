@@ -76,7 +76,7 @@ test('Tiamat and the Thief battle frames are pixel art with hard edges (no see-t
 test('battle sprite sheets load with a version, so browsers fetch the recut pictures', () => {
   const app = fs.readFileSync(path.join(folder, 'app.js'), 'utf8');
   assert.match(app, /const SPRITE_VERSION = '[^']+';/);
-  assert.match(app, /function spriteSrc\(spec, name\) \{\n\s+return `\$\{spec\.sheets\?\.\[name\] \|\| `\$\{spec\.base\}\$\{name\}\.png`\}\?v=\$\{SPRITE_VERSION\}`;/);
+  assert.match(app, /function spriteSrc\(spec, name\) \{\n\s+return `\$\{spec\.sheets\?\.\[name\] \|\| `\$\{spec\.base\}\$\{name\}\.png`\}\?v=\$\{spec\.assetVersion \|\| SPRITE_VERSION\}`;/);
   assert.doesNotMatch(app, /src: `\$\{actor\.spec\.base\}/);
 });
 
