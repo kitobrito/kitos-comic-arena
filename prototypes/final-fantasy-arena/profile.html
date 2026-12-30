@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Your Profile · Fantasy Arena</title>
+  <link rel="stylesheet" href="/fantasy-arena/profile.css?v=1">
+  <script src="/fantasy-arena/smooth-art.js?v=23"></script>
+  <script defer src="/fantasy-arena/roster.js?v=89"></script>
+  <script defer src="/fantasy-arena/editor/edits.js"></script>
+  <script defer src="/fantasy-arena/profile.js?v=1"></script>
+</head>
+<body class="ff-profile">
+  <header class="profile-top">
+    <a class="profile-brand" href="/fantasy"><b>Fantasy</b> Arena</a>
+    <nav aria-label="Arena navigation">
+      <a href="/fantasy">Home</a>
+      <a href="/fantasy/characters">Characters</a>
+      <a href="/fantasy-arena/" class="profile-play">Play Arena</a>
+    </nav>
+  </header>
+  <main>
+    <p id="profile-status" role="status">Loading your profile…</p>
+    <div id="profile-content" hidden>
+      <section class="profile-hero" aria-labelledby="profile-name">
+        <div class="profile-face">
+          <img id="profile-avatar" alt="">
+          <img id="profile-hat" alt="">
+        </div>
+        <div class="profile-identity">
+          <h1 id="profile-name"></h1>
+          <p id="profile-rank"></p>
+          <div class="profile-experience">
+            <progress id="profile-exp-bar" max="100" aria-label="Progress to next level"></progress>
+            <span id="profile-exp"></span>
+          </div>
+        </div>
+      </section>
+      <section class="profile-window" aria-labelledby="ranked-heading">
+        <h2 id="ranked-heading">Ranked stats</h2>
+        <dl id="profile-stats" class="profile-stats"></dl>
+      </section>
+      <div class="profile-columns">
+        <section class="profile-window" aria-labelledby="matches-heading">
+          <h2 id="matches-heading">Recent matches</h2>
+          <p id="profile-matches-status" hidden></p>
+          <ol id="profile-matches" class="profile-list"></ol>
+        </section>
+        <div class="profile-side">
+          <section class="profile-window" aria-labelledby="records-heading">
+            <h2 id="records-heading">Other mode records</h2>
+            <dl id="profile-records" class="profile-records"></dl>
+          </section>
+          <section class="profile-window" aria-labelledby="similar-heading">
+            <h2 id="similar-heading">Players near your level</h2>
+            <ul id="profile-similar" class="profile-list"></ul>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

@@ -84,7 +84,7 @@ const playerAvatar = user => {
         : avatarOf(user?.profile?.avatarUrl);
 };
 
-module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers = () => null, bots = null, now = () => Date.now(), turnMs = TURN_MS, saveResult = null } = {}) {
+module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers = () => null, bots = null, now = () => Date.now(), turnMs = TURN_MS, saveResult = null, getPlayerHistory = null } = {}) {
     // Read each time: characters launched from the character maker join the roster while the server runs.
     const fighterIds = () => roster.map(fighter => fighter.id);
     const botAccounts = (bots?.accounts || []).filter(account => /^[A-Za-z0-9_]{3,16}$/.test(String(account?.username || '')));
@@ -523,6 +523,33 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
     let queue = Promise.resolve();
     const serial = work => { const run = queue.then(work); queue = run.catch(() => {}); return run; };
 
+    async function playerProfile(user) {
+        const [me, history] = await Promise.all([meOf(user), getPlayerHistory?.(user.username)]);
+        const ranked = await ladder();
+        const closest = (a, b) => Math.abs(a.level - me.level) - Math.abs(b.level - me.level)
+            || Math.abs(a.experience - me.experience) - Math.abs(b.experience - me.experience)
+            || a.name.localeCompare(b.name);
+        const similar = ranked.filter(player => !sameName(player.name, me.name)).sort(closest).slice(0, 6);
+        // Give newcomers peers even if few accounts have played Ranked.
+        if (similar.length < 6 || me.level === 1) {
+            const names = [me.name, ...similar.map(player => player.name)];
+            const newcomers = await getUsers()?.find?.({
+                username: { $nin: names }, 'finalFantasyArena.ranked.experience': { $not: { $gt: 0 } },
+                $or: [{ role: 'admin' }, { finalFantasyArenaTester: true }],
+            }, { projection: { username: 1, role: 1, finalFantasyArenaTester: 1, 'finalFantasyArena.ranked': 1,
+                'finalFantasyArena.avatar.version': 1, 'profile.avatarUrl': 1 } }).sort({ username: 1 }).limit(6).toArray();
+            for (const peer of newcomers || []) {
+                if (!canPlay(peer) || names.some(name => sameName(name, peer.username))) continue;
+                const entry = rankedOf(peer);
+                similar.push({ name: peer.username, avatarUrl: playerAvatar(peer), ...entry,
+                    rank: Ranks.forLevel(entry.level).name });
+            }
+        }
+        return { status: 200, body: { me, history: history ?? null, similar: similar.sort(closest).slice(0, 6).map(player => ({
+            name: player.name, avatarUrl: player.avatarUrl, level: player.level, rank: player.rank, online: isOnlineNow(player.name),
+        })) } };
+    }
+
     function readBody(req) {
         if (req.body && typeof req.body === 'object') return Promise.resolve(req.body);
         return new Promise(resolve => {
@@ -546,6 +573,11 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
             const user = await resolveUser(req);
             if (!canPlay(user)) return send(user ? 403 : 401, { error: 'Sign in with an account that can play Fantasy Arena.' });
             const path = new URL(req.url, 'http://localhost').pathname.replace(/\/+$/, '');
+            if (req.method === 'GET' && path === '/profile') {
+                seenAt.set(user.username, now());
+                const profile = await playerProfile(user);
+                return send(profile.status, profile.body);
+            }
             const avatarPath = /^\/avatars\/([^/]+)$/.exec(path);
             if (avatarPath && ['GET', 'HEAD'].includes(req.method)) {
                 res.setHeader('Vary', 'Cookie');
