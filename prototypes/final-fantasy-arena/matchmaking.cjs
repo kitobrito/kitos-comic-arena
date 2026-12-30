@@ -74,6 +74,13 @@ function rankedOf(user) {
     return { wins, losses, experience, level: levelFor(experience) };
 }
 
+// When the player last reset their stats (or the arena reset everyone's), so each browser can clear its practice record too.
+function resetAtOf(user) {
+    const at = user?.finalFantasyArena?.statsResetAt;
+    const time = at ? new Date(at).getTime() : 0;
+    return Number.isFinite(time) && time > 0 ? new Date(time).toISOString() : null;
+}
+
 const avatarOf = url => (typeof url === 'string' && /^(?:https?:\/\/|\/?assets\/)/i.test(url)
     ? (url.startsWith('assets/') ? `/${url}` : url) : null);
 
@@ -251,7 +258,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
             await advance(match);
         }
         return {
-            me: { name, ...rankedOf(await getUsers()?.findOne?.({ username: name }) || user) },
+            me: (account => ({ name, ...rankedOf(account), ...(resetAtOf(account) ? { statsResetAt: resetAtOf(account) } : {}) }))(await getUsers()?.findOne?.({ username: name }) || user),
             queue: entry ? { mode: entry.mode, waited: now() - entry.queuedAt } : null,
             // Your own invite while you wait for an answer, and the invites other players have sent you.
             invite: sent ? { to: sent.to, waited: now() - sent.sentAt } : null,
@@ -431,6 +438,21 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         return { status: 200, body: await state(user) };
     }
 
+    // Reset my stats (kito, Dec 30: "players should be able to reset their accounts stats whenever"). Only the
+    // Ranked win/loss record and the win streak go back to 0. Experience, level, missions and unlocked characters stay.
+    // Not while queued, inviting or in a battle, so nobody sees an old record that is about to change.
+    async function resetStats(user, body) {
+        const name = user.username;
+        if (body?.confirm !== true) return { status: 400, body: { error: 'Confirm the reset first.' } };
+        if (inBattle(name)) return { status: 409, body: { error: 'Finish your battle first.' } };
+        if (waiting.has(name) || invites.has(name)) return { status: 409, body: { error: 'Leave the queue or cancel your invite first.' } };
+        const users = getUsers();
+        if (!users?.updateOne) return { status: 503, body: { error: 'Your stats can\'t be reset right now.' } };
+        await users.updateOne({ username: name }, { $set: { 'finalFantasyArena.ranked.wins': 0, 'finalFantasyArena.ranked.losses': 0,
+            'finalFantasyArena.ranked.streak': 0, 'finalFantasyArena.statsResetAt': new Date(now()) } });
+        return { status: 200, body: await state(user) };
+    }
+
     let queue = Promise.resolve();
     const serial = work => { const run = queue.then(work); queue = run.catch(() => {}); return run; };
 
@@ -465,6 +487,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
                 if (req.method === 'POST' && path === '/invite') return invite(user, body);
                 if (req.method === 'POST' && path === '/accept') return accept(user, body);
                 if (req.method === 'POST' && path === '/decline') return decline(user, body);
+                if (req.method === 'POST' && path === '/reset-stats') return resetStats(user, body);
                 return { status: 404, body: { error: 'Not found.' } };
             });
             return send(result.status, result.body);

@@ -14,6 +14,18 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-reset-stats',
+    id: '6a211c11000000000000012c',
+    date: '2026-12-30',
+    title: 'Reset your stats whenever you like',
+    paragraphs: [
+      'There is a new Reset my stats button on the character select screen, under your record. Press it and it asks once more before anything changes. Yes, reset puts your Ranked wins, losses and win streak back to 0, and your practice record against the computer starts again too. Your level, experience, missions and unlocked characters stay just as they are.',
+      'You can\'t reset while you are searching for an opponent, waiting on a private battle invite or in the middle of a battle. Finish or cancel first.',
+      'For the launch, every player\'s wins, losses and win streak have been reset to 0 as well. Missions, unlocked characters and testers\' characters were not touched.',
+    ],
+    link: { text: 'Play the arena', href: '/final-fantasy-arena/' },
+  },
+  {
     key: 'ff-arena-portrait-counter-fix',
     id: '6a211c110000000000000127',
     date: '2026-12-29',

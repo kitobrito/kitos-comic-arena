@@ -701,6 +701,14 @@
     try { return { wins: 0, losses: 0, ...JSON.parse(localStorage.getItem(RECORD_KEY) || '{}') }; } catch { return { wins: 0, losses: 0 }; }
   }
   function saveRecord(record) { try { localStorage.setItem(RECORD_KEY, JSON.stringify(record)); } catch { /* private mode */ } }
+  // Your practice record lives in this browser. When your stats were reset (by you on any device, or for everyone),
+  // a record from before then starts again at 0 here too. Missions are kept apart and never touched.
+  function followStatsReset(resetAt) {
+    if (!resetAt) return;
+    const record = readRecord();
+    if (record.since && record.since >= resetAt) return;
+    saveRecord({ wins: 0, losses: 0, since: resetAt });
+  }
   // Only your own side's aether is ever shown: the computer's, a Quick or Ranked opponent's and,
   // in a local game, the other player's stay hidden.
   function showsAetherOf(side) { return side === viewSide(); }
@@ -2751,6 +2759,47 @@
     document.querySelectorAll('#modes button').forEach(button => { button.disabled = Boolean(online.queue || online.invite); });
     renderPrivate();
     renderInvites();
+    renderResetStats();
+  }
+
+  // ---- Reset my stats (kito, Dec 30: "players should be able to reset their accounts stats whenever") ----
+  // Your Ranked wins, losses and win streak go back to 0, and so does your practice record. Level, experience,
+  // missions and unlocked characters stay. Asks once more first, and waits while you're searching or inviting.
+  function renderResetStats() {
+    const box = $('#reset-stats');
+    if (!box) return;
+    box.hidden = !online.me;
+    const busy = Boolean(online.queue || online.invite);
+    $('#reset-stats-open').disabled = busy || online.resetting;
+    if (busy) closeResetStats();
+  }
+  function openResetStats() {
+    $('#reset-stats-done').textContent = '';
+    $('#reset-stats-open').hidden = true;
+    $('#reset-stats-confirm').hidden = false;
+    $('#reset-stats-no').focus();
+  }
+  function closeResetStats() {
+    $('#reset-stats-confirm').hidden = true;
+    $('#reset-stats-open').hidden = false;
+  }
+  async function resetStats() {
+    if (online.resetting) return;
+    online.resetting = true;
+    $('#reset-stats-yes').disabled = true;
+    online.error = '';
+    $('#reset-stats-done').textContent = '';
+    const result = await api('reset-stats', { confirm: true });
+    online.resetting = false;
+    $('#reset-stats-yes').disabled = false;
+    closeResetStats();
+    if (!result.ok) {
+      online.error = result.body?.error || 'Your stats couldn\'t be reset. Try again.';
+      renderOnlineInfo();
+      return;
+    }
+    $('#reset-stats-done').textContent = 'Your wins, losses and win streak are back to 0.';
+    showOnlineState(result.body);
   }
 
   // ---- Private battles ----------------------------------------------------------------------------
@@ -2837,6 +2886,7 @@
     const state = given || (await api('state')).body;
     if (!state || !state.me) return;
     online.me = state.me;
+    followStatsReset(state.me.statsResetAt);
     online.queue = state.queue;
     const hadInvites = online.invites.map(invite => invite.from).join();
     online.invite = state.invite || null;
@@ -3110,6 +3160,9 @@
       endMatch();
     });
     $('#queue-cancel').addEventListener('click', leaveQueue);
+    $('#reset-stats-open')?.addEventListener('click', openResetStats);
+    $('#reset-stats-no')?.addEventListener('click', () => { closeResetStats(); $('#reset-stats-open').focus(); });
+    $('#reset-stats-yes')?.addEventListener('click', resetStats);
     $('#private-search').addEventListener('input', event => searchPlayers(event.target.value));
     document.querySelector('#modes [data-mode="private"]').addEventListener('click', () => { online.players = null; searchPlayers(); });
     showOnlineState();
