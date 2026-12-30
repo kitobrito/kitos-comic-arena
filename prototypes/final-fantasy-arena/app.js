@@ -233,6 +233,7 @@
         member ? el('img', { src: member.portrait, alt: member.name }) : 'EMPTY'));
     }));
     $('#team-status').textContent = pick.team.length === 3 ? 'Your team is ready.' : `Pick ${3 - pick.team.length} more character${pick.team.length === 2 ? '' : 's'}.`;
+    renderSaved();
     renderMatchBar();
   }
 
@@ -252,6 +253,138 @@
     else if (pick.team.length < 3 && !isLocked(byId.get(id))) { pick.team.push(id); sfx('addToTeam'); }
     else sfx('deny');
     renderSelect();
+  }
+
+  // ---- Team Saver ------------------------------------------------------------------------------
+  // Save the picked team with a name and load it again with one tap (kito's launch list, Dec 30). Teams are kept on
+  // the player's account (teams.cjs), so they follow them to any device; if the server can't be reached (a copy of the
+  // page opened on its own), they are kept in this browser instead. Loading a team skips a character that is locked
+  // or no longer in the game and says so.
+  const SAVED_KEY = 'ff-arena-saved-teams-v1';
+  const saved = { teams: [], max: 10, local: false, note: '', armed: null, armTimer: 0, busy: false };
+  const localTeams = () => { try { const list = JSON.parse(localStorage.getItem(SAVED_KEY) || '[]'); return Array.isArray(list) ? list : []; } catch { return []; } };
+  const keepLocal = teams => { try { localStorage.setItem(SAVED_KEY, JSON.stringify(teams)); } catch { /* private mode */ } };
+  const sameTeamName = (a, b) => a.toLowerCase() === b.toLowerCase();
+  // The server didn't answer for teams (no account here, or no such address): use this browser's list.
+  const noServer = result => result.status === 0 || result.status === 401 || result.status === 404;
+
+  async function teamsApi(path, body) {
+    try {
+      const response = await fetch(`teams/${path}`, body === undefined ? { cache: 'no-store', credentials: 'same-origin' }
+        : { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      return { ok: response.ok, status: response.status, body: await response.json().catch(() => ({})) };
+    } catch {
+      return { ok: false, status: 0, body: {} };
+    }
+  }
+
+  async function loadSavedTeams() {
+    const result = await teamsApi('list');
+    if (result.ok) { saved.teams = result.body.teams || []; saved.max = result.body.max || saved.max; saved.local = false; }
+    else if (noServer(result)) { saved.teams = localTeams(); saved.local = true; }
+    else saved.note = result.body.error || 'Saved teams are unavailable right now.';
+    renderSaved();
+  }
+
+  function renderSaved() {
+    if (!$('#saved-box')) return;
+    $('#team-save').disabled = pick.team.length !== 3 || saved.busy;
+    $('#saved-note').textContent = saved.note || (saved.teams.length ? '' : 'Pick three characters, then press Save Team.');
+    const key = JSON.stringify([saved.teams, saved.armed, pick.team, [...byId.keys()].filter(id => isLocked(byId.get(id)))]);
+    if ($('#saved-list').dataset.key === key) return;
+    $('#saved-list').dataset.key = key;
+    $('#saved-list').replaceChildren(...saved.teams.map(entry => {
+      const members = entry.team.map(id => byId.get(id));
+      const current = entry.team.length === pick.team.length && entry.team.every((id, at) => pick.team[at] === id);
+      const armed = saved.armed !== null && sameTeamName(saved.armed, entry.name);
+      return el('li', { class: `ff-saved-team${current ? ' is-current' : ''}` },
+        el('button', { type: 'button', class: 'ff-saved-load', 'aria-label': `Load ${entry.name}: ${members.map(member => member?.name || 'missing character').join(', ')}`,
+          onclick: () => loadSavedTeam(entry) },
+        el('span', { class: 'ff-saved-faces' }, members.map(member => member
+          ? el('img', { src: member.portrait, alt: '', class: isLocked(member) ? 'is-locked' : '' })
+          : el('span', { class: 'ff-saved-gone', 'aria-hidden': 'true' }, '?'))),
+        el('span', { class: 'ff-saved-name', title: entry.name }, entry.name)),
+        el('button', { type: 'button', class: `ff-saved-delete${armed ? ' is-armed' : ''}`, 'aria-label': armed ? `Press again to delete ${entry.name}` : `Delete ${entry.name}`,
+          title: armed ? 'Press again to delete' : 'Delete', onclick: () => deleteSavedTeam(entry) }, armed ? 'DELETE?' : '✕'));
+    }));
+  }
+
+  function loadSavedTeam(entry) {
+    const usable = entry.team.filter(id => byId.has(id) && !isLocked(byId.get(id)));
+    const skipped = entry.team.filter(id => !usable.includes(id));
+    pick.team = usable.slice(0, 3);
+    if (usable[0]) { pick.selected = usable[0]; pick.skill = 0; }
+    saved.note = skipped.length
+      ? `Loaded ${entry.name} without ${skipped.map(id => byId.get(id)?.name || 'a character no longer in the game').join(' and ')} (${skipped.some(id => byId.has(id)) ? 'locked' : 'gone'}).`
+      : `Loaded ${entry.name}.`;
+    sfx(skipped.length ? 'deny' : 'addToTeam');
+    renderSelect();
+  }
+
+  function openSaveTeam() {
+    if (pick.team.length !== 3) return;
+    const names = pick.team.map(id => byId.get(id));
+    $('#save-team-faces').replaceChildren(...names.map(member => el('img', { src: member.portrait, alt: member.name })));
+    const current = saved.teams.find(entry => entry.team.every((id, at) => pick.team[at] === id));
+    let number = saved.teams.length + 1;
+    while (saved.teams.some(entry => sameTeamName(entry.name, `Team ${number}`))) number += 1;
+    $('#save-team-name').value = current ? current.name : `Team ${number}`;
+    $('#save-team-status').textContent = saved.teams.length >= saved.max && !current ? `You can keep ${saved.max} teams. Use a saved team's name to replace it, or delete one first.` : '';
+    $('#save-team-dialog').showModal();
+    $('#save-team-name').select();
+  }
+
+  async function saveTeam() {
+    const name = $('#save-team-name').value.replace(/\s+/g, ' ').trim().slice(0, 24);
+    if (!name) { $('#save-team-status').textContent = 'Give the team a name.'; return; }
+    if (pick.team.length !== 3 || saved.busy) return;
+    const team = pick.team.slice();
+    const replacing = saved.teams.some(entry => sameTeamName(entry.name, name));
+    saved.busy = true;
+    $('#save-team-ok').disabled = true;
+    let result = saved.local ? { ok: false, status: 0, body: {} } : await teamsApi('save', { name, team });
+    if (!result.ok && noServer(result)) {
+      saved.local = true;
+      const teams = localTeams().filter(entry => !sameTeamName(entry.name, name));
+      const at = localTeams().findIndex(entry => sameTeamName(entry.name, name));
+      if (at < 0 && teams.length >= saved.max) result = { ok: false, status: 400, body: { error: `You can keep ${saved.max} teams. Delete one to save another.` } };
+      else {
+        const next = localTeams();
+        if (at >= 0) next[at] = { name, team }; else next.push({ name, team });
+        keepLocal(next);
+        result = { ok: true, status: 200, body: { teams: next } };
+      }
+    }
+    saved.busy = false;
+    $('#save-team-ok').disabled = false;
+    if (!result.ok) { $('#save-team-status').textContent = result.body.error || 'The team couldn\'t be saved. Try again.'; sfx('deny'); return; }
+    saved.teams = result.body.teams || [];
+    saved.note = `${replacing ? 'Replaced' : 'Saved'} ${name}.`;
+    $('#save-team-dialog').close();
+    sfx('addToTeam');
+    renderSaved();
+  }
+
+  // A first press turns ✕ into DELETE? for a few seconds; a second press deletes, so a stray tap loses nothing.
+  async function deleteSavedTeam(entry) {
+    clearTimeout(saved.armTimer);
+    if (saved.armed === null || !sameTeamName(saved.armed, entry.name)) {
+      saved.armed = entry.name;
+      saved.armTimer = setTimeout(() => { saved.armed = null; renderSaved(); }, 3000);
+      renderSaved();
+      return;
+    }
+    saved.armed = null;
+    let result = saved.local ? { ok: false, status: 0, body: {} } : await teamsApi('delete', { name: entry.name });
+    if (!result.ok && noServer(result)) {
+      saved.local = true;
+      const next = localTeams().filter(other => !sameTeamName(other.name, entry.name));
+      keepLocal(next);
+      result = { ok: true, body: { teams: next } };
+    }
+    if (result.ok) { saved.teams = result.body.teams || []; saved.note = `Deleted ${entry.name}.`; sfx('removeFromTeam'); }
+    else saved.note = result.body.error || 'The team couldn\'t be deleted. Try again.';
+    renderSaved();
   }
 
   // ---- Missions --------------------------------------------------------------------------------
@@ -678,6 +811,7 @@
     $('#side-right').replaceChildren(...rows[1]);
     $('#ready').disabled = !mine || battle.busy;
     $('#open-exchange').disabled = !mine || battle.busy;
+    $('#pb-exchange-btn').disabled = !mine || battle.busy;
     $('#surrender').disabled = game.winner !== null || (!isOnline(battle.mode) && (battle.busy || !humanTurn()));
     renderPhone({ me, them, turn, mine, candidates, pool, randomReserved });
     renderClassic({ me, them, turn, mine, candidates, pool, randomReserved });
@@ -3081,6 +3215,11 @@
     renderSelect();
     renderNews();
     $('#start').addEventListener('click', startMatch);
+    $('#team-save').addEventListener('click', openSaveTeam);
+    $('#save-team-ok').addEventListener('click', saveTeam);
+    $('#save-team-name').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); saveTeam(); } });
+    $('#save-team-cancel').addEventListener('click', () => { sfx('cancel'); $('#save-team-dialog').close(); });
+    loadSavedTeams();
     document.querySelectorAll('#modes button').forEach(button => button.addEventListener('click', () => {
       if (pick.mode === button.dataset.mode) return;
       pick.mode = button.dataset.mode;
@@ -3134,6 +3273,7 @@
     // the battle menu (and the classic layout's own Modern Layout button).
     $('#cl-ready').addEventListener('click', pressReady);
     $('#cl-exchange').addEventListener('click', openExchange);
+    $('#pb-exchange-btn').addEventListener('click', openExchange);
     $('#cl-surrender').addEventListener('click', () => $('#surrender').click());
     $('#cl-log').addEventListener('click', () => $('#open-log').click());
     $('#cl-layout').addEventListener('click', () => setLayout('modern'));
