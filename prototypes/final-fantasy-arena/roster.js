@@ -1244,9 +1244,10 @@
     job: 'Boss',
     description: 'The war machine that guards the Flying Fortress. It locks missiles onto its enemies, sweeps them with twin lasers, calls down a nuclear strike and blasts anyone who comes close with its boosters, repairing itself all the while.',
     unlock: 'Mission: The Flying Fortress',
-    // kito, Dec 30: "His mission should be 6 win in a row with any job character - last boss character as of now".
-    mission: { id: 'warmech', name: 'The Flying Fortress', wins: 6, streak: 6, group: 'job',
-      text: 'Win 6 battles in a row with at least one Job character on your team. Practice, Quick and Ranked wins count. A battle without a Job character on your team doesn\'t count or break the streak.' },
+    // kito, Dec 30: "4 in a row with Tiamat. And 10 Wins with Tiamat", "No job": the same goal as the other bosses' missions,
+    // with Tiamat, the boss before him.
+    mission: { id: 'warmech', name: 'The Flying Fortress', wins: 10, streak: 4, characters: ['tiamat'],
+      text: 'Win 10 battles with Tiamat on your team, including 4 wins in a row. Practice, Quick and Ranked wins count. A battle without them on your team doesn\'t count or break the streak.' },
     portrait: 'art/warmech-face-pixel.png',
     render: 'art/warmech-full-body-pixel.png',
     mainAether: 'strength',

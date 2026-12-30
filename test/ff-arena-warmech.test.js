@@ -5,7 +5,7 @@
 // as he ends the mark's last turn, War Lasers burns every enemy and hits back at anyone who attacks him, War Booster
 // Blowback blasts the first attacker and sets off their War Missiles marks, and his Regenerator heals him every turn,
 // turning healing past 100 into destructible defense. kito: "make sure he's facing the right way". His mission (kito):
-// "6 win in a row with any job character".
+// "4 in a row with Tiamat. And 10 Wins with Tiamat", "No job".
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const fs = require('node:fs');
@@ -61,17 +61,18 @@ test('Warmech is a Boss with the kit on kito\'s sheet (War Lasers: Affliction, O
   assert.equal(roster.indexOf(warmech), roster.findIndex(f => f.id === 'tiamat') + 1, 'the last boss, after Tiamat');
 });
 
-test('his mission: 6 wins in a row with a Job character on the team (kito, Dec 30)', () => {
-  assert.equal(warmech.mission.wins, 6);
-  assert.equal(warmech.mission.streak, 6);
-  assert.equal(warmech.mission.group, 'job');
+test('his mission: 10 wins with Tiamat on the team, 4 of them in a row (kito, Dec 30)', () => {
+  assert.equal(warmech.mission.wins, 10);
+  assert.equal(warmech.mission.streak, 4);
+  assert.deepEqual(warmech.mission.characters, ['tiamat']);
+  assert.equal(warmech.mission.group, undefined, 'no Job needed');
   const state = missions.fresh();
-  const play = (won, team = ['warrior', 'monk', 'thief']) => missions.recordBattle(state, { roster, team, won, mode: 'bot' });
-  for (let i = 0; i < 5; i++) play(true);
-  play(true, ['lich', 'kraken', 'tiamat']); // no Job character: doesn't count or break the streak
-  assert.equal(missions.unlocked(state, warmech), false);
-  play(false); // a loss with a Job character breaks it
-  for (let i = 0; i < 5; i++) play(true);
+  const play = (won, team = ['tiamat', 'lich', 'kraken']) => missions.recordBattle(state, { roster, team, won, mode: 'bot' });
+  for (let i = 0; i < 3; i++) play(true);
+  play(true, ['warrior', 'monk', 'thief']); // no Tiamat: doesn't count or break the streak
+  play(false); // a loss with Tiamat breaks it
+  for (let i = 0; i < 6; i++) play(true);
+  assert.deepEqual(missions.progress(state, warmech).count, 9);
   assert.equal(missions.unlocked(state, warmech), false);
   play(true);
   assert.equal(missions.unlocked(state, warmech), true);
