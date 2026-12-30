@@ -14,6 +14,21 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-team-saver-exchange',
+    id: '6a211c110000000000000140',
+    date: '2026-12-30',
+    title: 'Save your teams, and Exchange Aether in the Modern layout',
+    paragraphs: [
+      'Team Saver: under Your team on character select, pick three characters and press Save Team, give the team a name and press Save. Your saved teams show as a list of three faces and a name; tap one to load it as your team. Saving under a name you already used replaces that team. You can keep up to 10 teams, and pressing the cross next to a team twice deletes it. Teams are kept on your account, so they follow you to any phone or computer. If a saved team has a character you have locked, their face is greyed out and loading the team leaves them out.',
+      'Exchange Aether in the Modern layout: the Exchange Aether button now sits right by your aether in the box at the top of the battle, like it does in the Classic layout. On computers it is at the end of the aether row; on phones it is under your aether. It trades 2 of one aether for 1 of another and works on your turn only, as before. It is still in the battle menu too.',
+    ],
+    sections: [
+      { title: 'Saved teams', image: { src: 'art/news-team-saver.jpg', alt: 'Your team with three saved teams under it, each three faces and a name, and the Save team window asking for a team name' } },
+      { title: 'Exchange Aether by your aether', image: { src: 'art/news-exchange-modern.jpg', alt: 'The top of the Modern battle on a computer and on a phone, with the Exchange Aether button beside the aether' } },
+    ],
+    link: { text: 'Play Final Fantasy Arena', href: '/final-fantasy-arena/' },
+  },
+  {
     key: 'ff-arena-recent-moves-room',
     id: '6a211c110000000000000129',
     date: '2026-12-30',
