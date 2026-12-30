@@ -34,6 +34,7 @@
   let scene = 'select';
   let context = null;
   let gain = null;
+  let cinematicPlayer = null;
   let started = false; // the player has touched the page, so the browser lets it play
   const silent = () => settings.muted || settings.volume === 0;
 
@@ -57,6 +58,12 @@
       audio.volume = gain ? 1 : level;
       audio.muted = silent();
       if (name !== scene && !audio.paused) audio.pause();
+    }
+    if (cinematicPlayer) {
+      cinematicPlayer.muted = silent();
+      cinematicPlayer.volume = gain ? 1 : level;
+      players[scene].pause();
+      return;
     }
     const current = players[scene];
     if (!started || document.hidden || silent()) { current.pause(); return; }
@@ -104,6 +111,20 @@
     apply();
   }
 
+  const routed = new WeakSet();
+  function cinematic(media) {
+    if (context && gain && !routed.has(media)) {
+      try { context.createMediaElementSource(media).connect(gain); routed.add(media); } catch { /* fall back to the media volume */ }
+    }
+    cinematicPlayer = media;
+    apply();
+    return () => {
+      if (cinematicPlayer !== media) return;
+      cinematicPlayer = null;
+      apply();
+    };
+  }
+
   function wire(box) {
     const button = box.querySelector('.ff-sound-mute');
     const bar = box.querySelector('.ff-sound-volume');
@@ -139,7 +160,7 @@
     if (!silent()) players[scene].play().then(() => { started = true; apply(); }, () => {});
   }
 
-  window.FFArenaMusic = { settings, players, play, start, refresh: draw, scene: () => scene };
+  window.FFArenaMusic = { settings, players, play, start, cinematic, refresh: draw, scene: () => scene };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();

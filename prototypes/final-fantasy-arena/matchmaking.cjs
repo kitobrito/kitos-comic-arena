@@ -187,13 +187,20 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         if (!match.players[side]?.bot || match.game.winner !== null) return;
         const min = bots?.minTurnDelay ?? 15_000;
         const max = Math.max(min, bots?.maxTurnDelay ?? 40_000);
-        match.botPlaysAt = Math.min(now() + min + Math.floor(Math.random() * (max - min + 1)), match.turnStartedAt + turnMs);
+        match.botPlaysAt = Math.min(Math.max(now(), match.turnStartedAt) + min + Math.floor(Math.random() * (max - min + 1)), match.turnStartedAt + turnMs);
     }
 
     function record(match, action) {
-        E.applyTurn(match.game, action);
-        match.actions.push(action);
+        const events = E.applyTurn(match.game, action);
+        const cinematic = events.findIndex(event => event.type === 'cast' && event.cinematic === 'tetra-disaster');
         match.turnStartedAt = now();
+        if (cinematic !== -1) {
+            const { lead, duration } = E.TETRA_PRESENTATION;
+            const earlierCasts = events.slice(0, cinematic).filter(event => event.type === 'cast').length;
+            action.presentationAt = match.turnStartedAt + lead + Math.min(earlierCasts, 3) * 3500;
+            match.turnStartedAt = action.presentationAt + duration;
+        }
+        match.actions.push(action);
         scheduleBot(match);
     }
 
@@ -277,7 +284,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
             id: match.id, mode: match.mode, side,
             // Who is a stand-in stays hidden, as in the other arenas.
             players: match.players.map(({ bot, ...player }) => player),
-            teams: match.teams, seed: match.seed, firstSide: match.firstSide, actions: match.actions,
+            teams: match.teams, seed: match.seed, firstSide: match.firstSide, actions: match.actions, serverTime: now(),
             // The characters as they were when the match began, sent only when asked, so a page
             // opened before a character launched or was reworked can still replay the battle.
             ...(withRoster ? { roster: match.roster } : {}),
@@ -450,6 +457,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         if (match.game.winner !== null || E.active(match.game) !== side || match.actions.length !== body.revision) {
             return { status: 409, body: { error: 'The turn has moved on.', state: await state(user) } };
         }
+        if (now() < match.turnStartedAt) return { status: 409, body: { error: 'The turn is still resolving.', state: await state(user) } };
         const action = cleanTurn(body.action);
         if (!action) return { status: 400, body: { error: 'That turn is not valid.' } };
         try {

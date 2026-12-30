@@ -17,6 +17,7 @@ const TYPES = {
     '.woff2': 'font/woff2',
     '.webp': 'image/webp',
     '.mp3': 'audio/mpeg',
+    '.mp4': 'video/mp4',
 };
 
 module.exports = function createFinalFantasyArenaHandler({ resolveUser, repositoryRoot = join(__dirname, '..', '..') }) {
@@ -50,9 +51,9 @@ module.exports = function createFinalFantasyArenaHandler({ resolveUser, reposito
             }
             const content = await readFile(file);
             res.setHeader('Content-Type', TYPES[ext]);
-            // Music (audio/): phones, iPhones above all, only play audio from a server that sends it in parts
+            // Music and cinematics: iPhones need media to support being loaded in parts
             // (Range requests). It stays in this browser's cache like the pictures.
-            if (ext === '.mp3') {
+            if (ext === '.mp3' || ext === '.mp4') {
                 res.setHeader('Cache-Control', 'private, max-age=86400');
                 res.setHeader('Accept-Ranges', 'bytes');
                 const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers?.range || '').trim());

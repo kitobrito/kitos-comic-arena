@@ -13,6 +13,14 @@
   'use strict';
   var KEY = 'ff-arena-art-v1';
   var SMOOTH = {
+    'barrett-wallace-face-pixel.png': 'smooth/barrett-wallace-face.jpg',
+    'barrett-wallace-full-body-pixel.png': 'smooth/barrett-wallace-full-body.jpg',
+    'barrett-wallace-gatling-gun-px36.png': 'smooth/barrett-wallace-gatling-gun.jpg',
+    'barrett-wallace-catastrophe-px36.png': 'smooth/barrett-wallace-catastrophe.jpg',
+    'barrett-wallace-tetra-disaster-px36.png': 'smooth/barrett-wallace-tetra-disaster.jpg',
+    'barrett-wallace-steelskin-px36.png': 'smooth/barrett-wallace-steelskin.jpg',
+    'barrett-wallace-limiter-px36.png': 'smooth/barrett-wallace-limiter.jpg',
+    'barrett-wallace-lifesaver-px36.png': 'smooth/barrett-wallace-lifesaver.jpg',
     'astos-face-pixel.png': 'smooth/astos-face.jpg',
     'astos-full-body-pixel.png': 'smooth/astos-full-body.jpg',
     'astos-bolt-px36.png': 'smooth/astos-bolt.jpg',
