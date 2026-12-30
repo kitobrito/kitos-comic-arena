@@ -90,6 +90,15 @@
  *   of the user's other skills affecting them, then those effects end: NUKE) and `extendAfflict: n` with `extendMax`
  *   (damage it deals to them adds n turns to the user's affliction effects there, up to extendMax turns left: QAKE).
  *   Skill flag `refresh`: using it again on someone replaces its effect there rather than adding a second one.
+ *   White Wizard (kito, Dec 30). Target 'anyone': one ally or one enemy; an effect with `side: 'ally'` or `side: 'enemy'`
+ *   lands only on that side (Focused Holy heals an ally or afflicts an enemy).
+ *   { type: 'mend', amount, turns }            heals them now and as the user ends each of their next turns (`turns` heals)
+ *   { type: 'guardian', amount, turns, revive } Guardian Spirit's angel: heals like mend, and the first time they would
+ *                                              die while it lasts, their health is set to `revive` instead, they are
+ *                                              invulnerable through the enemy team's next turn, and it ends
+ *   { type: 'cap', amount, count }             Protera: the next `count` enemy skills that damage them deal `amount`
+ *                                              damage to them at most (each, all its hits together); ends when used up
+ *   Skill flag `unlessAffected` also keeps a helpful skill off an ally who still has its effect (Protera).
  * Classes (kito, Dec 25): one damage class (Physical, Magical, Mental, Affliction, Tactical), one action type (Instant,
  * Ongoing, Control, Channeled) and any tags (Soulbound, Bypassing, Uncounterable, Unreflectable, True, Invisible).
  * The engine enforces them; `classes` below explains each one. A mode can change a skill's classes (improved Thundera).
@@ -1099,6 +1108,72 @@
     ],
   };
 
+  // White Wizard (kito, Dec 30): the White Mage's class change. Kit from kito's kit sheet, word for word; kito: "make sure to
+  // include the guardian angel and make it linger above the character it's affecting as if it was another character".
+  const whiteWizard = {
+    id: 'white-wizard',
+    group: 'job', // a job, like the six starters (kito's kit sheet: "White Wizard")
+    name: 'White Wizard (FFI)',
+    job: 'Job',
+    description: 'The White Mage\'s mastery complete. The White Wizard turns holy light into healing for his allies or a burning curse for his enemies, sets a guardian angel over an ally to catch them if they fall, and caps the damage his team takes with Protera.',
+    unlock: 'Mission: Mastery of White Magic',
+    // kito, Dec 30: "make this character unlocked after winning 5 games with white mage".
+    mission: { id: 'white-wizard', name: 'Mastery of White Magic', wins: 5, characters: ['white-mage'],
+      text: 'Win 5 battles with the White Mage on your team. Practice, Quick and Ranked wins count.' },
+    portrait: 'art/white-wizard-face-pixel.png',
+    render: 'art/white-wizard-full-body-pixel.png',
+    mainAether: 'wisdom',
+    // Battlefield sprite cut from kito's White Wizard sheets (Dec 30), every frame facing right, toward the enemy team (the
+    // base sheet was drawn mirrored, numbered right to left). He stands 100 px tall in a box tall enough for the guardian
+    // angel leaving his hand on Guardian Spirit's last frame and Holy's rings, so `size` keeps him as tall as the others.
+    // Effects on whoever he aims at are drawn at his own scale (their boxes are his frames' size times `size`).
+    // `angel`: the guardian angel's strips (kito: "I've included it's own sprite and animations for it reviving and healing
+    // as well"). While Guardian Spirit is on an ally, the angel lingers above their head, looping `idle`; it plays `heal`
+    // as it heals them, `revive` when it saves them, and `fade` as it leaves.
+    sprite: { base: 'art/sprites/white-wizard-', w: 299, h: 195, ax: 152, feet: 160, faces: 'right', size: 1.72,
+      frames: { idle: 6, walk: 8, hurt: 6, ko: 8, victory: 6, cast: 6, orbs: 8, summon: 9, nova: 10, shield: 5,
+        'holy-orb': 7, 'orb-burst': 5, 'holy-pillars': 8, 'holy-wave': 6, 'shield-arc': 5,
+        'angel-summon': 8, 'angel-idle': 8, 'angel-heal': 8, 'angel-revive': 9, 'angel-fade': 5 },
+      overlays: { 'holy-orb': { w: 71, h: 68 }, 'holy-wave': { w: 83, h: 87 },
+        'orb-burst': { w: 206, h: 203, feet: 191 }, 'holy-pillars': { w: 186, h: 203, feet: 177 }, 'shield-arc': { w: 261, h: 244, feet: 237 },
+        'angel-summon': { w: 217, h: 382, feet: 377 }, 'angel-idle': { w: 217, h: 382, feet: 377 }, 'angel-heal': { w: 217, h: 382, feet: 377 },
+        'angel-revive': { w: 217, h: 382, feet: 377 }, 'angel-fade': { w: 217, h: 382, feet: 377 } },
+      angel: { summon: 'angel-summon', idle: 'angel-idle', heal: 'angel-heal', revive: 'angel-revive', fade: 'angel-fade',
+        scale: 0.72, lift: -0.1, back: 0.35 } },
+    skills: [
+      {
+        id: 'white-wizard-focused-holy', name: 'Focused Holy', icon: 'art/white-wizard-focused-holy-px36.png',
+        anim: 'orbs', projectile: 'holy-orb', overlay: 'orb-burst', overlayWait: 0,
+        description: 'Heals one ally 15HP every turn for 3 turns or deals 15 affliction damage to one enemy every turn for 3 turns.',
+        // kito's sheet: one ally or one enemy (target 'anyone'); each effect lands only on its side.
+        cost: ['wisdom'], cooldown: 1, classes: ['Affliction', 'Channeled'], target: 'anyone',
+        effects: [{ type: 'mend', amount: 15, turns: 3, side: 'ally' }, { type: 'afflict', amount: 15, turns: 3, side: 'enemy' }],
+      },
+      {
+        id: 'white-wizard-guardian-spirit', name: 'Guardian Spirit', icon: 'art/white-wizard-guardian-spirit-px36.png',
+        // The angel itself appears over the ally (its summon frames, then it lingers there: app.js syncAngel).
+        anim: 'summon',
+        description: 'For 3 turns, one ally is given a guardian angel that watches over them. Every turn, they heal 15HP and if they die their health will instead be set to 30HP, they are made Invulnerable for 1 turn, and this effect will end. This skill is invisible.',
+        // kito's sheet: Tactical, Instant, and "This skill is invisible" (the Invisible tag).
+        cost: ['intelligence', 'wisdom'], cooldown: 4, classes: ['Tactical', 'Instant', 'Invisible'], target: 'ally',
+        effects: [{ type: 'guardian', amount: 15, turns: 3, revive: 30 }],
+      },
+      {
+        id: 'white-wizard-holy', name: 'Holy', icon: 'art/white-wizard-holy-px36.png', anim: 'nova', overlay: 'holy-pillars', overlayWait: 480,
+        description: 'Deals 20 damage to all enemies and heals your team 20HP.',
+        cost: ['wisdom', 'random'], cooldown: 2, classes: ['Magical', 'Instant'], target: 'enemies',
+        effects: [{ type: 'damage', amount: 20 }, { type: 'heal', amount: 20, on: 'allies' }],
+      },
+      {
+        id: 'white-wizard-protera', name: 'Protera', icon: 'art/white-wizard-protera-px36.png',
+        anim: 'shield', projectile: 'holy-wave', overlay: 'shield-arc', overlayWait: 0,
+        description: 'The next 3 enemy damaging skills that deal damage to White Wizard or one selected ally will have their damage capped to 25. This cannot be used on an already affected ally.',
+        cost: ['random'], cooldown: 4, classes: ['Tactical', 'Instant'], target: 'ally', unlessAffected: true,
+        effects: [{ type: 'cap', amount: 25, count: 3 }],
+      },
+    ],
+  };
+
   const astos = {
     id: 'astos',
     group: 'villain',
@@ -1156,6 +1231,7 @@
     master, // a job: the Black Belt unlocks him (kito, Dec 29)
     knight, // a job: the Warrior unlocks him (kito, Dec 29)
     blackWizard, // a job: the Black Mage unlocks him (kito, Dec 29)
+    whiteWizard, // a job: the White Mage unlocks him (kito, Dec 30)
     astos,
     vampireLord,
     lich,

@@ -15,7 +15,7 @@
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
     key: 'ff-arena-recent-moves-room',
-    id: '6a211c110000000000000128',
+    id: '6a211c110000000000000129',
     date: '2026-12-30',
     title: 'Recent moves has more room on phones, and the win/loss record is gone',
     paragraphs: [
@@ -23,6 +23,21 @@
       'On phones in the Modern layout, while the box shows who you\'re up against, Recent moves now gets its room first, so the latest move shows in full instead of being cut off. Your opponent\'s name stays on top, and their team health and characters scroll in the room left above it.',
     ],
     link: { text: 'Play the arena', href: '/final-fantasy-arena/' },
+  },
+  {
+    key: 'ff-arena-white-wizard',
+    id: '6a211c110000000000000128',
+    date: '2026-12-30',
+    title: 'The White Wizard joins Final Fantasy Arena',
+    paragraphs: [
+      'The White Wizard is a new job, the next step for the White Mage. His holy magic heals his team, burns his enemies, and keeps his allies standing.',
+      'Focused Holy is used on one ally or one enemy: it heals an ally 15 health, or deals an enemy 15 affliction damage, now and each turn for 3 turns in all. It is Channeled, so it ends if he uses a new skill or is stunned, or if the enemy becomes invulnerable. Holy deals 20 damage to all enemies and heals his whole team 20 health.',
+      'Guardian Spirit gives one ally a guardian angel for 3 turns. The angel heals them 15 health each turn, and if they would die, their health is set to 30 instead, they become invulnerable for 1 turn, and the angel leaves. The skill is invisible, so the enemy team doesn\'t see it until it saves someone. While it lasts, the angel floats above the ally it protects like another character and stays there through every turn until it runs out. It plays its healing animation each time it heals them, at the end of the White Wizard\'s turns. If it saves them, they fall first, then the angel pours light down on them, they stand back up, and the angel fades away.',
+      'Protera protects the White Wizard or one ally: the next 3 enemy skills that damage them deal 25 damage to them at most. It can\'t be used on an ally who already has it, and a small counter on its box shows how many skills it has left.',
+      'Unlock the White Wizard by winning 5 battles with the White Mage on your team. Practice, Quick and Ranked wins count. Admins and testers can play him right away. He faces the enemy team in every animation, and his portrait, full-body art and skill pictures come in both the Pixel and Smooth art settings.',
+    ],
+    sections: [{ character: 'white-wizard' }],
+    link: { text: 'View the White Wizard in Characters & Skills', href: '/final-fantasy/characters?character=white-wizard' },
   },
   {
     key: 'ff-arena-portrait-counter-fix',

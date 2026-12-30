@@ -18,8 +18,8 @@ test('the opponent box shows no win/loss record', () => {
 test('on phones, Recent moves comes first while the opponent is shown', () => {
   const css = read('ff-arena.css');
   assert.match(css, /@media \(max-aspect-ratio: 5\/8\) \{[^}]*\.pb-move:has\(\.pb-move-body\.is-opp\) \{ grid-template-rows: auto minmax\(calc\(7 \* var\(--u\)\), 1fr\) minmax\(0, max-content\); \}/);
-  assert.ok(Number(/ff-arena\.css\?v=(\d+)/.exec(read('index.html'))?.[1]) >= 67);
-  assert.ok(Number(/app\.js\?v=(\d+)/.exec(read('index.html'))?.[1]) >= 82);
+  assert.ok(Number(/ff-arena\.css\?v=(\d+)/.exec(read('index.html'))?.[1]) >= 68);
+  assert.ok(Number(/app\.js\?v=(\d+)/.exec(read('index.html'))?.[1]) >= 83);
 });
 
 test('the change has its news post', () => {
