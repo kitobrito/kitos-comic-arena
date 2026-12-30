@@ -111,6 +111,10 @@
     'astos-fog': 'poison-gas',
     'astos-reaper': 'knife-slash',
     'black-wizard-nuke': 'fira',                  // Fira, the blast
+    'white-wizard-focused-holy': 'silence',       // the White Mage's Silence (104_se07), the orb of holy light
+    'white-wizard-guardian-spirit': 'life',       // Life (103_se11), the angel appearing
+    'white-wizard-holy': 'heal',                  // Heal (103_se04), the holy nova
+    'white-wizard-protera': 'shield-guard',       // shield guard (108_se04), the barrier
   };
   const CLASS_SOUNDS = {
     Physical: 'small-hit',                         // small hit (100_se03)

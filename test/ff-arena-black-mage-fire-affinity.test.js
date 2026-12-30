@@ -119,7 +119,8 @@ test('the held news post shows the Black Mage\'s kit with the new Fire and Spell
   const folder = path.join(__dirname, '../prototypes/final-fantasy-arena');
   for (const page of ['index.html', 'home.html', 'characters.html', 'maker.html']) {
     const html = fs.readFileSync(path.join(folder, page), 'utf8');
-    assert.match(html, /roster\.js\?v=80/, page);
+    // Later updates (the White Wizard, Dec 30) raised it again.
+    assert.ok(Number(/roster\.js\?v=(\d+)/.exec(html)?.[1]) >= 80, page);
     assert.ok(Number(/news\.js\?v=(\d+)/.exec(html)?.[1]) >= 117, page);
   }
   assert.ok(Number(/engine\.js\?v=(\d+)/.exec(fs.readFileSync(path.join(folder, 'index.html'), 'utf8'))?.[1]) >= 38);

@@ -48,6 +48,14 @@
   // Cleanse with kind 'helpful' takes helpful effects off an enemy, so it counts as harmful.
   const harmfulEffect = effect => HARMFUL.has(effect.type) || (effect.type === 'cleanse' && effect.kind === 'helpful');
   const isHarmful = skill => (skill?.effects || []).some(effect => !ALLY_SIDE.has(effect.on) && harmfulEffect(effect));
+  /**
+   * White Wizard's Focused Holy (kito's sheet, Dec 30: "Heals one ally 15HP every turn for 3 turns or deals 15 affliction
+   * damage to one enemy every turn for 3 turns"): a skill with target 'anyone' is used on one ally or one enemy. Its
+   * effects marked `side: 'ally'` land only on an ally and those marked `side: 'enemy'` only on an enemy, so it is a
+   * helpful skill on an ally and a harmful one on an enemy (stuns, blinds and counters treat it that way).
+   */
+  const sided = (skill, friendly) => (skill?.target === 'anyone'
+    ? { ...skill, effects: (skill.effects || []).filter(effect => !effect.side || effect.side === (friendly ? 'ally' : 'enemy')) } : skill);
   const other = side => 1 - side;
   const ref = unit => ({ side: unit.side, slot: unit.slot });
   const pickOne = (game, list) => list[Math.floor(game.random() * list.length) % list.length];
@@ -164,6 +172,9 @@
   const stunnedFor = (game, unit, harmful, depth = 0) => stunned(game, unit, depth) ||
     statusesOf(game, unit, 'stun', depth).some(status => status.only === (harmful ? 'harmful' : 'helpful'));
   const blocked = (game, unit, skill) => stunnedFor(game, unit, isHarmful(skill)) || has(game, unit, 'busy');
+  // A skill for one ally or one enemy (Focused Holy) can be picked while either of its two uses can.
+  const blockedAll = (game, unit, skill) => (skill?.target === 'anyone'
+    ? blocked(game, unit, sided(skill, true)) && blocked(game, unit, sided(skill, false)) : blocked(game, unit, skill));
 
   /**
    * Why an effect isn't working right now, or null if it is. Instant effects always work until they end.
@@ -340,7 +351,10 @@
     const taunt = isHarmful(skill) && statusesOf(game, unit, 'taunt').map(status => unitAt(game, status.to)).find(to => to?.alive);
     if (taunt) enemies = enemies.filter(enemy => enemy === taunt);
     // Life can also be used on a fallen ally.
-    const allies = skill.revives ? game.teams[unit.side] : living(game, unit.side);
+    // Protera (kito's sheet, Dec 30: "This cannot be used on an already affected ally"): `unlessAffected` keeps it off an
+    // ally who still has its effect, as it keeps Metsubushi off an enemy.
+    const allies = (skill.revives ? game.teams[unit.side] : living(game, unit.side))
+      .filter(ally => !skill.unlessAffected || !live(game, ally).some(status => !status.harmful && status.skillId === skill.id));
     switch (skill.target) {
       case 'enemy': return { mode: 'one', candidates: enemies };
       case 'enemies': return { mode: 'all', candidates: enemies };
@@ -355,6 +369,9 @@
       case 'randomOther': return { mode: 'random', candidates: allies.filter(ally => ally !== unit) };
       case 'everyoneElse': return { mode: 'all', candidates: [...allies.filter(ally => ally !== unit), ...enemies] };
       case 'everyone': return { mode: 'all', candidates: [...allies, ...enemies] };
+      // Focused Holy: one ally or one enemy (only the side whose use isn't stunned).
+      case 'anyone': return { mode: 'one', candidates: [...(blocked(game, unit, sided(skill, true)) ? [] : allies.filter(ally => ally.alive)),
+        ...(blocked(game, unit, sided(skill, false)) ? [] : enemies)] };
       default: return { mode: 'all', candidates: unit.alive ? [unit] : [] };
     }
   }
@@ -370,7 +387,7 @@
     // Awakening Breath (kito, Dec 29: "This skill may be used even while stunned"): `whileStunned` skills ignore stuns and sleep.
     if (stunned(game, unit) && !skill.whileStunned) return { ok: false, reason: `${unit.fighter.name} is stunned.` };
     if (has(game, unit, 'busy')) return { ok: false, reason: `${unit.fighter.name} can't use a new skill during ${statusesOf(game, unit, 'busy')[0].label}.` };
-    if (blocked(game, unit, skill) && !skill.whileStunned) return { ok: false, reason: `${unit.fighter.name}'s ${isHarmful(skill) ? 'harmful' : 'helpful'} skills are stunned.` };
+    if (blockedAll(game, unit, skill) && !skill.whileStunned) return { ok: false, reason: `${unit.fighter.name}'s ${isHarmful(skill) ? 'harmful' : 'helpful'} skills are stunned.` };
     if (readyTurn(game, unit, index) > game.turn) return { ok: false, reason: `On cooldown for ${cooldownLeft(game, unit, index)} more turn(s).` };
     if (skill.requires?.stealth && !stealthed(game, unit)) return { ok: false, reason: `${skill.name} may only be used from Stealth.` };
     // Shield Slam and Shield Guard (kito, Dec 29: "This cannot be used without his shield"): not while his shield is thrown.
@@ -504,7 +521,7 @@
     } else target.statuses.push(status);
     events.push({ type: 'status', target: ref(target), kind: status.kind, harmful: status.harmful, skill: skill.name,
       ...(status.kind === 'healBlock' || status.kind === 'blind' ? { actor: ref(source) } : {}),
-      ...(status.invisible ? { invisible: true } : {}) });
+      ...(status.invisible ? { invisible: true, caster: ref(source) } : {}) });
     return status;
   }
 
@@ -607,6 +624,8 @@
     ? holder.vsAmount : 0);
   function hurt(game, source, target, amount, skill, events, { piercing = false, affliction = false, fromSkill = false, direct = false, noWrath = false, linked = false } = {}) {
     if (!target.alive || skill.slowHits?.has(target)) return 0;
+    // Guardian Spirit just saved them from this skill: the rest of it deals them nothing.
+    if (game.casting && target.savedCast === game.cast && source.side !== target.side) return 0;
     skill.slowHits?.add(target);
     // A skill of the Affliction class deals affliction damage with every hit.
     if (classesOf(skill).includes('Affliction')) affliction = true;
@@ -639,6 +658,7 @@
       target.statuses.filter(status => status.kind === 'sleep').forEach(status => { status.until = game.turn; });
       events.push({ type: 'wake', target: ref(target) });
     }
+    damage = protera(game, source, target, damage, events);
     // Gaze's expose: their damage reduction doesn't work.
     if (!affliction && !direct && !has(game, target, 'expose')) {
       const reductions = statusesOf(game, target, 'reduce')
@@ -692,7 +712,65 @@
     return dealt;
   }
 
+  /**
+   * Protera (kito's sheet, Dec 30): "The next 3 enemy damaging skills that deal damage to White Wizard or one selected ally
+   * will have their damage capped to 25". Each new enemy skill that deals them damage as it is used spends one charge,
+   * and all its damage to them that cast (every hit, affliction damage included) comes to 25 at most, before damage
+   * reduction and destructible defense. Damage from effects already on them, acting as their user ends a turn, is not a
+   * new skill: it neither spends a charge nor is capped. The effect ends with its last charge.
+   */
+  function protera(game, source, target, damage, events) {
+    if (damage <= 0 || source.side === target.side || !game.casting || active(game) !== source.side) return damage;
+    const cap = statusesOf(game, target, 'cap').find(status => status.capCast === game.cast || status.uses > 0);
+    if (!cap) return damage;
+    if (cap.capCast !== game.cast) {
+      cap.capCast = game.cast;
+      cap.capTaken = 0;
+      cap.uses -= 1;
+      events.push({ type: 'capped', target: ref(target), skill: cap.skill, uses: cap.uses, limit: cap.amount });
+      game.log.push(`${cap.skill} caps this skill's damage to ${target.fighter.name} at ${cap.amount} (${cap.uses} left).`);
+    }
+    const allowed = Math.max(0, cap.amount - cap.capTaken);
+    const capped = Math.min(damage, allowed);
+    cap.capTaken += capped;
+    return capped;
+  }
+  /** Protera's charges are spent: once the skill that used the last one is done, the effect ends. */
+  function endSpentCaps(game, events) {
+    for (const team of game.teams) for (const unit of team) {
+      for (const status of live(game, unit, 'cap')) {
+        if (status.uses > 0) continue;
+        status.until = game.turn;
+        events.push({ type: 'cancel', target: ref(unit), skill: status.skill, kind: 'cap', why: 'used up' });
+      }
+    }
+  }
+
+  /**
+   * Guardian Spirit (kito's sheet, Dec 30): "if they die their health will instead be set to 30HP, they are made
+   * Invulnerable for 1 turn, and this effect will end". Whatever would take them down (damage, an affliction, Reaper's
+   * execution), the angel catches them: they stay up at 30 health and are invulnerable through the enemy team's next
+   * turn. The rest of the skill that would have killed them does nothing more to them.
+   */
+  function guardianSave(game, target, events) {
+    const guard = statusesOf(game, target, 'guardian')[0];
+    if (!guard) return false;
+    guard.until = game.turn;
+    target.hp = Math.min(MAX_HP, guard.revive || 30);
+    target.savedCast = game.casting ? game.cast : null;
+    const keeper = game.teams[guard.casterSide]?.[guard.casterSlot] || target;
+    // Seen by everyone once it saves them (the skill itself is Invisible): the invulnerability isn't hidden.
+    const from = { name: guard.skill, id: guard.skillId, icon: guard.icon, classes: ['Tactical', 'Instant'] };
+    // The save shows first (they fall, then the angel revives them), then their invulnerability.
+    events.push({ type: 'guardian', target: ref(target), actor: ref(keeper), hp: target.hp, skill: guard.skill, skillId: guard.skillId });
+    addStatus(game, keeper, target, { type: 'invulnerable', turns: 1 }, from, events,
+      { until: game.turn + (active(game) === target.side ? 2 : 3) });
+    game.log.push(`${guard.skill}: the guardian angel saves ${target.fighter.name} at ${target.hp} health.`);
+    return true;
+  }
+
   function defeat(game, source, target, skill, events, executed = false) {
+    if (guardianSave(game, target, events)) return false;
     target.hp = 0;
     if (executed) target.executed = true;
     target.alive = false;
@@ -816,6 +894,10 @@
   /** One effect on one target. ctx: { bonus, scale } for this cast (Spellbook, Flurry, Dual Wield). */
   function apply(game, source, target, effect, skill, events, ctx) {
     if (!target.alive && !(effect.type === 'heal' && effect.revives)) return;
+    // Focused Holy: an effect for one side only (see `sided`).
+    if (effect.side && effect.side !== (target.side === source.side ? 'ally' : 'enemy')) return;
+    // Guardian Spirit just saved them from this skill: nothing more of it lands on them.
+    if (game.casting && target.savedCast === game.cast && target.side !== source.side && harmfulEffect(effect)) return;
     // `below`: only on a target at that much health or less (checked as the effect lands, after any hit before it).
     if (effect.below != null && target.hp > effect.below) return;
     // `above`: only on a target with more health than that.
@@ -857,7 +939,7 @@
         addStatus(game, source, target, effect, skill, events);
         break;
       case 'execute':
-        if (canReap(game, source, target)) {
+        if (canReap(game, source, target) && !guardianSave(game, target, events)) {
           events.push({ type: 'executed', target: ref(target), skill: skill.name });
           defeat(game, source, target, skill, events, true);
         }
@@ -1029,6 +1111,24 @@
         game.log.push(`${source.fighter.name}'s ${skill.name} heals ${target.fighter.name} for ${healed}.`);
         break;
       }
+      // Focused Holy on an ally (`mend`): heals now, then again as the user ends each of their next turns.
+      case 'mend':
+        mend(game, source, target, effect.amount, skill, events);
+        if ((effect.turns || 1) > 1) addStatus(game, source, target, effect, skill, events);
+        break;
+      // Guardian Spirit: the angel heals them now and as its user ends each of their next turns, and saves them from
+      // dying once while it lasts (see guardianSave).
+      case 'guardian':
+        // The angel arrives first, so its heal animation plays when it heals them.
+        addStatus(game, source, target, effect, skill, events, { revive: effect.revive || 30 });
+        mend(game, source, target, effect.amount, skill, events, { guardian: true });
+        if (!tagged(skill, 'Invisible')) game.log.push(`${source.fighter.name}'s ${skill.name} affects ${target.fighter.name}.`);
+        break;
+      // Protera: caps the damage of the next `count` enemy skills that damage them (see protera).
+      case 'cap':
+        addStatus(game, source, target, effect, skill, events, { uses: effect.count || 1, until: Number.MAX_SAFE_INTEGER, untilUsed: true });
+        game.log.push(`${source.fighter.name}'s ${skill.name} protects ${target.fighter.name}.`);
+        break;
       case 'regen':
         // Regen: heals and cleanses afflictions now, then again on each of the user's next turns.
         regen(game, source, target, effect.amount, skill, events);
@@ -1221,6 +1321,15 @@
     }
   }
 
+  /** A plain heal from a skill or an effect on them (Focused Holy, Guardian Spirit's angel). */
+  function mend(game, source, target, amount, skill, events, extra = {}) {
+    if (!target.alive) return;
+    const healed = restoreHealth(game, target, amount);
+    events.push({ type: 'heal', target: ref(target), amount: healed, hp: target.hp, skill: skill.name, ...extra,
+      ...(extra.guardian ? { actor: ref(source), skillId: skill.id } : {}) });
+    game.log.push(`${skill.name} heals ${target.fighter.name} for ${healed}.`);
+  }
+
   /** Regen's heal and Cleanse: health back, and every affliction on them taken off. */
   function regen(game, source, target, amount, skill, events) {
     if (!target.alive) return;
@@ -1266,6 +1375,8 @@
       let skill = skills[order];
       // Who it reaches is settled before its cooldown starts: Flee's slot turns into Swarm of Bats as soon as Flee cools down.
       const { mode, candidates } = targets(game, unit, entry.skill);
+      // Focused Holy: on an ally only its ally effects are used, on an enemy only its enemy effects.
+      if (skill.target === 'anyone') skill = sided(skill, unitAt(game, entry.target)?.side === unit.side);
       const readyAgain = game.turn + 2 * (skill.cooldown + 1);
       if (perSkill(unit.fighter.skills[entry.skill])) unit.readyBy = { ...unit.readyBy, [skill.id]: readyAgain };
       else unit.readyAt[entry.skill] = readyAgain;
@@ -1613,6 +1724,7 @@
       }
       caltrops();
       sweep(game, events);
+      endSpentCaps(game, events);
     });
     for (const later of afterTurn) later();
     } finally { game.casting = false; }
@@ -1660,6 +1772,8 @@
           }
         }
         if (status.kind === 'regen') regen(game, source, unit, status.amount, skill, events);
+        if (status.kind === 'mend') mend(game, source, unit, status.amount, skill, events);
+        if (status.kind === 'guardian') mend(game, source, unit, status.amount, { ...skill, id: status.skillId }, events, { guardian: true });
         if (status.kind === 'bleed') hurt(game, source, unit, status.amount, skill, events, { piercing: true });
         if (status.kind === 'channel') {
           if (status.beam) events.push({ type: 'channelPulse', actor: ref(source), target: ref(unit), skillId: status.skillId });
@@ -1803,7 +1917,9 @@
       if (unit.hp <= 40 && guard && tryAdd(unit, guard.index)) continue;
       const attacks = skills.filter(({ skill }) => isHarmful(skill)).sort((a, b) => threat(game, unit, b.skill) - threat(game, unit, a.skill));
       for (const { index } of attacks) {
-        const { mode, candidates } = targets(game, unit, index);
+        const { mode, candidates: all } = targets(game, unit, index);
+        // Focused Holy can also be used on an ally: as an attack, only on an enemy.
+        const candidates = all.filter(candidate => candidate.side !== side || effectiveSkill(game, unit, index).target !== 'anyone');
         if (!candidates.length) continue;
         const weakest = [...candidates].sort((a, b) => a.hp - b.hp);
         const target = mode === 'one' || mode === 'two' ? weakest[0] : null;
@@ -1815,7 +1931,7 @@
 
   return {
     AETHER, AETHER_WORDS, COST_TYPES, MAX_HP, EXCHANGE_COST, ITEMS, HARMFUL, DAMAGING, DAMAGE_CLASSES, ACTION_TYPES, TAGS, IGNORES,
-    classesOf, actionOf, tagged, bypassing, halted, effectsOn, stealthed,
+    classesOf, actionOf, tagged, bypassing, halted, effectsOn, stealthed, sided,
     LOW_HP, create, active, unitAt, living, statusesOf, has, invulnerable, stunned, blocked, skillAt, modeStacks, total, affordable, autoPayment, targets, usable,
     cooldownLeft, effectiveSkill, affinityMatch, planCosts, checkPlan, checkPayment, execute, endTurn, exchange, surrender,
     botPlan, isHarmful, seeded, applyTurn, replay,
