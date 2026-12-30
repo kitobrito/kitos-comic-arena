@@ -461,7 +461,10 @@
 
   function restoreHealth(game, target, amount) {
     const before = target.hp;
-    if (!has(game, target, 'healBlock')) target.hp = Math.min(MAX_HP, target.hp + Math.max(0, amount));
+    if (amount > 0 && !has(game, target, 'healBlock')) {
+      const bonus = statusesOf(game, target, 'cap')[0]?.healBonus || 0;
+      target.hp = Math.min(MAX_HP, target.hp + amount + bonus);
+    }
     return target.hp - before;
   }
 
@@ -1219,7 +1222,7 @@
         break;
       // Protera: caps the damage of the next `count` enemy skills that damage them (see protera).
       case 'cap':
-        addStatus(game, source, target, effect, skill, events, { uses: effect.count || 1, until: Number.MAX_SAFE_INTEGER, untilUsed: true });
+        addStatus(game, source, target, effect, skill, events, { uses: effect.count || 1, healBonus: effect.healBonus || 0, until: Number.MAX_SAFE_INTEGER, untilUsed: true });
         game.log.push(`${source.fighter.name}'s ${skill.name} protects ${target.fighter.name}.`);
         break;
       case 'regen':

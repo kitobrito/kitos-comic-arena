@@ -14,6 +14,17 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-protera-healing',
+    id: '6a211c110000000000000157',
+    date: '2026-12-30',
+    title: 'Protera boosts healing received',
+    paragraphs: [
+      'White Wizard and allies protected by Protera now receive 5 extra HP from every healing effect while it lasts. The bonus applies to direct healing and to each heal over time.',
+    ],
+    sections: [{ character: 'white-wizard', skills: ['white-wizard-protera'] }],
+    link: { text: 'View White Wizard in Characters & Skills', href: '/final-fantasy/characters?character=white-wizard' },
+  },
+  {
     key: 'ff-arena-red-wizard',
     id: '6a211c110000000000000156',
     date: '2026-12-30',

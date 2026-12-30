@@ -681,7 +681,7 @@
     // Red Wizard (kito, Dec 30).
     resonance: status => `Arcane Resonance: ${status.stacks} of ${status.max || 3} stacks from ${status.source}. At ${status.max || 3} stacks they are removed and they take 15 affliction damage that can't be ignored.`,
     discount: status => (status.free ? `Dualcast is free to cast this turn.` : `Dualcast costs ${status.amount} less random Aether this turn.`),
-    cap: status => `Protera: the next ${status.uses} enemy damaging skill${status.uses === 1 ? '' : 's'} that deal${status.uses === 1 ? 's' : ''} them damage will have ${status.uses === 1 ? 'its' : 'their'} damage capped to ${status.amount}.`,
+    cap: status => `Protera: the next ${status.uses} enemy damaging skill${status.uses === 1 ? '' : 's'} that deal${status.uses === 1 ? 's' : ''} them damage will have ${status.uses === 1 ? 'its' : 'their'} damage capped to ${status.amount}.${status.healBonus ? ` Healing effects restore ${status.healBonus} extra HP.` : ''}`,
   };
   // Why an Ongoing effect is paused right now, added to its text.
   const HALTED = { stunned: ' Paused: its user is stunned.', invulnerable: ' Paused: they are invulnerable to it.' };
