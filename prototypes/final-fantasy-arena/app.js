@@ -892,11 +892,16 @@
     el('small', {}, standing(fighterUnit) ? `HP ${hpOf(fighterUnit)}/${E.MAX_HP}` : 'KO')))));
     return lines;
   }
+  function battleAvatar(side) {
+    if (battle.mode === 'bot' && side === 1) return 'art/avatar-computer.png';
+    return battle.players?.[side]?.avatarUrl || (!isOnline(battle.mode) && side === 0 ? online.me?.avatarUrl : null)
+      || 'art/avatar-player.png';
+  }
   function showOpponent() {
     const game = battle.game;
     if (!game) return;
     const side = 1 - viewSide();
-    const avatar = battle.mode === 'bot' ? 'art/avatar-computer.png' : battle.players?.[side]?.avatarUrl || 'art/avatar-player.png';
+    const avatar = battleAvatar(side);
     const tag = game.winner !== null ? (game.winner === side ? 'Winner' : 'Defeated')
       : battle.mode === 'bot' ? (humanTurn() ? 'Practice opponent' : 'Taking their turn')
       : isOnline(battle.mode) ? (humanTurn() ? `${onlineLabel(battle.mode)} opponent` : 'Taking their turn')
@@ -1174,7 +1179,7 @@
     if (!$('#pb')) return;
     const who = (side, menu) => {
       const status = game.winner === null ? (turn === side ? 'TURN' : 'WAITING') : (game.winner === side ? 'WINNER' : 'DEFEATED');
-      return [el('h2', {}, battle.names[side]), el('p', {}, status),
+      return [el('h2', {}, el('img', { class: 'pb-player-avatar', src: battleAvatar(side), alt: '' }), el('span', {}, battle.names[side])), el('p', {}, status),
         menu ? el('button', { type: 'button', class: 'pb-menu-btn', 'aria-label': 'Battle menu', onclick: () => $('#pb-menu').showModal() }, '☰') : null];
     };
     $('#pb-me').replaceChildren(...who(me, true).filter(Boolean));
@@ -1290,6 +1295,7 @@
   function applyLayout() {
     const classic = layout === 'classic';
     document.body.classList.toggle('ff-layout-classic', classic);
+    window.FFAppearance?.setLayout(layout);
     document.body.classList.toggle('ff-hide-field', hideField);
     // One battlefield (with its sprites) is shown at a time, so it moves into whichever layout is on.
     const scene = $('#pb-scene');
@@ -1401,7 +1407,6 @@
   function renderClassic({ me, them, turn, mine, candidates, pool, randomReserved }) {
     const game = battle.game;
     if (!$('#cl')) return;
-    const avatarOf = side => (battle.mode === 'bot' && side === 1 ? 'art/avatar-computer.png' : battle.players?.[side]?.avatarUrl || 'art/avatar-player.png');
     const rankOf = side => {
       if (game.winner !== null) return game.winner === side ? 'WINNER' : 'DEFEATED';
       const player = isOnline(battle.mode) && battle.players?.[side];
@@ -1410,7 +1415,7 @@
       return 'LOCAL GAME';
     };
     const who = (box, side) => {
-      box.replaceChildren(el('img', { class: 'cl-avatar', src: avatarOf(side), alt: '' }),
+      box.replaceChildren(el('img', { class: 'cl-avatar', src: battleAvatar(side), alt: '' }),
         el('div', { class: 'cl-who-text' }, el('h2', {}, battle.names[side]), el('p', {}, rankOf(side))));
       box.classList.toggle('is-turn', turn === side && game.winner === null);
     };
@@ -3829,6 +3834,14 @@
     $('#cl-sound-open').addEventListener('click', () => $('#sound-dialog').showModal());
     $('#pb-layout').addEventListener('click', () => { $('#pb-menu').close(); setLayout(layout === 'classic' ? 'modern' : 'classic'); });
     document.querySelectorAll('.ff-layout-pick [data-layout]').forEach(button => button.addEventListener('click', () => setLayout(button.dataset.layout)));
+    window.FFAppearance?.init(() => online.me?.avatarUrl, async image => {
+      const result = await api('avatar', { image });
+      if (!result.ok) throw new Error(result.body.error || 'Your avatar could not be saved.');
+      const { avatarUrl } = result.body;
+      if (online.me) online.me.avatarUrl = avatarUrl;
+      renderPlayerCard();
+      return avatarUrl;
+    });
     // Show or hide the battlefield: on character select, in the battle menu and in the classic layout's menu box.
     $('#pb-field').addEventListener('click', () => { $('#pb-menu').close(); setHideField(!hideField); });
     $('#cl-field').addEventListener('click', () => setHideField(!hideField));

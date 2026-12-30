@@ -10,16 +10,16 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&display=swap">
   <link rel="stylesheet" href="../styles/battle-fx.css">
   <link rel="stylesheet" href="../styles/energy-fx.css?v=energy-fx-ff-1">
-  <link rel="stylesheet" href="ff-arena.css?v=75">
+  <link rel="stylesheet" href="ff-arena.css?v=76">
   <!-- Smooth art setting (kito, Dec 26): swaps the pixel pictures for smooth copies of kito's art. Not deferred, so
        pictures swap as they appear. -->
   <script src="smooth-art.js?v=23"></script>
-  <script defer src="roster.js?v=87"></script>
+  <script defer src="roster.js?v=88"></script>
   <!-- The character editor's saved changes (Characters & Skills page), laid on roster.js. -->
   <script defer src="editor/edits.js"></script>
   <script defer src="missions.js?v=7"></script>
   <script defer src="engine.js?v=44"></script>
-  <script defer src="news.js?v=135"></script>
+  <script defer src="news.js?v=136"></script>
   <script defer src="../scripts/battle-fx.js" data-asset-root="../"></script>
   <script defer src="../scripts/energy-fx.js?v=energy-fx-ff-1"></script>
   <script defer src="music.js?v=6"></script>
@@ -29,7 +29,8 @@
   <script defer src="effect-labels.js?v=12"></script>
   <!-- Ranks: a name and hat for every 5 levels (ranks.js), for the battle hats and the player card. -->
   <script defer src="ranks.js?v=1"></script>
-  <script defer src="app.js?v=95"></script>
+  <script defer src="appearance.js?v=1"></script>
+  <script defer src="app.js?v=96"></script>
 </head>
 <body class="arena-mode-ff" data-energy-word="AETHER">
   <main id="select" class="ff-screen ff-select" aria-label="Character select">
@@ -72,7 +73,7 @@
     </div>
     <!-- Your player card (kito, Dec 30): rank and hat, level and experience, Ranked record and current streak. -->
     <section class="ff-panel ff-pcard" id="player-card" aria-label="Your Ranked rank and record" hidden>
-      <div class="ff-pcard-face"><img class="ff-pcard-avatar" id="player-avatar" src="art/avatar-player.png" alt=""><img class="ff-pcard-hat" id="player-hat" alt=""></div>
+      <button type="button" class="ff-pcard-face" id="open-avatar" aria-label="Change avatar" title="Change avatar"><img class="ff-pcard-avatar" id="player-avatar" src="art/avatar-player.png" alt=""><img class="ff-pcard-hat" id="player-hat" alt=""><span class="ff-avatar-edit" aria-hidden="true">Edit</span></button>
       <div class="ff-pcard-main">
         <p class="ff-pcard-rank"><b id="player-rank"></b><span id="player-ladder"></span></p>
         <div class="ff-pcard-exprow">
@@ -151,6 +152,7 @@
         <button type="button" data-ff-art="pixel" aria-pressed="true">Pixel</button>
         <button type="button" data-ff-art="smooth" aria-pressed="false">Smooth</button>
       </div>
+      <button type="button" class="ff-background-open" data-open-background>Battle background</button>
       <div class="ff-online" id="online-info" aria-live="polite">
         <p class="ff-online-record" id="online-record"></p>
         <p class="ff-online-error" id="online-error" role="alert"></p>
@@ -271,6 +273,7 @@
           <button type="button" class="cl-btn" id="cl-layout">MODERN LAYOUT</button>
           <button type="button" class="cl-btn" id="cl-field" aria-pressed="false">HIDE BATTLEFIELD</button>
           <button type="button" class="cl-btn" id="cl-art" data-ff-art-toggle data-label-pixel="SMOOTH ART" data-label-smooth="PIXEL ART">SMOOTH ART</button>
+          <button type="button" class="cl-btn" data-open-background>BACKGROUND</button>
           <button type="button" class="cl-btn cl-sound-btn" id="cl-sound-open" aria-label="Music and sound volume">SOUND</button>
           <div class="ff-sound" role="group" aria-label="Music and sounds">
         <div class="ff-sound-row" data-ff-sound>
@@ -377,10 +380,70 @@
     <button type="button" class="pb-btn" id="pb-log">Battle Log</button>
     <button type="button" class="pb-btn" id="pb-surrender">Surrender</button>
     <button type="button" class="pb-btn" id="pb-layout">Classic Layout</button>
+    <button type="button" class="pb-btn" data-open-background>Battle Background</button>
     <button type="button" class="pb-btn" id="pb-field" aria-pressed="false">Hide Battlefield</button>
     <button type="button" class="pb-btn" id="pb-art" data-ff-art-toggle data-label-pixel="Smooth Art" data-label-smooth="Pixel Art">Smooth Art</button>
     <button type="button" class="pb-btn" data-close>Close</button>
   </dialog>
+  <dialog id="avatar-settings" class="ff-panel ff-dialog ff-appearance" aria-labelledby="avatar-title">
+    <h2 class="ff-heading" id="avatar-title">Player avatar</h2>
+    <div class="ff-avatar-preview">
+      <img id="avatar-preview" src="art/avatar-player.png" alt="Avatar preview">
+      <label>Choose an image <input type="file" id="avatar-file" accept="image/jpeg,image/png,image/webp"></label>
+    </div>
+    <p class="ff-appearance-hint">Your image is cropped to a square and shown to other Fantasy Arena players.</p>
+    <p class="ff-appearance-status" id="avatar-status" role="status"></p>
+    <div class="ff-dialog-buttons">
+      <button type="button" class="ff-button" id="save-avatar" disabled>Save avatar</button>
+      <button type="button" class="ff-button" id="reset-avatar">Use account avatar</button>
+      <button type="button" class="ff-button" data-close>Close</button>
+    </div>
+  </dialog>
+
+  <dialog id="background-settings" class="ff-panel ff-dialog ff-appearance ff-background-dialog" aria-labelledby="background-title">
+    <h2 class="ff-heading" id="background-title">Battle background</h2>
+    <div class="ff-background-controls">
+      <label>Layout <select id="background-layout"><option value="modern">Modern</option><option value="classic">Classic</option></select></label>
+      <label>Screen <select id="background-screen"><option value="desktop">Desktop</option><option value="phone-landscape">Phone landscape</option><option value="phone-portrait">Phone portrait</option></select></label>
+    </div>
+    <label class="ff-background-choice">Background
+      <select id="background-choice">
+        <option value="default">Game default</option>
+        <option value="castle">Castle Town</option>
+        <option value="courtyard">Castle Courtyard</option>
+        <option value="custom" hidden>Uploaded image</option>
+      </select>
+    </label>
+    <div id="background-preview" class="ff-background-preview" role="img" aria-label="Background preview with layout outlines">
+      <img id="background-outline" alt="">
+    </div>
+    <label class="ff-background-file">Upload a background <input type="file" id="background-file" accept="image/jpeg,image/png,image/webp"></label>
+    <p class="ff-appearance-hint">Saved in this browser. Download the transparent outlines to design a background in the same proportions.</p>
+    <p class="ff-appearance-status" id="background-status" role="status"></p>
+    <div class="ff-dialog-buttons">
+      <a id="background-download" class="ff-button" download>Download outline</a>
+      <button type="button" class="ff-button" id="open-background-templates">All templates</button>
+      <button type="button" class="ff-button" data-close>Done</button>
+    </div>
+  </dialog>
+
+  <dialog id="background-templates" class="ff-panel ff-dialog ff-appearance" aria-labelledby="background-templates-title">
+    <h2 class="ff-heading" id="background-templates-title">Background templates</h2>
+    <div class="ff-template-links">
+      <ul>
+        <li><a href="art/templates/classic-desktop.png" download="fantasy-arena-classic-desktop-outline.png">Classic · Desktop</a></li>
+        <li><a href="art/templates/classic-phone-landscape.png" download="fantasy-arena-classic-phone-landscape-outline.png">Classic · Phone landscape</a></li>
+        <li><a href="art/templates/classic-phone-portrait.png" download="fantasy-arena-classic-phone-portrait-outline.png">Classic · Phone portrait</a></li>
+      </ul>
+      <ul>
+        <li><a href="art/templates/modern-desktop.png" download="fantasy-arena-modern-desktop-outline.png">Modern · Desktop</a></li>
+        <li><a href="art/templates/modern-phone-landscape.png" download="fantasy-arena-modern-phone-landscape-outline.png">Modern · Phone landscape</a></li>
+        <li><a href="art/templates/modern-phone-portrait.png" download="fantasy-arena-modern-phone-portrait-outline.png">Modern · Phone portrait</a></li>
+      </ul>
+    </div>
+    <div class="ff-dialog-buttons"><button type="button" class="ff-button" data-close>Back</button></div>
+  </dialog>
+
   <dialog id="sound-dialog" class="ff-panel ff-dialog ff-sound-dialog" aria-labelledby="sound-title">
     <h2 class="ff-heading" id="sound-title">Music and sounds</h2>
     <div class="ff-sound" role="group" aria-label="Music and sounds">

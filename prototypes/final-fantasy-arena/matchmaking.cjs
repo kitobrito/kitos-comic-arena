@@ -77,6 +77,13 @@ function resetAtOf(user) {
 const avatarOf = url => (typeof url === 'string' && /^(?:https?:\/\/|\/?assets\/)/i.test(url)
     ? (url.startsWith('assets/') ? `/${url}` : url) : null);
 
+const AVATAR_LIMIT = 18_000;
+const playerAvatar = user => {
+    const version = user?.finalFantasyArena?.avatar?.version;
+    return version ? `/fantasy-arena/api/avatars/${encodeURIComponent(user.username)}?v=${encodeURIComponent(version)}`
+        : avatarOf(user?.profile?.avatarUrl);
+};
+
 module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers = () => null, bots = null, now = () => Date.now(), turnMs = TURN_MS, saveResult = null } = {}) {
     // Read each time: characters launched from the character maker join the roster while the server runs.
     const fighterIds = () => roster.map(fighter => fighter.id);
@@ -93,7 +100,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
 
     function profileOf(user) {
         const ranked = rankedOf(user);
-        return { name: user.username, avatarUrl: avatarOf(user?.profile?.avatarUrl), level: ranked.level, wins: ranked.wins, losses: ranked.losses, bot: false };
+        return { name: user.username, avatarUrl: playerAvatar(user), level: ranked.level, wins: ranked.wins, losses: ranked.losses, bot: false };
     }
     // The Ranked ladder: every real player with a Ranked game or experience, most experience first (then most wins, fewest losses,
     // name). Read again at most every 15 seconds, and straight after a Ranked battle ends.
@@ -104,10 +111,10 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         try {
             const cursor = getUsers()?.find?.({ $or: [{ 'finalFantasyArena.ranked.wins': { $gt: 0 } }, { 'finalFantasyArena.ranked.losses': { $gt: 0 } },
                 { 'finalFantasyArena.ranked.experience': { $gt: 0 } }] },
-                { projection: { username: 1, role: 1, finalFantasyArenaTester: 1, 'finalFantasyArena.ranked': 1, 'profile.avatarUrl': 1 } });
+                { projection: { username: 1, role: 1, finalFantasyArenaTester: 1, 'finalFantasyArena.ranked': 1, 'finalFantasyArena.avatar.version': 1, 'profile.avatarUrl': 1 } });
             found = cursor?.toArray ? await cursor.toArray() : [];
         } catch { found = []; }
-        const players = found.filter(canPlay).map(user => ({ name: user.username, avatarUrl: avatarOf(user?.profile?.avatarUrl), ...rankedOf(user) }))
+        const players = found.filter(canPlay).map(user => ({ name: user.username, avatarUrl: playerAvatar(user), ...rankedOf(user) }))
             .sort((a, b) => b.experience - a.experience || b.wins - a.wins || a.losses - b.losses || a.name.localeCompare(b.name));
         players.forEach((player, index) => {
             player.position = index + 1;
@@ -132,7 +139,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         const entry = await ladderEntry(user.username);
         const rank = Ranks.forLevel(ranked.level, Boolean(entry?.top));
         const progress = Ladder.progressFor(ranked.experience);
-        return { name: user.username, avatarUrl: avatarOf(fresh?.profile?.avatarUrl), ...ranked, rank: rank.name, hat: rank.hat, top: rank.top, position: entry?.position || null,
+        return { name: user.username, avatarUrl: playerAvatar(fresh), ...ranked, rank: rank.name, hat: rank.hat, top: rank.top, position: entry?.position || null,
             levelStart: progress.levelStart, nextLevelAt: progress.nextLevelAt, toNextLevel: progress.toNextLevel, percent: progress.percent,
             // When the player last reset their stats (Reset my stats), so the browser clears its practice record too.
             ...(resetAtOf(fresh) ? { statsResetAt: resetAtOf(fresh) } : {}) };
@@ -473,6 +480,31 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         return { status: 200, body: await state(user) };
     }
 
+    async function updateAvatar(user, body) {
+        const image = body?.image;
+        const users = getUsers();
+        if (!users?.updateOne) return { status: 503, body: { error: 'Your avatar could not be saved right now.' } };
+        let avatar = null;
+        if (image !== null) {
+            const prefix = 'data:image/jpeg;base64,';
+            if (typeof image !== 'string' || image.length > AVATAR_LIMIT || !image.startsWith(prefix)) {
+                return { status: 400, body: { error: 'Choose a valid avatar image.' } };
+            }
+            const encoded = image.slice(prefix.length);
+            const bytes = Buffer.from(encoded, 'base64');
+            if (bytes.length < 4 || bytes.toString('base64') !== encoded ||
+                bytes.readUInt16BE(0) !== 0xffd8 || bytes.readUInt16BE(bytes.length - 2) !== 0xffd9) {
+                return { status: 400, body: { error: 'Choose a valid avatar image.' } };
+            }
+            avatar = { encoded, version: randomUUID() };
+        }
+        const update = avatar ? { $set: { 'finalFantasyArena.avatar': avatar } } : { $unset: { 'finalFantasyArena.avatar': '' } };
+        const result = await users.updateOne({ username: user.username }, update);
+        if (result?.matchedCount === 0) return { status: 404, body: { error: 'Player not found.' } };
+        ladderCache = null;
+        return { status: 200, body: { avatarUrl: playerAvatar({ ...user, finalFantasyArena: { avatar } }) } };
+    }
+
     // Reset my stats (kito, Dec 30: "players should be able to reset their accounts stats whenever"). Only the
     // Ranked win/loss record, the win streak and the best streak go back to 0. Experience, level, missions and unlocked characters stay.
     // Not while queued, inviting or in a battle, so nobody sees an old record that is about to change.
@@ -495,7 +527,12 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         if (req.body && typeof req.body === 'object') return Promise.resolve(req.body);
         return new Promise(resolve => {
             let text = '';
-            req.on('data', chunk => { text += chunk; if (text.length > 20_000) req.destroy(); });
+            let tooLarge = false;
+            req.on('data', chunk => {
+                if (tooLarge) return;
+                text += chunk;
+                if (text.length > 20_000) { tooLarge = true; text = ''; }
+            });
             req.on('end', () => { try { resolve(JSON.parse(text || '{}')); } catch { resolve({}); } });
             req.on('error', () => resolve({}));
         });
@@ -509,7 +546,25 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
             const user = await resolveUser(req);
             if (!canPlay(user)) return send(user ? 403 : 401, { error: 'Sign in with an account that can play Fantasy Arena.' });
             const path = new URL(req.url, 'http://localhost').pathname.replace(/\/+$/, '');
+            const avatarPath = /^\/avatars\/([^/]+)$/.exec(path);
+            if (avatarPath && ['GET', 'HEAD'].includes(req.method)) {
+                res.setHeader('Vary', 'Cookie');
+                const target = await getUsers()?.findOne?.({ username: decodeURIComponent(avatarPath[1]) },
+                    { projection: { role: 1, finalFantasyArenaTester: 1, 'finalFantasyArena.avatar': 1 } });
+                const avatar = target?.finalFantasyArena?.avatar;
+                if (!canPlay(target) || !avatar?.encoded) return send(404, { error: 'Avatar not found.' });
+                const requestedVersion = new URL(req.url, 'http://localhost').searchParams.get('v');
+                if (requestedVersion === avatar.version) res.setHeader('Cache-Control', 'private, max-age=86400');
+                res.setHeader('Content-Type', 'image/jpeg');
+                res.setHeader('X-Content-Type-Options', 'nosniff');
+                res.end(req.method === 'HEAD' ? undefined : Buffer.from(avatar.encoded, 'base64'));
+                return;
+            }
             const body = req.method === 'POST' ? await readBody(req) : {};
+            if (req.method === 'POST' && path === '/avatar') {
+                const updated = await updateAvatar(user, body);
+                return send(updated.status, updated.body);
+            }
             const result = await serial(async () => {
                 seenAt.set(user.username, now());
                 tidy();
