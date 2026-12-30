@@ -46,6 +46,8 @@
     { id: 'others', name: 'Both allies', text: 'The user\'s teammates, not the user.' },
     { id: 'everyoneElse', name: 'Everyone except the user', text: 'Every other living character on both teams.' },
     { id: 'everyone', name: 'Everyone', text: 'Every living character on both teams.' },
+    // White Wizard's Focused Holy (kito, Dec 30): "one ally ... or ... one enemy". Use "Only on" to say which effects go where.
+    { id: 'anyone', name: 'One ally or one enemy', text: 'Pick anyone on either team. Effects set to "Only on: an ally" or "an enemy" land only on that side.' },
   ];
 
   /** Who one effect lands on. Most effects land on the target; these send one somewhere else. */
@@ -71,7 +73,8 @@
     ['mode', 'a state'], ['leech', 'being drained'], ['blind', 'blinded'], ['stealth', 'in Stealth'], ['caltrops', 'on Caltrops'],
     ['reflectMark', 'marked by Reflecting Strike'], ['retaliate', 'retaliating'], ['endure', 'kept above 1 health'],
     ['taunt', 'taunted'], ['ruse', 'dodging with Ruse'], ['bounce', 'waiting for a shield to bounce'],
-    ['fracture', 'Fractured'], ['electrify', 'Electrified'],
+    ['fracture', 'Fractured'], ['electrify', 'Electrified'], ['mend', 'healing each turn'], ['guardian', 'watched by a guardian angel'],
+    ['cap', 'protected by Protera'],
   ].map(([id, name]) => ({ id, name }));
 
   const n = (key, label, min, max, extra = {}) => ({ key, label, kind: 'int', min, max, ...extra });
@@ -208,6 +211,13 @@
       params: [turns(5)] },
     electrify: { name: 'Electrified', harmful: true, text: 'Marks them Electrified. Another skill of the user\'s can deal them more damage ("More damage if the user made the target": Electrified).',
       params: [turns(5)] },
+    // White Wizard (kito, Dec 30).
+    mend: { name: 'Heal each turn', text: 'Heals them now and as the user ends each of their next turns (Focused Holy on an ally).',
+      params: [n('amount', 'Health each turn', 0, 100, { default: 15 }), turns(5)] },
+    guardian: { name: 'Guardian angel', text: 'Heals them each turn. If they would die while it lasts, their health is set to the amount below instead, they are invulnerable for 1 turn, and it ends (Guardian Spirit).',
+      params: [n('amount', 'Health each turn', 0, 100, { default: 15 }), turns(5), n('revive', 'Health they are saved at', 1, 100, { default: 30 })] },
+    cap: { name: 'Damage cap', text: 'The next enemy skills that damage them deal this much damage to them at most (each skill, all its hits together). Ends when used up (Protera).',
+      params: [n('amount', 'Most damage', 0, 100, { default: 25 }), n('count', 'Skills it works on', 1, 10, { default: 3 })] },
     busy: { name: 'Can\'t use new skills', text: 'They can\'t use a new skill while it lasts (Swarm of Bats puts it on the user).', params: [turns(5)] },
     combo: { name: 'Combo points', needs: 'combo', text: 'Gives combo points, up to the passive\'s most.', params: [n('amount', 'Points', 1, 10, { default: 1 })] },
     luck: { name: 'Luck points', needs: 'luck', text: 'Gives Luck points, up to the passive\'s most (Thief Gloves).', params: [n('amount', 'Points', 1, 5, { default: 1 })] },
@@ -221,6 +231,8 @@
     { key: 'ifHas', label: 'Only if the target is', kind: 'status', optional: true },
     { key: 'ifNot', label: 'Only if the target is not', kind: 'status', optional: true },
     n('chance', 'Chance it happens (%)', 1, 100, { optional: true }),
+    // For a skill used on "One ally or one enemy" (Focused Holy): which side this effect is for.
+    { key: 'side', label: 'Only on', kind: 'select', options: [{ value: '', name: 'Either side' }, { value: 'ally', name: 'An ally' }, { value: 'enemy', name: 'An enemy' }] },
   ];
 
   const SKILL_FIELDS = {
@@ -479,7 +491,7 @@
     enemies: 'all enemies', allies: 'the user\'s team', otherAllies: 'the user\'s allies', randomAlly: 'a random ally', otherAlly: 'a random teammate' };
   const TARGET_WORDS = { enemy: 'one enemy', twoEnemies: 'two enemies', randomEnemy: 'a random enemy', randomEnemies: 'random enemies', enemies: 'all enemies',
     self: 'the user', ally: 'one ally', other: 'one ally', twoAllies: 'two allies', randomAlly: 'a random ally', randomOther: 'a random ally',
-    allies: 'the user\'s team', others: 'the user\'s allies', everyone: 'everyone' };
+    allies: 'the user\'s team', others: 'the user\'s allies', everyone: 'everyone', anyone: 'one ally or one enemy' };
   const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
   const STATUS_NAME = kind => STATUS_KINDS.find(entry => entry.id === kind)?.name || kind;
   function sentence(effect, who) {
@@ -516,6 +528,9 @@
       case 'burnAether': return `Removes 1 aether from ${who}'s team.`;
       case 'steal': return `Steals ${plural(effect.count || 1, 'random item')} from ${who}${effect.luck ? ` (1 more if the user spends ${plural(effect.luck, 'Luck point')})` : ''}.`;
       case 'heal': return `Heals ${who} ${effect.amount} health${effect.revives ? '. Can bring back a fallen ally' : ''}.`;
+      case 'mend': return `Heals ${who} ${effect.amount} health now and each turn for ${plural(t, 'turn')} in all.`;
+      case 'guardian': return `Gives ${who} a guardian angel for ${plural(t, 'turn')}: it heals them ${effect.amount} each turn, and if they die their health is set to ${effect.revive || 30} instead, they are invulnerable for 1 turn and it ends.`;
+      case 'cap': return `The next ${plural(effect.count || 1, 'enemy damaging skill')} on ${who} deal${(effect.count || 1) === 1 ? 's' : ''} ${effect.amount} damage at most.`;
       case 'regen': return `Heals ${who} ${effect.amount} health and cleanses their afflictions each turn for ${plural(t, 'turn')}.`;
       case 'defense': return `Gives ${who} ${effect.amount} destructible defense for ${plural(t, 'turn')}.`;
       case 'reduce': return `Gives ${who} ${effect.percent ? `${effect.percent}%` : effect.amount} damage reduction${effect.against ? ` against ${effect.against.join(' and ')} skills` : ''} for ${plural(t, 'turn')}.`;
@@ -548,7 +563,7 @@
   function describe(skill) {
     const target = TARGET_WORDS[skill.target] || 'one enemy';
     const lines = (skill.effects || []).map(effect => {
-      let line = sentence(effect, effect.on ? RECIPIENT_WORDS[effect.on] : target);
+      let line = sentence(effect, effect.on ? RECIPIENT_WORDS[effect.on] : effect.side === 'ally' ? 'one ally' : effect.side === 'enemy' ? 'one enemy' : target);
       if (effect.below) line = line.replace(/\.$/, ` if they have ${effect.below} health or less.`);
       if (effect.chance) line = line.replace(/\.$/, ` (${effect.chance}% chance).`);
       return line;
