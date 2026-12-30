@@ -14,6 +14,18 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-ninja-shuriken-ammo',
+    id: '6a211c110000000000000150',
+    date: '2026-12-30',
+    title: 'Ninja: Shuriken shows its ammo',
+    paragraphs: [
+      'You can now see at a glance how many Shuriken the Ninja has left. She still has 3 a battle. Her portrait carries an AMMO counter with one shuriken for each throw, and the Shuriken skill picture shows the number left with a shuriken per throw underneath. Each throw darkens one shuriken and shows how many are left over her head.',
+      'On her last Shuriken the counter turns gold, and once she is out it turns red and shows "Out of Shuriken" as the slot becomes Fukiya. Both teams can see the counter, in the Modern and Classic layouts, on phones and computers. Her skills and numbers are unchanged.',
+    ],
+    sections: [{ character: 'ninja', skills: ['ninja-shuriken'] }],
+    link: { text: 'View the Ninja in Characters & Skills', href: '/final-fantasy/characters?character=ninja' },
+  },
+  {
     key: 'ff-arena-reset-stats',
     id: '6a211c11000000000000012c',
     date: '2026-12-30',
