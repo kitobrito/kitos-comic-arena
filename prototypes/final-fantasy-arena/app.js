@@ -694,13 +694,9 @@
     $('#cl-move-body')?.append(el('p', { class: 'ff-hint' }, text));
   }
   // Until a skill or character is picked, the info box shows who you are up against: their avatar,
-  // name, record against you, their team's health (never their aether), and their three characters (press one
-  // to read about it). Pressing their box at the top brings this back.
-  const RECORD_KEY = 'ff-arena-record-v1';
-  function readRecord() {
-    try { return { wins: 0, losses: 0, ...JSON.parse(localStorage.getItem(RECORD_KEY) || '{}') }; } catch { return { wins: 0, losses: 0 }; }
-  }
-  function saveRecord(record) { try { localStorage.setItem(RECORD_KEY, JSON.stringify(record)); } catch { /* private mode */ } }
+  // name, their team's health (never their aether), and their three characters (press one to read about it).
+  // No win/loss record is shown, for the computer or for players (kito, Dec 30: "Remove the record vs you part").
+  // Pressing their box at the top brings this back.
   // Only your own side's aether is ever shown: the computer's, a Quick or Ranked opponent's and,
   // in a local game, the other player's stay hidden.
   function showsAetherOf(side) { return side === viewSide(); }
@@ -714,12 +710,6 @@
     if (isOnline(battle.mode) && battle.players?.[side]) {
       const player = battle.players[side];
       stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Level'), el('b', {}, String(player.level))));
-      stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Record'), el('b', {}, `${player.wins} W · ${player.losses} L`)));
-    }
-    if (battle.mode === 'bot') {
-      // The computer's record is from your side: its wins are your losses.
-      const record = readRecord();
-      stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Record vs you'), el('b', {}, `${record.losses} W · ${record.wins} L`)));
     }
     stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Team health'), el('b', {}, `${health}/${team.length * E.MAX_HP}`)));
     stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Standing'), el('b', {}, `${up} of ${team.length}`)));
@@ -2694,7 +2684,7 @@
     fx(() => window.BattleFX?.defeat(losers));
     const solo = battle.mode !== 'local';
     const won = solo ? game.winner === viewSide() : true;
-    if (battle.mode === 'bot') { const record = readRecord(); record[won ? 'wins' : 'losses'] += 1; saveRecord(record); reportPractice(game, won); }
+    if (battle.mode === 'bot') { reportPractice(game, won); }
     // Missions: a practice, Quick or Ranked win with a job character on your team counts toward the Vampire Lord.
     const moved = M ? M.recordBattle(missionState, { roster, team: game.teams[viewSide()].map(fighterUnit => fighterUnit.id), mode: battle.mode, won }) : [];
     if (moved.length) M.save(missionState);
