@@ -274,7 +274,8 @@ test('his battle frames all face right, toward the enemy team; the angel has its
   }
   assert.match(app, /angelPlay\(angel, 'summon'\)/);
   for (const which of ['summon', 'idle', 'heal', 'revive', 'fade']) assert.ok(frames[angel[which]] && overlays[angel[which]], which);
-  assert.match(app, /const SPRITE_VERSION = 'white-wizard-1';/);
+  // A newer sprite update (the Warmech's, Dec 30) raised the version past his own.
+  assert.match(app, /const SPRITE_VERSION = '[a-z-]+-\d+';/);
   assert.match(app, /case 'guardian':/);
 });
 

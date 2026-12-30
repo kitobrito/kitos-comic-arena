@@ -99,6 +99,19 @@
  *   { type: 'cap', amount, count }             Protera: the next `count` enemy skills that damage them deal `amount`
  *                                              damage to them at most (each, all its hits together); ends when used up
  *   Skill flag `unlessAffected` also keeps a helpful skill off an ally who still has its effect (Protera).
+ *   Warmech (kito, Dec 30).
+ *   { type: 'timedHit', amount, turns, bypass, stunBonus, stun, against }  marks them (Locked On). As the user ends the
+ *                                              mark's last turn it strikes: `amount` damage (`bypass`: even through
+ *                                              invulnerability; without it, only if they can be targeted then), `stunBonus`
+ *                                              more if the user has them stunned, then a stun of `stun` turns (`against`:
+ *                                              only skills of those classes). Marks coexist (War Missiles, Nuclear Strike)
+ *   { type: 'thorns', amount, turns }          whenever an enemy uses a new harmful skill on them, that enemy takes `amount`
+ *                                              damage (affliction damage from an Affliction skill: War Lasers)
+ *   { type: 'blowback', amount, turns, detonates }  the first enemy to use a new harmful skill on them in that time takes
+ *                                              `amount` damage, and that skill's (`detonates`) marks on them strike at once
+ *   A stun can take `against: [classes]`: only skills of those damage classes are stunned (Nuclear Strike).
+ *   A passive with `regenerator: { amount, low, lowAt, defenseMax }` heals its owner as they end each turn (`low` at
+ *   `lowAt` health or less); healing past full health becomes destructible defense, up to `defenseMax` from it.
  * Classes (kito, Dec 25): one damage class (Physical, Magical, Mental, Affliction, Tactical), one action type (Instant,
  * Ongoing, Control, Channeled) and any tags (Soulbound, Bypassing, Uncounterable, Unreflectable, True, Invisible).
  * The engine enforces them; `classes` below explains each one. A mode can change a skill's classes (improved Thundera).
@@ -1220,6 +1233,80 @@
     ],
   };
 
+  // Warmech (kito, Dec 30): the FFI superboss. Kit from kito's kit sheet, word for word; War Lasers' classes from kito
+  // ("War lasers classes should be affliction, action": Action is Ongoing). War Missiles and Nuclear Strike mark enemies
+  // (Locked On over their head) and strike as Warmech ends the mark's last turn; War Booster Blowback sets the missiles off
+  // early on whoever attacks him; his Regenerator heals him each turn and turns healing past 100 into defense.
+  const warmech = {
+    id: 'warmech',
+    group: 'villain',
+    name: 'Warmech (FFI)',
+    job: 'Boss',
+    description: 'The war machine that guards the Flying Fortress. It locks missiles onto its enemies, sweeps them with twin lasers, calls down a nuclear strike and blasts anyone who comes close with its boosters, repairing itself all the while.',
+    unlock: 'Mission: The Flying Fortress',
+    // kito, Dec 30: "His mission should be 6 win in a row with any job character - last boss character as of now".
+    mission: { id: 'warmech', name: 'The Flying Fortress', wins: 6, streak: 6, group: 'job',
+      text: 'Win 6 battles in a row with at least one Job character on your team. Practice, Quick and Ranked wins count. A battle without a Job character on your team doesn\'t count or break the streak.' },
+    portrait: 'art/warmech-face-pixel.png',
+    render: 'art/warmech-full-body-pixel.png',
+    mainAether: 'strength',
+    // Battlefield sprite cut from kito's Warmech sheet (Dec 30), drawn 2x. Every frame faces right, toward the enemy team.
+    // He stands about 140 px tall in a box tall enough for his missiles, charge rings and death smoke, so `size` draws
+    // him bigger than the others, as the bosses are. `beamFrom` starts War Lasers' beams at his head, not his middle.
+    // The effects: his missile and nuclear shell in flight, the lock-on reticle, the missile strike, the burn and the
+    // mushroom cloud (from the sheet's effect rows; `scale` draws them bigger), and the twin laser beam that stretches to each enemy.
+    sprite: { base: 'art/sprites/warmech-', w: 400, h: 224, ax: 192, feet: 208, faces: 'right', size: 1.8, beamFrom: { x: 0.2, y: 0.42 },
+      frames: { idle: 8, walk: 7, hurt: 6, ko: 12, victory: 6, cast: 8, repair: 9, missiles: 12, laser: 10, nuke: 10, boost: 11,
+        missile: 4, shell: 4, lock: 9, strike: 11, burn: 9, mushroom: 12 },
+      overlays: { missile: { w: 112, h: 52 }, shell: { w: 168, h: 80 }, lock: { w: 168, h: 224, feet: 208, scale: 1.2 },
+        strike: { w: 240, h: 240, feet: 224, scale: 1.3 }, burn: { w: 240, h: 240, feet: 224, scale: 1.2 },
+        mushroom: { w: 272, h: 240, feet: 228, scale: 1.6 } } },
+    passive: {
+      id: 'warmech-regenerator', name: 'Regenerator', icon: 'art/warmech-regenerator-px36.png', anim: 'repair',
+      description: 'Warmech heals 10 health every turn, reduced to 5 while at 50 health or below. Any excess healing beyond 100 health is converted into destructible defense, up to a maximum of 30 destructible defense from this passive.',
+      // Heals as he ends each of his turns (kito, Dec 29: effects act as their user ends a turn).
+      regenerator: { amount: 10, low: 5, lowAt: 50, defenseMax: 30 },
+    },
+    skills: [
+      {
+        id: 'warmech-war-missiles', name: 'War Missiles', icon: 'art/warmech-war-missiles-px36.png', anim: 'missiles',
+        description: 'Marks one enemy for 2 turns and a random enemy for 3 turns. When a mark expires, that enemy takes 15 damage that bypasses invulnerability. This damage is increased by 10 if the enemy is stunned by Nuclear Strike. Multiple marks may coexist. This skill cannot be reflected.',
+        // kito's sheet: Physical, Instant, and "This skill cannot be reflected" (the Unreflectable tag). The random enemy can
+        // be the one he picked: "Multiple marks may coexist".
+        cost: ['random', 'random'], cooldown: 1, classes: ['Physical', 'Instant', 'Unreflectable'], target: 'enemy',
+        effects: [{ type: 'timedHit', amount: 15, turns: 2, bypass: true, stunBonus: 10 },
+          { type: 'timedHit', amount: 15, turns: 3, bypass: true, stunBonus: 10, on: 'randomEnemy' }],
+        // A missile flies to each enemy it marks and locks on; when the mark expires a missile dives on them.
+        markFx: { projectile: 'missile', overlay: 'lock' }, detonateFx: { overlay: 'strike' },
+      },
+      {
+        id: 'warmech-war-lasers', name: 'War Lasers', icon: 'art/warmech-war-lasers-px36.png', anim: 'laser', beam: 'beam', overlay: 'burn', overlayWait: 0,
+        description: 'Deals 15 affliction damage to all enemies for 2 turns. During this time, whenever an enemy uses a new harmful skill on Warmech, that enemy takes 10 affliction damage.',
+        cost: ['strength', 'random'], cooldown: 4, classes: ['Affliction', 'Ongoing'], target: 'enemies',
+        effects: [{ type: 'afflict', amount: 15, turns: 2 }, { type: 'thorns', amount: 10, turns: 2, on: 'self' }],
+        thornsFx: { overlay: 'burn' },
+      },
+      {
+        id: 'warmech-nuclear-strike', name: 'Nuclear Strike', icon: 'art/warmech-nuclear-strike-px36.png', anim: 'nuke',
+        description: 'Marks one enemy for 2 turns. When the mark expires, if the enemy is targetable, they take 45 damage and have their physical and tactical skills stunned for 2 turns.',
+        // kito's sheet: Magical, Action (Ongoing): the mark pauses while he is stunned or they are invulnerable, so it only
+        // strikes an enemy he can target when it expires.
+        cost: ['intelligence', 'random'], cooldown: 3, classes: ['Magical', 'Ongoing'], target: 'enemy',
+        effects: [{ type: 'timedHit', amount: 45, turns: 2, stun: 2, against: ['Physical', 'Tactical'] }],
+        markFx: { overlay: 'lock' }, detonateFx: { projectile: 'shell', overlay: 'mushroom', shake: true },
+      },
+      {
+        id: 'warmech-war-booster-blowback', name: 'War Booster Blowback', icon: 'art/warmech-war-booster-blowback-px36.png', anim: 'cast',
+        description: 'For 1 turn, the first enemy to use a new harmful skill on Warmech takes 40 affliction damage, and all War Missiles marks on that enemy immediately activate. This skill is invisible.',
+        // kito's sheet: Affliction, Instant, and "This skill is invisible" (the Invisible tag).
+        cost: ['strength', 'strength'], cooldown: 3, classes: ['Affliction', 'Instant', 'Invisible'], target: 'self',
+        effects: [{ type: 'blowback', amount: 40, turns: 1, detonates: 'warmech-war-missiles' }],
+        // When it goes off, his boosters fire and the attacker burns.
+        blowbackFx: { anim: 'boost', overlay: 'burn' },
+      },
+    ],
+  };
+
   const roster = [
     warrior,
     monk,
@@ -1238,6 +1325,7 @@
     marilith, // before Tiamat (kito, Dec 28)
     kraken, // between Marilith and Tiamat: Marilith unlocks him and he unlocks Tiamat (kito, Dec 28)
     tiamat,
+    warmech, // the last boss for now (kito, Dec 30)
   ];
 
   const aether = {

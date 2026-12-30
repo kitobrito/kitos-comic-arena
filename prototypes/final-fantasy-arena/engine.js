@@ -32,7 +32,9 @@
     // Knight (kito, Dec 29): Sword Lunge's taunt, and Shield Throw ending their active harmful non-Instant skills.
     'taunt', 'cancelActive',
     // Black Wizard (kito, Dec 29): QAKE leaves enemies Fractured and ZAP! leaves them Electrified.
-    'fracture', 'electrify', 'slow', 'boltStun', 'execute']);
+    'fracture', 'electrify', 'slow', 'boltStun', 'execute',
+    // Warmech (kito, Dec 30): War Missiles' and Nuclear Strike's marks.
+    'timedHit']);
   // White Mage's Silence: while it lasts, a skill the target uses keeps only these.
   const DAMAGING = new Set(['damage', 'afflict', 'comboStrike', 'channel', 'chain', 'bleed', 'leech', 'execute']);
   // The Vampire Lord's skills that do more to a target at this much health or less.
@@ -168,10 +170,17 @@
   /** Whether a harmful skill can reach them: Bypassing gets through invulnerability, but never through Stealth. */
   const reachable = (game, unit, skill) => !stealthed(game, unit) && (bypassing(skill) || !invulnerable(game, unit, skill));
   // A stun can stop every skill, or only harmful or only helpful ones (Red Mage's improved Thundera and Blizzard).
-  const stunned = (game, unit, depth = 0) => statusesOf(game, unit, 'stun', depth).some(status => !status.only) || has(game, unit, 'sleep', depth);
+  const stunned = (game, unit, depth = 0) => statusesOf(game, unit, 'stun', depth).some(status => !status.only && !status.against?.length) ||
+    has(game, unit, 'sleep', depth);
+  /**
+   * Nuclear Strike (kito's sheet, Dec 30: "have their physical and tactical skills stunned for 2 turns"): a stun with
+   * `against: [classes]` stops only their skills of those damage classes.
+   */
+  const stunnedClass = (game, unit, classes, depth = 0) => statusesOf(game, unit, 'stun', depth)
+    .some(status => status.against?.length && matches(status.against, classes || []));
   const stunnedFor = (game, unit, harmful, depth = 0) => stunned(game, unit, depth) ||
     statusesOf(game, unit, 'stun', depth).some(status => status.only === (harmful ? 'harmful' : 'helpful'));
-  const blocked = (game, unit, skill) => stunnedFor(game, unit, isHarmful(skill)) || has(game, unit, 'busy');
+  const blocked = (game, unit, skill) => stunnedFor(game, unit, isHarmful(skill)) || stunnedClass(game, unit, classesOf(skill)) || has(game, unit, 'busy');
   // A skill for one ally or one enemy (Focused Holy) can be picked while either of its two uses can.
   const blockedAll = (game, unit, skill) => (skill?.target === 'anyone'
     ? blocked(game, unit, sided(skill, true)) && blocked(game, unit, sided(skill, false)) : blocked(game, unit, skill));
@@ -186,7 +195,7 @@
     if (!status.action || status.action === 'Instant') return null;
     const caster = game.teams[status.casterSide]?.[status.casterSlot];
     if (!caster || !caster.alive) return 'dead';
-    if (stunnedFor(game, caster, status.castHarmful, depth + 1)) return 'stunned';
+    if (stunnedFor(game, caster, status.castHarmful, depth + 1) || stunnedClass(game, caster, status.classes, depth + 1)) return 'stunned';
     if (status.harmful && unit.side !== status.casterSide && (stealthed(game, unit, depth + 1) ||
         (!status.bypassing && invulnerable(game, unit, { classes: status.classes }, depth + 1)))) return 'invulnerable';
     return null;
@@ -387,7 +396,11 @@
     // Awakening Breath (kito, Dec 29: "This skill may be used even while stunned"): `whileStunned` skills ignore stuns and sleep.
     if (stunned(game, unit) && !skill.whileStunned) return { ok: false, reason: `${unit.fighter.name} is stunned.` };
     if (has(game, unit, 'busy')) return { ok: false, reason: `${unit.fighter.name} can't use a new skill during ${statusesOf(game, unit, 'busy')[0].label}.` };
-    if (blockedAll(game, unit, skill) && !skill.whileStunned) return { ok: false, reason: `${unit.fighter.name}'s ${isHarmful(skill) ? 'harmful' : 'helpful'} skills are stunned.` };
+    if (blockedAll(game, unit, skill) && !skill.whileStunned) {
+      const byClass = statusesOf(game, unit, 'stun').find(status => status.against?.length && matches(status.against, classesOf(skill)));
+      if (byClass) return { ok: false, reason: `${unit.fighter.name}'s ${byClass.against.join(' and ')} skills are stunned.` };
+      return { ok: false, reason: `${unit.fighter.name}'s ${isHarmful(skill) ? 'harmful' : 'helpful'} skills are stunned.` };
+    }
     if (readyTurn(game, unit, index) > game.turn) return { ok: false, reason: `On cooldown for ${cooldownLeft(game, unit, index)} more turn(s).` };
     if (skill.requires?.stealth && !stealthed(game, unit)) return { ok: false, reason: `${skill.name} may only be used from Stealth.` };
     // Shield Slam and Shield Guard (kito, Dec 29: "This cannot be used without his shield"): not while his shield is thrown.
@@ -520,7 +533,7 @@
       else target.statuses.push(status);
     } else target.statuses.push(status);
     events.push({ type: 'status', target: ref(target), kind: status.kind, harmful: status.harmful, skill: skill.name,
-      ...(status.kind === 'healBlock' || status.kind === 'blind' ? { actor: ref(source) } : {}),
+      ...(status.kind === 'healBlock' || status.kind === 'blind' || status.kind === 'timedHit' ? { actor: ref(source) } : {}),
       ...(status.invisible ? { invisible: true, caster: ref(source) } : {}) });
     return status;
   }
@@ -891,6 +904,33 @@
     if (alreadyDamaged) lowerDamage(game, source, target, 5, passive, events, true);
   }
 
+  /**
+   * Warmech (kito's sheet, Dec 30). A `timedHit` mark strikes: War Missiles' "15 damage that bypasses invulnerability ...
+   * increased by 10 if the enemy is stunned by Nuclear Strike" (`stunBonus`: more if the mark's user has them stunned),
+   * Nuclear Strike's "if the enemy is targetable, they take 45 damage and have their physical and tactical skills stunned
+   * for 2 turns". A mark that doesn't bypass strikes only an enemy its user can target then; nothing gets through Stealth.
+   * The mark ends either way.
+   */
+  function detonate(game, status, unit, events) {
+    status.until = game.turn;
+    if (!unit.alive) return;
+    const source = game.teams[status.casterSide]?.[status.casterSlot] || unit;
+    const skill = { name: status.skill, id: status.skillId, icon: status.icon, classes: status.classes, unignorable: status.unignorable,
+      effects: [{ type: 'timedHit' }] };
+    if (stealthed(game, unit) || (!status.bypass && invulnerable(game, unit, skill))) {
+      events.push({ type: 'cancel', target: ref(unit), skill: status.skill, kind: status.kind, why: 'invulnerable' });
+      game.log.push(`${status.skill} can't reach ${unit.fighter.name}.`);
+      return;
+    }
+    const stunnedByUser = fromCaster(game, unit, 'stun', source).length > 0;
+    events.push({ type: 'detonate', actor: ref(source), target: ref(unit), skillId: status.skillId, skill: status.skill });
+    game.log.push(`${source.fighter.name}'s ${status.skill} strikes ${unit.fighter.name}.`);
+    hurt(game, source, unit, status.amount + (stunnedByUser ? status.stunBonus || 0 : 0), skill, events, { fromSkill: true });
+    if (status.stunTurns && unit.alive) {
+      apply(game, source, unit, { type: 'stun', turns: status.stunTurns, against: status.stunAgainst }, skill, events, { scale: 1, bonus: 0 });
+    }
+  }
+
   /** One effect on one target. ctx: { bonus, scale } for this cast (Spellbook, Flurry, Dual Wield). */
   function apply(game, source, target, effect, skill, events, ctx) {
     if (!target.alive && !(effect.type === 'heal' && effect.revives)) return;
@@ -1251,6 +1291,20 @@
         addStatus(game, source, target, effect, skill, events, { blinds: Boolean(effect.blinds) });
         game.log.push(`${source.fighter.name}'s ${skill.name}: harmful skills on ${target.fighter.name}'s team go to ${target.fighter.name}.`);
         break;
+      // Warmech (kito, Dec 30): a mark that strikes as the user ends its last turn (see tick and detonate). Marks coexist.
+      case 'timedHit':
+        addStatus(game, source, target, effect, skill, events, { bypass: Boolean(effect.bypass), stunBonus: effect.stunBonus || 0,
+          stunTurns: effect.stun || 0, stunAgainst: effect.against });
+        if (!tagged(skill, 'Invisible')) game.log.push(`${source.fighter.name}'s ${skill.name} locks on to ${target.fighter.name}.`);
+        break;
+      // War Lasers: enemies who use a new harmful skill on them take damage (see execute).
+      case 'thorns':
+        addStatus(game, source, target, effect, skill, events, { harmful: false });
+        break;
+      // War Booster Blowback: the first enemy to use a new harmful skill on them is blasted (see execute).
+      case 'blowback':
+        addStatus(game, source, target, effect, skill, events, { harmful: false, detonates: effect.detonates });
+        break;
       case 'defense': case 'invulnerable': case 'stun': case 'mode': case 'sleep': case 'boost':
       case 'counter': case 'reflect': case 'ignore': case 'fracture': case 'electrify':
         addStatus(game, source, target, effect, skill, events);
@@ -1502,6 +1556,44 @@
           };
         }
       }
+      // War Lasers (kito's sheet, Dec 30: "whenever an enemy uses a new harmful skill on Warmech, that enemy takes 10
+      // affliction damage") and War Booster Blowback ("the first enemy to use a new harmful skill on Warmech takes 40
+      // affliction damage, and all War Missiles marks on that enemy immediately activate"): owed by this skill once it is
+      // done (hit, missed or countered), once for each Warmech it was used on. Blowback is used up by the first one.
+      if (isHarmful(skill)) {
+        const punish = [];
+        for (const target of hit) {
+          if (target.side === unit.side) continue;
+          for (const status of statusesOf(game, target, 'thorns')) punish.push({ status, kind: 'thorns' });
+          const blast = statusesOf(game, target, 'blowback')[0];
+          if (blast) { blast.until = game.turn; punish.push({ status: blast, kind: 'blowback' }); }
+        }
+        if (punish.length) {
+          const before = retaliate;
+          retaliate = () => {
+            if (before) before();
+            for (const { status, kind } of punish) {
+              if (!unit.alive || game.winner !== null) break;
+              const striker = game.teams[status.casterSide]?.[status.casterSlot];
+              if (!striker) continue;
+              const from = fromStatusOf(status);
+              // War Lasers is Ongoing: like its own damage, it pauses on an enemy who is invulnerable to it.
+              if (kind === 'thorns' && !reachable(game, unit, from)) continue;
+              events.push({ type: kind, actor: ref(striker), target: ref(unit), skill: status.skill, skillId: status.skillId });
+              game.log.push(`${status.skill} strikes back at ${unit.fighter.name}.`);
+              hurt(game, striker, unit, status.amount, from, events, { fromSkill: true });
+              if (kind === 'blowback' && status.detonates) {
+                for (const mark of live(game, unit, 'timedHit')) {
+                  if (mark.skillId !== status.detonates || mark.casterSide !== status.casterSide || mark.casterSlot !== status.casterSlot) continue;
+                  if (!unit.alive) break;
+                  detonate(game, mark, unit, events);
+                }
+              }
+              checkWinner(game);
+            }
+          };
+        }
+      }
       const boosted = affinityMatch(unit, skill);
       // An Invisible skill's use is hidden from the other team (Tentacle Counter, kito Dec 28: "make the counter invisible").
       events.push({ type: 'cast', actor: ref(unit), skill: entry.skill, skillId: skill.id, characterId: unit.id,
@@ -1748,6 +1840,7 @@
   /** One round of the effects above, for the side whose turn it is. */
   function tick(game, side, events) {
     const again = new Set();
+    const strikes = [];
     for (const team of game.teams) for (const unit of team) {
       for (const status of unit.statuses.slice()) {
         if (status.casterSide !== side || status.until <= game.turn || !unit.alive) continue;
@@ -1771,6 +1864,8 @@
             hurt(game, source, target, status.amount, { ...skill, repeatHitBonus: status.repeatHitBonus }, events, { fromSkill: true });
           }
         }
+        // A mark on its last turn strikes as its user ends that turn (after the other effects, below).
+        if (status.kind === 'timedHit' && status.until - game.turn <= 2) strikes.push({ status, unit });
         if (status.kind === 'regen') regen(game, source, unit, status.amount, skill, events);
         if (status.kind === 'mend') mend(game, source, unit, status.amount, skill, events);
         if (status.kind === 'guardian') mend(game, source, unit, status.amount, { ...skill, id: status.skillId }, events, { guardian: true });
@@ -1819,6 +1914,47 @@
         }
       }
     }
+    // Marks that stun strike first, so a War Missiles mark expiring the same turn gets its bonus on the stunned enemy.
+    strikes.sort((a, b) => (b.status.stunTurns ? 1 : 0) - (a.status.stunTurns ? 1 : 0));
+    for (const { status, unit } of strikes) {
+      if (status.until <= game.turn) continue;
+      detonate(game, status, unit, events);
+      checkWinner(game);
+      if (game.winner !== null) return;
+    }
+    for (const unit of living(game, side)) regenerate(game, unit, events);
+  }
+
+  /**
+   * Warmech's Regenerator (kito's sheet, Dec 30): "Warmech heals 10 health every turn, reduced to 5 while at 50 health or
+   * below. Any excess healing beyond 100 health is converted into destructible defense, up to a maximum of 30 destructible
+   * defense from this passive." It heals as he ends each of his turns. The defense stays until it is broken, and the
+   * passive's defense never holds more than 30 at once. Blocked healing heals nothing and gives no defense.
+   */
+  function regenerate(game, unit, events) {
+    const passive = unit.fighter.passive;
+    const regen = passive?.regenerator;
+    if (!regen || !unit.alive) return;
+    if (has(game, unit, 'healBlock')) return;
+    const amount = unit.hp <= (regen.lowAt ?? LOW_HP) ? regen.low ?? regen.amount : regen.amount;
+    const healed = restoreHealth(game, unit, amount);
+    const excess = amount - healed;
+    events.push({ type: 'regenerate', target: ref(unit), skillId: passive.id });
+    events.push({ type: 'heal', target: ref(unit), amount: healed, hp: unit.hp, skill: passive.name });
+    if (healed) game.log.push(`${unit.fighter.name}'s ${passive.name} heals ${unit.fighter.name} for ${healed}.`);
+    if (excess <= 0 || !regen.defenseMax) return;
+    const held = live(game, unit, 'defense').find(status => status.skillId === passive.id);
+    const room = regen.defenseMax - (held ? held.left : 0);
+    const add = Math.min(excess, room);
+    if (add <= 0) return;
+    if (held) {
+      held.left += add; held.amount = held.left;
+      events.push({ type: 'status', target: ref(unit), kind: 'defense', harmful: false, skill: passive.name });
+    } else {
+      addStatus(game, unit, unit, { type: 'defense', amount: add, permanent: true }, { ...passive, classes: ['Tactical', 'Instant'] }, events, { harmful: false });
+    }
+    events.push({ type: 'defenseUp', target: ref(unit), amount: add, skill: passive.name });
+    game.log.push(`${unit.fighter.name}'s ${passive.name} turns ${add} extra healing into destructible defense.`);
   }
 
   /** Pass the turn: ongoing effects act (if they haven't yet), effects that ran out end, and the new side gains aether. */
@@ -1892,6 +2028,7 @@
       if (effect.type === 'caltrops') score += 6;
       if (effect.type === 'blind') score += effect.full ? 10 : 6;
       if (effect.type === 'silence' || effect.type === 'taunt') score += 6;
+      if (effect.type === 'timedHit') score += effect.amount * 0.8 + (effect.stun ? 10 : 0);
     }
     if (skill.target === 'enemies' || skill.target === 'everyone') score *= 1.5;
     if (skill.target === 'twoEnemies' || skill.target === 'randomEnemies') score *= 1.3;
@@ -1931,7 +2068,7 @@
 
   return {
     AETHER, AETHER_WORDS, COST_TYPES, MAX_HP, EXCHANGE_COST, ITEMS, HARMFUL, DAMAGING, DAMAGE_CLASSES, ACTION_TYPES, TAGS, IGNORES,
-    classesOf, actionOf, tagged, bypassing, halted, effectsOn, stealthed, sided,
+    classesOf, actionOf, tagged, bypassing, halted, effectsOn, stealthed, sided, stunnedClass,
     LOW_HP, create, active, unitAt, living, statusesOf, has, invulnerable, stunned, blocked, skillAt, modeStacks, total, affordable, autoPayment, targets, usable,
     cooldownLeft, effectiveSkill, affinityMatch, planCosts, checkPlan, checkPayment, execute, endTurn, exchange, surrender,
     botPlan, isHarmful, seeded, applyTurn, replay,
