@@ -94,6 +94,36 @@ module.exports = function createFinalFantasyWinRates({ resolveUser, getCollectio
         return { status: 200, body: { since: since ? since.toISOString() : null, battles, characters } };
     }
 
+    async function playerHistory(name) {
+        const store = getCollection(RESULTS);
+        if (!store?.find || !store?.aggregate) return null;
+        const participant = { name, bot: { $ne: true } };
+        const filter = { sides: { $elemMatch: participant }, mode: { $in: MODES }, winner: { $in: [0, 1] } };
+        const [matches, totals] = await Promise.all([
+            store.find(filter, { projection: { mode: 1, endedAt: 1, winner: 1, sides: 1 } })
+                .sort({ endedAt: -1, _id: -1 }).limit(12).toArray(),
+            store.aggregate([
+                { $match: filter },
+                { $unwind: { path: '$sides', includeArrayIndex: 'side' } },
+                { $match: { 'sides.name': name, 'sides.bot': { $ne: true } } },
+                { $group: { _id: '$mode', battles: { $sum: 1 },
+                    wins: { $sum: { $cond: [{ $eq: ['$winner', '$side'] }, 1, 0] } } } },
+            ]).toArray(),
+        ]);
+        return {
+            matches: matches.flatMap(match => {
+                const own = match.sides.findIndex(side => side.name === name && !side.bot);
+                const opponent = match.sides[1 - own];
+                return own < 0 || !opponent ? [] : [{
+                    mode: match.mode, endedAt: match.endedAt, won: match.winner === own,
+                    team: match.sides[own].team, opponent: opponent.name,
+                    enemyTeam: opponent.team, computer: opponent.bot === true,
+                }];
+            }),
+            records: Object.fromEntries(totals.map(row => [row._id, { wins: row.wins, losses: row.battles - row.wins }])),
+        };
+    }
+
     async function practice(user, body) {
         if (!validTeam(body?.team) || !validTeam(body?.enemy) || typeof body?.won !== 'boolean') {
             return { status: 400, body: { error: 'That battle can\'t be counted.' } };
@@ -134,6 +164,7 @@ module.exports = function createFinalFantasyWinRates({ resolveUser, getCollectio
     }
     // matchmaking.cjs saves each finished online battle through this.
     handler.save = save;
+    handler.playerHistory = playerHistory;
     return handler;
 };
 module.exports.tally = tally;

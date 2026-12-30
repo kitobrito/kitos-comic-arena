@@ -14,6 +14,16 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-player-profile',
+    id: '6a211c11000000000000015d',
+    date: '2026-12-30',
+    title: 'Your Fantasy Arena profile',
+    paragraphs: [
+      'Open View Profile on the homepage to see your Ranked stats, recent matches and players near your level.',
+    ],
+    link: { text: 'View Profile', href: '/fantasy/profile' },
+  },
+  {
     key: 'ff-arena-custom-appearance',
     id: '6a211c11000000000000015c',
     date: '2026-12-30',
