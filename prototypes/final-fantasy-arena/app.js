@@ -371,10 +371,24 @@
     const now = battle.shown?.get(shownKey(ref));
     if (now) Object.assign(now, change);
   }
+  // Ammo (kito, Dec 30: "add ammo to ninjas shuriken and make it more obvious how many are left"): a skill with a set
+  // number of uses a battle (the Ninja's 3 Shuriken) shows how many are left, as far as the turn has played.
+  const ammoSkillOf = fighterUnit => fighterUnit.fighter.skills.find(skill => skill?.uses);
+  const ammoLeft = (fighterUnit, skill) => Math.max(0, skill.uses - ((battle.shown ? shownOf(fighterUnit).used : fighterUnit.used)?.[skill.id] || 0));
+  const ammoStars = (left, most) => Array.from({ length: most }, (_, i) => el('i', { class: i < left ? 'on' : '' }));
+  /** Its uses left on a skill's picture: a big number and one shuriken per use, or nothing once it's spent or swapped. */
+  function ammoTag(fighterUnit, index, where) {
+    const base = fighterUnit.fighter.skills[index];
+    if (!base?.uses || !battle.game || E.skillAt(battle.game, fighterUnit, index) !== base) return null;
+    const left = ammoLeft(fighterUnit, base);
+    return el('span', { class: `ff-ammo-tag ${where}${left <= 1 ? ' is-low' : ''}`, dataset: { ammo: String(left) },
+      title: `${left} of ${base.uses} ${base.name} left this battle`, 'aria-label': `${left} of ${base.uses} ${base.name} left this battle` },
+    el('b', {}, String(left)), el('span', { class: 'ff-ammo-stars' }, ...ammoStars(left, base.uses)));
+  }
   /** Works out one step of a turn (run gives its events) and plays it, showing health and falls as they happen. */
   async function playStep(game, run) {
     const shown = new Map(game.teams.flat().map(fighterUnit => [shownKey(fighterUnit), { hp: fighterUnit.hp, alive: fighterUnit.alive, executed: fighterUnit.executed, wrath: fighterUnit.wrath || 0,
-      stealth: fighterUnit.statuses.some(status => status.kind === 'stealth' && status.until > game.turn) }]));
+      used: { ...(fighterUnit.used || {}) }, stealth: fighterUnit.statuses.some(status => status.kind === 'stealth' && status.until > game.turn) }]));
     battle.shown = shown;
     try {
       await playEvents(run());
@@ -428,7 +442,15 @@
   }
   function passiveBadge(fighterUnit) {
     const passive = fighterUnit.fighter.passive;
-    if (!passive || !standing(fighterUnit)) return null;
+    if (!standing(fighterUnit)) return null;
+    // The Ninja's Shuriken: her ammo left, one shuriken each, and the badge turns red once she's out.
+    const ammoSkill = ammoSkillOf(fighterUnit);
+    if (ammoSkill) {
+      const left = ammoLeft(fighterUnit, ammoSkill);
+      return counterBadge('ammo', 'AMMO', left, ammoSkill.uses,
+        `${ammoSkill.name}: ${left} of ${ammoSkill.uses} left${left ? '' : `, ${ammoSkill.swap ? `the slot is ${ammoSkill.swap.name} now` : 'used up'}`}`, left ? (left === 1 ? ' is-low' : '') : ' is-empty');
+    }
+    if (!passive) return null;
     if (passive.comboMax) return counterBadge('', 'COMBO', fighterUnit.combo, passive.comboMax, `${passive.name}: ${fighterUnit.combo} of ${passive.comboMax} combo points`);
     if (passive.luckMax) return counterBadge('luck', 'LUCK', fighterUnit.luck, passive.luckMax, `${passive.name}: ${fighterUnit.luck} of ${passive.luckMax} Luck points`);
     if (passive.wrathMax) {
@@ -670,7 +692,7 @@
             onclick: () => clickSkill(fighterUnit, index), onmouseenter: () => showSkill(fighterUnit, index),
           }, el('img', { src: skill.icon, alt: '' }), cooldown && fighterUnit.alive
             ? el('span', { class: 'ff-cd', 'aria-label': `${cooldown} turn${cooldown === 1 ? '' : 's'} of cooldown left` }, String(cooldown)) : null,
-          costUp(skill, live, 'is-desk'));
+          costUp(skill, live, 'is-desk'), ammoTag(fighterUnit, index, 'is-desk'));
         })),
         effects(fighterUnit)), fighterUnit, '.ff-skills, .ff-queued');
     }));
@@ -771,7 +793,7 @@
     if (battle.game && base?.uses) {
       const left = Math.max(0, base.uses - (fighterUnit.used?.[base.id] || 0));
       notes.push(skill === base.swap ? `Out of ${base.name}, so this slot is ${skill.name} for the rest of the battle.`
-        : `${left} of ${base.uses} ${base.name} uses left this battle.`);
+        : `Ammo: ${left} of ${base.uses} ${base.name} left this battle.${left === 1 ? ' This is her last one.' : ''}`);
     }
     if (battle.game && base?.tools) notes.push(`Ninja Tools: slot 3 is ${skill.name} this turn. It changes to another tool next turn.`);
     if (battle.game && skill.requires?.stealth && !E.stealthed(battle.game, fighterUnit) && fighterUnit.alive) notes.push(`Only from Stealth: use Smoke Bomb or Kaginawa first.`);
@@ -1074,10 +1096,16 @@
         },
       }, el('img', { src: skill.icon, alt: '' }),
       cooling ? el('span', { class: 'pb-cd', 'aria-label': `${cooldown} turn${cooldown === 1 ? '' : 's'} of cooldown left` }, String(cooldown)) : null,
-      costUp(skill, live, 'is-phone'),
+      costUp(skill, live, 'is-phone'), ammoTag(fighterUnit, index, 'is-phone'),
       el('span', { class: 'pb-skill-name' }, skill.name),
       el('span', { class: 'pb-skill-cost' }, costCrystals(live.cost),
-        el('span', {}, cooldown && fighterUnit.alive ? `CD ${cooldown}` : live.cooldown ? `CD ${live.cooldown}` : '—')));
+        el('span', {}, cooldown && fighterUnit.alive ? `CD ${cooldown}` : live.cooldown ? `CD ${live.cooldown}` : '—'),
+        ...(() => {
+          const base = fighterUnit.fighter.skills[index];
+          if (!base?.uses || skill !== base) return [];
+          const left = ammoLeft(fighterUnit, base);
+          return [el('span', { class: `pb-ammo-left${left <= 1 ? ' is-low' : ''}` }, `${left} left`)];
+        })()));
     });
     const passive = fighterUnit.fighter.passive;
     const passiveNow = !passive ? '' : passive.comboMax ? `${fighterUnit.combo} of ${passive.comboMax} combo points. `
@@ -1230,7 +1258,7 @@
       },
     }, el('img', { src: skill.icon, alt: '' }),
     cooling ? el('span', { class: 'cl-cd', 'aria-label': `${cooldown} turn${cooldown === 1 ? '' : 's'} of cooldown left` }, String(cooldown)) : null,
-    costUp(skill, live, 'is-classic'));
+    costUp(skill, live, 'is-classic'), ammoTag(fighterUnit, index, 'is-classic'));
   }
 
   function renderClassic({ me, them, turn, mine, candidates, pool, randomReserved }) {
@@ -1294,7 +1322,7 @@
           const cooling = cooldown > 0 && peeked.alive;
           return el('button', { type: 'button', class: `cl-peek-skill${cooling ? ' is-cooling' : ''}`, title: skill.name, 'aria-label': `${peeked.fighter.name}: ${skill.name}`,
             onclick: () => showSkill(peeked, index) }, el('img', { src: skill.icon, alt: '' }),
-          cooling ? el('span', { class: 'cl-cd' }, String(cooldown)) : null);
+          cooling ? el('span', { class: 'cl-cd' }, String(cooldown)) : null, ammoTag(peeked, index, 'is-classic'));
         }),
         passive ? el('button', { type: 'button', class: 'cl-peek-skill is-passive', title: `Passive: ${passive.name}`, 'aria-label': `${peeked.fighter.name}: passive ${passive.name}`,
           onclick: () => showPassive(peeked) }, el('img', { src: passive.icon, alt: '' }), el('b', {}, 'P')) : null));
@@ -2370,6 +2398,24 @@
           if (target?.fighter.passive) fx(() => window.FFArenaSfx?.skill(target.fighter.passive));
           number(event.target, `WRATH ${event.wrath}`, 'small');
           await wait(220);
+          break;
+        }
+        case 'ammo': {
+          // A throw used: one shuriken goes dark on her badge and skill, and the number left shows over her.
+          const left = Math.max(0, event.uses - event.used);
+          const shown = battle.shown?.get(shownKey(event.target));
+          if (shown) shown.used = { ...shown.used, [event.skillId]: event.used };
+          for (const node of cardsOf(event.target)) {
+            const badge = node.querySelector('.ff-ammo');
+            if (!badge) continue;
+            badge.querySelectorAll('i').forEach((star, i) => star.classList.toggle('on', i < left));
+            badge.dataset.ammo = String(left);
+            badge.classList.toggle('is-low', left === 1);
+            badge.classList.toggle('is-empty', left === 0);
+            const count = badge.querySelector('.ff-badge-count');
+            if (count) count.textContent = `${left}/${event.uses}`;
+          }
+          number(event.target, left ? `${left} LEFT` : `OUT OF ${event.name.toUpperCase()}`, `small ammo${left ? '' : ' is-empty'}`);
           break;
         }
         case 'luck': {

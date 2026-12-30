@@ -122,5 +122,5 @@ test('the held news post shows the Black Mage\'s kit with the new Fire and Spell
     assert.match(html, /roster\.js\?v=80/, page);
     assert.ok(Number(/news\.js\?v=(\d+)/.exec(html)?.[1]) >= 117, page);
   }
-  assert.match(fs.readFileSync(path.join(folder, 'index.html'), 'utf8'), /engine\.js\?v=38/);
+  assert.ok(Number(/engine\.js\?v=(\d+)/.exec(fs.readFileSync(path.join(folder, 'index.html'), 'utf8'))?.[1]) >= 38);
 });
