@@ -47,6 +47,8 @@
     electrify: () => 'Electrified',
     // Warmech (kito, Dec 30): War Missiles and Nuclear Strike lock on to them.
     timedHit: () => 'Locked On',
+    // Red Wizard (kito, Dec 30): his Arcane Resonance stacks on them, as a count ("2 Resonance"; the effect box shows "2/3").
+    resonance: status => (status.stacks > 0 ? `${status.stacks} Resonance` : null),
     channel: status => status.classes?.includes('Affliction') ? 'Afflicted' : status.endless ? 'Coiled' : null,
   };
   // Helpful effects with a name over the head (kito, Dec 29: "for being in stealth make sure to put it above the ninja's

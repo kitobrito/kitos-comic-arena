@@ -12,7 +12,7 @@
   const E = window.FFArenaEngine;
   const NEWS = window.FFArenaNews || [];
   // Bump when battle sprite sheets (art/sprites/) are recut, so browsers drop their cached copies.
-  const SPRITE_VERSION = 'warmech-1';
+  const SPRITE_VERSION = 'red-wizard-1';
   // Missions (missions.js): a fighter with a mission stays locked until it's done. Kept in this browser for now.
   const M = window.FFArenaMissions;
   let missionState = M ? M.load() : { wins: {}, done: [] };
@@ -613,6 +613,7 @@
     reduce: status => `Takes ${status.percent ? `${status.percent}%` : status.amount} less damage${status.against?.length ? ` from ${status.against.join(' and ')} skills` : ''}.${status.unpierceable ? ' Works on piercing damage.' : ''}`,
     // Evasion Guard (kito, Dec 29): "will miss".
     counter: status => status.miss ? `The next harmful ${status.against?.length ? `${status.against.join(' or ')} ` : ''}skill used on them misses${status.amount ? `, and its user takes ${status.amount} damage` : ''}.`
+      : status.every ? `Counters every enemy who uses a new skill on them${status.amount ? `, dealing ${status.amount}${status.classes?.includes('Affliction') ? ' affliction' : ''} damage to each` : ''}.`
       : `Counters the first harmful ${status.against?.length ? `${status.against.join(' or ')} ` : ''}skill used on them${status.amount ? `, dealing ${status.amount} damage to its user` : ''}${status.stunTurns ? ` and stunning them for ${status.stunTurns} turn${status.stunTurns === 1 ? '' : 's'}` : ''}.`,
     // Kraken (kito, Dec 28).
     blind: status => (status.full ? 'Fully blinded: a harmful skill they use misses, of any class. Ends when they use a new skill.'
@@ -673,6 +674,9 @@
     // White Wizard (kito, Dec 30).
     mend: status => `Heals ${status.amount} each turn from ${status.source}.`,
     guardian: status => `A guardian angel watches over them: it heals them ${status.amount} each turn, and if they die their health is set to ${status.revive || 30} instead, they are made Invulnerable for 1 turn, and it ends.`,
+    // Red Wizard (kito, Dec 30).
+    resonance: status => `Arcane Resonance: ${status.stacks} of ${status.max || 3} stacks from ${status.source}. At ${status.max || 3} stacks they are removed and they take 15 affliction damage that can't be ignored.`,
+    discount: status => (status.free ? `Dualcast is free to cast this turn.` : `Dualcast costs ${status.amount} less random Aether this turn.`),
     cap: status => `Protera: the next ${status.uses} enemy damaging skill${status.uses === 1 ? '' : 's'} that deal${status.uses === 1 ? 's' : ''} them damage will have ${status.uses === 1 ? 'its' : 'their'} damage capped to ${status.amount}.`,
   };
   // Why an Ongoing effect is paused right now, added to its text.
@@ -684,9 +688,9 @@
   // Ink Supremacy's runs out after 2 turns too, so it counts down.
   const endlessBlind = status => status.kind === 'blind' && status.until >= Number.MAX_SAFE_INTEGER;
   const effectTime = (status, left) => status.kind === 'cap' ? `${status.uses} damaging skill${status.uses === 1 ? '' : 's'} left` : endlessBlind(status) ? 'Until they miss' : status.kind === 'blind' && !status.full ? `${left} turn${left === 1 ? '' : 's'} left, or until they miss` :
-    status.kind === 'stealth' || status.kind === 'blind' ? `${left} turn${left === 1 ? '' : 's'} left, or until a new skill` : status.kind === 'fastChannel' || status.untilUsed ? 'Until used' : status.permanent ? 'Permanent' : status.endless ? 'Until it ends' : `${left} turn${left === 1 ? '' : 's'} left`;
+    status.kind === 'resonance' ? 'Permanent, until the 3rd stack' : status.kind === 'stealth' || status.kind === 'blind' ? `${left} turn${left === 1 ? '' : 's'} left, or until a new skill` : status.kind === 'fastChannel' || status.untilUsed ? 'Until used' : status.permanent ? 'Permanent' : status.endless ? 'Until it ends' : `${left} turn${left === 1 ? '' : 's'} left`;
   // Temper shows how many times it has stacked.
-  const effectCounter = (status, left) => status.kind === 'cap' ? `${status.uses}×` : status.kind === 'blind' ? (endlessBlind(status) ? '1×' : String(left)) : status.kind === 'fastChannel' || (status.untilUsed && status.kind !== 'temper') ? '1×' : status.kind === 'temper' ? `${status.stacks || 1}×` : status.permanent || status.endless ? '∞' : String(left);
+  const effectCounter = (status, left) => status.kind === 'resonance' ? `${status.stacks}/${status.max || 3}` : status.kind === 'discount' ? (status.free ? 'FREE' : `-${status.amount}`) : status.kind === 'cap' ? `${status.uses}×` : status.kind === 'blind' ? (endlessBlind(status) ? '1×' : String(left)) : status.kind === 'fastChannel' || (status.untilUsed && status.kind !== 'temper') ? '1×' : status.kind === 'temper' ? `${status.stacks || 1}×` : status.permanent || status.endless ? '∞' : String(left);
   function effects(fighterUnit) {
     const game = battle.game;
     return el('div', { class: 'ff-effects' }, shownEffects(fighterUnit).map(status => {
@@ -2930,7 +2934,12 @@
           if (event.miss && unit(event.target)?.fighter.sprite?.frames.dodge) fx(() => Scene.play(event.target, 'dodge'));
           // Kraken's Tentacle Counter shows itself only now: he blocks and sweeps back.
           if (event.snare) await within(fx(() => Scene.play(event.target, 'counter')), 1600);
-          else if (guardSkill && guardian.fighter.sprite?.frames[guardSkill.counterAnim]) await within(fx(() => Scene.play(event.owner, guardSkill.counterAnim)), 1200);
+          else if (guardSkill && guardian.fighter.sprite?.frames[guardSkill.counterAnim]) {
+            await within(fx(() => Scene.play(event.owner, guardSkill.counterAnim)), 1200);
+            // Reflect (Red Wizard): his mirror sends a fireball back at whoever it countered.
+            const back = guardSkill.counterFx?.projectile;
+            if (back && guardian.fighter.sprite.frames[back]) await within(fx(() => Scene.missileTo(event.owner, back, event.actor)), 900);
+          }
           else await wait(300);
           if (interrupted) { const back = interrupted; interrupted = null; fx(() => Scene.recover(back)); }
           {
@@ -2948,6 +2957,43 @@
           }
           break;
         }
+        // Red Wizard (kito, Dec 30). Arcane Resonance: a stack on an enemy (soulflame burns on them and the count shows),
+        // and at 3 stacks the blast.
+        case 'resonance': {
+          const caster = unit(event.actor);
+          number(event.target, `RESONANCE ${event.stacks}/${event.max}`, 'small resonance');
+          fx(() => Scene.announce(event.target, 'resonance'));
+          if (caster?.fighter.sprite?.frames.soulflame && event.stacks < event.max) fx(() => Scene.overlayOn(event.actor, 'soulflame', event.target));
+          await wait(160);
+          break;
+        }
+        case 'resonanceBurst': {
+          const caster = unit(event.actor);
+          const passive = caster?.fighter.passive;
+          if (passive) fx(() => window.FFArenaSfx?.skill(passive));
+          number(event.target, 'ARCANE BURST', 'small resonance');
+          const boom = caster?.fighter.sprite?.frames['soul-burst'] ? fx(() => Scene.overlayOn(event.actor, 'soul-burst', event.target)) : null;
+          await within(boom, 520);
+          fx(() => Scene.announce(event.target, 'resonance'));
+          break;
+        }
+        // Powerful Fire's secondary damage the following turn: a split fireball flies to each of the other enemies.
+        case 'tickFx': {
+          const caster = unit(event.actor);
+          const skill = caster && allSkills(caster.fighter).find(entry => entry.id === event.skillId);
+          const projectile = skill?.tickFx?.projectile;
+          if (projectile && caster.fighter.sprite?.frames[projectile] && standing(caster)) {
+            if (skill) fx(() => window.FFArenaSfx?.skill(skill));
+            await within(fx(() => Scene.missileTo(event.actor, projectile, event.target)), 700);
+          }
+          break;
+        }
+        // Reflect countered someone: Dualcast costs less next turn (shown to his own team; Reflect is invisible).
+        case 'discount':
+          if (event.invisible && event.target.side !== viewSide()) break;
+          number(event.target, event.free ? `${(event.skill || '').toUpperCase()} FREE` : `${(event.skill || '').toUpperCase()} -${event.amount}`, 'small heal');
+          await wait(200);
+          break;
         // Warmech (kito, Dec 30). A War Missiles or Nuclear Strike mark strikes: a missile dives on them, or the nuclear
         // shell flies to them and the mushroom cloud goes up (the battlefield shakes).
         case 'detonate': {

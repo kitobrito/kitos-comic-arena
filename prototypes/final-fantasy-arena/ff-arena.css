@@ -1860,6 +1860,8 @@ body.ff-hide-field .ff-card.is-dead .ff-card-tags { display: none; }
 .ff-ruse i.on { background: #ff6b5c; box-shadow: 0 0 6px #ff6b5c; }
 .ff-ruse.is-ready { border-color: #ffd34d; color: #fff2b0; box-shadow: 0 0 8px rgba(255, 211, 77, .7); }
 .ff-number.small.combo { color: #8dffb4; }
+/* Red Wizard's Arcane Resonance count, a little under the damage number it comes with. */
+.ff-number.small.resonance { color: #8fc4ff; margin-top: 1.4em; }
 .pb .pb-card .ff-badge, .cl .cl-card .ff-badge {
   display: inline-flex; grid-column: 1; grid-row: 1; align-self: end; justify-self: center; z-index: 2; position: relative;
   margin: 0; gap: 0; white-space: nowrap; line-height: 1.1; letter-spacing: 0; pointer-events: none;

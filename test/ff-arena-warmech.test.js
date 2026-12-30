@@ -305,7 +305,9 @@ test('his battle frames all face right, toward the enemy team, and his effects a
   assert.ok(fs.existsSync(path.join(folder, `${base}${warmech.skills[LASERS].beam}.png`)), 'the laser beam');
   assert.ok(beamFrom);
   const app = fs.readFileSync(path.join(folder, 'app.js'), 'utf8');
-  assert.match(app, /const SPRITE_VERSION = 'warmech-1';/);
+  // A newer sprite update (the Red Wizard's, Dec 30) raised the version past his own.
+  assert.match(app, /const SPRITE_VERSION = '[a-z-]+-\d+';/);
+  assert.doesNotMatch(app, /const SPRITE_VERSION = 'warmech-1';/);
   for (const event of ['detonate', 'thorns', 'blowback', 'regenerate']) assert.match(app, new RegExp(`case '${event}'`), event);
 });
 

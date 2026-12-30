@@ -70,6 +70,14 @@
     'white-wizard-guardian-spirit-px36.png': 'smooth/white-wizard-guardian-spirit.jpg',
     'white-wizard-holy-px36.png': 'smooth/white-wizard-holy.jpg',
     'white-wizard-protera-px36.png': 'smooth/white-wizard-protera.jpg',
+    // Red Wizard (kito, Dec 30).
+    'red-wizard-face-pixel.png': 'smooth/red-wizard-face.jpg',
+    'red-wizard-full-body-pixel.png': 'smooth/red-wizard-full-body.jpg',
+    'red-wizard-powerful-fire-px36.png': 'smooth/red-wizard-powerful-fire.jpg',
+    'red-wizard-thunder-bolt-px36.png': 'smooth/red-wizard-thunder-bolt.jpg',
+    'red-wizard-dualcast-px36.png': 'smooth/red-wizard-dualcast.jpg',
+    'red-wizard-reflect-px36.png': 'smooth/red-wizard-reflect.jpg',
+    'red-wizard-arcane-resonance-px36.png': 'smooth/red-wizard-arcane-resonance.jpg',
     // Warmech (kito, Dec 30).
     'warmech-face-pixel.png': 'smooth/warmech-face.jpg',
     'warmech-full-body-pixel.png': 'smooth/warmech-full-body.jpg',

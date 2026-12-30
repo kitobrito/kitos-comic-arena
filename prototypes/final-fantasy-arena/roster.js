@@ -112,6 +112,15 @@
  *   A stun can take `against: [classes]`: only skills of those damage classes are stunned (Nuclear Strike).
  *   A passive with `regenerator: { amount, low, lowAt, defenseMax }` heals its owner as they end each turn (`low` at
  *   `lowAt` health or less); healing past full health becomes destructible defense, up to `defenseMax` from it.
+ *   Red Wizard (kito, Dec 30). A passive with `resonance: { stacks, amount }` (Arcane Resonance) gives an enemy a stack each
+ *   time its owner deals them damage (permanent; Cleanse can't take it off); at `stacks` they are removed and the enemy
+ *   takes `amount` affliction damage that can't be ignored. damage and channel take `resonance: n` (n more stacks each hit:
+ *   Dualcast). Any effect can take `ifUsedLastTurn: skillId` or `unlessUsedLastTurn: skillId`: it only lands if (or unless)
+ *   the user used that skill on their last turn (Powerful Fire after Thunder Bolt, and back). afflict takes `hitStun: n` and
+ *   `hitStunOnly` ('harmful' or 'helpful'): each later hit also stuns them for n turns; `tickFx: true` plays the skill's
+ *   `tickFx` animation on each later hit. counter takes `every: true` (it stops every enemy who uses a new harmful skill on
+ *   them while it lasts, not only the first) and `discount: skillId` (for each enemy it counters, that skill of the user's
+ *   costs 1 less random aether through the user's next turn; free once 3 are countered: Reflect and Dualcast).
  * Classes (kito, Dec 25): one damage class (Physical, Magical, Mental, Affliction, Tactical), one action type (Instant,
  * Ongoing, Control, Channeled) and any tags (Soulbound, Bypassing, Uncounterable, Unreflectable, True, Invisible).
  * The engine enforces them; `classes` below explains each one. A mode can change a skill's classes (improved Thundera).
@@ -1187,6 +1196,85 @@
     ],
   };
 
+  // Red Wizard (kito, Dec 30): the Red Mage's class change. Kit from kito's kit sheet, word for word, with kito's change the
+  // same day: "Make powerful fire stun helpful skills not harmful". kito: "his mission should unlock him after 5 wins with
+  // red mage". His spells feed each other: Powerful Fire after Thunder Bolt hits the other enemies harder and stuns their
+  // helpful skills, Thunder Bolt after Powerful Fire also paralyzes cooldowns, Reflect counters every enemy who uses a new
+  // skill on him and makes Dualcast cheaper, and every hit he lands builds Arcane Resonance toward a blast.
+  const redWizard = {
+    id: 'red-wizard',
+    group: 'job', // a job, like the six starters (kito's kit sheet: "Red Wizard")
+    name: 'Red Wizard (FFI)',
+    job: 'Job',
+    description: 'A versatile spellcaster who combines offensive black magic with defensive white magic, alternating between spells to amplify their effects and overwhelm enemies with accumulated magical energy.',
+    unlock: 'Mission: Mastery of Red Magic',
+    // kito, Dec 30: "his mission should unlock him after 5 wins with red mage".
+    mission: { id: 'red-wizard', name: 'Mastery of Red Magic', wins: 5, characters: ['red-mage'],
+      text: 'Win 5 battles with the Red Mage on your team. Practice, Quick and Ranked wins count.' },
+    portrait: 'art/red-wizard-face-pixel.png',
+    render: 'art/red-wizard-full-body-pixel.png',
+    mainAether: 'strength',
+    // Battlefield sprite cut from kito's Red Wizard sheet (Dec 30), at the sheet's own scale. Every frame faces right, toward
+    // the enemy team: the sheet drew his idle, walk, cast, victory and death frames (and each spell's first, standing frame,
+    // and his last hit frame) facing left, so those are mirrored. He stands 94 px tall in a box tall enough for Reflect's
+    // mirror, so `size` keeps him as tall as the other mages. Powerful Fire's blue fireball flies to its target (the split
+    // fireballs fly to the other enemies the following turn), Thunder Bolt's black and white lightning and Dualcast's blue
+    // fire beam stretch to whoever they hit, Thunder Bolt shows their skeleton, Reflect's mirror sends a fireball back at
+    // whoever it counters, and Arcane Resonance's soulflame burns on an enemy as stacks build and blasts at 3. `beamFrom`
+    // starts his beams at his casting hand, not the middle of his tall box.
+    sprite: { base: 'art/sprites/red-wizard-', w: 216, h: 148, ax: 76, feet: 141, faces: 'right', size: 1.22, beamFrom: { x: 0.2, y: 0.4 },
+      frames: { idle: 4, walk: 5, hurt: 4, ko: 5, victory: 4, cast: 5, fire: 6, bolt: 5, dual: 6, mirror: 4, 'mirror-counter': 5,
+        fireball: 3, 'fire-split': 3, 'bolt-hit': 4, 'reflect-fire': 2, soulflame: 6, 'soul-burst': 5 },
+      overlays: { fireball: { w: 71, h: 62 }, 'fire-split': { w: 57, h: 40 }, 'reflect-fire': { w: 71, h: 34 },
+        'bolt-hit': { w: 116, h: 98, feet: 95 }, soulflame: { w: 139, h: 131, feet: 127 }, 'soul-burst': { w: 227, h: 168, feet: 148 } } },
+    passive: {
+      id: 'red-wizard-arcane-resonance', name: 'Arcane Resonance', icon: 'art/red-wizard-arcane-resonance-px36.png',
+      description: 'Whenever Red Wizard deals damage to an enemy, they permanently gain 1 stack of Arcane Resonance. When an enemy reaches 3 stacks, all 3 stacks are removed and they receive 15 affliction damage that cannot be ignored.',
+      resonance: { stacks: 3, amount: 15 },
+    },
+    skills: [
+      {
+        id: 'red-wizard-powerful-fire', name: 'Powerful Fire', icon: 'art/red-wizard-powerful-fire-px36.png',
+        anim: 'fire', projectile: 'fireball',
+        description: 'Deals 15 affliction damage to one enemy. The following turn, deals 5 affliction damage to the other enemies. If \'Thunder\' was used last turn, this secondary damage is increased by 5 and stuns their helpful skills for 1 turn.',
+        // The secondary damage lands as he ends his next turn (kito, Dec 29: effects act as their user ends a turn). 'Thunder'
+        // is his Thunder Bolt, used on his last turn.
+        cost: ['strength'], cooldown: 0, classes: ['Affliction', 'Instant'], target: 'enemy',
+        effects: [{ type: 'damage', amount: 15 },
+          { type: 'afflict', amount: 5, turns: 2, delay: true, on: 'otherEnemies', unlessUsedLastTurn: 'red-wizard-thunder-bolt', tickFx: true },
+          { type: 'afflict', amount: 10, turns: 2, delay: true, on: 'otherEnemies', ifUsedLastTurn: 'red-wizard-thunder-bolt', hitStun: 1, hitStunOnly: 'helpful', tickFx: true }],
+        // The following turn, a split fireball flies to each of the other enemies.
+        tickFx: { projectile: 'fire-split' },
+      },
+      {
+        id: 'red-wizard-thunder-bolt', name: 'Thunder Bolt', icon: 'art/red-wizard-thunder-bolt-px36.png',
+        anim: 'bolt', beam: 'bolt-beam', overlay: 'bolt-hit', overlayWait: 0,
+        description: 'Deals 20 piercing damage to one enemy and stuns their harmful skills for 1 turn. If \'Powerful Fire\' was used last turn, this skill also paralyzes the target\'s cooldowns for 1 turn.',
+        cost: ['random'], cooldown: 1, classes: ['Magical', 'Instant'], target: 'enemy',
+        effects: [{ type: 'damage', amount: 20, piercing: true }, { type: 'stun', turns: 1, only: 'harmful' },
+          { type: 'freeze', turns: 1, ifUsedLastTurn: 'red-wizard-powerful-fire' }],
+      },
+      {
+        id: 'red-wizard-dualcast', name: 'Dualcast', icon: 'art/red-wizard-dualcast-px36.png', anim: 'dual', beam: 'dual-beam',
+        description: 'For 3 turns, deals 10 piercing damage to one enemy, applying 2 additional stacks of \'Arcane Resonance\', and deals 5 affliction damage to all other enemies, applying 1 additional stack to each.',
+        // kito's sheet: Affliction, Channeled (it ends if he is stunned, the enemy goes invulnerable or he uses a new skill).
+        cost: ['strength', 'random', 'random'], cooldown: 3, classes: ['Affliction', 'Channeled'], target: 'enemy',
+        effects: [{ type: 'channel', amount: 10, turns: 3, piercing: true, resonance: 2 },
+          { type: 'channel', amount: 5, turns: 3, on: 'otherEnemies', resonance: 1 }],
+      },
+      {
+        id: 'red-wizard-reflect', name: 'Reflect', icon: 'art/red-wizard-reflect-px36.png', anim: 'mirror',
+        description: 'For 1 turn, all enemies that use a new skill on Red Wizard will be countered and dealt 15 affliction damage. This skill is invisible. For each enemy countered, \'Dualcast\' will cost 1 less random aether for 1 turn. If all 3 enemies are countered, \'Dualcast\' will be free to cast.',
+        // kito's sheet: Affliction, Instant, and "This skill is invisible" (the Invisible tag). A counter stops the skill and
+        // cancels it, then strikes back (kito, Dec 29).
+        cost: ['wisdom'], cooldown: 2, classes: ['Affliction', 'Instant', 'Invisible'], target: 'self',
+        effects: [{ type: 'counter', turns: 1, amount: 15, every: true, discount: 'red-wizard-dualcast' }],
+        // When it counters, his mirror flares and sends a fireball back at them.
+        counterAnim: 'mirror-counter', counterFx: { projectile: 'reflect-fire' },
+      },
+    ],
+  };
+
   const astos = {
     id: 'astos',
     group: 'villain',
@@ -1320,6 +1408,7 @@
     knight, // a job: the Warrior unlocks him (kito, Dec 29)
     blackWizard, // a job: the Black Mage unlocks him (kito, Dec 29)
     whiteWizard, // a job: the White Mage unlocks him (kito, Dec 30)
+    redWizard, // a job: the Red Mage unlocks him (kito, Dec 30)
     astos,
     vampireLord,
     lich,
