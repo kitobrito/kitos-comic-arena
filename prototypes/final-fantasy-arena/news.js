@@ -14,6 +14,26 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-admin-publishing-and-effects',
+    id: '6a211c110000000000000160',
+    date: '2026-12-30',
+    title: 'Write arena news and edit skill effects',
+    paragraphs: [
+      'Administrators can publish news directly from the Fantasy Arena homepage. Published posts appear on the homepage and in the game’s News window.',
+      'The character editor now lets administrators change where a skill is aimed, what each effect does, and who it affects. Saved edits apply to new battles.',
+    ],
+    link: { text: 'Open Fantasy Arena news', href: '/fantasy#news-feed' },
+  },
+  {
+    key: 'ff-arena-barrett-free',
+    id: '6a211c11000000000000015f',
+    date: '2026-12-30',
+    title: 'Barrett Wallace is available from the start',
+    paragraphs: ['Anyone with access to Fantasy Arena can now pick Barrett Wallace (FF7) right away. He’s the final Job on the roster.'],
+    sections: [{ character: 'barrett-wallace' }],
+    link: { text: 'View Barrett Wallace in Characters & Skills', href: '/fantasy/characters?character=barrett-wallace' },
+  },
+  {
     key: 'ff-arena-barrett-wallace',
     id: '6a211c11000000000000015e',
     date: '2026-12-30',
@@ -21,7 +41,7 @@
     paragraphs: [
       'Barrett builds Limit by using harmful skills and taking enemy damage. Gatling Gun adds another pair of shots each turn you keep firing, and Catastrophe trades the whole gauge for a piercing blast.',
       'Steelskin gives Barrett destructible defense and damage reduction and unlocks Lifesaver, which taunts the enemy team. Build all the way to Limit Break to summon Tetra Disaster. Both sides see the summon before the enemy team takes damage and is stunned.',
-      'Win six qualifying battles in a row with any Job on your team to unlock Barrett. Admins and testers can play him right away. His portraits, skills, and full-body art come in Pixel and Smooth.',
+      'His portraits, skills, and full-body art come in Pixel and Smooth.',
     ],
     sections: [{ character: 'barrett-wallace' }],
     link: { text: 'View Barrett Wallace in Characters & Skills', href: '/final-fantasy/characters?character=barrett-wallace' },

@@ -19,7 +19,16 @@ function database() {
     const match = (query, doc) => Object.entries(query).every(([key, value]) => doc[key] === value);
     return {
       docs,
-      find: () => ({ toArray: async () => docs.map(({ _id, updatedAt, updatedBy, ...doc }) => doc) }),
+      find: (_query, { projection = {} } = {}) => {
+        let list = [...docs];
+        return {
+          sort(order) {
+            list.sort((a, b) => (String(a.createdAt).localeCompare(String(b.createdAt)) || a.key.localeCompare(b.key)) * order.createdAt);
+            return this;
+          },
+          toArray: async () => list.map(doc => Object.fromEntries(Object.entries(doc).filter(([key]) => projection[key] !== 0))),
+        };
+      },
       findOne: async query => docs.find(doc => match(query, doc)) || null,
       replaceOne: async (query, doc) => { const i = docs.findIndex(d => match(query, d)); if (i >= 0) docs[i] = doc; else docs.push(doc); },
       deleteOne: async query => { const i = docs.findIndex(d => match(query, d)); if (i >= 0) docs.splice(i, 1); },
@@ -160,7 +169,7 @@ test('testers can load the current roster and art, while editing requires an adm
   const tester = { username: 'tester', role: 'player', finalFantasyArenaTester: true };
   const script = await call(editor, 'GET', '/edits.js', undefined, { user: tester });
   assert.equal(script.status, 200);
-  assert.match(String(script.body), /FFArenaAdminUnlock = \{"admin":false,"ids":\["ninja","master","knight","black-wizard","white-wizard","red-wizard","barrett-wallace","astos","vampire-lord","lich","marilith","kraken","tiamat","warmech"\],"tester":true,"testerIds":\["ninja","master","knight","black-wizard","white-wizard","red-wizard","barrett-wallace","astos","vampire-lord","lich","marilith","kraken","tiamat","warmech"\]\}/);
+  assert.match(String(script.body), /FFArenaAdminUnlock = \{"admin":false,"ids":\["ninja","master","knight","black-wizard","white-wizard","red-wizard","astos","vampire-lord","lich","marilith","kraken","tiamat","warmech"\],"tester":true,"testerIds":\["ninja","master","knight","black-wizard","white-wizard","red-wizard","astos","vampire-lord","lich","marilith","kraken","tiamat","warmech"\]\}/);
   for (const [verb, route, body] of [
     ['GET', '/characters'], ['PUT', '/characters/warrior', { name: 'Changed' }],
     ['PUT', '/unlocks/vampire-lord', { on: false }], ['PUT', '/tester-unlocks/vampire-lord', { on: false }], ['POST', '/art', 'data'],
@@ -198,36 +207,36 @@ test('the Characters & Skills page is served through the private arena access ch
 test('the Unlocked for admins switch: the Vampire Lord starts on, a mission character can be switched, and it is remembered', async () => {
   const { db, editor } = setup();
   const list = await call(editor, 'GET', '/characters');
-  assert.deepEqual(list.json().adminUnlocks, ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'barrett-wallace', 'astos', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech']);
+  assert.deepEqual(list.json().adminUnlocks, ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'astos', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech']);
   const script = await call(editor, 'GET', '/edits.js');
-  assert.match(String(script.body), /globalThis\.FFArenaAdminUnlock = \{"admin":true,"ids":\["ninja","master","knight","black-wizard","white-wizard","red-wizard","barrett-wallace","astos","vampire-lord","lich","marilith","kraken","tiamat","warmech"\],"tester":false,"testerIds":\["ninja","master","knight","black-wizard","white-wizard","red-wizard","barrett-wallace","astos","vampire-lord","lich","marilith","kraken","tiamat","warmech"\]\};/);
+  assert.match(String(script.body), /globalThis\.FFArenaAdminUnlock = \{"admin":true,"ids":\["ninja","master","knight","black-wizard","white-wizard","red-wizard","astos","vampire-lord","lich","marilith","kraken","tiamat","warmech"\],"tester":false,"testerIds":\["ninja","master","knight","black-wizard","white-wizard","red-wizard","astos","vampire-lord","lich","marilith","kraken","tiamat","warmech"\]\};/);
   // Off, then saved for the next server.
   const off = await call(editor, 'PUT', '/unlocks/vampire-lord', { on: false });
   assert.equal(off.status, 200);
-  assert.deepEqual(off.json().adminUnlocks, ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'barrett-wallace', 'astos', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech']);
+  assert.deepEqual(off.json().adminUnlocks, ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'astos', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech']);
   assert.equal(db.stores.ff_admin_unlocks[0].on, false);
   assert.equal(db.stores.ff_admin_unlocks[0].updatedBy, 'kito');
   const changed = await call(editor, 'GET', '/edits.js');
   assert.notEqual(changed.headers.etag, script.headers.etag);
-  assert.match(String(changed.body), /"ids":\["ninja","master","knight","black-wizard","white-wizard","red-wizard","barrett-wallace","astos","lich","marilith","kraken","tiamat","warmech"\]/);
+  assert.match(String(changed.body), /"ids":\["ninja","master","knight","black-wizard","white-wizard","red-wizard","astos","lich","marilith","kraken","tiamat","warmech"\]/);
   const again = createEditor({ resolveUser: async req => req.user, getCollection: db.collection, retryMs: 0 });
   assert.equal(await again.load(), true);
-  assert.deepEqual(again.adminUnlocks(), ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'barrett-wallace', 'astos', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech']);
+  assert.deepEqual(again.adminUnlocks(), ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'astos', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech']);
   // On again.
   const on = await call(editor, 'PUT', '/unlocks/vampire-lord', { on: true });
-  assert.deepEqual(on.json().adminUnlocks, ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'barrett-wallace', 'astos', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech']);
+  assert.deepEqual(on.json().adminUnlocks, ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'astos', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech']);
   // Starters have no mission, so no switch; unknown characters and unclear answers are refused.
   assert.equal((await call(editor, 'PUT', '/unlocks/warrior', { on: true })).status, 400);
   assert.equal((await call(editor, 'PUT', '/unlocks/nobody', { on: true })).status, 404);
   assert.equal((await call(editor, 'PUT', '/unlocks/vampire-lord', { on: 'yes' })).status, 400);
   // Only administrators can flip it.
   assert.equal((await call(editor, 'PUT', '/unlocks/vampire-lord', { on: false }, { user: { username: 'player', role: 'user' } })).status, 403);
-  assert.deepEqual(editor.adminUnlocks(), ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'barrett-wallace', 'astos', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech']);
+  assert.deepEqual(editor.adminUnlocks(), ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'astos', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech']);
 });
 
 test('the Unlocked for testers switch: every mission character starts on, one can be switched off and on, and it is remembered', async () => {
   const { db, editor } = setup();
-  const all = ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'barrett-wallace', 'astos', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech'];
+  const all = ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'astos', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech'];
   assert.deepEqual((await call(editor, 'GET', '/characters')).json().testerUnlocks, all);
   const tester = { username: 'icecube45', role: 'player', finalFantasyArenaTester: true };
   const before = await call(editor, 'GET', '/edits.js', undefined, { user: tester });
@@ -241,7 +250,7 @@ test('the Unlocked for testers switch: every mission character starts on, one ca
   assert.equal((db.stores.ff_admin_unlocks || []).length, 0);
   const after = await call(editor, 'GET', '/edits.js', undefined, { user: tester });
   assert.notEqual(after.headers.etag, before.headers.etag);
-  assert.match(String(after.body), /"testerIds":\["master","knight","black-wizard","white-wizard","red-wizard","barrett-wallace","astos","vampire-lord","lich","marilith","kraken","tiamat","warmech"\]/);
+  assert.match(String(after.body), /"testerIds":\["master","knight","black-wizard","white-wizard","red-wizard","astos","vampire-lord","lich","marilith","kraken","tiamat","warmech"\]/);
   // A new server remembers it.
   const again = createEditor({ resolveUser: async req => req.user, getCollection: db.collection, retryMs: 0 });
   assert.equal(await again.load(), true);
@@ -275,4 +284,47 @@ test('the mission box says who a locked character is open to: admins, testers, o
   assert.equal(offForTesters.accessNote(ninja), null);
   assert.equal(offForTesters.isLocked(ninja), true);
   assert.equal(note({ ...both, admin: false, tester: true }).isLocked(ninja), false);
+});
+
+test('admins publish news once, testers can read it, and other accounts have no access', async () => {
+  const { editor, db } = setup();
+  const tester = { username: 'invited', role: 'player', finalFantasyArenaTester: true };
+  const player = { username: 'player', role: 'player' };
+  const draft = { title: 'Try the arena', content: 'First paragraph.\n\nSecond paragraph.', request: '00000000-0000-4000-8000-000000000001' };
+  assert.equal((await call(editor, 'POST', '/news', draft, { user: tester })).status, 403);
+  assert.equal((await call(editor, 'GET', '/news', undefined, { user: player })).status, 403);
+  assert.equal((await call(editor, 'POST', '/news', { title: '', content: 'Empty title' })).status, 400);
+  const response = await call(editor, 'POST', '/news', draft);
+  assert.equal(response.status, 201);
+  assert.deepEqual(response.json().post.paragraphs, ['First paragraph.', 'Second paragraph.']);
+  assert.equal((await call(editor, 'POST', '/news', draft)).status, 201);
+  assert.equal(db.stores.ff_news_posts.length, 1);
+  const again = createEditor({ resolveUser: async req => req.user, getCollection: db.collection, retryMs: 0 });
+  const read = await call(again, 'GET', '/news', undefined, { user: tester });
+  assert.deepEqual(read.json().posts, [response.json().post]);
+  assert.equal(Object.hasOwn(read.json().posts[0], 'createdBy'), false);
+});
+
+test('effect kind, aim and recipients persist, work in battle and can be reset', async () => {
+  const { editor, db } = setup();
+  const skillId = 'warrior-sword-slash';
+  const edit = { skills: { [skillId]: { target: 'enemies', effectChanges: {
+    'effects.0': { type: 'stun', turns: 2, on: 'enemies', unknown: true },
+  }, numbers: { 'effects.0.amount': 400 } } } };
+  const invalid = { skills: { [skillId]: { effectChanges: { 'effects.0': { type: 'constructor', on: 'target' } } } } };
+  assert.equal((await call(editor, 'PUT', '/characters/warrior', invalid)).status, 400);
+  const result = await call(editor, 'PUT', '/characters/warrior', edit);
+  assert.equal(result.status, 200);
+  const fromDb = createEditor({ resolveUser: async req => req.user, getCollection: db.collection, retryMs: 0 });
+  await fromDb.load();
+  assert.equal(byId('warrior').skills[0].target, 'enemies');
+  assert.deepEqual(byId('warrior').skills[0].effects, [{ type: 'stun', turns: 2, on: 'enemies' }]);
+  const game = engine.create({ teams: [['warrior','monk','thief'], ['red-mage','white-mage','black-mage']], roster, random: () => 0 });
+  game.aether[0].strength = 2;
+  engine.execute(game, [{ slot: 0, skill: 0 }], []);
+  engine.endTurn(game);
+  assert.ok(game.teams[1].every(unit => unit.hp === 100 && engine.stunned(game, unit)));
+  assert.equal((await call(fromDb, 'DELETE', '/characters/warrior')).status, 200);
+  assert.equal(byId('warrior').skills[0].target, 'enemy');
+  assert.deepEqual(byId('warrior').skills[0].effects, [{ type: 'damage', amount: 20 }]);
 });

@@ -1400,11 +1400,8 @@
   };
 
   const barrettWallace = {
-    id: 'barrett-wallace', group: 'job', name: 'Barrett Wallace (FF7)', job: 'Job',
+    id: 'barrett-wallace', group: 'job', name: 'Barrett Wallace (FF7)', job: 'Job', unlock: 'None',
     description: 'The leader of Avalanche builds his Limit as the fight heats up, then unleashes it through his gun-arm or a devastating summon.',
-    unlock: 'Mission: Fight for the Planet',
-    mission: { id: 'barrett-wallace', name: 'Fight for the Planet', wins: 6, inRow: true, groups: ['job'],
-      text: 'Win 6 battles in a row with any Job character on your team. Practice, Quick and Ranked wins count.' },
     portrait: 'art/barrett-wallace-face-pixel.png', render: 'art/barrett-wallace-full-body-pixel.png',
     mainAether: 'strength',
     sprite: { base: 'art/sprites/barrett-wallace-', w: 168, h: 172, ax: 74, feet: 164, faces: 'right', size: 1.24,

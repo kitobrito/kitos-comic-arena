@@ -1846,7 +1846,12 @@
       if (pairs) for (const shots of pairs) {
         shots.forEach((shot, index) => {
           const [target] = redirected(game, unit, [shot], skill);
-          if (hit.includes(target) && effects[index]) apply(game, unit, landsOn.get(target) || target, effects[index], skill, events, ctx);
+          const effect = effects[index];
+          if (!hit.includes(target) || !effect) return;
+          const destinations = effect.on === 'self' ? [unit]
+            : !effect.on || effect.on === 'target' ? [landsOn.get(target) || target]
+            : redirected(game, unit, recipients(game, unit, effect, [target], skill), skill);
+          for (const destination of destinations) apply(game, unit, destination, effect, skill, events, ctx);
         });
         checkWinner(game);
         if (game.winner !== null) break;

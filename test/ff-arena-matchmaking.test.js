@@ -178,7 +178,7 @@ test('Quick and Ranked wins count toward missions, local games still don\'t', ()
     const state = M.fresh();
     // Astos's and the Vampire Lord's missions (job characters), the Ninja's (the Thief), the Master's (the Black Belt) and the Knight's
     // (the Warrior) all move.
-    assert.equal(M.recordBattle(state, { roster, team: ['warrior', 'monk', 'thief'], mode, won: true }).length, 6, mode);
+    assert.equal(M.recordBattle(state, { roster, team: ['warrior', 'monk', 'thief'], mode, won: true }).length, 5, mode);
   }
   assert.deepEqual(M.recordBattle(M.fresh(), { roster, team: ['warrior', 'monk', 'thief'], mode: 'local', won: true }), []);
 });

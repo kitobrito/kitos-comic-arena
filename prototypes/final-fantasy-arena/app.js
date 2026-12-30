@@ -3902,7 +3902,11 @@
     showOnlineState();
     $('#surrender-cancel').addEventListener('click', () => $('#surrender-confirm').close());
     $('#end-continue').addEventListener('click', backToSelect);
-    $('#open-news').addEventListener('click', () => $('#news-dialog').showModal());
+    if (ADMIN_UNLOCK.admin) $('#ff-compose-news-link').hidden = false;
+    $('#open-news').addEventListener('click', () => {
+      $('#news-dialog').showModal();
+      window.FFArenaNewsPosts?.refresh().then(renderNews);
+    });
     $('#open-missions').addEventListener('click', () => { renderMissions(); $('#missions-dialog').showModal(); });
     document.querySelectorAll('dialog [data-close]').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));
     document.addEventListener('keydown', event => {
