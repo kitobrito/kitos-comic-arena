@@ -18,9 +18,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const RECORD_DAY = Date.UTC(2026, 11, 24);
 // Nobody's account is older than the Shinobi ladder.
 const OLDEST_JOIN = Date.UTC(2025, 2, 1);
-// Experience a typical ranked win and loss is worth (see experienceChange in shinobi-router.cjs).
-const WIN_EXPERIENCE = 250;
-const LOSS_EXPERIENCE = 90;
+// Experience a typical ranked win and loss is worth (an even match in ladder-levels.cjs).
+const WIN_EXPERIENCE = 220;
+const LOSS_EXPERIENCE = 105;
 
 // A number from 0 up to (but not including) 1 that is always the same for this name and purpose.
 function roll(name, purpose) {
@@ -109,7 +109,7 @@ module.exports = function createShinobiBotPlayers({
             username: name, usernameLower: name.toLowerCase(), bot: true, createdAt: new Date(base.joined),
             profile: { avatarUrl: face, clan: null },
             shinobiArena: {
-                ranked: { wins: base.wins + won, losses: base.losses + played - won, experience },
+                ranked: { wins: base.wins + won, losses: base.losses + played - won, experience, experienceVersion: 2 },
                 purchasedCharacters: purchased, missions: { completed }, team,
             },
         };

@@ -1165,12 +1165,9 @@
     return icons;
   }
   // Rank hats (kito, Dec 26): a pixel-art frame over the top left of your characters' faces (mirrored to the top right of
-  // the enemy's), picked by each player's level: a new hat every 5 levels, the Holy Paladin from 45, and the Crystal
-  // Sovereign for the arena's number one ranked player. Local games have no rank.
-  const RANK_HATS = [[5, 'adventurer', 'Adventurer'], [10, 'thief', 'Thief'], [15, 'white-mage', 'White Mage'], [20, 'black-mage', 'Black Mage'],
-    [25, 'red-mage', 'Red Mage'], [30, 'dragoon', 'Dragoon'], [35, 'samurai', 'Samurai'], [40, 'summoner', 'Summoner'],
-    [44, 'dark-knight', 'Dark Knight'], [Infinity, 'holy-paladin', 'Holy Paladin']];
-  const TOP_HAT = [0, 'crystal-sovereign', 'Crystal Sovereign'];
+  // the enemy's), picked by each player's level from ranks.js: a new rank every 5 levels (kito, Dec 30), the Holy Paladin
+  // from 46, and the Crystal Sovereign for the arena's number one ranked player once they're level 46. Local games have no rank.
+  const Ranks = globalThis.FFArenaRanks;
   function rankOfSide(side) {
     if (isOnline(battle.mode)) {
       const player = battle.players?.[side];
@@ -1184,9 +1181,8 @@
   function rankHat(side) {
     const rank = rankOfSide(side);
     if (!rank) return null;
-    const level = Math.max(1, Math.floor(Number(rank.level) || 1));
-    const [, file, name] = rank.top ? TOP_HAT : RANK_HATS.find(([last]) => level <= last);
-    return el('img', { class: 'cl-hat', src: `art/rank-hats/${file}.png`, alt: '', title: `${name} rank` });
+    const info = Ranks.forLevel(rank.level, rank.top);
+    return el('img', { class: 'cl-hat', src: info.src, alt: '', title: `${info.name} rank` });
   }
   function classicCardClick(fighterUnit) {
     if (aimable(fighterUnit)) return clickCard(fighterUnit);
@@ -2736,7 +2732,38 @@
   }
   const clock = ms => { const secs = Math.floor(Math.max(0, ms) / 1000); return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`; };
 
+  // Your player card (kito, Dec 30): rank name and hat over your avatar, level with the experience to the next level,
+  // Ranked wins and losses with the share won, the current streak (wins in a row, or losses as a minus) and your
+  // place on the ladder.
+  const formatNumber = value => Math.max(0, Math.floor(Number(value) || 0)).toLocaleString('en-US');
+  function renderPlayerCard() {
+    const card = $('#player-card');
+    const me = online.me;
+    if (!card) return;
+    card.hidden = !me;
+    if (!me) return;
+    const rank = globalThis.FFArenaRanks.forLevel(me.level, me.top);
+    $('#player-avatar').src = me.avatarUrl || 'art/avatar-player.png';
+    $('#player-hat').src = rank.src;
+    $('#player-rank').textContent = me.rank || rank.name;
+    $('#player-level').textContent = `Level ${me.level}`;
+    // "Ladder" drops on computers, where the box is narrow (ff-arena.css).
+    $('#player-ladder').replaceChildren(...(me.position ? [el('i', {}, 'Ladder '), `#${me.position}`] : ['Unranked']));
+    const percent = Math.max(0, Math.min(100, Number(me.percent) || 0));
+    $('#player-exp-fill').style.width = `${percent}%`;
+    $('#player-exp-bar').setAttribute('aria-valuenow', String(percent));
+    $('#player-exp').textContent = me.nextLevelAt
+      ? `${formatNumber(me.experience)} / ${formatNumber(me.nextLevelAt)} EXP`
+      : `${formatNumber(me.experience)} EXP · top level`;
+    const games = me.wins + me.losses;
+    $('#player-ratio').textContent = `${me.wins}-${me.losses}${games ? ` (${Math.round((me.wins / games) * 100)}%)` : ''}`;
+    const streak = Math.trunc(Number(me.streak) || 0);
+    $('#player-streak').textContent = streak > 0 ? `+${streak}` : String(streak);
+    $('#player-streak').className = streak > 0 ? 'is-up' : streak < 0 ? 'is-down' : '';
+  }
+
   function renderOnlineInfo() {
+    renderPlayerCard();
     if (!$('#online-info')) return;
     const me = online.me;
     const showRecord = me && (isOnline(pick.mode) || online.queue);

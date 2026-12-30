@@ -3110,7 +3110,7 @@
       ladder.experienceIntoLevel,
       ladder.experienceForNextLevel
     );
-    setText(nodes.rank, ladder.rank || "Academy Student");
+    setText(nodes.rank, ladder.rank || "Youngster");
     setText(nodes.experiencePoints, formatInteger(ladder.experiencePoints || 0) + " xp");
     setText(nodes.ladderRank, ladder.ladderRank ? "#" + formatInteger(ladder.ladderRank) : "Unranked");
     setText(nodes.wins, formatInteger(wins));
@@ -3741,8 +3741,8 @@
       setText(profileClanJoinedOn, "-");
       applyProfileClanBadge(null);
       setText(profileLevel, "1");
-      setProfileLevelMeterProgress(1, 0, 1000);
-      setText(profileRank, "Academy Student");
+      setProfileLevelMeterProgress(1, 0, 200);
+      setText(profileRank, "Civilian");
       setText(profileExperiencePoints, "0 xp");
       setText(profileLadderRank, "Unranked");
       setText(profileWins, "0");
@@ -3855,7 +3855,7 @@
       ladder.experienceIntoLevel,
       ladder.experienceForNextLevel
     );
-    setText(profileRank, ladder.rank || "Academy Student");
+    setText(profileRank, ladder.rank || "Civilian");
     setText(profileExperiencePoints, formatInteger(ladder.experiencePoints) + " xp");
     setText(profileLadderRank, ladder.ladderRank ? "#" + formatInteger(ladder.ladderRank) : "Unranked");
     setText(profileWins, formatInteger(wins));

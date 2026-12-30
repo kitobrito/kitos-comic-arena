@@ -37,17 +37,18 @@ test('the layout choice is kept in this browser and moves the battlefield', () =
 });
 
 function hats(battle, online = { me: null }) {
-  const code = app.slice(app.indexOf('  const RANK_HATS = '), app.indexOf('  function classicCardClick('));
+  const code = app.slice(app.indexOf('  const Ranks = globalThis.FFArenaRanks;'), app.indexOf('  function classicCardClick('));
   const el = (tag, props) => props;
-  const context = { battle, online, isOnline: mode => mode === 'ranked' || mode === 'quick', el, Infinity, Math, Number, Boolean };
+  const context = { battle, online, isOnline: mode => mode === 'ranked' || mode === 'quick', el, Infinity, Math, Number, Boolean,
+    globalThis: { FFArenaRanks: require(path.join(dir, 'ranks.js')) } };
   return vm.runInNewContext(`${code}\n({ rankHat });`, context).rankHat;
 }
 
 test('each level range gets kito\'s hat, and the number one player gets the Crystal Sovereign', () => {
   const expect = [[1, 'adventurer'], [5, 'adventurer'], [6, 'thief'], [10, 'thief'], [11, 'white-mage'], [16, 'black-mage'], [21, 'red-mage'],
-    [26, 'dragoon'], [31, 'samurai'], [36, 'summoner'], [40, 'summoner'], [41, 'dark-knight'], [44, 'dark-knight'], [45, 'holy-paladin'], [50, 'holy-paladin']];
+    [26, 'dragoon'], [31, 'samurai'], [36, 'summoner'], [40, 'summoner'], [41, 'dark-knight'], [45, 'dark-knight'], [46, 'holy-paladin'], [50, 'holy-paladin']];
   for (const [level, file] of expect) {
-    const battle = { mode: 'ranked', players: [{ level }, { level: 1, top: true }] };
+    const battle = { mode: 'ranked', players: [{ level }, { level: 46, top: true }] };
     const rankHat = hats(battle);
     assert.equal(rankHat(0).src, `art/rank-hats/${file}.png`, `level ${level}`);
     assert.equal(rankHat(1).src, 'art/rank-hats/crystal-sovereign.png');
@@ -63,34 +64,40 @@ test('in practice you and the computer both wear your Ranked level\'s hat; local
   assert.equal(hats({ mode: 'bot' })(0).src, 'art/rank-hats/adventurer.png');
   assert.equal(hats({ mode: 'bot' })(1).src, 'art/rank-hats/adventurer.png');
   assert.equal(hats({ mode: 'bot' }, { me: { level: 50, top: true } })(1).src, 'art/rank-hats/holy-paladin.png');
+  // A new rank every 5 levels (kito, Dec 30): Dark Knight for 41-45, Holy Paladin from 46.
+  assert.equal(hats({ mode: 'bot' }, { me: { level: 45 } })(0).src, 'art/rank-hats/dark-knight.png');
+  assert.equal(hats({ mode: 'bot' }, { me: { level: 46 } })(0).src, 'art/rank-hats/holy-paladin.png');
   assert.equal(hats({ mode: 'local' })(0), null);
 });
 
-test('the server marks the arena\'s number one ranked player', async () => {
+test('the server marks the arena\'s number one ranked player, once they are level 46 or higher', async () => {
   const { EventEmitter } = require('node:events');
   const createMatchmaking = require('../prototypes/final-fantasy-arena/matchmaking.cjs');
-  const users = new Map([
-    ['top', { username: 'top', role: 'admin', finalFantasyArena: { ranked: { experience: 9000 } } }],
-    ['mid', { username: 'mid', role: 'admin', finalFantasyArena: { ranked: { experience: 500 } } }],
-  ]);
-  const collection = {
-    findOne: async ({ username }) => users.get(username) || null,
-    find: query => {
-      const min = query['finalFantasyArena.ranked.experience'].$gt;
-      const rows = [...users.values()].filter(user => (user.finalFantasyArena?.ranked?.experience || 0) > min);
-      return { limit: () => ({ toArray: async () => rows.slice(0, 1) }), toArray: async () => rows };
-    },
-  };
-  const handler = createMatchmaking({ resolveUser: async req => users.get(req.user) || null, getUsers: () => collection });
-  async function call(user, body) {
-    const req = Object.assign(new EventEmitter(), { user, method: 'POST', url: '/queue', body });
-    const res = { statusCode: 200, setHeader() {}, end(text) { this.body = JSON.parse(text); } };
-    await handler(req, res);
-    return res;
+  const ranked = (experience, wins = 1) => ({ finalFantasyArena: { ranked: { experience, experienceVersion: 2, wins, losses: 0 } } });
+  function arena(topExperience) {
+    const users = new Map([
+      ['top', { username: 'top', role: 'admin', ...ranked(topExperience) }],
+      ['mid', { username: 'mid', role: 'admin', ...ranked(500) }],
+    ]);
+    // The ladder reads every player with a Ranked game.
+    const collection = {
+      findOne: async ({ username }) => users.get(username) || null,
+      find: () => ({ toArray: async () => [...users.values()] }),
+    };
+    const handler = createMatchmaking({ resolveUser: async req => users.get(req.user) || null, getUsers: () => collection });
+    return async function call(user, body) {
+      const req = Object.assign(new EventEmitter(), { user, method: 'POST', url: '/queue', body });
+      const res = { statusCode: 200, setHeader() {}, end(text) { this.body = JSON.parse(text); } };
+      await handler(req, res);
+      return res;
+    };
   }
-  await call('mid', { mode: 'quick', team: ['warrior', 'thief', 'monk'] });
-  const joined = await call('top', { mode: 'quick', team: ['black-mage', 'red-mage', 'white-mage'] });
-  const players = joined.body.match.players;
-  assert.equal(players.find(player => player.name === 'top').top, true);
-  assert.equal(players.find(player => player.name === 'mid').top, undefined);
+  for (const [experience, top] of [[44_310, true], [44_309, undefined]]) { // level 46 starts at 44,310 experience
+    const call = arena(experience);
+    await call('mid', { mode: 'quick', team: ['warrior', 'thief', 'monk'] });
+    const joined = await call('top', { mode: 'quick', team: ['black-mage', 'red-mage', 'white-mage'] });
+    const players = joined.body.match.players;
+    assert.equal(players.find(player => player.name === 'top').top, top, `number one with ${experience} experience`);
+    assert.equal(players.find(player => player.name === 'mid').top, undefined);
+  }
 });

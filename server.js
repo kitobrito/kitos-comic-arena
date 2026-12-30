@@ -78,6 +78,7 @@ const { syncClassRulesNews } = require('./sync_class_rules_news');
 const { syncOngoingClassNews } = require('./sync_ongoing_class_news');
 const { syncCharacterMakerNews } = require('./sync_character_maker_news');
 const { syncMakerLaunchOwnerNews } = require('./sync_maker_launch_owner_news');
+const { syncLadderLevelsNews } = require('./sync_ladder_levels_news');
 const { syncNewsSkillPicturesNews } = require('./sync_news_skill_pictures_news');
 const { syncHulkRageMeterNews } = require('./sync_hulk_rage_meter_news');
 const { syncPokemonArenaClassicKitsNews } = require('./sync_pokemon_arena_classic_kits_news');
@@ -2262,8 +2263,11 @@ const DEFAULT_CLAN_RANK_NAMES = {
 };
 
 const LADDER_MAX_LEVEL = 50;
+// Clans still level on this cap and the brackets below. Players use the table every arena shares (ladder-levels.cjs,
+// kito Dec 30, following Naruto-Arena's rules): level 2 at 200 experience, level 50 at 50,000.
 const LADDER_MAX_EXPERIENCE_POINTS = 156500;
-// Each tier keeps its hat; Comic and Pokémon Arena name the tiers in their own theme.
+const ArenaLadder = require('./ladder-levels.cjs');
+// Each tier keeps its hat; Comic and Pokémon Arena name the tiers in their own theme. A new tier every 5 levels.
 const LADDER_RANK_TIERS = [
     { minLevel: 46, hatUrl: 'assets/images/hats/kage.png', names: { comic: 'Omega', pokemon: 'Pokémon Master' } },
     { minLevel: 41, hatUrl: 'assets/images/hats/akatsuki.png', names: { comic: 'Cosmic', pokemon: 'Champion' } },
@@ -2272,7 +2276,7 @@ const LADDER_RANK_TIERS = [
     { minLevel: 26, hatUrl: 'assets/images/hats/jounin.png', names: { comic: 'Guardian', pokemon: 'Gym Leader' } },
     { minLevel: 21, hatUrl: 'assets/images/hats/anbu.png', names: { comic: 'Defender', pokemon: 'Gym Challenger' } },
     { minLevel: 16, hatUrl: 'assets/images/hats/missingnin.png', names: { comic: 'Hero', pokemon: 'Ace Trainer' } },
-    { minLevel: 12, hatUrl: 'assets/images/hats/chunin.png', names: { comic: 'Vigilante', pokemon: 'Trainer' } },
+    { minLevel: 11, hatUrl: 'assets/images/hats/chunin.png', names: { comic: 'Vigilante', pokemon: 'Trainer' } },
     { minLevel: 6, hatUrl: 'assets/images/hats/genin.png', names: { comic: 'Sidekick', pokemon: 'Bug Catcher' } },
     { minLevel: 1, hatUrl: 'assets/images/hats/academy.png', names: { comic: 'Civilian', pokemon: 'Youngster' } },
 ];
@@ -2283,6 +2287,7 @@ const HOKAGE_RANK_INFO = {
 };
 const rankArenaKey = (arena) => (arena === 'pokemon' ? 'pokemon' : 'comic');
 const toRankInfo = (tier, arena) => ({ rank: tier.names[rankArenaKey(arena)], hatUrl: tier.hatUrl });
+// Clan levels, and players' totals saved before Dec 30 (converted at the same level when read).
 const LADDER_EXP_BRACKETS = [
     { minLevel: 1, maxLevel: 3, expRequired: 500 },
     { minLevel: 4, maxLevel: 5, expRequired: 750 },
@@ -2468,7 +2473,8 @@ const buildFakeBattlePlayerProfile = (account = {}, arena = DEFAULT_ARENA_MODE) 
             level,
             rank: rankInfo.rank,
             rankHatUrl: rankInfo.hatUrl,
-            experiencePoints: getCumulativeExperienceForLevel(level),
+            experiencePoints: ArenaLadder.experienceForLevel(level),
+            experienceVersion: ArenaLadder.EXPERIENCE_VERSION,
             ladderRank: null,
             wins,
             losses,
@@ -2504,7 +2510,7 @@ const getCumulativeExperienceForLevel = (level) => {
     return total;
 };
 
-const deriveLadderStateFromExperience = (experiencePoints) => {
+const deriveClanLadderStateFromExperience = (experiencePoints) => {
     const normalizedExperience = Math.min(
         LADDER_MAX_EXPERIENCE_POINTS,
         Math.max(0, Number(experiencePoints) || 0)
@@ -2534,37 +2540,36 @@ const deriveLadderStateFromExperience = (experiencePoints) => {
     };
 };
 
-const resolveLadderExperienceDelta = ({ playerLevel, opponentLevel, didWin }) => {
-    const normalizedPlayerLevel = Math.max(1, Number(playerLevel) || 1);
-    const normalizedOpponentLevel = Math.max(1, Number(opponentLevel) || 1);
-    const levelDifference = normalizedOpponentLevel - normalizedPlayerLevel;
-
-    if (levelDifference >= 11) {
-        return didWin ? 750 : 0;
-    }
-    if (levelDifference >= 6) {
-        return didWin ? 600 : 0;
-    }
-    if (levelDifference >= 3) {
-        return didWin ? 450 : -25;
-    }
-    if (levelDifference >= 1) {
-        return didWin ? 350 : -50;
-    }
-    if (levelDifference <= -11) {
-        return didWin ? 100 : -200;
-    }
-    if (levelDifference <= -6) {
-        return didWin ? 100 : -200;
-    }
-    if (levelDifference <= -3) {
-        return didWin ? 150 : -200;
-    }
-    if (levelDifference <= -1) {
-        return didWin ? 200 : -150;
-    }
-    return didWin ? 250 : -75;
+// A player's level from their experience (ladder-levels.cjs), in the shape the profile pages read.
+const deriveLadderStateFromExperience = (experiencePoints) => {
+    const progress = ArenaLadder.progressFor(experiencePoints);
+    return {
+        level: progress.level,
+        experiencePoints: progress.experience,
+        cumulativeForLevel: progress.levelStart,
+        experienceIntoLevel: progress.intoLevel,
+        experienceForNextLevel: progress.forNextLevel,
+        experienceToNextLevel: progress.toNextLevel,
+    };
 };
+// A player's experience as saved, on the new table: totals saved before Dec 30 (no experienceVersion) move to the
+// same level and the same share of the way to the next one. The saved level is a floor, as before.
+const resolveStoredLadderExperience = (ladder = {}, arena = 'comic') => {
+    const storedExperiencePoints = Number.isFinite(Number(ladder.experiencePoints)) ? Math.max(0, Number(ladder.experiencePoints)) : 0;
+    const storedLevel = Number.isFinite(Number(ladder.level)) ? Math.max(1, Number(ladder.level)) : 1;
+    if (Number(ladder.experienceVersion) === ArenaLadder.EXPERIENCE_VERSION) {
+        return Math.max(storedExperiencePoints, ArenaLadder.experienceForLevel(storedLevel));
+    }
+    return ArenaLadder.convertOldExperience(
+        Math.max(storedExperiencePoints, getCumulativeExperienceForLevel(storedLevel)),
+        arena === 'pokemon' ? 'pokemon' : 'comic'
+    );
+};
+
+// Experience a Ranked game gives or takes: 15 to 600 for a win and 0 to 600 for a loss, by the level gap
+// (ladder-levels.cjs); players in their first 25 levels lose half as much.
+const resolveLadderExperienceDelta = ({ playerLevel, opponentLevel, didWin }) =>
+    ArenaLadder.experienceChange(playerLevel, opponentLevel, didWin);
 
 const getLevelProgressPercent = (experienceIntoLevel, experienceForNextLevel, level) => {
     const nextLevelCost = Math.max(0, Number(experienceForNextLevel) || 0);
@@ -6787,16 +6792,7 @@ const normalizeArenaProgressState = (source = {}, user = {}) => {
     const defaults = buildDefaultUserProfile(user);
     const arenaSource = source && typeof source === 'object' ? source : {};
     const ladder = arenaSource.ladder && typeof arenaSource.ladder === 'object' ? arenaSource.ladder : {};
-    const storedExperiencePoints = Number.isFinite(Number(ladder.experiencePoints))
-        ? Math.max(0, Number(ladder.experiencePoints))
-        : defaults.ladder.experiencePoints;
-    const storedLevel = Number.isFinite(Number(ladder.level))
-        ? Math.max(1, Number(ladder.level))
-        : defaults.ladder.level;
-    const inferredExperiencePoints = Math.max(
-        storedExperiencePoints,
-        getCumulativeExperienceForLevel(storedLevel)
-    );
+    const inferredExperiencePoints = resolveStoredLadderExperience(ladder, 'pokemon');
     const normalizedLadderState = deriveLadderStateFromExperience(inferredExperiencePoints);
     const recentLadderGames = normalizeRecentLadderGames(arenaSource.recentLadderGames);
     const storedStreak = Number.isFinite(Number(ladder.streak)) ? Number(ladder.streak) : defaults.ladder.streak;
@@ -6825,6 +6821,7 @@ const normalizeArenaProgressState = (source = {}, user = {}) => {
             rank: rankInfo.rank,
             rankHatUrl: rankInfo.hatUrl,
             experiencePoints: normalizedLadderState.experiencePoints,
+            experienceVersion: ArenaLadder.EXPERIENCE_VERSION,
             experienceIntoLevel: normalizedLadderState.experienceIntoLevel,
             experienceForNextLevel: normalizedLadderState.experienceForNextLevel,
             experienceToNextLevel: normalizedLadderState.experienceToNextLevel,
@@ -7164,16 +7161,7 @@ const normalizeUserProfile = (user = {}) => {
               })()
             : null;
 
-    const storedExperiencePoints = Number.isFinite(Number(ladder.experiencePoints))
-        ? Math.max(0, Number(ladder.experiencePoints))
-        : defaults.ladder.experiencePoints;
-    const storedLevel = Number.isFinite(Number(ladder.level))
-        ? Math.max(1, Number(ladder.level))
-        : defaults.ladder.level;
-    const inferredExperiencePoints = Math.max(
-        storedExperiencePoints,
-        getCumulativeExperienceForLevel(storedLevel)
-    );
+    const inferredExperiencePoints = resolveStoredLadderExperience(ladder, 'comic');
     const normalizedLadderState = deriveLadderStateFromExperience(inferredExperiencePoints);
     const isHokage = Boolean(ladder.isHokage) && normalizedLadderState.level >= 46;
     const rankInfo = getRankInfoForLevel(normalizedLadderState.level, isHokage);
@@ -7224,6 +7212,7 @@ const normalizeUserProfile = (user = {}) => {
             rank: rankInfo.rank,
             rankHatUrl: rankInfo.hatUrl,
             experiencePoints: normalizedLadderState.experiencePoints,
+            experienceVersion: ArenaLadder.EXPERIENCE_VERSION,
             experienceIntoLevel: normalizedLadderState.experienceIntoLevel,
             experienceForNextLevel: normalizedLadderState.experienceForNextLevel,
             experienceToNextLevel: normalizedLadderState.experienceToNextLevel,
@@ -8112,7 +8101,7 @@ const applyMatchCompletionRewards = async (match, winnerUsername, endedAt) => {
             : 0;
         const previousExperiencePoints = arenaProfile.ladder.experiencePoints;
         const nextExperiencePoints = Math.min(
-            LADDER_MAX_EXPERIENCE_POINTS,
+            ArenaLadder.MAX_EXPERIENCE,
             Math.max(0, previousExperiencePoints + expChange)
         );
         arenaProfile.ladder.experiencePoints = nextExperiencePoints;
@@ -9639,8 +9628,8 @@ const buildPublicClanProfile = async (requestedClanName = '') => {
     });
 
     const clans = Array.from(clanMap.values()).sort((left, right) => {
-        const leftClanLadder = deriveLadderStateFromExperience(left.experiencePoints || 0);
-        const rightClanLadder = deriveLadderStateFromExperience(right.experiencePoints || 0);
+        const leftClanLadder = deriveClanLadderStateFromExperience(left.experiencePoints || 0);
+        const rightClanLadder = deriveClanLadderStateFromExperience(right.experiencePoints || 0);
         if (rightClanLadder.level !== leftClanLadder.level) {
             return rightClanLadder.level - leftClanLadder.level;
         }
@@ -9680,7 +9669,7 @@ const buildPublicClanProfile = async (requestedClanName = '') => {
         return String(left.username || '').localeCompare(String(right.username || ''));
     });
 
-    const clanLadderState = deriveLadderStateFromExperience(targetClan.experiencePoints || 0);
+    const clanLadderState = deriveClanLadderStateFromExperience(targetClan.experiencePoints || 0);
 
     return {
         name: targetClan.name,
@@ -9792,7 +9781,7 @@ const buildSidebarLeaderboards = async (arena = DEFAULT_ARENA_MODE) => {
             Number(existing.clanExperiencePoints) || 0,
             Number(clan?.experiencePoints) || 0
         );
-        const clanLadderState = deriveLadderStateFromExperience(existing.clanExperiencePoints);
+        const clanLadderState = deriveClanLadderStateFromExperience(existing.clanExperiencePoints);
         existing.value = clanLadderState.level;
         existing.progressPercent = getLevelProgressPercent(
             clanLadderState.experienceIntoLevel,
@@ -15057,6 +15046,7 @@ async function initDb() {
         await require('./shinobi-maker-launch-owner-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-ongoing-channeled-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-admin-bot-tags-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-ladder-levels-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         // Retire Chiriku's two balance posts while keeping the launch announcement public.
         await newsPostsCollection.updateMany(
             { _id: { $in: ['6a211c110000000000000018', '6a211c110000000000000019'].map(id => new ObjectId(id)) },
@@ -15168,6 +15158,7 @@ async function initDb() {
     await syncCharacterMakerNews(db);
     console.log('Synced the Comic Arena and Pokemon Arena Character Maker news posts.');
     await syncMakerLaunchOwnerNews(db);
+    await syncLadderLevelsNews(db);
     console.log('Synced the Comic Arena and Pokemon Arena maker launch news posts.');
     await syncNewsSkillPicturesNews(db);
     console.log('Synced the news skill pictures news posts.');
@@ -19509,8 +19500,8 @@ app.post('/api/profile/reset-account', requireSession, async (req, res) => {
         profile.ladder.rankHatUrl = 'assets/images/hats/academy.png';
         profile.ladder.experiencePoints = 0;
         profile.ladder.experienceIntoLevel = 0;
-        profile.ladder.experienceForNextLevel = getExperienceRequiredForNextLevel(1);
-        profile.ladder.experienceToNextLevel = getExperienceRequiredForNextLevel(1);
+        profile.ladder.experienceForNextLevel = ArenaLadder.experienceToLevelUp(1);
+        profile.ladder.experienceToNextLevel = ArenaLadder.experienceToLevelUp(1);
         profile.ladder.ladderRank = null;
         profile.ladder.wins = 0;
         profile.ladder.losses = 0;

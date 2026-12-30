@@ -348,7 +348,8 @@ test('new match documents retain only battle-visible profile fields', () => {
     assert.equal(snapshot.ladder.losses, 12);
     assert.equal(snapshot.ladder.streak, 3);
     assert.equal(snapshot.ladder.highestStreak, 9);
-    assert.equal(snapshot.ladder.experiencePoints, 4200);
+    // 4200 on the old table (before Dec 30) is level 7, a fifth of the way to level 8: 2664 on the new one (ladder-levels.cjs).
+    assert.equal(snapshot.ladder.experiencePoints, 2664);
     assert.equal(snapshot.ladder.recentGames, undefined);
     assert.equal(snapshot.clan.experiencePoints, undefined);
 });

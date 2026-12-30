@@ -1,6 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const pickMe = me => ({ name: me.name, wins: me.wins, losses: me.losses, experience: me.experience, level: me.level });
 const test = require('node:test');
 const { EventEmitter } = require('node:events');
 
@@ -14,6 +15,8 @@ function setup({ bots = null } = {}) {
   const users = new Map([['kito', { username: 'kito', role: 'admin' }], ['ash', { username: 'ash', role: 'admin' }], ['pat', { username: 'pat', role: 'player' }]]);
   const collection = {
     findOne: async ({ username }) => users.get(username) || null,
+    // Only the query the ladder makes: players with a Ranked win or loss.
+    find: () => ({ toArray: async () => [...users.values()].filter(user => (user.finalFantasyArena?.ranked?.wins || 0) + (user.finalFantasyArena?.ranked?.losses || 0) > 0) }),
     updateOne: async ({ username }, { $set }) => {
       const user = users.get(username);
       for (const [key, value] of Object.entries($set)) {
@@ -41,7 +44,7 @@ test('administrators and invited testers can use Ranked and Quick games', async 
   assert.equal((await call('pat', 'GET', '/state')).statusCode, 403);
   const state = await call('kito', 'GET', '/state');
   assert.equal(state.statusCode, 200);
-  assert.deepEqual(state.body.me, { name: 'kito', wins: 0, losses: 0, experience: 0, level: 1 });
+  assert.deepEqual(pickMe(state.body.me), { name: 'kito', wins: 0, losses: 0, experience: 0, level: 1 });
   assert.equal(state.headers['cache-control'], 'private, no-store');
   users.get('pat').finalFantasyArenaTester = true;
   assert.equal((await call('pat', 'GET', '/state')).statusCode, 200);
@@ -101,13 +104,18 @@ test('a turn that runs out of time passes, and surrendering ends a Ranked battle
   assert.deepEqual(passed.actions, [{ exchanges: [], plan: [], payment: [] }]);
   const done = await call('ash', 'POST', '/surrender', { match: view.id });
   assert.equal(done.body.match.winner, 0);
-  assert.deepEqual(done.body.match.result.change, { experience: 0, before: 1, after: 1, wins: 0, losses: 1 }, 'experience never drops below 0');
-  assert.deepEqual(users.get('kito').finalFantasyArena.ranked, { wins: 1, losses: 0, experience: 250 });
-  assert.deepEqual(users.get('ash').finalFantasyArena.ranked, { wins: 0, losses: 1, experience: 0 });
+  assert.deepEqual(done.body.match.result.change, { experience: 0, before: 1, after: 1, wins: 0, losses: 1, streak: -1 }, 'experience never drops below 0');
+  // An even match at level 1: the winner gets 222 (level 2 needs 200), the loser would lose 106 but has none.
+  assert.deepEqual(users.get('kito').finalFantasyArena.ranked, { wins: 1, losses: 0, experience: 222, experienceVersion: 2, streak: 1, bestStreak: 1 });
+  assert.deepEqual(users.get('ash').finalFantasyArena.ranked, { wins: 0, losses: 1, experience: 0, experienceVersion: 2, streak: -1, bestStreak: 0 });
   // Leaving the finished battle frees you to queue again; your record shows on the select screen.
   const left = await call('kito', 'POST', '/leave', {});
   assert.equal(left.body.match, null);
-  assert.deepEqual(left.body.me, { name: 'kito', wins: 1, losses: 0, experience: 250, level: 2 });
+  assert.deepEqual(pickMe(left.body.me), { name: 'kito', wins: 1, losses: 0, experience: 222, level: 2 });
+  assert.equal(left.body.me.rank, 'Adventurer');
+  assert.equal(left.body.me.position, 1);
+  assert.equal(left.body.me.streak, 1);
+  assert.deepEqual([left.body.me.levelStart, left.body.me.nextLevelAt], [200, 530]);
 });
 
 test('nobody else queued: a stand-in from the shared bot list takes the seat and plays its turns', async () => {
@@ -268,7 +276,7 @@ test('private battles: an invite shows on the other page, and accepting starts t
   const ended = await call('kito', 'POST', '/surrender', { match: view.id });
   assert.equal(ended.body.match.winner, 1);
   assert.equal(ended.body.match.result.change, null);
-  assert.deepEqual(ended.body.me, { name: 'kito', wins: 0, losses: 0, experience: 0, level: 1 });
+  assert.deepEqual(pickMe(ended.body.me), { name: 'kito', wins: 0, losses: 0, experience: 0, level: 1 });
   // Private wins don't count toward missions (a friend could hand them out).
   assert.deepEqual(M.recordBattle(M.fresh(), { roster, team: kitoTeam, mode: 'private', won: true }), []);
 });
