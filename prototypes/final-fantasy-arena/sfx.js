@@ -115,6 +115,11 @@
     'white-wizard-guardian-spirit': 'life',       // Life (103_se11), the angel appearing
     'white-wizard-holy': 'heal',                  // Heal (103_se04), the holy nova
     'white-wizard-protera': 'shield-guard',       // shield guard (108_se04), the barrier
+    'warmech-war-missiles': 'knife-slash',        // knife slash (100_se07), the missiles streaking away
+    'warmech-war-lasers': 'thundara',             // Thundara, the twin lasers crackling
+    'warmech-nuclear-strike': 'big-hit',          // big hit (100_se05), the launch
+    'warmech-war-booster-blowback': 'fira',       // Fira (105_se01), the boosters' blast
+    'warmech-regenerator': 'heal',                // Heal (103_se04), his self repair
   };
   const CLASS_SOUNDS = {
     Physical: 'small-hit',                         // small hit (100_se03)

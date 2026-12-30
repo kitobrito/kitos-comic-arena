@@ -18,11 +18,14 @@
   if (typeof module === 'object' && module.exports) module.exports = labels;
   else root.FFArenaEffectLabels = labels;
 }(typeof globalThis !== 'undefined' ? globalThis : this, () => {
+  const SHORT = { Physical: 'Phys', Magical: 'Mag', Mental: 'Ment', Affliction: 'Aff', Tactical: 'Tac' };
   // Each status kind's name over the head, most important first (the order they stack in).
   const NAMES = {
     // Sleep is a stun with extra damage on top, so it reads as one (kito, Dec 26: "Change to Stunned").
     sleep: () => 'Stunned',
-    stun: status => (status.only === 'harmful' ? 'Harmful Stun' : status.only === 'helpful' ? 'Helpful Stun' : 'Stunned'),
+    // Nuclear Strike (Warmech, kito Dec 30) stuns only Physical and Tactical skills: "Phys/Tac Stun".
+    stun: status => (status.against?.length ? `${status.against.map(name => SHORT[name] || name).join('/')} Stun`
+      : status.only === 'harmful' ? 'Harmful Stun' : status.only === 'helpful' ? 'Helpful Stun' : 'Stunned'),
     silence: () => 'Silenced',
     slow: () => 'Slowed',
     // Kraken (kito, Dec 28: "Make sure to show Blinded text on the characters when they are blinded").
@@ -42,6 +45,8 @@
     // Black Wizard (kito, Dec 29): QAKE and ZAP!.
     fracture: () => 'Fractured',
     electrify: () => 'Electrified',
+    // Warmech (kito, Dec 30): War Missiles and Nuclear Strike lock on to them.
+    timedHit: () => 'Locked On',
     channel: status => status.classes?.includes('Affliction') ? 'Afflicted' : status.endless ? 'Coiled' : null,
   };
   // Helpful effects with a name over the head (kito, Dec 29: "for being in stealth make sure to put it above the ninja's
@@ -77,7 +82,7 @@
       shown.set(text, { key: text, text, kind: status.kind, halted: Boolean(status.halted), source: status.source, skill: status.skill });
     }
     // A full stun already says everything a stun on only harmful or only helpful skills would.
-    if (shown.has('Stunned')) { shown.delete('Harmful Stun'); shown.delete('Helpful Stun'); }
+    if (shown.has('Stunned')) { for (const key of [...shown.keys()]) if (key.endsWith(' Stun')) shown.delete(key); }
     return [...shown.values()];
   }
 

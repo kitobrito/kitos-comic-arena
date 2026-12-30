@@ -12,7 +12,7 @@
   const E = window.FFArenaEngine;
   const NEWS = window.FFArenaNews || [];
   // Bump when battle sprite sheets (art/sprites/) are recut, so browsers drop their cached copies.
-  const SPRITE_VERSION = 'white-wizard-1';
+  const SPRITE_VERSION = 'warmech-1';
   // Missions (missions.js): a fighter with a mission stays locked until it's done. Kept in this browser for now.
   const M = window.FFArenaMissions;
   let missionState = M ? M.load() : { wins: {}, done: [] };
@@ -1579,9 +1579,10 @@
       const count = spec?.frames[name];
       if (!count || !actor) return Promise.resolve();
       const H = 'var(--sprite-h)';
-      const { w, h, ax = w / 2, feet = h } = spec.overlays?.[name] || spec;
+      // `scale` (the Warmech's mushroom cloud): an effect drawn bigger than the caster's own scale.
+      const { w, h, ax = w / 2, feet = h, scale: k = 1 } = spec.overlays?.[name] || spec;
       const img = el('img', { alt: '', src: spriteSrc(spec, name), style: `width:${count * 100}%` });
-      const box = el('div', { class: 'pb-sheet pb-overlay', style: `height:calc(${H} * ${h / spec.h});width:calc(${H} * ${w / spec.h});left:calc(${H} * ${-ax / spec.h});top:calc(${H} * ${-feet / spec.h})` }, img);
+      const box = el('div', { class: 'pb-sheet pb-overlay', style: `height:calc(${H} * ${k * h / spec.h});width:calc(${H} * ${k * w / spec.h});left:calc(${H} * ${-k * ax / spec.h});top:calc(${H} * ${-k * feet / spec.h})` }, img);
       actor.node.append(box);
       return new Promise(resolve => {
         let frame = 0;
@@ -1600,12 +1601,17 @@
       if (!scene) return Promise.resolve();
       const from = spot(actor);
       const to = spot(target);
-      const dx = to.x - from.x;
-      const dy = to.y - to.size * 0.55 - (from.y - from.size * 0.55);
+      // Warmech (Dec 30): `beamFrom` puts the start at his head (shares of his drawn box, forward and up from his feet),
+      // facing whichever way he faces; his beams are drawn thinner than his tall box.
+      const start = actor.spec.beamFrom;
+      const fromX = start ? from.x + (actor.facesLeft ? -1 : 1) * start.x * from.size : from.x;
+      const startY = start ? from.y - start.y * from.size : from.y - from.size * 0.55;
+      const thick = start ? from.size * 0.8 : from.size;
+      const dx = to.x - fromX;
+      const dy = to.y - to.size * 0.55 / (target.spec?.size || 1) - startY;
       // The strip turns on its left middle, so that point sits on the caster's chest: the beam starts at them (kito,
       // Dec 29: "It's not coming directly from Lich") and its far end lands on the target, on every hit.
-      const startY = from.y - from.size * 0.55;
-      const strip = el('div', { class: 'pb-lich-beam', style: `left:${from.x}px;top:${startY - from.size / 2}px;width:${Math.hypot(dx, dy)}px;height:${from.size}px;rotate:${Math.atan2(dy, dx)}rad` });
+      const strip = el('div', { class: 'pb-lich-beam', style: `left:${fromX}px;top:${startY - thick / 2}px;width:${Math.hypot(dx, dy)}px;height:${thick}px;rotate:${Math.atan2(dy, dx)}rad` });
       const sheet = el('img', { alt: '', src: spriteSrc(actor.spec, skill.beam) });
       strip.append(sheet);
       scene.append(strip);
@@ -1791,6 +1797,23 @@
       /** Plays one of `source`'s effect sheets over `target` (Kraken's ink splash on whoever he blinds). */
       overlayOn(source, name, target) {
         if (!fieldHidden()) return overlay(actors.get(key(source))?.spec, name, actors.get(key(target)));
+      },
+      /** One of `source`'s effect sheets flying from them to `target` (the Warmech's missiles and nuclear shell). */
+      missileTo(source, name, target) {
+        if (fieldHidden()) return Promise.resolve();
+        return missile(actors.get(key(source)), actors.get(key(target)), name);
+      },
+      /** `source`'s beam strip from them to `target` (War Lasers hitting back at an attacker). */
+      beamTo(source, target, skill) {
+        if (fieldHidden()) return Promise.resolve();
+        return beam(actors.get(key(source)), actors.get(key(target)), skill);
+      },
+      /** The battlefield shakes (Nuclear Strike's blast). */
+      shake() {
+        const scene = $('#pb-scene');
+        if (!scene || fieldHidden() || !scene.animate) return;
+        scene.animate([{ translate: '0 0' }, { translate: '-6px 3px' }, { translate: '5px -4px' }, { translate: '-4px -2px' },
+          { translate: '3px 4px' }, { translate: '-2px 1px' }, { translate: '0 0' }], { duration: 520, easing: 'linear' });
       },
       /** Guardian Spirit's angel heals them: it plays its heal frames (only where it is showing). */
       angelHeal(ref) {
@@ -2622,6 +2645,16 @@
             const inker = event.actor && unit(event.actor)?.fighter.sprite;
             if (inker?.frames.splash) fx(() => Scene.overlayOn(event.actor, 'splash', event.target));
           }
+          // Warmech (kito, Dec 30): War Missiles sends a missile to each enemy it marks, and both marks lock on to them.
+          if (event.kind === 'timedHit' && event.actor) {
+            const caster = unit(event.actor);
+            const markSkill = caster && allSkills(caster.fighter).find(entry => entry.name === event.skill);
+            const mark = markSkill?.markFx;
+            if (mark) {
+              if (mark.projectile) await within(fx(() => Scene.missileTo(event.actor, mark.projectile, event.target)), 900);
+              if (mark.overlay) fx(() => Scene.overlayOn(event.actor, mark.overlay, event.target));
+            }
+          }
           if (event.kind === 'healBlock' && event.actor) {
             const passive = unit(event.actor)?.fighter.passive;
             if (passive) fx(() => window.FFArenaSfx?.skill(passive));
@@ -2808,6 +2841,55 @@
           }
           break;
         }
+        // Warmech (kito, Dec 30). A War Missiles or Nuclear Strike mark strikes: a missile dives on them, or the nuclear
+        // shell flies to them and the mushroom cloud goes up (the battlefield shakes).
+        case 'detonate': {
+          const caster = unit(event.actor);
+          const markSkill = caster && allSkills(caster.fighter).find(entry => entry.id === event.skillId);
+          const blast = markSkill?.detonateFx || {};
+          number(event.target, (event.skill || '').toUpperCase(), 'small');
+          if (markSkill) fx(() => window.FFArenaSfx?.skill(markSkill));
+          if (blast.projectile && caster && standing(caster)) await within(fx(() => Scene.missileTo(event.actor, blast.projectile, event.target)), 900);
+          const boom = blast.overlay ? fx(() => Scene.overlayOn(event.actor, blast.overlay, event.target)) : null;
+          if (blast.shake) setTimeout(() => fx(() => Scene.shake()), 260);
+          await within(boom, blast.shake ? 700 : 420);
+          break;
+        }
+        // War Lasers hitting back at whoever used a harmful skill on him: a laser to them and they burn.
+        case 'thorns': {
+          const caster = unit(event.actor);
+          const laser = caster && allSkills(caster.fighter).find(entry => entry.id === event.skillId);
+          number(event.target, (event.skill || '').toUpperCase(), 'small');
+          if (laser?.beam) await within(fx(() => Scene.beamTo(event.actor, event.target, laser)), 700);
+          if (laser?.thornsFx?.overlay) fx(() => Scene.overlayOn(event.actor, laser.thornsFx.overlay, event.target));
+          await wait(200);
+          break;
+        }
+        // War Booster Blowback goes off (everyone sees it now): his boosters fire and the attacker burns.
+        case 'blowback': {
+          const caster = unit(event.actor);
+          const blowSkill = caster && allSkills(caster.fighter).find(entry => entry.id === event.skillId);
+          const fxs = blowSkill?.blowbackFx || {};
+          number(event.target, 'BLOWBACK', 'small');
+          if (blowSkill) fx(() => window.FFArenaSfx?.skill(blowSkill));
+          if (fxs.anim) fx(() => Scene.play(event.actor, fxs.anim));
+          await wait(420);
+          if (fxs.overlay) await within(fx(() => Scene.overlayOn(event.actor, fxs.overlay, event.target)), 700);
+          break;
+        }
+        // Regenerator: he repairs himself as he ends his turn (the heal and any defense follow).
+        case 'regenerate': {
+          const passive = unit(event.target)?.fighter.passive;
+          if (passive?.anim && standing(unit(event.target))) {
+            fx(() => window.FFArenaSfx?.skill(passive));
+            await within(fx(() => Scene.play(event.target, passive.anim)), 600);
+          }
+          break;
+        }
+        case 'defenseUp':
+          number(event.target, `+${event.amount} DD`, 'small heal');
+          await wait(220);
+          break;
         case 'retaliate': {
           // Retaliatory Strikes (kito, Dec 29): the Master's palm answers whoever used a skill on his guarded team.
           number(event.target, 'RETALIATE', 'small');
