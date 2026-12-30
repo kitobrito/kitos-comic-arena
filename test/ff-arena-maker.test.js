@@ -1,6 +1,6 @@
 'use strict';
 
-// Final Fantasy Arena character maker (kito, Dec 25): make, send for art, launch, rework, roll back, missions,
+// Fantasy Arena character maker (kito, Dec 25): make, send for art, launch, rework, roll back, missions,
 // and characters made here playing real battles in the engine.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -228,7 +228,7 @@ test('Rework: the live Warrior stays until launch, then changes; roll back puts 
   assert.match(warrior().skills[0].description, /Deals 30 damage/);
   // Its news post shows only the skill it changed.
   const news = (await json('GET', '/launched.json')).launched.find(e => e.kind === 'rework').news;
-  assert.equal(news.title, 'Final Fantasy Arena: Warrior (FFI) reworked');
+  assert.equal(news.title, 'Fantasy Arena: Warrior (FFI) reworked');
   assert.deepEqual(news.sections[0].skills, ['warrior-sword-slash']);
   // The editor won't change a reworked character.
   assert.equal((await call(editor, 'PUT', '/characters/warrior', { name: 'X' })).status, 409);

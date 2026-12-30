@@ -165,7 +165,7 @@
     'rank-hats/thief.png': 'smooth/rank-hats/thief.png',
     'rank-hats/white-mage.png': 'smooth/rank-hats/white-mage.png'
   };
-  var STATIC = /^(?:(?:https?:\/\/[^/]+)?\/final-fantasy-arena\/|(?:\.\/)?)art\/([^?#]+)/;
+  var STATIC = /^(?:(?:https?:\/\/[^/]+)?\/(?:final-)?fantasy-arena\/|(?:\.\/)?)art\/([^?#]+)/;
   var SKIP = '.ff-ed-preview, .ff-maker-pic img';
 
   var on = false;

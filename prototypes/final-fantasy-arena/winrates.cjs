@@ -1,6 +1,6 @@
 'use strict';
 
-/* Final Fantasy Arena: character win rates (kito, Dec 29), served at /final-fantasy-arena/winrates/.
+/* Fantasy Arena: character win rates (kito, Dec 29), served at /fantasy-arena/winrates/.
  *
  * Every finished battle is saved in ff_battle_results, one document per battle:
  *   { mode, endedAt, winner, sides: [{ name, bot, team: [ids] }, ...] }
@@ -121,7 +121,7 @@ module.exports = function createFinalFantasyWinRates({ resolveUser, getCollectio
         const send = (status, body) => { res.statusCode = status; res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.end(JSON.stringify(body)); };
         try {
             const user = await resolveUser(req);
-            if (!canPlay(user)) return send(user ? 403 : 401, { error: 'Sign in with an account that can open Final Fantasy Arena.' });
+            if (!canPlay(user)) return send(user ? 403 : 401, { error: 'Sign in with an account that can open Fantasy Arena.' });
             const path = new URL(req.url, 'http://localhost').pathname.replace(/\/+$/, '');
             let result;
             if (req.method === 'GET' && path === '/data') result = await data();

@@ -1,6 +1,6 @@
 'use strict';
 
-// Final Fantasy Arena's posts for the site's news feed, with the same words as the arena's own News window
+// Fantasy Arena's posts for the site's news feed, with the same words as the arena's own News window
 // (prototypes/final-fantasy-arena/news.js). The arena is private for now, so these are not published yet:
 // when it goes public, add require('./prototypes/final-fantasy-arena/publish-news.cjs') to the startup news
 // list in server.js (with the Shinobi posts). Each post is published once, oldest first.

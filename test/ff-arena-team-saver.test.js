@@ -66,8 +66,8 @@ test('only administrators and invited testers can use saved teams', async () => 
 });
 
 test('the server mounts saved teams before the arena file handler', () => {
-  const teams = server.indexOf("app.use('/final-fantasy-arena/teams'");
-  const files = server.indexOf("app.use('/final-fantasy-arena', require('./prototypes/final-fantasy-arena/access.cjs')");
+  const teams = server.indexOf("app.use('/fantasy-arena/teams'");
+  const files = server.indexOf("app.use('/fantasy-arena', require('./prototypes/final-fantasy-arena/access.cjs')");
   assert.ok(teams > 0 && teams < files);
 });
 

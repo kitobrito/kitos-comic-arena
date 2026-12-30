@@ -1,6 +1,6 @@
 'use strict';
 
-/* Final Fantasy Arena character Win Rates page (winrates.html, served at /final-fantasy/win-rates to administrators
+/* Fantasy Arena character Win Rates page (winrates.html, served at /fantasy/win-rates to administrators
  * and invited testers, kito Dec 29). Reads winrates/data (winrates.cjs) and lists every character with their battles,
  * wins, losses and win rate, in two views: battles against other players only, and every battle with bots included.
  * Sort by win rate, battles or name. Characters with no battles yet sit at the bottom. */
@@ -9,8 +9,8 @@
   var data = window.FFArenaRoster || { roster: [], aether: {} };
   var box = document.getElementById('ff-wr');
   if (!box) return;
-  var ROOT = '/final-fantasy-arena/';
-  var CHARACTERS = '/final-fantasy/characters';
+  var ROOT = '/fantasy-arena/';
+  var CHARACTERS = '/fantasy/characters';
   var VIEWS = [['players', 'Against players'], ['all', 'Bots and players']];
   var SORTS = [['rate', 'Win rate'], ['battles', 'Battles'], ['name', 'Name']];
   var params = new URLSearchParams(location.search);

@@ -1,6 +1,6 @@
 'use strict';
 
-/* Final Fantasy Arena news, shown in the arena's own News window. Newest first.
+/* Fantasy Arena news, shown in the arena's own News window. Newest first.
    `characters` lists the fighters whose full kits the post shows, the way the character select shows them.
    `sections` (optional) splits a post into short parts, each with a title, a line of text or a few `items`,
    and an `image` or a `character` (that fighter's full body picture and kit).
@@ -14,6 +14,16 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-fantasy-rename',
+    id: '6a211c11000000000000015a',
+    date: '2026-12-30',
+    title: 'Welcome to Fantasy Arena',
+    paragraphs: [
+      'The arena has a new name. You can find Fantasy Arena in the arena switcher and at /fantasy. Your team, progress and access carry over, and existing bookmarks still work.',
+    ],
+    link: { text: 'Play Fantasy Arena', href: '/fantasy-arena/' },
+  },
+  {
     key: 'ff-arena-quake-zap',
     id: '6a211c110000000000000159',
     date: '2026-12-30',
@@ -23,7 +33,7 @@
       'ZAP! is now highlighted in skill text like every other skill name. Names that end in a mark like ! were being missed.',
     ],
     sections: [{ character: 'black-wizard' }],
-    link: { text: 'View Black Wizard in Characters & Skills', href: '/final-fantasy/characters?character=black-wizard' },
+    link: { text: 'View Black Wizard in Characters & Skills', href: '/fantasy/characters?character=black-wizard' },
   },
   {
     key: 'ff-arena-warmech-visuals',
@@ -33,7 +43,7 @@
     paragraphs: [
       'Warmech has a new portrait, full-body illustration, and skill icons in both Pixel and Smooth. Watch for its new battle animations, from its twin lasers and missile launches to the green Regenerator field.',
     ],
-    link: { text: 'View Warmech in Characters & Skills', href: '/final-fantasy/characters?character=warmech' },
+    link: { text: 'View Warmech in Characters & Skills', href: '/fantasy/characters?character=warmech' },
   },
   {
     key: 'ff-arena-protera-healing',
@@ -44,13 +54,13 @@
       'White Wizard and allies protected by Protera now receive 5 extra HP from every healing effect while it lasts. The bonus applies to direct healing and to each heal over time.',
     ],
     sections: [{ character: 'white-wizard', skills: ['white-wizard-protera'] }],
-    link: { text: 'View White Wizard in Characters & Skills', href: '/final-fantasy/characters?character=white-wizard' },
+    link: { text: 'View White Wizard in Characters & Skills', href: '/fantasy/characters?character=white-wizard' },
   },
   {
     key: 'ff-arena-red-wizard',
     id: '6a211c110000000000000156',
     date: '2026-12-30',
-    title: 'The Red Wizard joins Final Fantasy Arena',
+    title: 'The Red Wizard joins Fantasy Arena',
     paragraphs: [
       'The Red Wizard is a new job, the next step for the Red Mage. He mixes black and white magic, and switching between his spells makes each one stronger.',
       'Powerful Fire deals 15 affliction damage to one enemy, and the following turn a split fireball hits each of the other enemies for 5 affliction damage. If he used Thunder Bolt on his last turn, those split fireballs deal 10 instead and stun their helpful skills for 1 turn. Thunder Bolt deals 20 piercing damage to one enemy and stuns their harmful skills for 1 turn, and if he used Powerful Fire on his last turn, it also paralyzes their cooldowns for 1 turn. Use them one after the other to get both.',
@@ -59,7 +69,7 @@
       'Unlock the Red Wizard by winning 5 battles with the Red Mage on your team. Practice, Quick and Ranked wins count. Admins and testers can play him right away. He faces the enemy team in every animation, and his face, skill and full-body pictures come in both the Pixel and Smooth art settings.',
     ],
     sections: [{ character: 'red-wizard' }],
-    link: { text: 'View the Red Wizard in Characters & Skills', href: '/final-fantasy/characters?character=red-wizard' },
+    link: { text: 'View the Red Wizard in Characters & Skills', href: '/fantasy/characters?character=red-wizard' },
   },
   {
     key: 'ff-arena-easier-cancel',
@@ -81,13 +91,13 @@
           'On a computer, press Esc to cancel the newest skill.',
         ] },
     ],
-    link: { text: 'Play the arena', href: '/final-fantasy-arena/' },
+    link: { text: 'Play the arena', href: '/fantasy-arena/' },
   },
   {
     key: 'ff-arena-warmech',
     id: '6a211c110000000000000151',
     date: '2026-12-30',
-    title: 'The Warmech joins Final Fantasy Arena',
+    title: 'The Warmech joins Fantasy Arena',
     paragraphs: [
       'The Warmech, the war machine that guards the Flying Fortress, is a new boss and the last one for now. It fights with time: its missiles and its nuclear strike lock on to enemies and land a turn or two later, while its lasers and boosters punish anyone who attacks it.',
       'War Missiles marks the enemy you pick for 2 turns and a random enemy for 3. When a mark runs out, a missile dives on them for 15 damage that goes through invulnerability. Nuclear Strike marks one enemy for 2 turns, then a nuclear shell lands for 45 damage and stuns their Physical and Tactical skills for 2 turns, as long as they can still be targeted. A War Missiles mark that strikes a stunned enemy deals 10 more, so line the missiles up behind the nuke.',
@@ -96,7 +106,7 @@
       'Unlock the Warmech by winning 10 battles with Tiamat on your team, including 4 wins in a row. Practice, Quick and Ranked wins count, and a battle without Tiamat neither counts nor breaks the streak. Admins and testers can play the Warmech right away. Its face, skill and full body pictures come in both Pixel and Smooth.',
     ],
     sections: [{ character: 'warmech' }],
-    link: { text: 'View the Warmech in Characters & Skills', href: '/final-fantasy/characters?character=warmech' },
+    link: { text: 'View the Warmech in Characters & Skills', href: '/fantasy/characters?character=warmech' },
   },
   {
     key: 'ff-arena-levels-ranks-ladder',
@@ -117,7 +127,7 @@
       { title: 'Top 10 lists on the home page', image: { src: 'art/news-top-ten.jpg', alt: 'The Top 10 Ladder on the home page: each player with their rank hat, rank name and level' },
         text: 'The home page now has the Top 10 Ladder, the Top 10 Win Streaks going right now and the Top 10 Highest Streaks, and Your Account shows your own rank and record. Win streaks count from this update on.' },
     ],
-    link: { text: 'Play the arena', href: '/final-fantasy-arena/' },
+    link: { text: 'Play the arena', href: '/fantasy-arena/' },
   },
   {
     key: 'ff-arena-ninja-shuriken-ammo',
@@ -129,7 +139,7 @@
       'On her last Shuriken the counter turns gold, and once she is out it turns red and shows "Out of Shuriken" as the slot becomes Fukiya. Both teams can see the counter, in the Modern and Classic layouts, on phones and computers. Her skills and numbers are unchanged.',
     ],
     sections: [{ character: 'ninja', skills: ['ninja-shuriken'] }],
-    link: { text: 'View the Ninja in Characters & Skills', href: '/final-fantasy/characters?character=ninja' },
+    link: { text: 'View the Ninja in Characters & Skills', href: '/fantasy/characters?character=ninja' },
   },
   {
     key: 'ff-arena-reset-stats',
@@ -140,7 +150,7 @@
       'There is a new Reset my stats button on the character select screen, under your record. Press it and it asks once more before anything changes. Yes, reset puts your Ranked wins, losses, win streak and best streak back to 0. Your level, experience, missions and unlocked characters stay just as they are.',
       'You can\'t reset while you are searching for an opponent, waiting on a private battle invite or in the middle of a battle. Finish or cancel first.',
     ],
-    link: { text: 'Play the arena', href: '/final-fantasy-arena/' },
+    link: { text: 'Play the arena', href: '/fantasy-arena/' },
   },
   {
     key: 'ff-arena-team-saver-exchange',
@@ -155,7 +165,7 @@
       { title: 'Saved teams', image: { src: 'art/news-team-saver.jpg', alt: 'Your team with three saved teams under it, each three faces and a name, and the Save team window asking for a team name' } },
       { title: 'Exchange Aether by your aether', image: { src: 'art/news-exchange-modern.jpg', alt: 'The top of the Modern battle on a computer and on a phone, with the Exchange Aether button beside the aether' } },
     ],
-    link: { text: 'Play Final Fantasy Arena', href: '/final-fantasy-arena/' },
+    link: { text: 'Play Fantasy Arena', href: '/fantasy-arena/' },
   },
   {
     key: 'ff-arena-recent-moves-room',
@@ -166,13 +176,13 @@
       'The Selected Move box no longer shows a win/loss record for your opponent: "Record vs you" is gone in Practice, and so is a Ranked, Quick or Private opponent\'s record.',
       'On phones in the Modern layout, while the box shows who you\'re up against, Recent moves now gets its room first, so the latest move shows in full instead of being cut off. Your opponent\'s name stays on top, and their team health and characters scroll in the room left above it.',
     ],
-    link: { text: 'Play the arena', href: '/final-fantasy-arena/' },
+    link: { text: 'Play the arena', href: '/fantasy-arena/' },
   },
   {
     key: 'ff-arena-white-wizard',
     id: '6a211c110000000000000128',
     date: '2026-12-30',
-    title: 'The White Wizard joins Final Fantasy Arena',
+    title: 'The White Wizard joins Fantasy Arena',
     paragraphs: [
       'The White Wizard is a new job, the next step for the White Mage. His holy magic heals his team, burns his enemies, and keeps his allies standing.',
       'Focused Holy is used on one ally or one enemy: it heals an ally 15 health, or deals an enemy 15 affliction damage, now and each turn for 3 turns in all. It is Channeled, so it ends if he uses a new skill or is stunned, or if the enemy becomes invulnerable. Holy deals 20 damage to all enemies and heals his whole team 20 health.',
@@ -181,7 +191,7 @@
       'Unlock the White Wizard by winning 5 battles with the White Mage on your team. Practice, Quick and Ranked wins count. Admins and testers can play him right away. He faces the enemy team in every animation, and his portrait, full-body art and skill pictures come in both the Pixel and Smooth art settings.',
     ],
     sections: [{ character: 'white-wizard' }],
-    link: { text: 'View the White Wizard in Characters & Skills', href: '/final-fantasy/characters?character=white-wizard' },
+    link: { text: 'View the White Wizard in Characters & Skills', href: '/fantasy/characters?character=white-wizard' },
   },
   {
     key: 'ff-arena-portrait-counter-fix',
@@ -191,7 +201,7 @@
     paragraphs: [
       'On computers, a team with the Black Belt, Thief, Black Mage or Marilith could push its third character out of the team box. The counter under their face (Combo, Luck, the Black Mage\'s affinity or Wrath) moved the face to the right and made the whole row taller. The face now stays on the left with its counter underneath, and all three characters fit again. Phones were not affected.',
     ],
-    link: { text: 'Play the arena', href: '/final-fantasy-arena/' },
+    link: { text: 'Play the arena', href: '/fantasy-arena/' },
   },
   {
     key: 'ff-arena-win-rates',
@@ -202,7 +212,7 @@
       'Administrators and testers have a new Character Win Rates page, under Win Rates in the menu and Arena Links. It lists every character with their battles, wins, losses and win rate, sorted by win rate, by battles or by name, and tapping a character opens them in Characters & Skills.',
       'Switch between two views. Against players counts only Ranked, Quick and Private battles where both sides were real players. Bots and players adds battles against stand-in players and Practice games against the computer, counting only the real player\'s team. Local games for two players on one device don\'t count, and battles are counted from this update on.',
     ],
-    link: { text: 'Open Character Win Rates', href: '/final-fantasy/win-rates' },
+    link: { text: 'Open Character Win Rates', href: '/fantasy/win-rates' },
   },
   {
     key: 'ff-arena-astos',
@@ -214,7 +224,7 @@
       'Slow weakens the next harmful skill and lets Bolt fully stun its target. While Fog is active, Reaper can defeat that enemy as long as the full stun from Bolt is still active.',
     ],
     sections: [{ character: 'astos' }],
-    link: { text: 'View Astos in Characters & Skills', href: '/final-fantasy/characters?character=astos' },
+    link: { text: 'View Astos in Characters & Skills', href: '/fantasy/characters?character=astos' },
   },
   {
     key: 'ff-arena-black-mage-fire-affinities',
@@ -226,7 +236,7 @@
       'Mage\'s Spellbook no longer gives him the same affinity again until he has had the other two. Each round of Fire, Frost and Lightning comes in a random order, and a new round never starts with the affinity that ended the last one, so he never has the same affinity two turns in a row.',
     ],
     sections: [{ character: 'black-mage', text: 'Fire now burns one enemy for 15 affliction damage and 5 more the following turn. Mage\'s Spellbook gives him Fire, Frost and Lightning once each, in a random order, before any of them comes back.' }],
-    link: { text: 'View the Black Mage in Characters & Skills', href: '/final-fantasy/characters?character=black-mage' },
+    link: { text: 'View the Black Mage in Characters & Skills', href: '/fantasy/characters?character=black-mage' },
   },
   {
     key: 'ff-arena-master-sunrise',
@@ -237,7 +247,7 @@
       'The Master\'s full-body art now stands him on a stone platform, ringed in his blue and gold, in front of a rising sun: a sky of reds, oranges and yellows with sunbeams fanning out behind him and warm hills below. It shows in the character select, Characters & Skills and his news posts, in both the Smooth and Pixel art settings. His face and skill pictures and his battle animations are unchanged.',
     ],
     sections: [{ character: 'master' }],
-    link: { text: 'View the Master in Characters & Skills', href: '/final-fantasy/characters?character=master' },
+    link: { text: 'View the Master in Characters & Skills', href: '/fantasy/characters?character=master' },
   },
   {
     key: 'ff-arena-pixel-audit',
@@ -249,13 +259,13 @@
       'Nothing else changes: each picture keeps its framing, background and platform, the Smooth art setting looks the same as before, and the battle animations stay pixel art as they were.',
     ],
     sections: [{ title: 'Before and after', image: { src: 'art/news-pixel-audit.jpg', alt: 'The Thief, the Red Mage and the Vampire Lord, each with two skill pictures, before and after: smaller blocks and smoother colours after' } }],
-    link: { text: 'Open Characters & Skills', href: '/final-fantasy/characters' },
+    link: { text: 'Open Characters & Skills', href: '/fantasy/characters' },
   },
   {
     key: 'ff-arena-black-wizard',
     id: '6a211c110000000000000120',
     date: '2026-12-29',
-    title: 'The Black Wizard joins Final Fantasy Arena',
+    title: 'The Black Wizard joins Fantasy Arena',
     paragraphs: [
       'The Black Wizard is a new job, the next step for the Black Mage. Every one of his spells hits the whole enemy team, and each one sets up the next.',
       'QUAKE deals 20 damage to all enemies and leaves them Fractured for 3 turns. ZAP! deals 5 piercing damage to all enemies, 5 more to Fractured ones, and leaves them Electrified for 3 turns. BANE deals 10 affliction damage to all enemies each turn for 3 turns, 5 more each turn to Electrified ones, and each time QUAKE damages a poisoned enemy, BANE lasts 1 turn longer on them, up to 3 turns left. NUKE deals 25 piercing damage to all enemies, plus 10 for each of his other skills on that enemy, and ends those effects.',
@@ -263,7 +273,7 @@
       'Unlock the Black Wizard by winning 5 battles with the Black Mage on your team. Practice, Quick and Ranked wins count. Admins and testers can play him right away. His portrait, full-body art and skill pictures come in both the Pixel and Smooth art settings.',
     ],
     sections: [{ character: 'black-wizard' }],
-    link: { text: 'View the Black Wizard in Characters & Skills', href: '/final-fantasy/characters?character=black-wizard' },
+    link: { text: 'View the Black Wizard in Characters & Skills', href: '/fantasy/characters?character=black-wizard' },
   },
   {
     key: 'ff-arena-auto-pixel-face',
@@ -274,7 +284,7 @@
       'When an admin uploads a new face picture for a character on the Characters & Skills page, the arena now makes its Pixel copy automatically, the same size and cell count as the faces already in the game. The Pixel art setting shows that copy, and the Smooth art setting shows the picture as it was uploaded.',
       'The page shows both side by side before you save, and Use the first picture puts both back. Faces uploaded before this update show the same picture in both settings until they are uploaded again.',
     ],
-    link: { text: 'Open Characters & Skills', href: '/final-fantasy/characters' },
+    link: { text: 'Open Characters & Skills', href: '/fantasy/characters' },
   },
   {
     key: 'ff-arena-tiamat-poison-gas',
@@ -286,13 +296,13 @@
       'While an enemy is poisoned, each time another of Tiamat\'s skills damages them they take 5 additional affliction damage. Hydra Strike (and its later strikes), Tri-Attack (and its burn) and Wind Crystal all set it off, up to 3 times on each enemy each turn. Poison Gas\'s own hits don\'t.',
     ],
     sections: [{ character: 'tiamat', skills: ['tiamat-poison-gas'], text: 'Poison Gas deals 5 affliction damage each turn for 3 turns, and 5 more each time another of Tiamat\'s skills or Wind Crystal damages a poisoned enemy (up to 3 times per enemy each turn).' }],
-    link: { text: 'View Tiamat in Characters & Skills', href: '/final-fantasy/characters?character=tiamat' },
+    link: { text: 'View Tiamat in Characters & Skills', href: '/fantasy/characters?character=tiamat' },
   },
   {
     key: 'ff-arena-knight',
     id: '6a211c110000000000000117',
     date: '2026-12-29',
-    title: 'The Knight joins Final Fantasy Arena',
+    title: 'The Knight joins Fantasy Arena',
     paragraphs: [
       'The Knight is a new job, the next step for the Warrior. Sword Lunge deals 15 damage to one enemy and, for 1 turn, they can only use new harmful skills on the Knight, even skills that hit the whole team. If he has his shield, he raises it for 15 destructible defense for 1 turn.',
       'Shield Slam deals 35 damage and stuns the enemy\'s harmful skills for 1 turn, and the first enemy skill used on him before his next turn is sure to miss him. Shield Throw deals 20 damage, silences the enemy for 1 turn and cancels their harmful skills that aren\'t Instant. As the Knight ends his next turn, the shield bounces to a different enemy at random, dealing 10 damage and silencing them for 1 turn. Until then he has no shield: Shield Slam and Shield Guard can\'t be used, and Sword Lunge gives no defense.',
@@ -301,7 +311,7 @@
       'Also in this update: the Black Belt\'s combo points now show on his portrait in the phone and classic layouts (COMBO and how many he has), and a number pops over him each time they change. Hovering an effect icon or a portrait with a mouse shows what it does in a box right beside it, and tapping an effect icon on a phone does the same. Skill and effect descriptions use a clearer font, so their words and keywords no longer run together.',
     ],
     sections: [{ character: 'knight' }, { character: 'monk' }],
-    link: { text: 'View the Knight in Characters & Skills', href: '/final-fantasy/characters?character=knight' },
+    link: { text: 'View the Knight in Characters & Skills', href: '/fantasy/characters?character=knight' },
   },
   {
     key: 'ff-arena-master-full-body',
@@ -312,13 +322,13 @@
       'The Master has new full-body art: him standing in his blue gi with his gold trim and headband, on a dark navy background. It shows in the character select, Characters & Skills and his news posts, in both the Smooth and Pixel art settings. His face and skill pictures and his battle animations are unchanged.',
     ],
     sections: [{ character: 'master' }],
-    link: { text: 'View the Master in Characters & Skills', href: '/final-fantasy/characters?character=master' },
+    link: { text: 'View the Master in Characters & Skills', href: '/fantasy/characters?character=master' },
   },
   {
     key: 'ff-arena-master',
     id: '6a211c110000000000000115',
     date: '2026-12-29',
-    title: 'The Master joins Final Fantasy Arena',
+    title: 'The Master joins Fantasy Arena',
     paragraphs: [
       'The Master is a new job, the next step for the Black Belt. Reflecting Strike deals 30 damage to one enemy and secretly marks them for 1 turn: the first new enemy harmful skill used on the Master in that time is reflected onto the marked enemy. Everyone can see that he used Reflecting Strike, by its icon on him, but only his own team can see who is marked.',
       'Awakening Breath lasts 2 turns and can be used even while he is stunned. He ignores enemy non-damage effects, deals 5 more damage, and his health can\'t drop below 1. Reflecting Strike costs 2 random Aether and Retaliatory Strikes costs 1 random Aether while it lasts, and he fights with a blue aura around him the whole time.',
@@ -327,7 +337,7 @@
       'The Ninja\'s mission is now 5 wins with the Thief on your team, with no wins in a row needed. Wins you already have still count, so 5 or more unlock her straight away.',
     ],
     sections: [{ character: 'master' }, { character: 'ninja' }],
-    link: { text: 'View the Master in Characters & Skills', href: '/final-fantasy/characters?character=master' },
+    link: { text: 'View the Master in Characters & Skills', href: '/fantasy/characters?character=master' },
   },
   {
     key: 'ff-arena-ninja-fukiya-5',
@@ -339,7 +349,7 @@
       'Kaginawa, one of her Ninja Tools, now costs 1 random Aether instead of 2. It still removes the enemy effects on her and puts her in Stealth, with its 3-turn cooldown.',
     ],
     sections: [{ character: 'ninja' }],
-    link: { text: 'View the Ninja in Characters & Skills', href: '/final-fantasy/characters?character=ninja' },
+    link: { text: 'View the Ninja in Characters & Skills', href: '/fantasy/characters?character=ninja' },
   },
   {
     key: 'ff-arena-ninja-fukiya-aether',
@@ -350,7 +360,7 @@
       'Fukiya now removes 1 random Aether from the enemy team on its first turn, instead of paralyzing cooldowns. If used from Stealth, it removes 1 random Aether on both turns. Its damage, non-affliction damage penalty, cost and cooldown are unchanged.',
     ],
     sections: [{ character: 'ninja', skills: ['ninja-fukiya'] }],
-    link: { text: 'View the Ninja in Characters & Skills', href: '/final-fantasy/characters?character=ninja' },
+    link: { text: 'View the Ninja in Characters & Skills', href: '/fantasy/characters?character=ninja' },
   },
   {
     key: 'ff-arena-ninja-katana-smoke',
@@ -362,7 +372,7 @@
       'While she is in Stealth she is faded out and surrounded by drifting puffs of smoke from her Smoke Bomb, some behind her and some in front. The "Stealth" over her head is now written in shiny silver-grey letters with a light shine passing over them, instead of a pink box.',
     ],
     sections: [{ character: 'ninja' }],
-    link: { text: 'View the Ninja in Characters & Skills', href: '/final-fantasy/characters?character=ninja' },
+    link: { text: 'View the Ninja in Characters & Skills', href: '/fantasy/characters?character=ninja' },
   },
   {
     key: 'ff-arena-tester-unlocks',
@@ -376,7 +386,7 @@
     sections: [
       { title: 'The two switches and the mission box', image: { src: 'art/news-tester-unlocks.jpg', alt: 'The Unlocked for admins and Unlocked for testers switches on the Ninja\'s page, and the mission box saying Unlocked for admins and testers' } },
     ],
-    link: { text: 'Open Characters & Skills', href: '/final-fantasy/characters' },
+    link: { text: 'Open Characters & Skills', href: '/fantasy/characters' },
   },
   {
     key: 'ff-arena-ninja-metsubushi',
@@ -388,7 +398,7 @@
       'Metsubushi can\'t be used on an enemy who is already affected by it. Once their blind ends, she can throw it at them again.',
     ],
     sections: [{ character: 'ninja' }],
-    link: { text: 'View the Ninja in Characters & Skills', href: '/final-fantasy/characters?character=ninja' },
+    link: { text: 'View the Ninja in Characters & Skills', href: '/fantasy/characters?character=ninja' },
   },
   {
     key: 'ff-arena-streak-team',
@@ -399,13 +409,13 @@
       'A mission that asks for wins in a row now only looks at battles with its character on your team. A battle without them, won or lost, no longer counts or breaks the streak. For example, a game without the Thief leaves the Ninja\'s Class Change mission exactly where it was. A loss with them on your team still starts the streak again.',
       'This applies to every mission with a streak: Lich, Marilith, Kraken, Tiamat and the Ninja, and to "In a row" missions made in the Character Maker.',
     ],
-    link: { text: 'Play Final Fantasy Arena', href: '/final-fantasy-arena/' },
+    link: { text: 'Play Fantasy Arena', href: '/fantasy-arena/' },
   },
   {
     key: 'ff-arena-ninja',
     id: '6a211c110000000000000109',
     date: '2026-12-29',
-    title: 'The Ninja joins Final Fantasy Arena',
+    title: 'The Ninja joins Fantasy Arena',
     paragraphs: [
       'The Ninja is a new job, the next step for the Thief. She fights from Stealth, a new kind of invulnerability: nothing can get through it, Bypassing skills included, and it ends as soon as she uses a new skill. Smoke Bomb and Kaginawa put her in Stealth for 1 turn, and it stays on through her next turn so she can strike from it. "Stealth" shows over her head while she has it.',
       'Katana deals 33 piercing damage and can only be used from Stealth. If the enemy it hits is down by the end of her turn, Smoke Bomb\'s Stealth goes back on her. Shuriken deals 10 damage then 10 piercing damage, 5 more each from Stealth. She has 3 Shuriken a battle, and once they are gone that slot turns into Fukiya for good, a blowgun dart that deals 10 affliction damage, lowers their non-affliction damage by 10, now and again next turn, and removes 1 random Aether on the first turn (both turns from Stealth).',
@@ -413,7 +423,7 @@
       'Unlock the Ninja by winning 10 battles with the Thief on your team, including 6 wins in a row. Practice, Quick and Ranked wins count. Admins can play her right away. Her portrait, full-body art and skill pictures come in both the Pixel and Smooth art settings, and her battle animations use every frame of her sprite sheet.',
     ],
     sections: [{ character: 'ninja' }],
-    link: { text: 'View the Ninja in Characters & Skills', href: '/final-fantasy/characters?character=ninja' },
+    link: { text: 'View the Ninja in Characters & Skills', href: '/fantasy/characters?character=ninja' },
   },
   {
     key: 'ff-arena-select-taps',
@@ -427,7 +437,7 @@
     sections: [
       { title: 'Your characters on a computer', image: { src: 'art/news-select-fit.jpg', alt: 'The Your characters box on a computer with all eleven character cards showing in one row' } },
     ],
-    link: { text: 'Play Final Fantasy Arena', href: '/final-fantasy-arena/' },
+    link: { text: 'Play Fantasy Arena', href: '/fantasy-arena/' },
   },
   {
     key: 'ff-arena-thief-empty-potions',
@@ -442,7 +452,7 @@
     sections: [
       { title: 'Red, blue and both', image: { src: 'art/news-thief-empty-potions.png', alt: 'The Thief drinking a red potion, a blue potion and both at once, each ending with an empty grey bottle' } },
     ],
-    link: { text: 'Play Final Fantasy Arena', href: '/final-fantasy-arena/' },
+    link: { text: 'Play Fantasy Arena', href: '/fantasy-arena/' },
   },
   {
     key: 'ff-arena-sprite-recut',
@@ -456,7 +466,7 @@
     sections: [
       { title: 'Before and after', image: { src: 'art/news-sprite-recut.jpg', alt: 'Tiamat, the Thief knocked out and the Warrior, before and after: no white patches, the Thief\'s whole cape, no box around the Warrior' } },
     ],
-    link: { text: 'Play Final Fantasy Arena', href: '/final-fantasy-arena/' },
+    link: { text: 'Play Fantasy Arena', href: '/fantasy-arena/' },
   },
   {
     key: 'ff-arena-end-of-turn-effects',
@@ -469,7 +479,7 @@
       'These effects act before the new skills used that turn, so each one still acts the same number of times as before. A Channeled effect, like the Lich\'s, still gets that turn\'s hit before a new skill ends it. A stunned user still pauses or ends their Ongoing, Control and Channeled effects as before, and a sleeping character\'s cooldowns stay paused.',
       'The Lich\'s Drain, Decay and Deathfrost beams now come straight from the Lich and land on the character they hit, on the first hit and every hit after it. Before, an enemy Lich\'s beam started lower down the battlefield, between Marilith and Tiamat, and could end on the wrong character.',
     ],
-    link: { text: 'Play Final Fantasy Arena', href: '/final-fantasy-arena/' },
+    link: { text: 'Play Fantasy Arena', href: '/fantasy-arena/' },
   },
   {
     key: 'ff-arena-scroll-boxes',
@@ -483,7 +493,7 @@
     sections: [
       { title: 'A long skill on a phone, sideways and on a tablet', image: { src: 'art/news-scroll-boxes.jpg', alt: 'The Selected Move box showing Dagger Stab on a phone, a phone held sideways and a tablet, with its text scrolling and the Cost line inside the box' } },
     ],
-    link: { text: 'Play Final Fantasy Arena', href: '/final-fantasy-arena/' },
+    link: { text: 'Play Fantasy Arena', href: '/fantasy-arena/' },
   },
   {
     key: 'ff-arena-private-battles',
@@ -499,13 +509,13 @@
       { title: 'Finding a player, the invite, and the battle', image: { src: 'art/news-private-battles.jpg', alt: 'Searching for a player under Your team, the invite with Accept and Decline, and the private battle starting' },
         text: 'Turns, the timer and surrendering work as they do in Ranked and Quick games.' },
     ],
-    link: { text: 'Play Final Fantasy Arena', href: '/final-fantasy-arena/' },
+    link: { text: 'Play Fantasy Arena', href: '/fantasy-arena/' },
   },
   {
     key: 'ff-arena-kraken',
     id: '6a211c110000000000000100',
     date: '2026-12-29',
-    title: 'Kraken joins Final Fantasy Arena',
+    title: 'Kraken joins Fantasy Arena',
     paragraphs: [
       'Kraken, the tentacled fiend of water, is the newest boss. Tentacle Slam hits one enemy 4 times for 5 damage, Waterga floods the whole enemy team for 10 and makes them take 5 more damage from Magical skills for 1 turn (10 more on a blinded enemy, since it hits them twice), and Ink Defense draws every enemy attack on his team onto him for 1 turn, with 20% less damage, blinding whoever hits him.',
       'His passive, Ink Supremacy, blinds every enemy his harmful skills land on for 2 turns. A blinded character\'s next Physical skill misses and does nothing, and then the blind is gone. If Kraken blinds them again while they are still blinded, the 2 turns start over (it doesn\'t stack). Kraken hits blinded enemies twice as often: Tentacle Slam hits 8 times and Waterga hits twice. "Blinded" shows over a character\'s head while they are blinded.',
@@ -513,7 +523,7 @@
       'Unlock Kraken by winning 10 battles with Marilith on your team, including 4 in a row. Wins with Kraken now unlock Tiamat in place of Marilith. Admins can play Kraken right away. His portrait, full-body art and skill pictures come in both the Pixel and Smooth art settings, and his battle animations include his Tentacle Slam, Waterga\'s fountain and his ink. He stays the same size in every animation, so he no longer shrinks a little when he casts, counters, gets hit or wins. A blind\'s effect icon now shows how many turns are left (Ink Supremacy\'s blind) or 1× and "Until they miss" (the counter\'s and Ink Defense\'s blinds) instead of a stray number.',
     ],
     sections: [{ character: 'kraken' }],
-    link: { text: 'View Kraken in Characters & Skills', href: '/final-fantasy/characters?character=kraken' },
+    link: { text: 'View Kraken in Characters & Skills', href: '/fantasy/characters?character=kraken' },
   },
   {
     key: 'ff-arena-thief-potions',
@@ -528,7 +538,7 @@
         text: 'The other items are still held up when he steals them.' },
       { character: 'thief', skills: ['thief-pickpocket', 'thief-mug'], text: 'Pickpocket and Mug, the two skills that steal the potions.' },
     ],
-    link: { text: 'View Thief in Characters & Skills', href: '/final-fantasy/characters?character=thief' },
+    link: { text: 'View Thief in Characters & Skills', href: '/fantasy/characters?character=thief' },
   },
   {
     key: 'ff-arena-red-mage-slot-cooldown',
@@ -540,7 +550,7 @@
       'For example, after Blizzard (1 turn cooldown), her first slot sits out her next turn even if it has become Sword Slice, Fira or Thundera. Sword Slice, Fira and Thundera have no cooldown, so they still leave the slot ready for her next turn.',
     ],
     sections: [{ character: 'red-mage', text: 'Jack of All Trades now says that slot 1 goes on the cooldown of whichever skill she used there, even if it changes to a different skill.' }],
-    link: { text: 'View Red Mage in Characters & Skills', href: '/final-fantasy/characters?character=red-mage' },
+    link: { text: 'View Red Mage in Characters & Skills', href: '/fantasy/characters?character=red-mage' },
   },
   {
     key: 'ff-arena-thief-items',
@@ -552,17 +562,17 @@
       'The Iron Ring\'s 15 destructible defense is now permanent and lasts until it is broken. The Mana Potion can steal Aether of any color, not only Red or White. Mug deals 15 damage instead of 10.',
     ],
     sections: [{ character: 'thief', skills: ['thief-pickpocket', 'thief-mug', 'thief-gloves'], text: 'Pickpocket and Mug spend a Luck point for 1 more item. The Iron Ring and Mana Potion pictures under them show their new effects, and Mug now deals 15 damage.' }],
-    link: { text: 'View Thief in Characters & Skills', href: '/final-fantasy/characters?character=thief' },
+    link: { text: 'View Thief in Characters & Skills', href: '/fantasy/characters?character=thief' },
   },
   {
     key: 'ff-arena-tester-access',
     id: '6a211c1100000000000000fd',
     date: '2026-12-28',
-    title: 'Invited testers can play Final Fantasy Arena',
+    title: 'Invited testers can play Fantasy Arena',
     paragraphs: [
       'Invited testers can sign in with their regular account, play Practice, Quick and Ranked matches, and pick from the full roster right away.',
     ],
-    link: { text: 'Play Final Fantasy Arena', href: '/final-fantasy-arena/' },
+    link: { text: 'Play Fantasy Arena', href: '/fantasy-arena/' },
   },
   {
     key: 'ff-arena-aether-animation',
@@ -572,7 +582,7 @@
     paragraphs: [
       'The Aether gain animation and turn sound now play once when your turn starts, even if the battle resyncs. You still gain the same amount of Aether.',
     ],
-    link: { text: 'Play Final Fantasy Arena', href: '/final-fantasy-arena/' },
+    link: { text: 'Play Fantasy Arena', href: '/fantasy-arena/' },
   },
   {
     key: 'ff-arena-red-mage-temper',
@@ -585,7 +595,7 @@
       'Improved Temper no longer reaches both allies. Instead it still goes on one ally, and its stack boosts any damage type on their next hit, affliction damage included.',
     ],
     sections: [{ character: 'red-mage', skills: ['red-mage-temper'], text: 'Temper now boosts the ally’s next non-affliction hit by 5 (stacks) instead of lasting 3 turns, each hit of a multi-hit skill uses a stack, its cooldown is now 0, and improved it boosts any damage type on one ally instead of reaching both allies.' }],
-    link: { text: 'View Red Mage in Characters & Skills', href: '/final-fantasy/characters?character=red-mage' },
+    link: { text: 'View Red Mage in Characters & Skills', href: '/fantasy/characters?character=red-mage' },
   },
   {
     key: 'ff-arena-thief-mug',
@@ -597,7 +607,7 @@
       'When Dagger Stab spends a Luck point on its critical strike, its 20 damage is now piercing damage, so damage reduction doesn\'t lower it.',
     ],
     sections: [{ character: 'thief', skills: ['thief-dagger-stab', 'thief-mug', 'thief-gloves'], text: 'Mug is new in Pickpocket\'s slot while Thief Gloves is on. Dagger Stab and Thief Gloves now say so too.' }],
-    link: { text: 'View Thief in Characters & Skills', href: '/final-fantasy/characters?character=thief' },
+    link: { text: 'View Thief in Characters & Skills', href: '/fantasy/characters?character=thief' },
   },
   {
     key: 'ff-arena-white-mage-regen',
@@ -608,33 +618,33 @@
       'Regen now heals your whole team 20 health each turn instead of 15, and on the turn the White Mage uses it, everyone it reaches also gets 15 destructible defense for 1 turn.',
     ],
     sections: [{ character: 'white-mage', skills: ['white-mage-regen'], text: 'Regen heals 5 more each turn, and the turn it is used it also gives your team 15 destructible defense for 1 turn.' }],
-    link: { text: 'View White Mage in Characters & Skills', href: '/final-fantasy/characters?character=white-mage' },
+    link: { text: 'View White Mage in Characters & Skills', href: '/fantasy/characters?character=white-mage' },
   },
   {
     key: 'ff-arena-marilith',
     id: '6a211c1100000000000000f6',
     date: '2026-12-28',
-    title: 'Marilith joins Final Fantasy Arena',
+    title: 'Marilith joins Fantasy Arena',
     paragraphs: [
       'Marilith, the six-armed snake queen, is the newest boss. Sword Slash cuts one enemy, Coil crushes one enemy every turn until she is stunned, put to sleep or dies, Flame Sword sets her swords on fire so Sword Slash hits the whole enemy team and burns them on her next turn, and Slither Away makes her invulnerable.',
       'Her passive, Wrath of a Snake, gives her a sword stack each time an enemy skill damages her: +5 damage on her hits, Coil included (not Flame Sword’s burn), up to 5 stacks, and her face turns angry. Her battle animations change to flaming swords while Flame Sword is on.',
       'Unlock Marilith by winning 10 battles with Lich on your team, including four in a row. Admins can play Marilith right away. Her portrait, full-body art and skills support both Pixel and Smooth. In the character list she comes right before Kraken. First added as Marlith, her name is now spelled Marilith. Wins with Marilith now unlock Kraken.',
     ],
     sections: [{ character: 'marilith' }],
-    link: { text: 'View Marilith in Characters & Skills', href: '/final-fantasy/characters?character=marilith' },
+    link: { text: 'View Marilith in Characters & Skills', href: '/fantasy/characters?character=marilith' },
   },
   {
     key: 'ff-arena-tiamat',
     id: '6a211c1100000000000000f5',
     date: '2026-12-28',
-    title: 'Tiamat joins Final Fantasy Arena',
+    title: 'Tiamat joins Fantasy Arena',
     paragraphs: [
       'Tiamat is a six-headed Boss. Admins can play Tiamat right away. To unlock Tiamat, win 10 battles with Kraken on your team, including 4 in a row (it was Marilith before Kraken joined). Hydra Strike keeps attacking on later turns, and Wind Crystal sends a gust at a random enemy whenever Tiamat uses a new skill.',
       'See Tiamat’s teal sky and stone platform in both Pixel and Smooth art settings.',
-      'Tiamat’s name now ends with (FFI), like every other Final Fantasy I character.',
+      'Tiamat’s name now ends with (FFI), like every other FFI character.',
     ],
     sections: [{ character: 'tiamat' }],
-    link: { text: 'View Tiamat in Characters & Skills', href: '/final-fantasy/characters?character=tiamat' },
+    link: { text: 'View Tiamat in Characters & Skills', href: '/fantasy/characters?character=tiamat' },
   },
   {
     key: 'ff-arena-thief-gloves-luck',
@@ -645,7 +655,7 @@
       'Using Thief Gloves now gives the Thief 1 Luck point straight away, on top of its 4 turns of better stealing. He still stores up to 3 Luck points, so the gloves give nothing extra when he is full.',
     ],
     sections: [{ character: 'thief', skills: ['thief-gloves'], text: 'Thief Gloves now says that the Thief generates 1 Luck point when it is used.' }],
-    link: { text: 'View Thief in Characters & Skills', href: '/final-fantasy/characters?character=thief' },
+    link: { text: 'View Thief in Characters & Skills', href: '/fantasy/characters?character=thief' },
   },
   {
     key: 'ff-arena-lich-stop-time',
@@ -656,25 +666,25 @@
       'While Stop Time is waiting for Lich’s next harmful skill, Lich Drain, Decay and Deathfrost each cost 1 extra random Aether. Their pictures show a gold +1 and their cost shows the extra Aether while it lasts. Stop Time itself costs the same.',
     ],
     sections: [{ character: 'lich', skills: ['lich-stop-time'], text: 'Stop Time now says that his other skills cost 1 extra random Aether until his next harmful skill.' }],
-    link: { text: 'View Lich in Characters & Skills', href: '/final-fantasy/characters?character=lich' },
+    link: { text: 'View Lich in Characters & Skills', href: '/fantasy/characters?character=lich' },
   },
   {
     key: 'ff-arena-lich',
     id: '6a211c1100000000000000f3',
     date: '2026-12-26',
-    title: 'Lich joins Final Fantasy Arena',
+    title: 'Lich joins Fantasy Arena',
     paragraphs: [
       'Lich drains health, weakens enemies with Decay, and freezes them with Deathfrost. Stop Time stuns everyone else and brings his next spell’s damage forward. His portrait, full-body art and skills support both Pixel and Smooth.',
       'Unlock Lich by winning 10 battles with the Vampire Lord on your team, including four in a row. Admins can play Lich right away.',
     ],
     sections: [{ character: 'lich' }],
-    link: { text: 'View Lich in Characters & Skills', href: '/final-fantasy/characters?character=lich' },
+    link: { text: 'View Lich in Characters & Skills', href: '/fantasy/characters?character=lich' },
   },
   {
     key: 'ff-arena-starter-kits-v1',
     id: '6a211c1100000000000000f2',
     date: '2026-12-24',
-    title: 'Final Fantasy Arena: Warrior, Black Belt, Thief, Red Mage, White Mage, Black Mage and the Vampire Lord',
+    title: 'Fantasy Arena: Warrior, Black Belt, Thief, Red Mage, White Mage, Black Mage and the Vampire Lord',
     // Kept short on purpose (kito, Dec 25): one or two sentences per section, the pictures do the rest.
     // A section with `character` shows that fighter's full body picture and every skill, as character select does.
     paragraphs: [
@@ -689,9 +699,9 @@
       { character: 'black-mage', text: 'Rolls a new affinity every turn, Fire, Frost or Lightning, and a spell that matches it hits 10 harder.' },
       { character: 'vampire-lord', text: 'The first boss and the first mission character. The new Missions button shows how far you are. He steals health, and enemies at 50 health or less suffer more from his skills.' },
       {
-        title: 'Final Fantasy I names',
-        image: { src: 'art/news-ffi-names.jpg', alt: 'Character select and a battle on a phone, with (FFI) after every Final Fantasy I name' },
-        text: 'Every character from Final Fantasy I now has (FFI) at the end of their name, so the six job characters are Warrior (FFI), Black Belt (FFI), Thief (FFI), Red Mage (FFI), White Mage (FFI) and Black Mage (FFI), and the boss is Vampire Lord (FFI).',
+        title: 'Character names from FFI',
+        image: { src: 'art/news-ffi-names.jpg', alt: 'Character select and a battle on a phone, with (FFI) after every FFI name' },
+        text: 'Every character from FFI now has (FFI) at the end of their name, so the six job characters are Warrior (FFI), Black Belt (FFI), Thief (FFI), Red Mage (FFI), White Mage (FFI) and Black Mage (FFI), and the boss is Vampire Lord (FFI).',
       },
       {
         title: 'Music',
@@ -700,13 +710,13 @@
       },
       {
         title: 'Sounds',
-        image: { src: 'art/news-sounds.jpg', alt: 'The sound box on character select and the victory screen with a finished mission, both of which now play Final Fantasy I sounds' },
-        text: 'Buttons and menus now play Final Fantasy I sounds: taps, the equip sound as someone joins your team, a buzz for what you can\'t do, the encounter sound as a battle starts, and victory, defeat and mission sounds.',
+        image: { src: 'art/news-sounds.jpg', alt: 'The sound box on character select and the victory screen with a finished mission, both of which now play FFI sounds' },
+        text: 'Buttons and menus now play FFI sounds: taps, the equip sound as someone joins your team, a buzz for what you can\'t do, the encounter sound as a battle starts, and victory, defeat and mission sounds.',
       },
       {
         title: 'Skill sounds',
         image: { src: 'art/news-skill-sounds.jpg', alt: 'The Warrior using Sword Slash in a battle on a phone' },
-        text: 'Every skill now plays its own Final Fantasy I sound as it\'s used: Fire, Blizzard, Thunder, Cure, Life and the other spells sound like the originals, swords slash, fists hit and the Vampire Lord turns into bats.',
+        text: 'Every skill now plays its own FFI sound as it\'s used: Fire, Blizzard, Thunder, Cure, Life and the other spells sound like the originals, swords slash, fists hit and the Vampire Lord turns into bats.',
       },
       {
         title: 'Confirm turn',
@@ -837,24 +847,24 @@
       },
       {
         title: 'A homepage of its own',
-        image: { src: 'art/news-homepage.jpg', alt: 'The Final Fantasy Arena homepage on a phone' },
-        text: 'Final Fantasy Arena has its own homepage at /final-fantasy, laid out like the other arenas\' homepages, and every arena switch has a Final Fantasy button. Its blue menus are now plain, without the fine diagonal lines, so they are easier on the eyes.',
+        image: { src: 'art/news-homepage.jpg', alt: 'The Fantasy Arena homepage on a phone' },
+        text: 'Fantasy Arena has its own homepage at /fantasy, laid out like the other arenas\' homepages, and every arena switch has a Fantasy button. Its blue menus are now plain, without the fine diagonal lines, so they are easier on the eyes.',
       },
     ],
-    link: { text: 'Play Final Fantasy Arena', href: '/final-fantasy-arena/' },
+    link: { text: 'Play Fantasy Arena', href: '/fantasy-arena/' },
   },
   {
     key: 'ff-arena-prototype-v1',
     id: '6a211c1100000000000000f1',
     date: '2026-12-23',
-    title: 'New prototype: Final Fantasy Arena',
-    image: { src: 'art/character-select-background.jpg', alt: 'The castle town behind Final Fantasy Arena\'s character select', href: '/final-fantasy-arena/' },
+    title: 'New prototype: Fantasy Arena',
+    image: { src: 'art/character-select-background.jpg', alt: 'The castle town behind Fantasy Arena\'s character select', href: '/fantasy-arena/' },
     paragraphs: [
-      'A new arena is in the works: Final Fantasy Arena. An early prototype is playable now. It has a look of its own, Final Fantasy\'s classic blue menus with the pointing glove on the arena layout you know, and a castle town behind character select.',
-      'Instead of chakra, Final Fantasy Arena uses aether, in four colours based on Final Fantasy stats: Strength is red, Intelligence is blue, Vitality is green and Wisdom is white. Random costs take any of them, and Exchange trades 2 of one aether for 1 of another.',
+      'A new arena is in the works: Fantasy Arena. An early prototype is playable now. It has a look of its own, classic blue menus with the pointing glove on the arena layout you know, and a castle town behind character select.',
+      'Instead of chakra, Fantasy Arena uses aether, in four colours based on classic RPG stats: Strength is red, Intelligence is blue, Vitality is green and Wisdom is white. Random costs take any of them, and Exchange trades 2 of one aether for 1 of another.',
       'Six starters are in: Warrior, Black Belt, Thief, Red Mage, White Mage and Black Mage. They are blank for now while their real skills are made. Each has Attack (20 damage to one enemy, 1 aether of their stat) and Guard (invulnerable for 1 turn, 1 random aether, 4 turn cooldown), plus two empty skill slots.',
       'The prototype has practice games against the computer and local games for two players on one device. Ladder, quick and private games, missions and accounts come later. Shinobi Arena, Comic Arena and Pokémon Arena are not changed.',
     ],
-    link: { text: 'Play the Final Fantasy Arena prototype', href: '/final-fantasy-arena/' },
+    link: { text: 'Play the Fantasy Arena prototype', href: '/fantasy-arena/' },
   },
 ]));

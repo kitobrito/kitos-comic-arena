@@ -1,6 +1,6 @@
 'use strict';
 
-/* Final Fantasy Arena: saved teams (Team Saver, kito's launch list, Dec 30), served at /final-fantasy-arena/teams/.
+/* Fantasy Arena: saved teams (Team Saver, kito's launch list, Dec 30), served at /fantasy-arena/teams/.
  *
  * A player keeps up to MAX_TEAMS teams of three, each with a name, and loads one on character select with a tap.
  * They are kept on the account (ff_saved_teams, one document per player), so they follow the player to any device:
@@ -87,7 +87,7 @@ module.exports = function createFinalFantasySavedTeams({ resolveUser, getCollect
         const send = (status, body) => { res.statusCode = status; res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.end(JSON.stringify(body)); };
         try {
             const user = await resolveUser(req);
-            if (!canPlay(user)) return send(user ? 403 : 401, { error: 'Sign in with an account that can open Final Fantasy Arena.' });
+            if (!canPlay(user)) return send(user ? 403 : 401, { error: 'Sign in with an account that can open Fantasy Arena.' });
             const path = new URL(req.url, 'http://localhost').pathname.replace(/\/+$/, '');
             let result;
             if (req.method === 'GET' && path === '/list') result = await list(user);

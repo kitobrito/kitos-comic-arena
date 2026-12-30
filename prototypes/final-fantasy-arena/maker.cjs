@@ -1,6 +1,6 @@
 'use strict';
 
-/* Final Fantasy Arena character maker, server side (served at /final-fantasy-arena/maker/). kito, Dec 25.
+/* Fantasy Arena character maker, server side (served at /fantasy-arena/maker/). kito, Dec 25.
  *
  * Administrators build characters on the site (maker.html) from the effects, targets, classes and conditions in
  * maker-catalog.js, which also checks everything saved here. A character moves through:
@@ -63,7 +63,14 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
     function publish(list) {
         live = list;
         const fighters = list.map((entry) => entry.fighter);
-        const news = list.filter((entry) => entry.news).map((entry) => entry.news).reverse();
+        // Existing launch posts are stored in the database with the former branding.
+        const rebrand = (text) => text.replace(/Final Fantasy Arena/gi, 'Fantasy Arena');
+        const news = list.filter((entry) => entry.news).map(({ news }) => ({
+            ...news,
+            title: rebrand(news.title),
+            paragraphs: news.paragraphs.map(rebrand),
+            link: { ...news.link, text: rebrand(news.link.text), href: news.link.href.replace(/^\/final-fantasy(?=\b)/, '/fantasy') },
+        })).reverse();
         if (editor?.setLaunched) editor.setLaunched(fighters, news);
         else tools.apply(roster, tools.edits(), fighters);
     }
@@ -296,12 +303,12 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
         const changed = reworked ? tools.skillsOf(fighter).filter((skill) => before.get(skill.id) !== stable(skill)).map((skill) => skill.id) : [];
         const text = String(entry.newsText || '').trim() || (reworked
             ? `${fighter.name} has been reworked. Their new skills are below.`
-            : `${fighter.name} joins Final Fantasy Arena.${fighter.mission ? ` Unlock them with the mission ${fighter.mission.name}: ${fighter.mission.text}` : ' They are unlocked from the start.'}`);
+            : `${fighter.name} joins Fantasy Arena.${fighter.mission ? ` Unlock them with the mission ${fighter.mission.name}: ${fighter.mission.text}` : ' They are unlocked from the start.'}`);
         return {
             key: `ff-made-${entry._id}`, date: date.slice(0, 10),
-            title: reworked ? `Final Fantasy Arena: ${fighter.name} reworked` : `Final Fantasy Arena: ${fighter.name} joins the arena`,
+            title: reworked ? `Fantasy Arena: ${fighter.name} reworked` : `Fantasy Arena: ${fighter.name} joins the arena`,
             paragraphs: [text.slice(0, 260)], sections: [{ character: fighter.id, text: reworked ? 'The skills this Rework changed.' : 'Their full kit.', ...(changed.length ? { skills: changed } : {}) }],
-            link: { text: 'Play Final Fantasy Arena', href: '/final-fantasy-arena/' },
+            link: { text: 'Play Fantasy Arena', href: '/fantasy-arena/' },
         };
     }
 

@@ -1,6 +1,6 @@
 'use strict';
 
-/* Final Fantasy Arena character editor, server side (served at /final-fantasy-arena/editor/).
+/* Fantasy Arena character editor, server side (served at /fantasy-arena/editor/).
  *
  * Works like Shinobi Arena's editor (shinobi-editor.cjs): an administrator's changes to a character are saved in
  * the database (ff_character_edits, one document per character) and laid on top of roster.js by
@@ -132,7 +132,7 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
     async function handle(req, res) {
         const user = await resolveUser(req);
         if (!canPlay(user)) {
-            return send(res, user ? 403 : 401, { error: 'Sign in with an account that can play Final Fantasy Arena.' });
+            return send(res, user ? 403 : 401, { error: 'Sign in with an account that can play Fantasy Arena.' });
         }
         const url = new URL(req.url, 'http://localhost');
         const parts = url.pathname.replace(/^\/+|\/+$/g, '').split('/').map((part) => decodeURIComponent(part));

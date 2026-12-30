@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>Final Fantasy Arena (prototype)</title>
+  <title>Fantasy Arena (prototype)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&display=swap">
@@ -13,13 +13,13 @@
   <link rel="stylesheet" href="ff-arena.css?v=75">
   <!-- Smooth art setting (kito, Dec 26): swaps the pixel pictures for smooth copies of kito's art. Not deferred, so
        pictures swap as they appear. -->
-  <script src="smooth-art.js?v=22"></script>
+  <script src="smooth-art.js?v=23"></script>
   <script defer src="roster.js?v=87"></script>
   <!-- The character editor's saved changes (Characters & Skills page), laid on roster.js. -->
   <script defer src="editor/edits.js"></script>
   <script defer src="missions.js?v=7"></script>
   <script defer src="engine.js?v=44"></script>
-  <script defer src="news.js?v=133"></script>
+  <script defer src="news.js?v=134"></script>
   <script defer src="../scripts/battle-fx.js" data-asset-root="../"></script>
   <script defer src="../scripts/energy-fx.js?v=energy-fx-ff-1"></script>
   <script defer src="music.js?v=5"></script>
@@ -29,25 +29,25 @@
   <script defer src="effect-labels.js?v=12"></script>
   <!-- Ranks: a name and hat for every 5 levels (ranks.js), for the battle hats and the player card. -->
   <script defer src="ranks.js?v=1"></script>
-  <script defer src="app.js?v=94"></script>
+  <script defer src="app.js?v=95"></script>
 </head>
 <body class="arena-mode-ff" data-energy-word="AETHER">
   <main id="select" class="ff-screen ff-select" aria-label="Character select">
     <!-- Private battle invites sent to you: Accept with your team, or Decline. -->
     <div class="ff-invites" id="invite-list" aria-live="assertive"></div>
     <header class="ff-topbar">
-      <a class="ff-logo" href="./" aria-label="Final Fantasy Arena"><span>FINAL FANTASY</span><b>ARENA</b></a>
+      <a class="ff-logo" href="./" aria-label="Fantasy Arena"><span>FANTASY</span><b>ARENA</b></a>
       <nav class="ff-arenas" aria-label="Arenas">
         <a href="/selection.html?arena=comic">COMIC</a>
         <a href="/selection.html?arena=pokemon">POKÉMON</a>
         <a href="/shinobi">SHINOBI</a>
-        <span class="on" aria-current="page">FINAL FANTASY</span>
+        <span class="on" aria-current="page">FANTASY</span>
       </nav>
       <div class="ff-topbtns">
         <button type="button" id="open-missions">MISSIONS</button>
         <button type="button" id="open-news">NEWS</button>
-        <a class="ff-skills-link" href="/final-fantasy/characters">SKILLS</a>
-        <a href="/final-fantasy">HOME</a>
+        <a class="ff-skills-link" href="/fantasy/characters">SKILLS</a>
+        <a href="/fantasy">HOME</a>
       </div>
     </header>
     <div class="ff-note">

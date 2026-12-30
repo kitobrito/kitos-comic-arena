@@ -1,6 +1,6 @@
 'use strict';
 
-/* Final Fantasy Arena Characters & Skills page (characters.html, served at /final-fantasy/characters to
+/* Fantasy Arena Characters & Skills page (characters.html, served at /fantasy/characters to
  * administrators and invited testers), and its administrator-only character editor.
  *
  * The page: every character's face; pick one to see their story, unlock, passive and every skill with its aether
@@ -147,7 +147,7 @@
         bar.appendChild(el('span', 'ff-chars-note', (fighter.made ? 'Made' : 'Reworked') + ' in the character maker: change them there with a Rework.'));
       }
       var maker = el('a', 'ff-chars-button', 'Rework in the maker');
-      maker.href = '/final-fantasy/maker';
+      maker.href = '/fantasy/maker';
       bar.appendChild(maker);
       bar.prepend(edit);
     }

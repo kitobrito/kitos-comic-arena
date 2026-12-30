@@ -1,13 +1,13 @@
 'use strict';
 
-/* Final Fantasy Arena homepage (home.html, served at /final-fantasy to administrators only), and the frame
+/* Fantasy Arena homepage (home.html, served at /fantasy to administrators only), and the frame
  * of the Characters & Skills page (characters.html, which adds characters.js).
  * Fills the news board from the arena's own posts (news.js), the same posts the arena's News window shows,
  * with each featured character's kit laid out like character select shows it. The arena is private, so
  * these posts are not in the site's news feed yet (see publish-news.cjs). */
 (function () {
-  var ROOT = '/final-fantasy-arena/';
-  var CHARACTERS = '/final-fantasy/characters';
+  var ROOT = '/fantasy-arena/';
+  var CHARACTERS = '/fantasy/characters';
   var data = window.FFArenaRoster || { roster: [], aether: {} };
   var posts = window.FFArenaNews || [];
   var byId = {};
@@ -187,9 +187,9 @@
   function renderNews() {
     var feed = document.getElementById('news-feed-content');
     var latest = document.getElementById('ff-latest-news');
-    var here = feed ? '' : '/final-fantasy';
+    var here = feed ? '' : '/fantasy';
     if (!posts.length) {
-      if (feed) feed.replaceChildren(el('p', '', 'No Final Fantasy Arena news yet.'));
+      if (feed) feed.replaceChildren(el('p', '', 'No Fantasy Arena news yet.'));
       if (latest) latest.replaceChildren(el('li', '', 'No updates yet.'));
       return;
     }
@@ -277,7 +277,7 @@
         var user = d && d.user;
         if (!user) { box.textContent = 'Not signed in.'; return; }
         box.replaceChildren(document.createTextNode('Signed in as '), el('b', '', user.username || 'you'),
-          document.createTextNode(access.admin ? ' (administrator).' : ' (Final Fantasy tester).'));
+          document.createTextNode(access.admin ? ' (administrator).' : ' (Fantasy Arena tester).'));
         // Your rank, level and Ranked record, once the ladder has loaded.
         return ladderReady.then(function () {
           if (!ladderMe) return;

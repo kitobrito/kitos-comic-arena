@@ -1,6 +1,6 @@
 'use strict';
 
-/* Final Fantasy Arena: Ranked and Quick games against other players (served at /final-fantasy-arena/api/).
+/* Fantasy Arena: Ranked and Quick games against other players (served at /fantasy-arena/api/).
  *
  * Works like Shinobi Arena's queue (shinobi-router.cjs): a player picks a mode and a team and joins the queue.
  * Two players waiting for the same mode are matched. If nobody else is waiting by the time the shared bot wait
@@ -386,7 +386,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         // Names are found whatever their capitals (AceHunterIce, acehunterice).
         const target = await getUsers()?.findOne?.({ username: wanted })
             || await getUsers()?.findOne?.({ username: { $regex: `^${escapeRegex(wanted)}$`, $options: 'i' } });
-        if (!target || !canPlay(target)) return { status: 404, body: { error: `${wanted} can't play Final Fantasy Arena yet.` } };
+        if (!target || !canPlay(target)) return { status: 404, body: { error: `${wanted} can't play Fantasy Arena yet.` } };
         const to = target.username;
         if (inBattle(to)) return { status: 409, body: { error: `${to} is in a battle right now. Try again when it's over.` } };
         waiting.delete(name);
@@ -507,7 +507,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         const send = (status, body) => { res.statusCode = status; res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.end(JSON.stringify(body)); };
         try {
             const user = await resolveUser(req);
-            if (!canPlay(user)) return send(user ? 403 : 401, { error: 'Sign in with an account that can play Final Fantasy Arena.' });
+            if (!canPlay(user)) return send(user ? 403 : 401, { error: 'Sign in with an account that can play Fantasy Arena.' });
             const path = new URL(req.url, 'http://localhost').pathname.replace(/\/+$/, '');
             const body = req.method === 'POST' ? await readBody(req) : {};
             const result = await serial(async () => {

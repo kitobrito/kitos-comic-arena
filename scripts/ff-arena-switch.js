@@ -1,10 +1,10 @@
-/* Final Fantasy Arena in the arena switches (loaded by scripts/tri-portal.js on every website page).
- * The arena and its homepage (/final-fantasy) are private for now, so the button is added only for a
+/* Fantasy Arena in the arena switches (loaded by scripts/tri-portal.js on every website page).
+ * The arena and its homepage (/fantasy) are private for now, so the button is added only for a
  * signed-in administrator or invited tester: everyone else's pages are unchanged. Covers the homepage switch
  * (.home-arena-switch: Comic, Pokémon, Shinobi) and the inner pages' switch (.reference-game-switch). */
 (function () {
   'use strict';
-  var HREF = '/final-fantasy';
+  var HREF = '/fantasy';
   var stopAt = Date.now() + 15000;
   var allowed = false;
 
@@ -19,11 +19,11 @@
       var home = group.classList.contains('home-arena-switch');
       var link = document.createElement('a');
       link.href = HREF;
-      link.textContent = 'Final Fantasy';
+      link.textContent = 'Fantasy';
       link.className = (home ? 'home-arena-switch-button ' : '') + 'ff-arena-switch-link';
-      link.id = home ? 'home-arena-final-fantasy' : '';
+      link.id = home ? 'home-arena-fantasy' : '';
       if (!link.id) link.removeAttribute('id');
-      link.title = 'Final Fantasy Arena';
+      link.title = 'Fantasy Arena';
       group.appendChild(link);
       group.classList.add('has-ff');
     });
