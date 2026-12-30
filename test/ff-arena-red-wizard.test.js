@@ -189,6 +189,23 @@ test('Arcane Resonance stays for the battle: Cleanse can\'t take it off', () => 
   assert.equal(stacks(game, foes[0]), 1);
 });
 
+test('Dualcast: its 10 to the main target is piercing, not affliction (kito, Dec 30: "Piercing"); the 5 to the others is affliction', () => {
+  const shield = () => ({ kind: 'defense', amount: 50, left: 50, until: 99, casterSide: 1, casterSlot: 0, classes: ['Instant'], action: 'Instant' });
+  const { game, foes } = setup();
+  foes[0].statuses.push(shield()); foes[1].statuses.push(shield());
+  cast(game, 0, DUAL, foe(0));
+  // the 10 hits the main target's destructible defense (still damage dealt: 3 stacks, and the blast goes through it)
+  assert.equal(game.teams[1][0].statuses.find(st => st.kind === 'defense').left, 40);
+  assert.equal(foes[0].hp, 85);
+  // the 5 is affliction: through the defense, which stays whole
+  assert.equal(foes[1].hp, 95);
+  assert.equal(foes[1].statuses.find(st => st.kind === 'defense').left, 50);
+  const again = setup();
+  again.foes[0].statuses.push({ kind: 'reduce', amount: 10, until: 99, casterSide: 1, casterSlot: 0, classes: ['Instant'], action: 'Instant' });
+  cast(again.game, 0, DUAL, foe(0));
+  assert.equal(again.foes[0].hp, 75, 'piercing: damage reduction does nothing');
+});
+
 test('Dualcast: 10 to one enemy with 2 more stacks each hit, 5 to the others with 1 more, for 3 turns; it is Channeled', () => {
   const { game, foes } = setup();
   cast(game, 0, DUAL, foe(0));

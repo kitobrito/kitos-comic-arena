@@ -115,7 +115,8 @@
  *   Red Wizard (kito, Dec 30). A passive with `resonance: { stacks, amount }` (Arcane Resonance) gives an enemy a stack each
  *   time its owner deals them damage (permanent; Cleanse can't take it off); at `stacks` they are removed and the enemy
  *   takes `amount` affliction damage that can't be ignored. damage and channel take `resonance: n` (n more stacks each hit:
- *   Dualcast). Any effect can take `ifUsedLastTurn: skillId` or `unlessUsedLastTurn: skillId`: it only lands if (or unless)
+ *   Dualcast). channel takes `notAffliction: true` with `piercing`: in an Affliction skill that hit is piercing damage, not
+ *   affliction (Dualcast's main hit, kito Dec 30 "Piercing"). Any effect can take `ifUsedLastTurn: skillId` or `unlessUsedLastTurn: skillId`: it only lands if (or unless)
  *   the user used that skill on their last turn (Powerful Fire after Thunder Bolt, and back). afflict takes `hitStun: n` and
  *   `hitStunOnly` ('harmful' or 'helpful'): each later hit also stuns them for n turns; `tickFx: true` plays the skill's
  *   `tickFx` animation on each later hit. counter takes `every: true` (it stops every enemy who uses a new harmful skill on
@@ -1259,7 +1260,7 @@
         description: 'For 3 turns, deals 10 piercing damage to one enemy, applying 2 additional stacks of \'Arcane Resonance\', and deals 5 affliction damage to all other enemies, applying 1 additional stack to each.',
         // kito's sheet: Affliction, Channeled (it ends if he is stunned, the enemy goes invulnerable or he uses a new skill).
         cost: ['strength', 'random', 'random'], cooldown: 3, classes: ['Affliction', 'Channeled'], target: 'enemy',
-        effects: [{ type: 'channel', amount: 10, turns: 3, piercing: true, resonance: 2 },
+        effects: [{ type: 'channel', amount: 10, turns: 3, piercing: true, notAffliction: true, resonance: 2 },
           { type: 'channel', amount: 5, turns: 3, on: 'otherEnemies', resonance: 1 }],
       },
       {

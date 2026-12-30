@@ -510,7 +510,7 @@
   function addStatus(game, source, target, effect, skill, events, extra = {}) {
     const status = {
       kind: effect.type, amount: effect.amount || 0, left: effect.amount || 0, mode: effect.mode, label: effect.label,
-      bonus: effect.bonus || 0, combo: effect.combo || 0, piercing: Boolean(effect.piercing), luckOnEnd: effect.luckOnEnd || 0,
+      bonus: effect.bonus || 0, combo: effect.combo || 0, piercing: Boolean(effect.piercing), notAffliction: Boolean(effect.notAffliction), luckOnEnd: effect.luckOnEnd || 0,
       // `lingers` keeps a "for 1 turn" effect on the user through their next turn, so they can use it.
       until: game.turn + 2 * Math.max(1, effect.turns || 1) + (effect.lingers ? 1 : 0), only: effect.only, casterSide: source.side, casterSlot: source.slot, skillId: skill.id,
       skill: skill.name, icon: skill.icon, source: source.fighter.name, harmful: HARMFUL.has(effect.type), at: game.turn,
@@ -646,13 +646,14 @@
    */
   const vsBonus = (game, source, target, holder) => (holder?.vsKind && holder.vsAmount && fromCaster(game, target, holder.vsKind, source).length
     ? holder.vsAmount : 0);
-  function hurt(game, source, target, amount, skill, events, { piercing = false, affliction = false, fromSkill = false, direct = false, noWrath = false, linked = false, stacks = 0, noResonance = false } = {}) {
+  function hurt(game, source, target, amount, skill, events, { piercing = false, affliction = false, fromSkill = false, direct = false, noWrath = false, linked = false, stacks = 0, noResonance = false, notAffliction = false } = {}) {
     if (!target.alive || skill.slowHits?.has(target)) return 0;
     // Guardian Spirit just saved them from this skill: the rest of it deals them nothing.
     if (game.casting && target.savedCast === game.cast && source.side !== target.side) return 0;
     skill.slowHits?.add(target);
-    // A skill of the Affliction class deals affliction damage with every hit.
-    if (classesOf(skill).includes('Affliction')) affliction = true;
+    // A skill of the Affliction class deals affliction damage with every hit, unless a hit says it's piercing instead
+    // (`notAffliction`: Dualcast's main hit, kito Dec 30 "Piercing").
+    if (classesOf(skill).includes('Affliction') && !notAffliction) affliction = true;
     // A character who ignores damage takes none from the other team, unless the skill is True.
     if (source.side !== target.side && !tagged(skill, 'True') && !skill.unignorable && ignores(game, target, 'damage')) {
       events.push({ type: 'ignored', target: ref(target), skill: skill.name });
@@ -1411,7 +1412,7 @@
   function channelTick(game, source, target, effect, skill, events, last, { strike = amount => amount, accelerated = false, silence = false } = {}) {
     const amount = strike(effect.amount, classesOf(skill).includes('Affliction'));
     if (effect.drainHealth) leech(game, source, target, amount, skill, events);
-    else hurt(game, source, target, amount, skill, events, { piercing: effect.piercing, fromSkill: true, stacks: effect.resonance || 0 });
+    else hurt(game, source, target, amount, skill, events, { piercing: effect.piercing, notAffliction: Boolean(effect.notAffliction), fromSkill: true, stacks: effect.resonance || 0 });
     if (last && effect.finalDamage && target.alive) {
       hurt(game, source, target, strike(effect.finalDamage), skill, events, { piercing: true, fromSkill: true });
     }
