@@ -1,0 +1,227 @@
+'use strict';
+
+(() => {
+  const $ = id => document.getElementById(id);
+  const backgrounds = { castle: 'art/character-select-background.jpg', courtyard: 'art/battlefield.png' };
+  const defaultAvatar = 'art/avatar-player.png';
+  const keyPrefix = 'ff-arena-background-v1';
+  const portrait = matchMedia('(max-aspect-ratio: 3/4)');
+  const phoneLandscape = matchMedia('(pointer: coarse) and (orientation: landscape)');
+  const screen = () => portrait.matches ? 'phone-portrait' : phoneLandscape.matches ? 'phone-landscape' : 'desktop';
+  const storageKey = (layout, device) => `${keyPrefix}:${layout}:${device}`;
+  const imageUrl = value => backgrounds[value] || (/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(value) ? value : '');
+  const valueFrom = (layout, device) => {
+    try { return localStorage.getItem(storageKey(layout, device)); }
+    catch { return null; }
+  };
+  const selected = (layout, device) => valueFrom(layout, device) ?? valueFrom(layout, 'desktop') ?? 'default';
+  const uploaded = (layout, device) => valueFrom(layout, `${device}:image`) ?? valueFrom(layout, 'desktop:image');
+  const backgroundUrl = (layout, device) => {
+    const choice = selected(layout, device);
+    return imageUrl(choice === 'custom' ? uploaded(layout, device) : choice);
+  };
+  // A value is either a bundled path or JPEG bytes from the canvas. It cannot inject CSS.
+  const paint = (element, url) => {
+    if (url) element.style.setProperty('--ff-backdrop', `url("${url}")`);
+    else element.style.removeProperty('--ff-backdrop');
+    element.classList.toggle('ff-has-backdrop', Boolean(url));
+  };
+  let activeLayout = 'modern';
+  function apply() {
+    paint($('battle'), backgroundUrl(activeLayout, screen()));
+  }
+  function setLayout(layout) {
+    activeLayout = layout;
+    apply();
+  }
+
+  async function resizeImage(file, avatar) {
+    if (!file || !/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 12 * 1024 * 1024) {
+      throw new Error('Choose a JPG, PNG, or WebP image up to 12 MB.');
+    }
+    const url = URL.createObjectURL(file);
+    try {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      const { naturalWidth: width, naturalHeight: height } = image;
+      if (!width || !height) throw new Error('The image could not be read.');
+      const canvas = document.createElement('canvas');
+      const scale = Math.min(1, 1440 / Math.max(width, height));
+      canvas.width = avatar ? 128 : Math.max(1, Math.round(width * scale));
+      canvas.height = avatar ? 128 : Math.max(1, Math.round(height * scale));
+      const ctx = canvas.getContext('2d', { alpha: false });
+      ctx.fillStyle = '#03051e';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      if (avatar) {
+        const edge = Math.min(width, height);
+        ctx.drawImage(image, (width - edge) / 2, (height - edge) / 2, edge, edge, 0, 0, 128, 128);
+      } else {
+        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      }
+      const limit = avatar ? 18_000 : 780_000;
+      for (const quality of [.88, .74, .58, .42]) {
+        const jpeg = canvas.toDataURL('image/jpeg', quality);
+        if (jpeg.length <= limit) return jpeg;
+      }
+      throw new Error('This image is too detailed to save. Try a smaller image.');
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  function wireBackground() {
+    const dialog = $('background-settings');
+    const layout = $('background-layout');
+    const device = $('background-screen');
+    const options = $('background-choice');
+    const file = $('background-file');
+    const status = $('background-status');
+    const preview = $('background-preview');
+    const outline = $('background-outline');
+    const download = $('background-download');
+    let revision = 0;
+    function refresh() {
+      const value = selected(layout.value, device.value);
+      const url = backgroundUrl(layout.value, device.value);
+      const storedImage = imageUrl(uploaded(layout.value, device.value));
+      options.querySelector('[value=custom]').hidden = !storedImage;
+      options.value = value === 'custom' && storedImage ? 'custom' : backgrounds[value] ? value : 'default';
+      const template = `art/templates/${layout.value}-${device.value}.png`;
+      const thumb = url || (layout.value === 'classic' ? backgrounds.castle : '');
+      paint(preview, thumb);
+      outline.src = template;
+      download.href = template;
+      download.download = `fantasy-arena-${layout.value}-${device.value}-outline.png`;
+      preview.dataset.screen = device.value;
+      preview.dataset.layout = layout.value;
+    }
+    function save(value, image = null) {
+      try {
+        if (image) localStorage.setItem(storageKey(layout.value, `${device.value}:image`), image);
+        localStorage.setItem(storageKey(layout.value, device.value), value);
+        status.textContent = 'Background saved.';
+      } catch {
+        status.textContent = 'Your browser could not save this background. Free up space or try another image.';
+      }
+      refresh();
+      apply();
+    }
+    function changed() {
+      revision++;
+      file.value = '';
+      status.textContent = '';
+      refresh();
+    }
+    for (const button of document.querySelectorAll('[data-open-background]')) {
+      button.addEventListener('click', () => {
+        if ($('pb-menu').open) $('pb-menu').close();
+        layout.value = activeLayout;
+        device.value = screen();
+        changed();
+        dialog.showModal();
+      });
+    }
+    dialog.addEventListener('close', () => { revision++; });
+    $('open-background-templates').addEventListener('click', () => $('background-templates').showModal());
+    layout.addEventListener('change', changed);
+    device.addEventListener('change', changed);
+    options.addEventListener('change', () => {
+      revision++;
+      file.value = '';
+      save(options.value);
+    });
+    file.addEventListener('change', async () => {
+      const request = ++revision;
+      const chosen = file.files[0];
+      if (!chosen) return;
+      status.textContent = 'Preparing background…';
+      try {
+        const image = await resizeImage(chosen, false);
+        if (request === revision) save('custom', image);
+      } catch (error) {
+        if (request === revision) status.textContent = error.message || 'The image could not be read.';
+      } finally {
+        if (request === revision) file.value = '';
+      }
+    });
+    portrait.addEventListener('change', apply);
+    phoneLandscape.addEventListener('change', apply);
+    window.addEventListener('storage', event => {
+      if (!event.key || event.key.startsWith(keyPrefix)) {
+        apply();
+        if (dialog.open) refresh();
+      }
+    });
+  }
+
+  function wireAvatar(currentAvatar, saveAvatar) {
+    const dialog = $('avatar-settings');
+    const preview = $('avatar-preview');
+    const status = $('avatar-status');
+    const file = $('avatar-file');
+    const save = $('save-avatar');
+    const reset = $('reset-avatar');
+    let pending = null;
+    let revision = 0;
+    let saving = false;
+    $('open-avatar').addEventListener('click', () => {
+      revision++;
+      pending = null;
+      file.value = '';
+      preview.src = currentAvatar() || defaultAvatar;
+      status.textContent = '';
+      save.disabled = true;
+      dialog.showModal();
+    });
+    dialog.addEventListener('close', () => { revision++; });
+    file.addEventListener('change', async () => {
+      const request = ++revision;
+      const chosen = file.files[0];
+      if (!chosen) return;
+      pending = null;
+      save.disabled = true;
+      status.textContent = 'Preparing avatar…';
+      try {
+        const image = await resizeImage(chosen, true);
+        if (request !== revision) return;
+        pending = image;
+        preview.src = image;
+        save.disabled = false;
+        status.textContent = '';
+      } catch {
+        if (request !== revision) return;
+        preview.src = currentAvatar() || defaultAvatar;
+        status.textContent = 'Choose a readable JPG, PNG, or WebP image up to 12 MB.';
+      } finally {
+        if (request === revision) file.value = '';
+      }
+    });
+    async function submit(image) {
+      if (saving) return;
+      revision++;
+      saving = true;
+      save.disabled = reset.disabled = file.disabled = true;
+      status.textContent = 'Saving avatar…';
+      try {
+        const url = await saveAvatar(image);
+        pending = null;
+        preview.src = url || defaultAvatar;
+        status.textContent = image ? 'Avatar saved.' : 'Account avatar restored.';
+      } catch (error) {
+        status.textContent = error.message || 'The avatar could not be saved.';
+      } finally {
+        saving = false;
+        save.disabled = !pending;
+        reset.disabled = file.disabled = false;
+      }
+    }
+    save.addEventListener('click', () => { if (pending) submit(pending); });
+    reset.addEventListener('click', () => submit(null));
+  }
+
+  window.FFAppearance = { setLayout, init(currentAvatar, saveAvatar) {
+    wireBackground();
+    wireAvatar(currentAvatar, saveAvatar);
+  } };
+})();

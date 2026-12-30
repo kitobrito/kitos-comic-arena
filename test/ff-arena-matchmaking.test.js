@@ -4,6 +4,8 @@ const assert = require('node:assert/strict');
 const pickMe = me => ({ name: me.name, wins: me.wins, losses: me.losses, experience: me.experience, level: me.level });
 const test = require('node:test');
 const { EventEmitter } = require('node:events');
+const { readFileSync } = require('node:fs');
+const path = require('node:path');
 
 const createMatchmaking = require('../prototypes/final-fantasy-arena/matchmaking.cjs');
 const E = require('../prototypes/final-fantasy-arena/engine.js');
@@ -17,7 +19,7 @@ function setup({ bots = null } = {}) {
     findOne: async ({ username }) => users.get(username) || null,
     // Only the query the ladder makes: players with a Ranked win or loss.
     find: () => ({ toArray: async () => [...users.values()].filter(user => (user.finalFantasyArena?.ranked?.wins || 0) + (user.finalFantasyArena?.ranked?.losses || 0) > 0) }),
-    updateOne: async ({ username }, { $set }) => {
+    updateOne: async ({ username }, { $set = {}, $unset = {} }) => {
       const user = users.get(username);
       for (const [key, value] of Object.entries($set)) {
         const parts = key.split('.');
@@ -25,18 +27,42 @@ function setup({ bots = null } = {}) {
         while (parts.length > 1) { const part = parts.shift(); node = node[part] ??= {}; }
         node[parts[0]] = value;
       }
+      if (Object.hasOwn($unset, 'finalFantasyArena.avatar')) delete user.finalFantasyArena?.avatar;
     },
   };
   const clock = { now: 1_000_000 };
   const handler = createMatchmaking({ resolveUser: async req => users.get(req.user) || null, getUsers: () => collection, bots, now: () => clock.now });
   async function call(user, method, path, body) {
     const req = Object.assign(new EventEmitter(), { user, method, url: path, body });
-    const res = { statusCode: 200, headers: {}, setHeader(k, v) { this.headers[k.toLowerCase()] = v; }, end(text) { this.body = JSON.parse(text); } };
+    const res = { statusCode: 200, headers: {}, setHeader(k, v) { this.headers[k.toLowerCase()] = v; }, end(text) { this.body = this.headers['content-type'] === 'image/jpeg' ? text : JSON.parse(text); } };
     await handler(req, res);
     return res;
   }
   return { users, clock, call };
 }
+
+test('avatar changes persist for the signed-in Arena account and serve only a versioned image link', async () => {
+  const { call, users } = setup();
+  const user = users.get('kito');
+  user.profile = { avatarUrl: '/assets/avatar.png' };
+  user.finalFantasyArena = { ranked: { wins: 4 } };
+  const original = readFileSync(path.resolve(__dirname, '../prototypes/final-fantasy-arena/art/smooth/warmech-nuclear-strike.jpg'));
+  const image = `data:image/jpeg;base64,${original.toString('base64')}`;
+  assert.equal((await call('pat', 'POST', '/avatar', { image })).statusCode, 403);
+  assert.equal((await call('kito', 'POST', '/avatar', { image: 'data:image/svg+xml;base64,PHN2Zy8+' })).statusCode, 400);
+  const saved = await call('kito', 'POST', '/avatar', { image, username: 'ash' });
+  assert.match(saved.body.avatarUrl, /^\/fantasy-arena\/api\/avatars\/kito\?v=/);
+  assert.equal(users.get('ash').finalFantasyArena, undefined);
+  assert.equal((await call('kito', 'GET', '/state')).body.me.avatarUrl, saved.body.avatarUrl);
+  const imagePath = saved.body.avatarUrl.replace('/fantasy-arena/api', '');
+  const response = await call('ash', 'GET', imagePath);
+  assert.equal(response.headers['content-type'], 'image/jpeg');
+  assert.deepEqual(response.body, original);
+  assert.equal((await call('pat', 'GET', imagePath)).statusCode, 403);
+  assert.equal((await call('kito', 'POST', '/avatar', { image: null })).body.avatarUrl, '/assets/avatar.png');
+  assert.equal((await call('ash', 'GET', imagePath)).statusCode, 404);
+  assert.equal(user.finalFantasyArena.ranked.wins, 4);
+});
 
 test('administrators and invited testers can use Ranked and Quick games', async () => {
   const { call, users } = setup();

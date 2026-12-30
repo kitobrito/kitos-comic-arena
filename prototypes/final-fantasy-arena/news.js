@@ -14,6 +14,17 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-custom-appearance',
+    id: '6a211c11000000000000015c',
+    date: '2026-12-30',
+    title: 'Make Fantasy Arena your own',
+    paragraphs: [
+      'Click your player portrait to upload an avatar other Fantasy Arena players can see. Battle Background lets you choose art or upload your own for Classic and Modern, with separate settings for desktop, phone landscape and phone portrait.',
+      'Each layout has a transparent outline you can download and use as a guide for your own art. Warmech’s dark armor also stays visible on brighter battle backgrounds.',
+    ],
+    link: { text: 'Open Fantasy Arena', href: '/fantasy-arena/' },
+  },
+  {
     key: 'ff-arena-fantasy-rename',
     id: '6a211c11000000000000015a',
     date: '2026-12-30',

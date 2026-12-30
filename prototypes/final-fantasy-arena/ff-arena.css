@@ -2182,3 +2182,75 @@ body.ff-hide-field .ff-card.is-dead .ff-card-tags { display: none; }
   .ff-cancel-pop { animation: none; }
   .ff-aether-count.is-returned .chakra-box, .is-returned.pb-aether-total, .is-returned.cl-aether-total, .is-returned.ff-aether-total { animation: none; }
 }
+
+/* The background spans the same canvas used by its outline. The sprite field lets the art show through. */
+#battle.ff-has-backdrop { background: #02031a; }
+#battle.ff-has-backdrop > :is(.pb, .cl) { background: var(--ff-backdrop) center / 100% 100% no-repeat; }
+#battle.ff-has-backdrop .pb-scene { background: transparent; }
+
+.ff-pcard-face { border: 0; background: none; padding: 0; cursor: pointer; }
+.ff-pcard-face:focus-visible { outline: 2px solid #ffd34d; outline-offset: 3px; }
+.ff-pcard-face:hover .ff-pcard-avatar { border-color: #ffd34d; }
+.pb-who h2::before { content: none; }
+.pb-who h2 > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pb-player-avatar {
+  width: calc(4.3 * var(--u)); height: calc(4.3 * var(--u)); flex: none; object-fit: cover;
+  border: 1px solid var(--ff-border); border-radius: calc(.6 * var(--u));
+}
+.pb-who:has(.pb-menu-btn) h2 { padding-right: calc(5 * var(--u)); }
+.ff-background-open {
+  margin-top: .65em; padding: .2em .6em; color: #fff; background: rgba(8, 14, 60, .65);
+  border: 1px solid var(--ff-border-soft); border-radius: .35em; font: inherit; cursor: pointer;
+}
+.ff-appearance { box-sizing: border-box; width: min(31rem, calc(100vw - 1rem)); max-height: calc(100dvh - 1rem); overflow: auto; }
+.ff-appearance label { display: grid; gap: .35rem; min-width: 0; }
+.ff-appearance input, .ff-appearance select {
+  color: #fff; background: #0a1050; border: 1px solid var(--ff-border-soft);
+  border-radius: 5px; padding: .4rem; font: inherit; width: 100%; box-sizing: border-box;
+}
+.ff-appearance input::file-selector-button { margin-right: .45rem; }
+.ff-appearance .ff-dialog-buttons { flex-wrap: wrap; gap: .55rem; }
+#background-download { text-align: center; text-decoration: none; }
+.ff-appearance-hint { color: #d8e4ff; font-size: .9rem; line-height: 1.35; }
+.ff-appearance-status { color: #ffe27a; font-size: .85rem; }
+.ff-appearance-status:empty { display: none; }
+.ff-avatar-preview { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .8rem; }
+#avatar-preview { width: 4rem; height: 4rem; object-fit: cover; border: 2px solid #fff; border-radius: 6px; }
+.ff-background-controls { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-bottom: .6rem; }
+.ff-background-preview {
+  margin: .65rem auto; width: min(100%, calc(38dvh * 16 / 9)); aspect-ratio: 16 / 9;
+  border: 1px solid var(--ff-border-soft); border-radius: 6px; overflow: hidden;
+  background: #03051e var(--ff-backdrop, none) center / 100% 100% no-repeat;
+}
+.ff-background-preview[data-layout="classic"]:not([data-screen="phone-portrait"]) { width: min(100%, calc(38dvh * 150 / 108)); aspect-ratio: 150 / 108; }
+.ff-background-preview[data-screen="phone-portrait"] { width: auto; aspect-ratio: 390 / 844; height: 36dvh; }
+.ff-background-preview img { display: block; width: 100%; height: 100%; object-fit: fill; }
+.ff-avatar-edit {
+  position: absolute; bottom: 0; right: 0; padding: .1em .4em;
+  background: #0a1050; border: 1px solid var(--ff-border); border-radius: .3em; color: #fff;
+  font: max(9px, .65rem) var(--ff-font); text-transform: uppercase;
+}
+
+/* Keep the file and download controls visible when a phone is held sideways. */
+.ff-background-open { font-size: .84rem; }
+@media (orientation: landscape) and (max-height: 560px) {
+  .ff-background-open { font-size: .7rem; }
+  .ff-background-dialog[open] {
+    display: grid; width: min(43rem, calc(100vw - 1rem)); max-width: none; align-items: start;
+    grid-template-columns: minmax(0, 1fr) minmax(0, .82fr); gap: .48rem .9rem;
+    padding: .75rem 1rem;
+    grid-template-areas: "title title" "controls preview" "choice preview" "upload preview" "hint hint" "status status" "buttons buttons";
+  }
+  .ff-background-dialog > .ff-heading { grid-area: title; margin: 0; }
+  .ff-background-dialog > .ff-background-controls { grid-area: controls; margin: 0; }
+  .ff-background-choice { grid-area: choice; }
+  .ff-background-file { grid-area: upload; }
+  .ff-background-dialog > .ff-background-preview { grid-area: preview; align-self: center; margin: 0 auto; }
+  .ff-background-dialog > .ff-appearance-hint { grid-area: hint; margin: 0; }
+  .ff-background-dialog > .ff-appearance-status { grid-area: status; margin: 0; }
+  .ff-background-dialog > .ff-dialog-buttons { grid-area: buttons; margin: 0; }
+}
+.ff-template-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+.ff-template-links ul { display: grid; gap: .45rem; list-style: none; margin: 0; padding: 0; }
+.ff-template-links a { display: block; padding: .45rem; border: 1px solid var(--ff-border-soft); border-radius: .4rem; }
+@media (max-width: 375px) { .ff-template-links { grid-template-columns: minmax(0, 1fr); } }
