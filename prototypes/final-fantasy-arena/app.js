@@ -12,7 +12,7 @@
   const E = window.FFArenaEngine;
   const NEWS = window.FFArenaNews || [];
   // Bump when battle sprite sheets (art/sprites/) are recut, so browsers drop their cached copies.
-  const SPRITE_VERSION = 'red-wizard-1';
+  const SPRITE_VERSION = 'red-wizard-2';
   // Missions (missions.js): a fighter with a mission stays locked until it's done. Kept in this browser for now.
   const M = window.FFArenaMissions;
   let missionState = M ? M.load() : { wins: {}, done: [] };
@@ -518,10 +518,14 @@
       title: `${left} of ${base.uses} ${base.name} left this battle`, 'aria-label': `${left} of ${base.uses} ${base.name} left this battle` },
     el('b', {}, String(left)), el('span', { class: 'ff-ammo-stars' }, ...ammoStars(left, base.uses)));
   }
+  // The Red Wizard's Arcane Resonance stacks on someone (kito, Dec 30: a little blue flame per stack beside "Resonance").
+  const resonanceOn = (game, fighterUnit) => fighterUnit.statuses.filter(status => status.kind === 'resonance' && status.until > game.turn)
+    .reduce((most, status) => Math.max(most, status.stacks || 0), 0);
   /** Works out one step of a turn (run gives its events) and plays it, showing health and falls as they happen. */
   async function playStep(game, run) {
     const shown = new Map(game.teams.flat().map(fighterUnit => [shownKey(fighterUnit), { hp: fighterUnit.hp, alive: fighterUnit.alive, executed: fighterUnit.executed, wrath: fighterUnit.wrath || 0,
-      used: { ...(fighterUnit.used || {}) }, stealth: fighterUnit.statuses.some(status => status.kind === 'stealth' && status.until > game.turn) }]));
+      used: { ...(fighterUnit.used || {}) }, stealth: fighterUnit.statuses.some(status => status.kind === 'stealth' && status.until > game.turn),
+      resonance: resonanceOn(game, fighterUnit) }]));
     battle.shown = shown;
     try {
       await playEvents(run());
@@ -1791,12 +1795,25 @@
      * The names over one fighter's head. While a turn plays (battle.shown) the engine already knows how it ends, so a
      * name only appears once its effect has landed in the replay (announce); between turns it is the real state.
      */
+    // While a turn plays, the Resonance name (and its flames) follow the replay, not the turn's end.
+    function resonanceLabel(fighterUnit, count) {
+      const status = fighterUnit.statuses.find(entry => entry.kind === 'resonance');
+      return { key: `Resonance ${count}`, text: 'Resonance', kind: 'resonance', halted: false, flames: count,
+        source: status?.source || 'Red Wizard (FFI)', skill: status?.skill || 'Arcane Resonance' };
+    }
+    function withShownResonance(labels, fighterUnit) {
+      const count = shownOf(fighterUnit).resonance;
+      if (count === undefined || !standing(fighterUnit)) return labels;
+      const rest = labels.filter(label => label.kind !== 'resonance');
+      return count > 0 ? [...rest, resonanceLabel(fighterUnit, Math.min(count, 3))] : rest;
+    }
     function drawTags(actor) {
       const Labels = window.FFArenaEffectLabels;
       if (!Labels || !battle.game) return;
       const playing = Boolean(battle.shown);
       if (!playing) actor.announced.clear();
-      const labels = Labels.labelsFor(E, battle.game, actor.unit, viewSide(), standing(actor.unit));
+      let labels = Labels.labelsFor(E, battle.game, actor.unit, viewSide(), standing(actor.unit));
+      if (playing) labels = withShownResonance(labels, actor.unit);
       for (const holder of [actor.tags, actor.cardTags]) Labels.render(holder, labels, { only: playing ? actor.announced : null });
       syncAngel(actor);
     }
@@ -1881,6 +1898,25 @@
         const actor = actors.get(key(ref));
         if (!actor) return;
         if (kind) actor.announced.add(kind);
+        drawTags(actor);
+      },
+      /**
+       * Arcane Resonance reaches 3 (kito, Dec 30: "then explodes the entire text bar and flames at 3"): the Resonance name
+       * shows alone with its 3 flames over their head (and on their card) and bursts apart, then the names come back.
+       */
+      async resonanceBurst(ref) {
+        const actor = actors.get(key(ref));
+        if (!actor) return;
+        const Labels = window.FFArenaEffectLabels;
+        actor.announced.add('resonance');
+        const bursting = [];
+        for (const holder of [actor.tags, actor.cardTags]) {
+          Labels?.render(holder, [resonanceLabel(actor.unit, 3)]);
+          holder.querySelectorAll('.ff-tag[data-kind="resonance"]').forEach(node => {
+            node.classList.remove('is-new'); void node.offsetWidth; node.classList.add('is-bursting'); bursting.push(node);
+          });
+        }
+        await wait(bursting.length ? 700 : 0);
         drawTags(actor);
       },
       async execute(ref) {
@@ -2961,7 +2997,9 @@
         // and at 3 stacks the blast.
         case 'resonance': {
           const caster = unit(event.actor);
-          number(event.target, `RESONANCE ${event.stacks}/${event.max}`, 'small resonance');
+          setShown(event.target, { resonance: event.stacks });
+          // At 3 the burst says it (its "ARCANE BURST" would sit on top of a "3/3").
+          if (event.stacks < event.max) number(event.target, `RESONANCE ${event.stacks}/${event.max}`, 'small resonance');
           fx(() => Scene.announce(event.target, 'resonance'));
           if (caster?.fighter.sprite?.frames.soulflame && event.stacks < event.max) fx(() => Scene.overlayOn(event.actor, 'soulflame', event.target));
           await wait(160);
@@ -2973,7 +3011,11 @@
           if (passive) fx(() => window.FFArenaSfx?.skill(passive));
           number(event.target, 'ARCANE BURST', 'small resonance');
           const boom = caster?.fighter.sprite?.frames['soul-burst'] ? fx(() => Scene.overlayOn(event.actor, 'soul-burst', event.target)) : null;
-          await within(boom, 520);
+          // The Resonance name and its 3 flames burst apart with the blast, then it shows what is left (usually nothing).
+          setShown(event.target, { resonance: 3 });
+          const tag = fx(() => Scene.resonanceBurst(event.target));
+          setShown(event.target, { resonance: event.stacks });
+          await within(Promise.all([boom, tag]), 760);
           fx(() => Scene.announce(event.target, 'resonance'));
           break;
         }

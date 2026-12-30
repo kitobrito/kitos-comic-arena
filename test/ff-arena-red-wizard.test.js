@@ -141,10 +141,15 @@ test('Arcane Resonance: a stack for each hit he lands; at 3 they are removed and
   const { game, foes } = setup();
   cast(game, 0, BOLT, foe(0));
   assert.equal(stacks(game, foes[0]), 1);
-  assert.deepEqual(labels.labelsFor(engine, game, foes[0]).map(l => l.text), ['Harmful Stun', '1 Resonance']);
+  // kito, Dec 30: "Resonance" with a little blue flame per stack after it
+  const one = labels.labelsFor(engine, game, foes[0]);
+  assert.deepEqual(one.map(l => l.text), ['Harmful Stun', 'Resonance']);
+  assert.equal(one[1].flames, 1);
   round(game);
   cast(game, 0, FIRE, foe(0));
   assert.equal(stacks(game, foes[0]), 2);
+  const two = labels.labelsFor(engine, game, foes[0]).find(l => l.kind === 'resonance');
+  assert.deepEqual([two.text, two.flames, two.key], ['Resonance', 2, 'Resonance 2']);
   round(game);
   // the third hit: they ignore damage, but the blast is True
   foes[0].statuses.push({ kind: 'ignore', what: 'harmful', until: 99, casterSide: 1, casterSlot: 0, classes: ['Tactical', 'Instant'], action: 'Instant' });
@@ -261,7 +266,13 @@ test('his battle frames all face right, toward the enemy team, and his effects a
   }
   assert.ok(frames[wizard.skills[REFLECT].counterAnim] && frames[wizard.skills[REFLECT].counterFx.projectile]);
   assert.ok(frames[wizard.skills[FIRE].tickFx.projectile]);
-  assert.match(app, /const SPRITE_VERSION = 'red-wizard-1';/);
+  assert.match(app, /const SPRITE_VERSION = 'red-wizard-2';/);
+  // The Resonance name's flames (kito, Dec 30): its pixel flame, and the burst at 3 over their head.
+  assert.ok(fs.existsSync(path.join(folder, 'art/sprites/red-wizard-tag-flame.png')));
+  const css = fs.readFileSync(path.join(folder, 'ff-arena.css'), 'utf8');
+  assert.match(css, /\.ff-tag-flame \{[^}]*red-wizard-tag-flame\.png/);
+  assert.match(css, /\.ff-tag\[data-kind="resonance"\]\.is-bursting/);
+  assert.match(app, /Scene\.resonanceBurst\(event\.target\)/);
   for (const event of ['resonance', 'resonanceBurst', 'tickFx', 'discount']) assert.match(app, new RegExp(`case '${event}'`), event);
 });
 

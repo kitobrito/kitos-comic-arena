@@ -1594,7 +1594,37 @@ body.ff-layout-classic .ff-battle { background: #02031a url('art/character-selec
 .ff-tag[data-kind="stealth"].is-new { animation: ff-tag-pop 420ms cubic-bezier(.2, 1.6, .4, 1) both, ff-tag-shine 2.6s linear infinite; }
 @keyframes ff-tag-shine { 0% { background-position: 100% 0; } 60%, 100% { background-position: 0% 0; } }
 .pb-actor.is-dead .ff-tags { display: none; }
-@media (prefers-reduced-motion: reduce) { .ff-tag.is-new, .ff-tag[data-kind="stealth"] { animation: none; } }
+/* The Red Wizard's Arcane Resonance (kito, Dec 30: "add a little blue flame next to the resonance text that adds a 2nd
+   blue flame at 2 resonance and then explodes the entire text bar and flames at 3"): a deep blue name with one little
+   pixel blue flame per stack after it, flickering. At 3 the whole name and its flames burst apart in a blue flash. */
+.ff-tag[data-kind="resonance"] { background: linear-gradient(180deg, #2f5fd0, #142c78); color: #e6f0ff; border-color: #bcd8ff; }
+.ff-tag-flame {
+  display: inline-block; width: .9em; height: 1.1em; margin-left: .18em; vertical-align: -.16em;
+  background: url('art/sprites/red-wizard-tag-flame.png') center / 100% 100% no-repeat; image-rendering: pixelated;
+  filter: drop-shadow(0 0 .18em #5fb0ff); transform-origin: 50% 100%;
+  animation: ff-flame-flicker .5s steps(2, jump-none) infinite; animation-delay: calc(var(--n, 0) * -.17s);
+}
+.ff-tag-flame:first-of-type { margin-left: .4em; }
+.ff-tag.is-new .ff-tag-flame:last-of-type { animation: ff-flame-light 380ms cubic-bezier(.2, 1.6, .4, 1) both, ff-flame-flicker .5s steps(2, jump-none) 380ms infinite; }
+@keyframes ff-flame-flicker { 0% { transform: scale(1, 1); } 100% { transform: scale(.86, 1.12); } }
+@keyframes ff-flame-light { 0% { transform: scale(0); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+.ff-tag[data-kind="resonance"].is-bursting { animation: ff-tag-burst 700ms cubic-bezier(.3, .1, .4, 1) forwards; }
+.ff-tag.is-bursting .ff-tag-flame { animation: ff-flame-burst 700ms cubic-bezier(.2, .6, .3, 1) forwards; }
+.ff-tag.is-bursting .ff-tag-flame:nth-of-type(1) { --fx: -2.6em; --fy: -1.9em; --fr: -60deg; }
+.ff-tag.is-bursting .ff-tag-flame:nth-of-type(2) { --fx: .4em; --fy: -2.8em; --fr: 25deg; }
+.ff-tag.is-bursting .ff-tag-flame:nth-of-type(3) { --fx: 2.8em; --fy: -1.6em; --fr: 70deg; }
+@keyframes ff-tag-burst {
+  0% { transform: scale(1); filter: none; }
+  22% { transform: scale(1.18); background: #dff0ff; color: #fff; border-color: #fff; box-shadow: 0 0 0 1px #02031a, 0 0 1em .4em #6fb8ff; }
+  40% { transform: scale(1.3) rotate(-2deg); opacity: 1; filter: blur(0); }
+  100% { transform: scale(2.1); opacity: 0; filter: blur(.25em); box-shadow: 0 0 2em 1em rgba(111, 184, 255, 0); }
+}
+@keyframes ff-flame-burst {
+  0% { transform: none; opacity: 1; }
+  30% { transform: scale(1.6); opacity: 1; }
+  100% { transform: translate(var(--fx, 0), var(--fy, -2em)) rotate(var(--fr, 0)) scale(2.2); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .ff-tag.is-new, .ff-tag[data-kind="stealth"], .ff-tag-flame { animation: none; } }
 
 /* Character art setting (smooth-art.js, kito Dec 26): its own switch on character select, under Battle layout. */
 .ff-art-pick { margin-top: .4em; }
