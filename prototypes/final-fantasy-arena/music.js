@@ -87,7 +87,6 @@
   function update() { save(); draw(); apply(); }
 
   function start() {
-    if (started) return;
     started = true;
     route();
     apply();
@@ -128,17 +127,16 @@
   function init() {
     document.querySelectorAll('[data-ff-sound]').forEach(wire);
     draw();
-    // The first touch anywhere starts the music (the controls' own presses are handled above, so pressing mute first
-    // keeps it quiet).
+    // Try again on later gestures if the browser blocked the earlier attempt. The controls handle their own input.
     const first = event => {
-      if (event.target instanceof Element && event.target.closest('.ff-sound')) return;
+      if (event.target instanceof Element && event.target.closest('[data-ff-sound]')) return;
       start();
     };
-    for (const type of ['pointerdown', 'keydown', 'touchend']) document.addEventListener(type, first, { capture: true, passive: true });
+    for (const type of ['pointerdown', 'pointerup', 'click', 'keydown', 'touchend']) document.addEventListener(type, first, { capture: true, passive: true });
     // Pause while the page is hidden (another tab, or the phone's home screen) and carry on when it is back.
     document.addEventListener('visibilitychange', apply);
     // Some browsers allow sound straight away (a site you play often); try it, and fall back to the first touch.
-    if (!silent()) players[scene].play().then(() => { started = true; route(); apply(); }, () => {});
+    if (!silent()) players[scene].play().then(() => { started = true; apply(); }, () => {});
   }
 
   window.FFArenaMusic = { settings, players, play, start, refresh: draw, scene: () => scene };
