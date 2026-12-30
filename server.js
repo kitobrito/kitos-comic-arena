@@ -10327,23 +10327,27 @@ app.use('/pokemon-campaign', require('./prototypes/pokemon-campaign/access.cjs')
     resolveUser: getSessionUserFromRequest,
     repositoryRoot: __dirname,
 }));
-// Final Fantasy Arena's character win rates (winrates.cjs): finished battles are saved in ff_battle_results and the
+// Keep old bookmarks and clients working, including writes from tabs open during the rename.
+app.use(['/final-fantasy-arena', '/final-fantasy', '/final-fantasy.html'], (req, res) => {
+    res.redirect(308, req.originalUrl.replace(/^\/final-/i, '/'));
+});
+// Fantasy Arena's character win rates (winrates.cjs): finished battles are saved in ff_battle_results and the
 // Win Rates page reads them back. Administrators and invited testers only. Mounted before the file handler.
 const finalFantasyWinRates = require('./prototypes/final-fantasy-arena/winrates.cjs')({
     resolveUser: getSessionUserFromRequest,
     getCollection: (name) => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null),
 });
-app.use('/final-fantasy-arena/winrates', finalFantasyWinRates);
+app.use('/fantasy-arena/winrates', finalFantasyWinRates);
 // Its Team Saver (teams.cjs): each player's saved teams of three, kept on the account in ff_saved_teams and loaded on
 // character select. Administrators and invited testers only. Mounted before the file handler.
-app.use('/final-fantasy-arena/teams', require('./prototypes/final-fantasy-arena/teams.cjs')({
+app.use('/fantasy-arena/teams', require('./prototypes/final-fantasy-arena/teams.cjs')({
     resolveUser: getSessionUserFromRequest,
     getCollection: (name) => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null),
 }));
-// Final Fantasy Arena's Ranked and Quick games (matchmaking.cjs), available to administrators and invited testers.
-// Mounted before the arena's file handler, which would otherwise answer every /final-fantasy-arena/ address.
+// Fantasy Arena's Ranked and Quick games (matchmaking.cjs), available to administrators and invited testers.
+// Mounted before the arena's file handler, which would otherwise answer every /fantasy-arena/ address.
 // Stand-in players come from the same shared bot list and timings as the other arenas.
-app.use('/final-fantasy-arena/api', require('./prototypes/final-fantasy-arena/matchmaking.cjs')({
+app.use('/fantasy-arena/api', require('./prototypes/final-fantasy-arena/matchmaking.cjs')({
     saveResult: finalFantasyWinRates.save,
     resolveUser: getSessionUserFromRequest,
     getUsers: () => usersCollection,
@@ -10360,28 +10364,28 @@ const finalFantasyEditor = require('./prototypes/final-fantasy-arena/editor.cjs'
     resolveUser: getSessionUserFromRequest,
     getCollection: (name) => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null),
 });
-app.use('/final-fantasy-arena/editor', finalFantasyEditor);
+app.use('/fantasy-arena/editor', finalFantasyEditor);
 // Its character maker: administrators build characters on the site; kito adds their art and launches them (maker.cjs).
-app.use('/final-fantasy-arena/maker', require('./prototypes/final-fantasy-arena/maker.cjs')({
+app.use('/fantasy-arena/maker', require('./prototypes/final-fantasy-arena/maker.cjs')({
     resolveUser: getSessionUserFromRequest,
     getCollection: (name) => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null),
     editor: finalFantasyEditor,
 }));
-// Private Final Fantasy Arena prototype: limited to administrators and invited testers.
-app.use('/final-fantasy-arena', require('./prototypes/final-fantasy-arena/access.cjs')({
+// Private Fantasy Arena prototype: limited to administrators and invited testers.
+app.use('/fantasy-arena', require('./prototypes/final-fantasy-arena/access.cjs')({
     resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname,
 }));
 // Its homepage (like /shinobi for Shinobi Arena), behind the same access check.
-app.get(['/final-fantasy', '/final-fantasy.html'], require('./prototypes/final-fantasy-arena/access.cjs').homePage(
+app.get(['/fantasy', '/fantasy.html'], require('./prototypes/final-fantasy-arena/access.cjs').homePage(
     require('./prototypes/final-fantasy-arena/access.cjs')({ resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname })));
 // Its Characters & Skills page (and the character editor on it), behind the same check.
-app.get(['/final-fantasy/characters', '/final-fantasy/characters.html'], require('./prototypes/final-fantasy-arena/access.cjs').homePage(
+app.get(['/fantasy/characters', '/fantasy/characters.html'], require('./prototypes/final-fantasy-arena/access.cjs').homePage(
     require('./prototypes/final-fantasy-arena/access.cjs')({ resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname }), 'characters.html'));
 // Its character Win Rates page (winrates.html), behind the same check.
-app.get(['/final-fantasy/win-rates', '/final-fantasy/winrates', '/final-fantasy/win-rates.html'], require('./prototypes/final-fantasy-arena/access.cjs').homePage(
+app.get(['/fantasy/win-rates', '/fantasy/winrates', '/fantasy/win-rates.html'], require('./prototypes/final-fantasy-arena/access.cjs').homePage(
     require('./prototypes/final-fantasy-arena/access.cjs')({ resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname }), 'winrates.html'));
 // Its character maker page, behind the same check.
-app.get(['/final-fantasy/maker', '/final-fantasy/maker.html'], require('./prototypes/final-fantasy-arena/access.cjs').homePage(
+app.get(['/fantasy/maker', '/fantasy/maker.html'], require('./prototypes/final-fantasy-arena/access.cjs').homePage(
     require('./prototypes/final-fantasy-arena/access.cjs')({ resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname }), 'maker.html'));
 
 app.get(POKEMON_UNISON_PREVIEW_PATH, (req, res, next) => {

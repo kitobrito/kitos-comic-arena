@@ -232,7 +232,7 @@ test('the held news post shows her full kit, her mission and a link to her page'
   assert.equal(news.filter(entry => entry.id === post.id).length, 1, 'its id is its own');
   assert.deepEqual(post.sections, [{ character: 'marilith' }]);
   assert.match(post.paragraphs.join(' '), /10 battles with Lich on your team, including four in a row/);
-  assert.equal(post.link.href, '/final-fantasy/characters?character=marilith');
+  assert.equal(post.link.href, '/fantasy/characters?character=marilith');
 });
 
 test('wins with Marilith count toward Kraken now, not Tiamat (kito, Dec 28)', () => {

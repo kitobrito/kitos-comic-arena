@@ -3,6 +3,8 @@
 const invites = [
     { username: 'dymcks', createdAt: new Date('2026-12-28T23:46:42.277Z') },
     { username: 'AceHunterIce', createdAt: new Date('2026-12-29T00:36:09.101Z') },
+    // An exact, unique username limited to accounts that already existed when the invite was requested.
+    { username: 'KingShuichii', createdAt: { $lte: new Date('2026-12-30T08:07:43.253Z') } },
 ];
 
 module.exports = async function grantInitialTester(users) {

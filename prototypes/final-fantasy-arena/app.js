@@ -1,6 +1,6 @@
 'use strict';
 
-/* Final Fantasy Arena prototype: character select and battle screens.
+/* Fantasy Arena prototype: character select and battle screens.
  * Rules live in engine.js and characters in roster.js; this file draws them and plays the effects,
  * using the site's shared battle animations (scripts/battle-fx.js) and the aether orbs at the start
  * of each turn (scripts/energy-fx.js). */
@@ -59,7 +59,7 @@
   };
 
   // ---- Character names that fit ---------------------------------------------------------------------
-  // Names can end in a game tag, like "Warrior (FFI)" (kito, Dec 26: every Final Fantasy I character). A name in a
+  // Names can end in a game tag, like "Warrior (FFI)" (kito, Dec 26: every FFI character). A name in a
   // one line spot shrinks until it fits instead of being cut off; small tiles put the tag on a line of its own.
   const splitName = name => { const match = /^(.*\S)\s+(\([^()]+\))$/.exec(name || ''); return match ? [match[1], match[2]] : [name || '', '']; };
   let fitQueued = false;
@@ -3442,7 +3442,7 @@
     const text = online.search.trim();
     $('#private-hint').textContent = list === null ? 'Looking for players…'
       : list.length ? (online.privateTo ? (pick.team.length === 3 ? '' : 'Pick your team, then press Invite.') : 'Pick a player, then press Invite.')
-        : text ? `No player called "${text}" can play Final Fantasy Arena yet.`
+        : text ? `No player called "${text}" can play Fantasy Arena yet.`
           : 'Nobody else is on the arena right now. Type a name to find a player.';
     // Drawn again only when the list or the pick changes, so a tap on a player isn't lost to a redraw.
     const listKey = JSON.stringify([online.privateTo, list]);
@@ -3720,7 +3720,7 @@
       : [...(fighter.passive ? [{ ...fighter.passive, passive: true }] : []), ...allSkills(fighter)];
     return el('section', { class: 'ff-news-kit' },
       fighter.render ? el('img', { class: 'ff-news-render', src: fighter.render, alt: fighter.name }) : null,
-      el('div', { class: 'ff-news-kit-head' }, el('a', { href: `/final-fantasy/characters?character=${encodeURIComponent(fighter.id)}`,
+      el('div', { class: 'ff-news-kit-head' }, el('a', { href: `/fantasy/characters?character=${encodeURIComponent(fighter.id)}`,
         'aria-label': `View ${fighter.name} in Characters & Skills` }, el('img', { src: fighter.portrait, alt: '' })),
         el('div', {}, el('h4', {}, fighter.name), el('span', { class: 'ff-news-title' }, titleOf(fighter)), el('p', {}, fighter.description),
           fighter.mission ? el('p', { class: 'ff-news-unlock' }, `Unlock: ${fighter.mission.text}`) : null)),

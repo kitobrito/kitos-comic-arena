@@ -1,6 +1,6 @@
 'use strict';
 
-// Final Fantasy Arena UI sounds (kito, Dec 26): Final Fantasy I sounds for taps, windows, the team, battle start
+// Fantasy Arena UI sounds (kito, Dec 26): FFI sounds for taps, windows, the team, battle start
 // and end, under the same mute button and volume bar as the music.
 const assert = require('node:assert/strict');
 const test = require('node:test');
@@ -38,7 +38,7 @@ test('every UI sound is a small file in audio/sfx', () => {
 test('the private arena serves the sounds', async () => {
   const handler = access({ resolveUser: async () => ({ role: 'admin' }), repositoryRoot: root });
   const res = { statusCode: 200, headers: {}, body: null, setHeader(k, v) { this.headers[k.toLowerCase()] = v; }, end(body) { this.body = body; } };
-  await handler({ url: '/audio/sfx/cursor.mp3?v=1', originalUrl: '/final-fantasy-arena/audio/sfx/cursor.mp3?v=1', method: 'GET', headers: {} }, res);
+  await handler({ url: '/audio/sfx/cursor.mp3?v=1', originalUrl: '/fantasy-arena/audio/sfx/cursor.mp3?v=1', method: 'GET', headers: {} }, res);
   assert.equal(res.statusCode, 200);
   assert.equal(res.headers['content-type'], 'audio/mpeg');
   assert.equal(res.body.length, fs.statSync(path.join(folder, 'audio/sfx/cursor.mp3')).size);
@@ -75,7 +75,7 @@ test('app.js asks only for sounds that exist, at the moments only it knows about
 test('the held news post has a Sounds section', () => {
   const post = require('../prototypes/final-fantasy-arena/news.js').find(entry => entry.key === 'ff-arena-starter-kits-v1');
   const section = post.sections.find(entry => entry.title === 'Sounds');
-  assert.ok(section && /Final Fantasy I sounds/.test(section.text));
+  assert.ok(section && /FFI sounds/.test(section.text));
   assert.ok(fs.existsSync(path.join(folder, section.image.src)));
 });
 
@@ -115,6 +115,6 @@ test('a skill plays its sound as it is used, and the battle loads its skills\' s
 test('the held news post has a Skill sounds section', () => {
   const post = require('../prototypes/final-fantasy-arena/news.js').find(entry => entry.key === 'ff-arena-starter-kits-v1');
   const section = post.sections.find(entry => entry.title === 'Skill sounds');
-  assert.ok(section && /Every skill now plays its own Final Fantasy I sound/.test(section.text));
+  assert.ok(section && /Every skill now plays its own FFI sound/.test(section.text));
   assert.ok(fs.existsSync(path.join(folder, section.image.src)));
 });

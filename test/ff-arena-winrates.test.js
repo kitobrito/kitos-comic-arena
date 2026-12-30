@@ -147,7 +147,7 @@ test('a finished online battle is saved with whether each side was a stand-in pl
 test('the Win Rates page is served to administrators and testers only, and linked from every page of the site', async () => {
   const handler = createAccess.homePage(createAccess({ resolveUser, repositoryRoot: path.join(__dirname, '..') }), 'winrates.html');
   async function open(user) {
-    const req = { user, method: 'GET', url: '/', originalUrl: '/final-fantasy/win-rates' };
+    const req = { user, method: 'GET', url: '/', originalUrl: '/fantasy/win-rates' };
     const res = { statusCode: 200, headers: {}, setHeader(k, v) { this.headers[k.toLowerCase()] = v; }, end(body) { this.body = String(body || ''); } };
     await handler(req, res);
     return res;
@@ -161,13 +161,13 @@ test('the Win Rates page is served to administrators and testers only, and linke
   assert.match(page, /Against players/);
   for (const name of ['home.html', 'characters.html', 'maker.html', 'winrates.html']) {
     const html = fs.readFileSync(path.join(folder, name), 'utf8');
-    assert.match(html, /href="\/final-fantasy\/win-rates"( aria-current="page")?><span>Win Rates<\/span>/, name);
-    assert.match(html, /href="\/final-fantasy\/win-rates"( aria-current="page")?>Character Win Rates<\/a>/, name);
+    assert.match(html, /href="\/fantasy\/win-rates"( aria-current="page")?><span>Win Rates<\/span>/, name);
+    assert.match(html, /href="\/fantasy\/win-rates"( aria-current="page")?>Character Win Rates<\/a>/, name);
   }
   const server = fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8');
-  assert.match(server, /app\.use\('\/final-fantasy-arena\/winrates', finalFantasyWinRates\)/);
+  assert.match(server, /app\.use\('\/fantasy-arena\/winrates', finalFantasyWinRates\)/);
   assert.match(server, /saveResult: finalFantasyWinRates\.save/);
-  assert.ok(server.indexOf("'/final-fantasy-arena/winrates'") < server.indexOf("app.use('/final-fantasy-arena', require("), 'mounted before the file handler');
+  assert.ok(server.indexOf("'/fantasy-arena/winrates'") < server.indexOf("app.use('/fantasy-arena', require("), 'mounted before the file handler');
 });
 
 test('practice battles are sent from the arena, and the news post explains the page', () => {
@@ -179,5 +179,5 @@ test('practice battles are sent from the arena, and the news post explains the p
   assert.ok(post);
   assert.equal(new Set(news.map(entry => entry.id)).size, news.length, 'news ids are unique');
   assert.match(post.paragraphs.join(' '), /Against players counts only Ranked, Quick and Private battles/);
-  assert.equal(post.link.href, '/final-fantasy/win-rates');
+  assert.equal(post.link.href, '/fantasy/win-rates');
 });

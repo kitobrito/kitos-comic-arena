@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex" />
-  <title>Final Fantasy Arena Character Maker</title>
+  <title>Fantasy Arena Character Maker</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Cinzel:wght@600;800&display=swap" rel="stylesheet" />
@@ -24,34 +24,34 @@
     .main .hero-copy p { margin: 4px 0; }
     .news-shell { padding: 0 10px 10px; }
   </style>
-  <!-- Final Fantasy Arena's character maker (maker.js, maker-catalog.js, server side maker.cjs), in the homepage's frame: the same frame as the Comic, Pokémon and Shinobi homepages
-       (tri-portal.js loads reference-site.css), in Final Fantasy's blue menus. Private for now:
-       served at /final-fantasy/maker to administrators only. -->
-  <script src="/scripts/tri-portal.js?v=final-fantasy-1"></script>
-  <link rel="stylesheet" href="/final-fantasy-arena/ff-home.css?v=6" />
-  <link rel="stylesheet" href="/final-fantasy-arena/ff-characters.css?v=8" />
+  <!-- Fantasy Arena's character maker (maker.js, maker-catalog.js, server side maker.cjs), in the homepage's frame: the same frame as the Comic, Pokémon and Shinobi homepages
+       (tri-portal.js loads reference-site.css), in classic blue menus. Private for now:
+       served at /fantasy/maker to administrators only. -->
+  <script src="/scripts/tri-portal.js?v=fantasy-1"></script>
+  <link rel="stylesheet" href="/fantasy-arena/ff-home.css?v=6" />
+  <link rel="stylesheet" href="/fantasy-arena/ff-characters.css?v=8" />
   <!-- Smooth art setting (kito, Dec 26), kept in this browser: smooth copies of kito's art in place of the pixel pictures. -->
-  <script src="/final-fantasy-arena/smooth-art.js?v=22"></script>
-  <script src="/final-fantasy-arena/roster.js?v=87" defer></script>
+  <script src="/fantasy-arena/smooth-art.js?v=23"></script>
+  <script src="/fantasy-arena/roster.js?v=87" defer></script>
   <!-- The character editor's saved changes, laid on roster.js (editor.cjs). -->
-  <script src="/final-fantasy-arena/editor/edits.js" defer></script>
-  <script src="/final-fantasy-arena/news.js?v=133" defer></script>
-  <script src="/final-fantasy-arena/home.js?v=13" defer></script>
-  <link rel="stylesheet" href="/final-fantasy-arena/ff-maker.css?v=3" />
-  <script src="/final-fantasy-arena/maker-catalog.js?v=26" defer></script>
-  <script src="/final-fantasy-arena/maker.js?v=5" defer></script>
+  <script src="/fantasy-arena/editor/edits.js" defer></script>
+  <script src="/fantasy-arena/news.js?v=134" defer></script>
+  <script src="/fantasy-arena/home.js?v=14" defer></script>
+  <link rel="stylesheet" href="/fantasy-arena/ff-maker.css?v=3" />
+  <script src="/fantasy-arena/maker-catalog.js?v=26" defer></script>
+  <script src="/fantasy-arena/maker.js?v=5" defer></script>
 </head>
-<body class="home-classic-page home-arena-ff reference-home tp-native" data-page-arena="final-fantasy">
+<body class="home-classic-page home-arena-ff reference-home tp-native" data-page-arena="fantasy">
   <div class="app">
     <section class="reference-masthead" aria-label="Game navigation">
-      <img class="reference-mascot reference-mascot-ff" src="/final-fantasy-arena/art/warrior-render-fine-pixel.png" alt="The Warrior">
+      <img class="reference-mascot reference-mascot-ff" src="/fantasy-arena/art/warrior-render-fine-pixel.png" alt="The Warrior">
       <section class="group">
         <nav class="nav" aria-label="Main game navigation">
-          <a class="nav-link" href="/final-fantasy"><span>Startpage</span></a>
-          <a class="nav-link play-now" href="/final-fantasy-arena/"><span>Start Playing</span></a>
-          <a class="nav-link" href="/final-fantasy/characters"><span>Characters</span></a>
-          <a class="nav-link" href="/final-fantasy/win-rates"><span>Win Rates</span></a>
-          <a class="nav-link" href="/final-fantasy#news-feed"><span>News</span></a>
+          <a class="nav-link" href="/fantasy"><span>Startpage</span></a>
+          <a class="nav-link play-now" href="/fantasy-arena/"><span>Start Playing</span></a>
+          <a class="nav-link" href="/fantasy/characters"><span>Characters</span></a>
+          <a class="nav-link" href="/fantasy/win-rates"><span>Win Rates</span></a>
+          <a class="nav-link" href="/fantasy#news-feed"><span>News</span></a>
           <a class="nav-link reference-discord" href="https://discord.gg/j3uV3Y4HAw" target="_blank" rel="noopener noreferrer"><span>Discord</span></a>
         </nav>
       </section>
@@ -59,12 +59,12 @@
     <header class="reference-banner">
       <div class="brand">
         <div class="brand-copy">
-          <div class="brand-name"><span>FINAL FANTASY</span> ARENA</div>
-          <div class="brand-tagline">Your Final Fantasy online multiplayer game</div>
+          <div class="brand-name"><span>FANTASY</span> ARENA</div>
+          <div class="brand-tagline">Your online multiplayer strategy game</div>
         </div>
       </div>
       <div class="reference-banner-art reference-banner-ff">
-        <img class="reference-banner-scene" src="/final-fantasy-arena/art/character-select-background.jpg" alt="">
+        <img class="reference-banner-scene" src="/fantasy-arena/art/character-select-background.jpg" alt="">
       </div>
     </header>
 
@@ -76,15 +76,15 @@
       </section>
       <section class="group reference-resources">
         <h2 class="group-title">Arena Links</h2>
-        <a class="nav-link" href="/final-fantasy-arena/"><span>Play the prototype</span></a>
-        <a class="nav-link" href="/final-fantasy/characters">Final Fantasy Characters and Skills</a>
-        <a class="nav-link" href="/final-fantasy/win-rates">Character Win Rates</a>
-        <a class="nav-link" href="/final-fantasy/maker" aria-current="page">Character Maker</a>
+        <a class="nav-link" href="/fantasy-arena/"><span>Play the prototype</span></a>
+        <a class="nav-link" href="/fantasy/characters">Fantasy Arena Characters and Skills</a>
+        <a class="nav-link" href="/fantasy/win-rates">Character Win Rates</a>
+        <a class="nav-link" href="/fantasy/maker" aria-current="page">Character Maker</a>
         <div class="home-arena-switch has-ff" role="group" aria-label="Choose website arena">
           <a class="home-arena-switch-button" id="home-arena-comic" href="/comic">Comic</a>
           <a class="home-arena-switch-button" id="home-arena-pokemon" href="/pokemon">Pokémon</a>
           <a class="home-arena-switch-button" id="home-arena-shinobi" href="/shinobi">Shinobi</a>
-          <a class="home-arena-switch-button active" id="home-arena-final-fantasy" href="/final-fantasy" aria-current="page">Final Fantasy</a>
+          <a class="home-arena-switch-button active" id="home-arena-fantasy" href="/fantasy" aria-current="page">Fantasy</a>
         </div>
         <a class="reference-portal-link" href="/shattered">Shattered TCG</a>
         <a class="reference-portal-link" href="/split">All arenas</a>
@@ -115,16 +115,16 @@
     <aside class="aside panel">
       <section class="group reference-spotlight">
         <h2 class="group-title">Character Spotlight</h2>
-        <a class="reference-spotlight-art ff-spotlight" id="ff-spotlight" href="/final-fantasy/characters?character=red-mage">
-          <img src="/final-fantasy-arena/art/red-mage-full-body-v2-pixel.png" alt="Red Mage">
+        <a class="reference-spotlight-art ff-spotlight" id="ff-spotlight" href="/fantasy/characters?character=red-mage">
+          <img src="/fantasy-arena/art/red-mage-full-body-v2-pixel.png" alt="Red Mage">
         </a>
       </section>
       <section class="group auth-shell">
         <h2 class="group-title">First Time Playing?</h2>
         <p class="group-note">Pick a party of three. Every turn brings aether in four colours: red Strength, blue Intelligence, green Vitality and white Wisdom. Spend it on skills, and trade 2 of one for 1 of another with Exchange.</p>
-        <p class="group-note"><a href="/final-fantasy-arena/">Open the prototype</a></p>
+        <p class="group-note"><a href="/fantasy-arena/">Open the prototype</a></p>
       </section>
-      <section class="release-panel" aria-label="Final Fantasy Arena characters">
+      <section class="release-panel" aria-label="Fantasy Arena characters">
         <div class="section-heading"><div><h2 class="release-title" id="ff-characters">New Drops</h2></div></div>
         <div class="release-grid" id="ff-new-drops"></div>
       </section>

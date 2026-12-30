@@ -1,7 +1,7 @@
 'use strict';
 
-// Final Fantasy Arena prototype: private for now. Served at /final-fantasy-arena/ (and its homepage,
-// home.html, at /final-fantasy) to signed-in administrators and invited testers. The files under /prototypes/ are never
+// Fantasy Arena prototype: private for now. Served at /fantasy-arena/ (and its homepage,
+// home.html, at /fantasy) to signed-in administrators and invited testers. The files under /prototypes/ are never
 // served directly (see isFinalFantasySourcePath, used by server.js).
 const { readFile } = require('node:fs/promises');
 const { join, normalize, sep } = require('node:path');
@@ -41,7 +41,7 @@ module.exports = function createFinalFantasyArenaHandler({ resolveUser, reposito
             if (!['GET', 'HEAD'].includes(req.method)) { res.statusCode = 405; res.end(); return; }
             // The page loads its files by relative path, so it needs the trailing slash.
             if (url.pathname === '/' && !String(req.originalUrl || '').split('?')[0].endsWith('/')) {
-                res.statusCode = 302; res.setHeader('Location', `/final-fantasy-arena/${url.search}`); res.end(); return;
+                res.statusCode = 302; res.setHeader('Location', `/fantasy-arena/${url.search}`); res.end(); return;
             }
             const ext = name.slice(name.lastIndexOf('.')).toLowerCase();
             const file = normalize(join(folder, name));
@@ -85,8 +85,8 @@ module.exports = function createFinalFantasyArenaHandler({ resolveUser, reposito
     };
 };
 
-// /final-fantasy: the arena's homepage (home.html), through the same access check.
-// Also /final-fantasy/characters (characters.html).
+// /fantasy: the arena's homepage (home.html), through the same access check.
+// Also /fantasy/characters (characters.html).
 module.exports.homePage = function (handler, page = 'home.html') {
     return function finalFantasyHome(req, res) {
         req.url = `/${page}${String(req.url || '').includes('?') ? req.url.slice(req.url.indexOf('?')) : ''}`;
