@@ -12,7 +12,7 @@ const createMatchmaking = require('../prototypes/final-fantasy-arena/matchmaking
 
 function setup() {
   const users = new Map([
-    ['kito', { username: 'kito', role: 'admin', finalFantasyArena: { ranked: { wins: 12, losses: 4, experience: 7175, streak: 3 } } }],
+    ['kito', { username: 'kito', role: 'admin', finalFantasyArena: { ranked: { wins: 12, losses: 4, experience: 7175, streak: 3, bestStreak: 5 } } }],
     ['tess', { username: 'tess', role: 'player', finalFantasyArenaTester: true, unlocked: ['lich'], finalFantasyArena: { ranked: { wins: 2, losses: 0, experience: 1500 } } }],
     ['ash', { username: 'ash', role: 'admin' }],
   ]);
@@ -45,7 +45,7 @@ test('Reset my stats puts wins, losses and streak back to 0 and keeps experience
   assert.equal(users.get('kito').finalFantasyArena.ranked.wins, 12);
   const done = await call('kito', 'POST', '/reset-stats', { confirm: true });
   assert.equal(done.statusCode, 200);
-  assert.deepEqual(users.get('kito').finalFantasyArena.ranked, { wins: 0, losses: 0, experience: 7175, streak: 0 });
+  assert.deepEqual(users.get('kito').finalFantasyArena.ranked, { wins: 0, losses: 0, experience: 7175, streak: 0, bestStreak: 0 });
   assert.equal(done.body.me.wins, 0);
   assert.equal(done.body.me.losses, 0);
   assert.equal(done.body.me.experience, 7175);
@@ -61,7 +61,7 @@ test('a tester keeps their tester access and everything else when they reset', a
   const tess = users.get('tess');
   assert.equal(tess.finalFantasyArenaTester, true);
   assert.deepEqual(tess.unlocked, ['lich']);
-  assert.deepEqual(tess.finalFantasyArena.ranked, { wins: 0, losses: 0, experience: 1500, streak: 0 });
+  assert.deepEqual(tess.finalFantasyArena.ranked, { wins: 0, losses: 0, experience: 1500, streak: 0, bestStreak: 0 });
 });
 
 test('no reset while searching for an opponent', async () => {

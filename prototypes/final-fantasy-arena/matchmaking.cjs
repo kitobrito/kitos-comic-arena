@@ -439,7 +439,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
     }
 
     // Reset my stats (kito, Dec 30: "players should be able to reset their accounts stats whenever"). Only the
-    // Ranked win/loss record and the win streak go back to 0. Experience, level, missions and unlocked characters stay.
+    // Ranked win/loss record, the win streak and the best streak go back to 0. Experience, level, missions and unlocked characters stay.
     // Not while queued, inviting or in a battle, so nobody sees an old record that is about to change.
     async function resetStats(user, body) {
         const name = user.username;
@@ -449,7 +449,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         const users = getUsers();
         if (!users?.updateOne) return { status: 503, body: { error: 'Your stats can\'t be reset right now.' } };
         await users.updateOne({ username: name }, { $set: { 'finalFantasyArena.ranked.wins': 0, 'finalFantasyArena.ranked.losses': 0,
-            'finalFantasyArena.ranked.streak': 0, 'finalFantasyArena.statsResetAt': new Date(now()) } });
+            'finalFantasyArena.ranked.streak': 0, 'finalFantasyArena.ranked.bestStreak': 0, 'finalFantasyArena.statsResetAt': new Date(now()) } });
         return { status: 200, body: await state(user) };
     }
 

@@ -2798,7 +2798,7 @@
       renderOnlineInfo();
       return;
     }
-    $('#reset-stats-done').textContent = 'Your wins, losses and win streak are back to 0.';
+    $('#reset-stats-done').textContent = 'Your wins, losses and streaks are back to 0.';
     showOnlineState(result.body);
   }
 
