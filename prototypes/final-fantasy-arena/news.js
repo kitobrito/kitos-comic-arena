@@ -14,6 +14,28 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-easier-cancel',
+    id: '6a211c110000000000000155',
+    date: '2026-12-30',
+    title: 'Easier ways to cancel a skill before you confirm',
+    paragraphs: [
+      'Changed your mind about a skill you put on someone? You can now take it back in several ways, in both the Modern and Classic layouts, on phones and computers. When you do, a short "Cancelled" message pops up and the Aether it would have cost glows as it goes back into your aether bar.',
+      'Cancelling only works on your own turn before you press Confirm. A single tap on an empty spot does nothing, and nothing cancels while the Confirm or Exchange window is open or while the turn is playing out.',
+    ],
+    sections: [
+      { title: 'Ways to cancel',
+        items: [
+          'Tap the skill\'s icon on the character you put it on (the gold dashed box) to cancel that skill.',
+          'Double tap (or double click) any empty spot, like the battlefield or the space between boxes, to cancel the newest skill you picked. If you\'re still aiming a skill, it stops aiming instead.',
+          'Tap the skill\'s own button again to cancel it.',
+          'Tap the skill in your character\'s boxes, as before.',
+          'Tap a character to open their effects list and press Cancel beside the skill (on phones, and in the Classic layout on computers).',
+          'On a computer, press Esc to cancel the newest skill.',
+        ] },
+    ],
+    link: { text: 'Play the arena', href: '/final-fantasy-arena/' },
+  },
+  {
     key: 'ff-arena-warmech',
     id: '6a211c110000000000000151',
     date: '2026-12-30',

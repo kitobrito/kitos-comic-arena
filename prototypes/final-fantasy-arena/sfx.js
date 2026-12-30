@@ -252,7 +252,7 @@
 
   // ---- Which sound a press makes ------------------------------------------------------------------
   const CONFIRM = '#start, #ready, #pb-confirm, #pay-ok, #exchange-ok, #surrender-ok, #handoff-ok, #end-continue';
-  const CANCEL = '#queue-cancel, #pay-cancel, #surrender-cancel, .pb-recent-back, .ff-queued.filled, .pb-slot.is-queued';
+  const CANCEL = '#queue-cancel, #pay-cancel, #surrender-cancel, .pb-recent-back, .ff-queued.filled, .pb-slot.is-queued, .pb-slot.is-pending, .cl-icon.is-pending, .cl-queued.is-filled, .pb-effect-cancel';
   const CLOSE = 'dialog [data-close], #exchange-close';
   const PRESSABLE = 'button, [role="button"], [role="option"], [tabindex], .ff-card';
 
