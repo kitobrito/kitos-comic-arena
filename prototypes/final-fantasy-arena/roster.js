@@ -6,6 +6,7 @@
  * Each skill takes: name, description, icon (picture in art/), cost (strength, intelligence, vitality,
  * wisdom, random), cooldown (own turns), classes, target ('enemy', 'enemies', 'ally', 'allies', 'self'),
  * and effects. Effects land on every target in order, or on the user with on: 'self'.
+ *   { type: 'limitDamage' }                 piercing damage equal to the Limit spent by this cast
  *   { type: 'damage', amount, piercing }       damage (piercing ignores damage reduction); `luckPiercing`: piercing when
  *                                              the same cast spends a Luck point on its bleed (Dagger Stab)
  *   { type: 'afflict', amount, turns }         affliction damage now and on each of the user's next turns,
@@ -1398,6 +1399,61 @@
     ],
   };
 
+  const barrettWallace = {
+    id: 'barrett-wallace', group: 'job', name: 'Barrett Wallace (FF7)', job: 'Job',
+    description: 'The leader of Avalanche builds his Limit as the fight heats up, then unleashes it through his gun-arm or a devastating summon.',
+    unlock: 'Mission: Fight for the Planet',
+    mission: { id: 'barrett-wallace', name: 'Fight for the Planet', wins: 6, inRow: true, groups: ['job'],
+      text: 'Win 6 battles in a row with any Job character on your team. Practice, Quick and Ranked wins count.' },
+    portrait: 'art/barrett-wallace-face-pixel.png', render: 'art/barrett-wallace-full-body-pixel.png',
+    mainAether: 'strength',
+    sprite: { base: 'art/sprites/barrett-wallace-', w: 168, h: 172, ax: 74, feet: 164, faces: 'right', size: 1.24,
+      dual: 'steelskin', beamFrom: { x: .37, y: .49 }, frames: { idle: 6, walk: 8, hurt: 4, ko: 6, victory: 6, cast: 8,
+        gatling: 8, gatling2: 8, charge: 8, charge2: 8, beam: 8, beam2: 8, steelskin: 8, idle2: 4, release: 4, taunt: 8, laser: 8, bullet: 4 },
+      overlays: { laser: { w: 168, h: 45 }, bullet: { w: 51, h: 23 } } },
+    passive: {
+      id: 'barrett-wallace-limiter', name: 'Barrett Limiter', icon: 'art/barrett-wallace-limiter-px36.png',
+      description: 'Every time Barrett uses a new harmful skill or takes damage from an enemy, he gains 10 points towards his limiter (max 50). If he has max limiter and gains 30 more points without spending it, Limit Break activates and Tetra Disaster may be used. Catastrophe and Tetra Disaster do not charge the limiter.',
+      limiter: { max: 50, charge: 10, overflow: 30 },
+    },
+    skills: [
+      {
+        id: 'barrett-wallace-gatling-gun', name: 'Gatling Gun', icon: 'art/barrett-wallace-gatling-gun-px36.png', anim: 'gatling', projectile: 'bullet',
+        description: 'Deals 10 physical damage to a random enemy and 5 piercing damage to a random enemy. This strikes one additional time each consecutive use (stacks). Passing a turn resets the streak.',
+        cost: ['random'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'randomEnemy', consecutivePairs: true,
+        effects: [{ type: 'damage', amount: 10 }, { type: 'damage', amount: 5, piercing: true }],
+      },
+      {
+        id: 'barrett-wallace-catastrophe', name: 'Catastrophe', icon: 'art/barrett-wallace-catastrophe-px36.png', anim: 'beam', windup: 'charge', beam: 'laser',
+        description: 'Consumes all Barrett’s limiter to deal piercing damage to one enemy equal to the amount consumed.',
+        cost: ['random', 'random', 'random'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemy', spendLimit: true,
+        effects: [{ type: 'limitDamage' }],
+      },
+      {
+        id: 'barrett-wallace-tetra-disaster', name: 'Tetra Disaster (Summon)', icon: 'art/barrett-wallace-tetra-disaster-px36.png',
+        description: 'Deals 35 piercing damage to the enemy team and fully stuns them for 1 turn. This skill may only be used if Limit Break is active. This bypasses invulnerability and cannot be countered or reflected. This consumes all Barrett’s limiter and ends Limit Break.',
+        cost: ['vitality','strength','intelligence'], cooldown: 4,
+        classes: ['Physical', 'Instant', 'Bypassing', 'Uncounterable', 'Unreflectable'], target: 'enemies',
+        requires: { limitBreak: true }, spendLimit: true, cinematic: 'tetra-disaster',
+        effects: [{ type: 'damage', amount: 35, piercing: true }, { type: 'stun', turns: 1 }],
+      },
+      {
+        id: 'barrett-wallace-steelskin', name: 'Steelskin', icon: 'art/barrett-wallace-steelskin-px36.png', anim: 'steelskin',
+        description: 'Barrett gains 20 points of permanent destructible defense and 50% unpierceable damage reduction for 3 turns. During this time, this skill becomes Lifesaver.',
+        cost: ['random','random'], cooldown: 4, classes: ['Tactical', 'Instant'], target: 'self', swapWhile: 'steelskin',
+        effects: [{ type: 'defense', amount: 20, permanent: true },
+          { type: 'reduce', amount: 0, percent: 50, unpierceable: true, turns: 3 },
+          { type: 'mode', mode: 'steelskin', label: 'Steelskin', turns: 3 }],
+        swap: {
+          id: 'barrett-wallace-lifesaver', name: 'Lifesaver', icon: 'art/barrett-wallace-lifesaver-px36.png', anim: 'taunt',
+          description: 'Barrett taunts the enemy team for 1 turn, forcing them to only use new harmful skills on him.',
+          cost: ['random'], cooldown: 0, classes: ['Tactical', 'Instant'], target: 'enemies',
+          effects: [{ type: 'taunt', turns: 1 }],
+        },
+      },
+    ],
+  };
+
   const roster = [
     warrior,
     monk,
@@ -1411,6 +1467,7 @@
     blackWizard, // a job: the Black Mage unlocks him (kito, Dec 29)
     whiteWizard, // a job: the White Mage unlocks him (kito, Dec 30)
     redWizard, // a job: the Red Mage unlocks him (kito, Dec 30)
+    barrettWallace, // after the last Job (kito)
     astos,
     vampireLord,
     lich,

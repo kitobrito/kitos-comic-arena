@@ -159,8 +159,9 @@
         n('cooldownUp', 'Turns added to the cooldown for every revive', 0, 10, { optional: true })] },
     regen: { name: 'Regen', text: 'Heals and cleanses afflictions now and on each of the user\'s next turns.',
       params: [n('amount', 'Health each turn', 0, 100, { default: 15 }), turns(5)] },
+    limitDamage: { name: 'Limit damage', harmful: true, text: 'Deals piercing damage equal to the Limit consumed by this skill.', params: [] },
     defense: { name: 'Destructible defense', text: 'Absorbs damage until it is used up or runs out.',
-      params: [n('amount', 'Defense', 0, 200, { default: 20 }), turns(10)] },
+      params: [n('amount', 'Defense', 0, 200, { default: 20 }), turns(10), { key: 'permanent', label: 'Lasts until destroyed', kind: 'bool' }] },
     reduce: { name: 'Damage reduction', text: 'They take this much less damage from each hit (not affliction or piercing damage).',
       params: [n('amount', 'Less damage', 0, 100, { default: 10 }), n('percent', 'Percent reduction', 0, 100, { optional: true }),
         { key: 'unpierceable', label: 'Works on piercing damage', kind: 'bool' }, turns(10), against] },
@@ -321,6 +322,7 @@
         if (name) effect[param.key] = name;
       }
     }
+    if (type === 'defense' && effect.permanent) delete effect.turns;
     if (type === 'mode') {
       // The state's name shows in battle; its id (kept by a Rework) links it to the skills that change while it is on.
       if (!effect.label) problems.push(`${where}: give the state a name.`);
@@ -364,6 +366,7 @@
     if (base?.requires?.stealth) skill.requires = { ...(skill.requires || {}), stealth: true };
     // Shield Slam and Shield Guard: not without his shield. A Rework keeps it as it is.
     if (base?.requires?.notMode) skill.requires = { ...(skill.requires || {}), notMode: base.requires.notMode, ...(base.requires.reason ? { reason: base.requires.reason } : {}) };
+    if (base?.requires?.limitBreak) skill.requires = { ...(skill.requires || {}), limitBreak: true };
     if (base?.requires?.reaper) skill.requires = { ...(skill.requires || {}), reaper: true };
     const effects = (Array.isArray(raw?.effects) ? raw.effects : []).slice(0, 8)
       .map((effect, i) => {
@@ -378,7 +381,7 @@
       skill.revives = true;
       if (!['ally', 'other'].includes(skill.target)) problems.push(`${where}: a heal that brings back fallen allies needs the target "One ally or yourself" or "One ally (not yourself)".`);
     }
-    if (skill.classes[0] === 'Tactical' && effects.some(effect => ['damage', 'afflict', 'channel', 'chain', 'comboStrike', 'bleed', 'leech'].includes(effect.type) && effect.on !== 'self')) {
+    if (skill.classes[0] === 'Tactical' && effects.some(effect => ['damage', 'limitDamage', 'afflict', 'channel', 'chain', 'comboStrike', 'bleed', 'leech'].includes(effect.type) && effect.on !== 'self')) {
       problems.push(`${where}: Tactical skills deal no damage. Pick Physical, Magical, Mental or Affliction, or take out its damage.`);
     }
     if (raw?.bonus?.mode && int(raw.bonus.damage, 1, 50)) skill.bonus = { mode: slug(raw.bonus.mode), damage: int(raw.bonus.damage, 1, 50) };
@@ -522,6 +525,7 @@
   function sentence(effect, who) {
     const t = effect.turns || 1;
     switch (effect.type) {
+      case 'limitDamage': return `Deals piercing damage to ${who} equal to the Limit consumed.`;
       case 'damage': return `Deals ${effect.amount}${effect.piercing ? ' piercing' : ''} damage to ${who}${effect.luckPiercing && !effect.piercing ? ' (piercing when it spends a Luck point)' : ''}${
         effect.vsKind && effect.vsAmount ? ` and ${effect.vsAmount} more to ${STATUS_NAME(effect.vsKind)} enemies` : ''}.${
         effect.consume ? ` For each of the user's other skills affecting ${who}, it deals ${effect.consume} more and ends those effects.` : ''}${

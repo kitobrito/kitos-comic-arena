@@ -12,7 +12,7 @@
   const E = window.FFArenaEngine;
   const NEWS = window.FFArenaNews || [];
   // Bump when battle sprite sheets (art/sprites/) are recut, so browsers drop their cached copies.
-  const SPRITE_VERSION = 'red-wizard-2';
+  const SPRITE_VERSION = 'barrett-wallace-1';
   // Missions (missions.js): a fighter with a mission stays locked until it's done. Kept in this browser for now.
   const M = window.FFArenaMissions;
   let missionState = M ? M.load() : { wins: {}, done: [] };
@@ -457,12 +457,15 @@
   }
 
   // The battle screen for a new battle (practice, local or online), with battle.game already made.
-  function enterBattle() {
+  function enterBattle(begin = startTurn) {
     battle.lastAetherAnimationTurn = -1;
     battle.queue = []; battle.exchanges = []; battle.picking = null; battle.busy = false; battle.recent = []; battle.effectsOf = null; battle.shown = null; renderRecent();
     closeConfirm();
     battle.view = 'ally'; battle.focus = { ally: 0, enemy: 0 }; battle.enemyPick = null; battle.peek = null;
     Scene.reset();
+    battle.cinematicStart = null;
+    battle.cinematicEnd = null;
+    if (battle.game.teams.flat().some(unit => unit.fighter.skills.some(skill => skill.cinematic))) window.FFArenaTetra?.preload();
     $('#select').hidden = true;
     $('#battle').hidden = false;
     $('#battle-end').hidden = true;
@@ -474,10 +477,11 @@
     fx(() => window.BattleFX?.reset?.([...document.querySelectorAll('.ff-card')]));
     fx(() => window.BattleFX?.enter?.([...document.querySelectorAll('.ff-card')]));
     const game = battle.game;
-    setTimeout(() => { if (battle.game === game) startTurn(); }, 600);
+    setTimeout(() => { if (battle.game === game) begin(); }, 600);
   }
 
   function backToSelect() {
+    window.FFArenaTetra?.stop();
     stopTimer();
     if (battle.online) { battle.online = null; api('leave', {}).then(result => showOnlineState(result.body), () => {}); }
     else setTimeout(() => showOnlineState(), 0); // look for private battle invites again
@@ -525,7 +529,7 @@
   /** Works out one step of a turn (run gives its events) and plays it, showing health and falls as they happen. */
   async function playStep(game, run) {
     const shown = new Map(game.teams.flat().map(fighterUnit => [shownKey(fighterUnit), { hp: fighterUnit.hp, alive: fighterUnit.alive, executed: fighterUnit.executed, wrath: fighterUnit.wrath || 0,
-      used: { ...(fighterUnit.used || {}) }, stealth: fighterUnit.statuses.some(status => status.kind === 'stealth' && status.until > game.turn),
+      used: { ...(fighterUnit.used || {}) }, limit: fighterUnit.limit, limitBreak: E.limitBreak(fighterUnit), stealth: fighterUnit.statuses.some(status => status.kind === 'stealth' && status.until > game.turn),
       resonance: resonanceOn(game, fighterUnit) }]));
     battle.shown = shown;
     try {
@@ -535,11 +539,37 @@
     }
   }
 
+  function drawLimit(gauge, fighterUnit) {
+    const data = shownOf(fighterUnit);
+    const max = fighterUnit.fighter.passive.limiter.max;
+    const value = data.limit || 0;
+    const ready = battle.shown ? data.limitBreak : E.limitBreak(fighterUnit);
+    const label = ready ? 'Limit Break' : 'Limit';
+    gauge.dataset.tier = ready ? 'break' : value >= max ? 'full' : value >= 40 ? 'green' : value >= max / 2 ? 'yellow' : 'red';
+    gauge.style.setProperty('--fill', `${100 * value / max}%`);
+    gauge.setAttribute('aria-label', `${label} ${value} of ${max}`);
+    gauge.querySelector('.ff-limit-label').textContent = label;
+    gauge.querySelector('.ff-limit-number').textContent = `${value}/${max}`;
+    return gauge;
+  }
+
+  function limitGauge(fighterUnit, above = false) {
+    if (!fighterUnit.fighter.passive?.limiter) return null;
+    return drawLimit(el('span', { class: `ff-limit${above ? ' ff-limit-sprite' : ''}`, role: 'img' },
+      el('span', { class: 'ff-limit-label' }), el('span', { class: 'ff-limit-number' }),
+      el('span', { class: 'ff-limit-track' }, el('i', {}))), fighterUnit);
+  }
+
   function hpBox(fighterUnit) {
     const hp = hpOf(fighterUnit);
     const box = el('div', { class: 'ff-hp' }, el('span', {}, 'HP'), el('b', {}, `${hp}/${E.MAX_HP}`),
       el('div', { class: 'ff-gauge' }, el('i', { style: `width:${hp}%` })));
     hpColor(box, hp);
+    const limit = limitGauge(fighterUnit);
+    if (limit) {
+      box.classList.add('ff-hp-with-limit');
+      box.append(limit);
+    }
     return box;
   }
   // Health bar colour blends with health: green at full, yellow at half, red near 0 (hue 120 down to 0).
@@ -1504,6 +1534,7 @@
         actor.node.style.transform = flipped ? 'scaleX(-1)' : '';
         // The names over their head turn back, so they always read left to right.
         actor.tags.style.scale = flipped ? '-1 1' : '';
+        if (actor.gauge) actor.gauge.style.scale = flipped ? '-1 1' : '';
       }
       actor.img.style.left = `${-frame * 100}%`;
     }
@@ -1566,6 +1597,8 @@
         node.append(el('img', { class: `pb-still${fighterUnit.fighter.render ? '' : ' is-face'}`, src: picture, alt: '' }));
       }
       node.append(tags);
+      const gauge = limitGauge(fighterUnit, true);
+      if (gauge) { node.append(gauge); actor.gauge = gauge; gauge.style.scale = actor.node.style.transform ? '-1 1' : ''; }
       actors.set(key(fighterUnit), actor);
       return node;
     }
@@ -1822,9 +1855,18 @@
       if (playing) labels = withShownResonance(labels, actor.unit);
       for (const holder of [actor.tags, actor.cardTags]) Labels.render(holder, labels, { only: playing ? actor.announced : null });
       syncAngel(actor);
+      if (actor.gauge) drawLimit(actor.gauge, actor.unit);
     }
     return {
-      reset() { actors.clear(); angelsShown.clear(); game = null; },
+      reset() { window.FFArenaTetra?.stop(); actors.clear(); angelsShown.clear(); game = null; },
+      drawLimit(ref) {
+        const actor = actors.get(key(ref));
+        if (actor?.gauge) drawLimit(actor.gauge, actor.unit);
+      },
+      tetra(unit, start, title) {
+        return window.FFArenaTetra?.play({ actor: actors.get(key(unit))?.node,
+          field: fieldHidden() ? null : $('#pb-scene'), start, title });
+      },
       /** Plays one of `source`'s effect sheets over `target` (Kraken's ink splash on whoever he blinds). */
       overlayOn(source, name, target) {
         if (!fieldHidden()) return overlay(actors.get(key(source))?.spec, name, actors.get(key(target)));
@@ -2564,16 +2606,31 @@
       if (battle.game !== game) return;
       if (!sent.ok) return resync(sent.body?.state?.match);
       battle.online.revision += 1;
+      const view = sent.body.match;
+      setPresentation(view?.actions.at(-1), view);
       battle.online.endsAt = Date.now() + (sent.body.match?.turnEndsIn ?? TURN_SECONDS * 1000);
     }
     battle.exchanges = [];
     battle.queue = [];
     await playStep(game, () => { try { return E.execute(game, plan, payment); } catch (error) { return []; } });
     if (game.winner === null && battle.game === game) await playStep(game, () => E.endTurn(game));
+    await finishPresentation();
     if (battle.game !== game) return;
     renderBattle();
     if (game.winner !== null) return endMatch();
     startTurn();
+  }
+
+  function setPresentation(action, view) {
+    battle.cinematicStart = action?.presentationAt && Number.isFinite(view?.serverTime)
+      ? performance.now() + action.presentationAt - view.serverTime : null;
+  }
+
+  async function finishPresentation() {
+    const remaining = (battle.cinematicEnd || 0) - performance.now();
+    if (remaining > 0) await wait(remaining);
+    battle.cinematicStart = null;
+    battle.cinematicEnd = null;
   }
 
   // ---- Effects ---------------------------------------------------------------------------------
@@ -2701,6 +2758,15 @@
           }
           $('#announce').textContent = `${actor.fighter.name} uses ${skill.name}.`;
           fx(() => window.FFArenaSfx?.skill(skill)); // the skill's sound from the pack (sfx.js)
+          if (event.cinematic === 'tetra-disaster') {
+            stopTimer();
+            const start = battle.cinematicStart ?? performance.now();
+            const { duration } = E.TETRA_PRESENTATION;
+            battle.cinematicEnd = start + duration;
+            await Scene.tetra(actor, start, skill.name);
+            if (battle.game !== game) return;
+            break;
+          }
           // Swarm of Bats' second steal plays its own animation (the aerial swarm).
           const moves = fx(() => Scene.cast(actor, skill, event.targets, { anim: event.again ? skill.again : null, dodge: misses.get(event) || [],
             bounceFrom: event.bounced ? event.from : null }));
@@ -2723,8 +2789,21 @@
             const spec = unit(event.target)?.fighter.sprite;
             hurting.set(shownKey(event.target), fx(() => Scene.play(event.target, spec?.heavy && event.amount >= spec.heavy ? 'heavy' : 'hurt')));
           }
-          await wait(260);
+          if (recentMove?.skill !== 'Tetra Disaster (Summon)') await wait(260);
           break;
+        case 'steelskinEnd':
+          await within(fx(() => Scene.play(event.target, 'release')), 650);
+          break;
+        case 'limit': {
+          const fighter = unit(event.target);
+          setShown(event.target, { limit: event.value, limitBreak: event.ready });
+          cardsOf(event.target).forEach(card => {
+            const gauge = card.querySelector('.ff-limit');
+            if (gauge && fighter) drawLimit(gauge, fighter);
+          });
+          Scene.drawLimit(event.target);
+          break;
+        }
         case 'heal': {
           // A stolen Health Potion: the Thief drinks it first, then +15 health shows.
           const potion = event.skill === 'Health Potion' && hasDrink(event.target, 'health');
@@ -2815,7 +2894,7 @@
           }
           fx(() => window.BattleFX?.status(cardOf(event.target), event.harmful));
           fx(() => Scene.announce(event.target, event.kind)); // its name over their head (effect-labels.js)
-          await wait(180);
+          if (event.skill !== 'Tetra Disaster (Summon)') await wait(180);
           break;
         case 'combo': {
           const badge = cardOf(event.target)?.querySelector('.ff-combo');
@@ -3524,7 +3603,7 @@
     online.invite = state.invite || null;
     online.invites = state.invites || [];
     if (state.notice) online.error = state.notice;
-    if (state.match && state.match.winner === null && !battle.game) {
+    if (state.match && !battle.game && (state.match.winner === null || pendingPresentation(state.match))) {
       online.queue = null;
       online.invite = null;
       online.invites = [];
@@ -3564,18 +3643,29 @@
     return match && match.id === view.id && Array.isArray(match.roster) ? match.roster : roster;
   }
 
+  function pendingPresentation(view) {
+    return view.actions.at(-1)?.presentationAt + E.TETRA_PRESENTATION.duration > view.serverTime;
+  }
+
   async function startOnlineMatch(view) {
     if (online.starting === view.id) return;
     online.starting = view.id;
+    const receivedAt = Date.now();
     const fighters = await matchRoster(view).finally(() => { online.starting = null; });
     if (battle.game) return;
     battle.mode = view.mode;
     battle.side = view.side;
     battle.players = view.players;
     battle.names = view.players.map(player => player.name);
-    battle.online = { id: view.id, revision: view.actions.length, endsAt: Date.now() + view.turnEndsIn, roster: fighters };
-    battle.game = E.replay({ teams: view.teams, roster: fighters, seed: view.seed, firstSide: view.firstSide, actions: view.actions });
-    enterBattle();
+    const resumed = pendingPresentation(view);
+    const revision = view.actions.length - Number(resumed);
+    battle.online = { id: view.id, revision, endsAt: receivedAt + view.turnEndsIn, roster: fighters };
+    battle.game = E.replay({ teams: view.teams, roster: fighters, seed: view.seed, firstSide: view.firstSide, actions: view.actions.slice(0, revision) });
+    enterBattle(resumed ? () => {
+      battle.busy = true;
+      const elapsed = Date.now() - receivedAt;
+      catchUp({ ...view, serverTime: view.serverTime + elapsed, turnEndsIn: view.turnEndsIn - elapsed });
+    } : startTurn);
   }
 
   // The other player's turn: check the server until it arrives, then play it.
@@ -3623,15 +3713,20 @@
   async function catchUp(view) {
     const game = battle.game;
     try {
+      const receivedAt = Date.now();
+      const endsAt = receivedAt + view.turnEndsIn;
       for (const action of view.actions.slice(battle.online.revision)) {
+        setPresentation(action, { serverTime: view.serverTime + Date.now() - receivedAt });
         await playAction(game, action);
         if (battle.game !== game) return;
         battle.online.revision += 1;
       }
+      await finishPresentation();
+      if (battle.game !== game) return;
+      battle.online.endsAt = endsAt;
     } catch {
       return resync(view);
     }
-    battle.online.endsAt = Date.now() + view.turnEndsIn;
     renderBattle();
     if (game.winner !== null) return endMatch();
     startTurn();
@@ -3658,6 +3753,8 @@
     Object.assign(battle.online, { revision: view.actions.length, endsAt: Date.now() + view.turnEndsIn });
     battle.queue = []; battle.exchanges = []; battle.picking = null; battle.busy = false; battle.shown = null;
     Scene.reset();
+    battle.cinematicStart = null;
+    battle.cinematicEnd = null;
     renderBattle();
     if (battle.game.winner !== null) return endMatch();
     startTurn();

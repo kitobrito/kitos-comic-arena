@@ -2254,3 +2254,95 @@ body.ff-hide-field .ff-card.is-dead .ff-card-tags { display: none; }
 .ff-template-links ul { display: grid; gap: .45rem; list-style: none; margin: 0; padding: 0; }
 .ff-template-links a { display: block; padding: .45rem; border: 1px solid var(--ff-border-soft); border-radius: .4rem; }
 @media (max-width: 375px) { .ff-template-links { grid-template-columns: minmax(0, 1fr); } }
+
+/* Barrett's Limit gauge uses the blue, beveled frame from the supplied references. */
+.ff-limit {
+  --limit-color: #f34d55;
+  display: grid; grid-template-columns: 1fr auto; align-items: center;
+  grid-column: 1 / -1; min-width: 0; gap: 2px 4px; padding: 2px 4px;
+  border: 1px solid #edeaff; border-radius: 4px;
+  box-shadow: inset 0 0 0 1px #7a74c4, 0 1px 2px #02021a;
+  background: linear-gradient(#2d50a5, #141d63 75%, #0a103e);
+  font-size: clamp(6px, .71em, 12px); line-height: 1.05;
+}
+.ff-limit .ff-limit-label, .ff-limit .ff-limit-number {
+  color: #fff; white-space: nowrap; font: inherit; font-weight: 700;
+  text-transform: uppercase; text-shadow: 1px 1px #02031a;
+}
+.ff-limit-track {
+  grid-column: 1 / -1; position: relative; display: block; height: .65em; min-height: 3px;
+  border: 1px solid #adb1d4; background: #11152d; overflow: hidden;
+}
+.ff-limit-track > i {
+  position: absolute; inset: 0 auto 0 0; width: var(--fill, 0%);
+  background: linear-gradient(#fff8, transparent 48%), var(--limit-color);
+  transition: width 280ms ease;
+}
+.ff-limit[data-tier="yellow"] { --limit-color: #ffe04e; }
+.ff-limit[data-tier="green"] { --limit-color: #6aec68; }
+.ff-limit[data-tier="full"], .ff-limit[data-tier="break"] {
+  --limit-color: linear-gradient(90deg,#ff606b,#ffce58,#f9ff60,#57ed8e,#50deff,#ae81ff);
+}
+.ff-limit[data-tier="break"] .ff-limit-track > i::after {
+  content: ''; position: absolute; inset: -15em -3em; opacity: .95;
+  background: conic-gradient(#ff6ad5,#ff9056,#ffe767,#76ff8f,#38dbf9,#9572ff,#ff6ad5);
+  animation: ff-limit-swirl 1.2s linear infinite;
+}
+@keyframes ff-limit-swirl { to { transform: rotate(1turn); } }
+.ff-limit-sprite {
+  position: absolute; left: 0; bottom: calc(var(--sprite-h) * 1.12);
+  width: clamp(60px, calc(var(--sprite-h) * .9), 105px);
+  translate: -50% 0; z-index: 5; font-size: clamp(7px, 1.3cqh, 10px);
+}
+.cl .cl-card .ff-hp-with-limit {
+  height: auto; display: grid; grid-template-columns: 1fr;
+  grid-template-rows: calc(3 * var(--c)) auto; gap: 3px;
+}
+.cl .cl-card .ff-hp-with-limit > .ff-gauge { position: relative; grid-row: 1; }
+.cl .cl-card .ff-hp-with-limit > b { grid-row: 1; height: calc(3 * var(--c)); }
+.cl .cl-card .ff-hp-with-limit > .ff-limit { display: grid; grid-row: 2; }
+.ff-tetra-caster { z-index: 6; }
+.ff-tetra-shade {
+  position: absolute; inset: 0; background: #17102b66; z-index: 5; pointer-events: none;
+}
+.ff-tetra-impact { background: #ffa03e78; animation: ff-tetra-flash 360ms ease-out forwards; }
+@keyframes ff-tetra-flash { to { opacity: 0; } }
+.ff-tetra { position: absolute; inset: 0; z-index: 9; background: #130f1b; pointer-events: none; }
+.ff-tetra-full { position: fixed; display: grid; place-items: center; z-index: 100; }
+.ff-tetra-wait { opacity: 0; }
+.ff-tetra-cast[hidden] { display: none; }
+.ff-tetra-movie { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.ff-tetra-cast {
+  position: absolute; left: 0; bottom: calc(-.065 * var(--sprite-h));
+  height: calc(1.38 * var(--sprite-h)); transform: translateX(-50%); image-rendering: pixelated;
+}
+.ff-tetra-full .ff-tetra-cast {
+  left: 50%; bottom: 15%; height: min(60vh, 65vw);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ff-limit[data-tier="break"] .ff-limit-track > i::after { animation: none; opacity: 0; }
+}
+
+/* The compact card gauge fits below HP without pushing the third fighter out of a short team panel. */
+.pb-team:has(.ff-limit) { gap: calc(.35 * var(--u)); }
+.pb-team:has(.ff-limit) .pb-card { padding-block: calc(.24 * var(--u)); row-gap: calc(.24 * var(--u)); }
+.pb .pb-card .ff-limit {
+  grid-template-columns: auto minmax(0, 1fr) auto; gap: 3px; padding: 1px 3px;
+}
+.pb .pb-card .ff-limit .ff-limit-track { grid-column: 2; grid-row: 1; }
+.pb .pb-card .ff-limit-number { grid-column: 3; grid-row: 1; }
+.pb-scene:has(.pb-actor[data-row="0"] .ff-limit-sprite) { --row0: 53%; }
+.cl .pb-scene:has(.pb-actor[data-row="0"] .ff-limit-sprite) { --row0: 45%; }
+@media (max-aspect-ratio: 3/4) {
+  .pb .pb-card .ff-limit { grid-template-columns: 1fr auto; gap: 1px 2px; }
+  .pb .pb-card .ff-limit .ff-limit-track { grid-column: 1 / -1; grid-row: 2; }
+  .pb .pb-card .ff-limit-number { grid-column: 2; grid-row: 1; }
+  .pb .pb-actor:has(.ff-limit-sprite) { --sprite-h: min(23cqh, 30cqw); }
+  .pb-scene:has(.pb-actor[data-row="0"] .ff-limit-sprite) { --row0: 37%; }
+}
+@media (min-aspect-ratio: 3/4) {
+  .pb-team:has(.ff-limit) { padding-block: calc(.65 * var(--u)); }
+  .pb-team:has(.ff-limit) .ff-card-name, .pb-team:has(.ff-limit) .ff-hp { line-height: 1.12; }
+  .pb-team:has(.ff-limit) .pb-slots { grid-template-columns: repeat(6, calc(2.3 * var(--u))); }
+  .pb-team:has(.ff-limit) .pb-slot { width: calc(2.3 * var(--u)); height: calc(2.3 * var(--u)); }
+}
