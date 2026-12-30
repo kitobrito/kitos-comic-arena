@@ -36,6 +36,21 @@
     link: { text: 'Play the arena', href: '/final-fantasy-arena/' },
   },
   {
+    key: 'ff-arena-warmech',
+    id: '6a211c110000000000000151',
+    date: '2026-12-30',
+    title: 'The Warmech joins Final Fantasy Arena',
+    paragraphs: [
+      'The Warmech, the war machine that guards the Flying Fortress, is a new boss and the last one for now. It fights with time: its missiles and its nuclear strike lock on to enemies and land a turn or two later, while its lasers and boosters punish anyone who attacks it.',
+      'War Missiles marks the enemy you pick for 2 turns and a random enemy for 3. When a mark runs out, a missile dives on them for 15 damage that goes through invulnerability. Nuclear Strike marks one enemy for 2 turns, then a nuclear shell lands for 45 damage and stuns their Physical and Tactical skills for 2 turns, as long as they can still be targeted. A War Missiles mark that strikes a stunned enemy deals 10 more, so line the missiles up behind the nuke.',
+      'War Lasers burns every enemy for 15 affliction damage on 2 turns, and while it lasts any enemy who uses a new harmful skill on the Warmech takes 10 affliction damage. War Booster Blowback is invisible: for 1 turn, the first enemy to attack the Warmech takes 40 affliction damage and every War Missiles mark on them goes off at once. Its passive, Regenerator, heals it 10 health every turn (5 at 50 health or less), and healing past full health turns into up to 30 destructible defense.',
+      'Marked enemies show Locked On over their head, and an enemy hit by the nuke shows Phys/Tac Stun. Like every mark and effect that lasts, they strike as the Warmech ends a turn.',
+      'Unlock the Warmech by winning 10 battles with Tiamat on your team, including 4 wins in a row. Practice, Quick and Ranked wins count, and a battle without Tiamat neither counts nor breaks the streak. Admins and testers can play the Warmech right away. Its face, skill and full body pictures come in both Pixel and Smooth.',
+    ],
+    sections: [{ character: 'warmech' }],
+    link: { text: 'View the Warmech in Characters & Skills', href: '/final-fantasy/characters?character=warmech' },
+  },
+  {
     key: 'ff-arena-levels-ranks-ladder',
     id: '6a211c110000000000000141',
     date: '2026-12-30',
