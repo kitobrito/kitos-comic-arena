@@ -1190,9 +1190,9 @@
       {
         id: 'white-wizard-protera', name: 'Protera', icon: 'art/white-wizard-protera-px36.png',
         anim: 'shield', projectile: 'holy-wave', overlay: 'shield-arc', overlayWait: 0,
-        description: 'The next 3 enemy damaging skills that deal damage to White Wizard or one selected ally will have their damage capped to 25. This cannot be used on an already affected ally.',
+        description: 'The next 3 enemy damaging skills that deal damage to White Wizard or one selected ally will have their damage capped to 25. While affected, the target receives 5 extra HP from every healing effect. This cannot be used on an already affected ally.',
         cost: ['random'], cooldown: 4, classes: ['Tactical', 'Instant'], target: 'ally', unlessAffected: true,
-        effects: [{ type: 'cap', amount: 25, count: 3 }],
+        effects: [{ type: 'cap', amount: 25, count: 3, healBonus: 5 }],
       },
     ],
   };

@@ -230,7 +230,7 @@
     guardian: { name: 'Guardian angel', text: 'Heals them each turn. If they would die while it lasts, their health is set to the amount below instead, they are invulnerable for 1 turn, and it ends (Guardian Spirit).',
       params: [n('amount', 'Health each turn', 0, 100, { default: 15 }), turns(5), n('revive', 'Health they are saved at', 1, 100, { default: 30 })] },
     cap: { name: 'Damage cap', text: 'The next enemy skills that damage them deal this much damage to them at most (each skill, all its hits together). Ends when used up (Protera).',
-      params: [n('amount', 'Most damage', 0, 100, { default: 25 }), n('count', 'Skills it works on', 1, 10, { default: 3 })] },
+      params: [n('amount', 'Most damage', 0, 100, { default: 25 }), n('count', 'Skills it works on', 1, 10, { default: 3 }), n('healBonus', 'Extra HP per heal', 1, 100, { optional: true })] },
     // Warmech (kito, Dec 30).
     timedHit: { name: 'Timed strike (mark)', harmful: true, text: 'Marks them (Locked On). As the user ends the mark\'s last turn it strikes: damage (more if the user has them stunned), then a stun. Unless it bypasses invulnerability, it needs them targetable then.',
       params: [n('amount', 'Damage when it strikes', 0, 200, { default: 15 }), turns(5), { key: 'bypass', label: 'Its damage bypasses invulnerability', kind: 'bool' },
@@ -555,7 +555,7 @@
       case 'heal': return `Heals ${who} ${effect.amount} health${effect.revives ? '. Can bring back a fallen ally' : ''}.`;
       case 'mend': return `Heals ${who} ${effect.amount} health now and each turn for ${plural(t, 'turn')} in all.`;
       case 'guardian': return `Gives ${who} a guardian angel for ${plural(t, 'turn')}: it heals them ${effect.amount} each turn, and if they die their health is set to ${effect.revive || 30} instead, they are invulnerable for 1 turn and it ends.`;
-      case 'cap': return `The next ${plural(effect.count || 1, 'enemy damaging skill')} on ${who} deal${(effect.count || 1) === 1 ? 's' : ''} ${effect.amount} damage at most.`;
+      case 'cap': return `The next ${plural(effect.count || 1, 'enemy damaging skill')} on ${who} deal${(effect.count || 1) === 1 ? 's' : ''} ${effect.amount} damage at most.${effect.healBonus ? ` While it lasts, healing effects restore ${effect.healBonus} extra health to them.` : ''}`;
       case 'regen': return `Heals ${who} ${effect.amount} health and cleanses their afflictions each turn for ${plural(t, 'turn')}.`;
       case 'defense': return `Gives ${who} ${effect.amount} destructible defense for ${plural(t, 'turn')}.`;
       case 'reduce': return `Gives ${who} ${effect.percent ? `${effect.percent}%` : effect.amount} damage reduction${effect.against ? ` against ${effect.against.join(' and ')} skills` : ''} for ${plural(t, 'turn')}.`;
