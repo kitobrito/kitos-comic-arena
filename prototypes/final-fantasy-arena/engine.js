@@ -1423,8 +1423,12 @@
         });
       }
       // Shuriken: one of its throws. The last one turns its slot into Fukiya once her turn's skills are done.
+      // Its ammo left shows as the throw is used (kito, Dec 30: "add ammo to ninjas shuriken and make it more obvious how many are left").
+      let ammo = null;
       if (skill.uses) {
         unit.used = { ...unit.used, [skill.id]: (unit.used?.[skill.id] || 0) + 1 };
+        ammo = { type: 'ammo', target: ref(unit), skillId: skill.id, name: skill.name, used: unit.used[skill.id], uses: skill.uses,
+          ...(unit.fighter.skills[entry.skill]?.swap ? { next: unit.fighter.skills[entry.skill].swap.name } : {}) };
         const base = unit.fighter.skills[entry.skill];
         if (unit.used[skill.id] >= skill.uses && base?.swap && base.swapWhen === 'spent') {
           afterTurn.push(() => {
@@ -1502,6 +1506,7 @@
       // An Invisible skill's use is hidden from the other team (Tentacle Counter, kito Dec 28: "make the counter invisible").
       events.push({ type: 'cast', actor: ref(unit), skill: entry.skill, skillId: skill.id, characterId: unit.id,
         name: skill.name, harmful: isHarmful(skill), targets: hit.map(ref), boosted, ...(tagged(skill, 'Invisible') ? { invisible: true } : {}) });
+      if (ammo) events.push(ammo);
       if (!hit.length) {
         events.push({ type: 'fizzle', actor: ref(unit), name: skill.name });
         game.log.push(`${unit.fighter.name}'s ${skill.name} has no target left.`);
