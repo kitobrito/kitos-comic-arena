@@ -10,7 +10,7 @@ const folder = path.join(__dirname, '..', 'prototypes', 'final-fantasy-arena');
 const { roster } = require('../prototypes/final-fantasy-arena/roster.js');
 
 // Reads a PNG's size and, for 8-bit RGBA files, every alpha value.
-function readPng(file) {
+function readPng(file, visitRow) {
   const buffer = fs.readFileSync(file);
   const width = buffer.readUInt32BE(16);
   const height = buffer.readUInt32BE(20);
@@ -45,6 +45,7 @@ function readPng(file) {
       }
     }
     for (let x = 3; x < stride; x += 4) alphas.add(line[x]);
+    visitRow?.(y, line);
     prev = line;
   }
   return { width, height, alphas };
@@ -71,6 +72,16 @@ test('Tiamat and the Thief battle frames are pixel art with hard edges (no see-t
       assert.deepEqual([...alphas].filter(value => value !== 0 && value !== 255), [], `${id} ${name}`);
     }
   }
+});
+
+test('Warmech’s far leg stays connected in the last idle frame', () => {
+  const { base, w, frames } = roster.find(fighter => fighter.id === 'warmech').sprite;
+  const start = (frames.idle - 1) * w;
+  const { alphas } = readPng(path.join(folder, `${base}idle.png`), (y, row) => {
+    if (y >= 158 && y <= 186) assert.equal(row[(start + 219) * 4 + 3], 255, `shin at row ${y}`);
+    if (y >= 166 && y <= 177) assert.equal(row[(start + 244) * 4 + 3], 0, `outside the shin at row ${y}`);
+  });
+  assert.ok(alphas);
 });
 
 test('battle sprite sheets load with a version, so browsers fetch the recut pictures', () => {
