@@ -205,7 +205,7 @@ test('Protera: the next 3 enemy damaging skills on them deal 25 at most, then it
   const [cap] = engine.statusesOf(game, mates[1], 'cap');
   assert.equal(cap.uses, 3);
   pass(game);
-  // QAKE: 20 (under the cap, still a damaging skill): uses a charge.
+  // QUAKE: 20 (under the cap, still a damaging skill): uses a charge.
   game.teams[1][1].readyAt = [0, 0, 0, 0];
   cast(game, 1, 0, mate(0), 1);
   assert.equal(mates[1].hp, 80);
@@ -214,7 +214,7 @@ test('Protera: the next 3 enemy damaging skills on them deal 25 at most, then it
   // A big hit: capped at 25.
   game.teams[1][1].readyAt = [0, 0, 0, 0];
   game.teams[1][1].statuses.push({ kind: 'boost', amount: 40, until: 99, casterSide: 1, casterSlot: 1, classes: ['Instant'], action: 'Instant' });
-  cast(game, 1, 0, mate(0), 1); // QAKE 20 + 40
+  cast(game, 1, 0, mate(0), 1); // QUAKE 20 + 40
   assert.equal(mates[1].hp, 55, 'capped at 25');
   assert.equal(mates[0].hp, 20, 'the others take it all');
   assert.equal(cap.uses, 1);

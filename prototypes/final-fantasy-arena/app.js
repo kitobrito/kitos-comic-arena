@@ -106,7 +106,8 @@
     // Longer phrases first, so "combo points" wins over the passive named Combo.
     const phrases = KEY_TERMS.filter(term => term.includes(' '));
     const words = KEY_TERMS.filter(term => !term.includes(' '));
-    return new RegExp(`\\b(\\d+%? ${UNITS}|\\d+HP|\\d+%|${[...phrases, ...names, ...words].join('|')})\\b`, 'gi');
+    // Not \b at the ends: a name ending in a mark (ZAP!, kito Dec 30: "ZAP! Isn't highlighted") has no word boundary after it.
+    return new RegExp(`(?<![\\w])(\\d+%? ${UNITS}|\\d+HP|\\d+%|${[...phrases, ...names, ...words].join('|')})(?![\\w])`, 'gi');
   })();
   function rich(text) {
     if (!text) return [];
@@ -2756,7 +2757,7 @@
           await within(fx(() => Scene.play(event.target, event.anim)), 900);
           break;
         }
-        // QAKE makes BANE last a turn longer on them (the Black Wizard, kito Dec 29).
+        // QUAKE makes BANE last a turn longer on them (the Black Wizard, kito Dec 29).
         case 'extend':
           number(event.target, `${(event.skill || '').toUpperCase()} +1`, 'small');
           await wait(200);

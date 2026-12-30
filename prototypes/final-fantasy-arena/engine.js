@@ -31,7 +31,7 @@
     'reflectMark',
     // Knight (kito, Dec 29): Sword Lunge's taunt, and Shield Throw ending their active harmful non-Instant skills.
     'taunt', 'cancelActive',
-    // Black Wizard (kito, Dec 29): QAKE leaves enemies Fractured and ZAP! leaves them Electrified.
+    // Black Wizard (kito, Dec 29): QUAKE leaves enemies Fractured and ZAP! leaves them Electrified.
     'fracture', 'electrify', 'slow', 'boltStun', 'execute',
     // Warmech (kito, Dec 30): War Missiles' and Nuclear Strike's marks.
     'timedHit']);
@@ -1047,7 +1047,7 @@
           events.push({ type: 'cancel', target: ref(target), skill: status.skill, kind: status.kind, why: 'consumed' });
         }
         if (skills) game.log.push(`${source.fighter.name}'s ${skill.name} ends ${skills === 1 ? 'one of his effects' : `${skills} of his effects`} on ${target.fighter.name}.`);
-        // QAKE (`extendAfflict`, kito Dec 29: "the duration of BANE on that enemy is extended by 1 turn, up to a maximum
+        // QUAKE (`extendAfflict`, kito Dec 29: "the duration of BANE on that enemy is extended by 1 turn, up to a maximum
         // remaining duration of 3 turns"): damage it deals to them adds turns to the user's affliction effects there.
         if (effect.extendAfflict && dealt > 0 && target.alive) {
           for (const status of live(game, target, 'afflict')) {

@@ -94,13 +94,13 @@
     damage: { name: 'Damage', harmful: true, text: 'Deals damage. Damage reduction and destructible defense take some of it, unless it is piercing.',
       params: [n('amount', 'Damage', 0, 200, { default: 20 }), { key: 'piercing', label: 'Piercing (ignores damage reduction)', kind: 'bool' },
         { key: 'luckPiercing', label: 'Piercing when the skill spends a Luck point on a bleed (Dagger Stab)', kind: 'bool', needs: 'luck' },
-        // Black Wizard (kito, Dec 29): ZAP! on Fractured enemies, NUKE, QAKE making BANE last longer.
+        // Black Wizard (kito, Dec 29): ZAP! on Fractured enemies, NUKE, QUAKE making BANE last longer.
         { key: 'vsKind', label: 'More damage if the user made the target', kind: 'status', optional: true },
         n('vsAmount', 'That much more damage', 0, 100, { optional: true }),
         n('consume', 'More damage for each of the user\'s other skills on them, then those effects end (NUKE)', 0, 50, { optional: true }),
         // Red Wizard (kito, Dec 30): more Arcane Resonance stacks from this hit.
         n('resonance', 'More Arcane Resonance stacks it gives (needs that passive)', 0, 5, { optional: true }),
-        n('extendAfflict', 'Turns its damage adds to the user\'s affliction effects on them (QAKE)', 0, 3, { optional: true }),
+        n('extendAfflict', 'Turns its damage adds to the user\'s affliction effects on them (QUAKE)', 0, 3, { optional: true }),
         n('extendMax', 'Most turns those affliction effects can have left', 1, 10, { optional: true })] },
     afflict: { name: 'Affliction damage over time', harmful: true, text: 'Affliction damage now and on each of the user\'s next turns. Goes through damage reduction and destructible defense.',
       params: [n('amount', 'Damage each turn', 0, 100, { default: 5 }), n('turns', 'Hits in all (turns)', 1, 10, { default: 3 }),
@@ -219,7 +219,7 @@
       params: [] },
     caltrops: { name: 'Caltrops', harmful: true, text: 'Permanently, each time they use a new harmful skill they take this much piercing damage. Stacks.',
       params: [n('amount', 'Piercing damage', 1, 20, { default: 3 })] },
-    // Black Wizard (kito, Dec 29): QAKE and ZAP!. On their own they do nothing; his other skills check for them.
+    // Black Wizard (kito, Dec 29): QUAKE and ZAP!. On their own they do nothing; his other skills check for them.
     fracture: { name: 'Fractured', harmful: true, text: 'Marks them Fractured. Another skill of the user\'s can deal them more damage ("More damage if the user made the target": Fractured).',
       params: [turns(5)] },
     electrify: { name: 'Electrified', harmful: true, text: 'Marks them Electrified. Another skill of the user\'s can deal them more damage ("More damage if the user made the target": Electrified).',

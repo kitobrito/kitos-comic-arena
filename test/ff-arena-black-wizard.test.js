@@ -1,8 +1,8 @@
 'use strict';
 
 // Black Wizard (kito, Dec 29): the Black Mage's class change. His kit from kito's kit sheet, with ZAP! as kito changed it
-// ("Make ZAP! 5 piercing with a +5 damage bonus from QAKE instead"): QAKE leaves enemies Fractured, ZAP! does more to
-// them and leaves them Electrified, BANE does more to Electrified enemies and lasts longer when QAKE damages them, and
+// ("Make ZAP! 5 piercing with a +5 damage bonus from QUAKE instead"): QUAKE leaves enemies Fractured, ZAP! does more to
+// them and leaves them Electrified, BANE does more to Electrified enemies and lasts longer when QUAKE damages them, and
 // NUKE does more for each of his other skills on an enemy and ends them. kito: "make sure he is facing the right way".
 const assert = require('node:assert/strict');
 const test = require('node:test');
@@ -16,7 +16,7 @@ const { roster } = require('../prototypes/final-fantasy-arena/roster');
 
 const folder = path.join(__dirname, '../prototypes/final-fantasy-arena');
 const wizard = roster.find(fighter => fighter.id === 'black-wizard');
-const QAKE = 0, ZAP = 1, BANE = 2, NUKE = 3;
+const QUAKE = 0, ZAP = 1, BANE = 2, NUKE = 3;
 
 function setup(enemies = ['warrior', 'monk', 'thief'], mates = ['black-wizard', 'white-mage', 'red-mage']) {
   const game = engine.create({ teams: [mates, enemies], roster, random: () => 0.99 });
@@ -41,12 +41,12 @@ test('the Black Wizard is a Job with the kit on kito\'s sheet (ZAP! as kito chan
   assert.equal(wizard.group, 'job');
   const line = s => `${s.name}|${s.cost.join('+')}|${s.cooldown}|${s.classes.join(',')}|${s.target}`;
   assert.deepEqual(wizard.skills.map(line), [
-    'QAKE|vitality+random|2|Magical,Instant|enemies',
+    'QUAKE|vitality+random|2|Magical,Instant|enemies',
     'ZAP!|intelligence|2|Magical,Instant|enemies',
     'BANE|vitality+random|3|Magical,Instant|enemies',
     'NUKE|strength+strength+random|4|Magical,Instant|enemies',
   ]);
-  assert.match(wizard.skills[QAKE].description, /take 5 additional piercing damage from ZAP!/);
+  assert.match(wizard.skills[QUAKE].description, /take 5 additional piercing damage from ZAP!/);
   assert.match(wizard.skills[ZAP].description, /dealing 5 piercing damage and an additional 5 piercing damage to Fractured enemies/);
   assert.equal(wizard.passive, undefined, 'his sheet has no passive');
   assert.deepEqual(wizard.mission, { id: 'black-wizard', name: 'Mastery of Black Magic', wins: 5, characters: ['black-mage'], text: wizard.mission.text });
@@ -64,9 +64,9 @@ test('his mission: 5 wins with the Black Mage on the team', () => {
   assert.equal(missions.unlocked(state, wizard), true);
 });
 
-test('QAKE: 20 damage to all enemies, Fractured for 3 turns', () => {
+test('QUAKE: 20 damage to all enemies, Fractured for 3 turns', () => {
   const { game, foes } = setup();
-  cast(game, 0, QAKE, foe(0));
+  cast(game, 0, QUAKE, foe(0));
   assert.deepEqual(hp(foes), [80, 80, 80]);
   for (const unit of foes) {
     const [fracture] = engine.statusesOf(game, unit, 'fracture');
@@ -82,9 +82,9 @@ test('ZAP!: 5 piercing to all enemies, 5 more to Fractured ones, Electrified for
   assert.deepEqual(hp(foes), [95, 95, 95], 'no Fractured enemy: 5 each');
   for (const unit of foes) assert.equal(engine.statusesOf(game, unit, 'electrify').length, 1);
   const second = setup();
-  round(second.game, QAKE);
+  round(second.game, QUAKE);
   round(second.game, ZAP);
-  assert.deepEqual(hp(second.foes), [70, 70, 70], '20 from QAKE, then 5 + 5 from ZAP!');
+  assert.deepEqual(hp(second.foes), [70, 70, 70], '20 from QUAKE, then 5 + 5 from ZAP!');
   // Piercing: damage reduction doesn't take it.
   const third = setup();
   third.foes[1].statuses.push({ kind: 'reduce', amount: 10, until: 99, casterSide: 1, casterSlot: 1, classes: ['Instant'], action: 'Instant' });
@@ -110,15 +110,15 @@ test('BANE: 10 affliction each turn for 3 turns, 5 more each turn on Electrified
   assert.deepEqual(hp(zapped.foes), [65, 65, 65], '10 + 5 again as he ends his next turn');
 });
 
-test('QAKE damage makes BANE last 1 turn longer on that enemy, up to 3 turns left', () => {
+test('QUAKE damage makes BANE last 1 turn longer on that enemy, up to 3 turns left', () => {
   const { game, foes } = setup();
   round(game, BANE); // hit 1 now, hit 2 as he ends his next turn
   const bane = () => engine.statusesOf(game, foes[0], 'afflict')[0];
   assert.equal(turnsLeft(game, bane()), 2);
-  cast(game, 0, QAKE, foe(0));
+  cast(game, 0, QUAKE, foe(0));
   assert.equal(turnsLeft(game, bane()), 3, 'extended by 1');
   pass(game); pass(game);
-  // Another QAKE would go past 3 turns left: it stays at 3. (QAKE is cooling down, so reach in as the engine would.)
+  // Another QUAKE would go past 3 turns left: it stays at 3. (QUAKE is cooling down, so reach in as the engine would.)
   const left = turnsLeft(game, bane());
   assert.equal(left, 2);
   let total = 0;
@@ -129,18 +129,18 @@ test('QAKE damage makes BANE last 1 turn longer on that enemy, up to 3 turns lef
   round(shielded.game, BANE);
   shielded.foes[1].statuses.push({ kind: 'defense', amount: 50, left: 50, until: 99, casterSide: 1, casterSlot: 1, classes: ['Instant'], action: 'Instant' });
   const before = turnsLeft(shielded.game, engine.statusesOf(shielded.game, shielded.foes[1], 'afflict')[0]);
-  cast(shielded.game, 0, QAKE, foe(0));
+  cast(shielded.game, 0, QUAKE, foe(0));
   assert.equal(turnsLeft(shielded.game, engine.statusesOf(shielded.game, shielded.foes[1], 'afflict')[0]), before);
   assert.equal(turnsLeft(shielded.game, engine.statusesOf(shielded.game, shielded.foes[0], 'afflict')[0]), before + 1);
 });
 
-test('QAKE never takes BANE past 3 turns left', () => {
+test('QUAKE never takes BANE past 3 turns left', () => {
   const { game, foes } = setup();
   cast(game, 0, BANE, foe(0)); // 3 turns left right after it lands
   const [bane] = engine.statusesOf(game, foes[0], 'afflict');
   const until = bane.until;
   pass(game); pass(game);
-  cast(game, 0, QAKE, foe(0));
+  cast(game, 0, QUAKE, foe(0));
   assert.equal(turnsLeft(game, bane), 3);
   assert.equal(bane.until, until + 2);
 });
@@ -150,7 +150,7 @@ test('NUKE: 25 piercing to all, 10 more for each of his other skills on an enemy
   cast(plain.game, 0, NUKE, foe(0));
   assert.deepEqual(hp(plain.foes), [75, 75, 75]);
   const { game, foes } = setup();
-  round(game, QAKE);   // 20, Fractured
+  round(game, QUAKE);   // 20, Fractured
   round(game, ZAP);    // 10, Electrified
   cast(game, 0, BANE, foe(0)); // 15 (Electrified): all three of his skills on each enemy now
   assert.deepEqual(hp(foes), [55, 55, 55]);
@@ -159,7 +159,7 @@ test('NUKE: 25 piercing to all, 10 more for each of his other skills on an enemy
   cast(game, 0, NUKE, foe(0));
   assert.deepEqual(hp(foes), [0, 0, 0]);
   const two = setup();
-  round(two.game, QAKE); // 80, Fractured
+  round(two.game, QUAKE); // 80, Fractured
   round(two.game, BANE); // 70
   cast(two.game, 0, NUKE, foe(0)); // BANE's second hit as he ends the turn before (10), then 25 + 2 x 10
   assert.equal(two.foes[0].hp, 15);
@@ -175,7 +175,7 @@ test('NUKE: 25 piercing to all, 10 more for each of his other skills on an enemy
 
 test('using a skill again on someone replaces its effect there instead of stacking it', () => {
   const { game, foes } = setup();
-  round(game, QAKE);
+  round(game, QUAKE);
   round(game, ZAP);
   // His cooldowns keep this from happening in his own kit; a skill that cut cooldowns could let him.
   game.teams[0][0].readyAt[ZAP] = 0;
@@ -238,4 +238,20 @@ test('admins and testers can play him from the start, and the held news post has
   assert.match(post.paragraphs.join(' '), /ZAP! deals 5 piercing damage to all enemies, 5 more to Fractured ones/);
   const ids = news.map(entry => entry.id);
   assert.equal(new Set(ids).size, ids.length, 'news ids are all different');
+});
+
+// kito Dec 30: "ZAP! Isn't highlighted also can we rename QAKE to QUAKE lol".
+test('QUAKE is the skill name, and its id stays the same so saved stats keep counting', () => {
+  assert.equal(wizard.skills[QUAKE].name, 'QUAKE');
+  assert.equal(wizard.skills[QUAKE].id, 'black-wizard-qake');
+  for (const s of wizard.skills) assert.doesNotMatch(s.description, /\bQAKE\b/);
+});
+
+test('skill text highlights names that end in a mark, like ZAP!', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../prototypes/final-fantasy-arena/app.js'), 'utf8');
+  assert.match(src, /\(\?<!\[\\\\w\]\)/, 'the keyword pattern starts with a lookbehind, not \\b');
+  assert.match(src, /\(\?!\[\\\\w\]\)`, 'gi'\)/, 'and ends with a lookahead, not \\b');
+  const re = /(?<![\w])(QUAKE|ZAP!|BANE)(?![\w])/gi;
+  const found = 'take 5 additional piercing damage from ZAP! and from QUAKE, not QUAKES'.match(re);
+  assert.deepEqual(found, ['ZAP!', 'QUAKE']);
 });

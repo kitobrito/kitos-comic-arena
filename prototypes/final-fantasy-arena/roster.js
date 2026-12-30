@@ -84,11 +84,11 @@
  *   Skill `requires: { notMode, reason }`: it can't be used while the user is in that mode (no shield, the Knight).
  *   Any effect can take `above: n`: it only works on a target with more than n health.
  *   { type: 'fracture', turns } / { type: 'electrify', turns }  marks them Fractured or Electrified (the Black Wizard's
- *                                              QAKE and ZAP!): his other skills do more to them
+ *                                              QUAKE and ZAP!): his other skills do more to them
  *   damage and afflict take `vsKind` and `vsAmount`: that much more damage to a target the user has put that effect on
  *   (ZAP! on Fractured enemies, BANE each turn on Electrified ones). damage takes `consume: n` (n more damage for each
  *   of the user's other skills affecting them, then those effects end: NUKE) and `extendAfflict: n` with `extendMax`
- *   (damage it deals to them adds n turns to the user's affliction effects there, up to extendMax turns left: QAKE).
+ *   (damage it deals to them adds n turns to the user's affliction effects there, up to extendMax turns left: QUAKE).
  *   Skill flag `refresh`: using it again on someone replaces its effect there rather than adding a second one.
  *   White Wizard (kito, Dec 30). Target 'anyone': one ally or one enemy; an effect with `side: 'ally'` or `side: 'enemy'`
  *   lands only on that side (Focused Holy heals an ally or afflicts an enemy).
@@ -1077,8 +1077,9 @@
   };
 
   // Black Wizard (kito, Dec 29): a job, the Black Mage's class change, unlocked through him. Kit from kito's kit sheet, with
-  // ZAP! changed on kito's word (Dec 29: "Make ZAP! 5 piercing with a +5 damage bonus from QAKE instead"): QAKE leaves
-  // enemies Fractured (ZAP! does more to them), ZAP! leaves them Electrified (BANE does more to them each turn), QAKE's
+  // ZAP! changed on kito's word (Dec 29: "Make ZAP! 5 piercing with a +5 damage bonus from QAKE instead"), and QAKE renamed
+  // QUAKE (kito, Dec 30: "can we rename QAKE to QUAKE"; its id stays black-wizard-qake, so saved stats keep counting): QUAKE leaves
+  // enemies Fractured (ZAP! does more to them), ZAP! leaves them Electrified (BANE does more to them each turn), QUAKE's
   // damage makes BANE last longer, and NUKE does more for each of his other skills on an enemy and ends them.
   const blackWizard = {
     id: 'black-wizard',
@@ -1105,7 +1106,7 @@
         'nuke-blast': { w: 220, h: 130, feet: 127 }, 'zap-bolt': { w: 106, h: 80 } } },
     skills: [
       {
-        id: 'black-wizard-qake', name: 'QAKE', icon: 'art/black-wizard-qake-px36.png', anim: 'quake', overlay: 'quake-fx', overlayWait: 380,
+        id: 'black-wizard-qake', name: 'QUAKE', icon: 'art/black-wizard-qake-px36.png', anim: 'quake', overlay: 'quake-fx', overlayWait: 380,
         description: 'Black Wizard causes a devastating earthquake, dealing 20 damage to all enemies. For 3 turns, affected enemies are Fractured and take 5 additional piercing damage from ZAP!',
         cost: ['vitality', 'random'], cooldown: 2, classes: ['Magical', 'Instant'], target: 'enemies', refresh: true,
         effects: [{ type: 'damage', amount: 20, extendAfflict: 1, extendMax: 3 }, { type: 'fracture', turns: 3 }],
@@ -1118,7 +1119,7 @@
       },
       {
         id: 'black-wizard-bane', name: 'BANE', icon: 'art/black-wizard-bane-px36.png', anim: 'bane', overlay: 'bane-gas', overlayWait: 300,
-        description: 'Black Wizard poisons all enemies, dealing 10 affliction damage each turn for 3 turns. Whenever an affected enemy receives damage from QAKE, the duration of BANE on that enemy is extended by 1 turn, up to a maximum remaining duration of 3 turns.',
+        description: 'Black Wizard poisons all enemies, dealing 10 affliction damage each turn for 3 turns. Whenever an affected enemy receives damage from QUAKE, the duration of BANE on that enemy is extended by 1 turn, up to a maximum remaining duration of 3 turns.',
         cost: ['vitality', 'random'], cooldown: 3, classes: ['Magical', 'Instant'], target: 'enemies', refresh: true,
         effects: [{ type: 'afflict', amount: 10, turns: 3, vsKind: 'electrify', vsAmount: 5 }],
       },
