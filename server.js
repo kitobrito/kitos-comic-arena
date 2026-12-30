@@ -10334,6 +10334,12 @@ const finalFantasyWinRates = require('./prototypes/final-fantasy-arena/winrates.
     getCollection: (name) => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null),
 });
 app.use('/final-fantasy-arena/winrates', finalFantasyWinRates);
+// Its Team Saver (teams.cjs): each player's saved teams of three, kept on the account in ff_saved_teams and loaded on
+// character select. Administrators and invited testers only. Mounted before the file handler.
+app.use('/final-fantasy-arena/teams', require('./prototypes/final-fantasy-arena/teams.cjs')({
+    resolveUser: getSessionUserFromRequest,
+    getCollection: (name) => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null),
+}));
 // Final Fantasy Arena's Ranked and Quick games (matchmaking.cjs), available to administrators and invited testers.
 // Mounted before the arena's file handler, which would otherwise answer every /final-fantasy-arena/ address.
 // Stand-in players come from the same shared bot list and timings as the other arenas.

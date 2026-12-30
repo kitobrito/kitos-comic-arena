@@ -67,6 +67,13 @@ function rankedOf(user) {
     return { wins, losses, experience, level: levelFor(experience), streak, bestStreak };
 }
 
+// When the player last reset their stats (or the arena reset everyone's), so each browser can clear its practice record too.
+function resetAtOf(user) {
+    const at = user?.finalFantasyArena?.statsResetAt;
+    const time = at ? new Date(at).getTime() : 0;
+    return Number.isFinite(time) && time > 0 ? new Date(time).toISOString() : null;
+}
+
 const avatarOf = url => (typeof url === 'string' && /^(?:https?:\/\/|\/?assets\/)/i.test(url)
     ? (url.startsWith('assets/') ? `/${url}` : url) : null);
 
@@ -126,7 +133,9 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         const rank = Ranks.forLevel(ranked.level, Boolean(entry?.top));
         const progress = Ladder.progressFor(ranked.experience);
         return { name: user.username, avatarUrl: avatarOf(fresh?.profile?.avatarUrl), ...ranked, rank: rank.name, hat: rank.hat, top: rank.top, position: entry?.position || null,
-            levelStart: progress.levelStart, nextLevelAt: progress.nextLevelAt, toNextLevel: progress.toNextLevel, percent: progress.percent };
+            levelStart: progress.levelStart, nextLevelAt: progress.nextLevelAt, toNextLevel: progress.toNextLevel, percent: progress.percent,
+            // When the player last reset their stats (Reset my stats), so the browser clears its practice record too.
+            ...(resetAtOf(fresh) ? { statsResetAt: resetAtOf(fresh) } : {}) };
     }
     // The home page's lists: the ladder's top ten, the longest current win streaks and the longest streaks ever.
     async function leaders() {
@@ -464,6 +473,21 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         return { status: 200, body: await state(user) };
     }
 
+    // Reset my stats (kito, Dec 30: "players should be able to reset their accounts stats whenever"). Only the
+    // Ranked win/loss record, the win streak and the best streak go back to 0. Experience, level, missions and unlocked characters stay.
+    // Not while queued, inviting or in a battle, so nobody sees an old record that is about to change.
+    async function resetStats(user, body) {
+        const name = user.username;
+        if (body?.confirm !== true) return { status: 400, body: { error: 'Confirm the reset first.' } };
+        if (inBattle(name)) return { status: 409, body: { error: 'Finish your battle first.' } };
+        if (waiting.has(name) || invites.has(name)) return { status: 409, body: { error: 'Leave the queue or cancel your invite first.' } };
+        const users = getUsers();
+        if (!users?.updateOne) return { status: 503, body: { error: 'Your stats can\'t be reset right now.' } };
+        await users.updateOne({ username: name }, { $set: { 'finalFantasyArena.ranked.wins': 0, 'finalFantasyArena.ranked.losses': 0,
+            'finalFantasyArena.ranked.streak': 0, 'finalFantasyArena.ranked.bestStreak': 0, 'finalFantasyArena.statsResetAt': new Date(now()) } });
+        return { status: 200, body: await state(user) };
+    }
+
     let queue = Promise.resolve();
     const serial = work => { const run = queue.then(work); queue = run.catch(() => {}); return run; };
 
@@ -499,6 +523,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
                 if (req.method === 'POST' && path === '/invite') return invite(user, body);
                 if (req.method === 'POST' && path === '/accept') return accept(user, body);
                 if (req.method === 'POST' && path === '/decline') return decline(user, body);
+                if (req.method === 'POST' && path === '/reset-stats') return resetStats(user, body);
                 return { status: 404, body: { error: 'Not found.' } };
             });
             return send(result.status, result.body);
