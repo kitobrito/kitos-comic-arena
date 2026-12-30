@@ -1158,6 +1158,18 @@ body:has(#select:not([hidden]))::before { display: none; }
 @keyframes ff-searching { 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .ff-queue p { animation: none; } }
 .ff-end-ranked { margin: 0 0 8px; color: #ffe98a; font-weight: 700; }
+/* Reset my stats (kito, Dec 30): a small text button under the record; pressing it asks once more before it resets. */
+.ff-reset-stats { margin-top: calc(.8 * var(--u, 4px)); }
+.ff-reset-stats[hidden], .ff-reset-confirm[hidden], .ff-reset-open[hidden] { display: none; }
+.ff-reset-open { background: none; border: 0; padding: 0; color: #c9d4ff; font: inherit; font-size: calc(1.8 * var(--u, 4px)); text-decoration: underline; cursor: pointer; }
+.ff-reset-open:hover, .ff-reset-open:focus-visible { color: #fff; }
+.ff-reset-open:disabled { opacity: .5; cursor: default; }
+.ff-reset-done { color: #b8ffcf; margin: calc(.4 * var(--u, 4px)) 0 0; }
+.ff-reset-done:empty { display: none; }
+.ff-reset-confirm { margin-top: calc(.6 * var(--u, 4px)); padding: calc(1 * var(--u, 4px)) calc(1.2 * var(--u, 4px)); border: 2px solid #ffc0c0; border-radius: 6px; background: rgba(40, 0, 10, .55); }
+.ff-reset-confirm p { margin: 0 0 calc(.8 * var(--u, 4px)); }
+.ff-reset-buttons { display: flex; flex-wrap: wrap; gap: calc(1 * var(--u, 4px)); }
+.ff-reset-buttons .ff-button { font-size: calc(2 * var(--u, 4px)); padding: calc(.5 * var(--u, 4px)) calc(1.2 * var(--u, 4px)) calc(.5 * var(--u, 4px)) calc(3.6 * var(--u, 4px)); }
 .ff-options .ff-menu li:has(button[data-mode="private"]) + li { margin-top: calc(2.2 * var(--u, 4px)); }
 
 /* SKILLS (the Characters & Skills page) in the top bar: on a phone the bar has no room for it, so it's reached from HOME there. */

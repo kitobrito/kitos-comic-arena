@@ -3036,6 +3036,47 @@
     document.querySelectorAll('#modes button').forEach(button => { button.disabled = Boolean(online.queue || online.invite); });
     renderPrivate();
     renderInvites();
+    renderResetStats();
+  }
+
+  // ---- Reset my stats (kito, Dec 30: "players should be able to reset their accounts stats whenever") ----
+  // Your Ranked wins, losses, win streak and best streak go back to 0. Level, experience, missions and unlocked
+  // characters stay. Asks once more first, and waits while you're searching or inviting.
+  function renderResetStats() {
+    const box = $('#reset-stats');
+    if (!box) return;
+    box.hidden = !online.me;
+    const busy = Boolean(online.queue || online.invite);
+    $('#reset-stats-open').disabled = busy || online.resetting;
+    if (busy) closeResetStats();
+  }
+  function openResetStats() {
+    $('#reset-stats-done').textContent = '';
+    $('#reset-stats-open').hidden = true;
+    $('#reset-stats-confirm').hidden = false;
+    $('#reset-stats-no').focus();
+  }
+  function closeResetStats() {
+    $('#reset-stats-confirm').hidden = true;
+    $('#reset-stats-open').hidden = false;
+  }
+  async function resetStats() {
+    if (online.resetting) return;
+    online.resetting = true;
+    $('#reset-stats-yes').disabled = true;
+    online.error = '';
+    $('#reset-stats-done').textContent = '';
+    const result = await api('reset-stats', { confirm: true });
+    online.resetting = false;
+    $('#reset-stats-yes').disabled = false;
+    closeResetStats();
+    if (!result.ok) {
+      online.error = result.body?.error || 'Your stats couldn\'t be reset. Try again.';
+      renderOnlineInfo();
+      return;
+    }
+    $('#reset-stats-done').textContent = 'Your wins, losses and streaks are back to 0.';
+    showOnlineState(result.body);
   }
 
   // ---- Private battles ----------------------------------------------------------------------------
@@ -3400,6 +3441,9 @@
       endMatch();
     });
     $('#queue-cancel').addEventListener('click', leaveQueue);
+    $('#reset-stats-open')?.addEventListener('click', openResetStats);
+    $('#reset-stats-no')?.addEventListener('click', () => { closeResetStats(); $('#reset-stats-open').focus(); });
+    $('#reset-stats-yes')?.addEventListener('click', resetStats);
     $('#private-search').addEventListener('input', event => searchPlayers(event.target.value));
     document.querySelector('#modes [data-mode="private"]').addEventListener('click', () => { online.players = null; searchPlayers(); });
     showOnlineState();
