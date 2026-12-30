@@ -10,14 +10,16 @@ test('the modern layout keeps every face in the first column beside its counter 
   const css = fs.readFileSync(path.join(folder, 'ff-arena.css'), 'utf8');
   assert.match(css, /\.pb \.pb-card \.character-face \{ grid-column: 1; grid-row: 1 \/ 4;/);
   assert.match(css, /\.pb \.pb-card \.ff-badge \{ grid-row: 1 \/ 4;/);
-  const version = Number(fs.readFileSync(path.join(folder, 'index.html'), 'utf8').match(/ff-arena\.css\?v=(\d+)/)[1]);
-  assert.ok(version >= 66, 'the stylesheet version was raised with the fix (later updates raise it again)');
+  // Later updates (the White Wizard, Dec 30) raised the version again.
+  assert.ok(Number(/ff-arena\.css\?v=(\d+)/.exec(fs.readFileSync(path.join(folder, 'index.html'), 'utf8'))?.[1]) >= 66);
 });
 
 test('the fix has its news post', () => {
   const news = require('../prototypes/final-fantasy-arena/news.js');
   const post = news.find(entry => entry.key === 'ff-arena-portrait-counter-fix');
   assert.ok(post);
+  // Newer than the posts before it (the White Wizard's, Dec 30, came after it).
+  assert.ok(news.indexOf(post) < news.findIndex(entry => entry.key === 'ff-arena-win-rates'), 'above the posts before it');
   assert.equal(new Set(news.map(entry => entry.id)).size, news.length, 'news ids are unique');
   assert.match(post.paragraphs.join(' '), /third character/);
 });

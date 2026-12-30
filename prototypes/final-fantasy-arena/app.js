@@ -12,7 +12,7 @@
   const E = window.FFArenaEngine;
   const NEWS = window.FFArenaNews || [];
   // Bump when battle sprite sheets (art/sprites/) are recut, so browsers drop their cached copies.
-  const SPRITE_VERSION = 'black-wizard-1';
+  const SPRITE_VERSION = 'white-wizard-1';
   // Missions (missions.js): a fighter with a mission stays locked until it's done. Kept in this browser for now.
   const M = window.FFArenaMissions;
   let missionState = M ? M.load() : { wins: {}, done: [] };
@@ -648,6 +648,10 @@
     mark: status => `The next new skill ${status.source} uses on them steals ${status.amount} health.`,
     expose: () => 'Can\'t reduce damage or become invulnerable.',
     busy: status => `Can't use a new skill during ${status.label || status.skill}.`,
+    // White Wizard (kito, Dec 30).
+    mend: status => `Heals ${status.amount} each turn from ${status.source}.`,
+    guardian: status => `A guardian angel watches over them: it heals them ${status.amount} each turn, and if they die their health is set to ${status.revive || 30} instead, they are made Invulnerable for 1 turn, and it ends.`,
+    cap: status => `Protera: the next ${status.uses} enemy damaging skill${status.uses === 1 ? '' : 's'} that deal${status.uses === 1 ? 's' : ''} them damage will have ${status.uses === 1 ? 'its' : 'their'} damage capped to ${status.amount}.`,
   };
   // Why an Ongoing effect is paused right now, added to its text.
   const HALTED = { stunned: ' Paused: its user is stunned.', invulnerable: ' Paused: they are invulnerable to it.' };
@@ -657,10 +661,10 @@
   // Kraken's blinds last until they make them miss (kito, Dec 29: it showed "494", the end of a never-ending turn count);
   // Ink Supremacy's runs out after 2 turns too, so it counts down.
   const endlessBlind = status => status.kind === 'blind' && status.until >= Number.MAX_SAFE_INTEGER;
-  const effectTime = (status, left) => endlessBlind(status) ? 'Until they miss' : status.kind === 'blind' && !status.full ? `${left} turn${left === 1 ? '' : 's'} left, or until they miss` :
+  const effectTime = (status, left) => status.kind === 'cap' ? `${status.uses} damaging skill${status.uses === 1 ? '' : 's'} left` : endlessBlind(status) ? 'Until they miss' : status.kind === 'blind' && !status.full ? `${left} turn${left === 1 ? '' : 's'} left, or until they miss` :
     status.kind === 'stealth' || status.kind === 'blind' ? `${left} turn${left === 1 ? '' : 's'} left, or until a new skill` : status.kind === 'fastChannel' || status.untilUsed ? 'Until used' : status.permanent ? 'Permanent' : status.endless ? 'Until it ends' : `${left} turn${left === 1 ? '' : 's'} left`;
   // Temper shows how many times it has stacked.
-  const effectCounter = (status, left) => status.kind === 'blind' ? (endlessBlind(status) ? '1×' : String(left)) : status.kind === 'fastChannel' || (status.untilUsed && status.kind !== 'temper') ? '1×' : status.kind === 'temper' ? `${status.stacks || 1}×` : status.permanent || status.endless ? '∞' : String(left);
+  const effectCounter = (status, left) => status.kind === 'cap' ? `${status.uses}×` : status.kind === 'blind' ? (endlessBlind(status) ? '1×' : String(left)) : status.kind === 'fastChannel' || (status.untilUsed && status.kind !== 'temper') ? '1×' : status.kind === 'temper' ? `${status.stacks || 1}×` : status.permanent || status.endless ? '∞' : String(left);
   function effects(fighterUnit) {
     const game = battle.game;
     return el('div', { class: 'ff-effects' }, shownEffects(fighterUnit).map(status => {
@@ -828,13 +832,9 @@
     $('#cl-move-body')?.append(el('p', { class: 'ff-hint' }, text));
   }
   // Until a skill or character is picked, the info box shows who you are up against: their avatar,
-  // name, record against you, their team's health (never their aether), and their three characters (press one
-  // to read about it). Pressing their box at the top brings this back.
-  const RECORD_KEY = 'ff-arena-record-v1';
-  function readRecord() {
-    try { return { wins: 0, losses: 0, ...JSON.parse(localStorage.getItem(RECORD_KEY) || '{}') }; } catch { return { wins: 0, losses: 0 }; }
-  }
-  function saveRecord(record) { try { localStorage.setItem(RECORD_KEY, JSON.stringify(record)); } catch { /* private mode */ } }
+  // name, their team's health (never their aether), and their three characters (press one to read about it).
+  // No win/loss record is shown, for the computer or for players (kito, Dec 30: "Remove the record vs you part").
+  // Pressing their box at the top brings this back.
   // Only your own side's aether is ever shown: the computer's, a Quick or Ranked opponent's and,
   // in a local game, the other player's stay hidden.
   function showsAetherOf(side) { return side === viewSide(); }
@@ -848,12 +848,6 @@
     if (isOnline(battle.mode) && battle.players?.[side]) {
       const player = battle.players[side];
       stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Level'), el('b', {}, String(player.level))));
-      stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Record'), el('b', {}, `${player.wins} W · ${player.losses} L`)));
-    }
-    if (battle.mode === 'bot') {
-      // The computer's record is from your side: its wins are your losses.
-      const record = readRecord();
-      stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Record vs you'), el('b', {}, `${record.losses} W · ${record.wins} L`)));
     }
     stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Team health'), el('b', {}, `${health}/${team.length * E.MAX_HP}`)));
     stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Standing'), el('b', {}, `${up} of ${team.length}`)));
@@ -1475,6 +1469,7 @@
       const now = performance.now();
       for (const actor of actors.values()) {
         if (actor.spec?.stealthIdle) actor.node.classList.toggle('is-stealthed', standing(actor.unit) && inStealth(actor.unit));
+        if (actor.angel) angelTick(actor.angel, now);
         if (!actor.spec || now < actor.next) continue;
         if (actor.once) {
           const { name, frame, hold, done } = actor.once;
@@ -1658,6 +1653,103 @@
       });
     }
     /**
+     * Guardian Spirit's angel (kito, Dec 30: "make it linger above the character it's affecting as if it was another
+     * character"). While Guardian Spirit is on someone and the person looking can see it (the skill is Invisible to the
+     * other team), the angel from its caster's sprite (`spec.angel`) hovers over them, drawn in its own box like a
+     * character and looping its idle frames. It plays its heal frames as it heals them, and its revive frames when it
+     * saves them from dying (everyone sees that), then fades away. Its strips share one box: its feet on the ally's feet.
+     */
+    function angelStatus(actor) {
+      if (!battle.game || !standing(actor.unit)) return null;
+      return E.effectsOn(battle.game, actor.unit, viewSide()).find(status => status.kind === 'guardian') || null;
+    }
+    function angelSpec(ref) {
+      const spec = battle.game?.teams[ref?.side]?.[ref?.slot]?.fighter.sprite;
+      return spec?.angel && spec.frames[spec.angel.idle] ? spec : null;
+    }
+    function makeAngel(actor, spec) {
+      const name = spec.angel.idle;
+      const { w, h, ax = w / 2, feet = h } = spec.overlays?.[name] || spec;
+      // `scale`, `lift` and `back` (shares of the sprite height): the angel is drawn a little smaller than its sheet and
+      // floats up and behind the ally's shoulder, so it overlaps the character standing in the row above them less.
+      const { scale: k = 1, lift = 0, back = 0 } = spec.angel;
+      const H = 'var(--sprite-h)';
+      const img = el('img', { alt: '', src: spriteSrc(spec, name), style: `width:${spec.frames[name] * 100}%` });
+      const box = el('div', { class: 'pb-sheet pb-overlay pb-angel', 'aria-hidden': 'true',
+        style: `height:calc(${H} * ${k * h / spec.h});width:calc(${H} * ${k * w / spec.h});left:calc(${H} * ${-k * ax / spec.h - back});top:calc(${H} * ${-k * feet / spec.h - lift})` }, img);
+      actor.node.append(box);
+      actor.angel = { spec, box, img, sheet: name, frame: 0, next: 0, once: null, going: false };
+      return actor.angel;
+    }
+    function angelShow(angel, name, frame) {
+      if (angel.sheet !== name) {
+        angel.img.src = spriteSrc(angel.spec, name);
+        angel.img.style.width = `${angel.spec.frames[name] * 100}%`;
+        angel.sheet = name;
+      }
+      angel.img.style.left = `${-frame * 100}%`;
+    }
+    function angelTick(angel, now) {
+      if (now < angel.next) return;
+      if (angel.once) {
+        const { name, done } = angel.once;
+        if (angel.once.frame < angel.spec.frames[name]) { angelShow(angel, name, angel.once.frame); angel.once.frame += 1; angel.next = now + 95; return; }
+        angel.once = angel.after || null;
+        angel.after = null;
+        if (angel.once) { angel.next = 0; done(); return; }
+        done();
+      }
+      const idle = angel.spec.angel.idle;
+      angelShow(angel, idle, angel.frame % angel.spec.frames[idle]);
+      angel.frame += 1;
+      angel.next = now + 150;
+    }
+    // afterCurrent: waits for the animation it is playing (its arrival) to finish instead of cutting it short.
+    function angelPlay(angel, which, { afterCurrent = false } = {}) {
+      const name = angel?.spec.angel[which];
+      if (!angel || !angel.spec.frames[name]) return Promise.resolve();
+      return new Promise(resolve => {
+        const next = { name, frame: 0, done: resolve };
+        if (afterCurrent && angel.once) { angel.after?.done(); angel.after = next; return; }
+        angel.after?.done();
+        angel.after = null;
+        angel.once?.done();
+        angel.once = next;
+        angel.next = 0;
+      });
+    }
+    async function angelLeave(actor) {
+      const angel = actor.angel;
+      if (!angel || angel.going) return;
+      angel.going = true;
+      await within(angelPlay(angel, 'fade'), 1200);
+      angel.box.remove();
+      if (actor.angel === angel) actor.angel = null;
+    }
+    // kito, Dec 30: "Is the angel sticking around through turns ending until its duration is up". It stays from the turn
+    // Guardian Spirit lands until the effect ends: each Guardian Spirit shown on someone is remembered here (the battlefield
+    // can be drawn afresh between turns), so later turns keep it up while they play; one that lands this turn shows once
+    // it has landed in the replay. It leaves when the effect is over (its 3 turns, or once it has saved them).
+    const angelsShown = new Map();
+    const angelKey = status => `${status.casterSide}-${status.casterSlot}-${status.skillId}-${status.at}`;
+    function syncAngel(actor) {
+      if (fieldHidden()) return;
+      const status = angelStatus(actor);
+      const playing = Boolean(battle.shown);
+      const seen = status && angelsShown.get(key(actor.unit)) === angelKey(status);
+      const want = status ? !playing || seen || actor.announced.has('guardian') || Boolean(actor.angel) : playing && Boolean(actor.angel);
+      if (want && !actor.angel && status) {
+        const spec = angelSpec({ side: status.casterSide, slot: status.casterSlot });
+        if (spec) {
+          const angel = makeAngel(actor, spec);
+          // Landing in the replay, it appears out of a spark of light (its summon frames) before it lingers.
+          if (playing && !seen) angelPlay(angel, 'summon');
+        }
+      }
+      if (want && status) angelsShown.set(key(actor.unit), angelKey(status));
+      if (!want && actor.angel) { angelsShown.delete(key(actor.unit)); angelLeave(actor); }
+    }
+    /**
      * The names over one fighter's head. While a turn plays (battle.shown) the engine already knows how it ends, so a
      * name only appears once its effect has landed in the replay (announce); between turns it is the real state.
      */
@@ -1668,12 +1760,41 @@
       if (!playing) actor.announced.clear();
       const labels = Labels.labelsFor(E, battle.game, actor.unit, viewSide(), standing(actor.unit));
       for (const holder of [actor.tags, actor.cardTags]) Labels.render(holder, labels, { only: playing ? actor.announced : null });
+      syncAngel(actor);
     }
     return {
-      reset() { actors.clear(); game = null; },
+      reset() { actors.clear(); angelsShown.clear(); game = null; },
       /** Plays one of `source`'s effect sheets over `target` (Kraken's ink splash on whoever he blinds). */
       overlayOn(source, name, target) {
         if (!fieldHidden()) return overlay(actors.get(key(source))?.spec, name, actors.get(key(target)));
+      },
+      /** Guardian Spirit's angel heals them: it plays its heal frames (only where it is showing). */
+      angelHeal(ref) {
+        const angel = actors.get(key(ref))?.angel;
+        if (angel && !angel.going && !fieldHidden()) return angelPlay(angel, 'heal', { afterCurrent: true });
+        return Promise.resolve();
+      },
+      /**
+       * Guardian Spirit saves them from dying (they have just fallen): the angel (shown to everyone now) plays its revive
+       * frames, they stand back up (`revived` runs then), and the angel fades.
+       */
+      async angelSave(ref, keeper, revived = () => {}) {
+        const actor = actors.get(key(ref));
+        if (!actor || fieldHidden()) { revived(); return; }
+        let angel = actor.angel;
+        if (!angel) { const spec = angelSpec(keeper); if (!spec) { revived(); return; } angel = makeAngel(actor, spec); }
+        angel.going = true;
+        await within(angelPlay(angel, 'revive'), 1500);
+        actor.after?.done();
+        actor.once?.done();
+        actor.once = null;
+        actor.after = null;
+        actor.loop = null;
+        actor.next = 0;
+        revived();
+        await within(angelPlay(angel, 'fade'), 1000);
+        angel.box.remove();
+        if (actor.angel === angel) actor.angel = null;
       },
       rottingEarth(source, target) {
         if (!fieldHidden()) return overlay(actors.get(key(source))?.spec, 'rotting-earth', actors.get(key(target)));
@@ -2412,6 +2533,8 @@
           setShown(event.target, { hp: event.hp });
           setHp(event.target, event.hp);
           if (event.amount) number(event.target, potion ? `+${event.amount} HEALTH` : String(event.amount), potion ? 'heal potion' : 'heal');
+          // Guardian Spirit's angel heals them (kito, Dec 30: its own heal animation).
+          if (event.guardian) fx(() => Scene.angelHeal(event.target));
           if (event.amount) fx(() => window.BattleFX?.recoil(cardOf(event.target), event.amount));
           await wait(260);
           break;
@@ -2467,7 +2590,9 @@
         }
         case 'status':
           if (event.kind === 'stealth') setShown(event.target, { stealth: true });
-          if (event.invisible && event.target.side === viewSide()) break; // hidden from the team it's on
+          // An Invisible skill's effect is hidden from the other team: from the team it's on when an enemy put it there
+          // (Tentacle Counter), from the enemies when its user put it on their own team (Guardian Spirit).
+          if (event.invisible && (event.caster ? event.caster.side !== viewSide() : event.target.side === viewSide())) break;
           if (event.kind === 'blind') {
             // Kraken's ink flies onto whoever he blinds.
             const inker = event.actor && unit(event.actor)?.fighter.sprite;
@@ -2563,6 +2688,32 @@
         case 'wake':
           number(event.target, 'AWAKE', 'small');
           fx(() => Scene.announce(event.target));
+          break;
+        // Guardian Spirit (kito, Dec 30): instead of dying, their health is set to 30 and the angel revives them.
+        // kito, Dec 30: "first show their death animation is this happens then the revive animation".
+        case 'guardian': {
+          setShown(event.target, { hp: 0, alive: true });
+          setHp(event.target, 0);
+          await within(hurting.get(shownKey(event.target)), 900);
+          await within(fx(() => Scene.play(event.target, 'ko', { hold: true, afterCurrent: true })), 1600);
+          number(event.target, 'GUARDIAN SPIRIT', 'small heal');
+          if (recentMove) { recentMove.note = 'Saved'; renderRecent(); }
+          let stood = false;
+          const up = () => {
+            if (stood) return;
+            stood = true;
+            setShown(event.target, { hp: event.hp, alive: true });
+            setHp(event.target, event.hp);
+            number(event.target, String(event.hp), 'heal');
+          };
+          await within(fx(() => Scene.angelSave(event.target, event.actor, up)), 3200);
+          up();
+          break;
+        }
+        // Protera (kito, Dec 30): this skill's damage to them is capped.
+        case 'capped':
+          number(event.target, `PROTERA ${event.limit}`, 'small heal');
+          await wait(220);
           break;
         case 'revive':
           // Life: they stand back up (the heal that follows brings their health back).
@@ -2828,7 +2979,7 @@
     fx(() => window.BattleFX?.defeat(losers));
     const solo = battle.mode !== 'local';
     const won = solo ? game.winner === viewSide() : true;
-    if (battle.mode === 'bot') { const record = readRecord(); record[won ? 'wins' : 'losses'] += 1; saveRecord(record); reportPractice(game, won); }
+    if (battle.mode === 'bot') { reportPractice(game, won); }
     // Missions: a practice, Quick or Ranked win with a job character on your team counts toward the Vampire Lord.
     const moved = M ? M.recordBattle(missionState, { roster, team: game.teams[viewSide()].map(fighterUnit => fighterUnit.id), mode: battle.mode, won }) : [];
     if (moved.length) M.save(missionState);

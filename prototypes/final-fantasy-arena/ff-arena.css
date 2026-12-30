@@ -1799,6 +1799,14 @@ body.ff-hide-field .ff-card.is-dead .ff-card-tags { display: none; }
   .cl-info { grid-template-rows: minmax(0, max-content) minmax(min(calc(8 * var(--c)), 40%), 1fr); }
   .cl-recent { min-height: 0; overflow-y: auto; }
 }
+@media (max-aspect-ratio: 5/8) {
+  /* Phones, while the box shows who you're up against (no skill picked): Recent moves comes first and takes the room
+     it needs; the opponent's name stays on top and their team health and characters scroll in what is left
+     (kito, Dec 30: the opponent's lines cut off Recent moves). Upright tablets keep their own split. */
+  .pb-move:has(.pb-move-body.is-opp) { grid-template-rows: auto minmax(calc(7 * var(--u)), 1fr) minmax(0, max-content); }
+  /* Their picture shrinks with that row (whole, never cropped) on short phones, up to its usual size. */
+  .pb-move:has(.pb-move-body.is-opp) .pb-move-icon { width: auto; height: 100%; max-height: calc(13 * var(--u)); aspect-ratio: 1; justify-self: start; }
+}
 @media not all and (max-aspect-ratio: 3/4) {
   /* Wide screens: the box is never shorter than a few lines of skill text (it took the height of the skills box only). */
   .pb-move { min-height: calc(26 * var(--u)); }
@@ -1977,3 +1985,8 @@ body.ff-hide-field .ff-card.is-dead .ff-card-tags { display: none; }
   .pb-clock { width: calc(58 * var(--u)); grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "time aether exchange" "gauge gauge gauge"; }
   .pb-exchange { margin: 0; font-size: calc(1.35 * var(--u)); padding: calc(.35 * var(--u)) calc(1 * var(--u)); }
 }
+
+/* White Wizard's Guardian Spirit (kito, Dec 30): the guardian angel lingers above the ally it protects, floating a little. */
+.pb-angel { z-index: 3; animation: ff-angel-float 2.4s ease-in-out infinite; }
+@keyframes ff-angel-float { 50% { translate: 0 calc(var(--sprite-h) * -.035); } }
+@media (prefers-reduced-motion: reduce) { .pb-angel { animation: none; } }
