@@ -14,6 +14,17 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-recent-moves-room',
+    id: '6a211c110000000000000129',
+    date: '2026-12-30',
+    title: 'Recent moves has more room on phones, and the win/loss record is gone',
+    paragraphs: [
+      'The Selected Move box no longer shows a win/loss record for your opponent: "Record vs you" is gone in Practice, and so is a Ranked, Quick or Private opponent\'s record.',
+      'On phones in the Modern layout, while the box shows who you\'re up against, Recent moves now gets its room first, so the latest move shows in full instead of being cut off. Your opponent\'s name stays on top, and their team health and characters scroll in the room left above it.',
+    ],
+    link: { text: 'Play the arena', href: '/final-fantasy-arena/' },
+  },
+  {
     key: 'ff-arena-white-wizard',
     id: '6a211c110000000000000128',
     date: '2026-12-30',
