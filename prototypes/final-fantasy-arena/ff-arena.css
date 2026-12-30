@@ -2122,3 +2122,31 @@ body.ff-hide-field .ff-card.is-dead .ff-card-tags { display: none; }
 /* Phone skill list: "2 left" beside the cost, gold at the last one. */
 .pb-ammo-left { color: #e6eeff; }
 .pb-ammo-left.is-low { color: #ffd34d; }
+
+/* Taking back a skill picked this turn (kito, Dec 30): a short "Cancelled <skill>" pop where you pressed, the aether it
+   gives back glows in your aether bar, and a Cancel button beside a picked skill in a character's effects list. A quick
+   double tap on an empty spot cancels the newest pick, so the battle screen doesn't zoom on a double tap. */
+#battle { touch-action: manipulation; }
+.ff-cancel-pop {
+  position: fixed; z-index: 60; transform: translate(-50%, -50%); pointer-events: none; white-space: nowrap;
+  padding: 6px 14px; border: 2px solid #ffd34d; border-radius: 8px; background: rgba(2, 3, 40, .92); color: #fff;
+  font: 700 15px/1.2 var(--ff-font, inherit); letter-spacing: .02em; text-shadow: 0 1px 0 #000; box-shadow: 0 4px 14px rgba(0, 0, 0, .55);
+  animation: ff-cancel-pop 1.4s ease-out forwards;
+}
+@keyframes ff-cancel-pop {
+  0% { opacity: 0; transform: translate(-50%, -30%) scale(.9); }
+  12% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  70% { opacity: 1; transform: translate(-50%, -70%); }
+  100% { opacity: 0; transform: translate(-50%, -95%); }
+}
+.ff-aether-count.is-returned .chakra-box, .is-returned.pb-aether-total, .is-returned.cl-aether-total, .is-returned.ff-aether-total { animation: ff-aether-back .9s ease-out 2; }
+@keyframes ff-aether-back { 40% { filter: brightness(1.9) drop-shadow(0 0 6px #ffd34d); transform: scale(1.18); } }
+.pb-effect-cancel {
+  font: inherit; font-size: .9em; color: #fff; cursor: pointer; touch-action: manipulation; white-space: nowrap;
+  padding: .15em .6em; border: 1px solid #ffd34d; border-radius: 5px; background: rgba(120, 20, 40, .75);
+}
+.pb-effect-cancel:hover, .pb-effect-cancel:focus-visible { background: rgba(170, 30, 55, .9); }
+@media (prefers-reduced-motion: reduce) {
+  .ff-cancel-pop { animation: none; }
+  .ff-aether-count.is-returned .chakra-box, .is-returned.pb-aether-total, .is-returned.cl-aether-total, .is-returned.ff-aether-total { animation: none; }
+}

@@ -814,7 +814,7 @@
       return pickAnywhere(el('div', { class: 'ff-panel ff-row' },
         card(fighterUnit, targetable),
         el('button', { type: 'button', class: `ff-queued${queued ? ' filled' : ''}`, 'aria-label': queued ? `Cancel ${queuedSkill.name}` : 'No skill picked',
-          onclick: () => { if (queued) { battle.queue = battle.queue.filter(entry => entry !== queued); renderBattle(); } } },
+          onclick: event => { if (queued) cancelQueued(queued, { x: event.clientX, y: event.clientY }); } },
         queued ? el('img', { src: queuedSkill.icon, alt: '' }) : null),
         el('div', { class: 'ff-skills' }, fighterUnit.fighter.skills.map((_, index) => {
           const skill = E.skillAt(game, fighterUnit, index);
@@ -982,6 +982,8 @@
     const game = battle.game;
     const me = viewSide();
     const rows = [];
+    // A skill picked this turn has a Cancel button where its turns left would be (kito, Dec 30).
+    const cancelButton = entry => el('button', { type: 'button', class: 'pb-effect-cancel', onclick: event => { event.stopPropagation(); cancelQueued(entry, { x: event.clientX, y: event.clientY }); } }, 'Cancel');
     const row = (kind, icon, name, text, left) => el('li', { class: `pb-recent-row pb-effect-row ${kind}` },
       el('img', { class: 'pb-recent-icon', src: icon, alt: '' }),
       el('span', { class: 'pb-effect-text' }, el('b', {}, name), el('small', {}, ...[].concat(text))),
@@ -990,11 +992,11 @@
     if (queued) {
       const skill = E.skillAt(game, fighterUnit, queued.skill);
       const target = unit(queued.target);
-      rows.push(row('is-pending', skill.icon, skill.name, `Using it this turn${target && target !== fighterUnit ? ` on ${target.fighter.name}` : ''}.`, 'Confirm'));
+      rows.push(row('is-pending', skill.icon, skill.name, `Using it this turn${target && target !== fighterUnit ? ` on ${target.fighter.name}` : ''}.`, cancelButton(queued)));
     }
-    for (const { actor, index } of aimedAt(fighterUnit)) {
+    for (const { actor, index, entry } of aimedAt(fighterUnit)) {
       const skill = E.skillAt(game, actor, index);
-      rows.push(row('is-pending', skill.icon, skill.name, `From ${actor.fighter.name}, used when you press Confirm.`, 'Confirm'));
+      rows.push(row('is-pending', skill.icon, skill.name, `From ${actor.fighter.name}, used when you press Confirm.`, cancelButton(entry)));
     }
     for (const status of shownEffects(fighterUnit)) {
       // Stealth stays on through its holder's next turn so they can use it; it counts as 1 turn (kito's "for 1 turn").
@@ -1088,7 +1090,7 @@
       const { mode, candidates } = E.targets(game, actor, entry.skill);
       const chosen = [entry.target, entry.target2].filter(Boolean);
       const hit = mode === 'one' || mode === 'two' ? candidates.filter(other => chosen.some(at => other.side === at.side && other.slot === at.slot)) : candidates;
-      return hit.includes(target) ? [{ actor, index: entry.skill }] : [];
+      return hit.includes(target) ? [{ actor, index: entry.skill, entry }] : [];
     });
   }
 
@@ -1098,13 +1100,14 @@
     const slots = [];
     if (queuedSkill) {
       slots.push(el('button', { type: 'button', class: 'pb-slot is-queued', 'aria-label': `Cancel ${queuedSkill.name}`,
-        onclick: event => { event.stopPropagation(); onQueued(); } }, el('img', { src: queuedSkill.icon, alt: '' })));
+        onclick: event => { event.stopPropagation(); onQueued({ x: event.clientX, y: event.clientY }); } }, el('img', { src: queuedSkill.icon, alt: '' })));
     }
     // Skills aimed at this character this turn wait here until the turn is confirmed.
-    for (const { actor, index } of pending) {
+    // Pressing one takes that skill back (kito, Dec 30).
+    for (const { actor, index, entry } of pending) {
       const aimed = E.skillAt(battle.game, actor, index);
-      slots.push(el('button', { type: 'button', class: 'pb-slot is-pending', 'aria-label': `${aimed.name} from ${actor.fighter.name}, used when you confirm`,
-        onclick: event => { event.stopPropagation(); showSkill(actor, index); } }, el('img', { src: aimed.icon, alt: '' })));
+      slots.push(el('button', { type: 'button', class: 'pb-slot is-pending', title: `${aimed.name}: press to cancel`, 'aria-label': `Cancel ${aimed.name} from ${actor.fighter.name}`,
+        onclick: event => { event.stopPropagation(); if (!cancelQueued(entry, { x: event.clientX, y: event.clientY })) showSkill(actor, index); } }, el('img', { src: aimed.icon, alt: '' })));
     }
     for (const status of statuses) {
       // Stealth stays on through its holder's next turn so they can use it; it counts as 1 turn (kito's "for 1 turn").
@@ -1186,7 +1189,7 @@
     $('#pb-allies').replaceChildren(...allies.map(fighterUnit => {
       const queued = battle.queue.find(entry => entry.slot === fighterUnit.slot);
       return phoneCard(fighterUnit, candidates.has(fighterUnit), battle.view === 'ally' && battle.focus.ally === fighterUnit.slot,
-        queued && E.skillAt(game, fighterUnit, queued.skill), () => { battle.queue = battle.queue.filter(entry => entry !== queued); renderBattle(); },
+        queued && E.skillAt(game, fighterUnit, queued.skill), at => cancelQueued(queued, at),
         pendingOn(fighterUnit));
     }));
     $('#pb-enemies').replaceChildren(...enemies.map(fighterUnit => phoneCard(fighterUnit, candidates.has(fighterUnit),
@@ -1302,10 +1305,11 @@
   function classicIcons(fighterUnit) {
     const game = battle.game;
     const icons = [];
-    for (const { actor, index } of aimedAt(fighterUnit)) {
+    // Pressing one takes that skill back (kito, Dec 30).
+    for (const { actor, index, entry } of aimedAt(fighterUnit)) {
       const aimed = E.skillAt(game, actor, index);
-      icons.push(el('button', { type: 'button', class: 'cl-icon is-pending', title: aimed.name, 'aria-label': `${aimed.name} from ${actor.fighter.name}, used when you confirm`,
-        onclick: event => { event.stopPropagation(); showSkill(actor, index); } }, el('img', { src: aimed.icon, alt: '' })));
+      icons.push(el('button', { type: 'button', class: 'cl-icon is-pending', title: `${aimed.name}: press to cancel`, 'aria-label': `Cancel ${aimed.name} from ${actor.fighter.name}`,
+        onclick: event => { event.stopPropagation(); if (!cancelQueued(entry, { x: event.clientX, y: event.clientY })) showSkill(actor, index); } }, el('img', { src: aimed.icon, alt: '' })));
     }
     for (const status of shownEffects(fighterUnit)) {
       // Stealth stays on through its holder's next turn so they can use it; it counts as 1 turn (kito's "for 1 turn").
@@ -1426,7 +1430,7 @@
           el('button', {
             type: 'button', class: `cl-queued${queued ? ' is-filled' : ''}`, title: queued ? `${queuedSkill.name}: press to cancel` : 'The skill picked this turn',
             'aria-label': queued ? `Cancel ${queuedSkill.name}` : 'No skill picked',
-            onclick: () => { if (queued) { battle.queue = battle.queue.filter(entry => entry !== queued); sfx('cancel'); renderBattle(); } },
+            onclick: event => { if (queued) cancelQueued(queued, { x: event.clientX, y: event.clientY }); },
           }, queued ? el('img', { src: queuedSkill.icon, alt: '' }) : el('span', { 'aria-hidden': 'true' }, '?')),
           ...fighterUnit.fighter.skills.map((_, index) => classicSkill(fighterUnit, index, mine, queued)))), fighterUnit, '.cl-skill, .cl-queued');
     }));
@@ -2050,6 +2054,105 @@
     };
   })();
 
+  // ---- Taking back a skill picked this turn ------------------------------------------------------
+  // kito, Dec 30: players found it hard to cancel a skill they'd put on someone, so there are several ways, in both
+  // layouts: press the skill's icon on the character it's aimed at, press the skill's own button again, press it in
+  // your character's boxes, press Cancel beside it in a character's effects list, double tap (or double click) an empty
+  // spot to take back the newest one, or press Esc on a computer. None of them work while a window is open (the
+  // Confirm and aether screens), while the turn is playing out, or on the other player's turn.
+  const desktopPointer = () => window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
+  let pickStamp = 0;
+  function canTakeBack() {
+    return Boolean(battle.game && humanTurn() && !battle.busy && !battle.confirming && !document.querySelector('dialog[open]'));
+  }
+  function cancelPop(text, at) {
+    document.querySelector('.ff-cancel-pop')?.remove();
+    const pop = el('div', { class: 'ff-cancel-pop', role: 'status' }, text);
+    document.body.append(pop);
+    // Where you pressed, kept inside the screen.
+    const half = Math.min(pop.offsetWidth / 2 + 8, window.innerWidth / 2);
+    const x = at ? Math.min(Math.max(at.x, half), window.innerWidth - half) : window.innerWidth / 2;
+    const y = at ? Math.min(at.y < 150 ? at.y + 55 : at.y - 40, window.innerHeight - 40) : window.innerHeight * 0.42;
+    pop.style.left = `${x}px`;
+    pop.style.top = `${y}px`;
+    setTimeout(() => pop.remove(), 1400);
+  }
+  // The aether a cancelled skill gives back glows for a moment in your aether bar (random costs light the total).
+  function glowAether(cost) {
+    for (const type of new Set(cost)) {
+      const selector = type === 'random' ? '.ff-aether-total, .pb-aether-total, .cl-aether-total' : `.ff-aether-count[data-aether="${type}"]`;
+      document.querySelectorAll(selector).forEach(node => {
+        node.classList.remove('is-returned');
+        void node.offsetWidth;
+        node.classList.add('is-returned');
+      });
+    }
+  }
+  function cancelQueued(entry, at = null, keepInfo = false) {
+    if (!entry || !canTakeBack() || !battle.queue.includes(entry)) return false;
+    const game = battle.game;
+    const actor = game.teams[E.active(game)][entry.slot];
+    const skill = E.skillAt(game, actor, entry.skill);
+    const cost = E.effectiveSkill(game, actor, entry.skill).cost;
+    battle.queue = battle.queue.filter(other => other !== entry);
+    sfx('cancel');
+    renderBattle();
+    if (!keepInfo) defaultInfo();
+    glowAether(cost);
+    cancelPop(`Cancelled ${skill.name}`, at);
+    return true;
+  }
+  // The newest thing you did this turn: a skill you're still aiming, or else the last skill you put on someone.
+  function takeBackLatest(at = null) {
+    if (!canTakeBack()) return false;
+    if (battle.picking) {
+      const game = battle.game;
+      const skill = E.skillAt(game, game.teams[E.active(game)][battle.picking.slot], battle.picking.skill);
+      battle.picking = null;
+      sfx('cancel');
+      renderBattle();
+      defaultInfo();
+      cancelPop(`Stopped aiming ${skill.name}`, at);
+      return true;
+    }
+    const latest = battle.queue.reduce((best, entry) => (!best || (entry.at || 0) >= (best.at || 0) ? entry : best), null);
+    return cancelQueued(latest, at);
+  }
+  // A double tap on an empty spot: the battlefield or the gaps between boxes. Boxes, buttons, cards and windows keep
+  // their own presses, a single tap does nothing, and the two taps have to be quick and close together.
+  const NOT_EMPTY = 'button, a, input, select, textarea, label, dialog, [role="button"], [tabindex], .ff-panel, .ff-card, .pb-slot, .cl-icons, .cl-icon, .cl-skillbar, .ff-end, .ff-cancel-pop, .ff-tip';
+  const DOUBLE_TAP_MS = 350;
+  const emptySpot = target => target instanceof Element && Boolean(target.closest('#battle')) && !target.closest(NOT_EMPTY);
+  function watchDoubleTap() {
+    let down = null;
+    let last = null;
+    document.addEventListener('pointerdown', event => {
+      down = event.isPrimary && emptySpot(event.target) && !$('#battle').hidden ? { x: event.clientX, y: event.clientY, t: event.timeStamp } : null;
+    }, true);
+    document.addEventListener('pointerup', event => {
+      const start = down;
+      down = null;
+      // A tap, not a drag or a long press, that started and ended on an empty spot.
+      if (!start || !emptySpot(event.target) || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 12 || event.timeStamp - start.t > 500) { last = null; return; }
+      const near = event.pointerType === 'mouse' ? 16 : 36;
+      const tap = { x: event.clientX, y: event.clientY, t: event.timeStamp };
+      if (last && tap.t - last.t <= DOUBLE_TAP_MS && Math.hypot(tap.x - last.x, tap.y - last.y) <= near) {
+        last = null;
+        window.getSelection?.()?.removeAllRanges();
+        takeBackLatest(tap);
+        return;
+      }
+      last = tap;
+    }, true);
+    document.addEventListener('pointercancel', () => { down = null; last = null; }, true);
+  }
+  // A line in the Selected Move box after a skill is put on someone, saying how to take it back.
+  function cancelTip(fighterUnit) {
+    const whose = fighterUnit && fighterUnit.side === viewSide() ? 'your' : 'the enemy';
+    const where = fighterUnit ? `its icon on ${whose} ${fighterUnit.fighter.name}` : 'its icon';
+    infoHint(`To cancel it, press ${where}, or ${desktopPointer() ? 'double click' : 'double tap'} an empty spot.`);
+  }
+
   // ---- Picking skills and targets ----------------------------------------------------------------
   function clickSkill(fighterUnit, index) {
     const game = battle.game;
@@ -2061,8 +2164,10 @@
       return renderBattle();
     }
     const ready = battle.queue.find(entry => entry.slot === fighterUnit.slot);
+    // Pressing the skill that's already picked again takes it back.
+    if (ready && ready.skill === index && cancelQueued(ready, null, true)) return;
     if (ready) {
-      infoHint(`${fighterUnit.fighter.name} is already using ${E.skillAt(game, fighterUnit, ready.skill).name} this turn. Press its icon in ${fighterUnit.fighter.name}'s boxes to cancel it.`);
+      infoHint(`${fighterUnit.fighter.name} is already using ${E.skillAt(game, fighterUnit, ready.skill).name} this turn. Press it again, or its icon on its target, to cancel it.`);
       sfx('deny');
       return;
     }
@@ -2118,18 +2223,20 @@
             infoHint(first ? 'Pick a highlighted character to target them.' : `${fighterUnit.fighter.name} is the first target. Pick a second one.`);
             return;
           }
-          battle.queue.push({ slot: battle.picking.slot, skill: battle.picking.skill, target: first, target2: here });
+          battle.queue.push({ slot: battle.picking.slot, skill: battle.picking.skill, target: first, target2: here, at: ++pickStamp });
           battle.picking = null;
           sfx('confirm');
           renderBattle();
           defaultInfo();
+          cancelTip(fighterUnit);
           return;
         }
-        battle.queue.push({ slot: battle.picking.slot, skill: battle.picking.skill, target: here });
+        battle.queue.push({ slot: battle.picking.slot, skill: battle.picking.skill, target: here, at: ++pickStamp });
         battle.picking = null;
         sfx('confirm');
         renderBattle();
         defaultInfo();
+        cancelTip(fighterUnit);
         return;
       }
     }
@@ -3526,9 +3633,12 @@
     $('#open-missions').addEventListener('click', () => { renderMissions(); $('#missions-dialog').showModal(); });
     document.querySelectorAll('dialog [data-close]').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));
     document.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && battle.picking) { battle.picking = null; sfx('cancel'); renderBattle(); }
+      if (event.key === 'Escape' && battle.picking) { battle.picking = null; sfx('cancel'); renderBattle(); return; }
+      // Esc with nothing being aimed takes back the newest skill picked this turn (not while typing or in a window).
+      if (event.key === 'Escape' && !event.repeat && !$('#battle').hidden && !event.target.closest?.('input, textarea, select')) takeBackLatest();
     });
     $('#pb-confirm').addEventListener('click', pressReady);
+    watchDoubleTap();
     // Phones: the music and sound controls open in their own window (the Selected Move box keeps its room).
     $('#pb-sound-open')?.addEventListener('click', () => $('#sound-dialog').showModal());
     $('#pb-view-ally').addEventListener('click', () => { battle.view = 'ally'; renderBattle(); });
