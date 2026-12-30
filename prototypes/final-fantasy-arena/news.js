@@ -688,7 +688,8 @@
     // Kept short on purpose (kito, Dec 25): one or two sentences per section, the pictures do the rest.
     // A section with `character` shows that fighter's full body picture and every skill, as character select does.
     paragraphs: [
-      'All six starters now have their full kits, and all six are unlocked from the start. The Vampire Lord is the first mission character. Ranked and Quick games are in. Skills now have three kinds of class. Cleanse is the new word for taking effects off someone.',
+      'Admins can select the Vampire Lord right away. His mission still tracks their progress.',
+      'All six starters now have their full kits, and all six are unlocked from the start. The Vampire Lord has an unlock mission. Ranked and Quick games are in. Skills now have three kinds of class. Cleanse is the new word for taking effects off someone.',
     ],
     sections: [
       { character: 'warrior', text: 'Big single hits, or Dual Wield Mode: for 3 turns Sword Slash and Sword Stab strike twice and cost less. Sword Stab has a 1 turn cooldown.' },
