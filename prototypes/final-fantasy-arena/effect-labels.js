@@ -42,7 +42,7 @@
     soak: () => 'Soaked',
     // Knight (kito, Dec 29): Sword Lunge.
     taunt: () => 'Taunted',
-    // Black Wizard (kito, Dec 29): QAKE and ZAP!.
+    // Black Wizard (kito, Dec 29): QUAKE and ZAP!.
     fracture: () => 'Fractured',
     electrify: () => 'Electrified',
     // Warmech (kito, Dec 30): War Missiles and Nuclear Strike lock on to them.
