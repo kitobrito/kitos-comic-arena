@@ -34,35 +34,22 @@ const ranks = [
     ['Academy Student', 1], ['Genin', 6], ['Chuunin', 11], ['Missing-Nin', 16], ['ANBU', 21],
     ['Jounin', 26], ['Sannin', 31], ['Jinchuuriki', 36], ['Akatsuki', 41], ['Kage', 46],
 ];
-// Shinobi needs half as much XP per level. Keep the ladder XP cap separate so existing scores
-// are preserved and level-50 players can keep competing for ladder placement.
-const maxLevel = 50;
-const levelCosts = [
-    [3, 250], [5, 375], [11, 500], [15, 1000], [20, 1250], [25, 1500],
-    [30, 1750], [35, 2000], [40, 2250], [45, 2500], [49, 2750],
-];
-const costOfLevel = level => level >= maxLevel ? 0 : levelCosts.find(([last]) => level <= last)[1];
-const maxExperience = 151_500;
-function levelFor(experience) {
-    let level = 1;
-    let spent = 0;
-    while (level < maxLevel && experience >= spent + costOfLevel(level)) spent += costOfLevel(level++);
-    return level;
-}
-function experienceChange(level, opponentLevel, won) {
-    const gap = opponentLevel - level;
-    if (gap >= 11) return won ? 750 : 0;
-    if (gap >= 6) return won ? 600 : 0;
-    if (gap >= 3) return won ? 450 : -25;
-    if (gap >= 1) return won ? 350 : -50;
-    if (gap <= -6) return won ? 100 : -200;
-    if (gap <= -3) return won ? 150 : -200;
-    if (gap <= -1) return won ? 200 : -150;
-    return won ? 250 : -75;
-}
-// Accounts from before levels existed: their record counted as even-level games (+250 a win, -75 a loss).
-const experienceOf = ranked => Math.min(maxExperience, Math.max(0, Number.isFinite(ranked?.experience)
-    ? ranked.experience : (ranked?.wins ?? 0) * 250 - (ranked?.losses ?? 0) * 75));
+// Levels and experience follow the table and win and loss amounts every arena shares (ladder-levels.cjs, kito Dec 30,
+// following Naruto-Arena's rules): level 2 at 200 experience, level 50 at 50,000, a win worth 15 to 600 and a loss
+// 0 to 600 by the level gap. Experience keeps counting past level 50 for ladder placement.
+const Ladder = require('./ladder-levels.cjs');
+const maxLevel = Ladder.MAX_LEVEL;
+const costOfLevel = Ladder.experienceToLevelUp;
+const maxExperience = Ladder.MAX_EXPERIENCE;
+const levelFor = Ladder.levelFor;
+const experienceChange = Ladder.experienceChange;
+// Totals saved before Dec 30 used Shinobi's old table: they move to the new one at the same level (experienceVersion 2
+// marks a new-table total). Accounts from before levels existed count their record as even-level games under the old
+// table (+250 a win, -75 a loss).
+const experienceOf = ranked => ranked?.experienceVersion === Ladder.EXPERIENCE_VERSION
+    ? Ladder.applyChange(ranked.experience, 0)
+    : Ladder.convertOldExperience(Number.isFinite(ranked?.experience) ? ranked.experience
+        : (ranked?.wins ?? 0) * 250 - (ranked?.losses ?? 0) * 75, 'shinobi');
 // Titles (and hats) for the #1 to #6 Kage on the ladder; every other Kage is "Kage" with the Kage hat.
 const topKageTitles = ['Ten-Tails Jinchuuriki', 'Hokage', 'Tsuchikage', 'Raikage', 'Mizukage', 'Kazekage'];
 const rankIndexFor = level => ranks.findLastIndex(([, minimum]) => level >= minimum);
@@ -479,13 +466,13 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
                 );
             }
             const opponentLevel = (before[1 - side] ?? before[side]).level;
-            const experience = Math.min(maxExperience, Math.max(0,
-                before[side].ranked.experience + experienceChange(before[side].level, opponentLevel, won)));
+            const experience = Ladder.applyChange(before[side].ranked.experience,
+                experienceChange(before[side].level, opponentLevel, won));
             return getUsers().updateOne(
                 { username, 'shinobiArena.ranked.matches': { $ne: id } },
                 {
                     $addToSet: { 'shinobiArena.ranked.matches': id },
-                    $set: { 'shinobiArena.ranked.experience': experience, ...results(side) },
+                    $set: { 'shinobiArena.ranked.experience': experience, 'shinobiArena.ranked.experienceVersion': Ladder.EXPERIENCE_VERSION, ...results(side) },
                     $inc: {
                         [won ? 'shinobiArena.ranked.wins' : 'shinobiArena.ranked.losses']: 1,
                         'shinobiArena.earnedPoints': points[side],
@@ -764,7 +751,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         const username = req.authUser.username;
         const collection = getUsers();
         const result = await collection.updateOne({ username }, {
-            $set: { 'shinobiArena.ranked.wins': 0, 'shinobiArena.ranked.losses': 0, 'shinobiArena.ranked.experience': 0 },
+            $set: { 'shinobiArena.ranked.wins': 0, 'shinobiArena.ranked.losses': 0, 'shinobiArena.ranked.experience': 0, 'shinobiArena.ranked.experienceVersion': Ladder.EXPERIENCE_VERSION },
         });
         if (!result.matchedCount) return res.sendStatus(404);
         const waiting = accounts.get(username);

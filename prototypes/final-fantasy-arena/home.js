@@ -220,6 +220,52 @@
     }));
   }
 
+  // The Ranked ladder (matchmaking.cjs GET /ladder): the top ten by experience, the longest current win streaks and the
+  // longest streaks ever, each a numbered row like the other arenas' homepages. Also your own rank under Your Account.
+  // The player's avatar wearing their rank hat, as on their battle faces.
+  function rankFace(player) {
+    var face = el('span', 'ff-ladder-face');
+    face.title = (player.rank || 'Adventurer') + ' rank';
+    face.appendChild(img(player.avatarUrl || 'art/avatar-player.png', '', 'ff-ladder-avatar'));
+    face.appendChild(img('art/rank-hats/' + (player.hat || 'adventurer') + '.png', '', 'ff-ladder-hat'));
+    return face;
+  }
+  function ladderRow(index, player, score) {
+    var row = el('div', 'ladder-row ff-ladder-row');
+    row.appendChild(el('div', 'ladder-rank', String(index + 1).padStart(2, '0')));
+    var body = el('div', 'ff-ladder-body');
+    var name = el('div', 'ladder-name');
+    name.appendChild(rankFace(player));
+    name.appendChild(el('span', '', player.name));
+    body.appendChild(name);
+    body.appendChild(el('div', 'ladder-score', score));
+    row.appendChild(body);
+    return row;
+  }
+  function fillList(box, players, score, empty) {
+    if (!box) return;
+    if (!players.length) { box.replaceChildren(el('p', 'group-note', empty)); return; }
+    box.replaceChildren.apply(box, players.map(function (player, index) { return ladderRow(index, player, score(player)); }));
+  }
+  var ladderMe = null;
+  function renderLadder() {
+    var top = document.getElementById('ff-top-ladder');
+    var streaks = document.getElementById('ff-top-streaks');
+    var best = document.getElementById('ff-top-best');
+    if (!top && !streaks && !best) return Promise.resolve();
+    return fetch(ROOT + 'api/ladder', { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+      .then(function (d) {
+        ladderMe = d.me || null;
+        fillList(top, d.ladder || [], function (player) { return player.rank + ' · Lv ' + player.level; }, 'No Ranked games yet. Win one to top the ladder!');
+        fillList(streaks, d.streaks || [], function (player) { return '+' + player.streak + (player.streak === 1 ? ' win' : ' wins') + ' in a row'; }, 'Nobody is on a win streak right now.');
+        fillList(best, d.bestStreaks || [], function (player) { return '+' + player.bestStreak + ' best streak'; }, 'No win streaks yet.');
+      })
+      .catch(function () {
+        [top, streaks, best].forEach(function (box) { if (box) box.replaceChildren(el('p', 'group-note', 'The ladder could not be loaded.')); });
+      });
+  }
+
   function renderAccount() {
     var box = document.getElementById('ff-account');
     var access = window.FFArenaAdminUnlock || {};
@@ -232,12 +278,25 @@
         if (!user) { box.textContent = 'Not signed in.'; return; }
         box.replaceChildren(document.createTextNode('Signed in as '), el('b', '', user.username || 'you'),
           document.createTextNode(access.admin ? ' (administrator).' : ' (Final Fantasy tester).'));
+        // Your rank, level and Ranked record, once the ladder has loaded.
+        return ladderReady.then(function () {
+          if (!ladderMe) return;
+          var games = ladderMe.wins + ladderMe.losses;
+          var line = el('p', 'ff-account-rank');
+          line.appendChild(rankFace(ladderMe));
+          line.appendChild(el('b', '', ladderMe.rank));
+          line.appendChild(el('span', '', 'Level ' + ladderMe.level + (ladderMe.position ? ' · Ladder #' + ladderMe.position : '')));
+          var record = el('p', 'ff-account-record', 'Ratio ' + ladderMe.wins + '-' + ladderMe.losses +
+            (games ? ' (' + Math.round(ladderMe.wins / games * 100) + '%)' : '') + ' · Streak ' + (ladderMe.streak > 0 ? '+' : '') + ladderMe.streak);
+          box.after(line, record);
+        });
       })
       .catch(function () { box.textContent = 'Signed in.'; });
   }
 
   renderNews();
   renderDrops();
+  var ladderReady = renderLadder();
   renderAccount();
   // The Characters & Skills page (characters.js) draws kits the same way, and redraws New Drops after an edit.
   window.FFHome = { kitCard: kitCard, skillRow: skillRow, costCrystals: costCrystals, allSkills: allSkills, art: art,

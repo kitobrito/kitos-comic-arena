@@ -130,7 +130,7 @@
         ? (user.clan.abbreviation || user.clan.name)
         : "No Clan";
       meta.innerHTML =
-        "<span>Rank: " + String(user && user.ladder ? user.ladder.rank : "Academy Student") + "</span>" +
+        "<span>Rank: " + String(user && user.ladder && user.ladder.rank ? user.ladder.rank : (pageArena === "pokemon" ? "Youngster" : "Civilian")) + "</span>" +
         "<span>Clan: " + String(clanLabel) + "</span>" +
         "<span>Joined: " + formatDate(user && user.createdAt ? user.createdAt : "") + "</span>";
       content.appendChild(meta);

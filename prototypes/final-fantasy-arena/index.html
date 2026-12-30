@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&display=swap">
   <link rel="stylesheet" href="../styles/battle-fx.css">
   <link rel="stylesheet" href="../styles/energy-fx.css?v=energy-fx-ff-1">
-  <link rel="stylesheet" href="ff-arena.css?v=71">
+  <link rel="stylesheet" href="ff-arena.css?v=72">
   <!-- Smooth art setting (kito, Dec 26): swaps the pixel pictures for smooth copies of kito's art. Not deferred, so
        pictures swap as they appear. -->
   <script src="smooth-art.js?v=20"></script>
@@ -19,7 +19,7 @@
   <script defer src="editor/edits.js"></script>
   <script defer src="missions.js?v=7"></script>
   <script defer src="engine.js?v=40"></script>
-  <script defer src="news.js?v=124"></script>
+  <script defer src="news.js?v=125"></script>
   <script defer src="../scripts/battle-fx.js" data-asset-root="../"></script>
   <script defer src="../scripts/energy-fx.js?v=energy-fx-ff-1"></script>
   <script defer src="music.js?v=5"></script>
@@ -27,7 +27,9 @@
   <script defer src="sfx.js?v=14"></script>
   <!-- Status effect names over a character's head in battle (any battle layout can use it). -->
   <script defer src="effect-labels.js?v=9"></script>
-  <script defer src="app.js?v=86"></script>
+  <!-- Ranks: a name and hat for every 5 levels (ranks.js), for the battle hats and the player card. -->
+  <script defer src="ranks.js?v=1"></script>
+  <script defer src="app.js?v=87"></script>
 </head>
 <body class="arena-mode-ff" data-energy-word="AETHER">
   <main id="select" class="ff-screen ff-select" aria-label="Character select">
@@ -68,6 +70,22 @@
         </div>
       </div>
     </div>
+    <!-- Your player card (kito, Dec 30): rank and hat, level and experience, Ranked record and current streak. -->
+    <section class="ff-panel ff-pcard" id="player-card" aria-label="Your Ranked rank and record" hidden>
+      <div class="ff-pcard-face"><img class="ff-pcard-avatar" id="player-avatar" src="art/avatar-player.png" alt=""><img class="ff-pcard-hat" id="player-hat" alt=""></div>
+      <div class="ff-pcard-main">
+        <p class="ff-pcard-rank"><b id="player-rank"></b><span id="player-ladder"></span></p>
+        <div class="ff-pcard-exprow">
+          <span class="ff-pcard-level" id="player-level"></span>
+          <div class="ff-pcard-exp" id="player-exp-bar" role="progressbar" aria-label="Experience to the next level" aria-valuemin="0" aria-valuemax="100"><i id="player-exp-fill"></i></div>
+        </div>
+        <p class="ff-pcard-exp-text" id="player-exp"></p>
+        <dl class="ff-pcard-stats">
+          <div><dt>Ratio</dt><dd id="player-ratio"></dd></div>
+          <div><dt>Streak</dt><dd id="player-streak"></dd></div>
+        </dl>
+      </div>
+    </section>
     <h1 class="ff-panel ff-select-title">Select a Character.</h1>
     <div id="char-list" class="ff-panel ff-char-list" role="listbox" aria-label="Characters"></div>
 

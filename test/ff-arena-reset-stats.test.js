@@ -48,7 +48,8 @@ test('Reset my stats puts wins, losses and streak back to 0 and keeps experience
   assert.deepEqual(users.get('kito').finalFantasyArena.ranked, { wins: 0, losses: 0, experience: 7175, streak: 0, bestStreak: 0 });
   assert.equal(done.body.me.wins, 0);
   assert.equal(done.body.me.losses, 0);
-  assert.equal(done.body.me.experience, 7175);
+  // 7175 was saved under the old experience table: shown on the new one (ladder-levels.cjs) at the same level.
+  assert.equal(done.body.me.experience, 8177);
   assert.equal(done.body.me.level, 14, 'level stays');
   assert.equal(done.body.me.statsResetAt, '2026-12-30T02:00:00.000Z');
   // Only your own account changes.

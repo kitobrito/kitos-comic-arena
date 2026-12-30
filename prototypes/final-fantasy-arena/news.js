@@ -14,6 +14,27 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-levels-ranks-ladder',
+    id: '6a211c110000000000000141',
+    date: '2026-12-30',
+    title: 'Levels, ranks every 5 levels, your player card and a Top 10 ladder',
+    paragraphs: [
+      'Ranked levels now work the same way in every arena. Everyone starts at level 1 with 0 experience, and only Ranked games give or take it. Level 2 takes 200 experience, each level takes more than the one before, and level 50 takes 50,000.',
+      'A win gives 15 to 600 experience: a lot for beating a much higher level, a little for beating a much lower one. A loss takes 0 to 600 the same way, so losing to a much lower level costs the most, and players in their first 25 levels lose half as much. Experience never drops while you are away. If you had experience before this update, you keep your level: your total moved to the same place inside it.',
+    ],
+    sections: [
+      { title: 'A new rank every 5 levels',
+        text: 'Dark Knight now covers levels 41 to 45 and Holy Paladin starts at 46. The Crystal Sovereign goes to the number 1 player on the ladder once they reach level 46.',
+        items: ['Adventurer: levels 1 to 5', 'Thief: 6 to 10', 'White Mage: 11 to 15', 'Black Mage: 16 to 20', 'Red Mage: 21 to 25', 'Dragoon: 26 to 30',
+          'Samurai: 31 to 35', 'Summoner: 36 to 40', 'Dark Knight: 41 to 45', 'Holy Paladin: 46 and up', 'Crystal Sovereign: the number 1 player, level 46 and up'] },
+      { title: 'Your player card on character select', image: { src: 'art/news-player-card.jpg', alt: 'The player card on a phone and on a computer: a face wearing the Summoner hat, Summoner, Ladder number 1, Level 36 with an experience bar, 31,250 of 32,290 experience, Ratio 41-19 (68%) and Streak +4' },
+        text: 'Your rank and hat, your level with a bar to the next one, your experience, your Ranked ratio, your current streak and your place on the ladder. On phones it sits under the sound controls, and on computers beside Start Match.' },
+      { title: 'Top 10 lists on the home page', image: { src: 'art/news-top-ten.jpg', alt: 'The Top 10 Ladder on the home page: each player with their rank hat, rank name and level' },
+        text: 'The home page now has the Top 10 Ladder, the Top 10 Win Streaks going right now and the Top 10 Highest Streaks, and Your Account shows your own rank and record. Win streaks count from this update on.' },
+    ],
+    link: { text: 'Play the arena', href: '/final-fantasy-arena/' },
+  },
+  {
     key: 'ff-arena-ninja-shuriken-ammo',
     id: '6a211c110000000000000150',
     date: '2026-12-30',

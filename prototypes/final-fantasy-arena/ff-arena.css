@@ -1929,6 +1929,62 @@ body.ff-hide-field .ff-card.is-dead .ff-card-tags { display: none; }
   box-shadow: 0 0 2px #a939a2;
 }
 
+/* ---- Your player card on character select (kito, Dec 30) ----------------------------------------- */
+/* Your avatar wearing your rank hat, the rank name and ladder place, level with an experience bar to the next level,
+   the experience numbers, your Ranked ratio and your current streak. Phones: a full-width box under the sound
+   controls. Computers: beside Start Match. */
+.ff-pcard { grid-area: pcard; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: calc(3.6 * var(--u)); min-width: 0; }
+.ff-pcard[hidden] { display: none; }
+.ff-pcard-face { position: relative; width: var(--pf); height: var(--pf); --pf: calc(15 * var(--u)); margin: calc(var(--pf) * .14) 0 0 calc(var(--pf) * .06); }
+.ff-pcard-avatar { display: block; width: 100%; height: 100%; object-fit: cover; box-sizing: border-box; border: calc(.4 * var(--u)) solid #f3f5ff; border-radius: calc(1 * var(--u)); background: #05082e; image-rendering: pixelated; }
+.ff-pcard-hat {
+  position: absolute; pointer-events: none; image-rendering: pixelated; width: calc(var(--pf) * 1.22); height: calc(var(--pf) * 1.22);
+  left: calc(var(--pf) * -.08); top: calc(var(--pf) * -.18); filter: drop-shadow(calc(.25 * var(--u)) calc(.3 * var(--u)) 0 rgba(0, 0, 0, .55));
+}
+.ff-pcard-main { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(1 * var(--u)); }
+.ff-pcard-rank { margin: 0; display: flex; align-items: baseline; justify-content: space-between; gap: calc(1.6 * var(--u)); min-width: 0; }
+.ff-pcard-rank b { font-weight: 400; font-size: calc(3.8 * var(--u)); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ff-pcard-rank span { flex: none; font-size: calc(2.4 * var(--u)); color: #ffe27a; }
+.ff-pcard-rank span i { font-style: normal; }
+.ff-pcard-exprow { display: flex; align-items: center; gap: calc(1.6 * var(--u)); min-width: 0; }
+.ff-pcard-level { flex: none; font-size: calc(2.6 * var(--u)); color: #fff; }
+.ff-pcard-exp { flex: 1 1 auto; min-width: 0; height: calc(2 * var(--u)); box-sizing: border-box; border: calc(.3 * var(--u)) solid #f3f5ff; border-radius: calc(1 * var(--u)); background: #05082e; overflow: hidden; }
+.ff-pcard-exp i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #36b7c4, var(--ff-teal) 70%, #b5f4f8); transition: width .4s ease; }
+.ff-pcard-exp-text { margin: 0; font-size: calc(2.9 * var(--u)); color: #cfd8ff; }
+.ff-pcard-stats { margin: 0; display: flex; flex-wrap: wrap; gap: calc(.4 * var(--u)) calc(3 * var(--u)); font-size: calc(2.5 * var(--u)); }
+.ff-pcard-stats div { display: flex; gap: calc(1 * var(--u)); white-space: nowrap; }
+.ff-pcard-stats dt { color: var(--ff-teal); }
+.ff-pcard-stats dd { margin: 0; color: #fff; }
+.ff-pcard-stats dd.is-up { color: #8dffa8; }
+.ff-pcard-stats dd.is-down { color: #ff9a9a; }
+@media (max-aspect-ratio: 3/4) {
+  .ff-select {
+    grid-template-rows: auto auto auto auto auto minmax(auto, 1fr) auto auto;
+    grid-template-areas: "top top" "note note" "pcard pcard" "title title" "detail detail" "roster roster" "team options" "start start";
+  }
+  .ff-select:has(#player-card[hidden]) { grid-template-rows: auto auto auto auto minmax(auto, 1fr) auto auto; grid-template-areas: "top top" "note note" "title title" "detail detail" "roster roster" "team options" "start start"; }
+}
+@media not all and (max-aspect-ratio: 3/4) {
+  /* Start Match moves over to share its row with the card. */
+  .ff-select { grid-template-areas: "top top top top" "note note note note" "title title roster roster" "list detail roster roster" "list detail team options" "list detail pcard start"; }
+  .ff-select:has(#player-card[hidden]) { grid-template-areas: "top top top top" "note note note note" "title title roster roster" "list detail roster roster" "list detail team options" "list detail start start"; }
+  .ff-select:has(#player-card:not([hidden])) .ff-start { font-size: calc(3.6 * var(--u)); letter-spacing: calc(.4 * var(--u)); }
+  .ff-select .ff-pcard { gap: calc(1.6 * var(--u)); padding: calc(.7 * var(--u)) calc(1.1 * var(--u)); align-self: stretch; }
+  .ff-pcard-face { --pf: calc(6.2 * var(--u)); }
+  .ff-pcard-main { gap: calc(.3 * var(--u)); line-height: 1.15; }
+  .ff-pcard-rank { gap: calc(.8 * var(--u)); }
+  .ff-pcard-rank b { font-size: calc(1.85 * var(--u)); letter-spacing: 0; }
+  .ff-pcard-rank span { font-size: calc(1.5 * var(--u)); }
+  .ff-pcard-rank span i { display: none; }
+  .ff-pcard-exprow { gap: calc(.8 * var(--u)); }
+  .ff-pcard-level { font-size: calc(1.45 * var(--u)); }
+  .ff-pcard-exp { height: calc(1.1 * var(--u)); border-width: calc(.2 * var(--u)); }
+  .ff-pcard-exp-text { font-size: calc(1.4 * var(--u)); }
+  .ff-pcard-stats { font-size: calc(1.28 * var(--u)); gap: calc(.2 * var(--u)) calc(1 * var(--u)); flex-wrap: nowrap; }
+  .ff-pcard-stats div { letter-spacing: 0; }
+  .ff-pcard-stats div { gap: calc(.6 * var(--u)); }
+}
+
 /* Modern layout: an Exchange Aether button under your aether, like the Classic layout's (kito's launch list, Dec 30).
    It sits right under the aether, beside the time, so the box grows as little as possible and the names over the
    characters' heads stay in view. */

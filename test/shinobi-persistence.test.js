@@ -125,8 +125,9 @@ test('Shinobi purchases and ranked results persist across a server restart', asy
     assert.equal(initial.offers['/chars/5th-gate-rock-lee'].price, 175);
     assert.equal(initial.offers['/chars/5th-gate-rock-lee'].basePrice, 100);
     await buy('Alice', '/chars/hyuuga-hanabi', 409);
-    const setExperience = (username, experience) =>
-        users.updateOne({ username }, { $set: { 'shinobiArena.ranked.experience': experience } });
+    // A total saved under the old table (before Dec 30), or under the new one (experienceVersion 2).
+    const setExperience = (username, experience, version = undefined) =>
+        users.updateOne({ username }, { $set: { 'shinobiArena.ranked.experience': experience, 'shinobiArena.ranked.experienceVersion': version } });
     await users.updateOne({ username: 'Bob' }, { $set: { 'shinobiArena.ranked.wins': 4 } });
     await setExperience('Bob', 1450);
 
@@ -180,10 +181,11 @@ test('Shinobi purchases and ranked results persist across a server restart', asy
     assert.deepEqual(alice.purchased, []);
     const bob = await request('Bob', 'account.js');
     assert.equal(bob.points, 1002);
-    // Bob (level 5, 1450 experience) beat level-1 Alice: +150 experience reaches level 6, Genin.
+    // Bob's 1450 old-table experience is level 5, 80% of the way to level 6: 1889 on the new table. He beat level-1
+    // Alice: +104 experience reaches level 6 (1960), Genin.
     assert.equal(bob.level, 6);
     assert.equal(bob.rank, 'Genin');
-    assert.equal(bob.ranked.experience, 1600);
+    assert.equal(bob.ranked.experience, 1993);
     assert.equal(alice.ranked.experience, 0, 'experience never drops below 0');
     assert.equal((await buy('Bob', '/chars/5th-gate-rock-lee')).points, 902);
     const reset = await request('Bob', 'api/rank/reset', { method: 'POST' });
@@ -198,20 +200,21 @@ test('Shinobi purchases and ranked results persist across a server restart', asy
     await buy('Bob', '/chars/uchiha-itachi', 409);
     assert.deepEqual((await users.findOne({ username: 'Bob' })).shinobiArena.ranked.matches, [ranked.id]);
     for (const [experience, level, rank] of [
-        [249, 1, 'Academy Student'], [250, 2, 'Academy Student'],
-        [1499, 5, 'Academy Student'], [1500, 6, 'Genin'],
-        [14749, 20, 'Missing-Nin'], [14750, 21, 'ANBU'], [64749, 45, 'Akatsuki'],
-        [75749, 49, 'Ten-Tails Jinchuuriki'], [75750, 50, 'Ten-Tails Jinchuuriki'],
+        [199, 1, 'Academy Student'], [200, 2, 'Academy Student'],
+        [1959, 5, 'Academy Student'], [1960, 6, 'Genin'],
+        [14019, 20, 'Missing-Nin'], [14020, 21, 'ANBU'], [44309, 45, 'Akatsuki'],
+        [49999, 49, 'Ten-Tails Jinchuuriki'], [50000, 50, 'Ten-Tails Jinchuuriki'],
     ]) {
-        await setExperience('Alice', experience);
+        await setExperience('Alice', experience, 2);
         const profile = await request('Alice', 'account.js');
         assert.deepEqual([profile.level, profile.rank, profile.ranked.experience], [level, rank, experience]);
     }
-    // Level 46 starts at the new Kage threshold. A veteran's full XP still separates ladder placements.
+    // Old-table totals keep their level: 64,750 was the start of level 46 and is 44,310 now. A veteran's experience
+    // past level 50 shrinks by the same amount, and still separates ladder placements.
     await setExperience('Alice', 64750);
     await setExperience('Bob', 140000);
     const nextKage = await request('Alice', 'account.js');
     const topKage = await request('Bob', 'account.js');
-    assert.deepEqual([nextKage.level, nextKage.rank, nextKage.ranked.experience], [46, 'Hokage', 64750]);
-    assert.deepEqual([topKage.level, topKage.rank, topKage.ranked.experience], [50, 'Ten-Tails Jinchuuriki', 140000]);
+    assert.deepEqual([nextKage.level, nextKage.rank, nextKage.ranked.experience], [46, 'Hokage', 44310]);
+    assert.deepEqual([topKage.level, topKage.rank, topKage.ranked.experience], [50, 'Ten-Tails Jinchuuriki', 92409]);
 });

@@ -10,7 +10,8 @@
  * The server keeps every battle: its teams, a random seed, who goes first, and every turn. Both browsers
  * rebuild the same battle from those (engine.replay), so the server only stores turns and checks each one
  * before taking it. A turn that runs out of time passes with nothing used. Ranked wins and losses go on the
- * player's account (finalFantasyArena.ranked: wins, losses, experience) with Shinobi Arena's experience rules;
+ * player's account (finalFantasyArena.ranked: wins, losses, experience, streak, bestStreak) with the experience rules
+ * every arena shares (ladder-levels.cjs); GET /ladder gives the home page's top tens;
  * quick games keep no record. Battles live in this server's memory: a restart (each deploy) ends them. Each finished
  * battle's teams and winner are saved for the character win rates page (saveResult, winrates.cjs).
  *
@@ -44,34 +45,26 @@ const INVITE_MS = 3 * 60_000;
 const ONLINE_MS = 30_000;
 const SEARCH_LIMIT = 10;
 
-// Levels and experience: the same curve and the same win and loss amounts as Shinobi Arena (shinobi-router.cjs).
-const MAX_LEVEL = 50;
-const LEVEL_COSTS = [[3, 250], [5, 375], [11, 500], [15, 1000], [20, 1250], [25, 1500], [30, 1750], [35, 2000], [40, 2250], [45, 2500], [49, 2750]];
-const MAX_EXPERIENCE = 151_500;
-const costOfLevel = level => (level >= MAX_LEVEL ? 0 : LEVEL_COSTS.find(([last]) => level <= last)[1]);
-function levelFor(experience) {
-    let level = 1;
-    let spent = 0;
-    while (level < MAX_LEVEL && experience >= spent + costOfLevel(level)) spent += costOfLevel(level++);
-    return level;
-}
-function experienceChange(level, opponentLevel, won) {
-    const gap = opponentLevel - level;
-    if (gap >= 11) return won ? 750 : 0;
-    if (gap >= 6) return won ? 600 : 0;
-    if (gap >= 3) return won ? 450 : -25;
-    if (gap >= 1) return won ? 350 : -50;
-    if (gap <= -6) return won ? 100 : -200;
-    if (gap <= -3) return won ? 150 : -200;
-    if (gap <= -1) return won ? 200 : -150;
-    return won ? 250 : -75;
-}
+// Levels and experience: the same table and win and loss amounts as every other arena (ladder-levels.cjs, kito Dec 30,
+// following Naruto-Arena's rules). Totals saved before then (Shinobi Arena's old table) are moved to the new table at
+// the same level the first time they're read; experienceVersion 2 marks a total saved under the new table.
+const Ladder = require('../../ladder-levels.cjs');
+const Ranks = require('./ranks.js');
+const MAX_LEVEL = Ladder.MAX_LEVEL;
+const levelFor = Ladder.levelFor;
+const experienceChange = Ladder.experienceChange;
 function rankedOf(user) {
     const ranked = user?.finalFantasyArena?.ranked || {};
     const wins = Math.max(0, Math.floor(Number(ranked.wins) || 0));
     const losses = Math.max(0, Math.floor(Number(ranked.losses) || 0));
-    const experience = Math.min(MAX_EXPERIENCE, Math.max(0, Math.floor(Number(ranked.experience) || 0)));
-    return { wins, losses, experience, level: levelFor(experience) };
+    const stored = Math.max(0, Math.floor(Number(ranked.experience) || 0));
+    const experience = ranked.experienceVersion === Ladder.EXPERIENCE_VERSION ? Ladder.applyChange(stored, 0)
+        : Ladder.convertOldExperience(stored, 'final-fantasy');
+    // The current streak: wins in a row as a positive number, losses in a row as a negative one (as in the other
+    // arenas). Players from before Dec 30 start counting from their next Ranked game.
+    const streak = Math.trunc(Number(ranked.streak) || 0);
+    const bestStreak = Math.max(0, Math.floor(Number(ranked.bestStreak) || 0), streak);
+    return { wins, losses, experience, level: levelFor(experience), streak, bestStreak };
 }
 
 // When the player last reset their stats (or the arena reset everyone's), so each browser can clear its practice record too.
@@ -102,17 +95,56 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         const ranked = rankedOf(user);
         return { name: user.username, avatarUrl: avatarOf(user?.profile?.avatarUrl), level: ranked.level, wins: ranked.wins, losses: ranked.losses, bot: false };
     }
-    // The arena's number one: the real player with the most ranked experience. Their battles show the Crystal Sovereign
-    // rank hat in the classic layout (kito, Dec 26). Players with no experience yet are never number one.
-    async function isTopPlayer(user) {
-        const mine = rankedOf(user).experience;
-        if (!mine) return false;
+    // The Ranked ladder: every real player with a Ranked game or experience, most experience first (then most wins, fewest losses,
+    // name). Read again at most every 15 seconds, and straight after a Ranked battle ends.
+    let ladderCache = null;
+    async function ladder() {
+        if (ladderCache && now() - ladderCache.at < 15_000) return ladderCache.players;
+        let found = [];
         try {
-            const cursor = getUsers()?.find?.({ 'finalFantasyArena.ranked.experience': { $gt: mine } }, { projection: { _id: 1 } });
-            if (!cursor?.toArray) return false;
-            const above = await (cursor.limit ? cursor.limit(1) : cursor).toArray();
-            return above.length === 0;
-        } catch { return false; }
+            const cursor = getUsers()?.find?.({ $or: [{ 'finalFantasyArena.ranked.wins': { $gt: 0 } }, { 'finalFantasyArena.ranked.losses': { $gt: 0 } },
+                { 'finalFantasyArena.ranked.experience': { $gt: 0 } }] },
+                { projection: { username: 1, role: 1, finalFantasyArenaTester: 1, 'finalFantasyArena.ranked': 1, 'profile.avatarUrl': 1 } });
+            found = cursor?.toArray ? await cursor.toArray() : [];
+        } catch { found = []; }
+        const players = found.filter(canPlay).map(user => ({ name: user.username, avatarUrl: avatarOf(user?.profile?.avatarUrl), ...rankedOf(user) }))
+            .sort((a, b) => b.experience - a.experience || b.wins - a.wins || a.losses - b.losses || a.name.localeCompare(b.name));
+        players.forEach((player, index) => {
+            player.position = index + 1;
+            const rank = Ranks.forLevel(player.level, Ladder.earnsTopRank(player.level, player.position));
+            player.rank = rank.name;
+            player.hat = rank.hat;
+            player.top = rank.top;
+        });
+        ladderCache = { at: now(), players };
+        return players;
+    }
+    const ladderEntry = async name => (await ladder()).find(player => sameName(player.name, name)) || null;
+    // The arena's number one: the real player highest on the ladder, once they're level 46 or higher (kito, Dec 30,
+    // following Naruto-Arena). Their battles show the Crystal Sovereign rank hat.
+    async function isTopPlayer(user) {
+        return Boolean((await ladderEntry(user?.username))?.top);
+    }
+    // What character select's player card shows: rank, level and experience, record and streak.
+    async function meOf(user) {
+        const fresh = await getUsers()?.findOne?.({ username: user.username }) || user;
+        const ranked = rankedOf(fresh);
+        const entry = await ladderEntry(user.username);
+        const rank = Ranks.forLevel(ranked.level, Boolean(entry?.top));
+        const progress = Ladder.progressFor(ranked.experience);
+        return { name: user.username, avatarUrl: avatarOf(fresh?.profile?.avatarUrl), ...ranked, rank: rank.name, hat: rank.hat, top: rank.top, position: entry?.position || null,
+            levelStart: progress.levelStart, nextLevelAt: progress.nextLevelAt, toNextLevel: progress.toNextLevel, percent: progress.percent,
+            // When the player last reset their stats (Reset my stats), so the browser clears its practice record too.
+            ...(resetAtOf(fresh) ? { statsResetAt: resetAtOf(fresh) } : {}) };
+    }
+    // The home page's lists: the ladder's top ten, the longest current win streaks and the longest streaks ever.
+    async function leaders() {
+        const players = await ladder();
+        const row = player => ({ name: player.name, avatarUrl: player.avatarUrl, level: player.level, rank: player.rank, hat: player.hat,
+            wins: player.wins, losses: player.losses, streak: player.streak, bestStreak: player.bestStreak, position: player.position });
+        const byValue = key => players.filter(player => player[key] > 0).slice()
+            .sort((a, b) => b[key] - a[key] || a.position - b.position).slice(0, 10).map(row);
+        return { ladder: players.slice(0, 10).map(row), streaks: byValue('streak'), bestStreaks: byValue('bestStreak'), players: players.length };
     }
     function botProfile(account) {
         // The shared list goes up to level 50, like the ladders it comes from.
@@ -193,14 +225,17 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
             const won = match.game.winner === side;
             const change = experienceChange(player.level, match.players[1 - side].level, won);
             const before = rankedOf(await users?.findOne?.({ username: player.name }));
+            const streak = won ? Math.max(0, before.streak) + 1 : Math.min(0, before.streak) - 1;
             const after = { wins: before.wins + (won ? 1 : 0), losses: before.losses + (won ? 0 : 1),
-                experience: Math.min(MAX_EXPERIENCE, Math.max(0, before.experience + change)) };
+                experience: Ladder.applyChange(before.experience, change), experienceVersion: Ladder.EXPERIENCE_VERSION,
+                streak, bestStreak: Math.max(before.bestStreak, streak) };
             try {
                 await users?.updateOne?.({ username: player.name }, { $set: { 'finalFantasyArena.ranked': after } });
             } catch { /* the result still shows; the record catches up next time */ }
             match.result.changes[side] = { experience: after.experience - before.experience, before: before.level, after: levelFor(after.experience),
-                wins: after.wins, losses: after.losses };
+                wins: after.wins, losses: after.losses, streak: after.streak };
         }));
+        ladderCache = null;
     }
 
     function tidy() {
@@ -258,7 +293,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
             await advance(match);
         }
         return {
-            me: (account => ({ name, ...rankedOf(account), ...(resetAtOf(account) ? { statsResetAt: resetAtOf(account) } : {}) }))(await getUsers()?.findOne?.({ username: name }) || user),
+            me: await meOf(user),
             queue: entry ? { mode: entry.mode, waited: now() - entry.queuedAt } : null,
             // Your own invite while you wait for an answer, and the invites other players have sent you.
             invite: sent ? { to: sent.to, waited: now() - sent.sentAt } : null,
@@ -483,6 +518,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
                 if (req.method === 'POST' && path === '/turn') return turn(user, body);
                 if (req.method === 'POST' && path === '/surrender') return surrender(user, body);
                 if (req.method === 'POST' && path === '/leave') return leave(user);
+                if (req.method === 'GET' && path === '/ladder') return { status: 200, body: { ...(await leaders()), me: await meOf(user) } };
                 if (req.method === 'GET' && path === '/players') return players(user, new URL(req.url, 'http://localhost').searchParams.get('q'));
                 if (req.method === 'POST' && path === '/invite') return invite(user, body);
                 if (req.method === 'POST' && path === '/accept') return accept(user, body);

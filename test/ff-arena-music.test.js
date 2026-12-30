@@ -52,7 +52,7 @@ test('character select, battle, the phone sound window and the classic layout\'s
   const html = read('index.html');
   const boxes = html.match(/<div class="ff-sound" role="group"/g) || [];
   assert.equal(boxes.length, 4);
-  assert.match(html, /<div class="ff-note">[\s\S]*?<div class="ff-sound"[\s\S]*?data-ff-sound>[\s\S]*?data-ff-sfx>[\s\S]*?<\/div>\s*<\/div>\s*<\/div>\s*<h1/);
+  assert.match(html, /<div class="ff-note">[\s\S]*?<div class="ff-sound"[\s\S]*?data-ff-sound>[\s\S]*?data-ff-sfx>[\s\S]*?<\/div>\s*<\/div>\s*<\/div>\s*(?:<!--[^]*?-->\s*<section class="ff-panel ff-pcard"[\s\S]*?<\/section>\s*)?<h1/);
   assert.match(html, /<div class="pb-move-head"><h2 class="pb-move-title">Selected Move<\/h2>\s*<div class="ff-sound" role="group"[^>]*>\s*<div class="ff-sound-row" data-ff-sound>/);
   assert.match(html, /<dialog id="sound-dialog"[\s\S]*?<div class="ff-sound" role="group"[\s\S]*?data-ff-sound>[\s\S]*?data-ff-sfx>[\s\S]*?<\/dialog>/);
   assert.match(html, /<div class="ff-panel cl-menu">[\s\S]*?<div class="ff-sound" role="group"[\s\S]*?data-ff-sound>[\s\S]*?data-ff-sfx>/);
