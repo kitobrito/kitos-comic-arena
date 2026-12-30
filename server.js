@@ -14926,6 +14926,7 @@ async function initDb() {
     if (shinobiEnabled) {
         await require('./shinobi-shark-kisame-short-text-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-shigure-umbrella-toss-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-bee-pencil-cap-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-launch-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-twin-dragons-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-obito-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);

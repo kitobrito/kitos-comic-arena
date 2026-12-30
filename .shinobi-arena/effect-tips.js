@@ -4507,9 +4507,8 @@ globalThis.shinobiEffectTips = {
   "/chars/shinobi-alliance-bee-(s)": {
   "Sting Pierce": {
   "enemy": [
-  "Marked: 'Samehada Monstruous Drain' can hit them; 'Fatal Sting' deals 15 more damage to them." ],
-  "self": [
-  "Nullifies the next harmful physical or chakra skill used on him." ]
+  "Marked: 'Samehada Monstruous Drain' can hit them; 'Fatal Sting' deals 15 more damage to them.",
+  "Their non-affliction damage is capped at 25." ]
   },
   "Hachibi Chakra Cloak": {
   "self": [

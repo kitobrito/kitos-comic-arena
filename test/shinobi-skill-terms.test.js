@@ -87,7 +87,7 @@ test('an evaded skill says evaded in the battle log', () => {
 });
 
 test('skill text uses Nullify, Evasion and Silence, and no old wording is left', () => {
-  const nullify = [['chiyo-(s)', 2], ['shinobi-alliance-bee-(s)', 0], ['et-nidaime-mizukage-(s)', 0],
+  const nullify = [['chiyo-(s)', 2], ['et-nidaime-mizukage-(s)', 0],
     ['et-nidaime-mizukage-(s)', 4], ['edo-tensei-yagura-(s)', 4], ['rehabilitated-obito-(s)', 3], ['5th-gate-rock-lee', 3],
     ['drunken-lee', 2]];
   for (const [id, index] of nullify) assert.match(skill(id, index), /nullifies the next .*skill used on (them|him)/, id);
