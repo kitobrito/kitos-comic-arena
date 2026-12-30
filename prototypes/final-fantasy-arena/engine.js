@@ -298,6 +298,14 @@
     if (!skill.empty) tax += statusesOf(game, unit, 'fastChannel').filter(status => status.skillId !== skill.id).reduce((sum, status) => sum + (status.selfTax || 0), 0);
     if (statusesOf(game, unit, 'slow').length) result = { ...result, cooldown: result.cooldown + 2 };
     if (tax) result = { ...result, cost: [...result.cost, ...Array(tax).fill('random')] };
+    // Red Wizard's Reflect (kito's sheet, Dec 30): "For each enemy countered, 'Dualcast' will cost 1 less random aether for 1
+    // turn. If all 3 enemies are countered, 'Dualcast' will be free to cast."
+    const discounts = skill.empty ? [] : statusesOf(game, unit, 'discount').filter(status => status.discountSkill === skill.id);
+    if (discounts.some(status => status.free)) result = { ...result, cost: [] };
+    else if (discounts.length) {
+      let off = Math.max(...discounts.map(status => status.amount));
+      result = { ...result, cost: result.cost.filter(cost => !(cost === 'random' && off > 0 && (off -= 1, true))) };
+    }
     return result;
   }
   const affinityMatch = (unit, skill) => Boolean(skill?.affinity && unit.affinity === skill.affinity);
@@ -502,7 +510,7 @@
   function addStatus(game, source, target, effect, skill, events, extra = {}) {
     const status = {
       kind: effect.type, amount: effect.amount || 0, left: effect.amount || 0, mode: effect.mode, label: effect.label,
-      bonus: effect.bonus || 0, combo: effect.combo || 0, piercing: Boolean(effect.piercing), luckOnEnd: effect.luckOnEnd || 0,
+      bonus: effect.bonus || 0, combo: effect.combo || 0, piercing: Boolean(effect.piercing), notAffliction: Boolean(effect.notAffliction), luckOnEnd: effect.luckOnEnd || 0,
       // `lingers` keeps a "for 1 turn" effect on the user through their next turn, so they can use it.
       until: game.turn + 2 * Math.max(1, effect.turns || 1) + (effect.lingers ? 1 : 0), only: effect.only, casterSide: source.side, casterSlot: source.slot, skillId: skill.id,
       skill: skill.name, icon: skill.icon, source: source.fighter.name, harmful: HARMFUL.has(effect.type), at: game.turn,
@@ -512,6 +520,9 @@
       against: effect.against, what: effect.what, stunTurns: effect.stun || 0,
       // Evasion Guard: a counter whose skill "will miss" (it does nothing, as any counter), and who to play the guard on.
       ...(effect.miss ? { miss: true } : {}),
+      // Reflect (Red Wizard): a counter that stops every enemy who uses a new skill on them while it lasts (`every`), and
+      // makes the user's `discount` skill cheaper for each one it counters.
+      ...(effect.every ? { every: true } : {}), ...(effect.discount ? { discount: effect.discount } : {}),
       // Marilith's Coil: Cleanse and Regen can't take it off.
       ...(skill.uncleansable ? { uncleansable: true } : {}),
       ...extra,
@@ -635,13 +646,14 @@
    */
   const vsBonus = (game, source, target, holder) => (holder?.vsKind && holder.vsAmount && fromCaster(game, target, holder.vsKind, source).length
     ? holder.vsAmount : 0);
-  function hurt(game, source, target, amount, skill, events, { piercing = false, affliction = false, fromSkill = false, direct = false, noWrath = false, linked = false } = {}) {
+  function hurt(game, source, target, amount, skill, events, { piercing = false, affliction = false, fromSkill = false, direct = false, noWrath = false, linked = false, stacks = 0, noResonance = false, notAffliction = false } = {}) {
     if (!target.alive || skill.slowHits?.has(target)) return 0;
     // Guardian Spirit just saved them from this skill: the rest of it deals them nothing.
     if (game.casting && target.savedCast === game.cast && source.side !== target.side) return 0;
     skill.slowHits?.add(target);
-    // A skill of the Affliction class deals affliction damage with every hit.
-    if (classesOf(skill).includes('Affliction')) affliction = true;
+    // A skill of the Affliction class deals affliction damage with every hit, unless a hit says it's piercing instead
+    // (`notAffliction`: Dualcast's main hit, kito Dec 30 "Piercing").
+    if (classesOf(skill).includes('Affliction') && !notAffliction) affliction = true;
     // A character who ignores damage takes none from the other team, unless the skill is True.
     if (source.side !== target.side && !tagged(skill, 'True') && !skill.unignorable && ignores(game, target, 'damage')) {
       events.push({ type: 'ignored', target: ref(target), skill: skill.name });
@@ -722,8 +734,39 @@
     const dealt = before - target.hp;
     if (target.hp <= 0) defeat(game, source, target, skill, events);
     if (dealt > 0 && target.alive) linkedPoison(game, source, target, skill, events);
+    // Arcane Resonance (Red Wizard): every time he deals damage to an enemy, they gain a stack (`stacks` more from Dualcast).
+    if (!noResonance && source.side !== target.side && target.alive && (dealt > 0 || absorbed > 0)) resonate(game, source, target, 1 + stacks, events);
     return dealt;
   }
+
+  /**
+   * Red Wizard's Arcane Resonance (kito's sheet, Dec 30): "Whenever Red Wizard deals damage to an enemy, they permanently
+   * gain 1 stack of Arcane Resonance. When an enemy reaches 3 stacks, all 3 stacks are removed and they receive 15
+   * affliction damage that cannot be ignored." The stacks are an effect on the enemy that Cleanse can't take off; the
+   * blast is True (unignorable) and adds no stack of its own.
+   */
+  function resonate(game, source, target, count, events) {
+    const passive = source.fighter.passive;
+    const res = passive?.resonance;
+    if (!res || !target.alive || count <= 0) return;
+    const from = { ...passive, classes: ['Affliction', 'Instant', 'True'], unignorable: true };
+    let status = live(game, target, 'resonance').find(held => held.casterSide === source.side && held.casterSlot === source.slot);
+    if (!status) {
+      status = addStatus(game, source, target, { type: 'resonance' }, from, events, { harmful: true, uncleansable: true, unignorable: true,
+        stacks: 0, max: res.stacks, until: Number.MAX_SAFE_INTEGER, permanent: true });
+    }
+    status.stacks += count;
+    events.push({ type: 'resonance', actor: ref(source), target: ref(target), stacks: Math.min(status.stacks, res.stacks), max: res.stacks, skillId: passive.id });
+    while (status.stacks >= res.stacks && target.alive) {
+      status.stacks -= res.stacks;
+      events.push({ type: 'resonanceBurst', actor: ref(source), target: ref(target), stacks: status.stacks, max: res.stacks, skillId: passive.id });
+      game.log.push(`${source.fighter.name}'s ${passive.name} bursts on ${target.fighter.name}.`);
+      hurt(game, source, target, res.amount, from, events, { affliction: true, noResonance: true });
+    }
+    if (status.stacks <= 0) status.until = game.turn;
+  }
+  /** Red Wizard: whether the user used that skill on their last turn (Powerful Fire after Thunder Bolt and back). */
+  const usedLastTurn = (game, unit, id) => unit.usedAt?.[id] === game.turn - 2;
 
   /**
    * Protera (kito's sheet, Dec 30): "The next 3 enemy damaging skills that deal damage to White Wizard or one selected ally
@@ -947,6 +990,9 @@
     if (effect.ifHas && !has(game, target, effect.ifHas)) return;
     if (effect.ifNot && has(game, target, effect.ifNot)) return;
     if (effect.userBelow != null && source.hp > effect.userBelow) return;
+    // Red Wizard (kito's sheet, Dec 30): only if (or unless) the user used that skill on their last turn.
+    if (effect.ifUsedLastTurn && !usedLastTurn(game, source, effect.ifUsedLastTurn)) return;
+    if (effect.unlessUsedLastTurn && usedLastTurn(game, source, effect.unlessUsedLastTurn)) return;
     if (effect.chance != null && effect.chance < 100 && game.random() * 100 >= effect.chance) {
       events.push({ type: 'missed', target: ref(target), skill: skill.name });
       return;
@@ -991,7 +1037,7 @@
           status.casterSlot === source.slot && status.skillId !== skill.id && (source.fighter.skills || []).some(own => own.id === status.skillId)) : [];
         const skills = new Set(consumed.map(status => status.skillId)).size;
         const extra = vsBonus(game, source, target, effect) + skills * (effect.consume || 0);
-        const dealt = hurt(game, source, target, strike(effect.amount + extra), skill, events, { piercing: effect.piercing || (effect.luckPiercing && ctx.lucky), fromSkill: true });
+        const dealt = hurt(game, source, target, strike(effect.amount + extra), skill, events, { piercing: effect.piercing || (effect.luckPiercing && ctx.lucky), fromSkill: true, stacks: effect.resonance || 0 });
         for (const status of consumed) {
           if (status.until <= game.turn) continue;
           status.until = game.turn;
@@ -1023,7 +1069,11 @@
             // A recurring Aether removal is armed by a cast from Stealth, not by Stealth on a later turn.
             ...(effect.freezes && !ctx.silence ? { freezes: effect.freezes } : {}),
             ...(effect.burnFromStealth && ctx.fromStealth && !ctx.silence ? { burnAether: true } : {}),
-            ...(effect.vsKind ? { vsKind: effect.vsKind, vsAmount: effect.vsAmount || 0 } : {}) });
+            ...(effect.vsKind ? { vsKind: effect.vsKind, vsAmount: effect.vsAmount || 0 } : {}),
+            // Powerful Fire (Red Wizard): each later hit also stuns them (`hitStun` turns, `hitStunOnly` harmful or helpful
+            // skills), and plays the skill's follow-up animation (`tickFx`).
+            ...(effect.hitStun && !ctx.silence ? { hitStun: effect.hitStun, hitStunOnly: effect.hitStunOnly } : {}),
+            ...(effect.tickFx ? { tickFx: true } : {}) });
         }
         // `delay` (Flame Sword's burn): no hit now, only on the user's next turns.
         if (!effect.delay) hurt(game, source, target, strike((effect.now ?? effect.amount) + vsBonus(game, source, target, effect), true), skill, events, { affliction: true, fromSkill: true });
@@ -1038,7 +1088,10 @@
         } else {
           addStatus(game, source, target, effect, skill, events, { hitsLeft: turns - 1, healMissing: effect.healMissing,
             lowCooldownUp: effect.lowCooldownUp, drainHealth: effect.drainHealth, finalDamage: effect.finalDamage,
-            finish: ctx.silence ? [] : effect.finish, beam: skill.beam,
+            finish: ctx.silence ? [] : effect.finish, resonance: effect.resonance || 0,
+            // Its beam plays again on each later hit, toward the target only (Dualcast's hits on the other enemies, `on`, don't
+            // replay the whole cast for each of them).
+            beam: effect.on ? undefined : skill.beam,
             // `endless` (Marilith's Coil): it keeps hitting until its class or a new Coil ends it.
             ...(effect.endless ? { endless: true, hitsLeft: Infinity, until: Number.MAX_SAFE_INTEGER } : {}) });
           channelTick(game, source, target, effect, skill, events, !effect.endless && turns <= 1, { strike, silence: ctx.silence });
@@ -1359,7 +1412,7 @@
   function channelTick(game, source, target, effect, skill, events, last, { strike = amount => amount, accelerated = false, silence = false } = {}) {
     const amount = strike(effect.amount, classesOf(skill).includes('Affliction'));
     if (effect.drainHealth) leech(game, source, target, amount, skill, events);
-    else hurt(game, source, target, amount, skill, events, { piercing: effect.piercing, fromSkill: true });
+    else hurt(game, source, target, amount, skill, events, { piercing: effect.piercing, notAffliction: Boolean(effect.notAffliction), fromSkill: true, stacks: effect.resonance || 0 });
     if (last && effect.finalDamage && target.alive) {
       hurt(game, source, target, strike(effect.finalDamage), skill, events, { piercing: true, fromSkill: true });
     }
@@ -1442,6 +1495,8 @@
         skill = { ...skill, hits: 1, slowHits: new Set() };
       }
       game.cast = (game.cast || 0) + 1;
+      // Red Wizard: which skill he used this turn (Powerful Fire and Thunder Bolt each do more after the other).
+      unit.usedAt = { ...unit.usedAt, [skill.id]: game.turn };
       // Ruse (kito, Dec 29: "After Knight uses 3 new skills, the next enemy harmful skill used on him will miss. This effect
       // cannot stack"): each new skill he uses counts, while he doesn't already hold the miss; the third gives it to him,
       // and it stays until a skill misses him.
@@ -1703,7 +1758,7 @@
           if (target.side === unit.side) continue;
           const counter = statusesOf(game, target, 'counter').find(status => (!sureHit || !status.miss) && matches(status.against, classesOf(skill)));
           if (!counter) continue;
-          counter.until = game.turn;
+          if (!counter.every) counter.until = game.turn;
           // Evasion Guard's counter makes the skill miss: the guard plays on the Master who set it (`owner`).
           events.push({ type: 'countered', actor: ref(unit), target: ref(target), name: skill.name, by: counter.skill,
             ...(counter.miss ? { miss: true } : {}), owner: ref(owner(counter)) });
@@ -1713,6 +1768,7 @@
           if (counter.stunTurns && unit.alive) {
             addStatus(game, owner(counter), unit, { type: 'stun', turns: counter.stunTurns }, fromStatus(counter), events);
           }
+          if (counter.discount) discountFrom(game, counter, owner(counter), unit, events);
           windCrystal(game, unit, events);
           checkWinner(game);
           caltrops();
@@ -1837,6 +1893,25 @@
     checkWinner(game);
   }
 
+  /**
+   * Reflect (Red Wizard, kito's sheet): "For each enemy countered, 'Dualcast' will cost 1 less random aether for 1 turn. If
+   * all 3 enemies are countered, 'Dualcast' will be free to cast." The discount lasts through the user's next turn.
+   */
+  function discountFrom(game, counter, user, attacker, events) {
+    if (!user?.alive) return;
+    counter.countered = [...new Set([...(counter.countered || []), attacker.slot])];
+    let status = live(game, user, 'discount').find(held => held.discountCast === counter.cast && held.casterSlot === user.slot);
+    if (!status) {
+      status = addStatus(game, user, user, { type: 'discount', turns: 1 }, { name: counter.skill, id: counter.skillId, icon: counter.icon, classes: counter.classes },
+        events, { harmful: false, discountSkill: counter.discount, discountCast: counter.cast });
+    }
+    status.amount = counter.countered.length;
+    status.free = counter.countered.length >= 3;
+    const name = user.fighter.skills.find(skill => skill.id === counter.discount)?.name || 'its skill';
+    events.push({ type: 'discount', target: ref(user), amount: status.amount, free: status.free, skill: name, invisible: status.invisible });
+    game.log.push(status.free ? `${name} is free for ${user.fighter.name} next turn.` : `${name} costs ${status.amount} less random aether for ${user.fighter.name} next turn.`);
+  }
+
   /** One round of the effects above, for the side whose turn it is. */
   function tick(game, side, events) {
     const again = new Set();
@@ -1849,6 +1924,7 @@
         const source = game.teams[status.casterSide][status.casterSlot] || unit;
         const skill = { name: status.skill, id: status.skillId, icon: status.icon, classes: status.classes, unignorable: status.unignorable };
         if (status.kind === 'afflict') {
+          if (status.tickFx) events.push({ type: 'tickFx', actor: ref(source), target: ref(unit), skillId: status.skillId });
           hurt(game, source, unit, status.amount + vsBonus(game, source, unit, status), status.halfDamage ? { ...skill, slowHits: new Set() } : skill, events, { affliction: true, noWrath: status.noWrath });
           if (status.damageDown) lowerDamage(game, source, unit, status.damageDown, skill, events);
           if (status.freezes && unit.alive && !ignores(game, unit, 'freeze')) {
@@ -1856,6 +1932,10 @@
             delayCooldowns(game, unit, status.freezes, events, skill);
           }
           if (status.burnAether) apply(game, source, unit, { type: 'burnAether' }, skill, events, {});
+          if (status.hitStun && unit.alive && (status.unignorable || !ignores(game, unit, 'stun'))) {
+            addStatus(game, source, unit, { type: 'stun', turns: status.hitStun, only: status.hitStunOnly }, skill, events);
+            game.log.push(`${status.skill} stuns ${unit.fighter.name}'s ${status.hitStunOnly ? `${status.hitStunOnly} skills` : 'skills'}.`);
+          }
         }
         if (status.kind === 'randomFollowup') {
           const targets = recipients(game, source, { type: 'damage', on: 'randomEnemy' }, [], skill);

@@ -47,6 +47,10 @@
     electrify: () => 'Electrified',
     // Warmech (kito, Dec 30): War Missiles and Nuclear Strike lock on to them.
     timedHit: () => 'Locked On',
+    // Red Wizard (kito, Dec 30): his Arcane Resonance stacks on them. kito: "add a little blue flame next to the resonance
+    // text that adds a 2nd blue flame at 2 resonance and then explodes the entire text bar and flames at 3": "Resonance"
+    // with one little pixel flame per stack (the effect box shows "2/3"). The blast at 3 is app.js's (Scene.resonanceTag).
+    resonance: status => (status.stacks > 0 ? { text: 'Resonance', flames: status.stacks } : null),
     channel: status => status.classes?.includes('Affliction') ? 'Afflicted' : status.endless ? 'Coiled' : null,
   };
   // Helpful effects with a name over the head (kito, Dec 29: "for being in stealth make sure to put it above the ninja's
@@ -74,12 +78,16 @@
         (!status.harmful && HELPFUL_NAMES[status.kind]))
       .sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
     for (const status of list) {
-      const text = (status.harmful ? NAMES : HELPFUL_NAMES)[status.kind](status);
-      if (!text) continue;
-      const old = shown.get(text);
+      const named = (status.harmful ? NAMES : HELPFUL_NAMES)[status.kind](status);
+      if (!named) continue;
+      // A name can carry little flames after it (the Red Wizard's Resonance): its key changes with their number.
+      const text = typeof named === 'string' ? named : named.text;
+      const flames = typeof named === 'string' ? 0 : named.flames || 0;
+      const key = flames ? `${text} ${flames}` : text;
+      const old = shown.get(key);
       // The same name twice (two afflictions): it only fades when every one of them is paused.
       if (old) { old.halted = old.halted && Boolean(status.halted); continue; }
-      shown.set(text, { key: text, text, kind: status.kind, halted: Boolean(status.halted), source: status.source, skill: status.skill });
+      shown.set(key, { key, text, kind: status.kind, halted: Boolean(status.halted), source: status.source, skill: status.skill, ...(flames ? { flames } : {}) });
     }
     // A full stun already says everything a stun on only harmful or only helpful skills would.
     if (shown.has('Stunned')) { for (const key of [...shown.keys()]) if (key.endsWith(' Stun')) shown.delete(key); }
@@ -107,7 +115,15 @@
       node.className = 'ff-tag is-new';
       node.dataset.key = label.key;
       node.append(label.text);
-      node.addEventListener('animationend', () => node.classList.remove('is-new'), { once: true });
+      for (let i = 0; i < (label.flames || 0); i++) {
+        const flame = doc.createElement('i');
+        flame.className = 'ff-tag-flame';
+        flame.style.setProperty('--n', String(i));
+        node.append(flame);
+      }
+      // Only its own pop counts (a flame's light-up inside it ends sooner and bubbles up).
+      const popped = event => { if (event.target === node) { node.classList.remove('is-new'); node.removeEventListener('animationend', popped); } };
+      node.addEventListener('animationend', popped);
     }
     node.dataset.kind = label.kind;
     node.classList.toggle('is-halted', label.halted);

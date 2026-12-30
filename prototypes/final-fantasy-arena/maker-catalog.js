@@ -98,6 +98,8 @@
         { key: 'vsKind', label: 'More damage if the user made the target', kind: 'status', optional: true },
         n('vsAmount', 'That much more damage', 0, 100, { optional: true }),
         n('consume', 'More damage for each of the user\'s other skills on them, then those effects end (NUKE)', 0, 50, { optional: true }),
+        // Red Wizard (kito, Dec 30): more Arcane Resonance stacks from this hit.
+        n('resonance', 'More Arcane Resonance stacks it gives (needs that passive)', 0, 5, { optional: true }),
         n('extendAfflict', 'Turns its damage adds to the user\'s affliction effects on them (QAKE)', 0, 3, { optional: true }),
         n('extendMax', 'Most turns those affliction effects can have left', 1, 10, { optional: true })] },
     afflict: { name: 'Affliction damage over time', harmful: true, text: 'Affliction damage now and on each of the user\'s next turns. Goes through damage reduction and destructible defense.',
@@ -110,16 +112,22 @@
         { key: 'vsKind', label: 'More damage each hit if the user made the target', kind: 'status', optional: true },
         n('vsAmount', 'That much more damage each hit', 0, 100, { optional: true }),
         n('extraOnHit', 'Extra affliction damage each time the user\'s other skills damage them', 0, 100, { optional: true }),
-        n('extraOnHitMax', 'Most extra hits on each enemy each turn', 1, 10, { optional: true })] },
+        n('extraOnHitMax', 'Most extra hits on each enemy each turn', 1, 10, { optional: true }),
+        // Red Wizard's Powerful Fire (kito, Dec 30): its later hit also stuns, and plays the skill's follow-up animation.
+        n('hitStun', 'Each later hit also stuns them for this many turns', 0, 3, { optional: true }),
+        { key: 'hitStunOnly', label: 'That stun stops', kind: 'select', options: [{ value: '', name: 'Every skill' }, { value: 'harmful', name: 'Only harmful skills' }, { value: 'helpful', name: 'Only helpful skills' }] },
+        { key: 'tickFx', label: 'Plays the skill\'s follow-up animation on each later hit', kind: 'bool' }] },
     randomFollowup: { name: 'Random follow-up hits', text: 'The user hits a random enemy on each of their next turns.',
       params: [n('amount', 'Damage each hit', 0, 100, { default: 10 }), n('turns', 'Duration including the cast turn', 2, 10, { default: 3 })] },
     channel: { name: 'Damage each turn', harmful: true, text: 'Damage now and on each of the user\'s next turns, `turns` hits in all. Its class decides if a stun or invulnerability stops it.',
       params: [n('amount', 'Damage each hit', 0, 100, { default: 10 }), n('turns', 'Hits in all (turns)', 1, 10, { default: 2 }),
         { key: 'piercing', label: 'Piercing', kind: 'bool' }, { key: 'drainHealth', label: 'Steals health instead of dealing damage', kind: 'bool' },
+        { key: 'notAffliction', label: 'Piercing, not affliction, even in an Affliction skill (Dualcast)', kind: 'bool' },
         { key: 'endless', label: 'Keeps hitting every turn until its class ends it (Coil)', kind: 'bool' },
         n('finalDamage', 'Extra piercing damage on the last hit', 0, 100, { optional: true }), n('combo', 'Combo points for the user each hit', 0, 5, { optional: true, needs: 'combo' }),
         { key: 'healMissing', label: 'Heals the user this share of their missing health on the last hit (%)', kind: 'percent', optional: true },
-        n('lowCooldownUp', 'Each hit on a target at 50 health or less adds this many turns to their cooldowns', 0, 3, { optional: true })] },
+        n('lowCooldownUp', 'Each hit on a target at 50 health or less adds this many turns to their cooldowns', 0, 3, { optional: true }),
+        n('resonance', 'More Arcane Resonance stacks each hit gives (Dualcast; needs that passive)', 0, 5, { optional: true })] },
     chain: { name: 'Chain', harmful: true, text: 'Hits now, then jumps to a different enemy on each of the user\'s next turns until every enemy has been hit once.',
       params: [n('amount', 'Damage each hit', 0, 100, { default: 15 }), { key: 'piercing', label: 'Piercing', kind: 'bool' }] },
     leech: { name: 'Steal health', harmful: true, text: 'Takes health straight from them and heals the user that much, now and on each of the user\'s next turns. Ignores damage reduction and destructible defense.',
@@ -160,7 +168,10 @@
       params: [turns(5), against, n('luckOnEnd', 'Luck points for the user when it ends', 0, 3, { optional: true, needs: 'luck' })] },
     counter: { name: 'Counter', text: 'The first harmful skill used on them does nothing (Uncounterable skills get through). Can hurt and stun its user.',
       params: [turns(5), n('amount', 'Damage to the countered user', 0, 100, { optional: true }), n('stun', 'Turns the countered user is stunned', 0, 3, { optional: true }), against,
-        { key: 'miss', label: 'Shows as a miss (Evasion Guard)', kind: 'bool' }] },
+        { key: 'miss', label: 'Shows as a miss (Evasion Guard)', kind: 'bool' },
+        // Red Wizard's Reflect (kito, Dec 30).
+        { key: 'every', label: 'Counters every enemy who uses a new harmful skill on them, not only the first (Reflect)', kind: 'bool' },
+        { key: 'discount', label: 'Skill id of the user\'s that costs 1 less random aether next turn for each enemy countered (free at 3)', kind: 'text', max: 60 }] },
     reflect: { name: 'Reflect', text: 'The first harmful skill used on them lands on its user instead (Unreflectable skills get through).',
       params: [turns(5), against] },
     ignore: { name: 'Ignore', text: 'They ignore stuns, damage or other harmful effects from the enemy team (True skills can\'t be ignored).',
@@ -242,6 +253,9 @@
     { key: 'ifHas', label: 'Only if the target is', kind: 'status', optional: true },
     { key: 'ifNot', label: 'Only if the target is not', kind: 'status', optional: true },
     n('chance', 'Chance it happens (%)', 1, 100, { optional: true }),
+    // Red Wizard (kito, Dec 30): Powerful Fire after Thunder Bolt, and back.
+    { key: 'ifUsedLastTurn', label: 'Only if the user used this skill (its id) on their last turn', kind: 'text', max: 60 },
+    { key: 'unlessUsedLastTurn', label: 'Only if the user did not use this skill (its id) on their last turn', kind: 'text', max: 60 },
     // For a skill used on "One ally or one enemy" (Focused Holy): which side this effect is for.
     { key: 'side', label: 'Only on', kind: 'select', options: [{ value: '', name: 'Either side' }, { value: 'ally', name: 'An ally' }, { value: 'enemy', name: 'An enemy' }] },
   ];
@@ -546,7 +560,7 @@
       case 'defense': return `Gives ${who} ${effect.amount} destructible defense for ${plural(t, 'turn')}.`;
       case 'reduce': return `Gives ${who} ${effect.percent ? `${effect.percent}%` : effect.amount} damage reduction${effect.against ? ` against ${effect.against.join(' and ')} skills` : ''} for ${plural(t, 'turn')}.`;
       case 'invulnerable': return `Makes ${who} invulnerable${effect.against ? ` to ${effect.against.join(' and ')} skills` : ''} for ${plural(t, 'turn')}.`;
-      case 'counter': return `${who[0].toUpperCase()}${who.slice(1)} counters the first harmful skill used on them for ${plural(t, 'turn')}.`;
+      case 'counter': return `${who[0].toUpperCase()}${who.slice(1)} counters ${effect.every ? 'every enemy who uses a new harmful skill on them' : 'the first harmful skill used on them'} for ${plural(t, 'turn')}.`;
       case 'reflect': return `${who[0].toUpperCase()}${who.slice(1)} reflects the first harmful skill used on them for ${plural(t, 'turn')}.`;
       case 'ignore': return `${who[0].toUpperCase()}${who.slice(1)} ignores ${{ stun: 'stuns', damage: 'damage', nonDamage: 'harmful non-damage effects' }[effect.what] || 'harmful effects'} for ${plural(t, 'turn')}.`;
       case 'boost': return `${who[0].toUpperCase()}${who.slice(1)} deals ${effect.amount} more damage for ${plural(t, 'turn')}.`;

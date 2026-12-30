@@ -14,6 +14,21 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-red-wizard',
+    id: '6a211c110000000000000156',
+    date: '2026-12-30',
+    title: 'The Red Wizard joins Final Fantasy Arena',
+    paragraphs: [
+      'The Red Wizard is a new job, the next step for the Red Mage. He mixes black and white magic, and switching between his spells makes each one stronger.',
+      'Powerful Fire deals 15 affliction damage to one enemy, and the following turn a split fireball hits each of the other enemies for 5 affliction damage. If he used Thunder Bolt on his last turn, those split fireballs deal 10 instead and stun their helpful skills for 1 turn. Thunder Bolt deals 20 piercing damage to one enemy and stuns their harmful skills for 1 turn, and if he used Powerful Fire on his last turn, it also paralyzes their cooldowns for 1 turn. Use them one after the other to get both.',
+      'Dualcast is Channeled for 3 turns: each turn it deals 10 piercing damage to one enemy and 5 affliction damage to each of the others. It ends if he uses a new skill or is stunned. Reflect is invisible: for 1 turn, every enemy who uses a new skill on him is countered, so their skill does nothing, and takes 15 affliction damage as his mirror sends a fireball back. Each enemy it counters makes Dualcast cost 1 less random Aether on his next turn, and if all 3 are countered, Dualcast is free.',
+      'His passive, Arcane Resonance, gives an enemy a stack every time he deals them damage, and Dualcast adds 2 more stacks to its main target and 1 more to the others with each hit. Stacks stay for the whole battle and can\'t be cleansed. At 3 stacks they are removed and the enemy takes 15 affliction damage that can\'t be ignored. Over the enemy\'s head it reads Resonance with a little blue flame after it, a second flame joins at 2, and at 3 the whole name and its flames burst apart with the blast. Their effect box shows 1/3 or 2/3, and blue soulflame burns on them as it grows.',
+      'Unlock the Red Wizard by winning 5 battles with the Red Mage on your team. Practice, Quick and Ranked wins count. Admins and testers can play him right away. He faces the enemy team in every animation, and his face, skill and full-body pictures come in both the Pixel and Smooth art settings.',
+    ],
+    sections: [{ character: 'red-wizard' }],
+    link: { text: 'View the Red Wizard in Characters & Skills', href: '/final-fantasy/characters?character=red-wizard' },
+  },
+  {
     key: 'ff-arena-easier-cancel',
     id: '6a211c110000000000000155',
     date: '2026-12-30',

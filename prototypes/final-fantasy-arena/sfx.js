@@ -120,6 +120,11 @@
     'warmech-nuclear-strike': 'big-hit',          // big hit (100_se05), the launch
     'warmech-war-booster-blowback': 'fira',       // Fira (105_se01), the boosters' blast
     'warmech-regenerator': 'heal',                // Heal (103_se04), his self repair
+    'red-wizard-powerful-fire': 'fira',           // Fira (105_se01), the blue fireball
+    'red-wizard-thunder-bolt': 'thundara',        // Thundara, the black and white lightning
+    'red-wizard-dualcast': 'black-magic',         // black magic chant (100_se00), the fire beam
+    'red-wizard-reflect': 'shield-guard',         // shield guard (108_se04), the mirror
+    'red-wizard-arcane-resonance': 'mind-blast',  // the soulflame blast at 3 stacks
   };
   const CLASS_SOUNDS = {
     Physical: 'small-hit',                         // small hit (100_se03)
