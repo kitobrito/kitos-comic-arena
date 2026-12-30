@@ -26,7 +26,7 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
-const { createHash } = require('node:crypto');
+const { createHash, randomUUID } = require('node:crypto');
 const tools = require('./character-edits.js');
 const { roster } = require('./roster.js');
 
@@ -34,15 +34,17 @@ const EDITS = 'ff_character_edits';
 const ART = 'ff_character_edit_art';
 const UNLOCKS = 'ff_admin_unlocks';
 const TESTER_UNLOCKS = 'ff_tester_unlocks';
+const NEWS_POSTS = 'ff_news_posts';
 // Mission characters administrators can play from the start until someone switches them off (kito, Dec 26).
-const ADMIN_UNLOCKED_FROM_THE_START = ['astos', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'barrett-wallace', 'warmech'];
+const ADMIN_UNLOCKED_FROM_THE_START = ['astos', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'warmech'];
 const { canPlay, isAdmin, isTester } = require('./permissions.cjs');
 const PICTURE_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
 const MAX_PICTURE = 4 * 1024 * 1024;
 const MAX_JSON = 256 * 1024;
 
 function readBody(req, limit) {
-    if (Buffer.isBuffer(req.body)) return Promise.resolve(req.body);
+    if (Buffer.isBuffer(req.body)) return req.body.length <= limit ? Promise.resolve(req.body)
+        : Promise.reject(Object.assign(new Error('too large'), { status: 413 }));
     return new Promise((resolve, reject) => {
         const chunks = [];
         let size = 0;
@@ -140,8 +142,45 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
         const rosterScript = method === 'GET' && parts[0] === 'edits.js' && parts.length === 1;
         const rosterArt = method === 'GET' && parts[0] === 'art' && parts.length === 2;
         const admin = isAdmin(user);
-        if (!admin && !rosterScript && !rosterArt) {
+        const newsRoute = parts[0] === 'news' && parts.length === 1;
+        if (newsRoute && !admin && method !== 'GET') return send(res, 403, { error: 'Only administrators can publish news.' });
+        if (!admin && !rosterScript && !rosterArt && !newsRoute) {
             return send(res, 403, { error: 'Only administrators can use the character editor.' });
+        }
+        if (newsRoute) {
+            const store = collection(NEWS_POSTS);
+            if (!store) return send(res, 503, { error: 'News storage is unavailable right now.' });
+            if (method === 'GET') {
+                const posts = await store.find({}, { projection: { _id: 0, createdBy: 0 } }).sort({ createdAt: -1, key: -1 }).toArray();
+                return send(res, 200, { posts });
+            }
+            if (method !== 'POST') return send(res, 405, { error: 'Method not allowed.' });
+            if (req.headers['sec-fetch-site'] === 'cross-site') return send(res, 403, { error: 'Publish news from Fantasy Arena.' });
+            if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] || '')) {
+                return send(res, 415, { error: 'News posts must be submitted as JSON.' });
+            }
+            let body;
+            try {
+                body = JSON.parse((await readBody(req, 32 * 1024)).toString('utf8'));
+            } catch (error) {
+                return send(res, error.status || 400, { error: 'The news post could not be read.' });
+            }
+            const title = typeof body?.title === 'string' ? body.title.trim() : '';
+            const content = typeof body?.content === 'string' ? body.content.trim() : '';
+            if (!title || !content || title.length > 120 || content.length > 6000 || /[\r\n]/.test(title)) {
+                return send(res, 400, { error: 'Enter a title up to 120 characters and a post up to 6,000 characters.' });
+            }
+            // The same submission can be safely retried if a response was lost.
+            const request = typeof body.request === 'string' && /^[a-f0-9-]{36}$/.test(body.request) ? body.request : randomUUID();
+            const key = 'admin-' + request;
+            const createdAt = new Date().toISOString();
+            const post = { key, title, date: createdAt.slice(0, 10), createdAt,
+                paragraphs: content.split(/\r?\n\s*\r?\n/).map(line => line.trim()).filter(Boolean) };
+            await store.updateOne({ _id: key }, { $setOnInsert: { ...post, createdBy: user.username } }, { upsert: true });
+            const stored = await store.findOne({ _id: key });
+            if (stored?.createdBy !== user.username) return send(res, 409, { error: 'Start a new post and try again.' });
+            const { _id, createdBy, ...published } = stored;
+            return send(res, 201, { post: published });
         }
         if (!loaded) await load();
 
@@ -200,7 +239,9 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
                 try { body = JSON.parse((await readBody(req, MAX_JSON)).toString('utf8') || '{}'); } catch (error) {
                     return send(res, error.status || 400, { error: error.status ? 'That is too much to save at once.' : 'The changes could not be read.' });
                 }
-                edit = tools.clean(id, body);
+                const problems = [];
+                edit = tools.clean(id, body, problems);
+                if (problems.length) return send(res, 400, { error: problems.join(' ') });
             }
             if (tools.isEmpty(edit)) await store.deleteOne({ id });
             else await store.replaceOne({ id }, { ...edit, updatedBy: user.username, updatedAt: new Date() }, { upsert: true });
@@ -228,7 +269,7 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
     const handler = function finalFantasyEditor(req, res) {
         handle(req, res).catch((error) => {
             console.error('Final Fantasy editor error:', error);
-            if (!res.headersSent) send(res, 500, { error: 'Something went wrong saving the character. Please try again.' });
+            if (!res.headersSent) send(res, 500, { error: 'Something went wrong. Please try again.' });
         });
     };
     handler.load = load;

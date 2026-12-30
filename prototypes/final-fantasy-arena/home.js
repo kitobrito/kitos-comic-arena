@@ -295,6 +295,38 @@
   }
 
   renderNews();
+  window.FFArenaNewsPosts?.refresh().then(renderNews);
+  const composer = document.getElementById('ff-news-composer');
+  if (composer && window.FFArenaAdminUnlock?.admin) {
+    composer.hidden = false;
+    if (location.hash === '#ff-news-composer') composer.open = true;
+    const form = composer.querySelector('form');
+    const submit = form.querySelector('button');
+    const status = form.querySelector('[role=status]');
+    let pending = null;
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (submit.disabled) return;
+      const title = form.elements.title.value.trim();
+      const content = form.elements.content.value.trim();
+      if (!pending || pending.title !== title || pending.content !== content) {
+        pending = { title, content, request: crypto.randomUUID() };
+      }
+      submit.disabled = true;
+      status.textContent = 'Publishing…';
+      try {
+        await window.FFArenaNewsPosts.publish(pending);
+        renderNews();
+        form.reset();
+        pending = null;
+        status.textContent = 'Published to Fantasy Arena news.';
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        submit.disabled = false;
+      }
+    });
+  }
   renderDrops();
   var ladderReady = renderLadder();
   renderAccount();

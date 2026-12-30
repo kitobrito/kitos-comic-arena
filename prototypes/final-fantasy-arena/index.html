@@ -14,12 +14,13 @@
   <!-- Smooth art setting (kito, Dec 26): swaps the pixel pictures for smooth copies of kito's art. Not deferred, so
        pictures swap as they appear. -->
   <script src="smooth-art.js?v=24"></script>
-  <script defer src="roster.js?v=90"></script>
+  <script defer src="roster.js?v=91"></script>
   <!-- The character editor's saved changes (Characters & Skills page), laid on roster.js. -->
   <script defer src="editor/edits.js"></script>
   <script defer src="missions.js?v=7"></script>
-  <script defer src="engine.js?v=45"></script>
-  <script defer src="news.js?v=138"></script>
+  <script defer src="engine.js?v=46"></script>
+  <script defer src="news.js?v=140"></script>
+  <script defer src="news-posts.js?v=1"></script>
   <script defer src="../scripts/battle-fx.js" data-asset-root="../"></script>
   <script defer src="../scripts/energy-fx.js?v=energy-fx-ff-1"></script>
   <script defer src="music.js?v=7"></script>
@@ -31,7 +32,7 @@
   <script defer src="ranks.js?v=1"></script>
   <script defer src="appearance.js?v=1"></script>
   <script defer src="tetra-disaster.js?v=1"></script>
-  <script defer src="app.js?v=97"></script>
+  <script defer src="app.js?v=98"></script>
 </head>
 <body class="arena-mode-ff" data-energy-word="AETHER">
   <main id="select" class="ff-screen ff-select" aria-label="Character select">
@@ -472,6 +473,7 @@
   </dialog>
   <dialog id="news-dialog" class="ff-panel ff-dialog ff-news" aria-labelledby="news-title">
     <h2 class="ff-heading" id="news-title">News</h2>
+    <a id="ff-compose-news-link" href="/fantasy#ff-news-composer" hidden>Write a news post</a>
     <div id="news-body"></div>
     <div class="ff-dialog-buttons"><button type="button" class="ff-button" data-close>CLOSE</button></div>
   </dialog>

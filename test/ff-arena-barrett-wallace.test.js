@@ -113,18 +113,10 @@ test('Steelskin has permanent defense and temporarily becomes Lifesaver, whose t
   assert.equal(E.statusesOf(game, source, 'defense')[0].left, 20);
 });
 
-test('his mission counts six Job wins in a row and ignores unrelated or local battles', () => {
-  const state = M.fresh();
-  const team = ['red-wizard','astos','warmech'];
-  const record = (won, group = team, mode = 'bot') => M.recordBattle(state, { roster, team: group, mode, won });
-  record(true);
-  record(false, ['astos','lich','warmech']);
-  record(true, team, 'local');
-  assert.equal(M.progress(state, barrett).count, 1);
-  record(false);
-  assert.equal(M.progress(state, barrett).count, 0);
-  for (const mode of ['bot','quick','ranked','bot','quick','ranked']) record(true, team, mode);
-  assert.equal(M.unlocked(state, barrett), true);
+test('Barrett is available with fresh mission progress', () => {
+  assert.equal(barrett.mission, undefined);
+  assert.equal(M.unlocked(M.fresh(), barrett), true);
+  assert.ok(!M.list(roster).some(({ fighter }) => fighter === barrett));
 });
 
 test('art, news, editor, Character Maker and sprites all use the supplied kit', () => {
@@ -148,7 +140,7 @@ test('art, news, editor, Character Maker and sprites all use the supplied kit', 
     assert.deepEqual(result,skill);
   }
   assert.ok(read('art/sprites/barrett-wallace-tetra-disaster.mp4').length>50_000);
-  assert.match(read('editor.cjs').toString(), /ADMIN_UNLOCKED_FROM_THE_START = .*'barrett-wallace'/);
-  assert.equal(news[0].sections[0].character,barrett.id);
+  assert.doesNotMatch(read('editor.cjs').toString(), /ADMIN_UNLOCKED_FROM_THE_START = .*'barrett-wallace'/);
+  assert.equal(news.find(post=>post.key==='ff-arena-barrett-free').sections[0].character,barrett.id);
   assert.equal(new Set(news.map(post=>post.id)).size,news.length);
 });
