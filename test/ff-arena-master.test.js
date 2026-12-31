@@ -43,14 +43,14 @@ test('the Master is a Job with the kit on kito\'s sheet, unlocked through the Bl
     'Evasion Guard|vitality|2|Physical,Instant,Invisible',
   ]);
   assert.equal(master.passive, undefined);
-  assert.deepEqual(master.mission, { id: 'master', minLevel: 6, name: 'Path of the Master', wins: 5, characters: ['monk'], text: master.mission.text });
+  assert.deepEqual(master.mission, { id: 'master', minLevel: 1, name: 'The Fruits Of My Training', wins: 5, characters: ['monk'], modes: ['ranked', 'quick'], text: master.mission.text });
   assert.match(master.skills[BREATH].description, /Retaliatory Strikes costs 1 random Aether/);
   assert.ok(roster.indexOf(master) === roster.findIndex(f => f.id === 'ninja') + 1, 'after the Ninja');
 });
 
 test('his mission: 5 wins with the Black Belt on the team', () => {
   const state = missions.fresh();
-  const play = (won, team = ['monk', 'warrior', 'thief']) => missions.recordBattle(state, { roster, team, won, mode: 'bot' });
+  const play = (won, team = ['monk', 'warrior', 'thief']) => missions.recordBattle(state, { roster, team, won, mode: 'ranked' });
   for (let i = 0; i < 4; i++) play(true);
   play(false);
   play(true, ['warrior', 'thief', 'red-mage']);
