@@ -292,6 +292,37 @@
     return out;
   }
 
+  function cleanMission(base, body, problems) {
+    if (!base || !body || typeof body !== 'object' || Array.isArray(body)) {
+      problems.push('Select an existing unlock mission to edit.');
+      return {};
+    }
+    const name = typeof body.name === 'string' ? body.name.trim().replace(/\s+/g, ' ') : '';
+    const { wins, streak, minLevel } = body;
+    if (!name || name.length > 60) problems.push('Enter a mission name up to 60 characters.');
+    if (!Number.isInteger(wins) || wins < 1 || wins > 100) problems.push('Set total wins between 1 and 100.');
+    if (!Number.isInteger(streak) || streak < 0 || streak > wins) problems.push('Set consecutive wins between 0 and the total wins goal.');
+    if (!Number.isInteger(minLevel) || minLevel < 1 || minLevel > 46 || (minLevel - 1) % 5) {
+      problems.push('Choose a required rank from the list.');
+    }
+    if (problems.length) return {};
+    const change = {};
+    if (name !== base.name) change.name = name;
+    if (minLevel !== (base.minLevel || 1)) change.minLevel = minLevel;
+    if (wins !== base.wins) change.wins = wins;
+    if (streak !== (base.streak || 0)) change.streak = streak;
+    if ('wins' in change || 'streak' in change) {
+      const { MODES, missionText } = catalog();
+      const modes = base.modes || MODES.map(({ id }) => id);
+      const targetName = id => original(id)?.name.replace(/ \(FF[^)]*\)$/, '') || id;
+      change.text = missionText({ wins, modes, groups: base.groups || (base.group ? [base.group] : []),
+        characters: base.characters || [], need: base.need, inRow: Boolean(base.inRow || streak === wins) }, targetName);
+      if (streak && streak < wins) change.text += ` The wins must include ${streak} in a row.`;
+      if (base.requiresMission) change.text += ` Unlock ${targetName(base.requiresMission)} first.`;
+    }
+    return change;
+  }
+
   /** Keeps only well-formed fields that differ from the character as roster.js wrote it. Null if unknown. */
   function clean(id, body, problems = []) {
     const base = original(id);
@@ -320,6 +351,10 @@
       if (changed) passive.numbers = changed;
       if (Object.keys(passive).length) edit.passive = passive;
     }
+    if (body.mission !== undefined) {
+      const mission = cleanMission(base.mission, body.mission, problems);
+      if (Object.keys(mission).length) edit.mission = mission;
+    }
     const skills = {};
     for (const skill of skillsOf(base)) {
       const change = body.skills?.[skill.id];
@@ -336,7 +371,8 @@
   function restore(fighter) {
     const base = original(fighter.id);
     if (!base) return;
-    for (const key of ['name', 'description', 'portrait', 'render']) fighter[key] = base[key];
+    for (const key of ['name', 'description', 'portrait', 'render', 'unlock']) fighter[key] = base[key];
+    if (base.mission) fighter.mission = clone(base.mission); else delete fighter.mission;
     if (base.portraitSmooth) fighter.portraitSmooth = base.portraitSmooth; else delete fighter.portraitSmooth;
     if (fighter.passive && base.passive) for (const key of Object.keys(base.passive)) fighter.passive[key] = clone(base.passive[key]);
     const bases = new Map(skillsOf(base).map((skill) => [skill.id, skill]));
@@ -369,6 +405,10 @@
 
   function layOn(fighter, edit) {
     for (const key of ['name', 'description', 'portrait', 'render']) if (edit[key]) fighter[key] = edit[key];
+    if (edit.mission && fighter.mission) {
+      Object.assign(fighter.mission, clone(edit.mission));
+      if (edit.mission.name) fighter.unlock = `Mission: ${fighter.mission.name}`;
+    }
     if (edit.portrait && edit.portraitSmooth) fighter.portraitSmooth = edit.portraitSmooth;
     if (edit.passive && fighter.passive) {
       for (const key of ['name', 'description', 'icon']) if (edit.passive[key]) fighter.passive[key] = edit.passive[key];

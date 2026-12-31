@@ -33,6 +33,7 @@ test('Barrett Wallace (FF7) follows the last Job with his kit from the sheet', (
   assert.equal(roster[jobIndex], barrett);
   assert.equal(roster[jobIndex - 1].id, 'red-wizard');
   assert.equal(barrett.name, 'Barrett Wallace (FF7)');
+  assert.equal(barrett.job, 'Hero');
   assert.deepEqual(barrett.skills.map(skill => [skill.name, skill.cost, skill.cooldown, skill.classes, skill.target]), [
     ['Gatling Gun', ['random'], 0, ['Physical','Instant'], 'randomEnemy'],
     ['Catastrophe', ['random','random','random'], 0, ['Physical','Instant'], 'enemy'],

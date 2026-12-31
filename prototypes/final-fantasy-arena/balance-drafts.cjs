@@ -4,6 +4,7 @@ const { isDeepStrictEqual } = require('node:util');
 const { aether } = require('./roster.js');
 const { TARGETS, RECIPIENTS, EFFECTS, CONDITIONS, STATUS_KINDS } = require('./maker-catalog.js');
 const tools = require('./character-edits.js');
+const ranks = require('./ranks.js');
 
 const nameOf = (options, id) => options.find(entry => entry.id === id)?.name || id;
 const nameOfEffect = effect => EFFECTS[effect.type]?.name || effect.label || effect.type;
@@ -91,6 +92,15 @@ module.exports = function balanceDraft(before, after) {
     passive = lines.length > 0;
     if (passive) blocks.push(`Passive: ${after.passive.name}\n${lines.join('\n')}`);
   }
+  if (before.mission && after.mission) {
+    const lines = [];
+    transition(lines, 'Name', before.mission.name, after.mission.name);
+    transition(lines, 'Total wins', before.mission.wins, after.mission.wins);
+    transition(lines, 'Consecutive wins', before.mission.streak || 0, after.mission.streak || 0, value => value || 'None');
+    transition(lines, 'Required rank', before.mission.minLevel || 1, after.mission.minLevel || 1,
+      level => `${ranks.forLevel(level).name} (Level ${level})`);
+    if (lines.length) blocks.push(`Unlock mission: ${after.mission.name}\n${lines.join('\n')}`);
+  }
   const oldSkills = new Map(tools.skillsOf(before).map(skill => [skill.id, skill]));
   for (const skill of tools.skillsOf(after)) {
     const lines = skillChanges(before, oldSkills.get(skill.id), skill);
@@ -109,7 +119,7 @@ module.exports.compose = function compose(draft) {
   const sections = new Map();
   const paragraphs = draft.changes.map(({ name, character, skills, passive, blocks }, index) => {
     const previous = sections.get(character);
-    sections.set(character, { character, skills: [...new Set([...(previous?.skills || []), ...skills])],
+    if (skills.length || passive) sections.set(character, { character, skills: [...new Set([...(previous?.skills || []), ...skills])],
       passive: Boolean(previous?.passive || passive) });
     return `${index + 1}. ${name}\n${blocks.join('\n\n')}`;
   });

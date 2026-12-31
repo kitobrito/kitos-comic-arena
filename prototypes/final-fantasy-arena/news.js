@@ -14,6 +14,17 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-mission-editor-hero',
+    id: '6a211c110000000000000170',
+    date: '2026-12-31',
+    title: 'Edit unlock missions on the site',
+    paragraphs: [
+      'Administrators can update mission names, win goals, streak requirements, and ranks from the Character Editor. Saved mission changes also appear in the shared balance news draft.',
+      'Barrett Wallace (FF7) now carries the Hero title.',
+    ],
+    link: { text: 'Open Characters & Skills', href: '/fantasy/characters' },
+  },
+  {
     key: 'ff-arena-job-unlock-missions',
     id: '6a211c11000000000000016f',
     date: '2026-12-31',
