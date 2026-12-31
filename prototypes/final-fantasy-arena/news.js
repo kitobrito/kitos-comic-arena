@@ -14,6 +14,18 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-marilith-sword-slash',
+    id: '6a211c11000000000000016a',
+    date: '2026-12-31',
+    title: 'Marilith’s Sword Slash keeps dealing damage',
+    paragraphs: [
+      'Sword Slash deals 5 piercing damage to one enemy now and again on each of Marilith’s next two turns.',
+      'With Flame Sword active, Sword Slash deals 10 affliction damage to all enemies, and each enemy burns for 5 on each of her next two turns. Reapplying either effect refreshes its duration. Wrath of a Snake boosts the opening hit in either version.',
+    ],
+    sections: [{ character: 'marilith', skills: ['marlith-sword-slash', 'marlith-flame-sword', 'marlith-wrath-of-a-snake'] }],
+    link: { text: 'View Marilith in Characters & Skills', href: '/fantasy/characters?character=marilith' },
+  },
+  {
     key: 'ff-arena-black-belt-flurry',
     id: '6a211c110000000000000169',
     date: '2026-12-31',

@@ -52,38 +52,87 @@ test('Marilith is a Boss with the kit kito wrote, unlocked by 10 wins with Lich 
   assert.ok(ids.indexOf('marilith') < ids.indexOf('tiamat'));
 });
 
-test('Sword Slash deals 10 to one enemy', () => {
+test('Sword Slash deals piercing damage now and on each of the next two turns', () => {
   const { game, foes } = setup();
-  cast(game, 0, SLASH, foe(0));
+  foes[0].statuses.push({ kind: 'reduce', amount: 10, until: 99 });
+  const events = cast(game, 0, SLASH, foe(0));
+  assert.equal(events.some(event => event.type === 'crit'), false);
+  assert.deepEqual(hp(foes), [95, 100, 100]);
+  round(game);
   assert.deepEqual(hp(foes), [90, 100, 100]);
+  round(game);
+  assert.deepEqual(hp(foes), [85, 100, 100]);
+  round(game);
+  assert.deepEqual(hp(foes), [85, 100, 100]);
 });
 
-test('Flame Sword: Sword Slash hits every enemy for 10, then burns each for 5 affliction damage on her next turn only', () => {
+test('Sword Slash follow-ups refresh on the same enemy and can run on different enemies', () => {
+  const { game, foes } = setup();
+  cast(game, 0, SLASH, foe(0));
+  round(game);
+  cast(game, 0, SLASH, foe(0));
+  round(game);
+  assert.deepEqual(hp(foes), [80, 100, 100]);
+  cast(game, 0, SLASH, foe(1));
+  round(game);
+  assert.deepEqual(hp(foes), [75, 90, 100]);
+  round(game);
+  assert.deepEqual(hp(foes), [75, 85, 100]);
+});
+
+test('Flame Sword deals affliction damage to all enemies and burns twice after the initial hit', () => {
   const { game, her, foes } = setup();
   assert.equal(engine.targets(game, her, SLASH).mode, 'one');
   cast(game, 0, FLAME);
   round(game);
   assert.equal(engine.targets(game, her, SLASH).mode, 'all');
-  foes[1].statuses.push({ kind: 'reduce', amount: 5, until: 99 });
-  cast(game, 0, SLASH);
-  assert.deepEqual(hp(foes), [90, 95, 90], 'no burn yet; reduction works on the slash');
+  foes[1].statuses.push({ kind: 'reduce', amount: 15, until: 99 });
+  const events = cast(game, 0, SLASH);
+  assert.ok(events.filter(event => event.type === 'damage').every(event => event.affliction));
+  assert.deepEqual(hp(foes), [90, 90, 90]);
+  assert.ok(foes.every(unit => !engine.has(game, unit, 'bleed')));
   round(game);
-  assert.deepEqual(hp(foes), [85, 90, 85], 'the burn is affliction damage, so reduction does nothing');
-  round(game);
-  assert.deepEqual(hp(foes), [85, 90, 85], 'and it burns once');
-  // Flame Sword lasts 2 turns the arena's way: by now it has ended.
   assert.equal(engine.targets(game, her, SLASH).mode, 'one');
+  assert.deepEqual(hp(foes), [85, 85, 85]);
+  round(game);
+  assert.deepEqual(hp(foes), [80, 80, 80]);
+  round(game);
+  assert.deepEqual(hp(foes), [80, 80, 80]);
 });
 
-test('the burn gets nothing from Wrath of a Snake, but the slash does (kito, Dec 28)', () => {
+test('Reapplying Flame Sword burn refreshes it without stacking', () => {
   const { game, her, foes } = setup();
-  her.wrath = 3;
   cast(game, 0, FLAME);
   round(game);
   cast(game, 0, SLASH);
-  assert.deepEqual(hp(foes), [75, 75, 75], '10 + 15');
+  her.statuses.find(status => status.mode === 'flame-sword').until += 2;
   round(game);
-  assert.deepEqual(hp(foes), [70, 70, 70], 'the burn stays 5');
+  cast(game, 0, SLASH);
+  assert.deepEqual(hp(foes), [75, 75, 75]);
+  round(game);
+  assert.deepEqual(hp(foes), [70, 70, 70]);
+  round(game);
+  assert.deepEqual(hp(foes), [65, 65, 65]);
+  round(game);
+  assert.deepEqual(hp(foes), [65, 65, 65]);
+});
+
+test('Wrath boosts only the opening hit of either version of Sword Slash', () => {
+  for (const flame of [false, true]) {
+    const { game, her, foes } = setup();
+    her.wrath = 5;
+    if (flame) {
+      cast(game, 0, FLAME);
+      round(game);
+    }
+    cast(game, 0, SLASH, flame ? undefined : foe(0));
+    const afterHit = flame ? 65 : 70;
+    assert.equal(foes[0].hp, afterHit);
+    round(game);
+    assert.equal(foes[0].hp, afterHit - 5);
+    round(game);
+    assert.equal(foes[0].hp, afterHit - 10);
+  }
 });
 
 test('Coil hits every turn and goes through invulnerability (Bypassing)', () => {
@@ -152,7 +201,7 @@ test('Wrath of a Snake: each enemy skill that damages her adds a stack, +5 to al
   assert.equal(her.hp, 80);
   nextTurn(game);
   cast(game, 0, SLASH, foe(0));
-  assert.equal(foes[0].hp, 85, '10 + 5');
+  assert.equal(foes[0].hp, 90, '5 + 5');
   // Five more hits: the stacks stop at 5.
   for (let i = 0; i < 5; i++) {
     nextTurn(game);
