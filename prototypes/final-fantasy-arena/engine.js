@@ -44,6 +44,7 @@
   // Pickpocket's five items, in the order kito listed them.
   const ITEMS = ['health', 'mana', 'knife', 'ring', 'coin'];
   const MAX_HP = 100;
+  const maxHealth = unit => unit.fighter.hpMax ?? MAX_HP;
   const EXCHANGE_COST = 2;
   const TETRA_PRESENTATION = { duration: 23850, portal: 3000, impact: 21133, lead: 2200 };
 
@@ -110,7 +111,7 @@
       turn: 0, firstSide: firstSide ? 1 : 0, winner: null, random, catalog,
       aether: [emptyPool(), emptyPool()], lastGain: [[], []], log: [],
       teams: teams.map((team, side) => team.map((id, slot) => ({
-        id, side, slot, fighter: catalog.get(id), hp: MAX_HP, alive: true, statuses: [], readyAt: [0, 0, 0, 0], readyBy: {},
+        id, side, slot, fighter: catalog.get(id), hp: catalog.get(id).hpMax ?? MAX_HP, alive: true, statuses: [], readyAt: [0, 0, 0, 0], readyBy: {},
         combo: 0, affinity: null, affinitiesLeft: [], luck: catalog.get(id).passive?.luckStart || 0, jack: null, cooldownUp: {}, wrath: 0,
         tool: null, used: {}, limit: 0, limitOverflow: 0,
       }))),
@@ -541,7 +542,7 @@
     const before = target.hp;
     if (amount > 0 && !has(game, target, 'healBlock')) {
       const bonus = statusesOf(game, target, 'cap')[0]?.healBonus || 0;
-      target.hp = Math.min(MAX_HP, target.hp + Math.round((amount + bonus) * healingMultiplier(game, target)));
+      target.hp = Math.min(maxHealth(target), target.hp + Math.round((amount + bonus) * healingMultiplier(game, target)));
     }
     return target.hp - before;
   }
@@ -952,7 +953,7 @@
     const guard = statusesOf(game, target, 'guardian')[0];
     if (!guard) return false;
     guard.until = game.turn;
-    target.hp = Math.min(MAX_HP, guard.revive || 30);
+    target.hp = Math.min(maxHealth(target), guard.revive || 30);
     target.savedCast = game.casting ? game.cast : null;
     const keeper = game.teams[guard.casterSide]?.[guard.casterSlot] || target;
     // Seen by everyone once it saves them (the skill itself is Invisible): the invulnerability isn't hidden.
@@ -1122,7 +1123,7 @@
       }) });
     let damage = carapace ? 10 : 5 + (empowered || voltaic ? 10 : venomous ? 5 : 0);
     if (revised && empowered) {
-      const missing = MAX_HP - target.hp;
+      const missing = maxHealth(target) - target.hp;
       const bonusPercent = target.hp <= 40 ? missing : Math.floor(missing / 2);
       damage = Math.round(damage * (100 + bonusPercent) / 100);
     }
@@ -1453,7 +1454,7 @@
       }
       // Focused Holy on an ally (`mend`): heals now, then again as the user ends each of their next turns.
       case 'mend':
-        mend(game, source, target, effect.amount, skill, events);
+        if (!effect.delayed) mend(game, source, target, effect.amount, skill, events);
         if ((effect.turns || 1) > 1) addStatus(game, source, target, effect, skill, events);
         break;
       // Guardian Spirit: the angel heals them now and as its user ends each of their next turns, and saves them from
@@ -1651,7 +1652,7 @@
   function channelHit(game, source, target, { healMissing = 0, lowCooldownUp = 0, last = false }, skill, events) {
     if (lowCooldownUp && target.alive && target.hp <= LOW_HP) delayCooldowns(game, target, lowCooldownUp, events, skill);
     if (last && healMissing && source.alive) {
-      const healed = restoreHealth(game, source, Math.round((MAX_HP - source.hp) * healMissing));
+      const healed = restoreHealth(game, source, Math.round((maxHealth(source) - source.hp) * healMissing));
       events.push({ type: 'heal', target: ref(source), amount: healed, hp: source.hp, skill: skill.name });
       game.log.push(`${source.fighter.name}'s ${skill.name} heals him for ${healed}.`);
     }
@@ -2462,7 +2463,7 @@
   }
 
   return {
-    AETHER, AETHER_WORDS, COST_TYPES, MAX_HP, EXCHANGE_COST, ITEMS, HARMFUL, DAMAGING, DAMAGE_CLASSES, ACTION_TYPES, TAGS, IGNORES,
+    AETHER, AETHER_WORDS, COST_TYPES, MAX_HP, maxHealth, EXCHANGE_COST, ITEMS, HARMFUL, DAMAGING, DAMAGE_CLASSES, ACTION_TYPES, TAGS, IGNORES,
     TETRA_PRESENTATION, limitBreak, classesOf, actionOf, tagged, bypassing, halted, effectsOn, stealthed, sided, stunnedClass,
     LOW_HP, create, active, unitAt, living, statusesOf, has, invulnerable, stunned, blocked, skillAt, modeStacks, total, affordable, autoPayment, targets, usable,
     cooldownLeft, effectiveSkill, affinityMatch, planCosts, checkPlan, checkPayment, execute, endTurn, exchange, surrender,

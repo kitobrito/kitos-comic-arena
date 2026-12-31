@@ -260,8 +260,10 @@
   // server redraw just these, not the whole character select (kito, Dec 29: picking a mode lagged on iPhone and
   // sometimes took two taps while the whole screen was being redrawn every few seconds).
   function renderMatchBar() {
-    $('#start').disabled = pick.team.length !== 3 || Boolean(online.queue) || Boolean(online.invite) || (pick.mode === 'private' && !online.privateTo);
+    $('#trial-mode').hidden = !missionState.astosTrial?.ready;
+    $('#start').disabled = online.soloStarting || pick.team.length !== 3 || Boolean(online.queue) || Boolean(online.invite) || (pick.mode === 'private' && !online.privateTo);
     $('#start').textContent = pick.mode === 'private' ? (online.invite ? 'Invite Sent' : online.privateTo ? `Invite ${online.privateTo}` : 'Pick a Player')
+      : pick.mode === 'astos-trial' ? 'Fight Astos'
       : isOnline(pick.mode) ? `Find ${pick.mode === 'ranked' ? 'a Ranked' : 'a Quick'} Game` : 'Start Match';
     document.querySelectorAll('#modes button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.mode === pick.mode)));
     renderOnlineInfo();
@@ -441,7 +443,29 @@
     if ($('#missions-dialog').open) renderMissions();
   }
 
+  function syncTrial(next) {
+    if (!next) return;
+    const previous = missionState.astosTrial;
+    if (previous && ['goal', 'streak', 'cleared', 'ready'].every(key => next[key] === previous[key])) return;
+    missionState.astosTrial = next;
+    if (!battle.game) renderSelect();
+    if ($('#missions-dialog').open) renderMissions();
+  }
+
+  function chooseTrial() {
+    if ($('#missions-dialog').open) $('#missions-dialog').close();
+    pick.mode = 'astos-trial';
+    if (battle.game) backToSelect();
+    else renderMatchBar();
+    $('#start').focus();
+  }
+
   function unlockOffer(fighter) {
+    if (fighter.mission.encounter) {
+      const trial = missionState.astosTrial;
+      return trial?.ready ? el('button', { type: 'button', class: 'ff-button', onclick: chooseTrial },
+        trial.cleared ? 'Replay The Dark Elf trial' : 'Choose a team for The Dark Elf trial') : null;
+    }
     if (unlockAccount?.purchased.includes(fighter.id)) return el('p', { class: 'ff-hint' }, 'Unlocked with Character Unlock Points.');
     if (!isLocked(fighter)) return null;
     const level = M.requiredLevel(fighter.mission);
@@ -485,7 +509,7 @@
           el('p', { class: 'ff-hint' }, `Reward: ${fighter.name}`), missionBars(now), unlockOffer(fighter),
           !now.done && accessNote(fighter) ? el('p', { class: 'ff-mission-admin' }, accessNote(fighter)) : null));
     }) : [el('p', {}, 'No missions yet.')]),
-    el('p', { class: 'ff-hint' }, 'Mission progress is saved in this browser. Character Unlock Points and purchases are saved to your account.'));
+    el('p', { class: 'ff-hint' }, 'The Dark Elf trial and Character Unlock Points are saved to your account. Other mission progress is saved in this browser.'));
   }
 
   function renderLegend() {
@@ -498,8 +522,8 @@
     view: 'ally', focus: { ally: 0, enemy: 0 }, effectsOf: null, shown: null, lastAetherAnimationTurn: -1 };
   // Ranked and Quick games are against other players (or a stand-in from the shared bot list), through the server.
   // So are private battles, against a player you invited by name (or who invited you).
-  const isOnline = mode => mode === 'ranked' || mode === 'quick' || mode === 'private' || mode === 'tournament';
-  const onlineLabel = mode => (mode === 'ranked' ? 'Ranked' : mode === 'private' ? 'Private battle' : mode === 'tournament' ? 'Tournament' : 'Quick game');
+  const isOnline = mode => ['ranked', 'quick', 'private', 'tournament', 'practice', 'astos-trial'].includes(mode);
+  const onlineLabel = mode => ({ ranked: 'Ranked', private: 'Private battle', tournament: 'Tournament', practice: 'Practice', 'astos-trial': 'Astos trial' }[mode] || 'Quick game');
   const viewSide = () => (battle.mode === 'bot' ? 0 : isOnline(battle.mode) ? battle.side : E.active(battle.game));
   const humanTurn = () => battle.game && battle.game.winner === null && (battle.mode === 'local' || E.active(battle.game) === (isOnline(battle.mode) ? battle.side : 0));
   const unit = ref => E.unitAt(battle.game, ref);
@@ -511,8 +535,9 @@
 
   function startMatch() {
     if (pick.mode === 'private') return sendInvite();
+    if (pick.mode === 'astos-trial' || (pick.mode === 'bot' && online.me)) return startSolo(pick.mode === 'bot' ? 'practice' : pick.mode);
     if (isOnline(pick.mode)) return joinQueue(pick.mode);
-    const others = [...roster].sort(() => Math.random() - 0.5).slice(0, 3).map(fighter => fighter.id);
+    const others = roster.filter(fighter => !fighter.mission?.encounter).sort(() => Math.random() - 0.5).slice(0, 3).map(fighter => fighter.id);
     battle.mode = pick.mode;
     battle.names = pick.mode === 'bot' ? ['You', 'Computer'] : ['Player 1', 'Player 2'];
     battle.side = 0; battle.online = null; battle.players = null;
@@ -630,9 +655,10 @@
 
   function hpBox(fighterUnit) {
     const hp = hpOf(fighterUnit);
-    const box = el('div', { class: 'ff-hp' }, el('span', {}, 'HP'), el('b', {}, `${hp}/${E.MAX_HP}`),
-      el('div', { class: 'ff-gauge' }, el('i', { style: `width:${hp}%` })));
-    hpColor(box, hp);
+    const max = E.maxHealth(fighterUnit);
+    const box = el('div', { class: 'ff-hp', dataset: { maxHp: String(max) } }, el('span', {}, 'HP'), el('b', {}, `${hp}/${max}`),
+      el('div', { class: 'ff-gauge' }, el('i', { style: `width:${100 * hp / max}%` })));
+    hpColor(box, hp, max);
     const limit = limitGauge(fighterUnit);
     if (limit) {
       box.classList.add('ff-hp-with-limit');
@@ -641,8 +667,8 @@
     return box;
   }
   // Health bar colour blends with health: green at full, yellow at half, red near 0 (hue 120 down to 0).
-  function hpColor(box, hp) {
-    const share = Math.max(0, Math.min(1, hp / E.MAX_HP));
+  function hpColor(box, hp, max) {
+    const share = Math.max(0, Math.min(1, hp / max));
     box.style.setProperty('--hp-h', String(Math.round(share * 120)));
   }
   function setHp(ref, hp) {
@@ -651,9 +677,10 @@
   function setHpOn(card, hp) {
     const box = card.querySelector('.ff-hp');
     if (!box) return;
-    box.querySelector('b').textContent = `${hp}/${E.MAX_HP}`;
-    box.querySelector('.ff-gauge > i').style.width = `${hp}%`;
-    hpColor(box, hp);
+    const max = Number(box.dataset.maxHp) || E.MAX_HP;
+    box.querySelector('b').textContent = `${hp}/${max}`;
+    box.querySelector('.ff-gauge > i').style.width = `${100 * hp / max}%`;
+    hpColor(box, hp, max);
   }
 
   function card(fighterUnit, targetable) {
@@ -869,7 +896,7 @@
     const game = battle.game;
     if (!game) return [];
     const list = shownEffects(fighterUnit);
-    return [el('b', { class: 'ff-tip-title' }, fighterUnit.fighter.name), el('span', { class: 'ff-tip-tag' }, `${hpOf(fighterUnit)}/${E.MAX_HP} health`),
+    return [el('b', { class: 'ff-tip-title' }, fighterUnit.fighter.name), el('span', { class: 'ff-tip-tag' }, `${hpOf(fighterUnit)}/${E.maxHealth(fighterUnit)} health`),
       ...(list.length ? list.map(status => {
         const left = Math.max(1, Math.ceil((status.until - game.turn - (['stealth', 'fog'].includes(status.kind) ? 1 : 0)) / 2));
         return el('p', { class: 'ff-rich ff-tip-line' }, el('b', {}, `${status.skill}: `), statusLine(status), el('span', { class: 'ff-tip-hint' }, ` ${effectTime(status, left)}.`));
@@ -985,7 +1012,7 @@
       const player = battle.players[side];
       stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Level'), el('b', {}, String(player.level))));
     }
-    stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Team health'), el('b', {}, `${health}/${team.length * E.MAX_HP}`)));
+    stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Team health'), el('b', {}, `${health}/${team.reduce((sum, fighterUnit) => sum + E.maxHealth(fighterUnit), 0)}`)));
     stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Standing'), el('b', {}, `${up} of ${team.length}`)));
     // The enemy's aether stays hidden (kito, Dec 27), so you can't read what they can afford.
     if (showsAetherOf(side)) stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Aether'), el('b', { class: 'pb-opp-aether' },
@@ -994,7 +1021,7 @@
       type: 'button', class: `pb-opp-char${standing(fighterUnit) ? '' : ' is-dead'}`, 'aria-label': `Read about ${fighterUnit.fighter.name}`,
       onclick: () => phoneCardClick(fighterUnit),
     }, el('img', { src: faceOf(fighterUnit), alt: '' }), nameTile(fighterUnit.fighter.name),
-    el('small', {}, standing(fighterUnit) ? `HP ${hpOf(fighterUnit)}/${E.MAX_HP}` : 'KO')))));
+    el('small', {}, standing(fighterUnit) ? `HP ${hpOf(fighterUnit)}/${E.maxHealth(fighterUnit)}` : 'KO')))));
     return lines;
   }
   function battleAvatar(side) {
@@ -2431,7 +2458,7 @@
     }
     if (fighterUnit.fighter.passive && standing(fighterUnit)) return showPassive(fighterUnit);
     info(el('h3', {}, fighterUnit.fighter.name), el('p', { class: 'ff-info-title' }, titleOf(fighterUnit.fighter)), el('p', { class: 'ff-rich' }, rich(fighterUnit.fighter.description)),
-      el('p', { class: 'ff-hint' }, `${hpOf(fighterUnit)}/${E.MAX_HP} health${standing(fighterUnit) ? '' : ' · defeated'}`));
+      el('p', { class: 'ff-hint' }, `${hpOf(fighterUnit)}/${E.maxHealth(fighterUnit)} health${standing(fighterUnit) ? '' : ' · defeated'}`));
   }
 
   // ---- Turns -----------------------------------------------------------------------------------
@@ -3477,7 +3504,7 @@
     const won = solo ? game.winner === viewSide() : true;
     if (battle.mode === 'bot') { reportPractice(game, won); }
     // Missions: a practice, Quick or Ranked win with a job character on your team counts toward the Vampire Lord.
-    const moved = M && battle.mode !== 'tournament' ? M.recordBattle(missionState, { roster, team: game.teams[viewSide()].map(fighterUnit => fighterUnit.id), mode: battle.mode, won, level: unlockAccount?.level || 1 }) : [];
+    const moved = M && battle.mode !== 'tournament' ? M.recordBattle(missionState, { roster, team: game.teams[viewSide()].map(fighterUnit => fighterUnit.id), mode: battle.mode === 'practice' ? 'bot' : battle.mode, won, level: unlockAccount?.level || 1 }) : [];
     if (moved.length) M.save(missionState);
     defaultInfo();
     $('#end-title').textContent = solo ? (won ? 'VICTORY' : 'DEFEAT') : `${battle.names[game.winner].toUpperCase()} WINS`;
@@ -3486,7 +3513,9 @@
       : `${battle.names[game.winner]} takes the battle.`;
     $('#end-ranked').replaceChildren();
     $('#end-unlock-points').replaceChildren();
-    if (['ranked', 'quick'].includes(battle.mode)) showOnlineResult(battle.online?.id);
+    $('#end-trial-note').textContent = '';
+    $('#end-trial').hidden = true;
+    if (['ranked', 'quick', 'practice', 'astos-trial'].includes(battle.mode)) showOnlineResult(battle.online?.id);
     $('#end-mission').replaceChildren(...moved.map(entry => el('p', { class: `ff-end-mission${entry.justDone ? ' is-done' : ''}` },
       entry.justDone ? `Mission complete! ${entry.fighter.name} is unlocked.` : entry.each ? `Mission: ${entry.count} of ${entry.goal} character streaks complete for ${entry.fighter.name}.` : entry.reset ? `Mission: the wins in a row toward ${entry.fighter.name} start again.`
         : `Mission: ${entry.count} of ${entry.goal} wins toward ${entry.fighter.name}.`,
@@ -3504,7 +3533,7 @@
   // matchmaking.cjs on the server matches two queued players, or a stand-in from the shared bot list once
   // nobody has turned up. It keeps the battle's seed and every turn; this page builds the same battle from
   // them, sends its own turns and plays the other player's as they arrive.
-  const online = { me: null, queue: null, error: '', poll: null,
+  const online = { me: null, queue: null, error: '', poll: null, soloStarting: false,
     // Private battles: the invite you sent, the invites sent to you, the player you picked and the search.
     invite: null, invites: [], privateTo: null, players: null, search: '', searchSeq: 0, searchTimer: null };
   async function api(path, body) {
@@ -3694,6 +3723,7 @@
     const state = given || (await api('state')).body;
     if (!state || !state.me) return;
     online.me = state.me;
+    syncTrial(state.astosTrial);
     syncUnlocks(state.unlocks);
     online.queue = state.queue;
     const hadInvites = online.invites.map(invite => invite.from).join();
@@ -3712,6 +3742,17 @@
     renderMatchBar();
     // Keep checking while you wait, and every few seconds on character select so invites sent to you show up.
     online.poll = setTimeout(() => showOnlineState(), online.queue || online.invite ? 1500 : 4000);
+  }
+
+  async function startSolo(mode) {
+    if (online.soloStarting || pick.team.length !== 3) return;
+    online.soloStarting = true;
+    online.error = '';
+    renderMatchBar();
+    const result = await api('solo', { mode, team: pick.team.slice() });
+    online.soloStarting = false;
+    if (!result.ok) { online.error = result.body?.error || 'Could not start the battle.'; renderMatchBar(); return; }
+    showOnlineState(result.body);
   }
 
   async function joinQueue(mode) {
@@ -3843,6 +3884,8 @@
       $('#end-ranked').replaceChildren();
       $('#end-unlock-points').replaceChildren();
       $('#end-mission').replaceChildren();
+      $('#end-trial-note').textContent = '';
+      $('#end-trial').hidden = true;
       $('#battle-end').hidden = false;
       return;
     }
@@ -3860,14 +3903,33 @@
 
   // After a Ranked battle: the experience it gave or took and your record now.
   async function showOnlineResult(id) {
+    const wasReady = Boolean(missionState.astosTrial?.ready);
     for (let attempt = 0; attempt < 5; attempt++) {
       const result = await api('state');
       const view = result.body?.match;
       if (result.ok) {
         online.me = result.body.me;
+        syncTrial(result.body.astosTrial);
         syncUnlocks(result.body.unlocks);
       }
-      if (!view || view.id !== id) return;
+      if (!view || view.id !== id || battle.online?.id !== id) return;
+      const trial = result.body.astosTrial;
+      if (trial?.ready && !wasReady) {
+        $('#end-trial-note').textContent = 'The Dark Elf trial is ready. Choose your team to face Astos.';
+        $('#end-trial').hidden = false;
+      }
+      if (view.mode === 'astos-trial') {
+        if (view.winner !== view.side) {
+          $('#end-trial-note').textContent = 'The trial is still open. You can choose a different team and try again.';
+          $('#end-trial').hidden = false;
+          return;
+        }
+        if (trial?.cleared) {
+          $('#end-trial-note').textContent = 'The Dark Elf trial is complete. Astos is unlocked.';
+          return;
+        }
+      }
+      if (view.mode === 'practice') return;
       const points = view.result?.unlockPoints;
       if (points) $('#end-unlock-points').textContent = points.earned
         ? `+${points.earned} Character Unlock Points`
@@ -4008,6 +4070,7 @@
     document.querySelector('#modes [data-mode="private"]').addEventListener('click', () => { online.players = null; searchPlayers(); });
     showOnlineState();
     $('#surrender-cancel').addEventListener('click', () => $('#surrender-confirm').close());
+    $('#end-trial').addEventListener('click', chooseTrial);
     $('#end-continue').addEventListener('click', () => {
       const tournament = battle.online?.competition?.tournament;
       if (!tournament) return backToSelect();

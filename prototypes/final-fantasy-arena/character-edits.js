@@ -323,6 +323,7 @@
           characters: base.characters || [], need: base.need, inRow: Boolean(base.inRow || streak === wins) }, targetName);
         if (streak && streak < wins) change.text += ` The wins must include ${streak} in a row.`;
         if (base.requiresMission) change.text += ` Unlock ${targetName(base.requiresMission)} first.`;
+        if (base.encounter) change.text += ' Defeat Astos in the trial to unlock him.';
       }
     }
     return change;

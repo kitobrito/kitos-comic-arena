@@ -164,8 +164,8 @@
     });
     var head = card.querySelector('.ff-home-kit-head > div');
     head.appendChild(el('p', 'ff-chars-meta', fighter.mission
-      ? (adminUnlock.tester && testerUnlocked(fighter.id) ? 'Available with tester access' : 'Unlock by mission or with points') : 'Available from the start'));
-    if (fighter.mission) {
+      ? (fighter.mission.encounter ? 'Unlock by defeating Astos in The Dark Elf trial' : adminUnlock.tester && testerUnlocked(fighter.id) ? 'Available with tester access' : 'Unlock by mission or with points') : 'Available from the start'));
+    if (fighter.mission && !fighter.mission.encounter) {
       var missions = window.FFArenaMissions;
       head.appendChild(el('p', 'ff-chars-meta', 'Level ' + missions.requiredLevel(fighter.mission) +
         ' required · ' + missions.unlockPrice(fighter.mission) + ' Character Unlock Points'));
@@ -191,7 +191,7 @@
     close.addEventListener('click', function () { detail.hidden = true; state.selected = null; history.replaceState(null, '', href()); drawGrid(); });
     bar.prepend(close);
     if (adminUnlock.admin && editOf(id)) bar.appendChild(el('span', 'ff-chars-note', 'Edited on this page: some of this differs from the code.'));
-    detail.replaceChildren.apply(detail, [bar, adminUnlock.admin && fighter.mission ? adminSwitch(fighter) : null, card, classKey(fighter)].filter(Boolean));
+    detail.replaceChildren.apply(detail, [bar, adminUnlock.admin && fighter.mission && !fighter.mission.encounter ? adminSwitch(fighter) : null, card, classKey(fighter)].filter(Boolean));
     if (scroll) detail.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
@@ -756,7 +756,7 @@
     if (!window.FFArenaMaker) {
       catalogLoading = catalogLoading || new Promise(function (resolve, reject) {
         var script = el('script');
-        script.src = '/fantasy-arena/maker-catalog.js?v=32';
+        script.src = '/fantasy-arena/maker-catalog.js?v=33';
         script.onload = resolve;
         script.onerror = reject;
         document.head.appendChild(script);

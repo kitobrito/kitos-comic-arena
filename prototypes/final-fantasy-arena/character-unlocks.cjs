@@ -24,7 +24,7 @@ function walletOf(user, now) {
 
 function publicWallet(user, level, now) {
     const { points, purchased, lockedUntil, revision } = walletOf(user, now);
-    return { points, purchased, lockedUntil, level, revision };
+    return { points, purchased: purchased.filter(id => id !== 'astos'), lockedUntil, level, revision };
 }
 
 module.exports = function characterUnlocks({ getUsers, levelOf, now, withTransaction }) {
@@ -40,6 +40,7 @@ module.exports = function characterUnlocks({ getUsers, levelOf, now, withTransac
         const users = getUsers();
         if (!users) return { status: 503, body: { error: 'Character Unlock Points are unavailable right now.' } };
         if (!fighter?.mission) return { status: 404, body: { error: 'That character has no unlock mission.' } };
+        if (fighter.mission.encounter) return { status: 403, body: { error: 'Clear the Astos trial to unlock Astos.' } };
         const price = Missions.unlockPrice(fighter.mission);
         for (let attempt = 0; attempt < 3; attempt++) {
             const account = await users.findOne({ username: user.username });
@@ -52,7 +53,7 @@ module.exports = function characterUnlocks({ getUsers, levelOf, now, withTransac
             wallet.points -= price;
             wallet.purchased = [...wallet.purchased, fighter.id];
             if (await save(users, account, wallet)) return { status: 200, body: { unlocks: {
-                points: wallet.points, purchased: wallet.purchased, lockedUntil: wallet.lockedUntil, level, revision: wallet.revision + 1,
+                points: wallet.points, purchased: wallet.purchased.filter(id => id !== 'astos'), lockedUntil: wallet.lockedUntil, level, revision: wallet.revision + 1,
             } } };
         }
         return { status: 409, body: { error: 'Your unlock balance changed. Try again.' } };

@@ -14,6 +14,19 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-astos-trial',
+    id: '6a211c110000000000000175',
+    date: '2026-12-31',
+    title: 'Defeat Astos in The Dark Elf trial',
+    paragraphs: [
+      'Win two Practice, Quick, or Ranked battles in a row with a Job character on your team to open the trial. Pick your own team and defeat Astos and his two Piscodemons to unlock him. All players must clear the trial.',
+      'Astos starts with 140 HP, and each Piscodemon has 80 HP. One heals Astos and the other shields him when they can. The opponents gain and spend normal Aether.',
+      'Fog now prevents misses for three turns for both versions of Astos. Its first-turn Physical dodge and second-turn Magical dodge are unchanged.',
+    ],
+    sections: [{ character: 'astos', skills: ['astos-fog'] }],
+    link: { text: 'Open Fantasy Arena to enter the trial', href: '/fantasy-arena/' },
+  },
+  {
     key: 'ff-arena-warrior-of-light-visuals',
     id: '6a211c110000000000000173',
     date: '2026-12-31',

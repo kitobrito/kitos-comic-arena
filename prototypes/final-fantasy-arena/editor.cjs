@@ -56,7 +56,7 @@ const TOURNAMENT_NEWS = [{
     link: { text: 'Open Fantasy Arena tournaments', href: '/fantasy/tournaments' },
 }];
 // Mission characters administrators can play from the start until someone switches them off (kito, Dec 26).
-const ADMIN_UNLOCKED_FROM_THE_START = ['soldier-of-light', 'astos', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'warmech'];
+const ADMIN_UNLOCKED_FROM_THE_START = ['soldier-of-light', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'warmech'];
 const { canPlay, isAdmin, isTester } = require('./permissions.cjs');
 const PICTURE_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
 const MAX_PICTURE = 4 * 1024 * 1024;
@@ -129,11 +129,11 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
     // character before this switch existed (kito, Dec 29).
     let testerSwitches = new Map();
     function adminUnlocks() {
-        return roster.filter((fighter) => fighter.mission && (switches.has(fighter.id)
+        return roster.filter((fighter) => fighter.mission && !fighter.mission.encounter && (switches.has(fighter.id)
             ? switches.get(fighter.id) : ADMIN_UNLOCKED_FROM_THE_START.includes(fighter.id))).map((fighter) => fighter.id);
     }
     function testerUnlocks() {
-        return roster.filter((fighter) => fighter.mission && (testerSwitches.has(fighter.id) ? testerSwitches.get(fighter.id) : true))
+        return roster.filter((fighter) => fighter.mission && !fighter.mission.encounter && (testerSwitches.has(fighter.id) ? testerSwitches.get(fighter.id) : true))
             .map((fighter) => fighter.id);
     }
     function stamp() {
@@ -314,6 +314,7 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
             const fighter = roster.find((entry) => entry.id === id);
             if (!fighter) return send(res, 404, { error: 'Character not found.' });
             if (!fighter.mission) return send(res, 400, { error: 'This character is unlocked from the start already.' });
+            if (fighter.mission.encounter) return send(res, 403, { error: 'Astos can only be unlocked by clearing his trial.' });
             let body;
             try { body = JSON.parse((await readBody(req, MAX_JSON)).toString('utf8') || '{}'); } catch (error) {
                 return send(res, 400, { error: 'The switch could not be read.' });

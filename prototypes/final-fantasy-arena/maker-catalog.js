@@ -466,6 +466,7 @@
     if (Number.isInteger(minLevel) && minLevel >= 1 && minLevel <= 46 && (minLevel - 1) % 5 === 0) mission.minLevel = minLevel;
     if (fighter.mission?.streak) mission.streak = fighter.mission.streak;
     if (fighter.mission?.each) mission.each = true;
+    if (fighter.mission?.encounter) mission.encounter = true;
     if (fighter.mission?.requiresMission) mission.requiresMission = fighter.mission.requiresMission;
     mission.text = text(raw.text, 300) || missionText(mission);
     return mission;
