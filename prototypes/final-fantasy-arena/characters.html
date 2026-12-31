@@ -29,17 +29,17 @@
        served at /fantasy/characters to administrators and invited testers. -->
   <script src="/scripts/tri-portal.js?v=fantasy-1"></script>
   <link rel="stylesheet" href="/fantasy-arena/ff-home.css?v=6" />
-  <link rel="stylesheet" href="/fantasy-arena/ff-characters.css?v=9" />
+  <link rel="stylesheet" href="/fantasy-arena/ff-characters.css?v=10" />
   <!-- Smooth art setting (kito, Dec 26), kept in this browser: smooth copies of kito's art in place of the pixel pictures. -->
   <script src="/fantasy-arena/smooth-art.js?v=24"></script>
   <script src="/fantasy-arena/roster.js?v=98" defer></script>
   <!-- The character editor's saved changes, laid on roster.js (editor.cjs). -->
   <script src="/fantasy-arena/editor/edits.js" defer></script>
   <script src="/fantasy-arena/news.js?v=155" defer></script>
-  <script defer src="/fantasy-arena/news-posts.js?v=2"></script>
-  <script src="/fantasy-arena/home.js?v=17" defer></script>
+  <script defer src="/fantasy-arena/news-posts.js?v=3"></script>
+  <script src="/fantasy-arena/home.js?v=18" defer></script>
   <script src="/scripts/skill-suggest.js?v=2"></script>
-  <script src="/fantasy-arena/characters.js?v=16" defer></script>
+  <script src="/fantasy-arena/characters.js?v=17" defer></script>
 </head>
 <body class="home-classic-page home-arena-ff reference-home tp-native" data-page-arena="fantasy">
   <div class="app">
@@ -145,5 +145,22 @@
       </section>
     </aside>
   </div>
+  <dialog id="ff-character-draft" class="ff-news-composer ff-character-draft" aria-labelledby="ff-character-draft-title">
+    <header>
+      <h2 id="ff-character-draft-title">Shared balance news draft</h2>
+      <button type="button" data-draft-close>Close</button>
+    </header>
+    <form>
+      <div class="ff-news-draft-actions">
+        <button type="button" id="ff-news-review">Reload balance draft</button>
+        <button type="button" id="ff-news-back" hidden>Back to new post</button>
+        <button type="button" id="ff-news-discard" hidden>Delete draft</button>
+      </div>
+      <label>Title <input name="title" maxlength="120" required></label>
+      <label>Post <textarea name="content" rows="9" required></textarea></label>
+      <button type="submit">Publish</button>
+      <p role="status" aria-live="polite"></p>
+    </form>
+  </dialog>
 </body>
 </html>

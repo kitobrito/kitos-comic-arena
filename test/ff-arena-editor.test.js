@@ -357,6 +357,74 @@ test('effect kind, aim and recipients persist, work in battle and can be reset',
   assert.deepEqual(byId('warrior').skills[0].effects, [{ type: 'damage', amount: 20 }]);
 });
 
+test('old Lich Drain edits keep their damage and target while updating the duration and finisher', () => {
+  const previousDescription = 'Steals 10 HP from one enemy each turn for 3 turns. On the last turn, also steals 1 random Aether from them.';
+  tools.apply(roster, [{ id: 'lich', skills: { 'lich-drain': {
+    description: previousDescription,
+    numbers: { 'effects.0.turns': 3, 'effects.0.amount': 12 },
+    effectChanges: { 'effects.0': { type: 'channel', turns: 3, amount: 10, drainHealth: true, on: 'randomEnemy',
+      finish: [{ type: 'stealAether' }] } },
+  } } }]);
+  const drain = byId('lich').skills[0];
+  assert.match(drain.description, /for 2 turns/);
+  assert.match(drain.description, /permanently deals 5 less non-affliction damage/);
+  assert.deepEqual(drain.effects[0], { type: 'channel', turns: 2, amount: 12, drainHealth: true, on: 'randomEnemy',
+    finish: [{ type: 'damageDown', amount: 5, permanent: true }] });
+  tools.apply(roster, []);
+});
+
+test('multiple new effects save in order, play in battle and appear in the shared draft', async () => {
+  const { db, editor } = setup();
+  const id = 'warrior-sword-slash';
+  const stun = { type: 'stun', on: 'target', turns: 1 };
+  const defense = { type: 'defense', on: 'self', amount: 12, turns: 2 };
+  const save = (handler, effects) => call(handler, 'PUT', '/characters/warrior', {
+    skills: { [id]: { addedEffects: { effects } } },
+  });
+  const first = await save(editor, [stun, defense]);
+  assert.equal(first.status, 200);
+  assert.equal(first.json().balanceDraft, true);
+  assert.deepEqual(first.json().edit.skills[id].addedEffects.effects, [
+    { type: 'stun', turns: 1 }, { type: 'defense', amount: 12, turns: 2, on: 'self' },
+  ]);
+  const restarted = createEditor({ resolveUser: async req => req.user, getCollection: db.collection, retryMs: 0 });
+  await restarted.load();
+  const game = engine.create({ teams: [['warrior', 'monk', 'thief'], ['red-mage', 'white-mage', 'black-mage']], roster, random: () => 0 });
+  game.aether[0].strength = 2;
+  engine.execute(game, [{ slot: 0, skill: 0, target: { side: 1, slot: 0 } }], []);
+  assert.equal(game.teams[1][0].hp, 80, 'the original damage still lands');
+  assert.equal(engine.stunned(game, game.teams[1][0]), true);
+  assert.equal(engine.statusesOf(game, game.teams[0][0], 'defense')[0].left, 12);
+
+  await save(restarted, [stun]);
+  const { draft } = (await call(restarted, 'GET', '/news/draft')).json();
+  assert.equal(draft.revision, 2);
+  assert.match(draft.content, /Stun added for the target[\s\S]*Destructible defense added for the user[\s\S]*Destructible defense removed/);
+  assert.equal(byId('warrior').skills[0].effects.length, 2);
+  await call(restarted, 'DELETE', '/characters/warrior');
+  assert.deepEqual(byId('warrior').skills[0].effects, [{ type: 'damage', amount: 20 }]);
+});
+
+test('new effects can be added to a mode without changing its normal skill', async () => {
+  const { editor } = setup();
+  const saved = await call(editor, 'PUT', '/characters/marilith', {
+    skills: { 'marlith-sword-slash': { addedEffects: { 'modes.flame-sword.effects': [
+      { type: 'stun', turns: 1, on: 'target' }, { type: 'heal', amount: 5, on: 'self' },
+    ] } } },
+  });
+  assert.equal(saved.status, 200);
+  const slash = byId('marilith').skills[0];
+  assert.deepEqual(slash.effects.map(effect => effect.type), ['damage', 'bleed']);
+  assert.deepEqual(slash.modes['flame-sword'].effects.map(effect => effect.type), ['afflict', 'stun', 'heal']);
+  const { draft } = (await call(editor, 'GET', '/news/draft')).json();
+  assert.match(draft.content, /While flame-sword · Effect 2 — Stun added/);
+  const rejected = await call(editor, 'PUT', '/characters/marilith', {
+    skills: { 'marlith-sword-slash': { addedEffects: { effects: [{ type: 'invalid', on: 'target' }] } } },
+  });
+  assert.equal(rejected.status, 400);
+  assert.equal((await call(editor, 'GET', '/news/draft')).json().draft.revision, 1);
+});
+
 test('balance edits share one private draft in save order until an admin publishes or deletes it', async () => {
   const { editor, db } = setup();
   const tester = { username: 'invited', role: 'player', finalFantasyArenaTester: true };
@@ -391,8 +459,10 @@ test('balance edits share one private draft in save order until an admin publish
   const publish = { title: 'Warrior and Black Belt balance', balanceKey: draft.key, revision: draft.revision };
   assert.equal((await call(restarted, 'POST', '/news', { ...publish, revision: 1 })).status, 409);
   assert.equal((await call(restarted, 'POST', '/news', publish, { user: tester })).status, 403);
-  const posted = await call(restarted, 'POST', '/news', publish);
+  const otherAdmin = { username: 'another-admin', role: 'Admin' };
+  const posted = await call(restarted, 'POST', '/news', publish, { user: otherAdmin });
   assert.equal(posted.status, 201);
+  assert.equal(db.stores.ff_news_posts.find(post => post.key === draft.key).createdBy, otherAdmin.username);
   assert.equal(posted.json().post.title, publish.title);
   assert.deepEqual(posted.json().post.sections, draft.sections);
   assert.equal((await call(restarted, 'POST', '/news', publish)).status, 201);

@@ -355,16 +355,23 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
                 let change = changesFrom(previous);
                 let draftAdded = false;
                 let savedTogether = false;
-                if (change && news && withTransaction) {
+                if (news && withTransaction) {
                     await prepareBalanceDrafts(news);
+                    const saveAndDraft = () => withTransaction(async session => {
+                        const current = await store.findOne({ id }, { session });
+                        change = changesFrom(current);
+                        await save(session);
+                        if (change) await appendBalanceChange(news, change, session);
+                        return Boolean(change);
+                    });
                     try {
-                        draftAdded = await withTransaction(async session => {
-                            const current = await store.findOne({ id }, { session });
-                            change = changesFrom(current);
-                            await save(session);
-                            if (change) await appendBalanceChange(news, change, session);
-                            return Boolean(change);
-                        });
+                        try {
+                            draftAdded = await saveAndDraft();
+                        } catch (error) {
+                            // Two admins can start the next draft at once. Reopen the transaction against the winning draft.
+                            if (error.code !== 11000 || !error.message.includes('one_balance_draft')) throw error;
+                            draftAdded = await saveAndDraft();
+                        }
                         savedTogether = true;
                     } catch (error) {
                         // A standalone MongoDB instance cannot use transactions. Keep the editor usable there.
@@ -372,6 +379,7 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
                     }
                 }
                 if (!savedTogether) {
+                    change = changesFrom(await store.findOne({ id }));
                     if (change && news) await prepareBalanceDrafts(news);
                     await save();
                     if (change && news) {
