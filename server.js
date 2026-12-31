@@ -10349,6 +10349,7 @@ app.use('/fantasy-arena/teams', require('./prototypes/final-fantasy-arena/teams.
 // Stand-in players come from the same shared bot list and timings as the other arenas.
 app.use('/fantasy-arena/api', require('./prototypes/final-fantasy-arena/matchmaking.cjs')({
     saveResult: finalFantasyWinRates.save,
+    getPlayerHistory: finalFantasyWinRates.playerHistory,
     resolveUser: getSessionUserFromRequest,
     getUsers: () => usersCollection,
     bots: BATTLE_BOTS_ENABLED ? {
@@ -10363,6 +10364,7 @@ app.use('/fantasy-arena/api', require('./prototypes/final-fantasy-arena/matchmak
 const finalFantasyEditor = require('./prototypes/final-fantasy-arena/editor.cjs')({
     resolveUser: getSessionUserFromRequest,
     getCollection: (name) => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null),
+    withTransaction: (write) => mongoClient.withSession(session => session.withTransaction(() => write(session))),
 });
 app.use('/fantasy-arena/editor', finalFantasyEditor);
 // Its character maker: administrators build characters on the site; kito adds their art and launches them (maker.cjs).
@@ -10384,6 +10386,8 @@ app.get(['/fantasy/characters', '/fantasy/characters.html'], require('./prototyp
 // Its character Win Rates page (winrates.html), behind the same check.
 app.get(['/fantasy/win-rates', '/fantasy/winrates', '/fantasy/win-rates.html'], require('./prototypes/final-fantasy-arena/access.cjs').homePage(
     require('./prototypes/final-fantasy-arena/access.cjs')({ resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname }), 'winrates.html'));
+app.get(['/fantasy/profile', '/fantasy/profile.html'], require('./prototypes/final-fantasy-arena/access.cjs').homePage(
+    require('./prototypes/final-fantasy-arena/access.cjs')({ resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname }), 'profile.html'));
 // Its character maker page, behind the same check.
 app.get(['/fantasy/maker', '/fantasy/maker.html'], require('./prototypes/final-fantasy-arena/access.cjs').homePage(
     require('./prototypes/final-fantasy-arena/access.cjs')({ resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname }), 'maker.html'));
@@ -14922,6 +14926,7 @@ async function initDb() {
         ),
         matchesCollection.createIndex({ matchId: 1 }, { unique: true }),
         shinobiMatchesCollection.createIndex({ players: 1, createdAt: -1 }),
+        db.collection('ff_battle_results').createIndex({ 'sides.name': 1, endedAt: -1, _id: -1 }),
         shinobiMatchesCollection.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
         matchesCollection.createIndex({ status: 1, turnExpiresAt: 1 }),
         matchesCollection.createIndex({

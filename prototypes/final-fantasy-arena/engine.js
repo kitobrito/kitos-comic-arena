@@ -34,15 +34,16 @@
     // Black Wizard (kito, Dec 29): QUAKE leaves enemies Fractured and ZAP! leaves them Electrified.
     'fracture', 'electrify', 'slow', 'boltStun', 'execute',
     // Warmech (kito, Dec 30): War Missiles' and Nuclear Strike's marks.
-    'timedHit']);
+    'timedHit', 'limitDamage']);
   // White Mage's Silence: while it lasts, a skill the target uses keeps only these.
-  const DAMAGING = new Set(['damage', 'afflict', 'comboStrike', 'channel', 'chain', 'bleed', 'leech', 'execute']);
+  const DAMAGING = new Set(['damage', 'limitDamage', 'afflict', 'comboStrike', 'channel', 'chain', 'bleed', 'leech', 'execute']);
   // The Vampire Lord's skills that do more to a target at this much health or less.
   const LOW_HP = 50;
   // Pickpocket's five items, in the order kito listed them.
   const ITEMS = ['health', 'mana', 'knife', 'ring', 'coin'];
   const MAX_HP = 100;
   const EXCHANGE_COST = 2;
+  const TETRA_PRESENTATION = { duration: 23850, portal: 3000, impact: 21133, lead: 2200 };
 
   const emptyPool = () => Object.fromEntries(AETHER.map(type => [type, 0]));
   // Who an effect lands on besides the skill's target (character maker, kito Dec 25). Effects without `on` land on the target.
@@ -109,7 +110,7 @@
       teams: teams.map((team, side) => team.map((id, slot) => ({
         id, side, slot, fighter: catalog.get(id), hp: MAX_HP, alive: true, statuses: [], readyAt: [0, 0, 0, 0], readyBy: {},
         combo: 0, affinity: null, affinitiesLeft: [], luck: catalog.get(id).passive?.luckStart || 0, jack: null, cooldownUp: {}, wrath: 0,
-        tool: null, used: {},
+        tool: null, used: {}, limit: 0, limitOverflow: 0,
       }))),
     };
     // Ninja Tools: the tool her slot 3 starts the battle on.
@@ -415,6 +416,7 @@
     if (skill.requires?.notMode && modeStacks(game, unit, skill.requires.notMode)) {
       return { ok: false, reason: skill.requires.reason || `${skill.name} can't be used right now.` };
     }
+    if (skill.requires?.limitBreak && !limitBreak(unit)) return { ok: false, reason: 'Requires Limit Break.' };
     if (skill.uses && (unit.used?.[skill.id] || 0) >= skill.uses) return { ok: false, reason: `${skill.name} is used up.` };
     if (skill.requires?.combo && unit.combo < skill.requires.combo) {
       return { ok: false, reason: `Needs at least ${skill.requires.combo} combo point${skill.requires.combo === 1 ? '' : 's'}.` };
@@ -457,6 +459,19 @@
       if (ready > turn) { unit.readyBy[id] = ready + 2; paused++; }
     }
     if (paused) game.log.push(`${unit.fighter.name} is asleep, so their cooldowns don't count down this turn.`);
+  }
+
+  // Barrett Limiter: the displayed bar stops at 50. The next 30 points activate Limit Break.
+  const limitBreak = unit => Boolean(unit.fighter.passive?.limiter && unit.limitOverflow >= unit.fighter.passive.limiter.overflow);
+  function chargeLimit(unit, events, spend = false) {
+    const limiter = unit.fighter.passive?.limiter;
+    if (!limiter || !unit.alive) return;
+    const before = unit.limit + unit.limitOverflow;
+    const after = spend ? 0 : Math.min(limiter.max + limiter.overflow, before + limiter.charge);
+    if (before === after) return;
+    unit.limit = Math.min(limiter.max, after);
+    unit.limitOverflow = Math.max(0, after - limiter.max);
+    events.push({ type: 'limit', target: ref(unit), value: unit.limit, ready: limitBreak(unit) });
   }
 
   function restoreHealth(game, target, amount) {
@@ -735,6 +750,7 @@
       else addStatus(game, source, target, { type: 'healBlock', turns: 1 }, source.fighter.passive, events);
     }
     const dealt = before - target.hp;
+    if (dealt > 0 && source.side !== target.side) chargeLimit(target, events);
     if (target.hp <= 0) defeat(game, source, target, skill, events);
     if (dealt > 0 && target.alive) linkedPoison(game, source, target, skill, events);
     // Arcane Resonance (Red Wizard): every time he deals damage to an enemy, they gain a stack (`stacks` more from Dualcast).
@@ -770,6 +786,7 @@
   }
   /** Red Wizard: whether the user used that skill on their last turn (Powerful Fire after Thunder Bolt and back). */
   const usedLastTurn = (game, unit, id) => unit.usedAt?.[id] === game.turn - 2;
+  const gatlingRounds = (game, unit, skill) => usedLastTurn(game, unit, skill.id) ? (unit.consecutivePairs || 1) + 1 : 1;
 
   /**
    * Protera (kito's sheet, Dec 30): "The next 3 enemy damaging skills that deal damage to White Wizard or one selected ally
@@ -1001,7 +1018,7 @@
       return;
     }
     // An ignored harmful effect from the other team doesn't land, unless the skill is True (unignorable).
-    const ignoreKind = effect.type === 'boltStun' ? 'stun' : effect.type;
+    const ignoreKind = effect.type === 'boltStun' ? 'stun' : effect.type === 'limitDamage' ? 'damage' : effect.type;
     if (source.side !== target.side && HARMFUL.has(effect.type) && !tagged(skill, 'True') && ignores(game, target, ignoreKind)) {
       events.push({ type: 'ignored', target: ref(target), skill: skill.name });
       return;
@@ -1032,6 +1049,9 @@
           events.push({ type: 'executed', target: ref(target), skill: skill.name });
           defeat(game, source, target, skill, events, true);
         }
+        break;
+      case 'limitDamage':
+        if (ctx.limitSpent > 0) hurt(game, source, target, strike(ctx.limitSpent), skill, events, { piercing: true, fromSkill: true });
         break;
       // Dagger Stab: piercing when this cast spends a Luck point on its critical strike (ctx.lucky).
       case 'damage': {
@@ -1499,7 +1519,12 @@
       }
       game.cast = (game.cast || 0) + 1;
       // Red Wizard: which skill he used this turn (Powerful Fire and Thunder Bolt each do more after the other).
+      const rounds = skill.consecutivePairs ? gatlingRounds(game, unit, skill) : 0;
+      if (rounds) unit.consecutivePairs = rounds;
       unit.usedAt = { ...unit.usedAt, [skill.id]: game.turn };
+      const limitSpent = skill.spendLimit ? unit.limit : 0;
+      // Each new harmful skill charges once, except the two skills that empty the bar.
+      if (skill.spendLimit || isHarmful(skill)) chargeLimit(unit, events, skill.spendLimit);
       // Ruse (kito, Dec 29: "After Knight uses 3 new skills, the next enemy harmful skill used on him will miss. This effect
       // cannot stack"): each new skill he uses counts, while he doesn't already hold the miss; the third gives it to him,
       // and it stays until a skill misses him.
@@ -1578,7 +1603,9 @@
         }
       }
       const chosen = [unitAt(game, entry.target), mode === 'two' ? unitAt(game, entry.target2) : null];
-      const picked = mode === 'one' || mode === 'two' ? candidates.filter(candidate => chosen.includes(candidate))
+      const pairs = rounds && candidates.length ? Array.from({ length: slowed ? 1 : rounds },
+        () => skill.effects.map(() => pickOne(game, candidates))) : null;
+      const picked = pairs ? [...new Set(pairs.flat())] : mode === 'one' || mode === 'two' ? candidates.filter(candidate => chosen.includes(candidate))
         : mode === 'random' ? pickSome(game, candidates, skill.count || 1) : candidates;
       // Kraken's Ink Defense pulls the other team's harmful skills onto him.
       let hit = redirected(game, unit, picked, skill);
@@ -1655,7 +1682,8 @@
       const boosted = affinityMatch(unit, skill);
       // An Invisible skill's use is hidden from the other team (Tentacle Counter, kito Dec 28: "make the counter invisible").
       events.push({ type: 'cast', actor: ref(unit), skill: entry.skill, skillId: skill.id, characterId: unit.id,
-        name: skill.name, harmful: isHarmful(skill), targets: hit.map(ref), boosted, ...(tagged(skill, 'Invisible') ? { invisible: true } : {}) });
+        name: skill.name, harmful: isHarmful(skill), targets: hit.map(ref), boosted,
+        ...(skill.cinematic ? { cinematic: skill.cinematic } : {}), ...(tagged(skill, 'Invisible') ? { invisible: true } : {}) });
       if (ammo) events.push(ammo);
       if (!hit.length) {
         events.push({ type: 'fizzle', actor: ref(unit), name: skill.name });
@@ -1670,7 +1698,7 @@
         game.log.push(`${unit.fighter.name}'s ${skill.name} matches his affinity: +${unit.fighter.passive.affinityBonus} damage.`);
       }
       const ctx = {
-        scale: skill.scale || 1, steals: skill.steals,
+        scale: skill.scale || 1, steals: skill.steals, limitSpent,
         bonus: (boosted ? unit.fighter.passive.affinityBonus : 0) + (skill.bonus ? skill.bonus.damage * modeStacks(game, unit, skill.bonus.mode) : 0),
         // Knife Sharpener: more damage while it lasts (these stack), but not on affliction damage.
         boost: statusesOf(game, unit, 'boost').reduce((sum, status) => sum + status.amount, 0),
@@ -1814,7 +1842,21 @@
           game.log.push(`${target.fighter.name}'s ${reflect.skill} reflects ${unit.fighter.name}'s ${skill.name}.`);
         }
       }
-      for (let cast = 0; cast < (skill.hits || 1); cast++) {
+      // Gatling Gun rolls each shot separately, with the regular cast's counters, misses and redirects.
+      if (pairs) for (const shots of pairs) {
+        shots.forEach((shot, index) => {
+          const [target] = redirected(game, unit, [shot], skill);
+          const effect = effects[index];
+          if (!hit.includes(target) || !effect) return;
+          const destinations = effect.on === 'self' ? [unit]
+            : !effect.on || effect.on === 'target' ? [landsOn.get(target) || target]
+            : redirected(game, unit, recipients(game, unit, effect, [target], skill), skill);
+          for (const destination of destinations) apply(game, unit, destination, effect, skill, events, ctx);
+        });
+        checkWinner(game);
+        if (game.winner !== null) break;
+      }
+      for (let cast = 0; !pairs && cast < (skill.hits || 1); cast++) {
         for (const target of hit) for (const effect of effects) if (!effect.on || effect.on === 'target') apply(game, unit, landsOn.get(target) || target, effect, skill, events, ctx);
         // Effects that land on someone else: a random enemy, the enemies who weren't targeted, the whole team...
         for (const effect of effects) {
@@ -2057,6 +2099,10 @@
     for (const team of game.teams) for (const unit of team) {
       // Backflip: a Luck point when it ends.
       for (const status of unit.statuses) if (status.until <= game.turn && status.luckOnEnd && unit.alive) addLuck(unit, status.luckOnEnd, events);
+      if (unit.alive && unit.fighter.sprite?.frames.release &&
+          unit.statuses.some(status => status.mode === 'steelskin' && status.until <= game.turn)) {
+        events.push({ type: 'steelskinEnd', target: ref(unit) });
+      }
       unit.statuses = unit.statuses.filter(status => status.until > game.turn);
     }
     checkWinner(game);
@@ -2094,10 +2140,12 @@
   // Roughly how hard a skill hits, for the practice opponent's choices.
   function threat(game, unit, skill) {
     let score = 0;
+    const hits = skill.consecutivePairs ? gatlingRounds(game, unit, skill) : skill.hits || 1;
     for (const effect of skill.effects) {
       if (effect.type === 'randomFollowup') score += effect.amount * (effect.turns - 1);
       if (effect.on === 'self') continue;
-      if (effect.type === 'damage') score += effect.amount * (skill.scale || 1) * (skill.hits || 1);
+      if (effect.type === 'damage') score += effect.amount * (skill.scale || 1) * hits;
+      if (effect.type === 'limitDamage') score += unit.limit;
       if (effect.type === 'afflict') score += (effect.now ?? effect.amount) + (effect.once ? 0 : effect.amount * ((effect.turns || 1) - 1));
       if (effect.type === 'channel') score += effect.amount * (effect.endless ? 3 : effect.turns || 1);
       if (effect.type === 'chain') score += effect.amount * 2;
@@ -2151,7 +2199,7 @@
 
   return {
     AETHER, AETHER_WORDS, COST_TYPES, MAX_HP, EXCHANGE_COST, ITEMS, HARMFUL, DAMAGING, DAMAGE_CLASSES, ACTION_TYPES, TAGS, IGNORES,
-    classesOf, actionOf, tagged, bypassing, halted, effectsOn, stealthed, sided, stunnedClass,
+    TETRA_PRESENTATION, limitBreak, classesOf, actionOf, tagged, bypassing, halted, effectsOn, stealthed, sided, stunnedClass,
     LOW_HP, create, active, unitAt, living, statusesOf, has, invulnerable, stunned, blocked, skillAt, modeStacks, total, affordable, autoPayment, targets, usable,
     cooldownLeft, effectiveSkill, affinityMatch, planCosts, checkPlan, checkPayment, execute, endTurn, exchange, surrender,
     botPlan, isHarmful, seeded, applyTurn, replay,

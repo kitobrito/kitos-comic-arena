@@ -9,7 +9,7 @@
  *
  * One edit per character: { id, name, description, portrait, portraitSmooth, render,
  *   passive: { name, description, icon, numbers },
- *   skills: { [skill id]: { name, description, icon, cost, cooldown, classes, numbers, items } } }
+ *   skills: { [skill id]: { name, description, icon, cost, cooldown, classes, target, numbers, effectChanges, items } } }
  * Every field is optional and only kept when it differs from the code. `numbers` maps a path inside the skill
  * (or passive) as roster.js wrote it to its new value, e.g. { 'effects.0.amount': 25 }: these are the numbers the
  * battle engine itself reads, so changing one changes the game. Text is only text: a description doesn't change
@@ -20,18 +20,18 @@
  * Pure data, no page code: runs in the browser (window.FFArenaEdits) and in Node.
  */
 (function (root, factory) {
-  const tools = factory();
+  const tools = factory(() => typeof module === 'object' && module.exports ? require('./maker-catalog.js') : root.FFArenaMaker);
   if (typeof module === 'object' && module.exports) module.exports = tools;
   else root.FFArenaEdits = tools;
-}(typeof globalThis !== 'undefined' ? globalThis : this, () => {
+}(typeof globalThis !== 'undefined' ? globalThis : this, (catalog) => {
   const COST_TYPES = ['strength', 'intelligence', 'vitality', 'wisdom', 'random'];
   // Uploaded pictures (editor.cjs keeps them in the database and serves them at this path).
   const ART = /^editor\/art\/[a-f0-9]{24}\.(png|jpg|webp|gif)$/;
   // Numbers that are a share (0 to 1) rather than a count.
   const FRACTIONS = new Set(['healMissing', 'scale']);
   // The parts of a skill an edit can touch, restored from the code before the saved edits go on again.
-  const SKILL_KEYS = ['name', 'description', 'icon', 'cost', 'cooldown', 'classes', 'effects', 'modes', 'bonus', 'requires', 'items'];
-  // Where a skill's numbers live. Everything else in a skill (animations, targets, effect kinds) is code.
+  const SKILL_KEYS = ['name', 'description', 'icon', 'cost', 'cooldown', 'classes', 'target', 'revives', 'effects', 'modes', 'bonus', 'requires', 'items'];
+  // Where a skill's numbers live, including alternate versions.
   const NUMBER_ROOTS = ['effects', 'modes', 'bonus', 'requires'];
   const PASSIVE_NUMBERS = { comboMax: 'Most combo points', affinityBonus: 'Affinity bonus damage', luckMax: 'Most Luck points', luckStart: 'Luck points at the start', ruse: 'Ruse: new skills before the next enemy skill misses' };
 
@@ -160,7 +160,7 @@
     if (!list) return undefined;
     const known = [...DAMAGE_CLASSES, ...ACTION_TYPES, ...TAGS];
     const names = new Set(list.map((entry) => {
-      const name = text(entry, 24).toLowerCase();
+      const name = (text(entry, 24) || '').toLowerCase();
       return name === 'action' ? 'Ongoing' : known.find((option) => option.toLowerCase() === name);
     }).filter(Boolean));
     const from = (tier) => tier.find((name) => names.has(name))
@@ -169,7 +169,43 @@
   }
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-  function cleanSkill(fighter, base, body) {
+  function effectSlots(skill) {
+    const slots = [];
+    const add = (effects, prefix, label) => (effects || []).forEach((effect, index) =>
+      slots.push({ path: prefix + '.' + index, effect, label: label + 'Effect ' + (index + 1) }));
+    add(skill.effects, 'effects', '');
+    for (const [mode, version] of Object.entries(skill.modes || {})) add(version.effects, 'modes.' + mode + '.effects', mode + ' · ');
+    return slots;
+  }
+
+  function cleanEffects(fighter, base, changes, problems) {
+    if (!changes || typeof changes !== 'object') return undefined;
+    const C = catalog();
+    const allowed = new Set(C.RECIPIENTS.map(entry => entry.id));
+    const out = {};
+    for (const { path, effect, label } of effectSlots(base)) {
+      const incoming = changes[path];
+      if (!incoming || typeof incoming !== 'object') continue;
+      const recipient = incoming.on || 'target';
+      if (!allowed.has(recipient)) { problems.push(base.name + ', ' + label + ': choose a valid recipient.'); continue; }
+      let next;
+      if (incoming.type === effect.type) {
+        // Retargeting a built-in effect preserves all of its specialized rules.
+        if (recipient === (effect.on || 'target')) continue;
+        next = clone(effect);
+        if (recipient === 'target') delete next.on; else next.on = recipient;
+      } else {
+        if (typeof incoming.type !== 'string' || !Object.hasOwn(C.EFFECTS, incoming.type)) {
+          problems.push(base.name + ', ' + label + ': choose a valid effect.'); continue;
+        }
+        next = C.cleanEffect(incoming, base.name + ', ' + label, problems, fighter.passive);
+      }
+      if (next && !same(next, effect)) out[path] = next;
+    }
+    return Object.keys(out).length ? out : undefined;
+  }
+
+  function cleanSkill(fighter, base, body, problems) {
     const out = {};
     const name = text(body.name, 60);
     if (name && name !== base.name) out.name = name;
@@ -187,7 +223,15 @@
     }
     const classes = cleanClasses(body.classes, base.classes);
     if (classes && !same(classes, base.classes || [])) out.classes = classes;
-    const changed = cleanNumbers(numbers(fighter, base), body.numbers);
+    const C = catalog();
+    if (body.target && body.target !== base.target) {
+      if (C.TARGETS.some(entry => entry.id === body.target)) out.target = body.target;
+      else problems.push(base.name + ': choose a valid skill target.');
+    }
+    out.effectChanges = cleanEffects(fighter, base, body.effectChanges, problems);
+    if (!out.effectChanges) delete out.effectChanges;
+    const replaced = Object.keys(out.effectChanges || {}).filter(path => out.effectChanges[path].type !== get(base, path).type);
+    const changed = cleanNumbers(numbers(fighter, base).filter(entry => replaced.every(path => !entry.path.startsWith(path + '.'))), body.numbers);
     if (changed) out.numbers = changed;
     if (Array.isArray(base.items) && Array.isArray(body.items)) {
       const items = {};
@@ -208,7 +252,7 @@
   }
 
   /** Keeps only well-formed fields that differ from the character as roster.js wrote it. Null if unknown. */
-  function clean(id, body) {
+  function clean(id, body, problems = []) {
     const base = original(id);
     if (!base || !body || typeof body !== 'object') return null;
     const edit = { id };
@@ -239,7 +283,7 @@
     for (const skill of skillsOf(base)) {
       const change = body.skills?.[skill.id];
       if (!change || typeof change !== 'object') continue;
-      const out = cleanSkill(base, skill, change);
+      const out = cleanSkill(base, skill, change, problems);
       if (Object.keys(out).length) skills[skill.id] = out;
     }
     if (Object.keys(skills).length) edit.skills = skills;
@@ -258,7 +302,7 @@
     for (const skill of skillsOf(fighter)) {
       const from = bases.get(skill.id);
       if (!from) continue;
-      for (const key of SKILL_KEYS) if (key in from) skill[key] = clone(from[key]);
+      for (const key of SKILL_KEYS) { if (key in from) skill[key] = clone(from[key]); else delete skill[key]; }
     }
   }
   function layOn(fighter, edit) {
@@ -272,12 +316,28 @@
     for (const [id, change] of Object.entries(edit.skills || {})) {
       const skill = skills.get(id);
       if (!skill) continue;
-      for (const key of ['name', 'description', 'icon', 'cooldown']) if (change[key] !== undefined) skill[key] = change[key];
+      for (const key of ['name', 'description', 'icon', 'cooldown', 'target']) if (change[key] !== undefined) skill[key] = change[key];
       if (change.cost) skill.cost = change.cost.slice();
       if (change.classes) skill.classes = change.classes.slice();
+      for (const { path } of effectSlots(skill)) {
+        if (!Object.hasOwn(change.effectChanges || {}, path)) continue;
+        const keys = path.split('.');
+        const last = keys.pop();
+        get(skill, keys.join('.'))[last] = clone(change.effectChanges[path]);
+      }
+      if (change.effectChanges) {
+        if ((skill.effects || []).some(effect => effect.type === 'heal' && effect.revives)) skill.revives = true;
+        else delete skill.revives;
+      }
       for (const [path, value] of Object.entries(change.numbers || {})) set(skill, path, value);
       for (const [index, item] of Object.entries(change.items || {})) if (skill.items?.[index]) Object.assign(skill.items[index], item);
     }
+  }
+
+  function editedCharacter(id, edit) {
+    const fighter = clone(original(id));
+    if (fighter && edit) layOn(fighter, edit);
+    return fighter;
   }
   let launched = [];
   /**
@@ -313,7 +373,7 @@
   }
 
   return {
-    COST_TYPES, ART, DAMAGE_CLASSES, ACTION_TYPES, TAGS, cleanClasses, apply, clean, isEmpty, original, originalSkill, skillsOf, numbers, passiveNumbers, get,
+    COST_TYPES, ART, DAMAGE_CLASSES, ACTION_TYPES, TAGS, cleanClasses, apply, clean, isEmpty, original, originalSkill, editedCharacter, skillsOf, numbers, passiveNumbers, effectSlots, get,
     edits: () => clone(saved),
     launched: () => clone(launched),
   };

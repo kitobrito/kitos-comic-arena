@@ -20,6 +20,7 @@ function harness() {
   const noop = () => {};
   const dom = { querySelector: () => null, querySelectorAll: () => [], classList: { add: noop, remove: noop }, dataset: {} };
   const context = {
+    E,
     battle, unit: ref => E.unitAt(game, ref), viewSide: () => 0, renderRecent: noop, renderBattle: noop,
     allSkills: fighter => fighter.skills, recordHit: noop,
     info: noop, el: noop, rich: noop, itemsLine: noop, $: () => dom, cardOf: () => dom, cardsOf: () => [dom],

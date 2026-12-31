@@ -181,3 +181,58 @@ test('practice battles are sent from the arena, and the news post explains the p
   assert.match(post.paragraphs.join(' '), /Against players counts only Ranked, Quick and Private battles/);
   assert.equal(post.link.href, '/fantasy/win-rates');
 });
+
+test('the personal profile shows only your saved matches, recent first, and suggests arena players by level', async () => {
+  const account = { username: 'kito', role: 'admin', finalFantasyArena: { ranked: { wins: 4, losses: 2 } } };
+  const close = { username: 'tess', finalFantasyArenaTester: true, finalFantasyArena: { ranked: { wins: 1 } } };
+  const far = { username: 'champ', finalFantasyArenaTester: true, finalFantasyArena: { ranked: { experience: 50_000, wins: 1 } } };
+  const guest = { username: 'pat', role: 'player' };
+  const team = ['warrior', 'monk', 'thief'];
+  const sides = (a, b) => [a, b].map(name => ({ name, bot: name === 'Computer', team }));
+  const docs = [
+    { mode: 'ranked', endedAt: new Date(1), winner: 0, sides: sides('kito', 'champ') },
+    { mode: 'private', endedAt: new Date(2), winner: 1, sides: sides('champ', 'tess') },
+    { mode: 'quick', endedAt: new Date(3), winner: 0, sides: sides('tess', 'kito') },
+    { mode: 'practice', endedAt: new Date(4), winner: 0, sides: sides('kito', 'Computer') },
+  ];
+  const records = {
+    find(filter) {
+      assert.equal(filter.sides.$elemMatch.name, 'kito');
+      assert.deepEqual(filter.sides.$elemMatch.bot, { $ne: true });
+      return {
+        sort(order) { assert.deepEqual(order, { endedAt: -1, _id: -1 }); return this; },
+        limit(count) { assert.equal(count, 12); return this; },
+        async toArray() { return docs.filter(doc => doc.sides.some(side => side.name === 'kito')).reverse(); },
+      };
+    },
+    aggregate(stages) {
+      assert.equal(stages[0].$match.sides.$elemMatch.name, 'kito');
+      assert.equal(stages[2].$match['sides.name'], 'kito');
+      return { toArray: async () => [{ _id: 'quick', battles: 1, wins: 0 }, { _id: 'practice', battles: 1, wins: 1 }] };
+    },
+  };
+  const winRates = createWinRates({ getCollection: () => records });
+  const directory = {
+    findOne: async ({ username }) => [account, close, far, guest].find(user => user.username === username),
+    find: query => ({
+      sort() { return this; }, limit() { return this; },
+      toArray: async () => query.username?.$nin ? [guest] : [account, close, far, guest],
+    }),
+  };
+  const profiles = createMatchmaking({ resolveUser: req => req.user, getUsers: () => directory, getPlayerHistory: winRates.playerHistory });
+  async function view(user) {
+    const res = { setHeader() {}, end(text) { this.body = JSON.parse(text); } };
+    await profiles({ user, method: 'GET', url: '/profile?username=tess' }, res);
+    return res;
+  }
+  assert.equal((await view(null)).statusCode, 401);
+  assert.equal((await view(guest)).statusCode, 403);
+  const response = await view(account);
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.me.name, 'kito');
+  assert.equal(response.body.me.wins, 4);
+  assert.deepEqual(response.body.similar.map(player => player.name), ['tess', 'champ']);
+  assert.deepEqual(response.body.history.matches.map(match => [match.opponent, match.won, match.mode]),
+    [['Computer', true, 'practice'], ['tess', false, 'quick'], ['champ', true, 'ranked']]);
+  assert.deepEqual(response.body.history.records.quick, { wins: 0, losses: 1 });
+});

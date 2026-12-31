@@ -35,6 +35,10 @@
   // from the Character Maker, say) plays the sound for its damage class.
   const SKILL_FOLDER = 'audio/sfx/skills/';
   const SKILL_SOUNDS = {
+    'barrett-wallace-gatling-gun': 'rapid-hits',
+    'barrett-wallace-catastrophe': 'big-hit',
+    'barrett-wallace-steelskin': 'shield-guard',
+    'barrett-wallace-lifesaver': 'big-hit',
     'warrior-sword-slash': 'big-slash',            // big slash (100_se09)
     'warrior-sword-stab': 'stab',                  // stab and strike (107_se09)
     'warrior-dual-wield-mode': 'equip',            // equip (000_se10)
@@ -225,10 +229,11 @@
     return skillLoads[file];
   }
   // app.js loads the sounds of the skills in a battle when it starts, so the first use plays straight away.
-  function loadSkills(skills) { for (const skill of skills || []) loadSkillFile(skillFile(skill)); }
+  function loadSkills(skills) { for (const skill of skills || []) if (!skill.cinematic) loadSkillFile(skillFile(skill)); }
   // A skill being used: its sound plays now (or as soon as it has loaded, if that's quick).
   function playSkill(skill) {
     if (!skill || silent()) return;
+    if (skill.cinematic) return;
     const file = skillFile(skill);
     const asked = performance.now();
     const go = sound => {

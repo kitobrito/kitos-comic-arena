@@ -112,3 +112,8 @@ html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-art-pick { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-art-pick button { padding: 3px 12px; border: 2px solid var(--ff-border); border-radius: 6px; background: #0a1050; color: #fff; font: inherit; cursor: pointer; }
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-chars-art-pick button[aria-pressed="true"] { border-color: #ffd34d; background: linear-gradient(180deg, #4f6ae0, #1c2c92); }
+
+.ff-ed-effects { display: grid; gap: 9px; }
+.ff-ed-effect { min-width: 0; display: grid; gap: 8px; padding: 10px; border: 1px solid #798bc5; border-radius: 5px; }
+.ff-ed-effect-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); gap: 8px; }
+.ff-ed-effect-fields > .ff-ed-numbers { grid-column: 1 / -1; }
