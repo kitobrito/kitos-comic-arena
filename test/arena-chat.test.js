@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const WebSocket = require('ws');
 const Rules = require('../arena-chat-rules.cjs');
-const { createArenaChat, createMemoryStore } = require('../arena-chat.cjs');
+const { createArenaChat, createMemoryStore, dmChannel, dmMembers } = require('../arena-chat.cjs');
 
 function setup() {
     const users = {
@@ -444,6 +444,173 @@ test('a signed-out session is closed on the next check', async () => {
         await chat.tick();
         assert.equal(await closed, 4001);
     } finally { chat.stop(); server.close(); }
+});
+
+test('direct messages: any two players, nobody else can read them, and the conversation list counts unread', async () => {
+    const { server, chat, clock } = setup();
+    const port = await listen(server);
+    try {
+        assert.equal(dmChannel('Bob', 'alice'), 'dm:alice|bob');
+        assert.deepEqual(dmMembers('dm:alice|bob'), ['alice', 'bob']);
+        assert.equal(dmMembers('dm:bob|alice'), null, 'only the ordered form is a channel');
+        assert.equal(dmMembers('dm:alice|alice'), null);
+        const alice = client(port, 'alice'); await alice.hello('comic');
+        const bob = client(port, 'bob'); await bob.hello('shinobi');
+        const carol = client(port, 'carol'); await carol.hello('pokemon');
+        assert.deepEqual((await alice.next('dms')).conversations, []);
+        alice.send({ type: 'dm-open', username: 'BOB' });
+        const opened = await alice.next('dm-opened');
+        assert.deepEqual(opened, { type: 'dm-opened', channel: 'dm:alice|bob', with: 'bob', canSend: true, note: '' });
+        alice.send({ type: 'send', channel: opened.channel, text: 'hi bob <script>', nonce: 'd1' });
+        const got = await bob.next('message');
+        assert.equal(got.message.text, 'hi bob <script>');
+        assert.equal(got.message.username, 'alice');
+        assert.deepEqual(got.dm, { with: 'alice' });
+        assert.deepEqual((await alice.next('message')).dm, { with: 'bob' });
+        // Carol knows the channel's name but can't read or write it.
+        carol.send({ type: 'history', channel: opened.channel });
+        assert.match((await carol.next('error')).error, /can’t open/);
+        carol.send({ type: 'send', channel: opened.channel, text: 'me too' });
+        assert.match((await carol.next('error')).error, /can’t send/);
+        carol.send({ type: 'send', channel: 'dm:bob|carol|alice', text: 'x' });
+        await carol.next('error');
+        alice.send({ type: 'dm-open', username: 'alice' });
+        assert.match((await alice.next('error')).error, /yourself/);
+        alice.send({ type: 'dm-open', username: 'nobody-here' });
+        assert.match((await alice.next('error')).error, /No player/);
+        await settle();
+        assert.ok(!carol.inbox.some(message => message.type === 'message'), 'carol never sees a direct message');
+        // Coming back later: the conversation is listed with one unread message, and reading it clears that.
+        bob.close();
+        clock.now += 1000;
+        const bob2 = client(port, 'bob'); await bob2.hello('comic');
+        const list = (await bob2.next('dms')).conversations;
+        assert.equal(list.length, 1);
+        assert.equal(list[0].with, 'alice');
+        assert.equal(list[0].unread, 1);
+        bob2.send({ type: 'history', channel: 'dm:alice|bob' });
+        assert.equal((await bob2.next('history')).messages[0].text, 'hi bob <script>');
+        bob2.send({ type: 'dm-read', channel: 'dm:alice|bob' });
+        carol.send({ type: 'dm-read', channel: 'dm:alice|bob' }); // not hers: ignored
+        await settle();
+        bob2.send({ type: 'dms' });
+        assert.equal((await bob2.next('dms')).conversations[0].unread, 0);
+        alice.close(); bob2.close(); carol.close();
+    } finally { chat.stop(); server.close(); }
+});
+
+test('direct messages follow mutes, bans, "buddies only" and the new-conversation limit', async () => {
+    const { server, chat, clock, users } = setup();
+    for (let i = 0; i < 12; i++) users['p' + i] = { username: 'p' + i, role: 'player' };
+    const port = await listen(server);
+    try {
+        const alice = client(port, 'alice'); await alice.hello();
+        const bob = client(port, 'bob'); await bob.hello();
+        const moddy = client(port, 'Moddy'); await moddy.hello();
+        // Bob takes messages from buddies only: alice can't write, a moderator still can.
+        bob.send({ type: 'dm-setting', value: 'buddies' });
+        assert.equal((await bob.next('buddies', message => message.dmSetting === 'buddies')).dmSetting, 'buddies');
+        bob.send({ type: 'dm-setting', value: 'nobody' });
+        await bob.next('error');
+        alice.send({ type: 'dm-open', username: 'bob' });
+        const closed = await alice.next('dm-opened');
+        assert.equal(closed.canSend, false);
+        assert.match(closed.note, /only gets messages from buddies/);
+        alice.send({ type: 'send', channel: 'dm:alice|bob', text: 'let me in' });
+        assert.match((await alice.next('error')).error, /buddies/);
+        clock.now += 2000;
+        moddy.send({ type: 'send', channel: 'dm:bob|moddy', text: 'About your last message in #comic.' });
+        assert.equal((await bob.next('message')).message.username, 'Moddy');
+        // Once they are buddies, alice can write.
+        alice.send({ type: 'buddy', action: 'request', username: 'bob' });
+        await alice.next('done');
+        bob.send({ type: 'buddy', action: 'accept', username: 'alice' });
+        await bob.next('done');
+        clock.now += 2000;
+        alice.send({ type: 'send', channel: 'dm:alice|bob', text: 'buddies now' });
+        assert.equal((await bob.next('message')).message.text, 'buddies now');
+        // A mute covers direct messages; a ban covers them too.
+        moddy.send({ type: 'moderate', action: 'mute', username: 'alice', duration: '5m', reason: 'Spam' });
+        await alice.next('sanction');
+        alice.send({ type: 'send', channel: 'dm:alice|bob', text: 'still here' });
+        assert.match((await alice.next('error')).error, /muted/);
+        moddy.send({ type: 'moderate', action: 'ban', username: 'alice', duration: '1d', reason: 'Spam' });
+        await alice.next('welcome', message => message.ban);
+        alice.send({ type: 'dm-open', username: 'bob' });
+        assert.match((await alice.next('error')).error, /banned/);
+        alice.send({ type: 'history', channel: 'dm:alice|bob' });
+        await alice.next('error');
+        // Nobody can start conversations with everyone at once.
+        const carol = client(port, 'carol'); await carol.hello();
+        for (let i = 0; i < 10; i++) {
+            clock.now += 2000;
+            carol.send({ type: 'send', channel: dmChannel('carol', 'p' + i), text: 'hello ' + i });
+            await carol.next('message');
+        }
+        clock.now += 2000;
+        carol.send({ type: 'send', channel: dmChannel('carol', 'p10'), text: 'hello 10' });
+        assert.match((await carol.next('error')).error, /a lot of new conversations/);
+        clock.now += 2000;
+        carol.send({ type: 'send', channel: dmChannel('carol', 'p0'), text: 'still talking' });
+        await carol.next('message');
+        clock.now += 61 * 60_000;
+        carol.send({ type: 'send', channel: dmChannel('carol', 'p10'), text: 'hello 10' });
+        await carol.next('message');
+        alice.close(); bob.close(); moddy.close(); carol.close();
+    } finally { chat.stop(); server.close(); }
+});
+
+test('buddy list: requests, accepting, online and offline, and the same records as Fantasy Arena profiles', async () => {
+    const { server, chat, store } = setup();
+    const port = await listen(server);
+    try {
+        const alice = client(port, 'alice'); await alice.hello('comic');
+        const bob = client(port, 'bob'); await bob.hello('pokemon');
+        assert.deepEqual((await alice.next('buddies')).buddies, []);
+        alice.send({ type: 'user', username: 'bob' });
+        const card = (await alice.next('user')).user;
+        assert.equal(card.buddy, 'none');
+        assert.deepEqual(card.dm, { channel: 'dm:alice|bob', canSend: true, note: '' });
+        alice.send({ type: 'buddy', action: 'request', username: 'Bob' });
+        assert.match((await alice.next('done')).summary, /request sent/);
+        assert.deepEqual((await bob.next('buddies', message => message.received.length)).received, ['alice']);
+        assert.deepEqual((await alice.next('buddies', message => message.sent.length)).sent, ['bob']);
+        const link = store.data.buddies[0];
+        assert.deepEqual({ pair: link.pair, users: link.users, from: link.from, status: link.status, names: link.names },
+            { pair: 'alice|bob', users: ['alice', 'bob'], from: 'alice', status: 'pending', names: { alice: 'alice', bob: 'bob' } });
+        bob.send({ type: 'buddy', action: 'accept', username: 'alice' });
+        await bob.next('done');
+        const mine = await alice.next('buddies', message => message.buddies.length === 1);
+        assert.deepEqual(mine.buddies[0], { username: 'bob', online: true, status: 'select', arena: 'pokemon' });
+        assert.equal(store.data.buddies[0].status, 'buddies');
+        // Bob leaves: alice sees him offline.
+        bob.close();
+        const after = await alice.next('buddies', message => message.buddies[0] && !message.buddies[0].online);
+        assert.deepEqual(after.buddies[0], { username: 'bob', online: false, status: 'offline', arena: null });
+        // A player can't add themself, and removing works from either side.
+        alice.send({ type: 'buddy', action: 'request', username: 'alice' });
+        await alice.next('error');
+        alice.send({ type: 'buddy', action: 'remove', username: 'bob' });
+        await alice.next('done');
+        assert.equal(store.data.buddies.length, 0);
+        // A tester's Fantasy Arena whereabouts stay hidden from players who can't open that arena.
+        const tester = client(port, 'tester'); await tester.hello('fantasy');
+        tester.send({ type: 'buddy', action: 'request', username: 'alice' });
+        await tester.next('done');
+        alice.send({ type: 'buddy', action: 'accept', username: 'tester' });
+        await alice.next('done');
+        const hidden = await alice.next('buddies', message => message.buddies.some(buddy => buddy.username === 'tester'));
+        assert.deepEqual(hidden.buddies.find(buddy => buddy.username === 'tester'), { username: 'tester', online: true, status: 'select', arena: null });
+        alice.close(); tester.close();
+    } finally { chat.stop(); server.close(); }
+});
+
+test('the news posts tell players about direct messages and buddies', () => {
+    for (const lines of [require('../sync_arena_chat_news').paragraphs('the Chat tab in battle'),
+        require('../prototypes/final-fantasy-arena/news.js').find(post => post.key === 'ff-arena-arena-chat').paragraphs]) {
+        assert.ok(lines.some(line => /Direct messages/.test(line) && /Only the two of you/.test(line)));
+        assert.ok(lines.some(line => /Add buddy/.test(line) && /Buddies only/.test(line)));
+    }
 });
 
 test('the site is wired up: every arena page loads the chat, the server routes /ws/chat and guards the older chats', () => {
