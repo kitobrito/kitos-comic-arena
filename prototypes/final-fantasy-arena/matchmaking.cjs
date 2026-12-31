@@ -28,7 +28,7 @@ const E = require('./engine.js');
 const { roster } = require('./roster.js');
 const { canPlay } = require('./permissions.cjs');
 const AstosTrial = require('./astos-trial.cjs');
-const FatChocobo = require('./fat-chocobo.cjs');
+const BarrettSummons = require('./barrett-summons.cjs');
 const Missions = require('./missions.js');
 const createCharacterUnlocks = require('./character-unlocks.cjs');
 
@@ -106,7 +106,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
 
     function profileOf(user) {
         const ranked = rankedOf(user);
-        return { name: user.username, avatarUrl: playerAvatar(user), level: ranked.level, wins: ranked.wins, losses: ranked.losses, bot: false, fatChocobo: FatChocobo.progress(user).summon === 'fat-chocobo' };
+        return { name: user.username, avatarUrl: playerAvatar(user), level: ranked.level, wins: ranked.wins, losses: ranked.losses, bot: false, barrettSummon: BarrettSummons.progress(user).summon };
     }
     // The Ranked ladder: every real player with a Ranked game or experience, most experience first (then most wins, fewest losses,
     // name). Read again at most every 15 seconds, and straight after a Ranked battle ends.
@@ -200,7 +200,8 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
     function createMatch(mode, players, teams, competition = null) {
         const id = competition?.id ?? randomUUID();
         const match = {
-            id, mode, players, teams, fatChocobo: players.map((player, side) => Boolean(player.fatChocobo && teams[side].includes(FatChocobo.FIGHTER))),
+            id, mode, players, teams, barrettSummons: players.map((player, side) =>
+                teams[side].includes(BarrettSummons.FIGHTER) ? player.barrettSummon : null),
             seed: randomBytes(4).readUInt32LE(0), firstSide: randomBytes(1)[0] % 2,
             actions: [], createdAt: now(), turnStartedAt: now(), seen: players.map(() => now()), botPlaysAt: 0, result: null, finishedAt: 0,
         };
@@ -294,19 +295,19 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         }
     }
 
-    async function settleFatChocobo(match) {
-        if (match.result.fatChocoboRecorded || !FatChocobo.modes.has(match.mode)) return;
+    async function settleBarrettSummons(match) {
+        if (match.result.barrettSummonsRecorded || !BarrettSummons.modes.has(match.mode)) return;
         const users = getUsers();
         if (!users) return;
         try {
             for (const [side, player] of match.players.entries()) {
-                if (player.bot || !match.teams[side].includes(FatChocobo.FIGHTER)) continue;
+                if (player.bot || !match.teams[side].includes(BarrettSummons.FIGHTER)) continue;
                 const account = await users.findOne({ username: player.name });
-                await FatChocobo.record(users, account, match, side);
+                await BarrettSummons.record(users, account, match, side);
             }
-            match.result.fatChocoboRecorded = true;
+            match.result.barrettSummonsRecorded = true;
         } catch (error) {
-            console.error('Fantasy Arena could not save The Fat Chocobo progress:', error.message);
+            console.error('Fantasy Arena could not save Barrett’s summon missions:', error.message);
         }
     }
 
@@ -315,14 +316,14 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         if (match.game.winner === null) return;
         if (match.result) {
             await settleTrial(match);
-            await settleFatChocobo(match);
+            await settleBarrettSummons(match);
             return settleUnlockPoints(match);
         }
         match.finishedAt = now();
         match.result = { winner: match.game.winner, changes: match.players.map(() => null) };
         if (match.competition) return;
         await settleTrial(match);
-        await settleFatChocobo(match);
+        await settleBarrettSummons(match);
         if (match.mode === AstosTrial.MODE) return;
         // Every finished Ranked, Quick and Private battle goes to the character win rates (winrates.cjs), with
         // whether each side was a stand-in player.
@@ -390,8 +391,9 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
             id: match.id, mode: match.mode, side,
             ...(match.competition ? { competition: match.competition } : {}),
             // Who is a stand-in stays hidden, as in the other arenas.
-            players: match.players.map(({ bot, fatChocobo, ...player }) => player),
-            fatChocobo: match.fatChocobo,
+            players: match.players.map(({ bot, barrettSummon, fatChocobo, ...player }) => player),
+            barrettSummons: match.barrettSummons,
+            fatChocobo: match.fatChocobo ?? match.barrettSummons?.map(summon => summon === 'fat-chocobo'),
             teams: match.teams, seed: match.seed, firstSide: match.firstSide, actions: match.actions, serverTime: now(),
             // The characters as they were when the match began, sent only when asked, so a page
             // opened before a character launched or was reworked can still replay the battle.
@@ -421,7 +423,8 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         const me = await meOf(user, account);
         return {
             me, unlocks: unlocks.publicWallet(account, me.level, now()),
-            fatChocobo: FatChocobo.progress(account),
+            fatChocobo: BarrettSummons.progress(account),
+            titan: BarrettSummons.titanProgress(account),
             astosTrial: AstosTrial.progress(account, roster.find(fighter => fighter.id === AstosTrial.FIGHTER)?.mission),
             queue: entry ? { mode: entry.mode, waited: now() - entry.queuedAt } : null,
             // Your own invite while you wait for an answer, and the invites other players have sent you.
@@ -847,13 +850,13 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
                 }
                 if (req.method === 'POST' && path === '/barrett-summon') {
                     if (req.headers?.['sec-fetch-site'] === 'cross-site') return { status: 403, body: { error: 'Select your summon from Fantasy Arena.' } };
-                    const equipped = await FatChocobo.equip(getUsers(), user, body?.summon);
+                    const equipped = await BarrettSummons.equip(getUsers(), user, body?.summon);
                     if (equipped.status === 200) {
-                        const selected = equipped.body.fatChocobo.summon === 'fat-chocobo';
+                        const selected = equipped.body.fatChocobo.summon;
                         const queued = waiting.get(user.username);
                         const invite = invites.get(user.username);
-                        if (queued) queued.profile.fatChocobo = selected;
-                        if (invite) invite.profile.fatChocobo = selected;
+                        if (queued) queued.profile.barrettSummon = selected;
+                        if (invite) invite.profile.barrettSummon = selected;
                     }
                     return equipped;
                 }

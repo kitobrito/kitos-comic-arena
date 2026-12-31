@@ -49,15 +49,23 @@
   const TETRA_PRESENTATION = { duration: 23850, portal: 3000, impact: 21133, lead: 2200 };
 
   const FAT_CHOCOBO_PRESENTATION = { duration: 9450, portal: 3000, impact: 9400, lead: 2200 };
+  const TITAN_PRESENTATION = { duration: 15000, portal: 3000, impact: 14850, lead: 2200 };
   const summonPresentation = name => ({
-    'tetra-disaster': TETRA_PRESENTATION, 'fat-chocobo': FAT_CHOCOBO_PRESENTATION,
+    'tetra-disaster': TETRA_PRESENTATION, 'fat-chocobo': FAT_CHOCOBO_PRESENTATION, 'anger-of-the-land': TITAN_PRESENTATION,
   })[name];
   function fatChocoboSkill(skill) {
     return { ...skill, name: 'The Fat Chocobo', icon: 'art/barrett-wallace-fat-chocobo.png', cinematic: 'fat-chocobo' };
   }
-  function equippedFighter(fighter, fatChocobo) {
-    if (!fatChocobo || fighter.id !== 'barrett-wallace') return fighter;
-    return { ...fighter, skills: fighter.skills.map(skill => skill.id === 'barrett-wallace-tetra-disaster' ? fatChocoboSkill(skill) : skill) };
+  function barrettSummonSkill(skill, summon) {
+    if (summon === 'fat-chocobo') return fatChocoboSkill(skill);
+    if (summon === 'anger-of-the-land') {
+      return { ...skill, name: 'Anger of the Land', icon: 'art/barrett-wallace-titan.png', cinematic: summon };
+    }
+    return skill;
+  }
+  function equippedFighter(fighter, summon) {
+    if (!summon || summon === 'tetra-disaster' || fighter.id !== 'barrett-wallace') return fighter;
+    return { ...fighter, skills: fighter.skills.map(skill => skill.id === 'barrett-wallace-tetra-disaster' ? barrettSummonSkill(skill, summon) : skill) };
   }
 
   const emptyPool = () => Object.fromEntries(AETHER.map(type => [type, 0]));
@@ -107,13 +115,13 @@
   }
 
   /** Builds an online battle again from its start and every turn so far. */
-  function replay({ teams, roster, seed, firstSide, fatChocobo, actions = [] }) {
-    const game = create({ teams, roster, random: seeded(seed), firstSide, fatChocobo });
+  function replay({ teams, roster, seed, firstSide, fatChocobo, barrettSummons, actions = [] }) {
+    const game = create({ teams, roster, random: seeded(seed), firstSide, fatChocobo, barrettSummons });
     for (const action of actions) applyTurn(game, action);
     return game;
   }
 
-  function create({ teams, roster, random = Math.random, firstSide = 0, fatChocobo = [] } = {}) {
+  function create({ teams, roster, random = Math.random, firstSide = 0, fatChocobo = [], barrettSummons = fatChocobo.map(enabled => enabled ? 'fat-chocobo' : null) } = {}) {
     const catalog = new Map((roster || []).map(fighter => [fighter.id, fighter]));
     if (!Array.isArray(teams) || teams.length !== 2 || teams.some(team => !Array.isArray(team) || team.length !== 3 ||
         new Set(team).size !== 3 || team.some(id => !catalog.has(id)))) {
@@ -123,7 +131,7 @@
       turn: 0, firstSide: firstSide ? 1 : 0, winner: null, random, catalog,
       aether: [emptyPool(), emptyPool()], lastGain: [[], []], log: [],
       teams: teams.map((team, side) => team.map((id, slot) => ({
-        id, side, slot, fighter: equippedFighter(catalog.get(id), fatChocobo[side]), hp: catalog.get(id).hpMax ?? MAX_HP, alive: true, statuses: [], readyAt: [0, 0, 0, 0], readyBy: {},
+        id, side, slot, fighter: equippedFighter(catalog.get(id), barrettSummons[side]), hp: catalog.get(id).hpMax ?? MAX_HP, alive: true, statuses: [], readyAt: [0, 0, 0, 0], readyBy: {},
         combo: 0, affinity: null, affinitiesLeft: [], luck: catalog.get(id).passive?.luckStart || 0, jack: null, cooldownUp: {}, wrath: 0,
         tool: null, used: {}, limit: 0, limitOverflow: 0,
       }))),
@@ -2476,7 +2484,7 @@
 
   return {
     AETHER, AETHER_WORDS, COST_TYPES, MAX_HP, maxHealth, EXCHANGE_COST, ITEMS, HARMFUL, DAMAGING, DAMAGE_CLASSES, ACTION_TYPES, TAGS, IGNORES,
-    TETRA_PRESENTATION, summonPresentation, fatChocoboSkill, limitBreak, classesOf, actionOf, tagged, bypassing, halted, effectsOn, stealthed, sided, stunnedClass,
+    TETRA_PRESENTATION, summonPresentation, barrettSummonSkill, fatChocoboSkill, limitBreak, classesOf, actionOf, tagged, bypassing, halted, effectsOn, stealthed, sided, stunnedClass,
     LOW_HP, create, active, unitAt, living, statusesOf, has, invulnerable, stunned, blocked, skillAt, modeStacks, total, affordable, autoPayment, targets, usable,
     cooldownLeft, effectiveSkill, affinityMatch, planCosts, checkPlan, checkPayment, execute, endTurn, exchange, surrender,
     botPlan, isHarmful, seeded, applyTurn, replay,

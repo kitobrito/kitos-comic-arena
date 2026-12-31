@@ -14,6 +14,18 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-titan-summon',
+    id: '6a211c110000000000000177',
+    date: '2026-12-31',
+    title: 'Unlock Titan for Barrett Wallace',
+    paragraphs: [
+      'Win 30 Practice, Quick, or Ranked battles with Barrett Wallace to unlock Titan. The wins do not have to be consecutive.',
+      'Equip Anger of the Land in Barrett’s Summons menu. Titan lifts the surviving enemy fighters with the ground beneath them. The summon uses Barrett’s usual Limit Break rules.',
+    ],
+    sections: [{ character: 'barrett-wallace', skills: ['barrett-wallace-tetra-disaster'], summon: 'anger-of-the-land' }],
+    link: { text: 'Open the Anger of the Land mission', href: '/fantasy-arena/?mission=anger-of-the-land' },
+  },
+  {
     key: 'ff-arena-fat-chocobo',
     id: '6a211c110000000000000176',
     date: '2026-12-31',

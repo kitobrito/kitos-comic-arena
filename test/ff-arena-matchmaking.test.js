@@ -585,3 +585,36 @@ test('The Fat Chocobo requires eight verified wins with Barrett and equips only 
   const queuedMatch = (await join('ash', team)).body.match;
   assert.deepEqual(queuedMatch.fatChocobo, [true, false], 'a queued player can equip before matching');
 });
+
+test('Anger of the Land unlocks after 30 total wins with Barrett and remains a separate summon choice', async () => {
+  const { call, users } = setup();
+  const team = ['barrett-wallace', 'monk', 'thief'];
+  users.get('kito').finalFantasyArena = { fatChocobo: { streak: 8 }, titanSummon: { wins: 28 } };
+  const equip = summon => call('kito', 'POST', '/barrett-summon', { summon });
+  const join = (who, picked) => call(who, 'POST', '/queue', { mode: 'quick', team: picked });
+  async function finish(winner, picked) {
+    assert.equal((await join('kito', picked)).statusCode, 200);
+    const { body: { match } } = await join('ash', team);
+    assert.equal((await call(winner === 'kito' ? 'ash' : 'kito', 'POST', '/surrender', { match: match.id })).statusCode, 200);
+    return (await call('kito', 'GET', '/state')).body;
+  }
+  assert.equal((await equip('anger-of-the-land')).statusCode, 403);
+  assert.equal((await finish('kito', team)).titan.count, 29);
+  assert.equal((await finish('ash', team)).titan.count, 29, 'a loss does not reset total wins');
+  assert.equal((await finish('kito', unlockTeam)).titan.count, 29);
+  const unlocked = await finish('kito', team);
+  assert.deepEqual(unlocked.titan, { count: 30, goal: 30, unlocked: true });
+  assert.equal(unlocked.fatChocobo.summon, 'fat-chocobo', 'unlocking Titan does not change the equipped summon');
+  assert.equal((await equip('anger-of-the-land')).body.fatChocobo.summon, 'anger-of-the-land');
+  await join('kito', team);
+  await join('ash', team);
+  const match = (await call('ash', 'GET', '/state?roster=1')).body.match;
+  const game = E.replay(match);
+  const titanSkill = E.skillAt(game, game.teams[0][0], 2);
+  const tetra = E.skillAt(game, game.teams[1][0], 2);
+  assert.equal(titanSkill.name, 'Anger of the Land');
+  assert.equal(titanSkill.cinematic, 'anger-of-the-land');
+  assert.deepEqual(titanSkill.effects, tetra.effects);
+  assert.deepEqual(titanSkill.cost, tetra.cost);
+  assert.equal(tetra.name, 'Tetra Disaster (Summon)');
+});

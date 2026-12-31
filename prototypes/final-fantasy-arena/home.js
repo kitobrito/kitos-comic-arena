@@ -125,7 +125,7 @@
     return row;
   }
   // `only`: a list of skill ids (a Rework's news post shows only the skills it changed).
-  function kitCard(id, only, includePassive, fatChocobo) {
+  function kitCard(id, only, includePassive, summon) {
     var fighter = byId[id];
     if (!fighter) return null;
     var card = el('section', 'ff-home-kit');
@@ -147,8 +147,11 @@
     if (fighter.passive && (!only || includePassive)) card.appendChild(skillRow(fighter.passive, true));
     allSkills(fighter).forEach(function (skill) {
       if (only && only.indexOf(skill.id) === -1) return;
-      var displayed = fatChocobo && skill.id === 'barrett-wallace-tetra-disaster'
-        ? { ...skill, name: 'The Fat Chocobo', icon: 'art/barrett-wallace-fat-chocobo.png' } : skill;
+      var variants = {
+        'fat-chocobo': { name: 'The Fat Chocobo', icon: 'art/barrett-wallace-fat-chocobo.png' },
+        'anger-of-the-land': { name: 'Anger of the Land', icon: 'art/barrett-wallace-titan.png' },
+      };
+      var displayed = summon && skill.id === 'barrett-wallace-tetra-disaster' ? { ...skill, ...variants[summon] } : skill;
       card.appendChild(skillRow(displayed, false));
     });
     return card;
@@ -158,7 +161,7 @@
   function postSection(section) {
     if (section.character) {
       var fighter = byId[section.character];
-      var card = kitCard(section.character, section.skills, section.passive, section.fatChocobo);
+      var card = kitCard(section.character, section.skills, section.passive, section.summon || (section.fatChocobo ? 'fat-chocobo' : null));
       if (!card) return null;
       card.classList.add('ff-home-section');
       if (fighter.render) card.insertBefore(img(fighter.render, fighter.name, 'ff-home-kit-render'), card.firstChild);
