@@ -1696,6 +1696,7 @@
   }
 
   function showMatch() {
+    window.ArenaChat?.refresh(); // Arena Chat opens the private room with the other player
     const scroll = document.querySelector('#skill-scroll');
     if (scroll.open) scroll.close();
     shownBattle = null;

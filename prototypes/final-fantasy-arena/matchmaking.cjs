@@ -627,6 +627,14 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         }
     }
     handler.levelFor = levelFor;
+    // Arena Chat (arena-chat.cjs): the player's live battle and its human players, for the private match room.
+    // Battles against stand-in players have one human, so they get no room.
+    handler.chatMatchFor = username => {
+        const id = [...current.entries()].find(([name]) => sameName(name, username))?.[1];
+        const match = matches.get(id);
+        if (!match || match.game.winner !== null) return null;
+        return { matchId: match.id, members: match.players.filter(player => !player.bot).map(player => player.name) };
+    };
     return handler;
 };
 module.exports.levelFor = levelFor;

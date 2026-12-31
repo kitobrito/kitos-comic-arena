@@ -488,6 +488,7 @@
     $('#select').hidden = true;
     $('#battle').hidden = false;
     $('#battle-end').hidden = true;
+    window.ArenaChat?.refresh(); // Arena Chat opens the private room with the other player
     window.scrollTo(0, 0);
     fx(() => window.FFArenaMusic?.play('battle')); // the battle theme (music.js)
     sfx('battleStart');
@@ -500,6 +501,7 @@
   }
 
   function backToSelect() {
+    window.ArenaChat?.refresh();
     window.FFArenaTetra?.stop();
     stopTimer();
     if (battle.online) { battle.online = null; api('leave', {}).then(result => showOnlineState(result.body), () => {}); }
