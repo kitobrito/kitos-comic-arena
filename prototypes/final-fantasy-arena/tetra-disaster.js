@@ -9,6 +9,7 @@
   const titan = new Image();
   const fighterSheets = new Map();
   const celWidth = 188, celHeight = 165;
+  const titanCel = { width: 186, height: 168, headroom: 34 };
   let active = null;
 
   function preload(name = 'tetra-disaster') {
@@ -27,7 +28,7 @@
       cave.src = 'art/sprites/barrett-wallace-fat-chocobo.webp?v=2';
       cover.src = 'art/sprites/barrett-wallace-fat-chocobo-cover.png?v=2';
     }
-    if (isTitan) titan.src = 'art/sprites/barrett-wallace-anger-of-the-land.webp?v=2';
+    if (isTitan) titan.src = 'art/sprites/barrett-wallace-anger-of-the-land.webp?v=3';
     return media;
   }
 
@@ -112,9 +113,7 @@
   function drawTitan(canvas, elapsed, opponents) {
     if (!titan.naturalWidth) return;
     const context = canvas.getContext('2d');
-    const width = 186;
-    const height = 134;
-    const headroom = 22;
+    const { width, height, headroom } = titanCel;
     const phases = [[3000, 4800, 1, 8], [4800, 7100, 9, 16], [7100, 9000, 17, 24],
       [9000, 10250, 25, 32], [10250, 12250, 33, 40], [12250, 14850, 41, 48]];
     const [from, to, first, last] = phases.find(phase => elapsed < phase[1]) || phases.at(-1);
@@ -125,9 +124,7 @@
     context.save();
     context.scale(2, 2);
     context.imageSmoothingEnabled = false;
-    // Use the empty sky from the opening cel so Titan and the slab never repeat above the frame.
-    context.drawImage(titan, 0, 0, width, headroom, 0, 0, width, headroom);
-    context.drawImage(titan, column, row, width, height, 0, headroom, width, height);
+    context.drawImage(titan, column, row, width, height, 0, 0, width, height);
     const anchor = slab[cel - 27];
     if (anchor) {
       const [x, y, spread, tilt] = anchor;
@@ -150,8 +147,8 @@
     const illustrated = fat || isTitan;
     const movie = illustrated ? document.createElement('canvas') : video;
     if (illustrated) {
-      movie.width = 2 * (isTitan ? 186 : celWidth);
-      movie.height = 2 * (isTitan ? 156 : celHeight);
+      movie.width = 2 * (isTitan ? titanCel.width : celWidth);
+      movie.height = 2 * (isTitan ? titanCel.height : celHeight);
       movie.className = 'ff-tetra-movie';
       movie.setAttribute('aria-hidden', 'true');
       opponents.forEach(opponentSheet);

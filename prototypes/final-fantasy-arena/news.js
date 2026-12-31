@@ -14,6 +14,14 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-titan-framing',
+    id: '6a211c110000000000000178',
+    date: '2026-12-31',
+    title: 'A clearer view of Titan’s summon',
+    paragraphs: ['Anger of the Land has more room above the rising slab and a continuous sky, so the fighters stay in view as Titan lifts them.'],
+    sections: [{ character: 'barrett-wallace', skills: ['barrett-wallace-tetra-disaster'], summon: 'anger-of-the-land' }],
+  },
+  {
     key: 'ff-arena-titan-summon',
     id: '6a211c110000000000000177',
     date: '2026-12-31',
