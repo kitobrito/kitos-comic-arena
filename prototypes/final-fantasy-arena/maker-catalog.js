@@ -23,7 +23,7 @@
   const DAMAGE_CLASSES = ['Physical', 'Magical', 'Mental', 'Affliction', 'Tactical'];
   const ACTION_TYPES = ['Instant', 'Ongoing', 'Control', 'Channeled'];
   const TAGS = ['Soulbound', 'Bypassing', 'Uncounterable', 'Unreflectable', 'True', 'Invisible'];
-  const GROUPS = [{ id: 'job', name: 'Job character' }, { id: 'villain', name: 'Boss' }];
+  const GROUPS = [{ id: 'job', name: 'Job character' }, { id: 'villain', name: 'Boss' }, { id: 'hero', name: 'Hero' }];
   const MODES = [{ id: 'bot', name: 'Practice' }, { id: 'quick', name: 'Quick' }, { id: 'ranked', name: 'Ranked' }];
   // Uploaded pictures (editor.cjs) or the arena's own placeholder art.
   const ART = /^(editor\/art\/[a-f0-9]{24}\.(png|jpg|webp|gif)|art\/[a-z0-9-]+\.(png|jpg|svg|webp))$/;
@@ -173,7 +173,8 @@
     invulnerable: { name: 'Invulnerable', text: 'Harmful skills can\'t target them (Bypassing skills still can).',
       params: [turns(5), against, n('luckOnEnd', 'Luck points for the user when it ends', 0, 3, { optional: true, needs: 'luck' })] },
     counter: { name: 'Counter', text: 'The first harmful skill used on them does nothing (Uncounterable skills get through). Can hurt and stun its user.',
-      params: [turns(5), n('amount', 'Damage to the countered user', 0, 100, { optional: true }), n('stun', 'Turns the countered user is stunned', 0, 3, { optional: true }), against,
+      params: [turns(5), n('amount', 'Damage to the countered user', 0, 100, { optional: true }),
+        n('lightSwordDamage', 'Piercing damage when spending a Sword of Light', 1, 100, { optional: true }), n('stun', 'Turns the countered user is stunned', 0, 3, { optional: true }), against,
         { key: 'miss', label: 'Shows as a miss (Evasion Guard)', kind: 'bool' },
         // Red Wizard's Reflect (kito, Dec 30).
         { key: 'every', label: 'Counters every enemy who uses a new harmful skill on them, not only the first (Reflect)', kind: 'bool' },
@@ -182,7 +183,9 @@
       params: [turns(5), against] },
     ignore: { name: 'Ignore', text: 'They ignore stuns, damage or other harmful effects from the enemy team (True skills can\'t be ignored).',
       params: [turns(5), { key: 'what', label: 'Ignores', kind: 'select', options: [{ value: 'stun', name: 'Stuns and sleep' }, { value: 'damage', name: 'Damage' },
-        { value: 'nonDamage', name: 'Harmful non-damage effects' }, { value: 'harmful', name: 'Every harmful effect' }] }] },
+        { value: 'nonDamage', name: 'Harmful non-damage effects' }, { value: 'harmful', name: 'Every harmful effect' },
+        { value: 'helpful', name: 'Helpful effects' }, { value: 'affliction', name: 'Affliction damage' }] },
+        { key: 'lightWaveOnly', label: 'Only during the improved Wave of Light', kind: 'bool' }] },
     boost: { name: 'Extra damage', text: 'Their skills deal this much more damage (not affliction damage). Stacks.',
       params: [n('amount', 'More damage', 0, 50, { default: 5 }), turns(10)] },
     temper: { name: 'Extra damage on the next hit', text: 'Their next non-affliction hit deals this much more. Stacks; each hit uses one stack, so a multi-hit skill uses one per hit. Lasts until used (Temper).',
@@ -244,6 +247,8 @@
         n('stun', 'Turns it stuns them when it strikes', 0, 5, { optional: true }), { ...against, label: 'That stun stops only these damage classes' }] },
     thorns: { name: 'Hit back at attackers', text: 'Whenever an enemy uses a new harmful skill on them, that enemy takes this much damage (affliction damage from an Affliction skill: War Lasers).',
       params: [n('amount', 'Damage', 1, 100, { default: 10 }), turns(5)] },
+    lightGuard: { name: 'Sword of Light retaliation', text: 'Spends one Sword of Light to deal piercing damage to the first enemy to use a new harmful skill on the target.',
+      params: [turns(5), n('lightSwordDamage', 'Piercing damage', 1, 100, { default: 20 })] },
     blowback: { name: 'Blast the first attacker', text: 'The first enemy to use a new harmful skill on them in that time takes this much damage, and the marks of the skill named below on that enemy strike at once (War Booster Blowback).',
       params: [n('amount', 'Damage', 1, 100, { default: 40 }), turns(3), { key: 'detonates', label: 'Skill id whose marks strike at once', kind: 'text', max: 60 }] },
     busy: { name: 'Can\'t use new skills', text: 'They can\'t use a new skill while it lasts (Swarm of Bats puts it on the user).', params: [turns(5)] },
@@ -359,7 +364,9 @@
     skill.icon = art(raw?.icon, base?.icon || PLACEHOLDER.icon);
     skill.cost = cleanCost(raw?.cost);
     skill.cooldown = int(raw?.cooldown, 0, 10) ?? 0;
-    skill.classes = classesOf(raw?.classes);
+    skill.classes = base?.classes?.length === 1 && base.classes[0] === 'Invisible' && !raw?.classes?.some(name => DAMAGE_CLASSES.includes(name))
+      ? ['Invisible']
+      : classesOf(raw?.classes);
     skill.target = TARGETS.find(entry => entry.id === raw?.target)?.id || 'enemy';
     delete skill.count; delete skill.hits; delete skill.requires; delete skill.bonus; delete skill.revives; delete skill.ignoresInvulnerable;
     if (['randomEnemies'].includes(skill.target)) skill.count = int(raw?.count, 1, 3) ?? 2;
@@ -457,12 +464,13 @@
     const minLevel = Number(raw.minLevel ?? fighter.mission?.minLevel ?? 1);
     if (Number.isInteger(minLevel) && minLevel >= 1 && minLevel <= 46 && (minLevel - 1) % 5 === 0) mission.minLevel = minLevel;
     if (fighter.mission?.streak) mission.streak = fighter.mission.streak;
+    if (fighter.mission?.each) mission.each = true;
     if (fighter.mission?.requiresMission) mission.requiresMission = fighter.mission.requiresMission;
     mission.text = text(raw.text, 300) || missionText(mission);
     return mission;
   }
   function missionText(mission, names = id => id) {
-    const who = [...mission.groups.map(id => (id === 'job' ? 'a job character' : 'a boss')),
+    const who = [...mission.groups.map(id => (id === 'job' ? 'a job character' : id === 'hero' ? 'a hero' : 'a boss')),
       ...(mission.need === 'all' && mission.characters.length > 1 ? [mission.characters.map(names).join(' and ')] : mission.characters.map(names))];
     const modeNames = mission.modes.map(id => MODES.find(mode => mode.id === id).name);
     const allModes = modeNames.length === MODES.length;
@@ -577,7 +585,7 @@
       case 'invulnerable': return `Makes ${who} invulnerable${effect.against ? ` to ${effect.against.join(' and ')} skills` : ''} for ${plural(t, 'turn')}.`;
       case 'counter': return `${who[0].toUpperCase()}${who.slice(1)} counters ${effect.every ? 'every enemy who uses a new harmful skill on them' : 'the first harmful skill used on them'} for ${plural(t, 'turn')}.`;
       case 'reflect': return `${who[0].toUpperCase()}${who.slice(1)} reflects the first harmful skill used on them for ${plural(t, 'turn')}.`;
-      case 'ignore': return `${who[0].toUpperCase()}${who.slice(1)} ignores ${{ stun: 'stuns', damage: 'damage', nonDamage: 'harmful non-damage effects' }[effect.what] || 'harmful effects'} for ${plural(t, 'turn')}.`;
+      case 'ignore': return `${who[0].toUpperCase()}${who.slice(1)} ignores ${{ stun: 'stuns', damage: 'damage', nonDamage: 'harmful non-damage effects', helpful: 'helpful effects', affliction: 'affliction damage' }[effect.what] || 'harmful effects'} for ${plural(t, 'turn')}.`;
       case 'boost': return `${who[0].toUpperCase()}${who.slice(1)} deals ${effect.amount} more damage for ${plural(t, 'turn')}.`;
       case 'temper': return `The next ${effect.all ? '' : 'non-affliction '}hit ${who} deals is increased by ${effect.amount} (stacks). If their skill hits more than once, each hit uses a stack.`;
       case 'cleanse': return `Cleanses ${effect.kind === 'helpful' ? 'helpful' : effect.kind === 'harmful' ? 'harmful' : (STATUS_KINDS.find(k => k.id === effect.kind)?.name || effect.kind)} effects from ${who}.`;

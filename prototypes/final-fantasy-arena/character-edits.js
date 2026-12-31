@@ -165,8 +165,9 @@
       return name === 'action' ? 'Ongoing' : known.find((option) => option.toLowerCase() === name);
     }).filter(Boolean));
     const from = (tier) => tier.find((name) => names.has(name))
-      || tier.find((name) => (base || []).map((old) => (old === 'Action' ? 'Ongoing' : old)).includes(name)) || tier[0];
-    return [from(DAMAGE_CLASSES), from(ACTION_TYPES), ...TAGS.filter((name) => names.has(name))];
+      || tier.find((name) => (base || []).map((old) => (old === 'Action' ? 'Ongoing' : old)).includes(name))
+      || (base?.length ? undefined : tier[0]);
+    return [from(DAMAGE_CLASSES), from(ACTION_TYPES), ...TAGS.filter((name) => names.has(name))].filter(Boolean);
   }
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const MAX_ADDED_EFFECTS = 8;
@@ -315,10 +316,14 @@
       const { MODES, missionText } = catalog();
       const modes = base.modes || MODES.map(({ id }) => id);
       const targetName = id => original(id)?.name.replace(/ \(FF[^)]*\)$/, '') || id;
-      change.text = missionText({ wins, modes, groups: base.groups || (base.group ? [base.group] : []),
-        characters: base.characters || [], need: base.need, inRow: Boolean(base.inRow || streak === wins) }, targetName);
-      if (streak && streak < wins) change.text += ` The wins must include ${streak} in a row.`;
-      if (base.requiresMission) change.text += ` Unlock ${targetName(base.requiresMission)} first.`;
+      if (base.each) {
+        change.text = `Complete a separate streak of ${wins} ${modes.map(id => MODES.find(mode => mode.id === id).name).join(' or ')} wins with each of these characters on your team: ${base.characters.map(targetName).join(', ')}.`;
+      } else {
+        change.text = missionText({ wins, modes, groups: base.groups || (base.group ? [base.group] : []),
+          characters: base.characters || [], need: base.need, inRow: Boolean(base.inRow || streak === wins) }, targetName);
+        if (streak && streak < wins) change.text += ` The wins must include ${streak} in a row.`;
+        if (base.requiresMission) change.text += ` Unlock ${targetName(base.requiresMission)} first.`;
+      }
     }
     return change;
   }

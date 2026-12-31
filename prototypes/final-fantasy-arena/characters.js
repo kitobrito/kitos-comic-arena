@@ -477,8 +477,10 @@
     function choose(label, tier, fallback) {
       var names = Object.keys(CLASSES[tier]);
       var select = el('select', 'ff-ed-input');
+      var current = names.find(function (name) { return now.indexOf(name) !== -1; });
+      if (!current && now.length) { var none = el('option', '', 'None'); none.value = ''; select.appendChild(none); }
       names.forEach(function (name) { var option = el('option', '', name); option.value = name; select.appendChild(option); });
-      select.value = names.find(function (name) { return now.indexOf(name) !== -1; }) || fallback;
+      select.value = current || (now.length ? '' : fallback);
       var hint = el('small', 'ff-ed-hint', CLASSES[tier][select.value] || '');
       select.addEventListener('change', function () { dirty = true; hint.textContent = CLASSES[tier][select.value] || ''; });
       var row = el('label', 'ff-ed-class');
@@ -738,7 +740,8 @@
     });
     rank.value = String(missions.requiredLevel(mission));
     var goals = el('div', 'ff-ed-row');
-    goals.append(field('Total wins', wins, 'Wins in eligible battles needed to complete the mission.'),
+    if (mission.each) goals.append(field('Consecutive wins per character', wins, 'Each required character has its own win streak.'));
+    else goals.append(field('Total wins', wins, 'Wins in eligible battles needed to complete the mission.'),
       field('Consecutive wins', streak, 'Set to 0 for no streak requirement.'));
     set.append(field('Mission name', name), goals,
       field('Required rank', rank, 'Players need this rank to progress in the mission or buy the character with points.'));
@@ -753,7 +756,7 @@
     if (!window.FFArenaMaker) {
       catalogLoading = catalogLoading || new Promise(function (resolve, reject) {
         var script = el('script');
-        script.src = '/fantasy-arena/maker-catalog.js?v=31';
+        script.src = '/fantasy-arena/maker-catalog.js?v=32';
         script.onload = resolve;
         script.onerror = reject;
         document.head.appendChild(script);

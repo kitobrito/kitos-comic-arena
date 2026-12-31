@@ -51,7 +51,7 @@
   // Who an effect lands on besides the skill's target (character maker, kito Dec 25). Effects without `on` land on the target.
   const ALLY_SIDE = new Set(['self', 'allies', 'otherAllies', 'randomAlly', 'otherAlly']);
   // Cleanse with kind 'helpful' takes helpful effects off an enemy, so it counts as harmful.
-  const harmfulEffect = effect => HARMFUL.has(effect.type) || (effect.type === 'cleanse' && effect.kind === 'helpful');
+  const harmfulEffect = effect => HARMFUL.has(effect.type) || (effect.type === 'cleanse' && effect.kind === 'helpful') || (effect.type === 'ignore' && effect.what === 'helpful');
   const isHarmful = skill => (skill?.effects || []).some(effect => !ALLY_SIDE.has(effect.on) && harmfulEffect(effect));
   /**
    * White Wizard's Focused Holy (kito's sheet, Dec 30: "Heals one ally 15HP every turn for 3 turns or deals 15 affliction
@@ -146,9 +146,11 @@
   // What `{ type: 'ignore', what }` makes a character ignore. True skills can't be ignored.
   const IGNORES = {
     stun: ['stun', 'sleep'],
+    affliction: ['afflict'],
+    helpful: [],
     damage: [...DAMAGING],
     nonDamage: [...HARMFUL].filter(kind => !DAMAGING.has(kind)),
-    harmful: [...HARMFUL],
+    harmful: [...HARMFUL, 'ignore'],
   };
 
   // A status works unless it is paused or cancelled by its class (halted) or ignored. Checks that look at other
@@ -206,8 +208,11 @@
   /** Whether a character ignores this kind of harmful effect from the other team right now. */
   const ignores = (game, unit, kind, depth = 0) => statusesOf(game, unit, 'ignore', depth + 1)
     .some(status => (IGNORES[status.what] || IGNORES.harmful).includes(kind));
-  const ignored = (game, unit, status, depth = 0) => Boolean(status.harmful && !status.unignorable &&
-    status.casterSide !== unit.side && ignores(game, unit, status.kind, depth));
+  const ignoresHelp = (game, unit, depth = 0) => statusesOf(game, unit, 'ignore', depth + 1)
+    .some(status => status.what === 'helpful');
+  const ignored = (game, unit, status, depth = 0) => !status.unignorable && (
+    status.harmful && status.casterSide !== unit.side ? ignores(game, unit, status.kind, depth)
+      : !status.harmful && status.casterSide === unit.side && ignoresHelp(game, unit, depth));
 
   /**
    * Control and Channeled effects that are halted end for good, and so does every effect whose user has died
@@ -298,6 +303,14 @@
     if (result.extraHitsAtCombo) {
       result = { ...result, hits: (result.hits || 1) + result.extraHitsAtCombo.filter(points => unit.combo >= points).length };
     }
+    if (result.lightWave) {
+      const improved = unit.lightWaveReadyAt === game.turn;
+      result = { ...result, lightWaveEnhanced: improved,
+        effects: improved ? result.effects : result.effects.filter(effect => !effect.lightWaveOnly),
+        cost: improved ? ['random'] : result.cost,
+      };
+    }
+    if (result.lightBarrier && unit.lightBarrierReady) result = { ...result, cost: result.cost.map(() => 'random') };
     // Dagger Stab: every skill costs 1 more random aether while it lasts.
     let tax = skill.empty ? 0 : Math.max(0, ...statusesOf(game, unit, 'tax').map(status => status.amount));
     // Stop Time: while it waits for the next harmful skill, the user's other skills cost more random aether.
@@ -491,6 +504,36 @@
     events.push({ type: 'limit', target: ref(unit), value: unit.limit, ready: limitBreak(unit) });
   }
 
+  function lightSwordCharge(unit, amount, events, invisible = false) {
+    const swords = unit.fighter.passive?.swordsOfLight;
+    if (!unit.alive || !swords) return;
+    const before = unit.lightSwords || 0;
+    unit.lightSwords = Math.min(swords.max, Math.max(0, before + amount));
+    if (unit.lightSwords !== before) events.push({ type: 'lightSwords', actor: ref(unit), amount, invisible });
+  }
+
+  function lightSwordStrike(game, source, target, status, events) {
+    lightSwordCharge(source, -1, events);
+    const skill = fromStatusOf(status);
+    events.push({ type: 'lightBlade', actor: ref(source), targets: [ref(target)] });
+    if (reachable(game, target, skill)) hurt(game, source, target, status.lightSwordDamage, skill, events, { piercing: true });
+  }
+
+  function releaseLightSwords(game, side, events) {
+    for (const source of living(game, side)) {
+      const passive = source.fighter.passive;
+      const swords = passive?.swordsOfLight;
+      if (!swords || source.lightSwords !== swords.max) continue;
+      lightSwordCharge(source, -swords.max, events);
+      const skill = { ...passive, classes: ['Magical', 'Instant', 'Bypassing'] };
+      const targets = living(game, other(side)).filter(target => reachable(game, target, skill));
+      events.push({ type: 'lightBlade', actor: ref(source), targets: targets.map(ref) });
+      for (const target of targets) hurt(game, source, target, swords.damage, skill, events, { piercing: true });
+      checkWinner(game);
+      if (game.winner !== null) return;
+    }
+  }
+
   const healingMultiplier = (game, target) => 1 -
     Math.max(0, ...statusesOf(game, target, 'healDown').map(status => status.amount)) / 100;
 
@@ -576,7 +619,7 @@
       bonus: effect.bonus || 0, combo: effect.combo || 0, piercing: Boolean(effect.piercing), notAffliction: Boolean(effect.notAffliction), luckOnEnd: effect.luckOnEnd || 0,
       // `lingers` keeps a "for 1 turn" effect on the user through their next turn, so they can use it.
       until: game.turn + 2 * Math.max(1, effect.turns || 1) + (effect.lingers ? 1 : 0), only: effect.only, casterSide: source.side, casterSlot: source.slot, skillId: skill.id,
-      skill: skill.name, icon: skill.icon, source: source.fighter.name, harmful: HARMFUL.has(effect.type), at: game.turn,
+      skill: skill.name, icon: skill.icon, source: source.fighter.name, harmful: HARMFUL.has(effect.type) || (effect.type === 'ignore' && effect.what === 'helpful'), at: game.turn,
       // The skill's classes travel with the effect: its action type decides when it pauses or ends, its tags what can stop it.
       classes: classesOf(skill), action: actionOf(skill), castHarmful: isHarmful(skill), cast: game.cast || 0,
       soulbound: tagged(skill, 'Soulbound'), bypassing: bypassing(skill), unignorable: tagged(skill, 'True'), invisible: tagged(skill, 'Invisible'),
@@ -586,6 +629,7 @@
       // Reflect (Red Wizard): a counter that stops every enemy who uses a new skill on them while it lasts (`every`), and
       // makes the user's `discount` skill cheaper for each one it counters.
       ...(effect.every ? { every: true } : {}), ...(effect.discount ? { discount: effect.discount } : {}),
+      ...(effect.lightSwordDamage ? { lightSwordDamage: effect.lightSwordDamage } : {}),
       // Marilith's Coil: Cleanse and Regen can't take it off.
       ...(skill.uncleansable ? { uncleansable: true } : {}),
       ...extra,
@@ -600,7 +644,8 @@
     // `refresh` (the Black Wizard's skills): using it again on someone replaces its effect there instead of adding a second.
     if (skill.refresh || effect.refresh) {
       for (const old of live(game, target, status.kind)) {
-        if (old.skillId === skill.id && old.casterSide === source.side && old.casterSlot === source.slot) old.until = game.turn;
+        if (old.skillId === skill.id && old.casterSide === source.side && old.casterSlot === source.slot &&
+          (effect.type !== 'ignore' || old.what === effect.what)) old.until = game.turn;
       }
     }
     if (effect.permanent) {
@@ -726,7 +771,8 @@
     // (`notAffliction`: Dualcast's main hit, kito Dec 30 "Piercing").
     if (classesOf(skill).includes('Affliction') && !notAffliction) affliction = true;
     // A character who ignores damage takes none from the other team, unless the skill is True.
-    if (source.side !== target.side && !tagged(skill, 'True') && !skill.unignorable && ignores(game, target, 'damage')) {
+    if (source.side !== target.side && !tagged(skill, 'True') && !skill.unignorable &&
+        (ignores(game, target, 'damage') || (affliction && ignores(game, target, 'afflict')))) {
       events.push({ type: 'ignored', target: ref(target), skill: skill.name });
       return 0;
     }
@@ -777,7 +823,9 @@
     if (!affliction && !direct && !has(game, target, 'expose')) {
       const reductions = statusesOf(game, target, 'reduce')
         .filter(status => (!piercing || status.unpierceable) && matches(status.against, classesOf(skill)));
-      const flat = reductions.reduce((sum, status) => sum + status.amount, 0);
+      const swordReduction = living(game, target.side).reduce((sum, ally) =>
+        sum + (ally.lightSwords || 0) * (ally.fighter.passive?.swordsOfLight?.reduction || 0), 0);
+      const flat = reductions.reduce((sum, status) => sum + status.amount, swordReduction);
       const proportion = reductions.reduce((left, status) => left * (1 - (status.percent || 0) / 100), 1);
       damage = Math.max(0, damage - flat);
       if (proportion < 1) damage = Math.round(damage * proportion);
@@ -1187,7 +1235,11 @@
     if (cast?.user === source && cast.skillId === skill.id && HARMFUL.has(effect.type)) cast.targets.add(target);
     // An ignored harmful effect from the other team doesn't land, unless the skill is True (unignorable).
     const ignoreKind = effect.type === 'boltStun' ? 'stun' : effect.type === 'limitDamage' ? 'damage' : effect.type;
-    if (source.side !== target.side && HARMFUL.has(effect.type) && !tagged(skill, 'True') && ignores(game, target, ignoreKind)) {
+    if (source.side !== target.side && harmfulEffect(effect) && !tagged(skill, 'True') && ignores(game, target, ignoreKind)) {
+      events.push({ type: 'ignored', target: ref(target), skill: skill.name });
+      return;
+    }
+    if (source.side === target.side && !harmfulEffect(effect) && !tagged(skill, 'True') && ignoresHelp(game, target)) {
       events.push({ type: 'ignored', target: ref(target), skill: skill.name });
       return;
     }
@@ -1550,6 +1602,7 @@
         addStatus(game, source, target, effect, skill, events, { harmful: false });
         break;
       // War Booster Blowback: the first enemy to use a new harmful skill on them is blasted (see execute).
+      case 'lightGuard':
       case 'blowback':
         addStatus(game, source, target, effect, skill, events, { harmful: false, detonates: effect.detonates });
         break;
@@ -1688,6 +1741,8 @@
       if (separate) unit.readyBy = { ...unit.readyBy, [skill.id]: readyAgain };
       else unit.readyAt[entry.skill] = readyAgain;
       if (!unit.alive || (blocked(game, unit, skill) && !(skill.whileStunned && !has(game, unit, 'busy')))) return;
+      if (skill.lightBarrier) unit.lightBarrierReady = false;
+      if (skill.lightWave && !skill.lightWaveEnhanced) unit.lightWaveReadyAt = game.turn + 2;
       unit.lastSkill = { slot: entry.skill, id: skill.id, name: skill.name, separate };
       const slowed = isHarmful(skill) ? statusesOf(game, unit, 'slow')[0] : null;
       if (slowed) {
@@ -1759,17 +1814,19 @@
       // once the skill is done (whether it hit, missed or was countered).
       // Retaliatory Strikes: owed by this skill (worked out once its targets are known, below), dealt as it ends.
       let retaliate = null;
-      const caltrops = () => {
+      const finishCast = () => {
         if (retaliate) { const run = retaliate; retaliate = null; run(); }
         hydraAfterCast(game, unit, skill, resolution.targets, events);
-        if (!isHarmful(skill) || !unit.alive || game.winner !== null) return;
-        for (const status of statusesOf(game, unit, 'caltrops')) {
-          if (!unit.alive) break;
-          const thrower = game.teams[status.casterSide]?.[status.casterSlot] || unit;
-          events.push({ type: 'caltrops', target: ref(unit), actor: ref(thrower), amount: status.amount, skill: status.skill });
-          hurt(game, thrower, unit, status.amount, fromStatusOf(status), events, { piercing: true });
+        if (isHarmful(skill) && unit.alive && game.winner === null) {
+          for (const status of statusesOf(game, unit, 'caltrops')) {
+            if (!unit.alive) break;
+            const thrower = game.teams[status.casterSide]?.[status.casterSlot] || unit;
+            events.push({ type: 'caltrops', target: ref(unit), actor: ref(thrower), amount: status.amount, skill: status.skill });
+            hurt(game, thrower, unit, status.amount, fromStatusOf(status), events, { piercing: true });
+          }
+          checkWinner(game);
         }
-        checkWinner(game);
+        lightSwordCharge(unit, 1, events, tagged(skill, 'Invisible'));
       };
       // Channeled: the user's earlier Channeled effects end when they use a new skill. An `exclusive` skill (Coil) also
       // ends the user's earlier effects from that same skill, so it is only ever on one enemy.
@@ -1834,6 +1891,8 @@
           for (const status of statusesOf(game, target, 'thorns')) punish.push({ status, kind: 'thorns' });
           const blast = statusesOf(game, target, 'blowback')[0];
           if (blast) { blast.until = game.turn; punish.push({ status: blast, kind: 'blowback' }); }
+          const guard = statusesOf(game, target, 'lightGuard')[0];
+          if (guard) { guard.until = game.turn; punish.push({ status: guard, kind: 'lightGuard' }); }
         }
         if (punish.length) {
           const before = retaliate;
@@ -1843,6 +1902,11 @@
               if (!unit.alive || game.winner !== null) break;
               const striker = game.teams[status.casterSide]?.[status.casterSlot];
               if (!striker) continue;
+              if (kind === 'lightGuard') {
+                if (striker.alive && striker.lightSwords) lightSwordStrike(game, striker, unit, status, events);
+                checkWinner(game);
+                continue;
+              }
               const from = fromStatusOf(status);
               // War Lasers is Ongoing: like its own damage, it pauses on an enemy who is invulnerable to it.
               if (kind === 'thorns' && !reachable(game, unit, from)) continue;
@@ -1872,7 +1936,7 @@
         game.log.push(`${unit.fighter.name}'s ${skill.name} has no target left.`);
         windCrystal(game, unit, events);
         checkWinner(game);
-        caltrops();
+        finishCast();
         return;
       }
       if (boosted) {
@@ -1922,7 +1986,7 @@
         if (snare.blindsAll && unit.alive) blind(game, kraken, unit, undefined, fromStatus(snare), events);
         windCrystal(game, unit, events);
         checkWinner(game);
-        caltrops();
+        finishCast();
         sweep(game, events);
         return;
       }
@@ -1936,7 +2000,7 @@
         game.log.push(`${unit.fighter.name} is blinded, so ${skill.name} misses.`);
         windCrystal(game, unit, events);
         checkWinner(game);
-        caltrops();
+        finishCast();
         sweep(game, events);
         return;
       }
@@ -1959,7 +2023,7 @@
         if (!hit.length) {
           windCrystal(game, unit, events);
           checkWinner(game);
-          caltrops();
+          finishCast();
           sweep(game, events);
           return;
         }
@@ -1982,9 +2046,14 @@
             addStatus(game, owner(counter), unit, { type: 'stun', turns: counter.stunTurns }, fromStatus(counter), events);
           }
           if (counter.discount) discountFrom(game, counter, owner(counter), unit, events);
+          const defender = owner(counter);
+          if (counter.lightSwordDamage && defender.alive && defender.lightSwords) {
+            defender.lightBarrierReady = true;
+            lightSwordStrike(game, defender, unit, counter, events);
+          }
           windCrystal(game, unit, events);
           checkWinner(game);
-          caltrops();
+          finishCast();
           sweep(game, events);
           return;
         }
@@ -2097,7 +2166,7 @@
           for (const effect of bomb.effects) apply(game, unit, unit, effect, bomb, events, { scale: 1, bonus: 0 });
         });
       }
-      caltrops();
+      finishCast();
       sweep(game, events);
       endSpentCaps(game, events);
     });
@@ -2296,6 +2365,7 @@
       unit.statuses = unit.statuses.filter(status => status.until > game.turn);
     }
     checkWinner(game);
+    if (game.winner === null) releaseLightSwords(game, side, events);
     if (game.winner === null) {
       for (const unit of living(game, side)) rollAffinity(game, unit);
       // Ninja Tools: slot 3 takes out a different tool as each of her turns starts.

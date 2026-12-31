@@ -37,6 +37,7 @@
     afflict: () => 'Afflicted',
     bleed: () => 'Bleeding',
     healBlock: () => 'Healing Blocked',
+    ignore: status => status.what === 'helpful' ? 'Helpful Effects Blocked' : null,
     damageDown: () => 'Damage Down',
     vulnerable: () => 'Rotting Earth',
     soak: () => 'Soaked',
