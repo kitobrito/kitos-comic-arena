@@ -187,7 +187,7 @@ test('testers can load the current roster and art, while editing requires an adm
   const tester = { username: 'tester', role: 'player', finalFantasyArenaTester: true };
   const script = await call(editor, 'GET', '/edits.js', undefined, { user: tester });
   assert.equal(script.status, 200);
-  assert.match(String(script.body), /FFArenaAdminUnlock = \{"admin":false,"ids":\["ninja","master","knight","black-wizard","white-wizard","red-wizard","astos","vampire-lord","lich","marilith","kraken","tiamat","warmech"\],"tester":true,"testerIds":\["ninja","master","knight","black-wizard","white-wizard","red-wizard","astos","vampire-lord","lich","marilith","kraken","tiamat","warmech"\]\}/);
+  assert.match(String(script.body), /FFArenaAdminUnlock = \{"admin":false,"ids":\["ninja","master","knight","black-wizard","white-wizard","red-wizard","soldier-of-light","astos","vampire-lord","lich","marilith","kraken","tiamat","warmech"\],"tester":true,"testerIds":\["ninja","master","knight","black-wizard","white-wizard","red-wizard","soldier-of-light","astos","vampire-lord","lich","marilith","kraken","tiamat","warmech"\]\}/);
   for (const [verb, route, body] of [
     ['GET', '/characters'], ['PUT', '/characters/warrior', { name: 'Changed' }],
     ['PUT', '/unlocks/vampire-lord', { on: false }], ['PUT', '/tester-unlocks/vampire-lord', { on: false }], ['POST', '/art', 'data'],
@@ -225,36 +225,36 @@ test('the Characters & Skills page is served through the private arena access ch
 test('the Unlocked for admins switch: the Vampire Lord starts on, a mission character can be switched, and it is remembered', async () => {
   const { db, editor } = setup();
   const list = await call(editor, 'GET', '/characters');
-  assert.deepEqual(list.json().adminUnlocks, ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'astos', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech']);
+  assert.deepEqual(list.json().adminUnlocks, ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'soldier-of-light', 'astos', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech']);
   const script = await call(editor, 'GET', '/edits.js');
-  assert.match(String(script.body), /globalThis\.FFArenaAdminUnlock = \{"admin":true,"ids":\["ninja","master","knight","black-wizard","white-wizard","red-wizard","astos","vampire-lord","lich","marilith","kraken","tiamat","warmech"\],"tester":false,"testerIds":\["ninja","master","knight","black-wizard","white-wizard","red-wizard","astos","vampire-lord","lich","marilith","kraken","tiamat","warmech"\]\};/);
+  assert.match(String(script.body), /globalThis\.FFArenaAdminUnlock = \{"admin":true,"ids":\["ninja","master","knight","black-wizard","white-wizard","red-wizard","soldier-of-light","astos","vampire-lord","lich","marilith","kraken","tiamat","warmech"\],"tester":false,"testerIds":\["ninja","master","knight","black-wizard","white-wizard","red-wizard","soldier-of-light","astos","vampire-lord","lich","marilith","kraken","tiamat","warmech"\]\};/);
   // Off, then saved for the next server.
   const off = await call(editor, 'PUT', '/unlocks/vampire-lord', { on: false });
   assert.equal(off.status, 200);
-  assert.deepEqual(off.json().adminUnlocks, ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'astos', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech']);
+  assert.deepEqual(off.json().adminUnlocks, ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'soldier-of-light', 'astos', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech']);
   assert.equal(db.stores.ff_admin_unlocks[0].on, false);
   assert.equal(db.stores.ff_admin_unlocks[0].updatedBy, 'kito');
   const changed = await call(editor, 'GET', '/edits.js');
   assert.notEqual(changed.headers.etag, script.headers.etag);
-  assert.match(String(changed.body), /"ids":\["ninja","master","knight","black-wizard","white-wizard","red-wizard","astos","lich","marilith","kraken","tiamat","warmech"\]/);
+  assert.match(String(changed.body), /"ids":\["ninja","master","knight","black-wizard","white-wizard","red-wizard","soldier-of-light","astos","lich","marilith","kraken","tiamat","warmech"\]/);
   const again = createEditor({ resolveUser: async req => req.user, getCollection: db.collection, retryMs: 0 });
   assert.equal(await again.load(), true);
-  assert.deepEqual(again.adminUnlocks(), ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'astos', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech']);
+  assert.deepEqual(again.adminUnlocks(), ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'soldier-of-light', 'astos', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech']);
   // On again.
   const on = await call(editor, 'PUT', '/unlocks/vampire-lord', { on: true });
-  assert.deepEqual(on.json().adminUnlocks, ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'astos', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech']);
+  assert.deepEqual(on.json().adminUnlocks, ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'soldier-of-light', 'astos', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech']);
   // Starters have no mission, so no switch; unknown characters and unclear answers are refused.
   assert.equal((await call(editor, 'PUT', '/unlocks/warrior', { on: true })).status, 400);
   assert.equal((await call(editor, 'PUT', '/unlocks/nobody', { on: true })).status, 404);
   assert.equal((await call(editor, 'PUT', '/unlocks/vampire-lord', { on: 'yes' })).status, 400);
   // Only administrators can flip it.
   assert.equal((await call(editor, 'PUT', '/unlocks/vampire-lord', { on: false }, { user: { username: 'player', role: 'user' } })).status, 403);
-  assert.deepEqual(editor.adminUnlocks(), ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'astos', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech']);
+  assert.deepEqual(editor.adminUnlocks(), ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'soldier-of-light', 'astos', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech']);
 });
 
 test('the Unlocked for testers switch: every mission character starts on, one can be switched off and on, and it is remembered', async () => {
   const { db, editor } = setup();
-  const all = ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'astos', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech'];
+  const all = ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'soldier-of-light', 'astos', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech'];
   assert.deepEqual((await call(editor, 'GET', '/characters')).json().testerUnlocks, all);
   const tester = { username: 'icecube45', role: 'player', finalFantasyArenaTester: true };
   const before = await call(editor, 'GET', '/edits.js', undefined, { user: tester });
@@ -268,7 +268,7 @@ test('the Unlocked for testers switch: every mission character starts on, one ca
   assert.equal((db.stores.ff_admin_unlocks || []).length, 0);
   const after = await call(editor, 'GET', '/edits.js', undefined, { user: tester });
   assert.notEqual(after.headers.etag, before.headers.etag);
-  assert.match(String(after.body), /"testerIds":\["master","knight","black-wizard","white-wizard","red-wizard","astos","vampire-lord","lich","marilith","kraken","tiamat","warmech"\]/);
+  assert.match(String(after.body), /"testerIds":\["master","knight","black-wizard","white-wizard","red-wizard","soldier-of-light","astos","vampire-lord","lich","marilith","kraken","tiamat","warmech"\]/);
   // A new server remembers it.
   const again = createEditor({ resolveUser: async req => req.user, getCollection: db.collection, retryMs: 0 });
   assert.equal(await again.load(), true);
