@@ -44,8 +44,8 @@
         const response = await fetch(root + path, { cache: 'no-store', ...(payload === undefined ? {} : {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
         }) });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error || 'Tournament preview is unavailable.');
+        const result = await response.json().catch(() => null);
+        if (!response.ok || !result) throw new Error(result?.error || 'The tournament service couldn’t complete your request. Try again shortly.');
         return result;
     }
 
