@@ -697,7 +697,7 @@
    */
   const vsBonus = (game, source, target, holder) => (holder?.vsKind && holder.vsAmount && fromCaster(game, target, holder.vsKind, source).length
     ? holder.vsAmount : 0);
-  function hurt(game, source, target, amount, skill, events, { piercing = false, affliction = false, fromSkill = false, direct = false, noWrath = false, noRotting = false, linked = false, stacks = 0, noResonance = false, notAffliction = false } = {}) {
+  function hurt(game, source, target, amount, skill, events, { piercing = false, affliction = false, fromSkill = false, direct = false, noWrath = false, noRotting = false, linked = false, stacks = 0, noResonance = false, notAffliction = false, executeAt } = {}) {
     if (!target.alive || skill.slowHits?.has(target)) return 0;
     // Guardian Spirit just saved them from this skill: the rest of it deals them nothing.
     if (game.casting && target.savedCast === game.cast && source.side !== target.side) return 0;
@@ -793,7 +793,8 @@
     }
     const dealt = before - target.hp;
     if (dealt > 0 && source.side !== target.side) chargeLimit(target, events);
-    if (target.hp <= 0) defeat(game, source, target, skill, events);
+    const executed = dealt > 0 && source.side !== target.side && executeAt != null && target.hp <= executeAt;
+    if (executed || target.hp <= 0) defeat(game, source, target, skill, events, executed);
     if (dealt > 0 && target.alive) linkedPoison(game, source, target, skill, events);
     // Arcane Resonance (Red Wizard): every time he deals damage to an enemy, they gain a stack (`stacks` more from Dualcast).
     if (!noResonance && source.side !== target.side && target.alive && (dealt > 0 || absorbed > 0)) resonate(game, source, target, 1 + stacks, events);
@@ -890,7 +891,10 @@
   function defeat(game, source, target, skill, events, executed = false) {
     if (guardianSave(game, target, events)) return false;
     target.hp = 0;
-    if (executed) target.executed = true;
+    if (executed) {
+      target.executed = true;
+      events.push({ type: 'executed', target: ref(target), skill: skill.name });
+    }
     target.alive = false;
     target.statuses = target.statuses.filter(status => status.permanent && status.harmful);
     target.combo = 0;
@@ -1156,10 +1160,7 @@
         addStatus(game, source, target, effect, skill, events);
         break;
       case 'execute':
-        if (canReap(game, source, target) && !guardianSave(game, target, events)) {
-          events.push({ type: 'executed', target: ref(target), skill: skill.name });
-          defeat(game, source, target, skill, events, true);
-        }
+        if (canReap(game, source, target)) defeat(game, source, target, skill, events, true);
         break;
       case 'limitDamage':
         if (ctx.limitSpent > 0) hurt(game, source, target, strike(ctx.limitSpent), skill, events, { piercing: true, fromSkill: true });
@@ -1171,7 +1172,10 @@
           status.casterSlot === source.slot && status.skillId !== skill.id && (source.fighter.skills || []).some(own => own.id === status.skillId)) : [];
         const skills = new Set(consumed.map(status => status.skillId)).size;
         const extra = vsBonus(game, source, target, effect) + skills * (effect.consume || 0);
-        const dealt = hurt(game, source, target, strike(effect.amount + extra), skill, events, { piercing: effect.piercing || (effect.luckPiercing && ctx.lucky), fromSkill: true, stacks: effect.resonance || 0 });
+        const executeAt = ctx.fromStealth ? effect.stealthExecuteAt ?? effect.executeAt : effect.executeAt;
+        const dealt = hurt(game, source, target, strike(effect.amount + extra), skill, events, {
+          piercing: effect.piercing || (effect.luckPiercing && ctx.lucky), fromSkill: true, stacks: effect.resonance || 0, executeAt,
+        });
         for (const status of consumed) {
           if (status.until <= game.turn) continue;
           status.until = game.turn;
@@ -1831,7 +1835,7 @@
       // Silence: the skill keeps only its damage, and using it costs them more health afterwards.
       const silence = statusesOf(game, unit, 'silence')[0];
       let effects = silence ? skill.effects.filter(effect => !ALLY_SIDE.has(effect.on) && DAMAGING.has(effect.type)) : skill.effects;
-      // Used from Stealth, each of its hits deals `stealthBonus` more (Shuriken's two hits, Fukiya's hit every turn).
+      // Used from Stealth, each hit deals `stealthBonus` more (Shuriken and each of Fukiya's hits).
       if (slowed) {
         effects = effects.filter(effect => effect.type !== 'bounce').map(effect => {
           if (!(effect.turns > 1 || effect.permanent || effect.endless || effect.lingers)) return effect;
@@ -1868,7 +1872,7 @@
         return;
       }
       // Blinded: their next harmful skill (of the classes the blind names) misses and does nothing. The blind is used up.
-      const sureHit = has(game, unit, 'fog');
+      const sureHit = skill.cannotMiss || has(game, unit, 'fog');
       const blindness = harmful && !sureHit ? statusesOf(game, unit, 'blind').find(status => matches(status.against, classesOf(skill))) : null;
       if (blindness) {
         // A full blind (Metsubushi) ends after this skill whatever it was (see above); any other blind is used up now.

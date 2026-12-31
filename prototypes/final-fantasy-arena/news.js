@@ -14,6 +14,18 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-ninja-shuriken',
+    id: '6a211c11000000000000016c',
+    date: '2026-12-31',
+    title: 'Ninja’s Shuriken can finish weakened enemies',
+    paragraphs: [
+      'Shuriken hits one enemy for 20 piercing damage, bypasses invulnerability, and cannot miss. It executes the enemy if the hit drops them to 5 HP or less. From Stealth, it hits for 25 and executes at 10 HP or less.',
+      'Each throw costs 1 random Aether. Ninja carries three Shuriken per match, then switches to Fukiya.',
+    ],
+    sections: [{ character: 'ninja', skills: ['ninja-shuriken'] }],
+    link: { text: 'View Ninja in Characters & Skills', href: '/fantasy/characters?character=ninja' },
+  },
+  {
     key: 'ff-arena-tiamat-lich-balance',
     id: '6a211c11000000000000016b',
     date: '2026-12-31',

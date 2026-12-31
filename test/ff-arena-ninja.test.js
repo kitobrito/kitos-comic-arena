@@ -39,7 +39,7 @@ test('the Ninja is a Job with the kit on kito\'s sheet, unlocked through the Thi
   const line = s => `${s.name}|${s.cost.join('+') || 'none'}|${s.cooldown}|${s.classes.join(',')}`;
   assert.deepEqual(ninja.skills.map(line), [
     'Katana|random+random|0|Physical,Instant',
-    'Shuriken|random|0|Physical,Instant',
+    'Shuriken|random|0|Physical,Instant,Bypassing',
     'Caltrops|random|0|Physical,Instant',
     'Smoke Bomb|random|4|Tactical,Instant',
   ]);
@@ -117,26 +117,83 @@ test('Katana counts a kill an ally finishes the same turn', () => {
   if (events) assert.equal(again?.bomb, 'ninja-smoke-bomb');
 });
 
-test('Shuriken: 10 then 10 piercing, +5 each from Stealth, 3 throws, then the slot is Fukiya', () => {
+test('Shuriken deals one piercing hit, gains 5 damage from Stealth, and swaps after three throws', () => {
   const { game, her, foes } = setup();
   const target = foes[0];
-  engine.statusesOf; // eslint
-  // Warrior's Sword Parry-like reduction: piercing ignores it. Give the target 5 damage reduction.
-  target.statuses.push({ kind: 'reduce', amount: 5, until: 99, casterSide: 1, casterSlot: 0, harmful: false, action: 'Instant' });
-  cast(game, 0, SHURIKEN, foe(0));
-  assert.equal(target.hp, 100 - 5 - 10);
+  target.statuses.push({ kind: 'reduce', amount: 5, until: 99, casterSide: 1, casterSlot: 0, action: 'Instant' });
+  const first = cast(game, 0, SHURIKEN, foe(0));
+  const hits = events => events.filter(event => event.type === 'damage' && event.skill === 'Shuriken').map(event => event.amount);
+  assert.deepEqual(hits(first), [20]);
+  assert.equal(target.hp, 80);
   round(game);
   cast(game, 0, SMOKE, me);
   round(game);
-  const before = target.hp;
-  cast(game, 0, SHURIKEN, foe(0));
-  assert.equal(before - target.hp, 10 + 15, 'from Stealth: 15 (-5 reduction) then 15 piercing');
+  const aided = cast(game, 0, SHURIKEN, foe(0));
+  assert.deepEqual(hits(aided), [25]);
+  assert.equal(target.hp, 55);
   assert.equal(stealth(game, her), false);
   assert.equal(engine.skillAt(game, her, SHURIKEN).name, 'Shuriken');
   round(game);
   const events = cast(game, 0, SHURIKEN, foe(0));
   assert.ok(events.some(event => event.type === 'equip' && event.anim === 'equip-blowgun'));
   assert.equal(engine.skillAt(game, her, SHURIKEN).name, 'Fukiya');
+});
+
+test('Shuriken bypasses invulnerability and ignores blindness and dodges', () => {
+  const { game, her, foes } = setup();
+  her.statuses.push({ kind: 'blind', until: 99 });
+  foes[0].statuses.push({ kind: 'invulnerable', until: 99 }, { kind: 'ruse', until: 99 },
+    { kind: 'fog', at: 0, until: 99 }, { kind: 'counter', miss: true, until: 99 });
+  assert.ok(engine.targets(game, her, SHURIKEN).candidates.includes(foes[0]));
+  const events = cast(game, 0, SHURIKEN, foe(0));
+  assert.equal(foes[0].hp, 80);
+  assert.equal(events.some(event => ['blindMiss', 'dodge', 'countered'].includes(event.type)), false);
+  assert.ok(engine.has(game, her, 'blind'), 'only a skill that misses spends this blind');
+  assert.ok(engine.has(game, foes[0], 'ruse'), 'the dodge was not used');
+});
+
+test('Shuriken can still be stopped by a counter and cannot target Stealth', () => {
+  const { game, her, foes } = setup(['ninja', 'black-mage', 'white-mage']);
+  foes[0].statuses.push({ kind: 'stealth', until: 99 });
+  foes[1].statuses.push({ kind: 'counter', until: 99, skill: 'Counter' });
+  assert.equal(engine.targets(game, her, SHURIKEN).candidates.includes(foes[0]), false);
+  const events = cast(game, 0, SHURIKEN, foe(1));
+  assert.equal(foes[1].hp, 100);
+  assert.ok(events.some(event => event.type === 'countered'));
+});
+
+test('Shuriken executes at the inclusive threshold after damage, including the bonus from Stealth', () => {
+  for (const [fromStealth, initialHp, healthAfterHit, executed] of [
+    [false, 26, 6, false], [false, 25, 5, true], [false, 20, 0, true],
+    [true, 36, 11, false], [true, 35, 10, true],
+  ]) {
+    const { game, foes } = setup();
+    if (fromStealth) {
+      cast(game, 0, SMOKE, me);
+      round(game);
+    }
+    foes[0].hp = initialHp;
+    const events = cast(game, 0, SHURIKEN, foe(0));
+    assert.equal(events.find(event => event.type === 'damage').hp, healthAfterHit);
+    assert.equal(events.some(event => event.type === 'executed'), executed);
+    assert.equal(foes[0].alive, !executed);
+    assert.equal(foes[0].hp, executed ? 0 : healthAfterHit);
+  }
+});
+
+test('Shielding that prevents all damage and Guardian Spirit can save a target from Shuriken', () => {
+  const { game, foes } = setup();
+  foes[0].hp = 5;
+  foes[0].statuses.push({ kind: 'defense', left: 20, until: 99 });
+  assert.equal(cast(game, 0, SHURIKEN, foe(0)).some(event => event.type === 'executed'), false);
+  assert.equal(foes[0].hp, 5, 'they must lose health to the hit for it to execute');
+  round(game);
+  foes[1].hp = 25;
+  foes[1].statuses.push({ kind: 'guardian', revive: 30, casterSide: 1, casterSlot: 2, until: 99 });
+  const events = cast(game, 0, SHURIKEN, foe(1));
+  assert.equal(foes[1].hp, 30);
+  assert.ok(events.some(event => event.type === 'guardian'));
+  assert.equal(events.some(event => event.type === 'executed'), false);
 });
 
 test('Fukiya: 5 affliction (10 from Stealth) and 10 less damage twice, removes Aether on first hit; both hits with Stealth', () => {

@@ -933,10 +933,10 @@
       },
       {
         id: 'ninja-shuriken', name: 'Shuriken', icon: 'art/ninja-shuriken-px36.png', anim: 'throw', projectile: 'shuriken',
-        description: 'Deals 10 damage to one enemy then deals 10 piercing damage to them. This skill may only be used 3 times per match. Both hits deal +5 damage from Stealth. Swaps to Fukiya when out of Shuriken.',
-        cost: ['random'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemy',
-        uses: 3, stealthBonus: 5,
-        effects: [{ type: 'damage', amount: 10 }, { type: 'damage', amount: 10, piercing: true }],
+        description: 'Deals 20 piercing damage to one enemy, bypasses invulnerability, and cannot miss. Executes the enemy if the hit drops them to 5 HP or less. From Stealth, deals 5 more damage and executes at 10 HP or less. The Ninja carries 3 Shuriken per match, then switches to Fukiya.',
+        cost: ['random'], cooldown: 0, classes: ['Physical', 'Instant', 'Bypassing'], target: 'enemy',
+        uses: 3, stealthBonus: 5, cannotMiss: true,
+        effects: [{ type: 'damage', amount: 20, piercing: true, executeAt: 5, stealthExecuteAt: 10 }],
         // Out of Shuriken, the slot is Fukiya for the rest of the battle, with her blowgun equip animation.
         swap: ninjaFukiya, swapWhen: 'spent', equip: 'equip-blowgun',
       },
