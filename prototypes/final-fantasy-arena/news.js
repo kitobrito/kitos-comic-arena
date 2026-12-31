@@ -20,6 +20,7 @@
     title: 'A clearer view of Titan’s summon',
     paragraphs: ['Anger of the Land has more room above the rising slab and a continuous sky, so the fighters stay in view as Titan lifts them.'],
     sections: [{ character: 'barrett-wallace', skills: ['barrett-wallace-tetra-disaster'], summon: 'anger-of-the-land' }],
+    link: { text: 'Open the Anger of the Land mission', href: '/fantasy-arena/?mission=anger-of-the-land' },
   },
   {
     key: 'ff-arena-titan-summon',
