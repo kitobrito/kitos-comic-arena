@@ -259,7 +259,7 @@ test('the Vampire Lord is locked behind his mission: 8 wins with a job character
   const M = require('../prototypes/final-fantasy-arena/missions.js');
   const { roster } = require('../prototypes/final-fantasy-arena/roster.js');
   const lord = roster.find(fighter => fighter.id === 'vampire-lord');
-  const state = M.fresh();
+  const state = { ...M.fresh(), astosTrial: { cleared: true } };
   assert.equal(M.unlocked(state, lord), false);
   // The six starters are open from the start (the Ninja and the Master, jobs too, have their own missions).
   assert.ok(roster.filter(fighter => fighter.group === 'job' && !fighter.mission).length === 7);

@@ -13,26 +13,26 @@
   <link rel="stylesheet" href="ff-arena.css?v=82">
   <!-- Smooth art setting (kito, Dec 26): swaps the pixel pictures for smooth copies of kito's art. Not deferred, so
        pictures swap as they appear. -->
-  <script src="smooth-art.js?v=26"></script>
-  <script defer src="roster.js?v=106"></script>
+  <script src="smooth-art.js?v=27"></script>
+  <script defer src="roster.js?v=108"></script>
   <!-- The character editor's saved changes (Characters & Skills page), laid on roster.js. -->
   <script defer src="editor/edits.js"></script>
-  <script defer src="missions.js?v=9"></script>
-  <script defer src="engine.js?v=55"></script>
-  <script defer src="news.js?v=163"></script>
+  <script defer src="missions.js?v=10"></script>
+  <script defer src="engine.js?v=56"></script>
+  <script defer src="news.js?v=165"></script>
   <script defer src="news-posts.js?v=3"></script>
   <script defer src="../scripts/battle-fx.js" data-asset-root="../"></script>
   <script defer src="../scripts/energy-fx.js?v=energy-fx-ff-1"></script>
   <script defer src="music.js?v=7"></script>
   <!-- UI sounds (sfx.js): taps, windows, battle start and end, under the same mute button and volume bar. -->
-  <script defer src="sfx.js?v=22"></script>
+  <script defer src="sfx.js?v=23"></script>
   <!-- Status effect names over a character's head in battle (any battle layout can use it). -->
   <script defer src="effect-labels.js?v=13"></script>
   <!-- Ranks: a name and hat for every 5 levels (ranks.js), for the battle hats and the player card. -->
   <script defer src="ranks.js?v=1"></script>
   <script defer src="appearance.js?v=2"></script>
   <script defer src="tetra-disaster.js?v=1"></script>
-  <script defer src="app.js?v=109"></script>
+  <script defer src="app.js?v=110"></script>
   <script defer src="/fantasy-arena/tournament-nav.js?v=1"></script>
 </head>
 <body class="arena-mode-ff" data-energy-word="AETHER">
@@ -138,6 +138,7 @@
         <li><button type="button" data-mode="quick" aria-pressed="false">Quick Game</button></li>
         <li><button type="button" data-mode="private" aria-pressed="false">Private Battle</button></li>
         <li><button type="button" data-mode="bot" aria-pressed="true">Practice vs Computer</button></li>
+        <li id="trial-mode" hidden><button type="button" data-mode="astos-trial" aria-pressed="false">The Dark Elf Trial</button></li>
         <li><button type="button" data-mode="local" aria-pressed="false">Local Game (2 players)</button></li>
       </ul>
       <!-- Battle layout (kito, Dec 26): Modern is the layout below the battlefield; Classic is the classic arena screen. Kept in this browser. -->
@@ -314,6 +315,8 @@
         <div id="end-ranked"></div>
         <div id="end-unlock-points" class="ff-end-ranked" aria-live="polite"></div>
         <div id="end-mission"></div>
+        <p id="end-trial-note" aria-live="polite"></p>
+        <button type="button" class="ff-button" id="end-trial" hidden>CHOOSE A TEAM FOR ASTOS</button>
         <button type="button" class="ff-button" id="end-continue">CONTINUE</button>
       </div>
     </div>

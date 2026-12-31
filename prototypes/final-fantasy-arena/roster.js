@@ -1280,8 +1280,8 @@
     job: 'Boss',
     description: 'The Dark Elf king twists time and cloaks his allies in fog. His lightning can leave a slowed enemy helpless against the Reaper.',
     unlock: 'Mission: The Dark Elf',
-    mission: { id: 'astos', minLevel: 1, name: 'The Dark Elf', wins: 4, streak: 4, group: 'job',
-      text: 'Win 4 battles in a row with at least one Job character on your team. Practice, Quick and Ranked wins count.' },
+    mission: { id: 'astos', minLevel: 1, name: 'The Dark Elf', wins: 2, streak: 2, group: 'job', encounter: true,
+      text: 'Win 2 battles in a row with at least one Job character on your team to enter the trial. Practice, Quick and Ranked wins count. Defeat Astos and his Piscodemons in the trial to unlock Astos.' },
     portrait: 'art/astos-face-pixel.png',
     render: 'art/astos-full-body-pixel.png',
     mainAether: 'intelligence',
@@ -1305,9 +1305,9 @@
       },
       {
         id: 'astos-fog', name: 'Fog', icon: 'art/astos-fog-px36.png', anim: 'fog', overlay: 'fog-cloud', overlayWait: 120,
-        description: 'For 2 turns, the team’s skills cannot miss. The first enemy Physical skill used on each ally during the first turn misses them. During the second turn, the first enemy Magical skill used on each ally misses them. Fog cannot be ignored.',
+        description: 'For 3 turns, the team’s skills cannot miss. The first enemy Physical skill used on each ally during the first turn misses them. During the second turn, the first enemy Magical skill used on each ally misses them. Fog cannot be ignored.',
         cost: ['intelligence', 'wisdom'], cooldown: 4, classes: ['Tactical', 'Instant', 'True'], target: 'allies',
-        effects: [{ type: 'fog', turns: 2, lingers: true }],
+        effects: [{ type: 'fog', turns: 3, lingers: true }],
       },
       {
         id: 'astos-reaper', name: 'Reaper', icon: 'art/astos-reaper-px36.png', anim: 'reaper', overlay: 'reaper-cut', overlayWait: 160,

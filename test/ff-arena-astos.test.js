@@ -24,31 +24,25 @@ function cast(game, slot, skill, targetSlot = 0, side = 1 - engine.active(game))
 const pass = game => engine.endTurn(game);
 const round = game => { pass(game); pass(game); };
 
-test('Astos is the first boss and a four-win streak with any Job unlocks him', () => {
+test('the first boss requires a two-win qualification streak and a server-confirmed trial victory', () => {
   assert.equal(roster.find(fighter => fighter.group === 'villain'), astos);
-  const state = missions.fresh();
-  function result(won, team = ['knight', 'lich', 'tiamat'], mode = 'bot') {
-    missions.recordBattle(state, { roster, team, mode, won });
-  }
-  result(true, ['lich', 'tiamat', 'marilith']);
-  result(true, ['warrior'], 'local');
-  assert.equal(missions.progress(state, astos).streak.count, 0);
-  result(true); result(true); result(false); result(true);
-  assert.equal(missions.progress(state, astos).streak.count, 1);
+  const state = { ...missions.fresh(), done: ['astos'], purchased: ['astos'] };
+  assert.equal(astos.mission.streak, 2);
+  assert.equal(missions.unlocked(state, astos), false, 'old unlocks do not skip the trial');
+  state.astosTrial = { goal: 2, streak: 2, ready: true, cleared: false };
+  assert.equal(missions.progress(state, astos).ready, true);
   assert.equal(missions.unlocked(state, astos), false);
-  for (let i = 0; i < 3; i++) result(true, ['black-mage', 'warrior', 'monk']);
+  state.astosTrial.cleared = true;
   assert.equal(missions.unlocked(state, astos), true);
 });
 
-test('the Vampire Lord cannot unlock before Astos, and already unlocked fighters stay unlocked', () => {
+test('the Vampire Lord still requires unlocking Astos, and earlier Vampire Lord unlocks carry over', () => {
   const lord = roster.find(fighter => fighter.id === 'vampire-lord');
-  const state = missions.fresh();
-  const result = won => missions.recordBattle(state, { roster, team: ['warrior'], mode: 'quick', won });
-  for (let i = 0; i < 8; i++) { result(true); result(false); }
+  const state = { ...missions.fresh(), done: ['astos'] };
+  for (let i = 0; i < 8; i++) missions.recordBattle(state, { roster, team: ['warrior'], mode: 'quick', won: true });
   assert.equal(missions.progress(state, lord).count, 8);
   assert.equal(missions.unlocked(state, lord), false);
-  for (let i = 0; i < 4; i++) result(true);
-  assert.equal(missions.unlocked(state, astos), true);
+  state.astosTrial = { cleared: true };
   assert.equal(missions.unlocked(state, lord), true);
   assert.equal(missions.unlocked({ wins: {}, done: [lord.id] }, lord), true);
 });
@@ -118,6 +112,19 @@ test('Reaper requires two live conditions and works after Slow expires', () => {
   assert.ok(events.some(event => event.type === 'executed'));
   assert.ok(events.some(event => event.type === 'death' && event.executed));
   assert.equal(enemies[0].hp, 0);
+  assert.equal(enemies[0].alive, false);
+});
+
+test('playable Astos can finish Fog, Slow, Bolt and Reaper in that order', () => {
+  const { game, caster, enemies } = battle();
+  cast(game, 0, 2, 0, 0);
+  round(game);
+  cast(game, 0, 1);
+  round(game);
+  cast(game, 0, 0);
+  round(game);
+  assert.ok(engine.has(game, caster, 'fog'));
+  assert.ok(cast(game, 0, 3).some(event => event.type === 'executed'));
   assert.equal(enemies[0].alive, false);
 });
 

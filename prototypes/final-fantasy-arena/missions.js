@@ -38,6 +38,11 @@
   function progress(state, fighter) {
     const mission = fighter.mission;
     if (!mission) return { count: 0, goal: 0, done: true };
+    if (mission.encounter) {
+      const trial = state.astosTrial;
+      const goal = trial?.goal ?? (mission.streak || mission.wins);
+      return { count: trial?.streak || 0, goal, done: Boolean(trial?.cleared), ready: Boolean(trial?.ready) };
+    }
     if (mission.each) {
       const each = eachProgress(state, mission);
       const complete = each.filter(entry => entry.count >= entry.goal).length;
@@ -45,14 +50,16 @@
     }
     const count = Math.min(mission.wins, state.wins[mission.id] || 0);
     const streak = mission.streak ? { count: Math.min(mission.streak, state.wins[`${mission.id}:streak`] || 0), goal: mission.streak } : null;
-    const eligible = !mission.requiresMission || state.done.includes(mission.requiresMission) || Boolean(state.purchased?.includes(mission.requiresMission));
+    const eligible = mission.requiresMission === 'astos' ? Boolean(state.astosTrial?.cleared)
+      : !mission.requiresMission || state.done.includes(mission.requiresMission) || Boolean(state.purchased?.includes(mission.requiresMission));
     return { count, goal: mission.wins, ...(streak ? { streak } : {}),
       done: state.done.includes(mission.id) || (eligible && count >= mission.wins && (!streak || streak.count >= streak.goal)) };
   }
 
   /** Whether a fighter can be picked: no mission, or its mission is done. */
-  const unlocked = (state, fighter, level) => !fighter.mission || state.purchased?.includes(fighter.id) ||
-    state.done.includes(fighter.mission.id) || (rankEligible(fighter.mission, level) && progress(state, fighter).done);
+  const unlocked = (state, fighter, level) => fighter.mission?.encounter ? Boolean(state.astosTrial?.cleared)
+    : !fighter.mission || state.purchased?.includes(fighter.id) || state.done.includes(fighter.mission.id) ||
+      (rankEligible(fighter.mission, level) && progress(state, fighter).done);
 
   /**
    * A finished battle. Only a practice, Quick or Ranked win counts (not a local game, where both players are you), and only for missions whose group (job characters) was on the winning
@@ -77,7 +84,7 @@
     if (!COUNTED_MODES.includes(mode)) return [];
     const moved = [];
     for (const { fighter, mission } of list(roster)) {
-      if (!rankEligible(mission, level) || state.done.includes(mission.id) || state.purchased?.includes(fighter.id) ||
+      if (mission.encounter || !rankEligible(mission, level) || state.done.includes(mission.id) || state.purchased?.includes(fighter.id) ||
           !(mission.modes || COUNTED_MODES).includes(mode)) continue;
       if (mission.each) {
         const entries = eachProgress(state, mission).filter(entry => team.includes(entry.id) && entry.count < entry.goal);
