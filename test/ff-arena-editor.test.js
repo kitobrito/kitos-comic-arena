@@ -11,16 +11,21 @@ const access = require('../prototypes/final-fantasy-arena/access.cjs');
 
 const byId = id => roster.find(fighter => fighter.id === id);
 
-// An in-memory stand-in for the two database collections.
+// An in-memory stand-in for the editor's database collections.
 function database() {
   const stores = {};
   const collection = name => {
     const docs = stores[name] || (stores[name] = []);
-    const match = (query, doc) => Object.entries(query).every(([key, value]) => doc[key] === value);
+    const match = (query, doc) => Object.entries(query).every(([key, value]) => {
+      if (value && Object.hasOwn(value, '$ne')) return doc[key] !== value.$ne;
+      if (value && Object.hasOwn(value, '$size')) return doc[key]?.length === value.$size;
+      return doc[key] === value;
+    });
     return {
       docs,
-      find: (_query, { projection = {} } = {}) => {
-        let list = [...docs];
+      createIndex: async () => 'one_balance_draft',
+      find: (query, { projection = {} } = {}) => {
+        let list = docs.filter(doc => match(query, doc));
         return {
           sort(order) {
             list.sort((a, b) => (String(a.createdAt).localeCompare(String(b.createdAt)) || a.key.localeCompare(b.key)) * order.createdAt);
@@ -30,9 +35,22 @@ function database() {
         };
       },
       findOne: async query => docs.find(doc => match(query, doc)) || null,
-      replaceOne: async (query, doc) => { const i = docs.findIndex(d => match(query, d)); if (i >= 0) docs[i] = doc; else docs.push(doc); },
-      deleteOne: async query => { const i = docs.findIndex(d => match(query, d)); if (i >= 0) docs.splice(i, 1); },
-      updateOne: async (query, update) => { if (!docs.find(d => match(query, d))) docs.push({ ...query, ...update.$setOnInsert }); },
+      replaceOne: async (query, doc, { upsert } = {}) => {
+        const i = docs.findIndex(d => match(query, d));
+        if (i >= 0) docs[i] = { _id: docs[i]._id, ...doc };
+        else if (upsert) docs.push(doc);
+        return { matchedCount: Number(i >= 0) };
+      },
+      deleteOne: async query => {
+        const i = docs.findIndex(d => match(query, d));
+        if (i >= 0) docs.splice(i, 1);
+        return { deletedCount: Number(i >= 0) };
+      },
+      updateOne: async (query, update, { upsert } = {}) => {
+        let doc = docs.find(d => match(query, d));
+        if (!doc && upsert) { doc = { ...query, ...update.$setOnInsert }; docs.push(doc); }
+        if (doc && update.$push) (doc.changes ??= []).push(update.$push.changes);
+      },
     };
   };
   return { collection, stores };
@@ -327,4 +345,54 @@ test('effect kind, aim and recipients persist, work in battle and can be reset',
   assert.equal((await call(fromDb, 'DELETE', '/characters/warrior')).status, 200);
   assert.equal(byId('warrior').skills[0].target, 'enemy');
   assert.deepEqual(byId('warrior').skills[0].effects, [{ type: 'damage', amount: 20 }]);
+});
+
+test('balance edits share one private draft in save order until an admin publishes or deletes it', async () => {
+  const { editor, db } = setup();
+  const tester = { username: 'invited', role: 'player', finalFantasyArenaTester: true };
+  const put = (handler, amount) => call(handler, 'PUT', '/characters/warrior', {
+    skills: { 'warrior-sword-slash': { numbers: { 'effects.0.amount': amount } } },
+  });
+  const getDraft = async handler => (await call(handler, 'GET', '/news/draft')).json().draft;
+  const deleteDraft = (handler, draft) => call(handler, 'DELETE', `/news/draft?key=${draft.key}&revision=${draft.revision}`);
+
+  assert.equal((await put(editor, 25)).json().balanceDraft, true);
+  const first = await getDraft(editor);
+  assert.equal(first.revision, 1);
+  assert.equal((await put(editor, 25)).json().balanceDraft, false);
+  assert.equal((await call(editor, 'PUT', '/characters/thief', { description: 'An updated biography.' })).json().balanceDraft, false);
+  assert.equal((await call(editor, 'PUT', '/characters/monk', { passive: { numbers: { comboMax: 12 } } })).json().balanceDraft, true);
+
+  const restarted = createEditor({ resolveUser: async req => req.user, getCollection: db.collection, retryMs: 0 });
+  assert.equal((await put(restarted, 30)).json().balanceDraft, true);
+  assert.equal((await call(restarted, 'DELETE', '/characters/warrior')).json().balanceDraft, true);
+  const draft = await getDraft(restarted);
+  assert.equal(draft.key, first.key);
+  assert.equal(draft.revision, 4);
+  assert.match(draft.content, /1\. Warrior[\s\S]*Damage: 20 → 25[\s\S]*2\. Black Belt[\s\S]*Most combo points: 10 → 12[\s\S]*3\. Warrior[\s\S]*Damage: 25 → 30[\s\S]*4\. Warrior[\s\S]*Damage: 30 → 20/);
+  assert.deepEqual(draft.sections, [
+    { character: 'warrior', skills: ['warrior-sword-slash'], passive: false },
+    { character: 'monk', skills: [], passive: true },
+  ]);
+  assert.deepEqual((await call(restarted, 'GET', '/news', undefined, { user: tester })).json().posts, []);
+  assert.equal((await call(restarted, 'GET', '/news/draft', undefined, { user: tester })).status, 403);
+  assert.equal((await call(restarted, 'DELETE', `/news/draft?key=${draft.key}&revision=${draft.revision}`, undefined, { user: tester })).status, 403);
+  assert.equal((await deleteDraft(restarted, first)).status, 409);
+  const publish = { title: 'Warrior and Black Belt balance', balanceKey: draft.key, revision: draft.revision };
+  assert.equal((await call(restarted, 'POST', '/news', { ...publish, revision: 1 })).status, 409);
+  assert.equal((await call(restarted, 'POST', '/news', publish, { user: tester })).status, 403);
+  const posted = await call(restarted, 'POST', '/news', publish);
+  assert.equal(posted.status, 201);
+  assert.equal(posted.json().post.title, publish.title);
+  assert.deepEqual(posted.json().post.sections, draft.sections);
+  assert.equal((await call(restarted, 'POST', '/news', publish)).status, 201);
+  assert.deepEqual((await call(restarted, 'GET', '/news', undefined, { user: tester })).json().posts, [posted.json().post]);
+  assert.equal(await getDraft(restarted), null);
+
+  await put(restarted, 35);
+  const second = await getDraft(restarted);
+  assert.notEqual(second.key, draft.key);
+  assert.equal((await deleteDraft(restarted, second)).status, 200);
+  assert.equal(await getDraft(restarted), null);
+  assert.equal(byId('warrior').skills[0].effects[0].amount, 35, 'discarding the news leaves the balance changes live');
 });

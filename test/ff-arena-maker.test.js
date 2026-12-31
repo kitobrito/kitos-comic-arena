@@ -27,11 +27,16 @@ function fakeDb() {
       const docs = [];
       cols.set(name, {
         docs,
+        createIndex: async () => 'one_balance_draft',
         find: q => ({ toArray: async () => copy(docs.filter(d => match(d, q))) }),
         findOne: async q => copy(docs.find(d => match(d, q)) || null),
         insertOne: async d => { docs.push(copy(d)); },
         replaceOne: async (q, d, o = {}) => { const i = docs.findIndex(x => match(x, q)); if (i >= 0) docs[i] = copy(d); else if (o.upsert) docs.push(copy(d)); },
-        updateOne: async (q, u, o = {}) => { if (!docs.some(x => match(x, q)) && o.upsert) docs.push({ ...q, ...(u.$setOnInsert || {}) }); },
+        updateOne: async (q, u, o = {}) => {
+          let doc = docs.find(x => match(x, q));
+          if (!doc && o.upsert) { doc = { ...q, ...(u.$setOnInsert || {}) }; docs.push(doc); }
+          if (doc && u.$push) (doc.changes ??= []).push(copy(u.$push.changes));
+        },
         deleteOne: async q => { const i = docs.findIndex(x => match(x, q)); if (i >= 0) docs.splice(i, 1); },
       });
     }

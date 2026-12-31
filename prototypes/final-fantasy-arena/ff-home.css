@@ -194,4 +194,6 @@ html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-
 .ff-news-composer textarea { resize: vertical; }
 .ff-news-composer button { justify-self: start; padding: 7px 16px; border: 1px solid #b7cbff; border-radius: 4px; background: #354aa6; color: #fff; font: inherit; cursor: pointer; }
 .ff-news-composer button:disabled { opacity: .65; }
+.ff-news-draft-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ff-news-balance-copy { white-space: pre-line; }
 .ff-news-composer [role="status"] { margin: 0; }

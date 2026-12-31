@@ -38,5 +38,13 @@
     return result.post;
   }
 
-  window.FFArenaNewsPosts = { refresh, publish };
+  async function balanceDraft(current) {
+    const path = current ? '?key=' + encodeURIComponent(current.key) + '&revision=' + current.revision : '';
+    const response = await fetch(endpoint + '/draft' + path, { method: current ? 'DELETE' : 'GET', cache: 'no-store' });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Could not load the balance draft.');
+    return result.draft;
+  }
+
+  window.FFArenaNewsPosts = { refresh, publish, balanceDraft };
 })();

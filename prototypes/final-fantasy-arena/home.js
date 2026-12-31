@@ -122,7 +122,7 @@
     return row;
   }
   // `only`: a list of skill ids (a Rework's news post shows only the skills it changed).
-  function kitCard(id, only) {
+  function kitCard(id, only, includePassive) {
     var fighter = byId[id];
     if (!fighter) return null;
     var card = el('section', 'ff-home-kit');
@@ -141,7 +141,7 @@
     if (fighter.mission) copy.appendChild(el('p', 'ff-home-unlock', 'Unlock: ' + fighter.mission.text));
     head.appendChild(copy);
     card.appendChild(head);
-    if (fighter.passive && !only) card.appendChild(skillRow(fighter.passive, true));
+    if (fighter.passive && (!only || includePassive)) card.appendChild(skillRow(fighter.passive, true));
     allSkills(fighter).forEach(function (skill) { if (!only || only.indexOf(skill.id) !== -1) card.appendChild(skillRow(skill, false)); });
     return card;
   }
@@ -150,7 +150,7 @@
   function postSection(section) {
     if (section.character) {
       var fighter = byId[section.character];
-      var card = kitCard(section.character, section.skills);
+      var card = kitCard(section.character, section.skills, section.passive);
       if (!card) return null;
       card.classList.add('ff-home-section');
       if (fighter.render) card.insertBefore(img(fighter.render, fighter.name, 'ff-home-kit-render'), card.firstChild);
@@ -176,7 +176,9 @@
     article.appendChild(el('h2', 'ff-home-news-title', post.title));
     article.appendChild(el('p', 'byline', '» ' + formatDate(post.date).toUpperCase() + ' BY ARENA TEAM'));
     if (post.image) article.appendChild(img(post.image.src, post.image.alt, 'ff-home-news-image'));
-    post.paragraphs.forEach(function (text) { article.appendChild(el('p', '', text)); });
+    post.paragraphs.forEach(function (text) {
+      article.appendChild(el('p', post.key.startsWith('balance-') ? 'ff-news-balance-copy' : '', text));
+    });
     (post.sections || []).forEach(function (section) { var node = postSection(section); if (node) article.appendChild(node); });
     (post.characters || []).forEach(function (id) { var card = kitCard(id); if (card) article.appendChild(card); });
     if (post.link) { var p = el('p'); p.appendChild(link(post.link.href, post.link.text, 'news-link ff-home-news-link')); article.appendChild(p); }
@@ -301,29 +303,101 @@
     composer.hidden = false;
     if (location.hash === '#ff-news-composer') composer.open = true;
     const form = composer.querySelector('form');
-    const submit = form.querySelector('button');
+    const submit = form.querySelector('[type=submit]');
     const status = form.querySelector('[role=status]');
+    const review = document.getElementById('ff-news-review');
+    const back = document.getElementById('ff-news-back');
+    const discard = document.getElementById('ff-news-discard');
+    const titleField = form.elements.title;
+    const contentField = form.elements.content;
+    const posts = window.FFArenaNewsPosts;
     let pending = null;
+    let balance = null;
+    let manual = { title: '', content: '' };
+
+    function showBalance(draft) {
+      balance = draft;
+      review.textContent = draft ? 'Reload balance draft' : 'Review balance draft';
+      discard.hidden = back.hidden = !draft;
+      if (draft) contentField.removeAttribute('maxlength');
+      else contentField.maxLength = 6000;
+      titleField.value = draft ? draft.title : manual.title;
+      contentField.value = draft ? draft.content : manual.content;
+      pending = null;
+    }
+
+    function setBusy(busy) {
+      submit.disabled = review.disabled = back.disabled = discard.disabled = busy;
+      titleField.readOnly = contentField.readOnly = busy;
+    }
+
+    async function checkBalance(open) {
+      if (open) setBusy(true);
+      try {
+        const draft = await posts.balanceDraft();
+        review.hidden = !draft;
+        if (!open) return;
+        if (!balance) manual = { title: titleField.value, content: contentField.value };
+        showBalance(draft);
+        status.textContent = draft ? 'Review or edit the changes before publishing.' : 'There is no balance draft to review.';
+      } catch (error) {
+        if (open) status.textContent = error.message;
+      } finally {
+        if (open) setBusy(false);
+      }
+    }
+
+    const openBalance = new URLSearchParams(location.search).has('balanceDraft');
+    checkBalance(openBalance);
+    review.addEventListener('click', () => {
+      if (balance && (titleField.value !== balance.title || contentField.value !== balance.content)
+        && !window.confirm('Reload the balance draft and discard your edits to the post text?')) return;
+      checkBalance(true);
+    });
+    back.addEventListener('click', () => {
+      if ((titleField.value !== balance.title || contentField.value !== balance.content)
+        && !window.confirm('Leave the balance draft and discard your edits to the post text?')) return;
+      showBalance(null);
+      status.textContent = '';
+    });
+    discard.addEventListener('click', async () => {
+      if (!balance || !window.confirm('Delete this unpublished balance draft? The character changes will stay live.')) return;
+      setBusy(true);
+      try {
+        await posts.balanceDraft(balance);
+        showBalance(null);
+        review.hidden = true;
+        status.textContent = 'Balance draft deleted.';
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        setBusy(false);
+      }
+    });
     form.addEventListener('submit', async event => {
       event.preventDefault();
       if (submit.disabled) return;
-      const title = form.elements.title.value.trim();
-      const content = form.elements.content.value.trim();
-      if (!pending || pending.title !== title || pending.content !== content) {
+      const title = titleField.value.trim();
+      const content = contentField.value.trim();
+      if (!balance && (!pending || pending.title !== title || pending.content !== content)) {
         pending = { title, content, request: crypto.randomUUID() };
       }
-      submit.disabled = true;
+      const submission = balance
+        ? { title, content: content === balance.content.trim() ? undefined : content, balanceKey: balance.key, revision: balance.revision }
+        : pending;
+      setBusy(true);
       status.textContent = 'Publishing…';
       try {
-        await window.FFArenaNewsPosts.publish(pending);
+        await posts.publish(submission);
         renderNews();
-        form.reset();
-        pending = null;
+        if (!balance) manual = { title: '', content: '' };
+        showBalance(null);
+        await checkBalance(false);
         status.textContent = 'Published to Fantasy Arena news.';
       } catch (error) {
         status.textContent = error.message;
       } finally {
-        submit.disabled = false;
+        setBusy(false);
       }
     });
   }
