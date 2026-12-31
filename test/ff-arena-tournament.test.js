@@ -335,7 +335,7 @@ test('Fantasy ability categories use actual effects, including conditional and a
     const tags = Object.fromEntries(catalog.map(fighter => [fighter.id, fighter.categories]));
     assert.deepEqual(tags.thief, ['aether-steal', 'aether-control'], 'Pickpocket can roll a Mana Potion');
     assert.ok(!tags.lich.includes('aether-steal'), 'Lich Drain no longer steals Aether');
-    assert.deepEqual(tags.tiamat, ['area-damage'], 'Tempest Breath splashes and Tiamat no longer stuns');
+    assert.deepEqual(tags.tiamat, ['area-damage'], 'Voltaic Fangs splashes and Tiamat no longer stuns');
     assert.ok(tags['vampire-lord'].includes('aether-remove'));
     assert.ok(!tags['vampire-lord'].includes('aether-steal'), 'removal is not stealing');
     assert.ok(tags['red-mage'].includes('area-damage'), 'mage variants can hit multiple enemies');
