@@ -16,6 +16,8 @@
   // Missions (missions.js): a fighter with a mission stays locked until it's done. Kept in this browser for now.
   const M = window.FFArenaMissions;
   let unlockAccount = null;
+  const FAT_CHOCOBO_ID = 'barrett-wallace-tetra-disaster';
+  let fatChocobo = { count: 0, goal: 8, unlocked: false, summon: 'tetra-disaster' };
   let missionState = M ? M.load() : { wins: {}, done: [] };
   // Administrators can play a mission character switched on for them on the Characters & Skills page without doing
   // the mission (kito, Dec 26). editor/edits.js says who is an administrator and which characters are switched on.
@@ -198,7 +200,9 @@
     const inTeam = pick.team.includes(fighter.id);
     const locked = isLocked(fighter);
     const passive = fighter.passive && { ...fighter.passive, passive: true };
-    const skill = pick.skill === 'passive' && passive ? passive : allSkills(fighter)[pick.skill] || fighter.skills[0];
+    const skills = allSkills(fighter).map(skill =>
+      fatChocobo.summon === 'fat-chocobo' && skill.id === FAT_CHOCOBO_ID ? E.fatChocoboSkill(skill) : skill);
+    const skill = pick.skill === 'passive' && passive ? passive : skills[pick.skill] || skills[0];
     $('#detail').classList.toggle('has-render', Boolean(fighter.render));
     $('#detail').replaceChildren(
       fighter.render ? el('img', { class: 'ff-detail-render', src: fighter.render, alt: fighter.name })
@@ -213,11 +217,14 @@
         el('p', { class: 'ff-detail-text ff-rich' }, rich(fighter.description)),
         fighter.blank ? el('span', { class: 'ff-tag' }, 'BLANK STARTER') : null,
         missionBox(fighter),
+        fighter.id === 'barrett-wallace' ? fatChocoboMission(false) : null,
         el('div', { class: 'ff-detail-actions' },
+          fighter.id === 'barrett-wallace' ? el('button', { type: 'button', class: 'ff-button', id: 'barrett-summon-open',
+            'aria-haspopup': 'dialog', onclick: openBarrettSummons }, 'Summons') : null,
           el('button', { type: 'button', class: 'ff-button', id: 'team-toggle', onclick: () => toggleTeam(fighter.id),
             disabled: locked || (!inTeam && pick.team.length >= 3) }, locked ? 'Locked' : inTeam ? 'Remove from Team' : 'Add to Team'))),
       el('div', { class: 'ff-skillrow', role: 'group', 'aria-label': `${fighter.name}'s skills` },
-        allSkills(fighter).map((entry, index) => el('button', {
+        skills.map((entry, index) => el('button', {
           type: 'button', class: 'ff-skill-thumb', 'aria-pressed': String(index === pick.skill), 'aria-label': entry.name,
           onclick: () => { pick.skill = index; renderSelect(); },
         }, el('img', { src: entry.icon, alt: '' }))),
@@ -499,9 +506,54 @@
       now.done ? null : missionBars(now), unlockOffer(fighter),
       !now.done && accessNote(fighter) ? el('p', { class: 'ff-mission-admin' }, accessNote(fighter)) : null);
   }
+  function syncFatChocobo(next) {
+    if (!next || (next.count === fatChocobo.count && next.unlocked === fatChocobo.unlocked && next.summon === fatChocobo.summon)) return;
+    fatChocobo = next;
+    if (!battle.game) renderSelect();
+    if ($('#missions-dialog').open) renderMissions();
+  }
+
+  function openBarrettSummons() {
+    const form = $('#barrett-summon-form');
+    const alternate = form.elements.summon[1];
+    form.elements.summon.value = fatChocobo.summon;
+    alternate.disabled = !fatChocobo.unlocked;
+    $('#barrett-summon-lock').textContent = fatChocobo.unlocked ? ''
+      : `Locked · ${fatChocobo.count}/${fatChocobo.goal} wins in a row with Barrett`;
+    $('#barrett-summon-status').textContent = '';
+    $('#barrett-summon-dialog').showModal();
+  }
+
+  async function equipBarrettSummon(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    $('#barrett-summon-status').textContent = 'Saving…';
+    const result = await api('barrett-summon', { summon: form.elements.summon.value });
+    button.disabled = false;
+    if (!result.ok) {
+      $('#barrett-summon-status').textContent = result.body?.error || 'Could not save your summon. Try again.';
+      return;
+    }
+    syncFatChocobo(result.body.fatChocobo);
+    if ($('#barrett-summon-dialog').open) $('#barrett-summon-dialog').close();
+    $('#barrett-summon-open')?.focus();
+  }
+
+  function fatChocoboMission(list) {
+    const copy = el('div', {}, el('h3', {}, 'The Fat Chocobo'),
+      el('p', {}, fatChocobo.unlocked ? 'Complete. Choose your summon from Barrett’s character panel.'
+        : 'Win eight Practice, Quick, or Ranked battles in a row with Barrett Wallace on your team.'),
+      missionBar(fatChocobo));
+    const icon = el('img', { src: 'art/barrett-wallace-fat-chocobo.png', alt: '' });
+    return list ? el('section', { id: 'mission-fat-chocobo', class: `ff-mission-row${fatChocobo.unlocked ? ' is-done' : ''}` }, icon, copy)
+      : el('div', { class: `ff-mission${fatChocobo.unlocked ? ' is-done' : ''}` }, copy);
+  }
+
   function renderMissions() {
     const rows = M ? M.list(roster) : [];
-    $('#missions-body').replaceChildren(el('p', { class: 'ff-hint' }, unlockBalance()), ...(rows.length ? rows.map(({ fighter, mission }) => {
+    $('#missions-body').replaceChildren(el('p', { class: 'ff-hint' }, unlockBalance()), fatChocoboMission(true), ...(rows.length ? rows.map(({ fighter, mission }) => {
       const now = M.progress(missionState, fighter);
       return el('section', { class: `ff-mission-row${now.done ? ' is-done' : ''}` },
         el('img', { src: fighter.portrait, alt: '' }),
@@ -509,7 +561,7 @@
           el('p', { class: 'ff-hint' }, `Reward: ${fighter.name}`), missionBars(now), unlockOffer(fighter),
           !now.done && accessNote(fighter) ? el('p', { class: 'ff-mission-admin' }, accessNote(fighter)) : null));
     }) : [el('p', {}, 'No missions yet.')]),
-    el('p', { class: 'ff-hint' }, 'The Dark Elf trial and Character Unlock Points are saved to your account. Other mission progress is saved in this browser.'));
+    el('p', { class: 'ff-hint' }, 'The Dark Elf trial, The Fat Chocobo, and Character Unlock Points are saved to your account. Other mission progress is saved in this browser.'));
   }
 
   function renderLegend() {
@@ -541,7 +593,7 @@
     battle.mode = pick.mode;
     battle.names = pick.mode === 'bot' ? ['You', 'Computer'] : ['Player 1', 'Player 2'];
     battle.side = 0; battle.online = null; battle.players = null;
-    battle.game = E.create({ teams: [pick.team.slice(), others], roster, firstSide: Math.random() < 0.5 ? 0 : 1 });
+    battle.game = E.create({ teams: [pick.team.slice(), others], roster, fatChocobo: [fatChocobo.summon === 'fat-chocobo'], firstSide: Math.random() < 0.5 ? 0 : 1 });
     enterBattle();
   }
 
@@ -554,7 +606,8 @@
     Scene.reset();
     battle.cinematicStart = null;
     battle.cinematicEnd = null;
-    if (battle.game.teams.flat().some(unit => unit.fighter.skills.some(skill => skill.cinematic))) window.FFArenaTetra?.preload();
+    const cinematics = new Set(battle.game.teams.flatMap(team => team.flatMap(unit => unit.fighter.skills.map(skill => skill.cinematic))));
+    for (const name of cinematics) if (E.summonPresentation(name)) window.FFArenaTetra?.preload(name);
     $('#select').hidden = true;
     $('#battle').hidden = false;
     $('#battle-end').hidden = true;
@@ -1967,9 +2020,17 @@
         const actor = actors.get(key(ref));
         if (actor?.gauge) drawLimit(actor.gauge, actor.unit);
       },
-      tetra(unit, start, title) {
+      tetra(unit, start, title, name, opponents) {
         return window.FFArenaTetra?.play({ actor: actors.get(key(unit))?.node,
-          field: fieldHidden() ? null : $('#pb-scene'), start, title });
+          field: fieldHidden() ? null : $('#pb-scene'), start, title, name,
+          opponents: opponents.map(({ unit, damage, stunned }) => {
+            const { fighter } = unit;
+            const spec = fighter.sprite;
+            const idle = spec && shownOf(unit).stealth && spec.stealthIdle ? spec.stealthIdle
+              : spec?.dual && spec.frames.idle2 && dualOn(unit, spec) ? 'idle2' : 'idle';
+            return { spec, src: spec?.frames[idle] ? spriteSrc(spec, idle) : null, portrait: fighter.portrait,
+              facesRight: (spec?.facing?.[idle] || spec?.faces) === 'right', damage, stunned };
+          }) });
       },
       /** Plays one of `source`'s effect sheets over `target` (Kraken's ink splash on whoever he blinds). */
       overlayOn(source, name, target) {
@@ -2827,7 +2888,7 @@
       if (able.length) misses.set(event, able);
     });
     let interrupted = null; // who is standing mid-step until the counter has hit back
-    for (const event of events) {
+    for (const [at, event] of events.entries()) {
       if (battle.game !== game) return;
       // A stolen Mana Potion: the Thief drinks it, then the Aether it took shows as +1 of its colour over him
       // (then the gem flies as for any stolen Aether).
@@ -2863,12 +2924,26 @@
           }
           $('#announce').textContent = `${actor.fighter.name} uses ${skill.name}.`;
           fx(() => window.FFArenaSfx?.skill(skill)); // the skill's sound from the pack (sfx.js)
-          if (event.cinematic === 'tetra-disaster') {
+          const presentation = event.cinematic && E.summonPresentation(event.cinematic);
+          if (presentation) {
             stopTimer();
             const start = battle.cinematicStart ?? performance.now();
-            const { duration } = E.TETRA_PRESENTATION;
-            battle.cinematicEnd = start + duration;
-            await Scene.tetra(actor, start, skill.name);
+            battle.cinematicEnd = start + presentation.duration;
+            const opponents = [];
+            if (event.cinematic === 'fat-chocobo') {
+              const outcomes = [];
+              for (const item of events.slice(at + 1)) {
+                if (item.type === 'cast') break;
+                if (item.skill === skill.name && item.target) outcomes.push(item);
+              }
+              for (const foe of game.teams[1 - actor.side].filter(standing)) {
+                const affected = outcomes.filter(item => refKey(item.target) === refKey(foe));
+                opponents.push({ unit: foe,
+                  damage: affected.filter(item => item.type === 'damage').reduce((total, item) => total + item.amount, 0),
+                  stunned: affected.some(item => item.type === 'status' && item.kind === 'stun') });
+              }
+            }
+            await Scene.tetra(actor, start, skill.name, event.cinematic, opponents);
             if (battle.game !== game) return;
             break;
           }
@@ -2894,7 +2969,7 @@
             const spec = unit(event.target)?.fighter.sprite;
             hurting.set(shownKey(event.target), fx(() => Scene.play(event.target, spec?.heavy && event.amount >= spec.heavy ? 'heavy' : 'hurt')));
           }
-          if (recentMove?.skill !== 'Tetra Disaster (Summon)') await wait(260);
+          if (!['Tetra Disaster (Summon)', 'The Fat Chocobo'].includes(recentMove?.skill)) await wait(260);
           break;
         case 'steelskinEnd':
           await within(fx(() => Scene.play(event.target, 'release')), 650);
@@ -3724,6 +3799,7 @@
     if (!state || !state.me) return;
     online.me = state.me;
     syncTrial(state.astosTrial);
+    syncFatChocobo(state.fatChocobo);
     syncUnlocks(state.unlocks);
     online.queue = state.queue;
     const hadInvites = online.invites.map(invite => invite.from).join();
@@ -3782,7 +3858,8 @@
   }
 
   function pendingPresentation(view) {
-    return view.actions.at(-1)?.presentationAt + E.TETRA_PRESENTATION.duration > view.serverTime;
+    const action = view.actions.at(-1);
+    return action?.presentationAt + (action?.presentationDuration ?? E.TETRA_PRESENTATION.duration) > view.serverTime;
   }
 
   async function startOnlineMatch(view) {
@@ -3798,7 +3875,7 @@
     const resumed = pendingPresentation(view);
     const revision = view.actions.length - Number(resumed);
     battle.online = { id: view.id, revision, endsAt: receivedAt + view.turnEndsIn, roster: fighters, competition: view.competition };
-    battle.game = E.replay({ teams: view.teams, roster: fighters, seed: view.seed, firstSide: view.firstSide, actions: view.actions.slice(0, revision) });
+    battle.game = E.replay({ ...view, roster: fighters, actions: view.actions.slice(0, revision) });
     enterBattle(resumed ? () => {
       battle.busy = true;
       const elapsed = Date.now() - receivedAt;
@@ -3890,7 +3967,7 @@
       return;
     }
     if (!battle.online.roster) battle.online.roster = await matchRoster(view);
-    battle.game = E.replay({ teams: view.teams, roster: battle.online.roster, seed: view.seed, firstSide: view.firstSide, actions: view.actions });
+    battle.game = E.replay({ ...view, roster: battle.online.roster });
     Object.assign(battle.online, { revision: view.actions.length, endsAt: Date.now() + view.turnEndsIn });
     battle.queue = []; battle.exchanges = []; battle.picking = null; battle.busy = false; battle.shown = null;
     Scene.reset();
@@ -3904,15 +3981,20 @@
   // After a Ranked battle: the experience it gave or took and your record now.
   async function showOnlineResult(id) {
     const wasReady = Boolean(missionState.astosTrial?.ready);
+    const hadFatChocobo = fatChocobo.unlocked;
     for (let attempt = 0; attempt < 5; attempt++) {
       const result = await api('state');
       const view = result.body?.match;
       if (result.ok) {
         online.me = result.body.me;
         syncTrial(result.body.astosTrial);
+        syncFatChocobo(result.body.fatChocobo);
         syncUnlocks(result.body.unlocks);
       }
       if (!view || view.id !== id || battle.online?.id !== id) return;
+      if (fatChocobo.unlocked && !hadFatChocobo) {
+        $('#end-mission').replaceChildren(el('p', {}, 'The Fat Chocobo is unlocked. Open Summons on Barrett’s character panel to choose which summon to use.'));
+      }
       const trial = result.body.astosTrial;
       if (trial?.ready && !wasReady) {
         $('#end-trial-note').textContent = 'The Dark Elf trial is ready. Choose your team to face Astos.';
@@ -3982,12 +4064,13 @@
 
   // A character's kit in a news post, laid out like the character select shows it.
   // `only`: a list of skill ids (a Rework's news post shows only the skills it changed).
-  function kitCard(id, only = null, includePassive = false) {
+  function kitCard(id, only = null, includePassive = false, fatChocobo = false) {
     const fighter = byId.get(id);
     if (!fighter) return null;
     const entries = [
       ...(fighter.passive && (!only || includePassive) ? [{ ...fighter.passive, passive: true }] : []),
-      ...allSkills(fighter).filter(skill => !only || only.includes(skill.id)),
+      ...allSkills(fighter).filter(skill => !only || only.includes(skill.id))
+        .map(skill => fatChocobo && skill.id === FAT_CHOCOBO_ID ? E.fatChocoboSkill(skill) : skill),
     ];
     return el('section', { class: 'ff-news-kit' },
       fighter.render ? el('img', { class: 'ff-news-render', src: fighter.render, alt: fighter.name }) : null,
@@ -4002,7 +4085,7 @@
   // A short part of a post: a title and a line or a few points, with a picture or a character's kit.
   function newsSection(section) {
     if (section.character) {
-      const card = kitCard(section.character, section.skills, section.passive);
+      const card = kitCard(section.character, section.skills, section.passive, section.fatChocobo);
       // The section's short line takes the place of the character's longer description.
       if (card && section.text) card.querySelector('.ff-news-kit-head p:not(.ff-news-unlock)').textContent = section.text;
       return card;
@@ -4081,7 +4164,9 @@
       $('#news-dialog').showModal();
       window.FFArenaNewsPosts?.refresh().then(renderNews);
     });
+    $('#barrett-summon-form').addEventListener('submit', equipBarrettSummon);
     $('#open-missions').addEventListener('click', () => { renderMissions(); $('#missions-dialog').showModal(); });
+    if (new URLSearchParams(location.search).get('mission') === 'fat-chocobo') $('#open-missions').click();
     document.querySelectorAll('dialog [data-close]').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape' && battle.picking) { battle.picking = null; sfx('cancel'); renderBattle(); return; }
