@@ -27,6 +27,7 @@ const { randomUUID, randomBytes } = require('node:crypto');
 const E = require('./engine.js');
 const { roster } = require('./roster.js');
 const { canPlay } = require('./permissions.cjs');
+const createCharacterUnlocks = require('./character-unlocks.cjs');
 
 const MODES = ['ranked', 'quick'];
 const TURN_MS = 60_000;
@@ -85,7 +86,8 @@ const playerAvatar = user => {
 };
 
 module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers = () => null, bots = null, now = () => Date.now(), turnMs = TURN_MS, saveResult = null, getPlayerHistory = null, onRankedExperience = null,
-    competitiveStore = () => null, competitiveBusy = async () => false } = {}) {
+    competitiveStore = () => null, competitiveBusy = async () => false, withTransaction } = {}) {
+    const unlocks = createCharacterUnlocks({ getUsers, now, withTransaction, levelOf: user => rankedOf(user).level });
     // Read each time: characters launched from the character maker join the roster while the server runs.
     const fighterIds = () => roster.map(fighter => fighter.id);
     const botAccounts = (bots?.accounts || []).filter(account => /^[A-Za-z0-9_]{3,16}$/.test(String(account?.username || '')));
@@ -152,8 +154,8 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         return Boolean((await ladderEntry(user?.username))?.top);
     }
     // What character select's player card shows: rank, level and experience, record and streak.
-    async function meOf(user) {
-        const fresh = await getUsers()?.findOne?.({ username: user.username }) || user;
+    async function meOf(user, account) {
+        const fresh = account || await getUsers()?.findOne?.({ username: user.username }) || user;
         const ranked = rankedOf(fresh);
         const entry = await ladderEntry(user.username);
         const rank = Ranks.forLevel(ranked.level, Boolean(entry?.top));
@@ -251,9 +253,19 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         return settle(match);
     }
 
+    async function settleUnlockPoints(match) {
+        if (!MODES.includes(match.mode) || match.competition || match.result.unlockPoints) return;
+        try {
+            match.result.unlockPoints = await unlocks.award(match);
+        } catch (error) {
+            console.error('Fantasy Arena could not record Character Unlock Points:', error.message);
+        }
+    }
+
     // A finished ranked battle: each real player's record and experience change once.
     async function settle(match) {
-        if (match.game.winner === null || match.result) return;
+        if (match.game.winner === null) return;
+        if (match.result) return settleUnlockPoints(match);
         match.finishedAt = now();
         match.result = { winner: match.game.winner, changes: match.players.map(() => null) };
         if (match.competition) return;
@@ -263,6 +275,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
             await saveResult?.({ mode: match.mode, winner: match.game.winner, endedAt: new Date(now()),
                 sides: match.players.map((player, side) => ({ name: player.name, bot: Boolean(player.bot), team: match.teams[side].slice() })) });
         } catch { /* the battle still ends; only its win rate entry is missing */ }
+        await settleUnlockPoints(match);
         if (match.mode !== 'ranked') return;
         const users = getUsers();
         await Promise.all(match.players.map(async (player, side) => {
@@ -328,7 +341,8 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
             // opened before a character launched or was reworked can still replay the battle.
             ...(withRoster ? { roster: match.roster } : {}),
             winner: match.game.winner, turnEndsIn: match.game.winner === null ? Math.max(0, match.turnStartedAt + turnMs - now()) : 0,
-            result: match.result && { winner: match.result.winner, change: match.result.changes[side] },
+            result: match.result && { winner: match.result.winner, change: match.result.changes[side],
+                ...(match.result.unlockPoints ? { unlockPoints: match.result.unlockPoints[side] } : {}) },
         };
     }
 
@@ -347,8 +361,10 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
             await advance(match);
             if (match.competition) await saveCompetitive(match);
         }
+        const account = await getUsers()?.findOne?.({ username: user.username }) || user;
+        const me = await meOf(user, account);
         return {
-            me: await meOf(user),
+            me, unlocks: unlocks.publicWallet(account, me.level, now()),
             queue: entry ? { mode: entry.mode, waited: now() - entry.queuedAt } : null,
             // Your own invite while you wait for an answer, and the invites other players have sent you.
             invite: sent ? { to: sent.to, waited: now() - sent.sentAt } : null,
@@ -731,6 +747,10 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
                 tidy();
                 if (req.method === 'GET' && path === '/state') return { status: 200, body: await state(user, new URL(req.url, 'http://localhost').searchParams.get('roster') === '1') };
                 if (req.method === 'POST' && path === '/queue') return join(user, body);
+                if (req.method === 'POST' && path === '/unlock-character') {
+                    if (req.headers?.['sec-fetch-site'] === 'cross-site') return { status: 403, body: { error: 'Unlock characters from Fantasy Arena.' } };
+                    return unlocks.buy(user, roster.find(fighter => fighter.id === body?.id));
+                }
                 if (req.method === 'POST' && path === '/turn') return turn(user, body);
                 if (req.method === 'POST' && path === '/surrender') return surrender(user, body);
                 if (req.method === 'POST' && path === '/leave') return leave(user);
@@ -783,3 +803,5 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
 module.exports.levelFor = levelFor;
 module.exports.experienceChange = experienceChange;
 module.exports.tournamentProfile = user => ({ name: user.username, level: rankedOf(user).level, avatar: playerAvatar(user) });
+
+module.exports.purchasedCharacters = user => createCharacterUnlocks.publicWallet(user, rankedOf(user).level, Date.now()).purchased;

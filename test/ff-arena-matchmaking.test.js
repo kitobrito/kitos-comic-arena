@@ -363,3 +363,85 @@ test('private battles: the page offers Private Battle, the search sits under You
   assert.ok(fs.existsSync(path.join(dir, post.sections[0].image.src)));
   assert.equal(new Set(news.map(entry => entry.id)).size, news.length, 'every post has its own id');
 });
+
+const unlockTeam = ['warrior', 'monk', 'thief'];
+const fiveHours = 5 * 60 * 60 * 1000;
+async function surrenderGame(call, mode, loser, winner) {
+  await call(winner, 'POST', '/queue', { mode, team: unlockTeam });
+  const joined = await call(loser, 'POST', '/queue', { mode, team: unlockTeam });
+  assert.equal(joined.statusCode, 200);
+  const path = { match: joined.body.match.id };
+  const result = await call(loser, 'POST', '/surrender', path);
+  assert.equal(result.statusCode, 200);
+  return { path, loser: result.body, winner: (await call(winner, 'GET', '/state')).body };
+}
+
+test('Ranked and Quick award different unlock points, and repeated results do not pay twice', async () => {
+  const { call } = setup();
+  const ranked = await surrenderGame(call, 'ranked', 'ash', 'kito');
+  assert.equal(ranked.winner.match.result.unlockPoints.earned, 10);
+  assert.equal(ranked.loser.match.result.unlockPoints.earned, 3);
+  const repeat = await call('ash', 'POST', '/surrender', ranked.path);
+  assert.equal(repeat.body.unlocks.points, 3);
+  const quick = await surrenderGame(call, 'quick', 'ash', 'kito');
+  assert.equal(quick.winner.match.result.unlockPoints.earned, 5);
+  assert.equal(quick.loser.match.result.unlockPoints.earned, 1);
+  assert.equal(quick.winner.unlocks.points, 15);
+  assert.equal(quick.loser.unlocks.points, 4);
+  const locked = await surrenderGame(call, 'quick', 'ash', 'kito');
+  assert.equal(locked.loser.match.result.unlockPoints.earned, 0);
+  assert.equal(locked.winner.match.result.unlockPoints.earned, 5);
+  assert.equal(locked.winner.unlocks.lockedUntil, 0);
+});
+
+test('recent reciprocal surrenders lock both players for five hours and earnings then resume', async () => {
+  const { call, clock } = setup();
+  await surrenderGame(call, 'quick', 'ash', 'kito');
+  await surrenderGame(call, 'quick', 'kito', 'ash');
+  await surrenderGame(call, 'quick', 'kito', 'ash');
+  const locked = await surrenderGame(call, 'quick', 'kito', 'ash');
+  for (const side of [locked.loser, locked.winner]) {
+    assert.equal(side.match.result.unlockPoints.earned, 0);
+    assert.equal(side.unlocks.lockedUntil, clock.now + fiveHours);
+  }
+  const stillLocked = await surrenderGame(call, 'quick', 'kito', 'ash');
+  assert.equal(stillLocked.winner.unlocks.lockedUntil, clock.now + fiveHours);
+  clock.now += fiveHours;
+  const resumed = await surrenderGame(call, 'quick', 'kito', 'ash');
+  assert.equal(resumed.loser.match.result.unlockPoints.earned, 1);
+  assert.equal(resumed.winner.match.result.unlockPoints.earned, 5);
+  assert.equal(resumed.loser.unlocks.lockedUntil, 0);
+});
+
+test('character purchases require the mission rank and charge its tier once', async () => {
+  const { users, call } = setup();
+  const { experienceForLevel } = require('../ladder-levels.cjs');
+  const user = users.get('kito');
+  user.finalFantasyArena = { characterUnlocks: { points: 450 } };
+  const buy = id => call('kito', 'POST', '/unlock-character', { id });
+  assert.equal((await buy('ninja')).statusCode, 403);
+  assert.equal((await buy('warrior')).statusCode, 404);
+  assert.equal((await buy('knight')).body.unlocks.points, 350);
+  user.finalFantasyArena.ranked = { experience: experienceForLevel(6), experienceVersion: 2 };
+  const buys = await Promise.all([buy('ninja'), buy('ninja')]);
+  for (const purchase of buys) {
+    assert.equal(purchase.statusCode, 200);
+    assert.equal(purchase.body.unlocks.points, 200);
+    assert.deepEqual(purchase.body.unlocks.purchased, ['knight', 'ninja']);
+  }
+  assert.equal((await buy('lich')).statusCode, 403);
+  user.finalFantasyArena.ranked.experience = experienceForLevel(11);
+  assert.equal((await buy('lich')).body.unlocks.points, 0);
+  assert.equal((await buy('white-wizard')).statusCode, 400);
+  assert.equal((await call('ash', 'GET', '/state')).body.unlocks.points, 0);
+});
+
+test('mission progress starts at the required rank and earned unlocks survive a later rank drop', () => {
+  const ninja = roster.find(fighter => fighter.id === 'ninja');
+  const state = M.fresh();
+  const battle = { roster: [ninja], team: ['thief'], mode: 'ranked', won: true };
+  assert.deepEqual(M.recordBattle(state, { ...battle, level: 5 }), []);
+  assert.equal(M.unlocked(state, ninja, 5), false);
+  for (let wins = 0; wins < 5; wins++) M.recordBattle(state, { ...battle, level: 6 });
+  assert.equal(M.unlocked(state, ninja, 5), true);
+});

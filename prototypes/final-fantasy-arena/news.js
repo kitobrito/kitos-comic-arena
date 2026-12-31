@@ -14,6 +14,19 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-character-unlock-points',
+    id: '6a211c11000000000000016e',
+    date: '2026-12-31',
+    title: 'Earn points to unlock characters',
+    paragraphs: [
+      'Ranked wins earn 10 Character Unlock Points and losses earn 3. Quick wins earn 5 and losses earn 1. Spend your points from Missions or the character’s details, or complete their mission.',
+      'Each mission lists the required level. Level 1 characters cost 100 points, level 6 characters cost 150, level 11 characters cost 200, and level 16 characters cost 250. The same level is required for both unlock paths.',
+      'Three surrenders in a row pause point earnings for five hours. Both players face the pause if they have surrendered to each other within the past five hours.',
+      'Green Aether is now called Agility. The Aether key stays fully visible below the character roster on narrow and wide screens.',
+    ],
+    link: { text: 'Open Fantasy Arena', href: '/fantasy-arena/' },
+  },
+  {
     key: 'ff-arena-tiamat-head-balance',
     id: '6a211c11000000000000016d',
     date: '2026-12-31',
@@ -886,7 +899,7 @@
     ],
     sections: [
       { character: 'warrior', text: 'Big single hits, or Dual Wield Mode: for 3 turns Sword Slash and Sword Stab strike twice and cost less. Sword Stab has a 1 turn cooldown.' },
-      { character: 'monk', text: 'Now stores up to 10 combo points from Punch and Flurry of Punches for Strong Uppercut. Flurry costs 1 Strength, Uppercut 1 Vitality and 1 Strength. First added under the name Monk, he is now called the Black Belt everywhere in the arena.' },
+      { character: 'monk', text: 'Now stores up to 10 combo points from Punch and Flurry of Punches for Strong Uppercut. Flurry costs 1 Strength, Uppercut 1 Agility and 1 Strength. First added under the name Monk, he is now called the Black Belt everywhere in the arena.' },
       { character: 'thief', text: 'Starts with 1 Luck point and stores up to 3. Dagger Stab makes enemy skills cost more and spends Luck to make them bleed, Pickpocket steals one of five items (now shown as pictures), Thief Gloves steal two, and Backflip makes him invulnerable.' },
       { character: 'red-mage', text: 'Her first skill changes with her aether: Sword Slice for green, Fira for red, Thundera for blue, Blizzard for white (1 turn cooldown). Damage skills improve her other skills next turn and the others improve her damage. Cure now cleanses afflictions.' },
       { character: 'white-mage', text: 'The healer: Silence shuts down an enemy\'s non-damage effects, Regen heals and cleanses your whole team for 2 turns (3 turn cooldown), Life can bring back a fallen ally and Blink makes her or an ally invulnerable.' },
@@ -1055,7 +1068,7 @@
     image: { src: 'art/character-select-background.jpg', alt: 'The castle town behind Fantasy Arena\'s character select', href: '/fantasy-arena/' },
     paragraphs: [
       'A new arena is in the works: Fantasy Arena. An early prototype is playable now. It has a look of its own, classic blue menus with the pointing glove on the arena layout you know, and a castle town behind character select.',
-      'Instead of chakra, Fantasy Arena uses aether, in four colours based on classic RPG stats: Strength is red, Intelligence is blue, Vitality is green and Wisdom is white. Random costs take any of them, and Exchange trades 2 of one aether for 1 of another.',
+      'Instead of chakra, Fantasy Arena uses aether, in four colours based on classic RPG stats: Strength is red, Intelligence is blue, Agility is green and Wisdom is white. Random costs take any of them, and Exchange trades 2 of one aether for 1 of another.',
       'Six starters are in: Warrior, Black Belt, Thief, Red Mage, White Mage and Black Mage. They are blank for now while their real skills are made. Each has Attack (20 damage to one enemy, 1 aether of their stat) and Guard (invulnerable for 1 turn, 1 random aether, 4 turn cooldown), plus two empty skill slots.',
       'The prototype has practice games against the computer and local games for two players on one device. Ladder, quick and private games, missions and accounts come later. Shinobi Arena, Comic Arena and Pokémon Arena are not changed.',
     ],

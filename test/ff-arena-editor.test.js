@@ -289,7 +289,7 @@ test('the mission box says who a locked character is open to: admins, testers, o
   const source = fs.readFileSync(path.join(__dirname, '../prototypes/final-fantasy-arena/app.js'), 'utf8');
   const start = source.indexOf('  const ADMIN_UNLOCK =');
   const end = source.indexOf('  const byId = new Map');
-  const note = (unlock, fighter) => new Function('window', 'M', 'missionState', `${source.slice(start, end)}; return { accessNote, isLocked };`)(
+  const note = (unlock, fighter) => new Function('window', 'M', 'missionState', 'unlockAccount', `${source.slice(start, end)}; return { accessNote, isLocked };`)(
     { FFArenaAdminUnlock: unlock }, { unlocked: () => false }, {});
   const ninja = { id: 'ninja', mission: { name: 'Shadow' } };
   const both = { ids: ['ninja'], testerIds: ['ninja'] };

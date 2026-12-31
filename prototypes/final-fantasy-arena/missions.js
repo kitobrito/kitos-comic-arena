@@ -24,19 +24,24 @@
   /** Every mission in the roster: { fighter, mission }. */
   const list = roster => roster.filter(fighter => fighter.mission).map(fighter => ({ fighter, mission: fighter.mission }));
 
+  const requiredLevel = mission => Math.min(46, Math.max(1, Number(mission?.minLevel) || 1));
+  const unlockPrice = mission => 100 + 50 * Math.floor((requiredLevel(mission) - 1) / 5);
+  const rankEligible = (mission, level) => level == null || level >= requiredLevel(mission);
+
   /** How far a mission has come: { count, goal, done }. */
   function progress(state, fighter) {
     const mission = fighter.mission;
     if (!mission) return { count: 0, goal: 0, done: true };
     const count = Math.min(mission.wins, state.wins[mission.id] || 0);
     const streak = mission.streak ? { count: Math.min(mission.streak, state.wins[`${mission.id}:streak`] || 0), goal: mission.streak } : null;
-    const eligible = !mission.requiresMission || state.done.includes(mission.requiresMission);
+    const eligible = !mission.requiresMission || state.done.includes(mission.requiresMission) || Boolean(state.purchased?.includes(mission.requiresMission));
     return { count, goal: mission.wins, ...(streak ? { streak } : {}),
       done: state.done.includes(mission.id) || (eligible && count >= mission.wins && (!streak || streak.count >= streak.goal)) };
   }
 
   /** Whether a fighter can be picked: no mission, or its mission is done. */
-  const unlocked = (state, fighter) => !fighter.mission || progress(state, fighter).done;
+  const unlocked = (state, fighter, level) => !fighter.mission || state.purchased?.includes(fighter.id) ||
+    state.done.includes(fighter.mission.id) || (rankEligible(fighter.mission, level) && progress(state, fighter).done);
 
   /**
    * A finished battle. Only a practice, Quick or Ranked win counts (not a local game, where both players are you), and only for missions whose group (job characters) was on the winning
@@ -57,11 +62,12 @@
     if (!characters.length) return false;
     return mission.need === 'all' ? characters.every(id => team.includes(id)) : characters.some(id => team.includes(id));
   }
-  function recordBattle(state, { roster, team, mode, won }) {
+  function recordBattle(state, { roster, team, mode, won, level }) {
     if (!COUNTED_MODES.includes(mode)) return [];
     const moved = [];
     for (const { fighter, mission } of list(roster)) {
-      if (state.done.includes(mission.id) || !(mission.modes || COUNTED_MODES).includes(mode)) continue;
+      if (!rankEligible(mission, level) || state.done.includes(mission.id) || state.purchased?.includes(fighter.id) ||
+          !(mission.modes || COUNTED_MODES).includes(mode)) continue;
       const qualifies = counts(mission, roster, team);
       // kito, Dec 29: "For wins in a row, it should only affect a mission at all if the required character is in your
       // team". A battle without them neither adds to a mission nor starts its count again, win or lose.
@@ -92,8 +98,8 @@
     try { return normalize(JSON.parse(storage?.getItem(KEY) || 'null')); } catch { return fresh(); }
   }
   function save(state, storage = globalThis.localStorage) {
-    try { storage?.setItem(KEY, JSON.stringify(state)); } catch { /* private mode */ }
+    try { storage?.setItem(KEY, JSON.stringify(normalize(state))); } catch { /* private mode */ }
   }
 
-  return { KEY, fresh, normalize, list, progress, unlocked, counts, recordBattle, load, save };
+  return { KEY, fresh, normalize, list, progress, unlocked, requiredLevel, unlockPrice, rankEligible, counts, recordBattle, load, save };
 }));

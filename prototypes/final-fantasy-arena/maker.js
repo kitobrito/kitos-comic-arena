@@ -434,6 +434,10 @@
     var body = el('div', '');
     var name = input(mission.name || ''); name.maxLength = 60;
     var wins = input(mission.wins || 5, 'number'); wins.min = 1; wins.max = 100;
+    var minLevel = select(Array.from({ length: 10 }, function (_, tier) {
+      var level = tier * 5 + 1;
+      return { value: String(level), name: 'Level ' + level + ' · ' + (100 + tier * 50) + ' points' };
+    }), String(mission.minLevel || 1));
     var inRow = check('In a row', mission.inRow, 'A loss with the ticked characters on your team starts the count again.');
     var groups = C.GROUPS.map(function (group) { var row = check('Any ' + group.name.toLowerCase(), (mission.groups || []).indexOf(group.id) !== -1); return { id: group.id, row: row }; });
     var chars = data.roster.map(function (f) { var row = check(f.name, (mission.characters || []).indexOf(f.id) !== -1); return { id: f.id, row: row }; });
@@ -445,7 +449,7 @@
     who.appendChild(hint('Tick nothing and any team counts.'));
     var where = el('div', 'ff-maker-multi'); where.appendChild(el('span', 'ff-ed-label', 'In these games'));
     modes.forEach(function (m) { where.appendChild(m.row); });
-    body.append(field('Mission name', name, 'Blank: "Unlock" and the character\'s name'), field('Wins needed', wins, '1 to 100', 'Battles won against the computer or other players. Local games on one screen never count.'), inRow, who, field('How the ticked characters count', need), where,
+    body.append(field('Mission name', name, 'Blank: "Unlock" and the character\'s name'), field('Wins needed', wins, '1 to 100', 'Battles won against the computer or other players. Local games on one screen never count.'), field('Required rank', minLevel, 'Applies to mission progress and point purchases.'), inRow, who, field('How the ticked characters count', need), where,
       field('What the mission says', text, 'Leave it blank and it is written from the objectives.'));
     function show() { body.hidden = !locked.box.checked; }
     locked.box.addEventListener('change', show); show();
@@ -453,7 +457,7 @@
     return { node: wrap, read: function () {
       if (!locked.box.checked) return { none: true };
       var pick = function (list) { return list.filter(function (x) { return x.row.box.checked; }).map(function (x) { return x.id; }); };
-      return { name: name.value, wins: wins.value, inRow: inRow.box.checked, groups: pick(groups), characters: pick(chars), need: need.value, modes: pick(modes), text: text.value };
+      return { name: name.value, wins: wins.value, minLevel: Number(minLevel.value), inRow: inRow.box.checked, groups: pick(groups), characters: pick(chars), need: need.value, modes: pick(modes), text: text.value };
     } };
   }
 

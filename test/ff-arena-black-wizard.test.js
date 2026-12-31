@@ -49,7 +49,7 @@ test('the Black Wizard is a Job with the kit on kito\'s sheet (ZAP! as kito chan
   assert.match(wizard.skills[QUAKE].description, /take 5 additional piercing damage from ZAP!/);
   assert.match(wizard.skills[ZAP].description, /dealing 5 piercing damage and an additional 5 piercing damage to Fractured enemies/);
   assert.equal(wizard.passive, undefined, 'his sheet has no passive');
-  assert.deepEqual(wizard.mission, { id: 'black-wizard', name: 'Mastery of Black Magic', wins: 5, characters: ['black-mage'], text: wizard.mission.text });
+  assert.deepEqual(wizard.mission, { id: 'black-wizard', minLevel: 11, name: 'Mastery of Black Magic', wins: 5, characters: ['black-mage'], text: wizard.mission.text });
   assert.equal(roster.indexOf(wizard), roster.findIndex(f => f.id === 'knight') + 1, 'after the Knight');
 });
 

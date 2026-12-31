@@ -454,6 +454,8 @@
       id: fighter.id, name: text(raw.name, 60) || `Unlock ${fighter.name}`, wins, inRow: Boolean(raw.inRow),
       groups, characters, need: raw.need === 'all' && characters.length > 1 ? 'all' : 'any', modes: modes.length ? modes : MODES.map(mode => mode.id),
     };
+    const minLevel = Number(raw.minLevel ?? fighter.mission?.minLevel ?? 1);
+    if (Number.isInteger(minLevel) && minLevel >= 1 && minLevel <= 46 && (minLevel - 1) % 5 === 0) mission.minLevel = minLevel;
     if (fighter.mission?.streak) mission.streak = fighter.mission.streak;
     if (fighter.mission?.requiresMission) mission.requiresMission = fighter.mission.requiresMission;
     mission.text = text(raw.text, 300) || missionText(mission);
@@ -652,7 +654,7 @@
           : { kind: 'keep', name: passive.name, description: passive.description, icon: passive.icon },
       skills: allSkills(fighter).map(skillToBody),
       mission: fighter.mission ? {
-        name: fighter.mission.name, text: fighter.mission.text, wins: fighter.mission.wins, inRow: Boolean(fighter.mission.inRow),
+        name: fighter.mission.name, text: fighter.mission.text, wins: fighter.mission.wins, minLevel: fighter.mission.minLevel, inRow: Boolean(fighter.mission.inRow),
         groups: fighter.mission.groups || (fighter.mission.group ? [fighter.mission.group] : []), characters: fighter.mission.characters || [],
         need: fighter.mission.need || 'any', modes: fighter.mission.modes || MODES.map(mode => mode.id),
       } : { none: true },

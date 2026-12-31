@@ -45,7 +45,7 @@ test('Marilith is a Boss with the kit kito wrote, unlocked by 10 wins with Lich 
     'Slither Away|random|4|Tactical,Instant',
   ]);
   assert.equal(marilith.passive.name, 'Wrath of a Snake');
-  assert.deepEqual(marilith.mission, { id: 'marilith', name: 'The Snake Queen', wins: 10, streak: 4, characters: ['lich'],
+  assert.deepEqual(marilith.mission, { id: 'marilith', minLevel: 11, name: 'The Snake Queen', wins: 10, streak: 4, characters: ['lich'],
     text: marilith.mission.text });
   // kito, Dec 28: "Move Marilith before Tiamat", then Kraken between them.
   const ids = roster.map(f => f.id);

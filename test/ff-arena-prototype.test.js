@@ -78,7 +78,7 @@ test('the announcement is ready but held back while the arena is private', async
   assert.equal(arena, 'shinobi');
   assert.match(title, /Fantasy Arena/);
   const text = paragraphs.join(' ');
-  for (const word of ['aether', 'Strength is red', 'Intelligence is blue', 'Vitality is green', 'Wisdom is white',
+  for (const word of ['aether', 'Strength is red', 'Intelligence is blue', 'Agility is green', 'Wisdom is white',
     'Warrior', 'Black Belt', 'Thief', 'Red Mage', 'White Mage', 'Black Mage']) assert.match(text, new RegExp(word));
   assert.ok(blocks.some(block => block.type === 'link' && block.href === '/fantasy-arena/'));
   assert.ok(!/ [-–—] /.test(text), 'no dashes');
