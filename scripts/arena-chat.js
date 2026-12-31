@@ -78,6 +78,8 @@
     emojis: [], limits: {}, ban: null, mute: null, appeal: null, members: [], match: null, channel: saved.channel || null,
     open: Boolean(saved.open), messages: {}, loaded: {}, unread: {}, pending: {}, appeals: [], log: [], card: null,
     lastMatchChannel: null,
+    // Buddy list (shared with Fantasy Arena's profiles) and direct messages.
+    buddies: { buddies: [], received: [], sent: [], dmSetting: 'all' }, dms: [], dmInfo: {}, newDmOpen: false, readSent: {},
   };
   var ui = {};
 
@@ -331,14 +333,38 @@
         if (list.length > 120) list.splice(0, list.length - 120);
         if (data.nonce) delete state.pending[data.nonce];
         var mine = state.me && message.username.toLowerCase() === state.me.username.toLowerCase();
+        if (data.dm) noteConversation(message.channel, data.dm.with, message.at);
         if (!mine && (!state.open || message.channel !== state.channel || document.hidden)) {
           state.unread[message.channel] = (state.unread[message.channel] || 0) + 1;
         }
         if (message.channel === state.channel) renderMessages(mine || nearBottom());
+        if (!mine && isDm(message.channel) && state.open && message.channel === state.channel && !document.hidden) sendRead(message.channel);
         renderChannels();
         renderBadge();
         return;
       }
+      case 'buddies':
+        state.buddies = data;
+        renderMembers();
+        renderChannels();
+        return;
+      case 'dms':
+        state.dms = data.conversations || [];
+        state.dms.forEach(function (entry) {
+          state.dmInfo[entry.channel] = state.dmInfo[entry.channel] || { with: entry.with };
+          state.dmInfo[entry.channel].with = entry.with;
+          if (entry.unread && !(state.open && state.channel === entry.channel)) state.unread[entry.channel] = entry.unread;
+        });
+        if (isDm(state.channel) && !validChannel(state.channel)) { state.channel = defaultChannel(); loadChannel(state.channel); }
+        render();
+        return;
+      case 'dm-opened':
+        state.dmInfo[data.channel] = { with: data.with, canSend: data.canSend, note: data.note };
+        noteConversation(data.channel, data.with, null);
+        state.newDmOpen = false;
+        closeCard();
+        selectChannel(data.channel);
+        return;
       case 'deleted': {
         var messages = state.messages[data.channel] || [];
         state.messages[data.channel] = messages.filter(function (entry) { return entry.id !== data.id; });
@@ -365,6 +391,7 @@
           delete state.pending[data.nonce];
         }
         if (data.mute) { state.mute = data.mute; renderComposer(); }
+        if (data.dm && ui.dmError) { ui.dmError.textContent = data.error; ui.dmError.hidden = false; return; }
         if (ui.cardError && !ui.modal.hidden) { ui.cardError.textContent = data.error; ui.cardError.hidden = false; }
         else toast(data.error);
         if (ui.panelError) { ui.panelError.textContent = data.error; ui.panelError.hidden = false; }
@@ -395,11 +422,31 @@
 
   // ---- channels --------------------------------------------------------------------------------------------
   function isMatch(channel) { return typeof channel === 'string' && channel.indexOf('match:') === 0; }
+  function isDm(channel) { return typeof channel === 'string' && channel.indexOf('dm:') === 0; }
+  function dmWith(channel) { return (state.dmInfo[channel] && state.dmInfo[channel].with) || 'player'; }
+  // Keeps the conversation list in order as messages come and go.
+  function noteConversation(channel, withName, at) {
+    var found = state.dms.filter(function (entry) { return entry.channel === channel; })[0];
+    if (!found) { found = { channel: channel, with: withName, lastAt: at || 0, unread: 0 }; state.dms.unshift(found); }
+    if (withName) found.with = withName;
+    if (at) found.lastAt = at;
+    state.dms.sort(function (a, b) { return (b.lastAt || 0) - (a.lastAt || 0); });
+    state.dmInfo[channel] = state.dmInfo[channel] || { with: withName };
+    if (withName) state.dmInfo[channel].with = withName;
+  }
+  function sendRead(channel) {
+    var time = Date.now();
+    if (state.readSent[channel] && time - state.readSent[channel] < 2000) return;
+    state.readSent[channel] = time;
+    request('dm-read', { channel: channel });
+  }
+  function openDm(username) { request('dm-open', { username: username }); }
   function isStaffView(channel) { return channel === 'staff:appeals' || channel === 'staff:log'; }
   function isStaff() { return state.me && (state.me.role === 'admin' || state.me.role === 'mod'); }
   function validChannel(channel) {
     if (!channel) return false;
     if (isMatch(channel)) return Boolean(state.match && state.match.channel === channel);
+    if (isDm(channel)) return state.dms.some(function (entry) { return entry.channel === channel; });
     if (isStaffView(channel)) return isStaff();
     return state.channels.some(function (entry) { return entry.id === channel; });
   }
@@ -424,10 +471,12 @@
     if (window.matchMedia('(min-width: 760px)').matches && !isStaffView(channel)) ui.input.focus();
   }
   function markRead(channel) {
+    if (isDm(channel) && state.open) sendRead(channel);
     if (channel && state.unread[channel]) { delete state.unread[channel]; renderChannels(); renderBadge(); }
   }
   function channelTitle(channel) {
     if (isMatch(channel)) return 'vs-' + (state.match ? state.match.opponent : 'opponent');
+    if (isDm(channel)) return dmWith(channel);
     if (channel === 'staff:appeals') return 'appeals';
     if (channel === 'staff:log') return 'mod-log';
     var found = state.channels.filter(function (entry) { return entry.id === channel; })[0];
@@ -435,6 +484,7 @@
   }
   function channelTopic(channel) {
     if (isMatch(channel)) return state.match && state.match.ended ? 'Your battle is over. This room closes in a few minutes.' : 'Private: only you and ' + (state.match ? state.match.opponent : 'your opponent') + ' can read this.';
+    if (isDm(channel)) return 'Direct messages between you and ' + dmWith(channel) + '.';
     if (channel === 'staff:appeals') return 'Ban appeals from players. Only moderators and admins see this.';
     if (channel === 'staff:log') return 'Every warning, mute, ban and appeal, newest first.';
     var found = state.channels.filter(function (entry) { return entry.id === channel; })[0];
@@ -482,11 +532,65 @@
     state.channels.forEach(function (channel) {
       ui.channelList.appendChild(channelButton(channel.id, '#', channel.name, state.channel === channel.id));
     });
+    renderDmList();
     if (isStaff()) {
       ui.channelList.appendChild(el('p', 'ac-category', 'Moderation'));
       ui.channelList.appendChild(channelButton('staff:appeals', '⚖', 'appeals', state.channel === 'staff:appeals'));
       ui.channelList.appendChild(channelButton('staff:log', '📋', 'mod-log', state.channel === 'staff:log'));
     }
+  }
+
+  // Direct messages: one row per conversation, a + to start one by name, and who may message you.
+  function renderDmList() {
+    var head = el('div', 'ac-category ac-category-row');
+    head.appendChild(el('span', '', 'Direct messages'));
+    var add = button('ac-add', '+', 'New direct message');
+    add.title = 'New direct message';
+    add.addEventListener('click', function () { state.newDmOpen = !state.newDmOpen; renderChannels(); if (state.newDmOpen && ui.dmInput) ui.dmInput.focus(); });
+    head.appendChild(add);
+    ui.channelList.appendChild(head);
+    ui.dmError = null;
+    if (state.newDmOpen) {
+      var form = el('form', 'ac-dm-form');
+      ui.dmInput = el('input', 'ac-input ac-dm-input');
+      ui.dmInput.type = 'text';
+      ui.dmInput.maxLength = 40;
+      ui.dmInput.placeholder = 'Player name';
+      ui.dmInput.setAttribute('aria-label', 'Player name');
+      ui.dmInput.setAttribute('autocomplete', 'off');
+      form.appendChild(ui.dmInput);
+      var go = el('button', 'ac-primary ac-small', 'Message');
+      go.type = 'submit';
+      form.appendChild(go);
+      ui.dmError = el('p', 'ac-error');
+      ui.dmError.hidden = true;
+      form.appendChild(ui.dmError);
+      form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        var name = ui.dmInput.value.trim();
+        if (name) openDm(name);
+      });
+      ui.channelList.appendChild(form);
+    }
+    if (!state.dms.length && !state.newDmOpen) ui.channelList.appendChild(el('p', 'ac-side-note', 'Message any player: press + or tap their name.'));
+    state.dms.slice(0, 30).forEach(function (entry) {
+      var row = channelButton(entry.channel, '@', entry.with, state.channel === entry.channel);
+      row.classList.add('ac-dm-row');
+      var buddy = state.buddies.buddies.filter(function (item) { return item.username.toLowerCase() === String(entry.with).toLowerCase(); })[0];
+      if (buddy) row.insertBefore(el('span', 'ac-dot ' + (buddy.online ? 'ac-dot-on' : 'ac-dot-off')), row.firstChild.nextSibling);
+      ui.channelList.appendChild(row);
+    });
+    var setting = el('label', 'ac-dm-setting', 'Messages from ');
+    var select = el('select', 'ac-select ac-small-select');
+    [['all', 'Everyone'], ['buddies', 'Buddies only']].forEach(function (option) {
+      var node = el('option', '', option[1]);
+      node.value = option[0];
+      select.appendChild(node);
+    });
+    select.value = state.buddies.dmSetting || 'all';
+    select.addEventListener('change', function () { request('dm-setting', { value: select.value }); });
+    setting.appendChild(select);
+    ui.channelList.appendChild(setting);
   }
 
   function renderTop() {
@@ -497,7 +601,7 @@
       ui.topic.textContent = 'Your chat ban covers every arena.';
       return;
     }
-    var prefix = isMatch(state.channel) ? '🔒' : state.channel === 'staff:appeals' ? '⚖' : state.channel === 'staff:log' ? '📋' : '#';
+    var prefix = isMatch(state.channel) ? '🔒' : isDm(state.channel) ? '@' : state.channel === 'staff:appeals' ? '⚖' : state.channel === 'staff:log' ? '📋' : '#';
     ui.title.appendChild(el('span', 'ac-hash', prefix));
     ui.title.appendChild(document.createTextNode(channelTitle(state.channel) || 'chat'));
     ui.topic.textContent = channelTopic(state.channel);
@@ -537,10 +641,51 @@
     return row;
   }
 
+  function buddyRow(buddy) {
+    var row = button('ac-member ac-buddy' + (buddy.online ? '' : ' ac-offline'), '');
+    var face = el('span', 'ac-avatar-wrap');
+    face.appendChild(avatar(buddy.username, 'sm'));
+    face.appendChild(el('span', 'ac-dot ' + (buddy.online ? 'ac-dot-on' : 'ac-dot-off')));
+    row.appendChild(face);
+    var text = el('span', 'ac-member-text');
+    text.appendChild(el('span', 'ac-name', buddy.username));
+    var where = buddy.arena ? ' · ' + ARENA_LABEL[buddy.arena] : '';
+    text.appendChild(el('small', '', buddy.status === 'battle' ? 'In battle' + where : buddy.online ? 'Online' + where : 'Offline'));
+    row.appendChild(text);
+    row.addEventListener('click', function () { openCard(buddy.username); });
+    return row;
+  }
+
+  function renderBuddies() {
+    var data = state.buddies || {};
+    var buddies = data.buddies || [];
+    var online = buddies.filter(function (buddy) { return buddy.online; }).length;
+    ui.members.appendChild(el('p', 'ac-category', 'Buddies — ' + online + '/' + buddies.length + ' online'));
+    if (!buddies.length) ui.members.appendChild(el('p', 'ac-side-note', 'No buddies yet. Tap a player’s name and press Add buddy.'));
+    buddies.forEach(function (buddy) { ui.members.appendChild(buddyRow(buddy)); });
+    if ((data.received || []).length) {
+      ui.members.appendChild(el('p', 'ac-category', 'Buddy requests — ' + data.received.length));
+      data.received.forEach(function (name) {
+        var row = el('div', 'ac-request');
+        var who = button('ac-name ac-request-name', name);
+        who.addEventListener('click', function () { openCard(name); });
+        row.appendChild(who);
+        var yes = button('ac-primary ac-small', 'Accept');
+        yes.addEventListener('click', function () { request('buddy', { action: 'accept', username: name }); });
+        var no = button('ac-secondary ac-small', 'No');
+        no.addEventListener('click', function () { request('buddy', { action: 'remove', username: name }); });
+        row.appendChild(yes);
+        row.appendChild(no);
+        ui.members.appendChild(row);
+      });
+    }
+  }
+
   function renderMembers() {
     if (!ui.members) return;
     clear(ui.members);
     if (state.ban || !state.me) return;
+    renderBuddies();
     var groups = [['admin', 'Admins'], ['mod', 'Moderators'], ['player', 'Online']];
     groups.forEach(function (group) {
       var members = state.members.filter(function (member) { return member.role === group[0]; });
@@ -570,7 +715,7 @@
     ui.launch.classList.toggle('ac-launch-hidden', Boolean(legacy));
     var count = 0;
     Object.keys(state.unread).forEach(function (channel) {
-      if (isMatch(channel) || channel === state.arena) count += state.unread[channel];
+      if (isMatch(channel) || isDm(channel) || channel === state.arena) count += state.unread[channel];
     });
     ui.badge.hidden = !count || state.open;
     ui.badge.textContent = count > 99 ? '99+' : String(count);
@@ -608,10 +753,14 @@
 
   function renderComposer() {
     var muted = Boolean(state.mute);
-    ui.input.disabled = muted;
-    ui.sendButton.disabled = muted;
-    ui.emojiButton.disabled = muted;
-    ui.input.placeholder = muted ? 'You are muted ' + until(state.mute) : (isMatch(state.channel) ? 'Message ' + (state.match ? state.match.opponent : 'your opponent') : 'Message #' + channelTitle(state.channel));
+    var info = isDm(state.channel) ? state.dmInfo[state.channel] || {} : {};
+    var closed = isDm(state.channel) && info.canSend === false;
+    ui.input.disabled = muted || closed;
+    ui.sendButton.disabled = muted || closed;
+    ui.emojiButton.disabled = muted || closed;
+    ui.input.placeholder = muted ? 'You are muted ' + until(state.mute) : closed ? info.note || 'You can’t message this player.'
+      : isMatch(state.channel) ? 'Message ' + (state.match ? state.match.opponent : 'your opponent')
+        : isDm(state.channel) ? 'Message @' + dmWith(state.channel) : 'Message #' + channelTitle(state.channel);
     if (muted) {
       ui.status.hidden = false;
       ui.status.textContent = 'You are muted ' + until(state.mute) + (state.mute.reason ? '. Reason: ' + state.mute.reason : '.');
@@ -631,8 +780,9 @@
       return;
     }
     var intro = el('div', 'ac-intro');
-    intro.appendChild(el('div', 'ac-intro-icon', isMatch(state.channel) ? '🔒' : '#'));
-    intro.appendChild(el('h3', '', isMatch(state.channel) ? 'Your battle with ' + (state.match ? state.match.opponent : 'your opponent') : 'Welcome to #' + channelTitle(state.channel)));
+    intro.appendChild(el('div', 'ac-intro-icon', isMatch(state.channel) ? '🔒' : isDm(state.channel) ? '@' : '#'));
+    intro.appendChild(el('h3', '', isMatch(state.channel) ? 'Your battle with ' + (state.match ? state.match.opponent : 'your opponent')
+      : isDm(state.channel) ? dmWith(state.channel) : 'Welcome to #' + channelTitle(state.channel)));
     var topic = channelTopic(state.channel);
     intro.appendChild(el('p', '', /[.!?]$/.test(topic) ? topic : topic + '.'));
     ui.log.appendChild(intro);
@@ -655,7 +805,7 @@
         row.appendChild(stamp);
       }
       row.appendChild(el('div', 'ac-text', message.text));
-      if (isStaff() && !isMatch(message.channel)) {
+      if (isStaff() && !isMatch(message.channel) && !isDm(message.channel)) {
         var remove = button('ac-delete', '🗑', 'Delete message');
         remove.title = 'Delete message';
         remove.addEventListener('click', function () {
@@ -875,6 +1025,29 @@
     ui.cardError = el('p', 'ac-error');
     ui.cardError.hidden = true;
     ui.cardError.setAttribute('role', 'alert');
+
+    if (!user.loading && user.dm) {
+      if (user.dm.canSend) state.dmInfo[user.dm.channel] = { with: user.username, canSend: true, note: '' };
+      var social = el('div', 'ac-actions ac-social');
+      var message = button('ac-primary', 'Message');
+      message.disabled = !user.dm.canSend;
+      if (!user.dm.canSend) message.title = user.dm.note;
+      message.addEventListener('click', function () { openDm(user.username); });
+      social.appendChild(message);
+      var buddy = user.buddy;
+      if (buddy === 'none') social.appendChild(actionButton('Add buddy', function () { request('buddy', { action: 'request', username: user.username, card: true }); }));
+      if (buddy === 'sent') social.appendChild(actionButton('Cancel request', function () { request('buddy', { action: 'remove', username: user.username, card: true }); }));
+      if (buddy === 'received') {
+        social.appendChild(actionButton('Accept buddy', function () { request('buddy', { action: 'accept', username: user.username, card: true }); }));
+        social.appendChild(actionButton('Say no', function () { request('buddy', { action: 'remove', username: user.username, card: true }); }));
+      }
+      if (buddy === 'buddies') social.appendChild(actionButton('Remove buddy', function () {
+        if (window.confirm('Take ' + user.username + ' off your buddy list?')) request('buddy', { action: 'remove', username: user.username, card: true });
+      }));
+      card.appendChild(social);
+      if (buddy === 'buddies') card.appendChild(el('p', 'ac-muted-text', 'Your buddy'));
+      if (!user.dm.canSend && user.dm.note) card.appendChild(el('p', 'ac-muted-text', user.dm.note));
+    }
 
     if (user.loading) {
       card.appendChild(el('p', 'ac-muted-text', 'Loading…'));

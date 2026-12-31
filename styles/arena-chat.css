@@ -575,3 +575,30 @@ html.ac-has-arena-chat #shinobi-match-chat .shinobi-chat-panel { display: none !
   .ac-launch { right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); padding: 10px 14px 10px 11px; font-size: 15px; }
   .ac-intro h3 { font-size: 21px; }
 }
+
+/* Direct messages and buddies */
+.ac-category-row { display: flex; align-items: center; justify-content: space-between; }
+.ac-category-row > span { text-transform: uppercase !important; letter-spacing: 0.02em !important; }
+.ac-add {
+  width: 22px; height: 22px; padding: 0 !important; border-radius: 4px;
+  color: var(--ac-muted) !important; font-size: 18px !important; line-height: 1 !important; text-align: center !important;
+}
+.ac-add:hover { background: var(--ac-hover); color: var(--ac-strong) !important; }
+.ac-dm-form { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 8px 8px; }
+.ac-overlay .ac-dm-input { flex: 1 1 120px; min-width: 0 !important; height: 34px !important; padding: 6px 8px !important; background: #1e1f22 !important; font-size: 14px !important; }
+.ac-dm-form .ac-error { flex-basis: 100%; margin: 0; }
+.ac-overlay .ac-small { padding: 6px 10px !important; font-size: 13px !important; }
+.ac-dm-setting { display: flex; align-items: center; gap: 6px; padding: 10px 8px 2px; color: var(--ac-muted); font-size: 12px; }
+.ac-overlay .ac-small-select { padding: 4px 6px !important; font-size: 13px !important; }
+.ac-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.ac-dot-on { background: #23a55a; }
+.ac-dot-off { background: transparent; border: 2px solid #80848e; }
+.ac-avatar-wrap { position: relative; flex: none; }
+.ac-avatar-wrap .ac-dot { position: absolute; right: -2px; bottom: -2px; width: 14px; height: 14px; border: 3px solid var(--ac-side); }
+.ac-avatar-wrap .ac-dot-off { background: #80848e; box-shadow: inset 0 0 0 3px var(--ac-side); }
+.ac-buddy.ac-offline { opacity: 0.55; }
+.ac-buddy.ac-offline:hover { opacity: 1; }
+.ac-request { display: flex; align-items: center; gap: 6px; padding: 4px 8px; }
+.ac-request-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left !important; }
+.ac-social { margin: 6px 0 10px; }
+.ac-overlay .ac-primary:disabled { opacity: 0.5; cursor: not-allowed; }

@@ -24,14 +24,28 @@ const FRAME_WINDOW_MS = 10_000;
 const MAX_FRAMES_PER_WINDOW = 40;
 const MAX_FRAME_BYTES = 4096;
 const APPEALS_PER_BAN = 3;
+const MAX_BUDDIES = 200; // the same limit as Fantasy Arena's profiles (prototypes/final-fantasy-arena/social.cjs)
+const NEW_DMS_PER_HOUR = 10; // new conversations a player can start in an hour, so nobody can message everyone at once
+const DM_SCAN = 400; // recent direct messages read to build a player's conversation list
+const BUDDY_RELOAD_MS = 60_000;
+const DM_SETTINGS = ['all', 'buddies'];
 
 const keyOf = name => String(name || '').trim().toLowerCase();
 const toMs = value => (value === null || value === undefined ? null : new Date(value).getTime());
+// A direct conversation between two accounts: dm:<key>|<key>, the two keys in order.
+const pairOf = (a, b) => [keyOf(a), keyOf(b)].sort().join('|');
+const dmChannel = (a, b) => `dm:${pairOf(a, b)}`;
+function dmMembers(channel) {
+    if (typeof channel !== 'string' || !channel.startsWith('dm:')) return null;
+    const keys = channel.slice(3).split('|');
+    if (keys.length !== 2 || !keys[0] || !keys[1] || keys[0] === keys[1] || `dm:${[...keys].sort().join('|')}` !== channel) return null;
+    return keys;
+}
 
 // Where chat data lives. The Mongo version is used by the server; the memory version by tests and when the database
 // is down (nothing is lost on purpose: it is only a fallback).
 function createMemoryStore() {
-    const data = { moderators: new Map(), sanctions: [], warnings: [], log: [], appeals: [], messages: [] };
+    const data = { moderators: new Map(), sanctions: [], warnings: [], log: [], appeals: [], messages: [], buddies: [], settings: new Map(), reads: new Map() };
     return {
         data,
         async moderators() { return [...data.moderators.values()]; },
@@ -61,6 +75,28 @@ function createMemoryStore() {
             const found = data.messages.find(message => message._id === id);
             if (found) Object.assign(found, { deletedBy, deletedAt });
         },
+        async recentDms(key, limit) {
+            return data.messages.filter(message => Array.isArray(message.members) && message.members.includes(key) && !message.deletedAt).slice(-limit).reverse();
+        },
+        async dmReads(key) { return new Map(data.reads.get(key) || []); },
+        async markDmRead(key, channel, at) {
+            const reads = data.reads.get(key) || new Map();
+            reads.set(channel, at);
+            data.reads.set(key, reads);
+        },
+        async dmSetting(key) { return data.settings.get(key)?.dms || 'all'; },
+        async setDmSetting(key, value) { data.settings.set(key, { ...(data.settings.get(key) || {}), dms: value }); },
+        async buddyLinks(key) { return data.buddies.filter(link => link.users.includes(key)); },
+        async buddyLink(pair) { return data.buddies.find(link => link.pair === pair) || null; },
+        async insertBuddyLink(doc) {
+            if (data.buddies.some(link => link.pair === doc.pair)) { const error = new Error('duplicate'); error.code = 11000; throw error; }
+            data.buddies.push({ ...doc });
+        },
+        async acceptBuddyLink(pair, since) {
+            const found = data.buddies.find(link => link.pair === pair && link.status === 'pending');
+            if (found) Object.assign(found, { status: 'buddies', since });
+        },
+        async removeBuddyLink(pair) { data.buddies = data.buddies.filter(link => link.pair !== pair); },
     };
 }
 
@@ -78,6 +114,12 @@ function createMongoStore(getCollection) {
             await col('chat_warnings').createIndex({ key: 1, at: 1 });
             await col('chat_appeals').createIndex({ key: 1, at: -1 });
             await col('chat_mod_log').createIndex({ at: -1 });
+            await col('chat_messages').createIndex({ members: 1, at: -1 });
+            await col('chat_dm_reads').createIndex({ key: 1, channel: 1 }, { unique: true });
+            await col('chat_settings').createIndex({ key: 1 }, { unique: true });
+            // Buddy lists are shared with Fantasy Arena's profiles (social.cjs), which makes the same indexes.
+            await col('buddy_links').createIndex({ pair: 1 }, { unique: true });
+            await col('buddy_links').createIndex({ users: 1 });
         },
         async moderators() { return col('chat_moderators').find({}).toArray(); },
         async addModerator(doc) { await col('chat_moderators').updateOne({ key: doc.key }, { $set: doc }, { upsert: true }); },
@@ -100,6 +142,19 @@ function createMongoStore(getCollection) {
         async appealsFor(key) { return col('chat_appeals').find({ key }).sort({ at: -1 }).limit(20).toArray(); },
         async updateAppeal(id, set) { await col('chat_appeals').updateOne({ _id: id }, { $set: set }); },
         async insertMessage(doc) { await col('chat_messages').insertOne({ ...doc, createdAt: doc.at }); },
+        async recentDms(key, limit) { return col('chat_messages').find({ members: key, deletedAt: null }).sort({ at: -1 }).limit(limit).toArray(); },
+        async dmReads(key) {
+            const found = await col('chat_dm_reads').find({ key }).toArray();
+            return new Map(found.map(doc => [doc.channel, doc.at]));
+        },
+        async markDmRead(key, channel, at) { await col('chat_dm_reads').updateOne({ key, channel }, { $set: { key, channel, at } }, { upsert: true }); },
+        async dmSetting(key) { return (await col('chat_settings').findOne({ key }))?.dms || 'all'; },
+        async setDmSetting(key, value) { await col('chat_settings').updateOne({ key }, { $set: { key, dms: value } }, { upsert: true }); },
+        async buddyLinks(key) { return col('buddy_links').find({ users: key }).limit(MAX_BUDDIES * 2).toArray(); },
+        async buddyLink(pair) { return col('buddy_links').findOne({ pair }); },
+        async insertBuddyLink(doc) { await col('buddy_links').insertOne({ ...doc }); },
+        async acceptBuddyLink(pair, since) { await col('buddy_links').updateOne({ pair, status: 'pending' }, { $set: { status: 'buddies', since } }); },
+        async removeBuddyLink(pair) { await col('buddy_links').deleteOne({ pair }); },
         async recentMessages(channel, limit) {
             const found = await col('chat_messages').find({ channel, deletedAt: null }).sort({ at: -1 }).limit(limit).toArray();
             return found.reverse();
@@ -128,6 +183,7 @@ function createArenaChat({
     const lastSeenRooms = new Map(); // account key -> Map(room id -> { members, until }) after a battle ends
     const timers = [];
     let presenceTimer = null;
+    const newDms = new Map(); // account key -> times it started a new conversation in the last hour
 
     // ---- roles and sanctions -------------------------------------------------------------------------------
     const roleOf = user => (String(user?.role || '').trim().toLowerCase() === 'admin' ? 'admin'
@@ -221,6 +277,7 @@ function createArenaChat({
         const conn = {
             ws, token, user, key: keyOf(user.username), username: user.username, arena: null, status: 'select',
             room: null, frames: [], checkedSessionAt: now(), matchCheckedAt: 0, lastRefreshAt: 0, sentState: '',
+            buddyLinks: [], buddiesLoadedAt: 0, sentBuddies: '', dmSetting: 'all',
         };
         connections.add(conn);
         ws.on('message', (raw, isBinary) => {
@@ -331,7 +388,172 @@ function createArenaChat({
                 return { username: entry.username, role: entry.role, arena: arenas[0] || null, status: entry.battle ? 'battle' : 'select' };
             });
             send(conn, 'presence', { members: visible.sort((a, b) => a.username.localeCompare(b.username)) });
+            sendBuddies(conn);
         }
+    }
+
+    // ---- buddies (the same list as Fantasy Arena's profiles: buddy_links, one document per pair) ------------
+    async function loadBuddies(conn) {
+        try {
+            conn.buddyLinks = await store.buddyLinks(conn.key);
+            conn.dmSetting = await store.dmSetting(conn.key);
+        } catch { /* keep what we had */ }
+        conn.buddiesLoadedAt = now();
+    }
+
+    // Online means signed in with the chat open on any arena's page (a banned player shows as offline).
+    function onlineOf(key) {
+        let found = null;
+        for (const conn of connections) {
+            if (conn.key !== key || !conn.arena || isBanned(conn)) continue;
+            if (!found) found = { arenas: new Set(), battle: false };
+            found.arenas.add(conn.arena);
+            found.battle = found.battle || conn.status === 'battle';
+        }
+        return found;
+    }
+
+    function buddiesOf(conn) {
+        const nameOf = link => {
+            const other = link.users.find(key => key !== conn.key) || '';
+            return { key: other, username: link.names?.[other] || other };
+        };
+        const buddies = [];
+        const received = [];
+        const sent = [];
+        for (const link of conn.buddyLinks) {
+            const other = nameOf(link);
+            if (!other.key) continue;
+            if (link.status === 'buddies') {
+                const online = onlineOf(other.key);
+                const arenas = online ? [...online.arenas].filter(arena => canSeeArena(conn.user, arena)) : [];
+                buddies.push({ username: other.username, online: Boolean(online), status: online ? (online.battle ? 'battle' : 'select') : 'offline',
+                    arena: arenas[0] || null });
+            } else if (link.from === conn.key) sent.push(other.username);
+            else received.push(other.username);
+        }
+        buddies.sort((a, b) => Number(b.online) - Number(a.online) || a.username.localeCompare(b.username));
+        return { buddies, received: received.sort(), sent: sent.sort(), dmSetting: conn.dmSetting, limit: MAX_BUDDIES };
+    }
+
+    function sendBuddies(conn, force = false) {
+        if (!conn.arena || isBanned(conn)) return;
+        const payload = buddiesOf(conn);
+        const text = JSON.stringify(payload);
+        if (!force && text === conn.sentBuddies) return;
+        conn.sentBuddies = text;
+        send(conn, 'buddies', payload);
+    }
+
+    async function refreshBuddiesFor(keys) {
+        for (const conn of connections) {
+            if (!keys.includes(conn.key)) continue;
+            await loadBuddies(conn);
+            sendBuddies(conn);
+        }
+    }
+
+    async function buddyStatus(key, otherKey) {
+        if (key === otherKey) return 'self';
+        const link = await store.buddyLink(pairOf(key, otherKey));
+        if (!link) return 'none';
+        if (link.status === 'buddies') return 'buddies';
+        return link.from === key ? 'sent' : 'received';
+    }
+
+    async function buddyAction(conn, message) {
+        if (isBanned(conn)) return fail(conn, 'You are banned from chat.');
+        const target = await targetOf(message.username);
+        if (!target) return fail(conn, 'No player has that name.');
+        if (target.key === conn.key) return fail(conn, 'You can’t add yourself.');
+        const pair = pairOf(conn.key, target.key);
+        const link = await store.buddyLink(pair);
+        const at = new Date(now());
+        let summary = '';
+        if (message.action === 'request' || message.action === 'accept') {
+            if (link?.status === 'buddies') summary = `${target.username} is already your buddy.`;
+            else if (link && link.from !== conn.key) {
+                await store.acceptBuddyLink(pair, at);
+                summary = `You and ${target.username} are buddies now.`;
+            } else if (message.action === 'accept') return fail(conn, 'That buddy request has ended.');
+            else if (link) summary = `Your buddy request to ${target.username} is waiting.`;
+            else {
+                const count = (await store.buddyLinks(conn.key)).length;
+                if (count >= MAX_BUDDIES) return fail(conn, `A buddy list holds ${MAX_BUDDIES} players.`);
+                try {
+                    await store.insertBuddyLink({ pair, users: [conn.key, target.key], names: { [conn.key]: conn.username, [target.key]: target.username },
+                        from: conn.key, status: 'pending', at });
+                } catch (error) {
+                    if (error?.code !== 11000) throw error; // the same request sent twice at once
+                }
+                summary = `Buddy request sent to ${target.username}.`;
+            }
+        } else if (message.action === 'remove') {
+            if (!link) return fail(conn, `${target.username} isn’t on your buddy list.`);
+            await store.removeBuddyLink(pair);
+            summary = link.status === 'buddies' ? `${target.username} is off your buddy list.`
+                : link.from === conn.key ? `Buddy request to ${target.username} taken back.` : `You said no to ${target.username}.`;
+        } else return fail(conn, 'Unknown action.');
+        send(conn, 'done', { action: 'buddy', username: target.username, summary });
+        await refreshBuddiesFor([conn.key, target.key]);
+        if (message.card) await userCard(conn, { username: target.username });
+    }
+
+    async function setDmSetting(conn, message) {
+        if (!DM_SETTINGS.includes(message.value)) return fail(conn, 'Choose who can message you.');
+        await store.setDmSetting(conn.key, message.value);
+        for (const other of connections) if (other.key === conn.key) { other.dmSetting = message.value; sendBuddies(other, true); }
+        send(conn, 'done', { action: 'dm-setting', summary: message.value === 'all' ? 'Anyone can message you now.' : 'Only your buddies can message you now.' });
+    }
+
+    // ---- direct messages ----------------------------------------------------------------------------------------
+    // Whether `from` may start or continue a conversation with `to`. Moderators and admins can always write, so a
+    // player who only takes messages from buddies can still be reached about moderation.
+    async function dmBlockedReason(fromConn, target) {
+        const setting = await store.dmSetting(target.key);
+        if (setting !== 'buddies') return null;
+        if ((await buddyStatus(fromConn.key, target.key)) === 'buddies') return null;
+        if (Rules.rankOf(await actorRole(fromConn)) >= Rules.ROLE_RANK.mod) return null;
+        return `${target.username} only gets messages from buddies.`;
+    }
+
+    async function conversationsOf(conn) {
+        const [found, reads] = await Promise.all([store.recentDms(conn.key, DM_SCAN), store.dmReads(conn.key)]);
+        const byChannel = new Map();
+        for (const doc of found) { // newest first
+            const members = dmMembers(doc.channel);
+            if (!members || !members.includes(conn.key)) continue;
+            let entry = byChannel.get(doc.channel);
+            if (!entry) {
+                const other = members.find(key => key !== conn.key);
+                entry = { channel: doc.channel, with: doc.names?.[other] || (keyOf(doc.username) === other ? doc.username : other),
+                    lastAt: toMs(doc.at), unread: 0 };
+                byChannel.set(doc.channel, entry);
+            }
+            const read = toMs(reads.get(doc.channel)) || 0;
+            if (keyOf(doc.username) !== conn.key && toMs(doc.at) > read) entry.unread += 1;
+        }
+        return [...byChannel.values()].sort((a, b) => b.lastAt - a.lastAt).slice(0, 50);
+    }
+
+    async function sendConversations(conn) {
+        if (isBanned(conn)) return;
+        send(conn, 'dms', { conversations: await conversationsOf(conn).catch(() => []) });
+    }
+
+    async function openDm(conn, message) {
+        if (isBanned(conn)) return fail(conn, 'You are banned from chat.');
+        const target = await targetOf(message.username);
+        if (!target) return fail(conn, 'No player has that name.', { dm: true });
+        if (target.key === conn.key) return fail(conn, 'You can’t message yourself.', { dm: true });
+        const blocked = await dmBlockedReason(conn, target);
+        send(conn, 'dm-opened', { channel: dmChannel(conn.key, target.key), with: target.username, canSend: !blocked, note: blocked || '' });
+    }
+
+    async function markDmRead(conn, message) {
+        const members = dmMembers(message.channel);
+        if (!members || !members.includes(conn.key) || isBanned(conn)) return;
+        await store.markDmRead(conn.key, message.channel, new Date(now()));
     }
 
     // ---- state the client shows -----------------------------------------------------------------------------
@@ -362,6 +584,10 @@ function createArenaChat({
             ...state,
         });
         if (!state.ban && conn.room) send(conn, 'match', { channel: conn.room.id, opponent: conn.room.opponent, ended: Boolean(conn.room.ended) });
+        if (!state.ban) {
+            sendBuddies(conn, true);
+            await sendConversations(conn);
+        }
     }
 
     async function pushState(key) {
@@ -386,6 +612,7 @@ function createArenaChat({
             if (!arena) return fail(conn, 'Unknown arena.');
             conn.arena = arena;
             await refreshMatch(conn, true);
+            await loadBuddies(conn);
             await sendWelcome(conn);
             schedulePresence();
             return;
@@ -405,6 +632,11 @@ function createArenaChat({
         case 'appeals': return listAppeals(conn);
         case 'decide': return decideAppeal(conn, message);
         case 'modlog': return modLog(conn);
+        case 'buddy': return buddyAction(conn, message);
+        case 'dm-open': return openDm(conn, message);
+        case 'dm-read': return markDmRead(conn, message);
+        case 'dms': return sendConversations(conn);
+        case 'dm-setting': return setDmSetting(conn, message);
         default: return undefined;
         }
     }
@@ -412,6 +644,7 @@ function createArenaChat({
     async function readable(conn, channel) {
         if (typeof channel !== 'string' || isBanned(conn)) return false;
         if (canReadLobby(conn, channel)) return true;
+        if (channel.startsWith('dm:')) return Boolean(dmMembers(channel)?.includes(conn.key));
         return channel.startsWith('match:') && canUseRoom(conn, channel);
     }
 
@@ -431,9 +664,25 @@ function createArenaChat({
         if (message.text.length > Rules.MAX_MESSAGE_LENGTH * 4) return fail(conn, 'That message is too long.', { nonce });
         const text = Rules.cleanText(message.text);
         if (!text) return fail(conn, 'Type a message first.', { nonce });
+        const members = dmMembers(channel);
+        let peer = null;
+        let firstInConversation = false;
+        if (members) {
+            peer = await targetOf(members.find(key => key !== conn.key));
+            if (!peer) return fail(conn, 'That player is gone.', { nonce, channel });
+            const blocked = await dmBlockedReason(conn, peer);
+            if (blocked) return fail(conn, blocked, { nonce, channel });
+            firstInConversation = !(await historyOf(channel)).length;
+            if (firstInConversation) {
+                const started = (newDms.get(conn.key) || []).filter(at => now() - at < 60 * 60_000);
+                if (started.length >= NEW_DMS_PER_HOUR) return fail(conn, 'You have started a lot of new conversations. Try again in a while.', { nonce, channel });
+            }
+        }
         const allowed = rate.check(conn.key, text, now());
         if (!allowed.ok) return fail(conn, allowed.error, { nonce });
+        if (firstInConversation) newDms.set(conn.key, [...(newDms.get(conn.key) || []).filter(at => now() - at < 60 * 60_000), now()]);
         const doc = { _id: randomUUID(), channel, username: conn.username, key: conn.key, role: roleOf(conn.user), text, at: new Date(now()) };
+        if (members) Object.assign(doc, { members, names: { [conn.key]: conn.username, [peer.key]: peer.username } });
         const list = await historyOf(channel);
         list.push(publicMessage(doc));
         if (list.length > HISTORY_LIMIT) list.splice(0, list.length - HISTORY_LIMIT);
@@ -441,10 +690,13 @@ function createArenaChat({
         const out = publicMessage(doc);
         for (const other of connections) {
             if (isBanned(other)) continue;
-            const reads = channel.startsWith('match:')
-                ? other.room?.id === channel && other.room.members.some(name => keyOf(name) === other.key)
-                : canReadLobby(other, channel);
-            if (reads) send(other, 'message', { message: out, nonce: other === conn ? nonce : undefined });
+            const reads = members ? members.includes(other.key)
+                : channel.startsWith('match:')
+                    ? other.room?.id === channel && other.room.members.some(name => keyOf(name) === other.key)
+                    : canReadLobby(other, channel);
+            if (!reads) continue;
+            send(other, 'message', { message: out, nonce: other === conn ? nonce : undefined,
+                ...(members ? { dm: { with: other.key === conn.key ? peer.username : conn.username } } : {}) });
         }
     }
 
@@ -586,6 +838,10 @@ function createArenaChat({
         if (!target) return fail(conn, 'No player has that name.');
         const role = roleOf(conn.user);
         const card = { username: target.username, role: target.role };
+        if (target.key !== conn.key && !isBanned(conn)) {
+            const blocked = await dmBlockedReason(conn, target);
+            Object.assign(card, { buddy: await buddyStatus(conn.key, target.key), dm: { channel: dmChannel(conn.key, target.key), canSend: !blocked, note: blocked || '' } });
+        } else if (target.key === conn.key) card.buddy = 'self';
         if (Rules.rankOf(role) >= Rules.ROLE_RANK.mod) {
             const self = target.key === conn.key;
             const warnings = await store.warningsFor(target.key);
@@ -689,6 +945,8 @@ function createArenaChat({
                 }
             }
             if (conn.arena && time - conn.matchCheckedAt >= MATCH_POLL_MS) await refreshMatch(conn, true);
+            // Buddy changes made on Fantasy Arena's profile pages show up here within a minute.
+            if (conn.arena && time - conn.buddiesLoadedAt >= BUDDY_RELOAD_MS) { await loadBuddies(conn); sendBuddies(conn); }
             // Mutes and bans that ran out.
             const state = JSON.stringify(await stateOf(conn));
             if (conn.arena && state !== conn.sentState) await pushState(conn.key);
@@ -702,6 +960,16 @@ function createArenaChat({
         for (const conn of connections) if (conn.room) open.add(conn.room.id);
         for (const rooms of lastSeenRooms.values()) for (const id of rooms.keys()) open.add(id);
         for (const channel of history.keys()) if (channel.startsWith('match:') && !open.has(channel)) history.delete(channel);
+        // Direct conversations are only kept in memory while one of the two is connected.
+        const connected = new Set([...connections].map(conn => conn.key));
+        for (const channel of history.keys()) {
+            const members = dmMembers(channel);
+            if (members && !members.some(key => connected.has(key))) history.delete(channel);
+        }
+        for (const [key, times] of newDms) {
+            const recent = times.filter(at => time - at < 60 * 60_000);
+            if (recent.length) newDms.set(key, recent); else newDms.delete(key);
+        }
     }
 
     let ticking = false;
@@ -734,4 +1002,4 @@ function createArenaChat({
     return { handleUpgrade, checkSend, start, stop, tick, path: PATH, _connections: connections, _reloadSanctions: reloadSanctions };
 }
 
-module.exports = { createArenaChat, createMemoryStore, createMongoStore, PATH };
+module.exports = { createArenaChat, createMemoryStore, createMongoStore, PATH, dmChannel, dmMembers };
