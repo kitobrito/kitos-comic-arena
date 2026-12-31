@@ -173,7 +173,24 @@
   const titleOf = fighter => fighter.job || 'Job';
 
   // ---- Character select ------------------------------------------------------------------------
-  const pick = { selected: roster[0].id, skill: 0, team: [], mode: 'bot' };
+  const PICKED_TEAM_KEY = 'ff-arena-picked-team-v1';
+  function playableTeam(ids) {
+    if (!Array.isArray(ids)) return [];
+    return [...new Set(ids)].filter(id => byId.has(id) && !isLocked(byId.get(id))).slice(0, 3);
+  }
+
+  function restorePickedTeam() {
+    try { return playableTeam(JSON.parse(localStorage.getItem(PICKED_TEAM_KEY) || '[]')); }
+    catch { return []; }
+  }
+
+  function rememberPickedTeam(team) {
+    try { localStorage.setItem(PICKED_TEAM_KEY, JSON.stringify(team)); }
+    catch { /* The selection still works if browser storage is unavailable. */ }
+  }
+
+  const restoredTeam = restorePickedTeam();
+  const pick = { selected: restoredTeam[0] || roster[0].id, skill: 0, team: restoredTeam, mode: 'bot' };
 
   function renderSelect() {
     const fighter = byId.get(pick.selected);
@@ -252,7 +269,8 @@
   function toggleTeam(id) {
     if (pick.team.includes(id)) { pick.team = pick.team.filter(member => member !== id); sfx('removeFromTeam'); }
     else if (pick.team.length < 3 && !isLocked(byId.get(id))) { pick.team.push(id); sfx('addToTeam'); }
-    else sfx('deny');
+    else { sfx('deny'); return; }
+    rememberPickedTeam(pick.team);
     renderSelect();
   }
 
@@ -314,6 +332,7 @@
     const usable = entry.team.filter(id => byId.has(id) && !isLocked(byId.get(id)));
     const skipped = entry.team.filter(id => !usable.includes(id));
     pick.team = usable.slice(0, 3);
+    rememberPickedTeam(pick.team);
     if (usable[0]) { pick.selected = usable[0]; pick.skill = 0; }
     saved.note = skipped.length
       ? `Loaded ${entry.name} without ${skipped.map(id => byId.get(id)?.name || 'a character no longer in the game').join(' and ')} (${skipped.some(id => byId.has(id)) ? 'locked' : 'gone'}).`
@@ -545,6 +564,8 @@
     const value = data.limit || 0;
     const ready = battle.shown ? data.limitBreak : E.limitBreak(fighterUnit);
     const label = ready ? 'Limit Break' : 'Limit';
+    // Keep the glow and swirl in phase when battle cards are redrawn.
+    if (ready && gauge.dataset.tier !== 'break') gauge.style.setProperty('--limit-phase', `${-performance.now() / 1000}s`);
     gauge.dataset.tier = ready ? 'break' : value >= max ? 'full' : value >= 40 ? 'green' : value >= max / 2 ? 'yellow' : 'red';
     gauge.style.setProperty('--fill', `${100 * value / max}%`);
     gauge.setAttribute('aria-label', `${label} ${value} of ${max}`);
