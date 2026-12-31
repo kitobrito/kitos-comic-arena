@@ -84,7 +84,7 @@ const playerAvatar = user => {
         : avatarOf(user?.profile?.avatarUrl);
 };
 
-module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers = () => null, bots = null, now = () => Date.now(), turnMs = TURN_MS, saveResult = null, getPlayerHistory = null } = {}) {
+module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers = () => null, bots = null, now = () => Date.now(), turnMs = TURN_MS, saveResult = null, getPlayerHistory = null, onRankedExperience = null } = {}) {
     // Read each time: characters launched from the character maker join the roster while the server runs.
     const fighterIds = () => roster.map(fighter => fighter.id);
     const botAccounts = (bots?.accounts || []).filter(account => /^[A-Za-z0-9_]{3,16}$/.test(String(account?.username || '')));
@@ -111,10 +111,12 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         try {
             const cursor = getUsers()?.find?.({ $or: [{ 'finalFantasyArena.ranked.wins': { $gt: 0 } }, { 'finalFantasyArena.ranked.losses': { $gt: 0 } },
                 { 'finalFantasyArena.ranked.experience': { $gt: 0 } }] },
-                { projection: { username: 1, role: 1, finalFantasyArenaTester: 1, 'finalFantasyArena.ranked': 1, 'finalFantasyArena.avatar.version': 1, 'profile.avatarUrl': 1 } });
+                { projection: { username: 1, role: 1, finalFantasyArenaTester: 1, 'finalFantasyArena.ranked': 1, 'finalFantasyArena.avatar.version': 1,
+                    'finalFantasyArena.peak': 1, 'profile.avatarUrl': 1 } });
             found = cursor?.toArray ? await cursor.toArray() : [];
         } catch { found = []; }
-        const players = found.filter(canPlay).map(user => ({ name: user.username, avatarUrl: playerAvatar(user), ...rankedOf(user) }))
+        const players = found.filter(canPlay).map(user => ({ name: user.username, avatarUrl: playerAvatar(user), ...rankedOf(user),
+            peak: user.finalFantasyArena?.peak || null }))
             .sort((a, b) => b.experience - a.experience || b.wins - a.wins || a.losses - b.losses || a.name.localeCompare(b.name));
         players.forEach((player, index) => {
             player.position = index + 1;
@@ -122,9 +124,25 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
             player.rank = rank.name;
             player.hat = rank.hat;
             player.top = rank.top;
+            notePeak(player);
         });
         ladderCache = { at: now(), players };
         return players;
+    }
+    // The profile's accolades (kito, Dec 31): the highest level, the best ladder position and whether they were ever the
+    // arena's number one, kept on the account (finalFantasyArena.peak) and raised whenever the ladder is read.
+    function peakOf(stored, level = 1) {
+        const peak = stored && typeof stored === 'object' ? stored : {};
+        const position = Math.floor(Number(peak.position) || 0);
+        return { level: Math.max(1, Math.floor(Number(peak.level) || 0), level), position: position > 0 ? position : null, top: peak.top === true };
+    }
+    function notePeak(player) {
+        const before = peakOf(player.peak, 0);
+        const after = { level: Math.max(before.level, player.level), position: before.position ? Math.min(before.position, player.position) : player.position,
+            top: before.top || player.top === true };
+        player.peak = after;
+        if (after.level === before.level && after.position === before.position && after.top === before.top) return;
+        Promise.resolve(getUsers()?.updateOne?.({ username: player.name }, { $set: { 'finalFantasyArena.peak': after } })).catch(() => {});
     }
     const ladderEntry = async name => (await ladder()).find(player => sameName(player.name, name)) || null;
     // The arena's number one: the real player highest on the ladder, once they're level 46 or higher (kito, Dec 30,
@@ -248,6 +266,13 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
             } catch { /* the result still shows; the record catches up next time */ }
             match.result.changes[side] = { experience: after.experience - before.experience, before: before.level, after: levelFor(after.experience),
                 wins: after.wins, losses: after.losses, streak: after.streak };
+            // Their guild's share of a gain, when their guild role earns it (social.cjs, kito Dec 31).
+            if (after.experience > before.experience && onRankedExperience) {
+                try {
+                    const guild = await onRankedExperience(player.name, after.experience - before.experience);
+                    if (guild > 0) match.result.changes[side].guildExperience = guild;
+                } catch { /* the battle's result stands; the guild misses this share */ }
+            }
         }));
         ladderCache = null;
     }
@@ -627,6 +652,23 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         }
     }
     handler.levelFor = levelFor;
+    // Player profiles (social.cjs): another player's card (rank, level, record, accolades) and whether they're online.
+    handler.cardOf = async user => {
+        const card = await meOf(user);
+        delete card.statsResetAt;
+        const entry = await ladderEntry(user.username);
+        const fresh = await getUsers()?.findOne?.({ username: user.username }, { projection: { 'finalFantasyArena.peak': 1 } });
+        card.peak = peakOf(entry?.peak || fresh?.finalFantasyArena?.peak, card.level);
+        if (entry?.position) card.peak.position = card.peak.position ? Math.min(card.peak.position, entry.position) : entry.position;
+        if (card.top) card.peak.top = true;
+        card.peak.rank = Ranks.forLevel(card.peak.level, card.peak.top).name;
+        card.online = isOnlineNow(user.username);
+        card.inBattle = inBattle(user.username);
+        return card;
+    };
+    handler.isOnline = name => isOnlineNow(name);
+    handler.inBattle = name => inBattle(name);
+    handler.forgetLadder = () => { ladderCache = null; };
     // Arena Chat (arena-chat.cjs): the player's live battle and its human players, for the private match room.
     // Battles against stand-in players have one human, so they get no room.
     handler.chatMatchFor = username => {

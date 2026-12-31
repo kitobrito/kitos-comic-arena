@@ -864,6 +864,14 @@
     if (tag) name.appendChild(tag);
     head.appendChild(name);
     card.appendChild(head);
+    // On Fantasy Arena, the player's profile opens in a new tab (kito, Dec 31), so a battle stays open.
+    if (arenaOfPage() === 'fantasy') {
+      var profile = el('a', 'ac-profile-link', 'View profile');
+      profile.href = '/fantasy/profile?player=' + encodeURIComponent(user.username);
+      profile.target = '_blank';
+      profile.rel = 'noopener';
+      card.appendChild(profile);
+    }
     ui.cardError = el('p', 'ac-error');
     ui.cardError.hidden = true;
     ui.cardError.setAttribute('role', 'alert');

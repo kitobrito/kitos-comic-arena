@@ -1,0 +1,51 @@
+/* Fantasy Arena guilds (kito, Dec 31): laid on profile.css, in the same blue windows. */
+.guild-back { margin: 0 0 10px; }
+.guild-back a { color: var(--profile-teal); text-underline-offset: 3px; }
+.guild-crest {
+  width: clamp(56px, 12vw, 88px); aspect-ratio: 1; flex: none; display: grid; place-items: center; overflow: hidden;
+  border: 2px solid #dbe6fd; border-radius: 10px; background: radial-gradient(circle at 35% 30%, #3e57c8, #0b144e 70%);
+  color: var(--profile-gold); font: clamp(18px, 4vw, 28px) DotGothic16, monospace; text-shadow: 2px 2px 0 #0008;
+}
+.guild-crest img { width: 100%; height: 100%; object-fit: cover; }
+.guild-facts { color: #dce8ff !important; font-size: 13px; margin: 8px 0 0 !important; }
+.guild-about { color: #fff !important; margin: 6px 0 0 !important; white-space: pre-line; overflow-wrap: anywhere; }
+.guild-you { color: var(--profile-gold); font-weight: 700; }
+.guild-exp-badge {
+  display: inline-block; padding: 0 6px; border-radius: 4px; background: #1f6d4c; color: #d8ffe9;
+  font: 11px/1.7 DotGothic16, monospace; letter-spacing: .03em; white-space: nowrap;
+}
+.guild-exp-badge.is-off { background: #5d2333; color: #ffd6df; }
+.guild-mine-line { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.guild-form { display: grid; gap: 10px; }
+.guild-form h3 { margin: 6px 0 0; }
+.guild-form label { display: grid; gap: 4px; color: #c5d4f5; font-size: 13px; }
+.guild-form input, .guild-form textarea, .guild-form select, .guild-search input, .guild-member-tools select {
+  min-height: 36px; padding: 6px 9px; border: 1px solid #8499db; border-radius: 5px; background: #060c33; color: #fff; font: inherit; font-size: 15px;
+  max-width: 100%;
+}
+.guild-form textarea { resize: vertical; }
+.guild-form-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.guild-form-row label { flex: 1 1 180px; min-width: 0; }
+.guild-form-row .guild-tag-field { flex: 0 1 90px; }
+.guild-form button { justify-self: start; }
+.guild-search { display: grid; gap: 4px; color: #c5d4f5; font-size: 13px; margin-bottom: 10px; max-width: 420px; }
+.guild-ladder { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.guild-ladder-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid #8499db90; border-radius: 6px; background: #0a154d; }
+.guild-ladder-row.is-mine { border-color: var(--profile-gold); }
+.guild-position { flex: none; width: 34px; text-align: center; color: var(--profile-gold); font: 15px DotGothic16, monospace; }
+.guild-ladder-text { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.guild-ladder-text span { color: #c5d4f5; font-size: 13px; }
+.guild-member, .guild-role { align-items: flex-start; }
+.guild-member p, .guild-role p { margin: 2px 0 0; }
+.guild-member-initial {
+  width: 38px; height: 38px; display: grid; place-items: center; flex: none; border: 1px solid var(--profile-line); border-radius: 4px;
+  background: #1b2c80; color: #c5d4f5; font: 16px DotGothic16, monospace;
+}
+.guild-member-arena { color: #9aeafa !important; }
+.guild-role-powers { font-size: 12px !important; }
+.guild-role.is-standard strong { color: var(--profile-teal); }
+.guild-member-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 1 1 260px; justify-content: flex-end; }
+.guild-member-tools select { flex: 1 1 140px; min-width: 0; }
+@media (max-width: 640px) {
+  .guild-member-tools { justify-content: flex-start; flex-basis: 100%; }
+}

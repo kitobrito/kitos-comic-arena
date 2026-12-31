@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>Your Profile · Fantasy Arena</title>
-  <link rel="stylesheet" href="/fantasy-arena/profile.css?v=1">
-  <script src="/fantasy-arena/smooth-art.js?v=23"></script>
-  <script defer src="/fantasy-arena/roster.js?v=89"></script>
+  <title>Profile · Fantasy Arena</title>
+  <link rel="stylesheet" href="/fantasy-arena/profile.css?v=2">
+  <script src="/fantasy-arena/smooth-art.js?v=24"></script>
+  <script defer src="/fantasy-arena/roster.js?v=91"></script>
   <script defer src="/fantasy-arena/editor/edits.js"></script>
-  <script defer src="/fantasy-arena/profile.js?v=1"></script>
+  <script defer src="/fantasy-arena/profile.js?v=2"></script>
 </head>
 <body class="ff-profile">
   <header class="profile-top">
@@ -17,11 +17,13 @@
     <nav aria-label="Arena navigation">
       <a href="/fantasy">Home</a>
       <a href="/fantasy/characters">Characters</a>
+      <a href="/fantasy/guilds">Guilds</a>
+      <a href="/fantasy/profile">Your profile</a>
       <a href="/fantasy-arena/" class="profile-play">Play Arena</a>
     </nav>
   </header>
   <main>
-    <p id="profile-status" role="status">Loading your profile…</p>
+    <p id="profile-status" role="status">Loading the profile…</p>
     <div id="profile-content" hidden>
       <section class="profile-hero" aria-labelledby="profile-name">
         <div class="profile-face">
@@ -35,24 +37,60 @@
             <progress id="profile-exp-bar" max="100" aria-label="Progress to next level"></progress>
             <span id="profile-exp"></span>
           </div>
+          <p id="profile-guild" class="profile-guild"></p>
+          <div class="profile-actions">
+            <span id="profile-presence" class="profile-presence"></span>
+            <div id="profile-buddy-action" class="profile-buddy-action"></div>
+          </div>
         </div>
       </section>
       <section class="profile-window" aria-labelledby="ranked-heading">
-        <h2 id="ranked-heading">Ranked stats</h2>
+        <h2 id="ranked-heading">Current stats</h2>
         <dl id="profile-stats" class="profile-stats"></dl>
       </section>
+      <section class="profile-window" aria-labelledby="accolades-heading">
+        <h2 id="accolades-heading">Accolades</h2>
+        <dl id="profile-accolades" class="profile-stats profile-accolades"></dl>
+      </section>
+      <section class="profile-window" aria-labelledby="characters-heading">
+        <h2 id="characters-heading">Most used characters</h2>
+        <p id="profile-characters-status" class="profile-note" hidden></p>
+        <ol id="profile-characters" class="profile-characters"></ol>
+      </section>
+      <section class="profile-window" aria-labelledby="teams-heading">
+        <h2 id="teams-heading">Teams</h2>
+        <form id="profile-privacy" class="profile-privacy" hidden>
+          <p class="profile-note">Other players can't see your teams unless you choose to show them.</p>
+          <label><input type="checkbox" name="showTopTeams"> Show my most used teams on my profile</label>
+          <label><input type="checkbox" name="showCurrentTeam"> Show my current team on my profile</label>
+          <p id="profile-privacy-status" class="profile-note" role="status" aria-live="polite"></p>
+        </form>
+        <div id="profile-teams" class="profile-teams"></div>
+      </section>
       <div class="profile-columns">
-        <section class="profile-window" aria-labelledby="matches-heading">
-          <h2 id="matches-heading">Recent matches</h2>
-          <p id="profile-matches-status" hidden></p>
-          <ol id="profile-matches" class="profile-list"></ol>
-        </section>
+        <div class="profile-main">
+          <section class="profile-window" aria-labelledby="matches-heading" id="profile-matches-window" hidden>
+            <h2 id="matches-heading">Recent matches</h2>
+            <p id="profile-matches-status" hidden></p>
+            <ol id="profile-matches" class="profile-list"></ol>
+          </section>
+          <section class="profile-window" aria-labelledby="buddies-heading" id="buddies" hidden>
+            <h2 id="buddies-heading">Buddies</h2>
+            <form id="profile-buddy-add" class="profile-inline-form">
+              <label for="profile-buddy-name">Add a buddy</label>
+              <input id="profile-buddy-name" name="name" maxlength="32" autocomplete="off" placeholder="Player name" required>
+              <button type="submit">Send request</button>
+            </form>
+            <p id="profile-buddies-status" class="profile-note" role="status" aria-live="polite"></p>
+            <div id="profile-buddies" class="profile-buddies"></div>
+          </section>
+        </div>
         <div class="profile-side">
           <section class="profile-window" aria-labelledby="records-heading">
             <h2 id="records-heading">Other mode records</h2>
             <dl id="profile-records" class="profile-records"></dl>
           </section>
-          <section class="profile-window" aria-labelledby="similar-heading">
+          <section class="profile-window" aria-labelledby="similar-heading" id="profile-similar-window" hidden>
             <h2 id="similar-heading">Players near your level</h2>
             <ul id="profile-similar" class="profile-list"></ul>
           </section>
