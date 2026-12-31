@@ -58,6 +58,30 @@
   search.type = 'search'; search.placeholder = 'Search characters or skills…'; search.setAttribute('aria-label', 'Search characters or skills');
   search.addEventListener('input', function () { state.query = search.value.trim().toLowerCase(); drawGrid(); });
   tools.appendChild(search);
+  var reviewDraft = button('Review balance news draft');
+  reviewDraft.hidden = true;
+  tools.appendChild(reviewDraft);
+  var draftDialog = document.getElementById('ff-character-draft');
+  var draftComposer;
+  if (adminUnlock.admin && draftDialog && window.FFArenaNewsPosts) {
+    draftComposer = window.FFArenaNewsPosts.mountComposer(draftDialog, {
+      balanceOnly: true,
+      onDraft: function (draft) { reviewDraft.hidden = !draft; },
+    });
+    reviewDraft.addEventListener('click', openBalanceDraft);
+    draftDialog.querySelector('[data-draft-close]').addEventListener('click', function () { draftDialog.close(); });
+    draftComposer.checkBalance(false);
+  }
+
+  function openBalanceDraft() {
+    if (!draftComposer) {
+      location.href = '/fantasy?balanceDraft=1#ff-news-composer';
+      return;
+    }
+    if (!draftDialog.open) draftDialog.showModal();
+    draftComposer.checkBalance(true);
+  }
+
   var count = el('p', 'ff-chars-count'); count.setAttribute('role', 'status');
   var grid = el('div', 'ff-chars-grid');
   var detail = el('section', 'ff-chars-detail'); detail.hidden = true;
@@ -522,71 +546,129 @@
     var C = window.FFArenaMaker;
     var node = el('div', 'ff-ed-effects');
     var baseNumbers = T.numbers(fighter, base);
-    var slots = T.effectSlots(base);
-    if (slots.length) node.appendChild(el('span', 'ff-ed-label', 'Effects'));
-    var rows = slots.map(function (slot) {
-      var current = T.get(skill, slot.path);
-      var typeOptions = Object.keys(C.EFFECTS).map(function (id) { return { id: id, name: C.EFFECTS[id].name }; });
-      [slot.effect.type, current.type].forEach(function (id) {
-        if (!typeOptions.some(function (entry) { return entry.id === id; })) typeOptions.push({ id: id, name: id });
+    var typeOptions = Object.entries(C.EFFECTS).map(function ([id, spec]) { return { id: id, name: spec.name }; });
+    var saved = editOf(fighter.id)?.skills?.[base.id]?.addedEffects || {};
+    var rows = [];
+    var added = {};
+
+    function row(container, label, current, slot) {
+      var options = typeOptions.slice();
+      [slot?.effect.type, current.type].filter(Boolean).forEach(function (id) {
+        if (!options.some(function (entry) { return entry.id === id; })) options.push({ id: id, name: id });
       });
-      var type = pickField(typeOptions, current.type);
-      type.setAttribute('aria-label', 'Effect type');
+      var type = pickField(options, current.type);
       var recipient = pickField(C.RECIPIENTS, current.on || 'target');
-      recipient.setAttribute('aria-label', 'Effect recipient');
       var panel = el('fieldset', 'ff-ed-effect');
       var params = el('div', 'ff-ed-effect-fields');
       var hint = el('small', 'ff-ed-hint');
-      var baseControls = numbersField(baseNumbers.filter(function (entry) { return entry.path.startsWith(slot.path + '.'); }), function (path) {
+      var baseControls = slot && numbersField(baseNumbers.filter(function (entry) { return entry.path.startsWith(slot.path + '.'); }), function (path) {
         return T.get(skill, path) ?? T.get(base, path);
       }, description);
       var controls = [];
+      var draftByType = new Map([[current.type, current]]);
+
+      function usesBase() { return Boolean(slot && type.value === slot.effect.type); }
       function drawParams() {
         var spec = C.EFFECTS[type.value];
         hint.textContent = spec?.text || 'This is a built-in effect.';
-        if (type.value === slot.effect.type) {
+        if (usesBase()) {
           params.replaceChildren(baseControls.node);
           controls = [];
           return;
         }
-        controls = (spec?.params || []).map(function (param) {
+        var initial = draftByType.get(type.value) || {};
+        controls = [...(spec?.params || []), ...C.CONDITIONS].map(function (param) {
           var control = effectParam(C, param);
           control.key = param.key;
-          if (type.value === current.type) {
-            var saved = current[param.key];
-            var input = control.node.querySelector('input,select');
-            if (input?.type === 'checkbox') input.checked = Boolean(saved);
-            else if (input?.multiple && Array.isArray(saved)) Array.from(input.options).forEach(function (option) { option.selected = saved.includes(option.value); });
-            else if (input && saved != null) input.value = param.kind === 'percent' ? Math.round(saved * 100) : saved;
-          }
+          var input = control.node.querySelector('input,select');
+          var value = initial[param.key];
+          if (input.type === 'checkbox') input.checked = Boolean(value);
+          else if (input.multiple && Array.isArray(value)) Array.from(input.options).forEach(function (option) { option.selected = value.includes(option.value); });
+          else if (value != null) input.value = param.kind === 'percent' && !draftByType.has(type.value + ':raw') ? Math.round(value * 100) : value;
           return control;
         });
-        params.replaceChildren.apply(params, controls.map(function (control) { return control.node; }));
+        params.replaceChildren(...controls.map(function (control) { return control.node; }));
       }
-      type.addEventListener('change', drawParams);
+      var previousType = type.value;
+      type.addEventListener('change', function () {
+        if (controls.length) {
+          var values = Object.assign({}, draftByType.get(previousType));
+          controls.forEach(function (control) { values[control.key] = control.value(); });
+          draftByType.set(previousType, values);
+          draftByType.set(previousType + ':raw', true);
+        }
+        previousType = type.value;
+        drawParams();
+        dirty = true;
+      });
       panel.addEventListener('input', function () { dirty = true; });
-      panel.append(el('legend', '', slot.label), field('Effect type', type), field('Effect recipient', recipient), hint, params);
-      node.appendChild(panel);
+      panel.append(el('legend', '', label), field('Effect type', type), field('Effect recipient', recipient), hint, params);
+      container.appendChild(panel);
       drawParams();
-      return function () {
-        var change = { type: type.value, on: recipient.value };
-        // Existing Engineer and Mode effects may carry data the form does not expose.
-        if (type.value === current.type && type.value !== slot.effect.type) Object.assign(change, current, { on: recipient.value });
+
+      return { panel: panel, read: function () {
+        // Retain settings the editor does not expose on an effect when only its recipient changes.
+        var change = Object.assign({}, type.value === current.type ? current : {}, { type: type.value, on: recipient.value });
         controls.forEach(function (control) { change[control.key] = control.value(); });
-        return { path: slot.path, change: change, numbers: type.value === slot.effect.type ? baseControls.read() : {} };
-      };
+        return { change: change, numbers: usesBase() ? baseControls.read() : {} };
+      } };
+    }
+
+    T.effectGroups(base).forEach(function (group) {
+      var section = el('section', 'ff-ed-effect-group');
+      var list = el('div', 'ff-ed-effect-list');
+      var label = group.path === 'effects' ? 'Add effect' : 'Add effect ' + group.label.toLowerCase();
+      var add = button(label);
+      var extra = added[group.path] = [];
+      section.append(el('h4', 'ff-ed-label', group.label), list, add);
+      node.appendChild(section);
+      T.effectSlots(base).filter(function (slot) {
+        return slot.path.slice(0, slot.path.lastIndexOf('.')) === group.path;
+      }).forEach(function (slot) {
+        rows.push({ path: slot.path, editor: row(list, slot.label, T.get(skill, slot.path), slot) });
+      });
+
+      function refreshLabels() {
+        add.disabled = extra.length >= T.MAX_ADDED_EFFECTS;
+        extra.forEach(function (editor, i) { editor.panel.querySelector('legend').textContent = 'Added effect ' + (i + 1); });
+      }
+      function addRow(effect, focus) {
+        var editor = row(list, 'Added effect ' + (extra.length + 1), effect);
+        var remove = button('Remove added effect');
+        editor.panel.appendChild(remove);
+        extra.push(editor);
+        remove.addEventListener('click', function () {
+          extra.splice(extra.indexOf(editor), 1);
+          editor.panel.remove();
+          dirty = true;
+          refreshLabels();
+          add.focus();
+        });
+        refreshLabels();
+        if (focus) editor.panel.querySelector('select').focus();
+      }
+      (saved[group.path] || []).forEach(function (effect) { addRow(effect, false); });
+      add.addEventListener('click', function () {
+        if (extra.length >= T.MAX_ADDED_EFFECTS) return;
+        dirty = true;
+        addRow({ type: 'damage', on: 'target' }, true);
+      });
     });
     return {
       node: node,
       read: function () {
         var effects = {};
         var numbers = {};
-        rows.forEach(function (read) {
-          var result = read();
-          effects[result.path] = result.change;
+        var additions = {};
+        rows.forEach(function ({ path, editor }) {
+          var result = editor.read();
+          effects[path] = result.change;
           Object.assign(numbers, result.numbers);
         });
-        return { effects: effects, numbers: numbers };
+        Object.entries(added).forEach(function ([path, list]) {
+          if (list.length) additions[path] = list.map(function (editor) { return editor.read().change; });
+        });
+        return { effects: effects, numbers: numbers, addedEffects: additions };
       },
     };
   }
@@ -625,7 +707,7 @@
       read: function () {
         var effectData = effects.read();
         var out = { name: name.value, description: description.value, icon: icon.value, cost: cost.read(), cooldown: cooldown.value,
-          classes: classes.read(), target: targeting.value, effectChanges: effectData.effects,
+          classes: classes.read(), target: targeting.value, effectChanges: effectData.effects, addedEffects: effectData.addedEffects,
           numbers: Object.assign(numbers.read(), effectData.numbers) };
         if (items.length) out.items = items.map(function (read) { return read(); });
         return out;
@@ -738,15 +820,15 @@
       open(id, false);
       var note = el('p', 'ff-chars-saved', text);
       if (json.balanceDraft) {
-        var draftLink = el('a', '', 'Review balance news draft');
-        draftLink.href = '/fantasy?balanceDraft=1#ff-news-composer';
-        note.append(' Changes added to the shared draft. ', draftLink);
+        reviewDraft.hidden = false;
+        note.append(' Changes added to the shared balance news draft.');
       } else if (json.balanceDraftFailed) {
         note.append(' The changes are live, but they could not be added to the balance news draft.');
       }
       note.setAttribute('role', 'status');
       detail.insertBefore(note, detail.children[1] || null);
       detail.scrollIntoView({ block: 'start' });
+      if (json.balanceDraft) openBalanceDraft();
     }
     form.addEventListener('submit', function (event) {
       event.preventDefault();

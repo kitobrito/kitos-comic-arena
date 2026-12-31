@@ -9,7 +9,7 @@
  *
  * One edit per character: { id, name, description, portrait, portraitSmooth, render,
  *   passive: { name, description, icon, numbers },
- *   skills: { [skill id]: { name, description, icon, cost, cooldown, classes, target, numbers, effectChanges, items } } }
+ *   skills: { [skill id]: { name, description, icon, cost, cooldown, classes, target, numbers, effectChanges, addedEffects, items } } }
  * Every field is optional and only kept when it differs from the code. `numbers` maps a path inside the skill
  * (or passive) as roster.js wrote it to its new value, e.g. { 'effects.0.amount': 25 }: these are the numbers the
  * battle engine itself reads, so changing one changes the game. Text is only text: a description doesn't change
@@ -168,14 +168,18 @@
     return [from(DAMAGE_CLASSES), from(ACTION_TYPES), ...TAGS.filter((name) => names.has(name))];
   }
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const MAX_ADDED_EFFECTS = 8;
+
+  function effectGroups(skill) {
+    return [{ path: 'effects', label: 'Skill effects', effects: skill.effects || [] },
+      ...Object.entries(skill.modes || {}).filter(([, version]) => Array.isArray(version.effects))
+        .map(([mode, version]) => ({ path: `modes.${mode}.effects`, label: `While ${mode}`, effects: version.effects }))];
+  }
 
   function effectSlots(skill) {
-    const slots = [];
-    const add = (effects, prefix, label) => (effects || []).forEach((effect, index) =>
-      slots.push({ path: prefix + '.' + index, effect, label: label + 'Effect ' + (index + 1) }));
-    add(skill.effects, 'effects', '');
-    for (const [mode, version] of Object.entries(skill.modes || {})) add(version.effects, 'modes.' + mode + '.effects', mode + ' · ');
-    return slots;
+    return effectGroups(skill).flatMap(({ path, label, effects }) => effects.map((effect, index) => ({
+      path: `${path}.${index}`, effect, label: (path === 'effects' ? '' : label + ' · ') + 'Effect ' + (index + 1),
+    })));
   }
 
   function cleanEffects(fighter, base, changes, problems) {
@@ -205,6 +209,39 @@
     return Object.keys(out).length ? out : undefined;
   }
 
+  function cleanAddedEffects(fighter, base, additions, problems) {
+    if (additions == null) return undefined;
+    if (typeof additions !== 'object' || Array.isArray(additions)) {
+      problems.push(`${base.name}: send new effects grouped by skill version.`);
+      return undefined;
+    }
+    const C = catalog();
+    const groups = new Map(effectGroups(base).map(group => [group.path, group]));
+    const recipients = new Set(C.RECIPIENTS.map(entry => entry.id));
+    const out = {};
+    for (const [path, effects] of Object.entries(additions)) {
+      const group = groups.get(path);
+      if (!group || !Array.isArray(effects) || effects.length > MAX_ADDED_EFFECTS) {
+        problems.push(`${base.name}: add up to ${MAX_ADDED_EFFECTS} effects to each version of the skill.`);
+        continue;
+      }
+      for (const [index, effect] of effects.entries()) {
+        const where = `${base.name}, ${group.label}, new effect ${index + 1}`;
+        if (typeof effect?.type !== 'string' || !Object.hasOwn(C.EFFECTS, effect.type)) {
+          problems.push(`${where}: choose a valid effect.`);
+          continue;
+        }
+        if (!recipients.has(effect.on || 'target')) {
+          problems.push(`${where}: choose a valid recipient.`);
+          continue;
+        }
+        const next = C.cleanEffect(effect, where, problems, fighter.passive);
+        if (next) (out[path] ??= []).push(next);
+      }
+    }
+    return Object.keys(out).length ? out : undefined;
+  }
+
   function cleanSkill(fighter, base, body, problems) {
     const out = {};
     const name = text(body.name, 60);
@@ -230,6 +267,8 @@
     }
     out.effectChanges = cleanEffects(fighter, base, body.effectChanges, problems);
     if (!out.effectChanges) delete out.effectChanges;
+    const additions = cleanAddedEffects(fighter, base, body.addedEffects, problems);
+    if (additions) out.addedEffects = additions;
     const replaced = Object.keys(out.effectChanges || {}).filter(path => out.effectChanges[path].type !== get(base, path).type);
     const changed = cleanNumbers(numbers(fighter, base).filter(entry => replaced.every(path => !entry.path.startsWith(path + '.'))), body.numbers);
     if (changed) out.numbers = changed;
@@ -248,6 +287,7 @@
       });
       if (Object.keys(items).length) out.items = items;
     }
+    if (base.id === 'lich-drain' && Object.keys(out).length) out.drainRevision = 1;
     return out;
   }
 
@@ -305,6 +345,27 @@
       for (const key of SKILL_KEYS) { if (key in from) skill[key] = clone(from[key]); else delete skill[key]; }
     }
   }
+  function currentDrainEdit(skill, change) {
+    // Older editor records can contain the complete old channel, including its old finisher.
+    // Keep unrelated balance edits while bringing those records forward to the two-turn Drain.
+    if (skill.id !== 'lich-drain' || change.drainRevision) return change;
+    const next = clone(change);
+    const oldReward = /steals?[^.]*\bAether\b/i;
+    if (next.description) {
+      next.description = oldReward.test(next.description) ? skill.description
+        : next.description.replace(/\bfor (?:3|three) turns\b/gi, 'for 2 turns');
+    }
+    if (next.numbers?.['effects.0.turns'] === 3) delete next.numbers['effects.0.turns'];
+    const channel = next.effectChanges?.['effects.0'];
+    if (channel?.type === 'channel' && channel.drainHealth) {
+      if (channel.turns === 3) channel.turns = skill.effects[0].turns;
+      if (channel.finish?.some(effect => effect.type === 'stealAether')) {
+        channel.finish = clone(skill.effects[0].finish);
+      }
+    }
+    return next;
+  }
+
   function layOn(fighter, edit) {
     for (const key of ['name', 'description', 'portrait', 'render']) if (edit[key]) fighter[key] = edit[key];
     if (edit.portrait && edit.portraitSmooth) fighter.portraitSmooth = edit.portraitSmooth;
@@ -313,9 +374,10 @@
       for (const [path, value] of Object.entries(edit.passive.numbers || {})) set(fighter.passive, path, value);
     }
     const skills = new Map(skillsOf(fighter).map((skill) => [skill.id, skill]));
-    for (const [id, change] of Object.entries(edit.skills || {})) {
+    for (const [id, savedChange] of Object.entries(edit.skills || {})) {
       const skill = skills.get(id);
       if (!skill) continue;
+      const change = currentDrainEdit(skill, savedChange);
       for (const key of ['name', 'description', 'icon', 'cooldown', 'target']) if (change[key] !== undefined) skill[key] = change[key];
       if (change.cost) skill.cost = change.cost.slice();
       if (change.classes) skill.classes = change.classes.slice();
@@ -325,11 +387,25 @@
         const last = keys.pop();
         get(skill, keys.join('.'))[last] = clone(change.effectChanges[path]);
       }
-      if (change.effectChanges) {
-        if ((skill.effects || []).some(effect => effect.type === 'heal' && effect.revives)) skill.revives = true;
-        else delete skill.revives;
-      }
       for (const [path, value] of Object.entries(change.numbers || {})) set(skill, path, value);
+      for (const { path } of effectGroups(skill)) {
+        const additions = change.addedEffects?.[path];
+        if (!additions?.length) continue;
+        const keys = path.split('.');
+        const last = keys.pop();
+        const owner = keys.length ? get(skill, keys.join('.')) : skill;
+        owner[last] = [...(owner[last] || []), ...clone(additions)];
+      }
+      if (change.effectChanges || change.addedEffects) {
+        const revives = effects => effects.some(effect => effect.type === 'heal' && effect.revives);
+        if (revives(skill.effects || [])) skill.revives = true;
+        else delete skill.revives;
+        for (const version of Object.values(skill.modes || {})) {
+          if (!version.effects) continue;
+          const modeRevives = revives(version.effects);
+          if (Object.hasOwn(version, 'revives') || modeRevives !== Boolean(skill.revives)) version.revives = modeRevives;
+        }
+      }
       for (const [index, item] of Object.entries(change.items || {})) if (skill.items?.[index]) Object.assign(skill.items[index], item);
     }
   }
@@ -373,7 +449,7 @@
   }
 
   return {
-    COST_TYPES, ART, DAMAGE_CLASSES, ACTION_TYPES, TAGS, cleanClasses, apply, clean, isEmpty, original, originalSkill, editedCharacter, skillsOf, numbers, passiveNumbers, effectSlots, get,
+    COST_TYPES, ART, DAMAGE_CLASSES, ACTION_TYPES, TAGS, cleanClasses, apply, clean, isEmpty, original, originalSkill, editedCharacter, skillsOf, numbers, passiveNumbers, effectGroups, effectSlots, MAX_ADDED_EFFECTS, get,
     edits: () => clone(saved),
     launched: () => clone(launched),
   };
