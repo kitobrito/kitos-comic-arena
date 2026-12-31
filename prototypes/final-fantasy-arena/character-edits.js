@@ -75,6 +75,7 @@
     below: 'only on targets at this health or less', perPoint: 'damage per combo point', count: '', amount: '',
     tax: 'extra random aether on the user\'s other skills until then',
     healBonus: 'extra HP per heal',
+    executeAt: 'executes at this much health or less', stealthExecuteAt: 'executes at this much health or less from Stealth',
     vsAmount: 'more damage to targets the user marked', consume: 'more damage for each of the user\'s other skills on them',
     extendAfflict: 'turns added to the user\'s affliction effects', extendMax: 'most turns those can have left',
   };

@@ -194,8 +194,8 @@ test('Shield Guard: 50% unpierceable damage reduction on his whole team for 1 tu
   const { game, him } = setup(['ninja', 'black-mage', 'white-mage']);
   turn(game, 0, GUARD, me);
   for (const unit of game.teams[0]) assert.equal(engine.statusesOf(game, unit, 'reduce')[0].percent, 50);
-  cast(game, 0, 1, ally(1)); // Shuriken: 10 damage then 10 piercing
-  assert.equal(game.teams[0][1].hp, 90, 'both hits halved, the piercing one too');
+  cast(game, 0, 1, ally(1)); // Shuriken: 20 piercing damage.
+  assert.equal(game.teams[0][1].hp, 90, 'the unpierceable reduction halves the hit');
   assert.ok(him);
 });
 

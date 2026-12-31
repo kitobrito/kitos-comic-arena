@@ -54,18 +54,19 @@ test('the Vampire Lord cannot unlock before Astos, and already unlocked fighters
 });
 
 test('Slow lengthens cooldowns, halves a multi-strike skill and makes it strike once', () => {
-  const { game, caster, enemies } = battle();
+  const { game, caster, enemies } = battle(['warrior', 'black-wizard', 'ninja']);
   enemies[0].readyAt[3] = 9;
+  enemies[0].statuses.push({ kind: 'mode', mode: 'dual-wield', until: 9 });
   cast(game, 0, 1);
   assert.equal(enemies[0].readyAt[3], 13);
   assert.ok(!engine.targets(game, caster, 1).candidates.includes(enemies[0]));
   pass(game);
-  assert.equal(engine.effectiveSkill(game, enemies[0], 1).cooldown, 2);
-  const events = cast(game, 0, 1);
+  assert.equal(engine.effectiveSkill(game, enemies[0], 0).cooldown, 2);
+  const events = cast(game, 0, 0);
   assert.deepEqual(events.filter(event => event.type === 'damage').map(event => event.amount), [5]);
   assert.equal(caster.hp, 95);
   assert.equal(engine.has(game, enemies[0], 'slow'), false);
-  assert.equal(enemies[0].readyBy['ninja-shuriken'], 7);
+  assert.equal(enemies[0].readyAt[0], 7);
 });
 
 test('Slow caps harmful effects at one turn while preserving one hit on each enemy', () => {

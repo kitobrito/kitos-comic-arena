@@ -94,6 +94,8 @@
     damage: { name: 'Damage', harmful: true, text: 'Deals damage. Damage reduction and destructible defense take some of it, unless it is piercing.',
       params: [n('amount', 'Damage', 0, 200, { default: 20 }), { key: 'piercing', label: 'Piercing (ignores damage reduction)', kind: 'bool' },
         { key: 'luckPiercing', label: 'Piercing when the skill spends a Luck point on a bleed (Dagger Stab)', kind: 'bool', needs: 'luck' },
+        n('executeAt', 'Executes if this hit drops an enemy to this much HP or less', 1, 99, { optional: true }),
+        n('stealthExecuteAt', 'Execution threshold when used from Stealth', 1, 99, { optional: true }),
         // Black Wizard (kito, Dec 29): ZAP! on Fractured enemies, NUKE, QUAKE making BANE last longer.
         { key: 'vsKind', label: 'More damage if the user made the target', kind: 'status', optional: true },
         n('vsAmount', 'That much more damage', 0, 100, { optional: true }),
@@ -532,7 +534,9 @@
       case 'damage': return `Deals ${effect.amount}${effect.piercing ? ' piercing' : ''} damage to ${who}${effect.luckPiercing && !effect.piercing ? ' (piercing when it spends a Luck point)' : ''}${
         effect.vsKind && effect.vsAmount ? ` and ${effect.vsAmount} more to ${STATUS_NAME(effect.vsKind)} enemies` : ''}.${
         effect.consume ? ` For each of the user's other skills affecting ${who}, it deals ${effect.consume} more and ends those effects.` : ''}${
-        effect.extendAfflict ? ` Its damage adds ${plural(effect.extendAfflict, 'turn')} to the user's affliction effects on them, up to ${plural(effect.extendMax || 3, 'turn')} left.` : ''}`;
+        effect.extendAfflict ? ` Its damage adds ${plural(effect.extendAfflict, 'turn')} to the user's affliction effects on them, up to ${plural(effect.extendMax || 3, 'turn')} left.` : ''}${
+        effect.executeAt ? ` Executes an enemy if this hit drops them to ${effect.executeAt} HP or less.` : ''}${
+        effect.stealthExecuteAt ? ` From Stealth, executes if the hit drops them to ${effect.stealthExecuteAt} HP or less.` : ''}`;
       case 'slow': return `Slows ${who} for ${plural(t, 'turn')}.`;
       case 'boltStun': return `Stuns ${who} for ${plural(t, 'turn')}, fully if Slowed and otherwise for helpful skills only.`;
       case 'fog': return `Covers ${who} in Fog for ${plural(t, 'turn')}.`;
