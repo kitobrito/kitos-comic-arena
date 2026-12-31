@@ -1185,12 +1185,16 @@
         break;
       }
       case 'bleed':
-        // Spends a Luck point for a critical strike: piercing damage on each of the user's next turns.
-        // Stacks with other bleeds; nothing adds to its damage.
-        if ((source.luck || 0) < (effect.luck || 0)) break;
-        addLuck(source, -(effect.luck || 0), events);
-        events.push({ type: 'crit', actor: ref(source), target: ref(target) });
-        addStatus(game, source, target, effect, skill, events, { until: game.turn + 2 * effect.turns + 1 });
+        // A bleed deals piercing damage on later turns. Dagger Stab needs Luck to apply it.
+        if (effect.luck) {
+          if ((source.luck || 0) < effect.luck) break;
+          addLuck(source, -effect.luck, events);
+          events.push({ type: 'crit', actor: ref(source), target: ref(target) });
+        }
+        addStatus(game, source, target, effect, skill, events, {
+          until: game.turn + 2 * effect.turns + 1, noWrath: effect.noWrath,
+          ...(skill.slowHits && !effect.luck ? { halfDamage: true } : {}),
+        });
         break;
       case 'steal': {
         // Pickpocket and Mug: a Luck point, if he has one, buys 1 more item (kito, Dec 28).
@@ -2001,7 +2005,10 @@
         if (status.kind === 'regen') regen(game, source, unit, status.amount, skill, events);
         if (status.kind === 'mend') mend(game, source, unit, status.amount, skill, events);
         if (status.kind === 'guardian') mend(game, source, unit, status.amount, { ...skill, id: status.skillId }, events, { guardian: true });
-        if (status.kind === 'bleed') hurt(game, source, unit, status.amount, skill, events, { piercing: true });
+        if (status.kind === 'bleed') {
+          hurt(game, source, unit, status.amount, status.halfDamage ? { ...skill, slowHits: new Set() } : skill,
+            events, { piercing: true, noWrath: status.noWrath });
+        }
         if (status.kind === 'channel') {
           if (status.beam) events.push({ type: 'channelPulse', actor: ref(source), target: ref(unit), skillId: status.skillId });
           status.hitsLeft = Math.max(0, (status.hitsLeft || 0) - 1);
