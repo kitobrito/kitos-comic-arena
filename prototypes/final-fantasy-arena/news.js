@@ -14,6 +14,14 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-remember-team',
+    id: '6a211c110000000000000162',
+    date: '2026-12-30',
+    title: 'Fantasy Arena remembers your last team',
+    paragraphs: ['Your current team is saved as you change it. Reopen Fantasy Arena in the same browser and your available fighters will be selected in the same order.'],
+    link: { text: 'Play Fantasy Arena', href: '/fantasy-arena/' },
+  },
+  {
     key: 'ff-arena-admin-publishing-and-effects',
     id: '6a211c110000000000000160',
     date: '2026-12-30',
