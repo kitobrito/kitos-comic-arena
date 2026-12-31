@@ -496,6 +496,7 @@ html.ac-has-arena-chat #shinobi-match-chat .shinobi-chat-panel { display: none !
 .ac-card-close { position: absolute !important; top: 10px; right: 10px; }
 .ac-card-head { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
 .ac-card-head h3 { font-size: 20px; overflow-wrap: anywhere; }
+.ac-profile-link { display: inline-block; margin: 0 0 12px; color: inherit; font-weight: 700; text-underline-offset: 3px; }
 .ac-facts { padding: 10px 12px; margin-bottom: 8px; border-radius: 6px; background: var(--ac-side); }
 .ac-facts p { margin: 2px 0; }
 .ac-bad { color: #fa777c; }

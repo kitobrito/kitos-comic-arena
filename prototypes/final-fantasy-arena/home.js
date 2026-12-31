@@ -238,12 +238,15 @@
     var body = el('div', 'ff-ladder-body');
     var name = el('div', 'ladder-name');
     name.appendChild(rankFace(player));
-    name.appendChild(el('span', '', player.name));
+    // Every name opens that player's profile (kito, Dec 31).
+    name.appendChild(link(profileHref(player.name), player.name, 'ff-player-link'));
     body.appendChild(name);
     body.appendChild(el('div', 'ladder-score', score));
     row.appendChild(body);
     return row;
   }
+  function profileHref(name) { return '/fantasy/profile?player=' + encodeURIComponent(name); }
+  function guildHref(name) { return '/fantasy/guilds?name=' + encodeURIComponent(name); }
   function fillList(box, players, score, empty) {
     if (!box) return;
     if (!players.length) { box.replaceChildren(el('p', 'group-note', empty)); return; }
@@ -401,9 +404,69 @@
       }
     });
   }
+  // Your buddies, online first (social.cjs GET /buddies), and requests waiting for your answer.
+  function renderBuddies() {
+    var box = document.getElementById('ff-buddies');
+    if (!box) return;
+    fetch(ROOT + 'social/buddies', { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+      .then(function (d) {
+        var nodes = [];
+        if (d.received && d.received.length) {
+          var ask = el('p', 'ff-buddy-requests');
+          ask.appendChild(document.createTextNode(d.received.length === 1 ? '1 buddy request: ' : d.received.length + ' buddy requests: '));
+          d.received.slice(0, 3).forEach(function (request, index) {
+            if (index) ask.appendChild(document.createTextNode(', '));
+            ask.appendChild(link(profileHref(request.name), request.name, 'ff-player-link'));
+          });
+          nodes.push(ask);
+        }
+        (d.buddies || []).slice(0, 12).forEach(function (buddy) {
+          var row = el('div', 'ff-buddy-row');
+          row.appendChild(rankFace(buddy));
+          var text = el('div', 'ff-buddy-text');
+          text.appendChild(link(profileHref(buddy.name), buddy.name, 'ff-player-link'));
+          text.appendChild(el('span', 'ff-buddy-status' + (buddy.online ? ' is-online' : ''), buddy.inBattle ? 'In battle' : buddy.online ? 'Online' : 'Offline'));
+          row.appendChild(text);
+          nodes.push(row);
+        });
+        if (!(d.buddies || []).length) nodes.push(el('p', 'group-note', 'No buddies yet. Open a player\'s profile and press Add buddy.'));
+        nodes.push(link('/fantasy/profile#buddies', 'Manage buddies', 'nav-link'));
+        box.replaceChildren.apply(box, nodes);
+      })
+      .catch(function () { box.replaceChildren(el('p', 'group-note', 'Your buddies could not be loaded.')); });
+  }
+  // The guild ladder's top ten (social.cjs GET /guilds), and your own guild.
+  function renderGuilds() {
+    var box = document.getElementById('ff-top-guilds');
+    if (!box) return;
+    fetch(ROOT + 'social/guilds', { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+      .then(function (d) {
+        var guilds = (d.guilds || []).slice(0, 10);
+        var nodes = guilds.map(function (guild, index) {
+          var row = el('div', 'ladder-row ff-ladder-row');
+          row.appendChild(el('div', 'ladder-rank', String(index + 1).padStart(2, '0')));
+          var body = el('div', 'ff-ladder-body');
+          var name = el('div', 'ladder-name');
+          name.appendChild(link(guildHref(guild.name), (guild.abbreviation ? '[' + guild.abbreviation + '] ' : '') + guild.name, 'ff-player-link'));
+          body.appendChild(name);
+          body.appendChild(el('div', 'ladder-score', 'Lv ' + guild.level + ' · ' + guild.members + (guild.members === 1 ? ' member' : ' members')));
+          row.appendChild(body);
+          return row;
+        });
+        if (!nodes.length) nodes.push(el('p', 'group-note', 'No guilds yet. Start the first one!'));
+        nodes.push(link('/fantasy/guilds', d.mine ? 'Your guild: ' + d.mine.name : 'Find or start a guild', 'nav-link'));
+        box.replaceChildren.apply(box, nodes);
+      })
+      .catch(function () { box.replaceChildren(el('p', 'group-note', 'The guild ladder could not be loaded.')); });
+  }
+
   renderDrops();
   var ladderReady = renderLadder();
   renderAccount();
+  renderBuddies();
+  renderGuilds();
   // The Characters & Skills page (characters.js) draws kits the same way, and redraws New Drops after an edit.
   window.FFHome = { kitCard: kitCard, skillRow: skillRow, costCrystals: costCrystals, allSkills: allSkills, art: art,
     renderDrops: renderDrops, ROOT: ROOT, CHARACTERS: CHARACTERS };

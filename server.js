@@ -2268,6 +2268,7 @@ const LADDER_MAX_LEVEL = 50;
 // kito Dec 30, following Naruto-Arena's rules): level 2 at 200 experience, level 50 at 50,000.
 const LADDER_MAX_EXPERIENCE_POINTS = 156500;
 const ArenaLadder = require('./ladder-levels.cjs');
+const ClanGuilds = require('./clan-guilds.cjs');
 // Each tier keeps its hat; Comic and Pokémon Arena name the tiers in their own theme. A new tier every 5 levels.
 const LADDER_RANK_TIERS = [
     { minLevel: 46, hatUrl: 'assets/images/hats/kage.png', names: { comic: 'Omega', pokemon: 'Pokémon Master' } },
@@ -7155,9 +7156,14 @@ const normalizeUserProfile = (user = {}) => {
                       joinedAt: source.clan.joinedAt || null,
                       bio: typeof source.clan.bio === 'string' ? source.clan.bio : '',
                       experiencePoints: Math.max(0, Number(source.clan.experiencePoints) || 0),
+                      // Experience the clan earned in Fantasy Arena (kito, Dec 31: guilds). Kept apart while that arena is
+                      // private, so the Comic and Pokémon clan ladders don't show it; Fantasy Arena's guild ladder adds both.
+                      fantasyExperiencePoints: Math.max(0, Number(source.clan.fantasyExperiencePoints) || 0),
                       createdBy: typeof source.clan.createdBy === 'string' ? source.clan.createdBy : '',
                       createdAt: source.clan.createdAt || null,
                       customRankNames,
+                      // Whether each role earns the clan experience (clan-guilds.cjs).
+                      roleExp: ClanGuilds.normalizeRoleExp(source.clan.roleExp, customRankNames),
                   };
               })()
             : null;
@@ -8132,9 +8138,11 @@ const applyMatchCompletionRewards = async (match, winnerUsername, endedAt) => {
 
         const expDelta = nextExperiencePoints - previousExperiencePoints;
         const clanRankKey = normalizeClanRankKey(profile.clan?.rankKey || '', user, profile.clan);
+        // Half of the member's gain, when their role earns the clan experience (Trial doesn't, unless the clan says so;
+        // clan-guilds.cjs).
         const clanExpDelta =
-            expDelta > 0 && profile.clan?.name && clanRankKey !== 'trial'
-                ? Math.floor(expDelta / 2)
+            expDelta > 0 && ClanGuilds.memberEarns({ ...(profile.clan || {}), rankKey: clanRankKey })
+                ? ClanGuilds.clanShareOf(expDelta)
                 : 0;
 
         arenaProfile.recentLadderGames = normalizeRecentLadderGames([
@@ -10351,6 +10359,8 @@ app.use('/fantasy-arena/teams', require('./prototypes/final-fantasy-arena/teams.
 const finalFantasyMatchmaking = require('./prototypes/final-fantasy-arena/matchmaking.cjs')({
     saveResult: finalFantasyWinRates.save,
     getPlayerHistory: finalFantasyWinRates.playerHistory,
+    // A Ranked gain gives the player's guild its share (social.cjs).
+    onRankedExperience: (username, gain) => finalFantasySocial.addGuildExperience(username, gain),
     resolveUser: getSessionUserFromRequest,
     getUsers: () => usersCollection,
     bots: BATTLE_BOTS_ENABLED ? {
@@ -10361,6 +10371,17 @@ const finalFantasyMatchmaking = require('./prototypes/final-fantasy-arena/matchm
     } : null,
 });
 app.use('/fantasy-arena/api', finalFantasyMatchmaking);
+// Its player profiles, buddy lists and guilds (social.cjs, kito Dec 31). Guilds are the site's clans, so a player is in
+// one guild or clan at a time everywhere. Administrators and invited testers only, mounted before the file handler.
+const finalFantasySocial = require('./prototypes/final-fantasy-arena/social.cjs')({
+    resolveUser: getSessionUserFromRequest,
+    getUsers: () => usersCollection,
+    getCollection: (name) => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null),
+    matchmaking: finalFantasyMatchmaking,
+    playerHistory: finalFantasyWinRates.playerHistory,
+    clanLevelFor: deriveClanLadderStateFromExperience,
+});
+app.use('/fantasy-arena/social', finalFantasySocial);
 // Its character editor (Characters & Skills page): saved changes and pictures live in the database and are laid on
 // the characters for new battles and every page. Mounted before the file handler, like the games above.
 const finalFantasyEditor = require('./prototypes/final-fantasy-arena/editor.cjs')({
@@ -10390,6 +10411,9 @@ app.get(['/fantasy/win-rates', '/fantasy/winrates', '/fantasy/win-rates.html'], 
     require('./prototypes/final-fantasy-arena/access.cjs')({ resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname }), 'winrates.html'));
 app.get(['/fantasy/profile', '/fantasy/profile.html'], require('./prototypes/final-fantasy-arena/access.cjs').homePage(
     require('./prototypes/final-fantasy-arena/access.cjs')({ resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname }), 'profile.html'));
+// Its guild ladder and guild pages (guilds.html), behind the same check.
+app.get(['/fantasy/guilds', '/fantasy/guilds.html', '/fantasy/guild'], require('./prototypes/final-fantasy-arena/access.cjs').homePage(
+    require('./prototypes/final-fantasy-arena/access.cjs')({ resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname }), 'guilds.html'));
 // Its character maker page, behind the same check.
 app.get(['/fantasy/maker', '/fantasy/maker.html'], require('./prototypes/final-fantasy-arena/access.cjs').homePage(
     require('./prototypes/final-fantasy-arena/access.cjs')({ resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname }), 'maker.html'));

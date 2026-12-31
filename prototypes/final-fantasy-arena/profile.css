@@ -70,3 +70,55 @@ html { background: #040719; }
 .profile-records div { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid #8499db45; }
 .profile-records dd { margin: 0; }
 @media (max-width: 640px) { .profile-columns { grid-template-columns: 1fr; gap: 0; } }
+
+/* Other players' profiles, accolades, most used characters, teams and buddies (kito, Dec 31). */
+.profile-guild { margin: 8px 0 0 !important; color: #dce8ff !important; font-size: 14px; }
+.profile-guild a { color: var(--profile-gold); font-weight: 700; text-underline-offset: 3px; }
+.profile-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
+.profile-actions:has(.profile-presence:empty):has(.profile-buddy-action:empty) { display: none; }
+.profile-presence { color: #c5d4f5; font-size: 13px; }
+.profile-presence:empty { display: none; }
+.profile-presence.is-online { color: #9df7cc; }
+.profile-buddy-action { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; }
+.profile-buddy-badge { color: var(--profile-gold); font-weight: 700; }
+.profile-button {
+  border: 1px solid #dbe6fd; border-radius: 5px; padding: 6px 12px; min-height: 36px;
+  background: #354aa6; color: #fff; font: inherit; font-size: 14px; cursor: pointer;
+}
+.profile-button:hover { background: #4459bd; }
+.profile-button.is-quiet { background: transparent; border-color: #8499db; }
+.profile-button:disabled { opacity: .6; cursor: default; }
+.profile-error { color: #ffc0c6; font-size: 13px; }
+.profile-note { color: #c5d4f5; font-size: 14px; margin: 0 0 8px; }
+.profile-window h3 { margin: 14px 0 8px; color: var(--profile-gold); font: 15px DotGothic16, system-ui, sans-serif; }
+.profile-window h3:first-child { margin-top: 0; }
+.profile-accolades dd { color: var(--profile-gold); }
+.profile-characters { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.profile-character-link {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 9px; align-items: center;
+  padding: 8px; border: 1px solid #8499db90; border-radius: 6px; background: #0a154d; text-decoration: none; height: 100%;
+}
+.profile-character-link:hover { border-color: var(--profile-gold); }
+.profile-character-link img { grid-row: 1 / 3; width: 44px; height: 44px; object-fit: cover; border: 1px solid var(--profile-line); border-radius: 4px; image-rendering: pixelated; }
+.profile-character-link strong { overflow-wrap: anywhere; line-height: 1.2; }
+.profile-character-link span { color: #c5d4f5; font-size: 12px; }
+.profile-privacy { display: grid; gap: 6px; margin: 0 0 14px; padding: 10px; border: 1px dashed #8499db; border-radius: 6px; }
+.profile-privacy label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.profile-privacy input { width: 18px; height: 18px; accent-color: var(--profile-gold); }
+.profile-privacy .profile-note { margin: 0; }
+.profile-team-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px; margin-bottom: 6px;
+  border: 1px solid #8499db90; border-radius: 6px; background: #0a154d; }
+.profile-team-row span { color: #c5d4f5; font-size: 13px; }
+.profile-team-row .profile-match-team img { width: 40px; height: 40px; }
+.profile-name-link { font-weight: 700; color: #fff; text-underline-offset: 3px; }
+.profile-offline { color: #c5d4f5; font-size: 12px; }
+.profile-main { min-width: 0; }
+.profile-inline-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.profile-inline-form label { width: 100%; color: #c5d4f5; font-size: 13px; }
+.profile-inline-form input { flex: 1 1 160px; min-width: 0; min-height: 36px; padding: 6px 9px; border: 1px solid #8499db; border-radius: 5px;
+  background: #060c33; color: #fff; font: inherit; }
+.profile-inline-form button { border: 1px solid #dbe6fd; border-radius: 5px; padding: 6px 12px; min-height: 36px; background: #354aa6; color: #fff; font: inherit; cursor: pointer; }
+.profile-buddies .profile-peer .profile-button { flex: none; }
+.profile-row-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.profile-columns.is-single { grid-template-columns: 1fr; }
+.profile-columns.is-single .profile-records { max-width: 520px; }

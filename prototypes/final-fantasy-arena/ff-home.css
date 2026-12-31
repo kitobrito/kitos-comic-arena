@@ -181,6 +181,16 @@ html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-account-rank span { grid-column: 2; }
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-account-rank .ff-ladder-face { grid-column: 1; grid-row: 1 / 3; }
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-account-record { margin: 0 !important; color: var(--ff-teal) !important; }
+/* Names open profiles, and the Buddies list (kito, Dec 31). */
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-player-link { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff !important; text-decoration: none; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-player-link:hover,
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-player-link:focus-visible { color: var(--ff-gold) !important; text-decoration: underline; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-buddy-row { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-buddy-text { display: grid; min-width: 0; font: 13px/1.2 var(--ff-pixel); }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-buddy-status { color: #c5d4f5; font-size: 11px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-buddy-status.is-online { color: #9df7cc; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-buddy-requests { color: var(--ff-gold) !important; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-buddy-requests .ff-player-link { color: var(--ff-gold) !important; text-decoration: underline; }
 
 html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-hero-profile {
   display: inline-block; margin: 8px 6px; color: #fff; font: 14px var(--ff-pixel); text-underline-offset: 3px;

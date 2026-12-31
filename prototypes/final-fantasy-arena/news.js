@@ -14,6 +14,25 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-profiles-buddies-guilds',
+    id: '6a211c110000000000000167',
+    date: '2026-12-31',
+    title: 'Player profiles, buddies and guilds',
+    paragraphs: [
+      'Click any player\'s name on the home page, a guild page or your buddy list to open their profile. It shows their rank, level and current stats, their accolades (top win streak, top level, top ladder spot and top rank), their most used characters and their guild.',
+      'Your teams stay private. Your most used teams and your current team are hidden from other players until you choose to show them on your own profile.',
+      'Add buddies from their profile or by name. They accept your request, and your buddy list on the home page shows who is online.',
+      'Guilds are here, with a Top 10 Guilds list on the home page and a full Guild Ladder. Start a guild or join any guild you like, one at a time. Guild leaders can make as many roles as they want, name them, and set each one to EARNS EXP FOR GUILD or DOESN\'T EARN EXP. Members whose role earns EXP give their guild half of every Ranked EXP gain.',
+    ],
+    sections: [
+      { title: 'Player profiles', image: { src: 'art/news-profiles.jpg', alt: 'A player profile: their rank and level, guild, the Buddies button, current stats, accolades and most used characters' },
+        text: 'Open a profile from any name. Use Add buddy on it to send a buddy request.' },
+      { title: 'Guilds and roles', image: { src: 'art/news-guilds.jpg', alt: 'A guild page: the guild level and EXP, Leave guild, and the members with their roles, each marked EARNS EXP or NO EXP' },
+        text: 'A guild page shows the guild level, its members and their roles. Guild leaders give out roles and make new ones from here.' },
+    ],
+    link: { text: 'Open the Guild Ladder', href: '/fantasy/guilds' },
+  },
+  {
     key: 'ff-arena-arena-chat',
     id: '6a211c110000000000000164',
     date: '2026-12-31',
