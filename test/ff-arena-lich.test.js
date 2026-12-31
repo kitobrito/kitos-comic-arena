@@ -56,6 +56,22 @@ test('Drain steals health twice, blocks heals, and permanently weakens non-affli
   assert.equal(caster.hp, 45, 'Sword Slash loses 5 damage');
 });
 
+test('each completed Lich Drain adds a permanent 5-point non-affliction damage penalty', () => {
+  const { game, caster, victim } = setup();
+  cast(game, 0, 0, target);
+  round(game);
+  round(game);
+  cast(game, 0, 0, target);
+  const finished = round(game);
+  const [penalty] = engine.statusesOf(game, victim, 'damageDown');
+  assert.equal(penalty.amount, 10);
+  assert.equal(penalty.permanent, true);
+  assert.equal(finished.some(event => event.type === 'drain'), false);
+  nextTurn(game);
+  cast(game, 0, 0, { side: 0, slot: 0 });
+  assert.equal(caster.hp, 90, 'the target’s normal 20 damage is reduced by both stacks');
+});
+
 test('a stun interrupts Decay before its finisher or Rotting Earth is applied', () => {
   const { game, victim } = setup();
   cast(game, 0, 1, target);

@@ -40,17 +40,30 @@ function skillChanges(fighter, before, after) {
   transition(lines, 'Targets', before.target, after.target, id => nameOf(TARGETS, id));
 
   const compared = new Set();
-  for (const { path, effect, label } of tools.effectSlots(before)) {
-    const next = tools.get(after, path);
-    if (!next || isDeepStrictEqual(effect, next)) continue;
-    const prefix = `${label} — `;
-    transition(lines, `${prefix}recipient`, effect.on || 'target', next.on || 'target', id => nameOf(RECIPIENTS, id));
-    if (effect.type !== next.type) {
-      lines.push(`${prefix}${nameOfEffect(effect)} replaced by ${nameOfEffect(next)}.`);
+  const prior = new Map(tools.effectSlots(before).map(slot => [slot.path, slot]));
+  const current = new Map(tools.effectSlots(after).map(slot => [slot.path, slot]));
+  for (const path of new Set([...prior.keys(), ...current.keys()])) {
+    const effect = prior.get(path)?.effect;
+    const next = current.get(path)?.effect;
+    if (isDeepStrictEqual(effect, next)) continue;
+    const prefix = `${(current.get(path) || prior.get(path)).label} — `;
+    if (!next) {
+      lines.push(`${prefix}${nameOfEffect(effect)} removed.`);
       compared.add(path);
+      continue;
+    }
+    if (!effect) {
+      lines.push(`${prefix}${nameOfEffect(next)} added for ${nameOf(RECIPIENTS, next.on || 'target').toLowerCase()}.`);
+      compared.add(path);
+    } else {
+      transition(lines, `${prefix}recipient`, effect.on || 'target', next.on || 'target', id => nameOf(RECIPIENTS, id));
+      if (effect.type !== next.type) {
+        lines.push(`${prefix}${nameOfEffect(effect)} replaced by ${nameOfEffect(next)}.`);
+        compared.add(path);
+      }
     }
     for (const param of [...(EFFECTS[next.type]?.params || []), ...CONDITIONS]) {
-      if (effect.type !== next.type) {
+      if (effect?.type !== next.type) {
         if (next[param.key] !== undefined) lines.push(`${prefix}${param.label}: ${paramValue(param, next[param.key])}.`);
       } else {
         compared.add(`${path}.${param.key}`);
