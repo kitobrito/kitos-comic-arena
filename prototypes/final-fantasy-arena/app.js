@@ -164,12 +164,12 @@
     ? el('span', { class: 'ff-costs', 'aria-label': costs.map(cost => AETHER_INFO[cost].name).join(', ') }, costs.map(crystal))
     : el('span', { class: 'ff-costs-none' }, 'None');
 
-  function skillMeta(skill) {
+  function skillMeta(skill, showCooldown = true) {
     if (skill.empty) return el('div', { class: 'ff-skill-meta' }, el('span', {}, 'Waiting for its real skill.'));
     if (skill.passive) return el('div', { class: 'ff-skill-meta' }, el('span', {}, el('b', {}, 'Passive: '), 'Always on'));
     return el('div', { class: 'ff-skill-meta' },
       el('span', {}, el('b', {}, 'Cost: '), costCrystals(skill.cost)),
-      el('span', {}, el('b', {}, 'Cooldown: '), skill.cooldown ? String(skill.cooldown) : 'None'),
+      showCooldown ? el('span', {}, el('b', {}, 'Cooldown: '), skill.cooldown ? String(skill.cooldown) : 'None') : null,
       el('span', {}, el('b', {}, 'Classes: '), classList(skill)));
   }
 
@@ -1116,9 +1116,18 @@
     if (!battle.game) return;
     showOpponent();
   }
+  function viewedSkill(fighterUnit, index, effective = false) {
+    const base = fighterUnit.fighter.skills[index];
+    if (!battle.game) return base;
+    // Flee's slot changing to Swarm of Bats would reveal whether Flee is cooling down.
+    if (fighterUnit.side !== viewSide() && base.swap && !base.swapWhile && !base.swapWhen) return base;
+    return effective ? E.effectiveSkill(battle.game, fighterUnit, index) : E.skillAt(battle.game, fighterUnit, index);
+  }
+
   function showSkill(fighterUnit, index) {
-    const skill = battle.game ? E.skillAt(battle.game, fighterUnit, index) : fighterUnit.fighter.skills[index];
-    const live = battle.game ? E.effectiveSkill(battle.game, fighterUnit, index) : skill;
+    const skill = viewedSkill(fighterUnit, index);
+    const live = viewedSkill(fighterUnit, index, true);
+    const ownSkill = !battle.game || fighterUnit.side === viewSide();
     const notes = [];
     if (live.cost.join() !== skill.cost.join() || live.hits > 1) notes.push(`Right now it costs ${live.cost.length ? live.cost.map(cost => AETHER_INFO[cost].name).join(' + ') : 'nothing'}${live.hits > 1 ? ` and casts ${live.hits} times` : ''}.`);
     // Red Mage: her other kind of skill improved this one for this turn.
@@ -1129,7 +1138,7 @@
     const base = fighterUnit.fighter.skills[index];
     if (battle.game && base?.swap && base.swapWhile && skill === base.swap) {
       notes.push(`${modeName(fighterUnit.fighter, base.swapWhile)} is on, so this slot is ${skill.name} instead of ${base.name}.`);
-    } else if (battle.game && base?.swap && skill === base.swap) {
+    } else if (battle.game && ownSkill && base?.swap && skill === base.swap) {
       const left = Math.max(1, Math.ceil(((fighterUnit.readyBy?.[base.id] || 0) - (fighterUnit.side === E.active(battle.game) ? battle.game.turn : battle.game.turn + 1)) / 2));
       notes.push(`${base.name} is cooling down, so this slot is ${skill.name} for ${left} more turn${left === 1 ? '' : 's'}.`);
     }
@@ -1142,15 +1151,15 @@
     if (battle.game && base?.tools) notes.push(`Ninja Tools: slot 3 is ${skill.name} this turn. It changes to another tool next turn.`);
     if (battle.game && skill.requires?.stealth && !E.stealthed(battle.game, fighterUnit) && fighterUnit.alive) notes.push(`Only from Stealth: use Smoke Bomb or Kaginawa first.`);
     // Red Mage's slot 1 (kito, Dec 28): the slot keeps the cooldown of the skill she used there, whichever skill it shows now.
-    const slotLeft = battle.game && base?.jack ? E.cooldownLeft(battle.game, fighterUnit, index) : 0;
+    const slotLeft = battle.game && ownSkill && base?.jack ? E.cooldownLeft(battle.game, fighterUnit, index) : 0;
     if (slotLeft && fighterUnit.alive) notes.push(`Slot 1 is on cooldown for ${slotLeft} more turn${slotLeft === 1 ? '' : 's'}, whichever skill it changes to.`);
     if (battle.game && E.affinityMatch(fighterUnit, skill)) {
       notes.push(`It matches the ${AFFINITY_INFO[fighterUnit.affinity]?.name || fighterUnit.affinity} affinity: ${fighterUnit.fighter.passive.affinityBonus} more damage this turn.`);
     }
-    info(el('h3', {}, `${fighterUnit.fighter.name}: ${skill.name}`), el('p', { class: 'ff-rich' }, rich(skill.description)), itemsLine(skill), skillMeta(live),
+    info(el('h3', {}, `${fighterUnit.fighter.name}: ${skill.name}`), el('p', { class: 'ff-rich' }, rich(skill.description)), itemsLine(skill), skillMeta(live, ownSkill),
       ...notes.map(note => el('p', { class: 'ff-hint ff-now' }, note)));
     phoneMove({ icon: skill.icon, title: skill.name, tag: `${fighterUnit.fighter.name} Skill`,
-      lines: [el('p', { class: 'ff-rich' }, rich(skill.description)), itemsLine(skill), phoneMeta(live),
+      lines: [el('p', { class: 'ff-rich' }, rich(skill.description)), itemsLine(skill), phoneMeta(live, ownSkill),
         ...notes.map(note => el('p', { class: 'ff-hint' }, note))] });
   }
   function showPassive(fighterUnit) {
@@ -1263,11 +1272,11 @@
     return el('span', { class: `ff-costup ${where}`, title: `Costs ${extra} extra random Aether right now`,
       'aria-label': `Costs ${extra} extra random Aether right now` }, `+${extra}`);
   }
-  function phoneMeta(skill) {
+  function phoneMeta(skill, showCooldown = true) {
     if (skill.empty || skill.passive) return null;
     return el('p', { class: 'pb-meta' },
       el('b', {}, 'Cost'), costCrystals(skill.cost), el('i', {}, '|'),
-      el('b', {}, 'Cooldown'), skill.cooldown ? String(skill.cooldown) : 'None', el('i', {}, '|'),
+      showCooldown ? [el('b', {}, 'Cooldown'), skill.cooldown ? String(skill.cooldown) : 'None', el('i', {}, '|')] : null,
       el('b', {}, 'Classes'), classList(skill));
   }
   // The Selected Move box (modern layout) and the classic layout's info box show the same thing. `lines` is a list of
@@ -1417,9 +1426,9 @@
     const enemyView = battle.view === 'enemy';
     const fighterUnit = enemyView ? enemies[battle.focus.enemy] : allies[battle.focus.ally];
     const buttons = fighterUnit.fighter.skills.map((_, index) => {
-      const skill = E.skillAt(game, fighterUnit, index);
-      const live = E.effectiveSkill(game, fighterUnit, index);
-      const cooldown = E.cooldownLeft(game, fighterUnit, index);
+      const skill = viewedSkill(fighterUnit, index);
+      const live = viewedSkill(fighterUnit, index, true);
+      const cooldown = enemyView ? 0 : E.cooldownLeft(game, fighterUnit, index);
       let usable = false;
       const locked = !enemyView && battle.queue.some(entry => entry.slot === fighterUnit.slot);
       if (!enemyView && mine && !locked) {
@@ -1429,7 +1438,7 @@
       const queued = !enemyView && battle.queue.some(entry => entry.slot === fighterUnit.slot && entry.skill === index);
       const pressed = enemyView ? battle.enemyPick === index
         : Boolean(battle.picking && battle.picking.slot === fighterUnit.slot && battle.picking.skill === index);
-      // A skill on cooldown shows its turns left in the middle of its picture (enemies' skills too).
+      // A skill on cooldown shows its turns left in the middle of its picture on your side.
       const cooling = cooldown > 0 && fighterUnit.alive;
       return el('button', {
         type: 'button', 'aria-pressed': String(pressed),
@@ -1446,7 +1455,7 @@
       costUp(skill, live, 'is-phone'), ammoTag(fighterUnit, index, 'is-phone'),
       el('span', { class: 'pb-skill-name' }, skill.name),
       el('span', { class: 'pb-skill-cost' }, costCrystals(live.cost),
-        el('span', {}, cooldown && fighterUnit.alive ? `CD ${cooldown}` : live.cooldown ? `CD ${live.cooldown}` : '—'),
+        enemyView ? null : el('span', {}, cooldown && fighterUnit.alive ? `CD ${cooldown}` : live.cooldown ? `CD ${live.cooldown}` : '—'),
         ...(() => {
           const base = fighterUnit.fighter.skills[index];
           if (!base?.uses || skill !== base) return [];
@@ -1661,8 +1670,8 @@
       const passive = peeked.fighter.passive;
       peek.replaceChildren(el('p', { class: 'cl-peek-hint' }, 'Click on a skill'), el('div', { class: 'cl-peek-row' },
         ...peeked.fighter.skills.map((_, index) => {
-          const skill = E.skillAt(game, peeked, index);
-          const cooldown = E.cooldownLeft(game, peeked, index);
+          const skill = viewedSkill(peeked, index);
+          const cooldown = peeked.side === me ? E.cooldownLeft(game, peeked, index) : 0;
           const cooling = cooldown > 0 && peeked.alive;
           return el('button', { type: 'button', class: `cl-peek-skill${cooling ? ' is-cooling' : ''}`, title: skill.name, 'aria-label': `${peeked.fighter.name}: ${skill.name}`,
             onclick: () => showSkill(peeked, index) }, el('img', { src: skill.icon, alt: '' }),
@@ -3188,7 +3197,7 @@
           await aetherMoves(event, recentMove, ticks);
           break;
         case 'cooldowns':
-          if (event.delayed) number(event.target, `+${event.turns} COOLDOWN`, 'small');
+          if (event.delayed) number(event.target, event.target.side === viewSide() ? `+${event.turns} COOLDOWN` : 'COOLDOWN EXTENDED', 'small');
           await wait(event.delayed ? 220 : 0);
           break;
         case 'wake':
