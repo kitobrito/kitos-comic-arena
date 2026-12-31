@@ -52,13 +52,12 @@ test('every class kito named is listed in its tier with a short explanation', ()
   assert.deepEqual(engine.ACTION_TYPES, Object.keys(classes.action));
   assert.deepEqual(engine.TAGS, Object.keys(classes.tags));
   for (const tier of Object.values(classes)) for (const text of Object.values(tier)) assert.ok(text.length > 10 && text.length < 140);
-  // Ultimate Defense is classless apart from the Invisible tag on its sheet.
+  // Every skill in the roster has exactly one damage class and one action type, and nothing unknown.
   const known = new Set([...engine.DAMAGE_CLASSES, ...engine.ACTION_TYPES, ...engine.TAGS]);
   for (const fighter of roster) {
     for (const skill of fighter.skills.flatMap(s => [s, ...Object.values(s.jack || {}), ...(s.swap ? [s.swap] : [])])) {
-      const tierCount = skill.id === 'soldier-of-light-ultimate' ? 0 : 1;
-      assert.equal(skill.classes.filter(c => engine.DAMAGE_CLASSES.includes(c)).length, tierCount, skill.name);
-      assert.equal(skill.classes.filter(c => engine.ACTION_TYPES.includes(c)).length, tierCount, skill.name);
+      assert.equal(skill.classes.filter(c => engine.DAMAGE_CLASSES.includes(c)).length, 1, skill.name);
+      assert.equal(skill.classes.filter(c => engine.ACTION_TYPES.includes(c)).length, 1, skill.name);
       assert.ok(skill.classes.every(c => known.has(c)), `${skill.name}: ${skill.classes}`);
       assert.equal(skill.ignoresInvulnerable, undefined, `${skill.name} uses the Bypassing class now`);
       for (const mode of Object.values(skill.modes || {})) assert.equal(mode.ignoresInvulnerable, undefined);

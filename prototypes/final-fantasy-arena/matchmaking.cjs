@@ -636,7 +636,12 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
             const saved = await store.findOne({ _id: competition.id });
             if (saved) match = recoverCompetitive(saved);
             else {
-                if (competition.players.some(inBattle) || !competition.teams.every(validTeam)) return null;
+                // Previously locked tournament teams can reference a fighter removed since registration.
+                // Send these matchups to review; existing battles keep their saved roster and finish normally.
+                if (!competition.teams.every(validTeam)) {
+                    return { id: competition.id, ended: true, void: true, reason: 'A locked team contains an unavailable character.' };
+                }
+                if (competition.players.some(inBattle)) return null;
                 const users = await Promise.all(competition.players.map(username => getUsers().findOne({ username })));
                 if (!users.every(canPlay)) return null;
                 match = createMatch('tournament', users.map(profileOf), competition.teams, competition);

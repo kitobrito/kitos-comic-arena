@@ -107,10 +107,6 @@
     'knight-shield-slam': 'big-hit',              // big hit (100_se05), the shield bash
     'knight-shield-throw': 'knife-slash',         // knife slash (100_se07), the shield spinning through the air
     'knight-shield-guard': 'shield-guard',        // shield guard (108_se04), the dome
-    'soldier-of-light-wave': 'white-magic',
-    'soldier-of-light-shield': 'shield-guard',
-    'soldier-of-light-barrier': 'white-magic',
-    'soldier-of-light-ultimate': 'cloak-guard',
     'black-wizard-qake': 'big-hit',               // big hit (100_se05), the ground splitting
     'black-wizard-zap': 'thundara',               // Thundara, the lightning ball
     'black-wizard-bane': 'poison-gas',            // poison gas (107_se25), the cloud
@@ -211,15 +207,19 @@
   }
 
   // ---- Skill sounds -----------------------------------------------------------------------------------
-  // Matches created before the redesign retain their original roster.
-  const LEGACY_TIAMAT_SOUNDS = {
+  // Existing matches can retain retired fighters or older versions of their skills.
+  const LEGACY_SKILL_SOUNDS = {
+    'soldier-of-light-wave': 'white-magic',
+    'soldier-of-light-shield': 'shield-guard',
+    'soldier-of-light-barrier': 'white-magic',
+    'soldier-of-light-ultimate': 'cloak-guard',
     'tiamat-hydra-strike': 'big-claw',
     'tiamat-tri-attack': 'thundara',
     'tiamat-poison-gas': 'poison-gas',
     'tiamat-magic-resistance': 'shield-guard',
     'tiamat-wind-crystal': 'mind-blast',
   };
-  const skillFile = skill => SKILL_SOUNDS[skill?.id] || LEGACY_TIAMAT_SOUNDS[skill?.id]
+  const skillFile = skill => SKILL_SOUNDS[skill?.id] || LEGACY_SKILL_SOUNDS[skill?.id]
     || CLASS_SOUNDS[(skill?.classes || []).find(name => CLASS_SOUNDS[name])] || CLASS_SOUNDS.Physical;
   const skillSounds = {}; // file -> decoded sound, or an audio element without Web Audio
   const skillLoads = {};
