@@ -18,6 +18,7 @@
   let unlockAccount = null;
   const FAT_CHOCOBO_ID = 'barrett-wallace-tetra-disaster';
   let fatChocobo = { count: 0, goal: 8, unlocked: false, summon: 'tetra-disaster' };
+  let titanMission = { count: 0, goal: 30, unlocked: false };
   let missionState = M ? M.load() : { wins: {}, done: [] };
   // Administrators can play a mission character switched on for them on the Characters & Skills page without doing
   // the mission (kito, Dec 26). editor/edits.js says who is an administrator and which characters are switched on.
@@ -201,7 +202,7 @@
     const locked = isLocked(fighter);
     const passive = fighter.passive && { ...fighter.passive, passive: true };
     const skills = allSkills(fighter).map(skill =>
-      fatChocobo.summon === 'fat-chocobo' && skill.id === FAT_CHOCOBO_ID ? E.fatChocoboSkill(skill) : skill);
+      skill.id === FAT_CHOCOBO_ID ? E.barrettSummonSkill(skill, fatChocobo.summon) : skill);
     const skill = pick.skill === 'passive' && passive ? passive : skills[pick.skill] || skills[0];
     $('#detail').classList.toggle('has-render', Boolean(fighter.render));
     $('#detail').replaceChildren(
@@ -217,7 +218,7 @@
         el('p', { class: 'ff-detail-text ff-rich' }, rich(fighter.description)),
         fighter.blank ? el('span', { class: 'ff-tag' }, 'BLANK STARTER') : null,
         missionBox(fighter),
-        fighter.id === 'barrett-wallace' ? fatChocoboMission(false) : null,
+        fighter.id === 'barrett-wallace' ? [fatChocoboMission(false), titanMissionBox(false)] : null,
         el('div', { class: 'ff-detail-actions' },
           fighter.id === 'barrett-wallace' ? el('button', { type: 'button', class: 'ff-button', id: 'barrett-summon-open',
             'aria-haspopup': 'dialog', onclick: openBarrettSummons }, 'Summons') : null,
@@ -506,9 +507,11 @@
       now.done ? null : missionBars(now), unlockOffer(fighter),
       !now.done && accessNote(fighter) ? el('p', { class: 'ff-mission-admin' }, accessNote(fighter)) : null);
   }
-  function syncFatChocobo(next) {
-    if (!next || (next.count === fatChocobo.count && next.unlocked === fatChocobo.unlocked && next.summon === fatChocobo.summon)) return;
+  function syncBarrettSummons(next = fatChocobo, titan = titanMission) {
+    if (next.count === fatChocobo.count && next.unlocked === fatChocobo.unlocked && next.summon === fatChocobo.summon &&
+        titan.count === titanMission.count && titan.unlocked === titanMission.unlocked) return;
     fatChocobo = next;
+    titanMission = titan;
     if (!battle.game) renderSelect();
     if ($('#missions-dialog').open) renderMissions();
   }
@@ -516,6 +519,10 @@
   function openBarrettSummons() {
     const form = $('#barrett-summon-form');
     const alternate = form.elements.summon[1];
+    const titan = form.elements.summon[2];
+    titan.disabled = !titanMission.unlocked;
+    $('#barrett-titan-lock').textContent = titanMission.unlocked ? ''
+      : `Locked · ${titanMission.count}/${titanMission.goal} wins with Barrett`;
     form.elements.summon.value = fatChocobo.summon;
     alternate.disabled = !fatChocobo.unlocked;
     $('#barrett-summon-lock').textContent = fatChocobo.unlocked ? ''
@@ -536,7 +543,7 @@
       $('#barrett-summon-status').textContent = result.body?.error || 'Could not save your summon. Try again.';
       return;
     }
-    syncFatChocobo(result.body.fatChocobo);
+    syncBarrettSummons(result.body.fatChocobo, result.body.titan);
     if ($('#barrett-summon-dialog').open) $('#barrett-summon-dialog').close();
     $('#barrett-summon-open')?.focus();
   }
@@ -551,9 +558,19 @@
       : el('div', { class: `ff-mission${fatChocobo.unlocked ? ' is-done' : ''}` }, copy);
   }
 
+  function titanMissionBox(list) {
+    const copy = el('div', {}, el('h3', {}, 'Anger of the Land'),
+      el('p', {}, titanMission.unlocked ? 'Complete. Equip Anger of the Land from Barrett’s Summons menu.'
+        : 'Win 30 Practice, Quick, or Ranked battles with Barrett Wallace on your team. The wins do not have to be consecutive.'),
+      missionBar(titanMission));
+    return list ? el('section', { id: 'mission-anger-of-the-land', class: `ff-mission-row${titanMission.unlocked ? ' is-done' : ''}` },
+      el('img', { src: 'art/barrett-wallace-titan.png', alt: '' }), copy)
+      : el('div', { class: `ff-mission${titanMission.unlocked ? ' is-done' : ''}` }, copy);
+  }
+
   function renderMissions() {
     const rows = M ? M.list(roster) : [];
-    $('#missions-body').replaceChildren(el('p', { class: 'ff-hint' }, unlockBalance()), fatChocoboMission(true), ...(rows.length ? rows.map(({ fighter, mission }) => {
+    $('#missions-body').replaceChildren(el('p', { class: 'ff-hint' }, unlockBalance()), fatChocoboMission(true), titanMissionBox(true), ...(rows.length ? rows.map(({ fighter, mission }) => {
       const now = M.progress(missionState, fighter);
       return el('section', { class: `ff-mission-row${now.done ? ' is-done' : ''}` },
         el('img', { src: fighter.portrait, alt: '' }),
@@ -561,7 +578,7 @@
           el('p', { class: 'ff-hint' }, `Reward: ${fighter.name}`), missionBars(now), unlockOffer(fighter),
           !now.done && accessNote(fighter) ? el('p', { class: 'ff-mission-admin' }, accessNote(fighter)) : null));
     }) : [el('p', {}, 'No missions yet.')]),
-    el('p', { class: 'ff-hint' }, 'The Dark Elf trial, The Fat Chocobo, and Character Unlock Points are saved to your account. Other mission progress is saved in this browser.'));
+    el('p', { class: 'ff-hint' }, 'The Dark Elf trial, Barrett’s summon missions, and Character Unlock Points are saved to your account. Other mission progress is saved in this browser.'));
   }
 
   function renderLegend() {
@@ -593,7 +610,7 @@
     battle.mode = pick.mode;
     battle.names = pick.mode === 'bot' ? ['You', 'Computer'] : ['Player 1', 'Player 2'];
     battle.side = 0; battle.online = null; battle.players = null;
-    battle.game = E.create({ teams: [pick.team.slice(), others], roster, fatChocobo: [fatChocobo.summon === 'fat-chocobo'], firstSide: Math.random() < 0.5 ? 0 : 1 });
+    battle.game = E.create({ teams: [pick.team.slice(), others], roster, barrettSummons: [fatChocobo.summon], firstSide: Math.random() < 0.5 ? 0 : 1 });
     enterBattle();
   }
 
@@ -2930,7 +2947,7 @@
             const start = battle.cinematicStart ?? performance.now();
             battle.cinematicEnd = start + presentation.duration;
             const opponents = [];
-            if (event.cinematic === 'fat-chocobo') {
+            if (event.cinematic === 'fat-chocobo' || event.cinematic === 'anger-of-the-land') {
               const outcomes = [];
               for (const item of events.slice(at + 1)) {
                 if (item.type === 'cast') break;
@@ -2969,7 +2986,7 @@
             const spec = unit(event.target)?.fighter.sprite;
             hurting.set(shownKey(event.target), fx(() => Scene.play(event.target, spec?.heavy && event.amount >= spec.heavy ? 'heavy' : 'hurt')));
           }
-          if (!['Tetra Disaster (Summon)', 'The Fat Chocobo'].includes(recentMove?.skill)) await wait(260);
+          if (!['Tetra Disaster (Summon)', 'The Fat Chocobo', 'Anger of the Land'].includes(recentMove?.skill)) await wait(260);
           break;
         case 'steelskinEnd':
           await within(fx(() => Scene.play(event.target, 'release')), 650);
@@ -3799,7 +3816,7 @@
     if (!state || !state.me) return;
     online.me = state.me;
     syncTrial(state.astosTrial);
-    syncFatChocobo(state.fatChocobo);
+    syncBarrettSummons(state.fatChocobo, state.titan);
     syncUnlocks(state.unlocks);
     online.queue = state.queue;
     const hadInvites = online.invites.map(invite => invite.from).join();
@@ -3982,18 +3999,22 @@
   async function showOnlineResult(id) {
     const wasReady = Boolean(missionState.astosTrial?.ready);
     const hadFatChocobo = fatChocobo.unlocked;
+    const hadTitan = titanMission.unlocked;
     for (let attempt = 0; attempt < 5; attempt++) {
       const result = await api('state');
       const view = result.body?.match;
       if (result.ok) {
         online.me = result.body.me;
         syncTrial(result.body.astosTrial);
-        syncFatChocobo(result.body.fatChocobo);
+        syncBarrettSummons(result.body.fatChocobo, result.body.titan);
         syncUnlocks(result.body.unlocks);
       }
       if (!view || view.id !== id || battle.online?.id !== id) return;
       if (fatChocobo.unlocked && !hadFatChocobo) {
         $('#end-mission').replaceChildren(el('p', {}, 'The Fat Chocobo is unlocked. Open Summons on Barrett’s character panel to choose which summon to use.'));
+      }
+      if (titanMission.unlocked && !hadTitan) {
+        $('#end-mission').append(el('p', {}, 'Anger of the Land is unlocked. Equip it from Barrett’s Summons menu.'));
       }
       const trial = result.body.astosTrial;
       if (trial?.ready && !wasReady) {
@@ -4064,13 +4085,13 @@
 
   // A character's kit in a news post, laid out like the character select shows it.
   // `only`: a list of skill ids (a Rework's news post shows only the skills it changed).
-  function kitCard(id, only = null, includePassive = false, fatChocobo = false) {
+  function kitCard(id, only = null, includePassive = false, summon = null) {
     const fighter = byId.get(id);
     if (!fighter) return null;
     const entries = [
       ...(fighter.passive && (!only || includePassive) ? [{ ...fighter.passive, passive: true }] : []),
       ...allSkills(fighter).filter(skill => !only || only.includes(skill.id))
-        .map(skill => fatChocobo && skill.id === FAT_CHOCOBO_ID ? E.fatChocoboSkill(skill) : skill),
+        .map(skill => summon && skill.id === FAT_CHOCOBO_ID ? E.barrettSummonSkill(skill, summon) : skill),
     ];
     return el('section', { class: 'ff-news-kit' },
       fighter.render ? el('img', { class: 'ff-news-render', src: fighter.render, alt: fighter.name }) : null,
@@ -4085,7 +4106,7 @@
   // A short part of a post: a title and a line or a few points, with a picture or a character's kit.
   function newsSection(section) {
     if (section.character) {
-      const card = kitCard(section.character, section.skills, section.passive, section.fatChocobo);
+      const card = kitCard(section.character, section.skills, section.passive, section.summon || (section.fatChocobo ? 'fat-chocobo' : null));
       // The section's short line takes the place of the character's longer description.
       if (card && section.text) card.querySelector('.ff-news-kit-head p:not(.ff-news-unlock)').textContent = section.text;
       return card;
@@ -4166,7 +4187,7 @@
     });
     $('#barrett-summon-form').addEventListener('submit', equipBarrettSummon);
     $('#open-missions').addEventListener('click', () => { renderMissions(); $('#missions-dialog').showModal(); });
-    if (new URLSearchParams(location.search).get('mission') === 'fat-chocobo') $('#open-missions').click();
+    if (['fat-chocobo', 'anger-of-the-land'].includes(new URLSearchParams(location.search).get('mission'))) $('#open-missions').click();
     document.querySelectorAll('dialog [data-close]').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape' && battle.picking) { battle.picking = null; sfx('cancel'); renderBattle(); return; }

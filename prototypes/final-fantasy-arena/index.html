@@ -18,8 +18,8 @@
   <!-- The character editor's saved changes (Characters & Skills page), laid on roster.js. -->
   <script defer src="editor/edits.js"></script>
   <script defer src="missions.js?v=10"></script>
-  <script defer src="engine.js?v=57"></script>
-  <script defer src="news.js?v=167"></script>
+  <script defer src="engine.js?v=58"></script>
+  <script defer src="news.js?v=168"></script>
   <script defer src="news-posts.js?v=3"></script>
   <script defer src="../scripts/battle-fx.js" data-asset-root="../"></script>
   <script defer src="../scripts/energy-fx.js?v=energy-fx-ff-1"></script>
@@ -31,8 +31,8 @@
   <!-- Ranks: a name and hat for every 5 levels (ranks.js), for the battle hats and the player card. -->
   <script defer src="ranks.js?v=1"></script>
   <script defer src="appearance.js?v=2"></script>
-  <script defer src="tetra-disaster.js?v=2"></script>
-  <script defer src="app.js?v=112"></script>
+  <script defer src="tetra-disaster.js?v=3"></script>
+  <script defer src="app.js?v=113"></script>
   <script defer src="/fantasy-arena/tournament-nav.js?v=1"></script>
 </head>
 <body class="arena-mode-ff" data-energy-word="AETHER">
@@ -491,6 +491,11 @@
           <input type="radio" name="summon" value="fat-chocobo" aria-describedby="barrett-summon-lock">
           <img src="art/barrett-wallace-fat-chocobo.png" alt="">
           <span>The Fat Chocobo <small id="barrett-summon-lock"></small></span>
+        </label>
+        <label>
+          <input type="radio" name="summon" value="anger-of-the-land" aria-describedby="barrett-titan-lock">
+          <img src="art/barrett-wallace-titan.png" alt="">
+          <span>Anger of the Land <small id="barrett-titan-lock"></small></span>
         </label>
       </fieldset>
       <p id="barrett-summon-status" class="ff-hint" role="status"></p>

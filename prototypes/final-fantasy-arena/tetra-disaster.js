@@ -6,6 +6,7 @@
   const videos = new Map();
   const cave = new Image();
   const cover = new Image();
+  const titan = new Image();
   const fighterSheets = new Map();
   const celWidth = 188, celHeight = 165;
   let active = null;
@@ -14,17 +15,19 @@
     if (videos.has(name)) return videos.get(name);
     if (!casting.hasAttribute('src')) casting.src = 'art/sprites/barrett-wallace-summon.png?v=1';
     const fat = name === 'fat-chocobo';
-    const media = document.createElement(fat ? 'audio' : 'video');
+    const isTitan = name === 'anger-of-the-land';
+    const media = document.createElement(fat || isTitan ? 'audio' : 'video');
     media.playsInline = true;
     media.preload = 'auto';
     media.className = 'ff-tetra-movie';
     media.setAttribute('aria-hidden', 'true');
-    media.src = `art/sprites/barrett-wallace-${name}.${fat ? 'mp3' : 'mp4'}?v=1`;
+    media.src = `art/sprites/barrett-wallace-${name}.${fat || isTitan ? 'mp3' : 'mp4'}?v=1`;
     videos.set(name, media);
     if (fat) {
       cave.src = 'art/sprites/barrett-wallace-fat-chocobo.webp?v=2';
       cover.src = 'art/sprites/barrett-wallace-fat-chocobo-cover.png?v=2';
     }
+    if (isTitan) titan.src = 'art/sprites/barrett-wallace-anger-of-the-land.webp?v=1';
     return media;
   }
 
@@ -59,37 +62,78 @@
     if (!((cel >= 25 && cel <= 30) || cel >= 41)) return;
     context.save();
     context.scale(2, 2);
-    const results = cel >= 41;
+    drawOpponents(context, opponents, slot => ({
+      x: celWidth / 2 + (slot - (opponents.length - 1) / 2) * 52, y: 147, size: 47,
+    }), cel >= 41 ? Math.min(8, (elapsed - 7900) / 120) : null);
+    if (cel >= 27 && cel <= 30 && cover.naturalWidth) {
+      context.drawImage(cover, (cel - 27) * celWidth, 0, celWidth, celHeight, 0, 0, celWidth, celHeight);
+    }
+    context.restore();
+  }
+
+  function drawOpponents(context, opponents, position, rise) {
     opponents.forEach((opponent, slot) => {
-      const x = celWidth / 2 + (slot - (opponents.length - 1) / 2) * 52;
+      const { x, y, size } = position(slot);
       const image = opponentSheet(opponent);
       const spec = opponent.spec;
       if (image.naturalWidth) {
         context.save();
-        context.translate(x, 147);
+        context.translate(x, y);
         if (spec && opponent.facesRight) context.scale(-1, 1);
-        const scale = spec ? Math.min(46 / spec.w, 47 / spec.h) : 36 / image.naturalHeight;
+        const scale = spec ? Math.min(size / spec.w, size / spec.h) : size / image.naturalHeight;
         if (spec) context.drawImage(image, 0, 0, spec.w, spec.h, -(spec.ax ?? spec.w / 2) * scale,
           -(spec.feet ?? spec.h) * scale, spec.w * scale, spec.h * scale);
-        else context.drawImage(image, -18, -36, 36, 36);
+        else context.drawImage(image, -size / 2, -size, size, size);
         context.restore();
       }
-      if (!results) return;
+      if (rise === null) return;
       context.textAlign = 'center';
       context.lineWidth = 2.8;
       context.strokeStyle = '#190f18';
       const lines = [opponent.damage > 0 && [`-${opponent.damage} HP`, '#ff7377'],
         opponent.stunned && ['STUNNED', '#ffe289']].filter(Boolean);
       lines.forEach(([text, color], line) => {
-        const y = 80 + line * 13 - Math.min(8, (elapsed - 7900) / 120);
+        const textY = y - size - 20 + line * 13 - rise;
         context.font = 'bold 10px monospace';
         context.fillStyle = color;
-        context.strokeText(text, x, y);
-        context.fillText(text, x, y);
+        context.strokeText(text, x, textY);
+        context.fillText(text, x, textY);
       });
     });
-    if (cel >= 27 && cel <= 30 && cover.naturalWidth) {
-      context.drawImage(cover, (cel - 27) * celWidth, 0, celWidth, celHeight, 0, 0, celWidth, celHeight);
+  }
+
+  // Each entry follows a point on the visible top face, with space for up to three opposing fighters.
+  const slab = [
+    [95,116,54,3], [93,107,58,4], [93,95,65,5], [93,81,69,7], [92,69,70,9], [91,42,69,12],
+    [90,40,67,11], [90,42,67,11], [90,45,66,12], [92,46,65,12], [94,44,64,13],
+    [95,34,63,13], [97,24,61,13], [99,16,58,13], [102,16,55,13], [104,14,54,13],
+  ];
+
+  function drawTitan(canvas, elapsed, opponents) {
+    if (!titan.naturalWidth) return;
+    const context = canvas.getContext('2d');
+    const width = 186;
+    const height = 134;
+    const headroom = 22;
+    const phases = [[3000, 4800, 1, 8], [4800, 7100, 9, 16], [7100, 9000, 17, 24],
+      [9000, 10250, 25, 32], [10250, 12250, 33, 40], [12250, 14850, 41, 48]];
+    const [from, to, first, last] = phases.find(phase => elapsed < phase[1]) || phases.at(-1);
+    const cel = Math.min(last, first + Math.floor((elapsed - from) / (to - from) * (last - first + 1)));
+    canvas.dataset.cel = cel;
+    const column = (cel - 1) % 8 * width;
+    const row = Math.floor((cel - 1) / 8) * height;
+    context.save();
+    context.scale(2, 2);
+    context.imageSmoothingEnabled = false;
+    context.drawImage(titan, column, row, width, 8, 0, 0, width, headroom);
+    context.drawImage(titan, column, row, width, height, 0, headroom, width, height);
+    const anchor = slab[cel - 27];
+    if (anchor) {
+      const [x, y, spread, tilt] = anchor;
+      drawOpponents(context, opponents, slot => {
+        const offset = (slot - (opponents.length - 1) / 2) * Math.min(35, spread / 1.5);
+        return { x: x + offset, y: headroom + y - offset * tilt / spread, size: 29 };
+      }, null);
     }
     context.restore();
   }
@@ -101,10 +145,12 @@
     const video = preload(name);
     const { duration, impact, portal } = E.summonPresentation(name);
     const fat = name === 'fat-chocobo';
-    const movie = fat ? document.createElement('canvas') : video;
-    if (fat) {
-      movie.width = 2 * celWidth;
-      movie.height = 2 * celHeight;
+    const isTitan = name === 'anger-of-the-land';
+    const illustrated = fat || isTitan;
+    const movie = illustrated ? document.createElement('canvas') : video;
+    if (illustrated) {
+      movie.width = 2 * (isTitan ? 186 : celWidth);
+      movie.height = 2 * (isTitan ? 156 : celHeight);
       movie.className = 'ff-tetra-movie';
       movie.setAttribute('aria-hidden', 'true');
       opponents.forEach(opponentSheet);
@@ -123,7 +169,7 @@
     root.className = `ff-tetra ${visible ? '' : 'ff-tetra-full'}`;
     root.setAttribute('aria-label', title);
     root.append(movie);
-    if (fat) {
+    if (illustrated) {
       video.hidden = true;
       root.append(video);
     }
@@ -174,15 +220,15 @@
       }
       if (elapsed >= 0 && first && video.readyState >= 2) {
         first = false;
-        if (!fat || elapsed < video.duration) video.currentTime = elapsed;
-        if (!fat || elapsed < video.duration) video.play().catch(() => {
+        if (!illustrated || elapsed < video.duration) video.currentTime = elapsed;
+        if (!illustrated || elapsed < video.duration) video.play().catch(() => {
           if (active !== finish) return;
           video.muted = true;
           return video.play().catch(() => {});
         }).then(() => { readyToPlay = !video.paused; });
       }
       if (elapsed >= 0) {
-        if (readyToPlay && (!fat || elapsed < video.duration) && video.readyState >= 2 && Math.abs(video.currentTime - elapsed) > .5 && !video.seeking) video.currentTime = elapsed;
+        if (readyToPlay && (!illustrated || elapsed < video.duration) && video.readyState >= 2 && Math.abs(video.currentTime - elapsed) > .5 && !video.seeking) video.currentTime = elapsed;
         // The encoded portal and beast share one track with the provided audio. Casting cels use that same cue clock.
         if (elapsed < portal / 1000) {
           const i = Math.min(19, Math.max(0, Math.floor(elapsed / (portal / 1000) * 20)));
@@ -195,9 +241,10 @@
           canvas.hidden = true;
           root.classList.remove('ff-tetra-wait');
           if (fat) drawChocobo(movie, elapsed * 1000, opponents);
+          if (isTitan) drawTitan(movie, elapsed * 1000, opponents);
         }
       }
-      const mediaTime = readyToPlay && !fat ? video.currentTime : elapsed;
+      const mediaTime = readyToPlay && !illustrated ? video.currentTime : elapsed;
       if (!struck && (mediaTime >= impact / 1000 || elapsed >= impact / 1000 + .4)) {
         struck = true;
         root.classList.add('ff-tetra-wait');
