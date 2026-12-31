@@ -52,27 +52,26 @@
 
   function drawChocobo(canvas, elapsed, opponents) {
     if (!cave.naturalWidth) return;
-    const context = canvas.getContext('2d');
-    if (!context) return;
-    context.imageSmoothingEnabled = false;
+    const fit = fitIllustration(canvas, celWidth, celHeight);
+    if (!fit) return;
     const cel = chocoboCel(elapsed);
     canvas.dataset.cel = cel;
     const i = cel - 1;
-    context.drawImage(cave, (i % 8) * celWidth, Math.floor(i / 8) * celHeight, celWidth, celHeight,
-      0, 0, canvas.width, canvas.height);
+    const sky = cel >= 13 && cel <= 24;
+    const paddingColumn = sky ? 4 * celWidth : 0;
+    const paddingRow = sky ? celHeight : 0;
+    fit.drawPadding(cave, paddingColumn, paddingRow, 24);
+    fit.draw(cave, (i % 8) * celWidth, Math.floor(i / 8) * celHeight);
     if (!((cel >= 25 && cel <= 30) || cel >= 41)) return;
-    context.save();
-    context.scale(2, 2);
-    drawOpponents(context, opponents, slot => ({
-      x: celWidth / 2 + (slot - (opponents.length - 1) / 2) * 52, y: 147, size: 47,
-    }), cel >= 41 ? Math.min(8, (elapsed - 7900) / 120) : null);
-    if (cel >= 27 && cel <= 30 && cover.naturalWidth) {
-      context.drawImage(cover, (cel - 27) * celWidth, 0, celWidth, celHeight, 0, 0, celWidth, celHeight);
-    }
-    context.restore();
+
+    drawOpponents(fit.context, opponents, slot => ({
+      x: fit.x(celWidth / 2 + (slot - (opponents.length - 1) / 2) * 52),
+      y: fit.y(147), size: 47 * fit.scale,
+    }), cel >= 41 ? Math.min(8, (elapsed - 7900) / 120) : null, fit.scale);
+    if (cel >= 27 && cel <= 30 && cover.naturalWidth) fit.draw(cover, (cel - 27) * celWidth, 0);
   }
 
-  function drawOpponents(context, opponents, position, rise) {
+  function drawOpponents(context, opponents, position, rise, scale = 1) {
     opponents.forEach((opponent, slot) => {
       const { x, y, size } = position(slot);
       const image = opponentSheet(opponent);
@@ -89,13 +88,13 @@
       }
       if (rise === null) return;
       context.textAlign = 'center';
-      context.lineWidth = 2.8;
+      context.lineWidth = 2.8 * scale;
       context.strokeStyle = '#190f18';
       const lines = [opponent.damage > 0 && [`-${opponent.damage} HP`, '#ff7377'],
         opponent.stunned && ['STUNNED', '#ffe289']].filter(Boolean);
       lines.forEach(([text, color], line) => {
-        const textY = y - size - 20 + line * 13 - rise;
-        context.font = 'bold 10px monospace';
+        const textY = y - size + (-20 + line * 13 - rise) * scale;
+        context.font = `bold ${10 * scale}px monospace`;
         context.fillStyle = color;
         context.strokeText(text, x, textY);
         context.fillText(text, x, textY);
@@ -110,30 +109,55 @@
     [95,34,63,13], [97,24,61,13], [99,16,58,13], [102,16,55,13], [104,14,54,13],
   ];
 
-  function drawTitan(canvas, elapsed, opponents) {
-    if (!titan.naturalWidth) return;
-    const { width, height, headroom } = titanCel;
+  function fitIllustration(canvas, width, height) {
     const panelWidth = canvas.clientWidth;
     const panelHeight = canvas.clientHeight;
-    if (!panelWidth || !panelHeight) return;
+    if (!panelWidth || !panelHeight) return null;
     const viewWidth = Math.max(1, Math.round(panelWidth / panelHeight * height));
     if (canvas.width !== viewWidth * 2) canvas.width = viewWidth * 2;
     const context = canvas.getContext('2d');
+    if (!context) return null;
+    context.setTransform(2, 0, 0, 2, 0, 0);
+    context.imageSmoothingEnabled = false;
 
-    // Keep the middle of the shot at its original proportions. Ease the extra width into
-    // the scenery at the edges, so neither at the lift nor at the impact is anything cropped.
+    // Keep the center proportional and ease extra width into the scenery at the edges.
+    // In narrow panels scale both axes, then extend the sky and ground.
     const halfWidth = width / 2;
     const center = viewWidth / 2;
-    const centerScale = Math.min(1, viewWidth / width);
-    const extra = center - halfWidth * centerScale;
-    const sceneHeight = height * centerScale;
+    const scale = Math.min(1, viewWidth / width);
+    const extra = center - halfWidth * scale;
+    const sceneHeight = height * scale;
     const top = (height - sceneHeight) / 2;
     function screenX(x) {
       const offset = x - halfWidth;
       const edge = Math.max(0, Math.abs(offset) - 45) / (halfWidth - 45);
-      return center + offset * centerScale + Math.sign(offset) * extra * edge * edge;
+      return center + offset * scale + Math.sign(offset) * extra * edge * edge;
     }
+    return {
+      context, scale, x: screenX, y: y => top + y * scale,
+      drawPadding(image, column, row, skyHeight) {
+        if (top <= 0) return;
+        context.drawImage(image, column, row, width, skyHeight, 0, 0, viewWidth, top);
+        context.drawImage(image, column, row + height - 20, width, 20, 0, top + sceneHeight, viewWidth, top);
+      },
+      draw(image, column, row) {
+        for (let x = 0; x < width; x += 3) {
+          const right = Math.min(width, x + 3);
+          const leftPixel = Math.round(screenX(x) * 2) / 2;
+          const rightPixel = Math.round(screenX(right) * 2) / 2;
+          if (rightPixel > leftPixel) {
+            context.drawImage(image, column + x, row, right - x, height, leftPixel, top, rightPixel - leftPixel, sceneHeight);
+          }
+        }
+      },
+    };
+  }
 
+  function drawTitan(canvas, elapsed, opponents) {
+    if (!titan.naturalWidth) return;
+    const { width, height, headroom } = titanCel;
+    const fit = fitIllustration(canvas, width, height);
+    if (!fit) return;
     const phases = [[3000, 4800, 1, 8], [4800, 7100, 9, 16], [7100, 9000, 17, 24],
       [9000, 10250, 25, 32], [10250, 12250, 33, 40], [12250, 14850, 41, 48]];
     const [from, to, first, last] = phases.find(phase => elapsed < phase[1]) || phases.at(-1);
@@ -141,31 +165,16 @@
     canvas.dataset.cel = cel;
     const column = (cel - 1) % 8 * width;
     const row = Math.floor((cel - 1) / 8) * height;
-    context.save();
-    context.scale(2, 2);
-    context.imageSmoothingEnabled = false;
-    if (top > 0) {
-      // A narrow Classic panel keeps the shot proportional and continues the sky and ground.
-      context.drawImage(titan, 0, 0, width, headroom, 0, 0, viewWidth, top);
-      context.drawImage(titan, 0, height - 20, width, 20, 0, top + sceneHeight, viewWidth, top);
-    }
-    for (let x = 0; x < width; x += 3) {
-      const right = Math.min(width, x + 3);
-      const leftPixel = Math.round(screenX(x) * 2) / 2;
-      const rightPixel = Math.round(screenX(right) * 2) / 2;
-      if (rightPixel > leftPixel) {
-        context.drawImage(titan, column + x, row, right - x, height, leftPixel, top, rightPixel - leftPixel, sceneHeight);
-      }
-    }
+    fit.drawPadding(titan, 0, 0, headroom);
+    fit.draw(titan, column, row);
     const anchor = slab[cel - 27];
     if (anchor) {
       const [x, y, spread, tilt] = anchor;
-      drawOpponents(context, opponents, slot => {
+      drawOpponents(fit.context, opponents, slot => {
         const offset = (slot - (opponents.length - 1) / 2) * Math.min(35, spread / 1.5);
-        return { x: screenX(x + offset), y: top + (headroom + y + 3 - offset * tilt / spread) * centerScale, size: 29 * centerScale };
+        return { x: fit.x(x + offset), y: fit.y(headroom + y + 3 - offset * tilt / spread), size: 29 * fit.scale };
       }, null);
     }
-    context.restore();
   }
 
   function stop() { active?.(); }
@@ -181,7 +190,7 @@
     if (illustrated) {
       movie.width = 2 * (isTitan ? titanCel.width : celWidth);
       movie.height = 2 * (isTitan ? titanCel.height : celHeight);
-      movie.className = isTitan ? 'ff-tetra-movie ff-titan-movie' : 'ff-tetra-movie';
+      movie.className = 'ff-tetra-movie ff-illustrated-summon';
       movie.setAttribute('aria-hidden', 'true');
       opponents.forEach(opponentSheet);
     }

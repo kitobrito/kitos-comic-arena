@@ -14,6 +14,14 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-fat-chocobo-framing',
+    id: '6a211c11000000000000017a',
+    date: '2026-12-31',
+    title: 'The Fat Chocobo fills the battle panel',
+    paragraphs: ['The Fat Chocobo now fills the battle panel in Modern and Classic. The animation keeps the surviving enemies and their damage and stun labels in view.'],
+    link: { text: 'Open The Fat Chocobo mission', href: '/fantasy-arena/?mission=fat-chocobo' },
+  },
+  {
     key: 'ff-arena-private-cooldowns',
     id: '6a211c110000000000000179',
     date: '2026-12-31',
