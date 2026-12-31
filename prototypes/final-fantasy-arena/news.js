@@ -14,6 +14,14 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-private-cooldowns',
+    id: '6a211c110000000000000179',
+    date: '2026-12-31',
+    title: 'Enemy cooldowns are hidden in battle',
+    paragraphs: ['Modern and Classic battles show cooldowns for your team only. You can still inspect enemy skill descriptions, and the character roster still lists each skill’s base cooldown.'],
+    link: { text: 'Open Fantasy Arena', href: '/fantasy-arena/' },
+  },
+  {
     key: 'ff-arena-titan-framing',
     id: '6a211c110000000000000178',
     date: '2026-12-31',
