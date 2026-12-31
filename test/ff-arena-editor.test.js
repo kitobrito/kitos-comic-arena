@@ -476,3 +476,35 @@ test('balance edits share one private draft in save order until an admin publish
   assert.equal(await getDraft(restarted), null);
   assert.equal(byId('warrior').skills[0].effects[0].amount, 35, 'discarding the news leaves the balance changes live');
 });
+
+test('administrators can save and undo existing mission names, goals and ranks through the editor', async () => {
+  const { db, editor } = setup();
+  const path = '/characters/ninja';
+  const original = structuredClone(byId('ninja').mission);
+  const mission = { name: 'Night Trial', wins: 7, streak: 3, minLevel: 6 };
+  const denied = await call(editor, 'PUT', path, { mission }, { user: { username: 'tester', role: 'player', finalFantasyArenaTester: true } });
+  assert.equal(denied.status, 403);
+  const invalid = await call(editor, 'PUT', path, { mission: { ...mission, wins: 2, minLevel: 5 } });
+  assert.equal(invalid.status, 400);
+  assert.match(invalid.json().error, /consecutive wins.*required rank/i);
+  const saved = await call(editor, 'PUT', path, { mission });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.json().balanceDraft, true);
+  assert.equal(db.stores.ff_character_edits[0].mission.name, 'Night Trial');
+  assert.deepEqual(byId('ninja').mission, {
+    ...original, ...mission, text: 'Win 7 battles with Thief on your team in Ranked or Quick games. The wins must include 3 in a row.',
+  });
+  assert.equal(byId('ninja').unlock, 'Mission: Night Trial');
+
+  const reloaded = createEditor({ resolveUser: async req => req.user, getCollection: db.collection, retryMs: 0 });
+  const page = await call(reloaded, 'GET', '/edits.js');
+  assert.match(page.body, /Night Trial/);
+  const { draft } = (await call(editor, 'GET', '/news/draft')).json();
+  assert.match(draft.content, /Stalker Of The Night → Night Trial/);
+  assert.match(draft.content, /Adventurer \(Level 1\) → Thief \(Level 6\)/);
+  assert.match(draft.content, /Consecutive wins: None → 3/);
+
+  const reset = await call(editor, 'DELETE', path);
+  assert.equal(reset.status, 200);
+  assert.deepEqual(byId('ninja').mission, original);
+});

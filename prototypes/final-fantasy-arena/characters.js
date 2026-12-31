@@ -720,13 +720,40 @@
     };
   }
 
+  function missionEditor(mission) {
+    var ranks = window.FFArenaRanks;
+    var missions = window.FFArenaMissions;
+    var set = el('fieldset', 'ff-ed-skill');
+    set.appendChild(el('legend', '', 'Unlock mission'));
+    var name = input(mission.name); name.maxLength = 60; name.required = true;
+    var wins = input(mission.wins, 'number'); wins.min = 1; wins.max = 100;
+    var streak = input(mission.streak || 0, 'number'); streak.min = 0; streak.max = 100;
+    var rank = el('select', 'ff-ed-input');
+    ranks.bands.forEach(function (band, index) {
+      var level = index * 5 + 1;
+      var price = missions.unlockPrice({ minLevel: level });
+      var option = el('option', '', band.name + ' · Level ' + level + ' · ' + price + ' points');
+      option.value = level;
+      rank.appendChild(option);
+    });
+    rank.value = String(missions.requiredLevel(mission));
+    var goals = el('div', 'ff-ed-row');
+    goals.append(field('Total wins', wins, 'Wins in eligible battles needed to complete the mission.'),
+      field('Consecutive wins', streak, 'Set to 0 for no streak requirement.'));
+    set.append(field('Mission name', name), goals,
+      field('Required rank', rank, 'Players need this rank to progress in the mission or buy the character with points.'));
+    return { node: set, read: function () {
+      return { name: name.value, wins: wins.valueAsNumber, streak: streak.valueAsNumber, minLevel: Number(rank.value) };
+    } };
+  }
+
   var catalogLoading;
   function openEditor(id) {
     if (!adminUnlock.admin) return;
     if (!window.FFArenaMaker) {
       catalogLoading = catalogLoading || new Promise(function (resolve, reject) {
         var script = el('script');
-        script.src = '/fantasy-arena/maker-catalog.js?v=28';
+        script.src = '/fantasy-arena/maker-catalog.js?v=31';
         script.onload = resolve;
         script.onerror = reject;
         document.head.appendChild(script);
@@ -745,7 +772,7 @@
     var form = el('form', 'ff-ed');
     form.noValidate = true;
     form.appendChild(el('h2', 'ff-ed-title', 'Edit ' + fighter.name));
-    form.appendChild(el('p', 'ff-ed-intro', 'Saved changes go live for new battles. Skill and passive changes also go into the shared balance news draft. Update the description when you change an effect or its target.'));
+    form.appendChild(el('p', 'ff-ed-intro', 'Saved changes go live for new battles. Skill, passive, and mission changes also go into the shared balance news draft. Update the description when you change an effect or its target.'));
 
     var who = el('fieldset', 'ff-ed-skill');
     who.appendChild(el('legend', '', 'Character'));
@@ -758,6 +785,8 @@
     if (render) pictures.appendChild(render);
     who.append(field('Name', name), field('Description', description), pictures);
     form.appendChild(who);
+    var mission = fighter.mission ? missionEditor(fighter.mission) : null;
+    if (mission) form.appendChild(mission.node);
 
     var passive = null;
     if (base.passive) {
@@ -841,6 +870,7 @@
       if (portrait.smooth) body.portraitSmooth = portrait.smooth;
       if (render) body.render = render.value;
       if (passive) body.passive = passive();
+      if (mission) body.mission = mission.read();
       skills.forEach(function (entry) { body.skills[entry.id] = entry.read(); });
       save.disabled = true;
       message(status, 'Saving…');

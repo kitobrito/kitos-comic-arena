@@ -1394,7 +1394,7 @@
   };
 
   const barrettWallace = {
-    id: 'barrett-wallace', group: 'job', name: 'Barrett Wallace (FF7)', job: 'Job', unlock: 'None',
+    id: 'barrett-wallace', group: 'job', name: 'Barrett Wallace (FF7)', job: 'Hero', unlock: 'None',
     description: 'The leader of Avalanche builds his Limit as the fight heats up, then unleashes it through his gun-arm or a devastating summon.',
     portrait: 'art/barrett-wallace-face-pixel.png', render: 'art/barrett-wallace-full-body-pixel.png',
     mainAether: 'strength',
