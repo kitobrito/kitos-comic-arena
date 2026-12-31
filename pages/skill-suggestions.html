@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>Balance Suggestions</title>
+  <!-- Balance suggestions (skill-suggestions.cjs, kito Dec 31): what players sent from the button on each skill of
+       the four arenas' character pages. Admins only: the server sends the list to admin accounts and nobody else. -->
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #1b1f2a; color: #1d1d1d; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .page { max-width: 920px; margin: 0 auto; padding: 18px 14px 40px; }
+    .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; color: #fff; }
+    h1 { margin: 0; font-size: 24px; }
+    .top a { color: #ffd27a; }
+    .intro { color: #cdd3e0; margin: 6px 0 14px; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .tab, .chip { border: 1px solid #56607a; background: #2a3142; color: #fff; border-radius: 999px; padding: 7px 13px; font: 600 14px system-ui, -apple-system, sans-serif; cursor: pointer; }
+    .tab[aria-pressed="true"], .chip[aria-pressed="true"] { background: #ff9400; border-color: #ff9400; color: #1d1d1d; }
+    .tab .n { display: inline-block; min-width: 20px; margin-left: 6px; padding: 0 6px; border-radius: 10px; background: #d4222a; color: #fff; font-size: 12px; line-height: 18px; text-align: center; }
+    .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; }
+    .search { flex: 1 1 200px; min-width: 0; padding: 8px 10px; border: 1px solid #56607a; border-radius: 8px; background: #fff; font: 16px system-ui, -apple-system, sans-serif; }
+    .focus { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; padding: 8px 12px; border-radius: 8px; background: #2a3142; color: #fff; }
+    .focus button { border: 0; background: none; color: #ffd27a; text-decoration: underline; cursor: pointer; font: inherit; padding: 0; }
+    .status { color: #cdd3e0; }
+    .list { display: grid; gap: 10px; }
+    .item { padding: 12px 14px; border-radius: 10px; background: #fffdf6; border-left: 6px solid #ff9400; }
+    .item.is-handled { border-left-color: #8a93a8; background: #eef0f5; }
+    .item h2 { margin: 0; font-size: 17px; }
+    .item h2 a { color: #1d1d1d; }
+    .meta { margin: 2px 0 8px; color: #555; font-size: 13px; }
+    .text { margin: 0 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .actions button { min-height: 36px; padding: 0 14px; border-radius: 6px; border: 1px solid #333; background: #fff; font: 600 14px system-ui, -apple-system, sans-serif; cursor: pointer; }
+    .actions .done { background: #ff9400; }
+    .actions .remove { border-color: #b3141c; color: #b3141c; }
+    .note { padding: 16px; border-radius: 10px; background: #fffdf6; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="top">
+      <h1>Balance Suggestions</h1>
+      <a id="back" href="/charactersandskills.html">Back to Characters &amp; Skills</a>
+    </div>
+    <p class="intro">What players sent from the button on each skill. Only admins can see this page. Mark one handled once you’ve looked at it.</p>
+    <div id="app"><p class="status">Loading…</p></div>
+  </div>
+  <script>
+    (function () {
+      'use strict';
+      var ARENAS = [['comic', 'Comic'], ['pokemon', 'Pokémon'], ['shinobi', 'Shinobi'], ['fantasy', 'Fantasy']];
+      var PAGES = {
+        comic: function (id) { return '/charactersandskills.html' + (id ? '?characterId=' + encodeURIComponent(id) : ''); },
+        pokemon: function (id) { return '/pokemon-charactersandskills.html' + (id ? '?characterId=' + encodeURIComponent(id) : ''); },
+        shinobi: function (id) { return '/shinobi-charactersandskills' + (id ? '?characterId=' + encodeURIComponent(id) : ''); },
+        fantasy: function (id) { return '/fantasy/characters' + (id ? '?character=' + encodeURIComponent(id) : ''); }
+      };
+      var params = new URLSearchParams(location.search);
+      var state = {
+        arena: ARENAS.some(function (a) { return a[0] === params.get('arena'); }) ? params.get('arena') : 'comic',
+        status: 'open', character: params.get('character') || '', skill: params.get('skill') || '', query: '', items: [], totals: {}
+      };
+      var app = document.getElementById('app');
+      var back = document.getElementById('back');
+      function el(tag, className, text) {
+        var node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text != null) node.textContent = text;
+        return node;
+      }
+      function request(method, url, body) {
+        return fetch(url, { method: method, credentials: 'same-origin', cache: 'no-store',
+          headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined
+        }).then(function (response) {
+          return response.json().catch(function () { return {}; }).then(function (json) {
+            if (!response.ok) { var error = new Error(json.error || 'Something went wrong (' + response.status + ').'); error.status = response.status; throw error; }
+            return json;
+          });
+        });
+      }
+      function sync() {
+        var query = new URLSearchParams({ arena: state.arena });
+        if (state.character) query.set('character', state.character);
+        if (state.skill) query.set('skill', state.skill);
+        history.replaceState(null, '', '/skill-suggestions?' + query.toString());
+        back.href = PAGES[state.arena](state.character);
+      }
+      function load() {
+        sync();
+        var query = new URLSearchParams({ arena: state.arena, status: state.status });
+        if (state.character) query.set('character', state.character);
+        if (state.skill) query.set('skill', state.skill);
+        return request('GET', '/api/skill-suggestions?' + query.toString()).then(function (json) {
+          state.items = json.suggestions || [];
+          state.totals = json.totals || {};
+          draw();
+        }).catch(function (error) {
+          app.replaceChildren(el('p', 'note', error.status === 401 ? 'Please sign in with an admin account to read balance suggestions.'
+            : error.status === 403 ? 'Only admins can read balance suggestions.' : error.message));
+        });
+      }
+      function when(iso) {
+        var date = new Date(iso);
+        return isNaN(date) ? '' : date.toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+      }
+      function item(entry) {
+        var box = el('article', 'item' + (entry.status === 'handled' ? ' is-handled' : ''));
+        var title = el('h2');
+        var link = el('a', '', entry.characterName); link.href = PAGES[entry.arena](entry.characterId);
+        title.append(link, ' · ' + entry.skillName);
+        var meta = el('p', 'meta', 'From ' + entry.username + ' · ' + when(entry.createdAt) +
+          (entry.status === 'handled' ? ' · Handled' + (entry.handledBy ? ' by ' + entry.handledBy : '') : ''));
+        var text = el('p', 'text', entry.text);
+        var actions = el('div', 'actions');
+        var toggle = el('button', entry.status === 'handled' ? '' : 'done', entry.status === 'handled' ? 'Mark as new' : 'Mark handled');
+        toggle.type = 'button';
+        toggle.addEventListener('click', function () {
+          toggle.disabled = true;
+          request('PATCH', '/api/skill-suggestions/' + encodeURIComponent(entry.id), { status: entry.status === 'handled' ? 'open' : 'handled' })
+            .then(load).catch(function (error) { alert(error.message); toggle.disabled = false; });
+        });
+        var remove = el('button', 'remove', 'Delete'); remove.type = 'button';
+        remove.addEventListener('click', function () {
+          if (!confirm('Delete this suggestion from ' + entry.username + '? This can’t be undone.')) return;
+          remove.disabled = true;
+          request('DELETE', '/api/skill-suggestions/' + encodeURIComponent(entry.id))
+            .then(load).catch(function (error) { alert(error.message); remove.disabled = false; });
+        });
+        actions.append(toggle, remove);
+        box.append(title, meta, text, actions);
+        return box;
+      }
+      function draw() {
+        var tabs = el('div', 'tabs'); tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', 'Arena');
+        ARENAS.forEach(function (arena) {
+          var tab = el('button', 'tab', arena[1]); tab.type = 'button';
+          tab.setAttribute('aria-pressed', String(arena[0] === state.arena));
+          var count = state.totals[arena[0]] || 0;
+          if (count) { var n = el('span', 'n', String(count)); n.setAttribute('aria-label', count + ' new'); tab.appendChild(n); }
+          tab.addEventListener('click', function () { state.arena = arena[0]; state.character = ''; state.skill = ''; load(); });
+          tabs.appendChild(tab);
+        });
+        var bar = el('div', 'bar');
+        [['open', 'New'], ['handled', 'Handled'], ['all', 'All']].forEach(function (entry) {
+          var chip = el('button', 'chip', entry[1]); chip.type = 'button';
+          chip.setAttribute('aria-pressed', String(entry[0] === state.status));
+          chip.addEventListener('click', function () { state.status = entry[0]; load(); });
+          bar.appendChild(chip);
+        });
+        var search = el('input', 'search'); search.type = 'search'; search.placeholder = 'Search character, skill, player or text';
+        search.setAttribute('aria-label', 'Search suggestions'); search.value = state.query;
+        bar.appendChild(search);
+        var parts = [tabs, bar];
+        if (state.character) {
+          var focus = el('div', 'focus');
+          var first = state.items[0];
+          var label = first ? first.characterName + (state.skill ? ' · ' + first.skillName : '') : state.character + (state.skill ? ' · ' + state.skill : '');
+          focus.append(el('span', '', 'Showing only ' + label));
+          var all = el('button', '', 'Show the whole arena'); all.type = 'button';
+          all.addEventListener('click', function () { state.character = ''; state.skill = ''; load(); });
+          focus.appendChild(all);
+          parts.push(focus);
+        }
+        var list = el('div', 'list');
+        var count = el('p', 'status'); count.setAttribute('role', 'status');
+        function fill() {
+          var words = state.query.toLowerCase();
+          var shown = state.items.filter(function (entry) {
+            return !words || [entry.characterName, entry.skillName, entry.username, entry.text].join(' ').toLowerCase().indexOf(words) !== -1;
+          });
+          list.replaceChildren.apply(list, shown.map(item));
+          count.textContent = shown.length ? shown.length + ' suggestion' + (shown.length === 1 ? '' : 's')
+            : (state.status === 'open' ? 'No new suggestions here.' : 'No suggestions here.');
+        }
+        search.addEventListener('input', function () { state.query = search.value.trim(); fill(); });
+        fill();
+        parts.push(count, list);
+        app.replaceChildren.apply(app, parts);
+      }
+      load();
+    }());
+  </script>
+</body>
+</html>

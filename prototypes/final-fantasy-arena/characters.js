@@ -133,6 +133,11 @@
     detail.hidden = false;
     var card = H.kitCard(id);
     if (fighter.render) card.insertBefore(img(fighter.render, fighter.name, 'ff-home-kit-render'), card.firstChild);
+    // Each skill (and the passive) gets the balance-suggestion button in its corner (/scripts/skill-suggest.js).
+    if (window.SkillSuggest) card.querySelectorAll('.ff-home-skill').forEach(function (row) {
+      window.SkillSuggest.mark(row, { arena: 'fantasy', character: fighter.id, characterName: fighter.name,
+        skill: row.dataset.skillId || '', skillName: row.dataset.skillName || '' });
+    });
     var head = card.querySelector('.ff-home-kit-head > div');
     head.appendChild(el('p', 'ff-chars-meta', fighter.mission
       ? (adminUnlock.tester && testerUnlocked(fighter.id) ? 'Available with tester access' : 'Unlocked by a mission') : 'Available from the start'));
@@ -151,6 +156,8 @@
       bar.appendChild(maker);
       bar.prepend(edit);
     }
+    // Admins: the arena's balance suggestions, with how many are new.
+    if (adminUnlock.admin && window.SkillSuggest) bar.appendChild(window.SkillSuggest.inboxLink('fantasy'));
     var close = button('Close');
     close.addEventListener('click', function () { detail.hidden = true; state.selected = null; history.replaceState(null, '', href()); drawGrid(); });
     bar.prepend(close);

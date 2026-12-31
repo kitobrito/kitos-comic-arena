@@ -523,6 +523,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       </section>
     </aside>
   </div>
+<script src="/scripts/skill-suggest.js?v=2"></script>
 <script src="./characters.js?v=pokemon-balance-v3&aegislash-special-classes-v1&ditto-community-v1&chikorita-affliction-cycle-v1&scraggy-community-v1&scraggy-balance-v2&johto-evo-energy-v1&articuno-blizzard-snowstorm-v1&moltres-wildfire-firespin-v1&zapdos-flight-wildfire-grass-bug-v1&ekans-arbok-skill-rename-v1&krabby-kingler-skill-rename-v1&deadpool-release-v1&blaziken-release-v1&deadpool-balance-v1&blaze-kick-visible-v1&abra-teleport-solo-v1&aerodactyl-rework-v1&ongoing-v1"></script>
   <script src="./pokemon-wave-2-live.js?v=pokemon-balance-v3&aegislash-special-classes-v1&ditto-community-v1&ongoing-v1"></script>
   <script src="./scripts/index.js?v=pokemon-wave-2-launch-v1&pokemon-home-link-v2&news-skill-image-fix-v1&home-switch-link-v1&news-name-link-v1&news-changes-id-lookup-v1" defer></script>
@@ -807,6 +808,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         summary.appendChild(image);
         summary.appendChild(info);
         header.appendChild(name);
+        // Admins: the link to this arena's balance suggestions, with how many are new.
+        if (window.SkillSuggest) header.appendChild(window.SkillSuggest.inboxLink(pageArena));
         header.appendChild(summary);
         modalContent.appendChild(header);
 
@@ -822,6 +825,9 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
           visibleSkills.forEach(function (skill) {
             var card = document.createElement("article");
             card.className = "character-skill-card";
+            // The balance-suggestion button in the corner (scripts/skill-suggest.js).
+            if (window.SkillSuggest) window.SkillSuggest.mark(card, { arena: pageArena, character: String(character.characterId || character.id || ""),
+              characterName: String(character.name || ""), skill: skill.id ? String(skill.id) : "", skillName: String(skill.name || "") });
 
             var skillTitle = document.createElement("h3");
             skillTitle.className = "character-skill-title";

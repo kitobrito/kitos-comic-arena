@@ -14,6 +14,18 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-balance-suggestions',
+    id: '6a211c110000000000000166',
+    date: '2026-12-31',
+    title: 'Suggest balance changes from the Characters page',
+    paragraphs: [
+      'Think a skill is too strong or too weak? Open any character on the Characters & Skills page. Every skill and passive now has a small balance-scale button in its top-right corner. Tap it, write what you would change and why, and press Send.',
+      'Your suggestion goes straight to the admins, and only they can read it. While Fantasy Arena is private, testers can send them. Each suggestion can be up to 1,000 characters, and each player can send up to 8 an hour and 30 a day.',
+      'Admins read every suggestion on their own page and mark it handled once they have looked at it. The same button is on the Comic, Pokémon and Shinobi Arena character pages.',
+    ],
+    link: { text: 'Open Characters & Skills', href: '/fantasy/characters' },
+  },
+  {
     key: 'ff-arena-profiles-buddies-guilds',
     id: '6a211c110000000000000167',
     date: '2026-12-31',

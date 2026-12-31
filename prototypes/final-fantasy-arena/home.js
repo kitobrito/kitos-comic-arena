@@ -96,6 +96,9 @@
   }
   function skillRow(skill, passive) {
     var row = el('article', 'ff-home-skill');
+    // Which skill this is (the Characters & Skills page adds its balance-suggestion button by these).
+    if (skill.id) row.dataset.skillId = skill.id;
+    row.dataset.skillName = skill.name || '';
     row.appendChild(img(skill.icon, skill.name, 'ff-home-skill-art'));
     var copy = el('div', 'ff-home-skill-copy');
     copy.appendChild(el('h4', '', passive ? 'Passive: ' + skill.name : skill.name));

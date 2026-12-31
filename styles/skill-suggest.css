@@ -1,0 +1,10 @@
+/* Balance suggestions (scripts/skill-suggest.js): room for the button in each skill's top-right corner, and the admins'
+   link. The button and the suggestion window draw themselves in their own shadow DOM, so page styles leave them alone. */
+.ss-host { position: relative; }
+/* Room so the button doesn't sit on top of the skill's name. */
+.ss-host .character-skill-title, .ss-host .shinobi-skill-text > h3, .ss-host .ff-home-skill-copy > h4 { padding-right: 34px; }
+.ss-host .ff-home-skill-copy > p:first-of-type { padding-right: 36px; }
+html.ss-locked, html.ss-locked body { overflow: hidden; }
+.ss-inbox { display: inline-block; font-weight: 700; }
+.ss-inbox[hidden] { display: none; }
+.ss-inbox.has-new::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #d4222a; vertical-align: middle; }

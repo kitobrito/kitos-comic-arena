@@ -247,6 +247,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     });
   }());
 </script>
+<script src="/scripts/skill-suggest.js?v=2"></script>
 <script src="./characters.js?v=pokemon-balance-v3&gen2-starters-v1&mewtwo-combos-v1&aegislash-special-classes-v1&ditto-community-v1&chikorita-affliction-cycle-v1&scraggy-community-v1&scraggy-balance-v2&dragapult-community-v2&nincada-community-v1&primeape-release-v1&jigglypuff-nincada-balance-v3&johto-evo-energy-v1&articuno-blizzard-snowstorm-v1&moltres-wildfire-firespin-v1&zapdos-flight-wildfire-grass-bug-v1&ekans-arbok-skill-rename-v1&krabby-kingler-skill-rename-v1&deadpool-release-v1&blaziken-release-v1&deadpool-balance-v1&blaze-kick-visible-v1&abra-teleport-solo-v1&aerodactyl-rework-v1&ongoing-v1"></script>
 <script src="./pokemon-wave-2-live.js?v=pokemon-balance-v3&aegislash-special-classes-v1&ditto-community-v1&jigglypuff-perish-v3&ongoing-v1"></script>
 <script src="./scripts/index.js?v=ground-up-v1&news-skill-image-fix-v1&home-switch-link-v1&news-name-link-v1&news-changes-id-lookup-v1" defer></script>
@@ -545,9 +546,15 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         return evolvedName.charAt(0).toUpperCase() + evolvedName.slice(1);
       }
 
+      // The character whose skills the open window shows: each skill card gets the balance-suggestion button
+      // in its corner for them (scripts/skill-suggest.js).
+      var suggestCharacter = null;
       function createSkillCard(skill) {
         var card = document.createElement("article");
         card.className = "character-skill-card";
+        if (window.SkillSuggest && suggestCharacter) window.SkillSuggest.mark(card, { arena: "pokemon",
+          character: String(suggestCharacter.characterId || suggestCharacter.id || ""), characterName: String(suggestCharacter.name || ""),
+          skill: skill && skill.id ? String(skill.id) : "", skillName: String(skill && skill.name || "") });
         var skillTitle = document.createElement("h3");
         skillTitle.className = "character-skill-title";
         skillTitle.innerHTML = "<span class=\"character-skill-name\">" + (skill.name ? String(skill.name) : "Unknown Skill") + "</span>";
@@ -597,6 +604,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
         await skinCatalogPromise;
 
+        suggestCharacter = character;
         var visibleSkills = getVisibleSkills(character);
         var visibleBattleForms = (character && Array.isArray(character.battleForms) ? character.battleForms : []).map(function (form) {
           return {
@@ -665,6 +673,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         summary.appendChild(image);
         summary.appendChild(info);
         header.appendChild(name);
+        // Admins: the link to Pokémon Arena's balance suggestions, with how many are new.
+        if (window.SkillSuggest) header.appendChild(window.SkillSuggest.inboxLink("pokemon"));
         header.appendChild(summary);
         modalContent.appendChild(header);
 
