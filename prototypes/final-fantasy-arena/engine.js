@@ -293,6 +293,9 @@
     const up = unit.cooldownUp?.[skill.id] || 0;
     if (up) result = { ...result, cooldown: result.cooldown + up };
     for (const [mode, change] of Object.entries(skill.modes || {})) if (modeStacks(game, unit, mode)) result = { ...result, ...change };
+    if (result.extraHitsAtCombo) {
+      result = { ...result, hits: (result.hits || 1) + result.extraHitsAtCombo.filter(points => unit.combo >= points).length };
+    }
     // Dagger Stab: every skill costs 1 more random aether while it lasts.
     let tax = skill.empty ? 0 : Math.max(0, ...statusesOf(game, unit, 'tax').map(status => status.amount));
     // Stop Time: while it waits for the next harmful skill, the user's other skills cost more random aether.
@@ -1111,7 +1114,7 @@
         } else {
           addStatus(game, source, target, effect, skill, events, { hitsLeft: turns - 1, healMissing: effect.healMissing,
             lowCooldownUp: effect.lowCooldownUp, drainHealth: effect.drainHealth, finalDamage: effect.finalDamage,
-            finish: ctx.silence ? [] : effect.finish, resonance: effect.resonance || 0,
+            finish: ctx.silence ? [] : effect.finish, resonance: effect.resonance || 0, comboOncePerTurn: effect.comboOncePerTurn,
             // Its beam plays again on each later hit, toward the target only (Dualcast's hits on the other enemies, `on`, don't
             // replay the whole cast for each of them).
             beam: effect.on ? undefined : skill.beam,
@@ -1439,7 +1442,11 @@
     if (last && effect.finalDamage && target.alive) {
       hurt(game, source, target, strike(effect.finalDamage), skill, events, { piercing: true, fromSkill: true });
     }
-    addCombo(source, effect.combo || 0, events);
+    // Area channels can place an effect on each target, but a capped skill grants combo once per caster per turn.
+    if (effect.combo && (!effect.comboOncePerTurn || source.channelComboAt?.[skill.id] !== game.turn)) {
+      if (effect.comboOncePerTurn) source.channelComboAt = { ...source.channelComboAt, [skill.id]: game.turn };
+      addCombo(source, effect.combo, events);
+    }
     channelHit(game, source, target, { ...effect, last }, skill, events);
     if (!last || !target.alive) return;
     // Final effects are separate from the channel and last even after its final hit.

@@ -639,7 +639,7 @@
     if (!window.FFArenaMaker) {
       catalogLoading = catalogLoading || new Promise(function (resolve, reject) {
         var script = el('script');
-        script.src = '/fantasy-arena/maker-catalog.js?v=27';
+        script.src = '/fantasy-arena/maker-catalog.js?v=28';
         script.onload = resolve;
         script.onerror = reject;
         document.head.appendChild(script);

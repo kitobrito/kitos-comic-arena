@@ -46,7 +46,7 @@ test('the roster has Warrior, Black Belt, Thief, Red Mage, White Mage, Black Mag
     'Dual Wield Mode|random+random|4|Tactical,Instant', 'Sword Parry|random|4|Tactical,Instant']);
   assert.deepEqual(names('monk'), [
     'Punch|random|0|Physical,Instant', 'Strong Uppercut|vitality+strength|2|Physical,Instant',
-    'Flurry of Punches|strength|1|Physical,Instant', 'Evasive Dodge|random|4|Tactical,Instant']);
+    'Flurry of Punches|strength|2|Physical,Instant', 'Evasive Dodge|random|4|Tactical,Instant']);
   assert.deepEqual(names('black-mage'), [
     'Fire|strength|1|Affliction,Instant', 'Ice|wisdom|1|Magical,Instant',
     'Thunder|intelligence|1|Magical,Instant', 'Sleep|intelligence+strength|4|Magical,Instant,Bypassing']);
@@ -153,42 +153,81 @@ test('Warrior: Sword Slash, Sword Stab, Dual Wield Mode and Sword Parry', () => 
   assert.equal(engine.has(game, warrior, 'invulnerable'), true);
 });
 
-test('Monk: Combo points, Punch, Flurry of Punches, Strong Uppercut and Evasive Dodge', () => {
+test('Black Belt: Flurry hits all enemies for three turns and Punch hits twice during Flurry', () => {
   const game = setup(['monk', 'warrior', 'black-mage']);
   const monk = game.teams[0][0];
-  const ready = () => { monk.readyAt = [0, 0, 0, 0]; game.aether[0] = { ...all }; };
-  assert.equal(engine.usable(game, monk, skill('monk', 'Strong Uppercut')).ok, false, 'needs a combo point');
-  use(game, 0, 'Punch', enemy(0));
-  assert.equal(game.teams[1][0].hp, 85);
+  const enemyHealth = () => game.teams[1].map(unit => unit.hp);
+  const punchHits = events => events.filter(event => event.type === 'damage').map(event => event.amount);
+
+  assert.deepEqual(punchHits(use(game, 0, 'Punch', enemy(0))), [10]);
   assert.equal(monk.combo, 1);
   fullRound(game);
-  use(game, 0, 'Flurry of Punches', enemy(1));
-  assert.equal(game.teams[1][1].hp, 90);
+
+  const flurry = use(game, 0, 'Flurry of Punches');
+  assert.equal(flurry.find(event => event.type === 'cast').targets.length, 3);
+  assert.deepEqual(enemyHealth(), [80, 90, 90]);
   assert.equal(monk.combo, 2);
   fullRound(game);
-  assert.equal(game.teams[1][1].hp, 80, 'Flurry hits again on the Monk\'s next turn');
+  assert.deepEqual(enemyHealth(), [70, 80, 80]);
   assert.equal(monk.combo, 3);
-  use(game, 0, 'Punch', enemy(0));
-  assert.equal(game.teams[1][0].hp, 65, 'Punch deals 5 more during Flurry');
-  assert.equal(monk.combo, 4);
+
+  assert.deepEqual(punchHits(use(game, 0, 'Punch', enemy(0))), [10, 10]);
+  assert.equal(monk.combo, 5, 'one combo point per strike');
   fullRound(game);
-  assert.equal(game.teams[1][1].hp, 70, 'third Flurry hit');
-  assert.equal(monk.combo, 5);
+  assert.deepEqual(enemyHealth(), [40, 70, 70]);
+  assert.equal(monk.combo, 6);
   fullRound(game);
-  assert.equal(game.teams[1][1].hp, 70, 'Flurry is over after 3 turns');
-  ready();
-  use(game, 0, 'Flurry of Punches', enemy(1));
-  assert.equal(monk.combo, 6, 'more than 5 combo points now');
+  assert.deepEqual(enemyHealth(), [40, 70, 70], 'Flurry expires after three turns');
+  assert.deepEqual(punchHits(use(game, 0, 'Punch', enemy(1))), [10]);
+  assert.equal(monk.combo, 7);
+});
+
+test('Black Belt: overlapping Flurries stack damage and still grant only one combo point per turn', () => {
+  const game = setup(['monk', 'warrior', 'black-mage']);
+  const monk = game.teams[0][0];
+  use(game, 0, 'Flurry of Punches');
+  fullRound(game);
+  monk.readyAt[2] = 0;
+  use(game, 0, 'Flurry of Punches');
+  assert.equal(monk.combo, 2, 'the recast and existing Flurry share a combo point that turn');
+  assert.deepEqual(game.teams[1].map(enemy => enemy.hp), [70, 70, 70]);
+
+  fullRound(game);
+  assert.equal(engine.modeStacks(game, monk, 'flurry'), 2);
+  assert.deepEqual(game.teams[1].map(enemy => enemy.hp), [50, 50, 50]);
+  assert.equal(monk.combo, 3, 'two Flurries still share one combo point');
   monk.combo = 9;
-  fullRound(game);
-  assert.equal(monk.combo, 10);
-  ready();
-  use(game, 0, 'Flurry of Punches', enemy(1));
+  const punch = use(game, 0, 'Punch', enemy(0));
+  assert.deepEqual(punch.filter(event => event.type === 'damage').map(event => event.amount), [10, 10, 10], 'overlap and reaching 10 mid-Punch do not add strikes');
   assert.equal(monk.combo, 10, 'at most 10 combo points');
+});
+
+test('Black Belt: Punch uses combo thresholds only while Flurry is active', () => {
+  for (const [points, strikes] of [[0, 2], [4, 2], [5, 3], [9, 3], [10, 4]]) {
+    const game = setup(['monk', 'warrior', 'black-mage']);
+    const monk = game.teams[0][0];
+    use(game, 0, 'Flurry of Punches');
+    fullRound(game);
+    assert.equal(engine.usable(game, monk, skill('monk', 'Flurry of Punches')).ok, false);
+    fullRound(game);
+    assert.equal(engine.usable(game, monk, skill('monk', 'Flurry of Punches')).ok, false);
+    monk.combo = points;
+    const punch = use(game, 0, 'Punch', enemy(0));
+    assert.deepEqual(punch.filter(event => event.type === 'damage').map(event => event.amount), Array(strikes).fill(10));
+    assert.equal(monk.combo, Math.min(points + strikes, 10));
+    fullRound(game);
+    assert.equal(engine.usable(game, monk, skill('monk', 'Flurry of Punches')).ok, true);
+    monk.combo = 10;
+    const normal = use(game, 0, 'Punch', enemy(1));
+    assert.deepEqual(normal.filter(event => event.type === 'damage').map(event => event.amount), [10]);
+  }
+});
+
+test('Black Belt: Strong Uppercut consumes combo points and Evasive Dodge grants invulnerability', () => {
+  const game = setup(['monk', 'warrior', 'black-mage']);
+  const monk = game.teams[0][0];
+  assert.equal(engine.usable(game, monk, skill('monk', 'Strong Uppercut')).ok, false, 'needs a combo point');
   monk.combo = 5;
-  fullRound(game);
-  monk.combo = 5;
-  ready();
   use(game, 0, 'Strong Uppercut', enemy(2));
   assert.equal(game.teams[1][2].hp, 50, '5 combo points x 10');
   assert.equal(monk.combo, 0);
@@ -196,20 +235,6 @@ test('Monk: Combo points, Punch, Flurry of Punches, Strong Uppercut and Evasive 
   nextTurn(game);
   assert.equal(engine.usable(game, game.teams[1][2], 0).ok, false, 'stunned for 1 turn');
   nextTurn(game);
-  // Flurry stacks: with two running, Punch deals 10 more.
-  ready();
-  use(game, 0, 'Flurry of Punches', enemy(0));
-  fullRound(game);
-  ready();
-  use(game, 0, 'Flurry of Punches', enemy(0));
-  fullRound(game);
-  assert.equal(engine.modeStacks(game, monk, 'flurry'), 2);
-  ready();
-  game.teams[1][0].hp = 100;
-  const punch = use(game, 0, 'Punch', enemy(0));
-  assert.equal(punch.find(e => e.type === 'damage').amount, 25, 'Flurry stacks');
-  fullRound(game);
-  ready();
   use(game, 0, 'Evasive Dodge', { side: 0, slot: 0 });
   assert.equal(engine.has(game, monk, 'invulnerable'), true);
 });
@@ -678,7 +703,7 @@ test('White Mage: Silence takes away non-damage effects for 1 turn and hurts the
   nextTurn(game);
   // The Black Belt's Punch keeps its damage but not its combo point, and he takes 15 more for using it.
   const events = use(game, 0, 'Punch', { side: 0, slot: 1 });
-  assert.equal(game.teams[0][1].hp, 85);
+  assert.equal(game.teams[0][1].hp, 90);
   assert.equal(monk.combo, 0, 'the combo point is nullified');
   assert.ok(events.some(e => e.type === 'silenced'));
   assert.equal(monk.hp, 65, '15 more damage for using a new skill');
