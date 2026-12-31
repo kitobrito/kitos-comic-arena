@@ -27,8 +27,23 @@ button:disabled { opacity: .65; cursor: default; }
 .ft-form, .ft-panel { display: grid; gap: 12px; margin-bottom: 14px; }
 .ft-form { max-width: 720px; }
 .ft-form label { display: grid; gap: 6px; }
+.ft-form input, .ft-form select, .ft-form textarea { min-width: 0; max-width: 100%; }
 .ft-form .ft-check { display: flex; align-items: center; }
 .ft-form button { justify-self: start; }
+.ft-help { color: #c8d4f5; font-size: .88rem; line-height: 1.45; }
+.ft-form div > label + .ft-help { margin-top: 5px; }
+.ft-setup-group, .ft-setup-guide, .ft-form fieldset { min-inline-size: 0; padding: 10px 12px; border: 1px solid #596eaa; border-radius: 8px; }
+.ft-setup-guide { background: #1e2d69; }
+.ft-setup-guide ol { margin: 8px 0 0; padding-left: 22px; }
+.ft-setup-guide li + li { margin-top: 6px; }
+.ft-setup-group > summary, .ft-setup-guide > summary { cursor: pointer; font-weight: 700; }
+.ft-setup-group[open] > summary { margin-bottom: 8px; }
+.ft-setup-group > .ft-setup-group { margin-bottom: 7px; }
+#ft-host-combination > .ft-help, #ft-host-combination .ft-history { margin-top: 8px; }
+#ft-host-combination li button { margin: 3px 0 3px 8px; padding: 3px 8px; }
+.ft-category-members { color: #dce6ff; font-size: .85rem; }
+.ft-pick-team { display: grid; gap: 10px; justify-items: start; }
+.ft-pick-team > .ft-roster { width: 100%; }
 .ft-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 12px; margin: 12px 0; }
 .ft-bracket { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(210px, 1fr); overflow: auto; gap: 12px; padding: 3px 3px 14px; }
 .ft-round { display: grid; align-content: start; gap: 8px; }
@@ -40,6 +55,7 @@ button:disabled { opacity: .65; cursor: default; }
 .ft-unavailable { color: #ffbcab; }
 .ft-roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 7px; }
 .ft-fighter { padding: 4px; display: grid; gap: 3px; justify-items: center; line-height: 1.2; text-align: center; font-size: .78rem; overflow-wrap: anywhere; }
+.ft-form .ft-fighter { justify-self: stretch; min-width: 0; }
 .ft-fighter img { width: 42px; height: 42px; object-fit: cover; image-rendering: pixelated; }
 .ft-fighter[aria-pressed="true"] { border-color: #ffd77d; color: #ffe5a8; }
 .ft-history { margin: 0; padding-left: 22px; }

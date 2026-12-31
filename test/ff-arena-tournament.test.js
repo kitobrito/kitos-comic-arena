@@ -10,7 +10,8 @@ const createService = require('../competitive/service.cjs');
 const createMatchmaking = require('../prototypes/final-fantasy-arena/matchmaking.cjs');
 const engine = require('../prototypes/final-fantasy-arena/engine.js');
 const { roster } = require('../prototypes/final-fantasy-arena/roster.js');
-const catalog = roster.map(fighter => ({ id: fighter.id, name: fighter.name, portrait: fighter.portrait }));
+const { categories, tournamentFighters } = require('../prototypes/final-fantasy-arena/tournament-catalog.cjs');
+const catalog = tournamentFighters(roster);
 const pool = catalog.map(fighter => fighter.id);
 const names = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Gamma', 'Hotel'];
 const players = names.map(name => ({ name, unlocked: pool, level: 1, avatar: null }));
@@ -138,7 +139,7 @@ function setup() {
         service?.close();
         matchmaker = createMatchmaking({ resolveUser: auth, getUsers: () => users, now: () => time,
             competitiveStore: () => battleStore, competitiveBusy: name => service.blocked(name) });
-        service = createService({ getStore: () => events, getWallets: () => wallets, resolveUser: auth, roster: () => catalog,
+        service = createService({ getStore: () => events, getWallets: () => wallets, resolveUser: auth, roster: () => catalog, categories,
             authorize: () => true, admin: user => user.role === 'admin', profile: user => players.find(player => player.name === user.username),
             battles: matchmaker.competition, enabled: true, interval: 0, now: () => time, onError: error => { throw error; } });
     }
@@ -328,4 +329,73 @@ test('an official disqualification advances the other player and ignores a late 
     assert.equal(T.acceptResult(cup, { id: match.matchId, winner: removed, legitimate: true }, start + 4), false);
     assert.equal(match.games.length, 0);
     assert.equal(Object.hasOwn(T.publicView(cup, removed), 'stoppedBattles'), false);
+});
+
+test('Fantasy ability categories use actual effects, including conditional and alternate skills', () => {
+    const tags = Object.fromEntries(catalog.map(fighter => [fighter.id, fighter.categories]));
+    assert.deepEqual(tags.thief, ['aether-steal', 'aether-control'], 'Pickpocket can roll a Mana Potion');
+    assert.ok(tags.lich.includes('aether-steal'), 'Lich steals Aether at the end of a channel');
+    assert.ok(tags['vampire-lord'].includes('aether-remove'));
+    assert.ok(!tags['vampire-lord'].includes('aether-steal'), 'removal is not stealing');
+    assert.ok(tags['red-mage'].includes('area-damage'), 'mage variants can hit multiple enemies');
+    assert.ok(tags.marilith.includes('area-damage'), 'the flame sword mode hits all enemies');
+    assert.ok(tags['black-mage'].includes('stun'));
+    assert.ok(!tags['black-mage'].includes('area-damage'), 'a chain hits one enemy at a time');
+    assert.ok(!tags['white-mage'].includes('area-damage'), 'healing and teamwide support are not area damage');
+});
+
+test('host rules are saved and enforced for manual teams and teams assigned after the timer', async () => {
+    const { tournament, events, step, wake } = setup();
+    const available = await tournament('Bravo', 'GET', '/eligible');
+    assert.deepEqual(available.body.categories, categories);
+    assert.ok(available.body.catalog.find(fighter => fighter.id === 'lich').categories.includes('aether-steal'));
+    const created = await tournament('Alpha', 'POST', '/', {
+        preset: 'quick',
+        banned: ['barrett-wallace'],
+        prohibited: [['warrior', 'black-mage'], ['thief', 'white-mage', 'master']],
+        categoryCaps: [{ categories: ['area-damage'], max: 2 }, { categories: ['stun'], max: 2 },
+            { categories: ['aether-steal'], max: 1 }],
+    });
+    assert.equal(created.statusCode, 201);
+    const id = created.body.tournament._id;
+    assert.deepEqual(created.body.tournament.rules.banned, ['barrett-wallace']);
+    for (const name of names.slice(0, 4)) assert.equal((await tournament(name, 'POST', '/' + id + '/register', {})).statusCode, 200);
+    for (const name of names.slice(0, 4)) assert.equal((await tournament(name, 'POST', '/' + id + '/ready', {})).statusCode, 200);
+    const cup = await events.findOne({ _id: id });
+    const match = cup.rounds[0][0];
+    const lock = selection => tournament(match.players[0], 'POST', '/' + id + '/team', { matchup: match.id, selection });
+    for (const [team, message] of [
+        [['black-mage', 'warrior', 'monk'], /playing together/],
+        [['master', 'thief', 'white-mage'], /playing together/],
+        [['thief', 'lich', 'warrior'], /aether steal/],
+        [['monk', 'black-mage', 'knight'], /stun/],
+        [['red-mage', 'tiamat', 'kraken'], /area damage/],
+        [['barrett-wallace', 'thief', 'warrior'], /available/],
+    ]) {
+        const rejected = await lock(team);
+        assert.equal(rejected.statusCode, 400);
+        assert.match(rejected.body.error, message);
+    }
+    assert.equal((await lock(['thief', 'white-mage', 'warrior'])).statusCode, 200, 'a partial match for the banned trio is allowed');
+    step(91_000);
+    await wake();
+    const assigned = (await events.findOne({ _id: id })).rounds[0][0];
+    const legal = rules.checker(cup.rules, cup.rules.catalog.map(entry => entry.id));
+    assert.equal(assigned.teams.length, 2);
+    for (const team of assigned.teams) assert.equal(legal(team), null);
+});
+
+test('a randomly assigned pool can still field a team under the host’s restrictions', () => {
+    const settings = rules.configuration({
+        preset: 'quick', poolSize: 3, mandatory: ['thief'],
+        categoryCaps: [{ categories: ['stun'], max: 0 }],
+    }, catalog);
+    const cup = T.create({ name: 'Random Cup', host: 'Alpha', rules: settings, official: false,
+        startsAt: start, registrationEnds: start + 100000, access: 'public', invites: [], now: start });
+    for (const player of players.slice(0, 4)) T.register(cup, player, [], start);
+    for (const player of cup.players) {
+        assert.equal(player.pool.length, 3);
+        assert.ok(player.pool.includes('thief'));
+        assert.equal(rules.checker(settings, player.pool)(player.pool), null);
+    }
 });

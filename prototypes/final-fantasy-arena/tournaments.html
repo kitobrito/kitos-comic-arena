@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>Tournaments · Fantasy Arena</title>
-  <link rel="stylesheet" href="/fantasy-arena/tournaments.css?v=1">
-  <script defer src="/fantasy-arena/tournaments.js?v=1"></script>
+  <link rel="stylesheet" href="/fantasy-arena/tournaments.css?v=2">
+  <script defer src="/fantasy-arena/tournaments.js?v=2"></script>
 </head>
 <body class="ff-tournaments">
   <header class="ft-top">
@@ -27,43 +27,104 @@
     <template id="ft-create">
       <form class="ft-form">
         <h2>Create tournament</h2>
-        <label>Preset <select name="preset"><option value="quick">Quick Cup · 4 players</option><option value="chunin">Chunin Exams · 8 players</option><option value="survival">Survival Exams · 8 players</option></select></label>
-        <label>Name <input name="name" maxlength="80" placeholder="Use the preset name"></label>
-        <label>Description <textarea name="description" maxlength="500"></textarea></label>
-        <label>Registration <select name="access"><option value="public">Public</option><option value="private">Password protected</option><option value="invite">Invitation only</option></select></label>
-        <label data-for-access="private" hidden>Password <input type="password" name="password" minlength="6" maxlength="72"></label>
-        <label data-for-access="invite" hidden>Invited usernames, separated by commas <input name="invites"></label>
-        <label>Scheduled start <input type="datetime-local" name="startsAt"></label>
-        <label>Registration deadline <input type="datetime-local" name="registrationEnds"></label>
-        <label data-admin hidden>Repeat <select name="recurrence"><option value="">Do not repeat</option><option value="daily">Daily</option><option value="weekly">Weekly</option></select></label>
-        <details>
-          <summary>Competitive settings</summary>
-          <div class="ft-fields">
-            <label>Minimum player level <input type="number" name="minRank" min="0" max="100" value="0"></label>
-            <label>Maximum player level <input type="number" name="maxRank" min="0" max="100" value="100"></label>
-            <label>Required unlocked characters <input type="number" name="minUnlocked" min="0" value="0"></label>
-            <label>Ready check in seconds <input type="number" name="readySeconds" min="15" max="180" value="60"></label>
-            <label>Ban phase in seconds <input type="number" name="banSeconds" min="15" max="300" value="60"></label>
-            <label>Team selection in seconds <input type="number" name="teamSeconds" min="15" max="300" value="90"></label>
-            <label>Reconnect time in seconds <input type="number" name="graceSeconds" min="30" max="1800" value="180"></label>
-            <label>Game deadline in minutes <input type="number" name="gameMinutes" min="10" max="180" value="60"></label>
-            <label>Assigned pool size <input type="number" name="poolSize" min="0" value="0"></label>
-            <label>Registered roster size <input type="number" name="rosterSize" min="0" max="30"></label>
-            <label>Blind bans per player <input type="number" name="bans" min="0" max="6"></label>
-            <label>Character exhaustion <select name="exhaustion"><option value="">Use preset</option><option value="none">None</option><option value="series">Within a series</option><option value="rounds">Across victorious rounds</option></select></label>
-            <label data-expanded hidden>Players <select name="size"><option value="">Use preset</option><option>4</option><option>8</option><option>16</option><option>32</option></select></label>
-            <label data-expanded hidden>Bracket <select name="structure"><option value="single">Single elimination</option><option value="double">Double elimination</option><option value="round-robin">Round robin</option></select></label>
-            <label data-expanded hidden>Series length <select name="series"><option value="1">Best of one</option><option value="3">Best of three</option><option value="5">Best of five</option></select></label>
-            <label data-expanded hidden>Semifinal series <select name="semifinals"><option value="">Use series length</option><option>1</option><option>3</option><option>5</option></select></label>
-            <label data-expanded hidden>Final series <select name="finals"><option value="">Use series length</option><option>1</option><option>3</option><option>5</option></select></label>
-            <label class="ft-check"><input type="checkbox" name="copyRestriction"> Block copied opponent teams</label>
-            <label class="ft-check" data-expanded hidden><input type="checkbox" name="rebanEachGame"> Repeat blind bans each game</label>
-          </div>
-          <fieldset><legend>Globally banned characters</legend><div id="ft-host-ban"></div></fieldset>
-          <fieldset><legend>Mandatory characters</legend><div id="ft-host-mandatory"></div></fieldset>
+        <details class="ft-setup-guide" open>
+          <summary>How hosting works</summary>
+          <ol>
+            <li>Choose a preset and set who can join. Anyone who wants to play, including the host, registers and confirms that they’re ready.</li>
+            <li>Once the bracket is full and everyone is ready, each matchup opens team selection, with blind bans first if enabled. The game starts when both teams are locked.</li>
+            <li>The bracket advances automatically as games finish. Community tournaments record the result. Official tournaments can also award Tournament Points and trophies.</li>
+          </ol>
         </details>
-        <label class="ft-check" data-admin hidden><input type="checkbox" name="official"> Official tournament</label>
-        <label>Match history <select name="spectators"><option value="">Use registration setting</option><option value="public">Visible to spectators</option><option value="private">Only participants</option></select></label>
+        <label>Preset <select name="preset" aria-label="Preset" aria-describedby="ft-preset-help"><option value="quick">Quick Cup · 4 players</option><option value="chunin">Chunin Exams · 8 players</option><option value="survival">Survival Exams · 8 players</option></select></label>
+        <p class="ft-help" id="ft-preset-help"></p>
+        <label>Name <input name="name" maxlength="80" placeholder="Use the preset name" aria-describedby="ft-name-help"></label>
+        <p class="ft-help" id="ft-name-help">The title players see in the tournament list. Leave blank to use the preset title.</p>
+        <label>Description <textarea name="description" maxlength="500" aria-describedby="ft-description-help"></textarea></label>
+        <p class="ft-help" id="ft-description-help">Optional details for players, such as a theme or who you’re inviting.</p>
+        <label>Registration <select name="access" aria-label="Registration" aria-describedby="ft-access-help"><option value="public">Public</option><option value="private">Password protected</option><option value="invite">Invitation only</option></select></label>
+        <p class="ft-help" id="ft-access-help">Public tournaments are open to anyone who meets the entry requirements.</p>
+        <div data-for-access="private" hidden>
+          <label>Password <input type="password" name="password" minlength="6" maxlength="72" aria-describedby="ft-password-help"></label>
+          <p class="ft-help" id="ft-password-help">Share this with the players you want to admit. They need it when registering.</p>
+        </div>
+        <div data-for-access="invite" hidden>
+          <label>Invited usernames <input name="invites" aria-describedby="ft-invites-help"></label>
+          <p class="ft-help" id="ft-invites-help">Enter the players’ in-game usernames, separated by commas.</p>
+        </div>
+        <div class="ft-fields">
+          <div>
+            <label>Earliest start <input type="datetime-local" name="startsAt" aria-describedby="ft-start-help"></label>
+            <p class="ft-help" id="ft-start-help">The ready check can begin once all spots fill and this time arrives. Leave blank to start as soon as the bracket fills. Times use your local time zone.</p>
+          </div>
+          <div>
+            <label>Registration deadline <input type="datetime-local" name="registrationEnds" aria-describedby="ft-end-help"></label>
+            <p class="ft-help" id="ft-end-help">The last time players can join. An unfilled bracket is cancelled. Defaults to 24 hours after the earliest start.</p>
+          </div>
+          <div data-admin hidden>
+            <label>Repeat <select name="recurrence" aria-label="Repeat" aria-describedby="ft-repeat-help"><option value="">Do not repeat</option><option value="daily">Daily</option><option value="weekly">Weekly</option></select></label>
+            <p class="ft-help" id="ft-repeat-help">Schedule another tournament with these rules after this one ends. Players register again for each new event.</p>
+          </div>
+        </div>
+        <details class="ft-setup-group">
+          <summary>Entry requirements and timers</summary>
+          <div class="ft-fields">
+            <div><label>Minimum player level <input type="number" name="minRank" min="0" max="100" value="0" aria-describedby="ft-min-level"></label><p class="ft-help" id="ft-min-level">Players below this Fantasy Arena level can’t join. Use 0 for no minimum.</p></div>
+            <div><label>Maximum player level <input type="number" name="maxRank" min="0" max="100" value="100" aria-describedby="ft-max-level"></label><p class="ft-help" id="ft-max-level">Players above this Fantasy Arena level can’t join.</p></div>
+            <div><label>Required unlocked characters <input type="number" name="minUnlocked" min="0" value="0" aria-describedby="ft-unlocks"></label><p class="ft-help" id="ft-unlocks">Minimum number of fighters a player must have unlocked on their account to register.</p></div>
+            <div><label>Ready check in seconds <input type="number" name="readySeconds" min="15" max="180" value="60" aria-describedby="ft-ready-time"></label><p class="ft-help" id="ft-ready-time">Time to confirm after the bracket fills. Missed checks free up a spot for a reserve or a new entrant.</p></div>
+            <div><label>Ban phase in seconds <input type="number" name="banSeconds" min="15" max="300" value="60" aria-describedby="ft-ban-time"></label><p class="ft-help" id="ft-ban-time">Time to secretly pick the opponent’s bans when blind bans are on. The game fills any missing picks.</p></div>
+            <div><label>Team selection in seconds <input type="number" name="teamSeconds" min="15" max="300" value="90" aria-describedby="ft-team-time"></label><p class="ft-help" id="ft-team-time">Time to lock a legal team of three. The game picks a legal team if time runs out.</p></div>
+            <div><label>Reconnect time in seconds <input type="number" name="graceSeconds" min="30" max="1800" value="180" aria-describedby="ft-reconnect-time"></label><p class="ft-help" id="ft-reconnect-time">How long a missing player gets to return during a battle before they can forfeit.</p></div>
+            <div><label>Game deadline in minutes <input type="number" name="gameMinutes" min="10" max="180" value="60" aria-describedby="ft-game-time"></label><p class="ft-help" id="ft-game-time">Time limit for one battle. If the game has no clear winner when time runs out, the matchup goes to administrator review.</p></div>
+          </div>
+        </details>
+        <details class="ft-setup-group">
+          <summary>Bracket and character selection</summary>
+          <div class="ft-fields">
+            <div><label>Assigned pool size <input type="number" name="poolSize" min="0" value="0" aria-describedby="ft-pool-size"></label><p class="ft-help" id="ft-pool-size">Deal each player a random pool of eligible, unlocked fighters at registration. Use 0 to skip or when players register their own rosters.</p></div>
+            <div><label>Registered roster size <input type="number" name="rosterSize" min="0" max="30" aria-describedby="ft-roster-size"></label><p class="ft-help" id="ft-roster-size">How many fighters players choose at registration and use throughout the tournament. Use 0 for no registered roster or leave blank for the preset.</p></div>
+            <div><label>Blind bans per player <input type="number" name="bans" min="0" max="6" aria-describedby="ft-blind-count"></label><p class="ft-help" id="ft-blind-count">Each player secretly bans this many fighters from the opponent’s registered roster. Both sets are revealed together. Use 0 to skip.</p></div>
+            <div><label>Character exhaustion <select name="exhaustion" aria-label="Character exhaustion" aria-describedby="ft-exhaustion"><option value="">Use preset</option><option value="none">None</option><option value="series">Within a series</option><option value="rounds">Across victorious rounds</option></select></label><p class="ft-help" id="ft-exhaustion">Within a series, each game uses a fresh team and fighters reset for the next opponent. Across victorious rounds, winning teams stay spent for the event. Round exhaustion requires a registered roster and no blind bans.</p></div>
+            <div data-expanded hidden><label>Players <select name="size" aria-label="Players" aria-describedby="ft-size"><option value="">Use preset</option><option>4</option><option>8</option><option>16</option><option>32</option></select></label><p class="ft-help" id="ft-size">Number of entrants needed to fill the bracket.</p></div>
+            <div data-expanded hidden><label>Bracket <select name="structure" aria-label="Bracket" aria-describedby="ft-structure"><option value="single">Single elimination</option><option value="double">Double elimination</option><option value="round-robin">Round robin</option></select></label><p class="ft-help" id="ft-structure">Single elimination removes a player after one matchup loss. Double elimination gives them a second chance. In round robin everyone plays each other.</p></div>
+            <div data-expanded hidden><label>Series length <select name="series" aria-label="Series length" aria-describedby="ft-series"><option value="1">Best of one</option><option value="3">Best of three</option><option value="5">Best of five</option></select></label><p class="ft-help" id="ft-series">The first player to win one, two, or three games wins the matchup.</p></div>
+            <div data-expanded hidden><label>Semifinal series <select name="semifinals" aria-label="Semifinal series" aria-describedby="ft-semifinals"><option value="">Use series length</option><option>1</option><option>3</option><option>5</option></select></label><p class="ft-help" id="ft-semifinals">Overrides the usual series length for the semifinal stage in elimination brackets.</p></div>
+            <div data-expanded hidden><label>Final series <select name="finals" aria-label="Final series" aria-describedby="ft-finals"><option value="">Use series length</option><option>1</option><option>3</option><option>5</option></select></label><p class="ft-help" id="ft-finals">Overrides the usual series length for the championship matchup in elimination brackets.</p></div>
+            <div><label class="ft-check"><input type="checkbox" name="copyRestriction" aria-describedby="ft-copy"> Block copied opponent teams</label><p class="ft-help" id="ft-copy">Blocks any exact trio your current opponent has already played in this tournament. If both players lock the same trio, they choose again.</p></div>
+            <div data-expanded hidden><label class="ft-check"><input type="checkbox" name="rebanEachGame" aria-describedby="ft-reban"> Repeat blind bans each game</label><p class="ft-help" id="ft-reban">Choose new bans before every game in a series. When unchecked, the first ban choices last for the matchup.</p></div>
+          </div>
+        </details>
+        <details class="ft-setup-group">
+          <summary>Character bans and team rules</summary>
+          <p class="ft-help">These limits apply to every player for the whole tournament, including teams picked by the game when time runs out.</p>
+          <details class="ft-setup-group">
+            <summary>Banned fighters</summary>
+            <p class="ft-help">Selected fighters cannot be registered or played by anyone.</p>
+            <div id="ft-host-ban"></div>
+          </details>
+          <details class="ft-setup-group">
+            <summary>Mandatory fighters</summary>
+            <p class="ft-help">Every team must include the fighters you select here.</p>
+            <div id="ft-host-mandatory"></div>
+          </details>
+          <details class="ft-setup-group">
+            <summary>Banned pairs and trios</summary>
+            <p class="ft-help">A pair cannot play together with any third fighter. A trio bans only that exact team, in any order. Add as many separate combinations as you need.</p>
+            <div id="ft-host-combination"></div>
+          </details>
+          <fieldset>
+            <legend>Ability limits per team</legend>
+            <p class="ft-help">Choose <strong>Max 2</strong> for Area damage or Stuns to prevent all three fighters from having that ability. Choose <strong>Max 1</strong> for Aether stealing to allow only one stealer.</p>
+            <div id="ft-host-caps" class="ft-fields"></div>
+          </fieldset>
+        </details>
+        <div data-admin hidden>
+          <label class="ft-check"><input type="checkbox" name="official" aria-describedby="ft-official"> Official tournament</label>
+          <p class="ft-help" id="ft-official">Eligible players can earn Tournament Points and the winner can earn a championship trophy. Community results go to separate records.</p>
+        </div>
+        <label>Match history <select name="spectators" aria-label="Match history" aria-describedby="ft-history-help"><option value="">Use registration setting</option><option value="public">Visible to spectators</option><option value="private">Only participants</option></select></label>
+        <p class="ft-help" id="ft-history-help">Controls who can see revealed teams and game history. By default, public events share this history and private events keep it to participants.</p>
+        <p role="alert" class="ft-unavailable" data-create-error hidden></p>
         <button type="submit">Create tournament</button>
       </form>
     </template>

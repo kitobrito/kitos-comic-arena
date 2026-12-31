@@ -10379,6 +10379,7 @@ const finalFantasyMatchmaking = createFinalFantasyMatchmaking({
 app.use('/fantasy-arena/api', finalFantasyMatchmaking);
 const fantasyTournamentPermissions = require('./prototypes/final-fantasy-arena/permissions.cjs');
 const fantasyTournamentRoster = require('./prototypes/final-fantasy-arena/roster.js').roster;
+const fantasyTournamentCatalog = require('./prototypes/final-fantasy-arena/tournament-catalog.cjs');
 const fantasyTournaments = require('./competitive/service.cjs')({
     enabled: fantasyTournamentPreview,
     expanded: process.env.ARENA_TOURNAMENT_EXTENDED_FORMATS === '1',
@@ -10388,8 +10389,8 @@ const fantasyTournaments = require('./competitive/service.cjs')({
     resolveUser: getSessionUserFromRequest,
     authorize: fantasyTournamentPermissions.canPlay,
     admin: fantasyTournamentPermissions.isAdmin,
-    roster: () => fantasyTournamentRoster.map(fighter => ({ id: fighter.id, name: fighter.name,
-        portrait: fighter.portrait, rank: fighter.job || 'Job' })),
+    roster: () => fantasyTournamentCatalog.tournamentFighters(fantasyTournamentRoster),
+    categories: fantasyTournamentCatalog.categories,
     profile: user => ({ ...createFinalFantasyMatchmaking.tournamentProfile(user),
         unlocked: fantasyTournamentRoster.filter(fighter => !fighter.mission
             || (fantasyTournamentPermissions.isAdmin(user) && finalFantasyEditor.adminUnlocks().includes(fighter.id))
