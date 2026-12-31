@@ -85,17 +85,16 @@ test('passive strikes do not trigger each other and work when Tiamat goes second
   assert.deepEqual(next.filter(event => event.type === 'passivePulse').map(event => event.name), ['Predatory Heads', 'Dominant Heads']);
 });
 
-test('Tempest Breath pierces reduction, splashes once, and powers three Predatory strikes', () => {
+test('Tempest Breath pierces, hits only its main target, and lasts for three Predatory strikes', () => {
   const { game, foes, hydra } = setup();
-  foes[1].hp = 70;
   for (const foe of foes) foe.statuses.push({ kind: 'reduce', amount: 3, until: 99 });
-  const selected = cast(game, 0, 0);
-  assert.deepEqual(damage(selected, 'Predatory Heads'), []);
-  for (let round = 0; round < 3; round++) {
+  assert.deepEqual(damage(cast(game, 0, 0), 'Predatory Heads'), []);
+  for (const [hp, expected] of [[70, 17], [41, 19], [40, 24]]) {
+    foes[1].hp = hp;
     const events = pass(game);
-    assert.deepEqual(damage(events, 'Predatory Heads'), [15, 5, 5]);
+    assert.deepEqual(damage(events, 'Predatory Heads'), [expected]);
     const strike = pulse(events, 'Predatory Heads');
-    assert.deepEqual(strike.target, enemy(1));
+    assert.deepEqual(strike.targets, [enemy(1)]);
     assert.equal(strike.projectile, 'tornado');
     pass(game);
   }
@@ -103,69 +102,122 @@ test('Tempest Breath pierces reduction, splashes once, and powers three Predator
   assert.deepEqual(damage(pass(game), 'Predatory Heads'), [2]);
 });
 
-test('Voltaic Fangs weakens the next damaging cast only, across all its hits', () => {
+test('Voltaic Fangs splashes all enemies but makes only its main target spend stacks one hit at a time', () => {
   const { game, foes } = setup(['kraken', 'black-mage', 'white-mage']);
   cast(game, 0, 1);
   pass(game);
-  const trigger = cast(game, 0, 0, ally(1));
-  assert.deepEqual(damage(trigger, 'Tentacle Slam'), [5, 5, 5, 5]);
-  assert.deepEqual(damage(trigger, 'Reactive Heads'), [15]);
+  foes[1].statuses.push({ kind: 'reduce', amount: 15, until: 99 });
+  for (const foe of foes) foe.readyAt[1] = game.turn + 4;
+  const trigger = cast(game, 0, 2, ally(1));
+  assert.deepEqual(damage(trigger, 'Reactive Heads'), [15, 5, 5, 5]);
+  assert.deepEqual(pulse(trigger, 'Reactive Heads').targets, [enemy(0), enemy(1), enemy(2)]);
   assert.equal(pulse(trigger, 'Reactive Heads').projectile, 'bolt-1');
+  assert.deepEqual(trigger.filter(event => event.type === 'cooldowns' && event.skill === 'Voltaic Fangs').map(event => event.target),
+    [enemy(0), enemy(1), enemy(2)]);
+  assert.ok(foes.every(foe => engine.has(game, foe, 'freeze')));
+  assert.deepEqual(foes.map(foe => foe.readyAt[1]), [7, 7, 7], 'each active cooldown is paralyzed for one turn');
+  assert.deepEqual(foes.map(foe => foe.readyAt[3]), [0, 0, 0], 'ready skills stay ready');
+  const [stack] = engine.statusesOf(game, foes[0], 'nextStrikeDown');
+  assert.ok(stack);
+  assert.ok(foes.slice(1).every(foe => !engine.has(game, foe, 'nextStrikeDown')));
+
+  foes[0].statuses.push({ ...stack });
   pass(game);
   pass(game);
-  cast(game, 0, 2, ally(1));
-  assert.equal(engine.has(game, foes[0], 'nextDamageDown'), true, 'a non-damaging cast preserves the penalty');
-  assert.deepEqual(damage(cast(game, 0, 1), 'Waterga'), [0, 10, 10, 10]);
-  assert.equal(engine.has(game, foes[0], 'nextDamageDown'), false, 'the next damaging cast spends the one active penalty');
-  pass(game);
-  pass(game);
-  assert.deepEqual(damage(cast(game, 0, 0, ally(1)), 'Tentacle Slam').slice(0, 4), [5, 5, 5, 5],
-    'the spent penalty does not reduce another damaging cast');
+  cast(game, 0, 3);
+  assert.equal(engine.statusesOf(game, foes[0], 'nextStrikeDown').length, 2, 'a helpful skill spends no stack');
+  const hits = cast(game, 0, 0, ally(2));
+  assert.deepEqual(damage(hits, 'Tentacle Slam'), [0, 0, 5, 5]);
+  assert.equal(hits.filter(event => event.type === 'cancel' && event.kind === 'nextStrikeDown').length, 2);
+  assert.equal(engine.statusesOf(game, foes[0], 'nextStrikeDown').length, 1, 'the retaliatory hit applies a fresh stack');
 });
 
-test('Voltaic Fangs can weaken a delayed attack without weakening a later cast', () => {
+test('Voltaic stacks survive affliction hits and weaken delayed strikes only if applied before their cast', () => {
   const { game, foes } = setup(['warmech', 'black-mage', 'white-mage']);
   cast(game, 0, 1);
   pass(game);
   cast(game, 0, 1);
-  assert.equal(engine.has(game, foes[0], 'nextDamageDown'), true);
+  assert.equal(engine.statusesOf(game, foes[0], 'nextStrikeDown').length, 1);
   pass(game);
   pass(game);
   cast(game, 0, 0, ally(1));
-  // It is applied again when Reactive Heads strikes for this round.
-  assert.equal(engine.statusesOf(game, foes[0], 'nextDamageDown').length, 1);
+  assert.equal(engine.statusesOf(game, foes[0], 'nextStrikeDown').length, 2);
   pass(game);
   pass(game);
-  const first = pass(game);
-  assert.deepEqual(damage(first, 'War Missiles'), [5]);
+  assert.deepEqual(damage(pass(game), 'War Missiles'), [5]);
   pass(game);
-  assert.deepEqual(damage(pass(game), 'War Missiles'), [15], 'the two impacts share one 10-point penalty');
+  assert.deepEqual(damage(pass(game), 'War Missiles'), [15]);
+  assert.equal(engine.statusesOf(game, foes[0], 'nextStrikeDown').length, 1);
 });
 
-test('Venomous Breath stacks two-turn poison and keeps healing at a single 50% penalty', () => {
+test('Venomous Breath makes its head strike affliction and stacks poison based on current HP', () => {
   const { game, foes } = setup();
   cast(game, 0, 2);
   pass(game);
   foes[0].hp = 90;
   foes[1].hp = foes[2].hp = 60;
+  foes[0].statuses.push({ kind: 'reduce', amount: 20, until: 99 }, { kind: 'defense', left: 20, until: 99 });
   const venom = pass(game);
   assert.deepEqual(damage(venom, 'Dominant Heads'), [10]);
+  assert.equal(venom.find(event => event.type === 'damage' && event.skill === 'Dominant Heads').affliction, true);
   assert.equal(pulse(venom, 'Dominant Heads').projectile, 'venom-fangs');
-  assert.equal(engine.statusesOf(game, foes[0], 'afflict').length, 1);
-  assert.deepEqual(damage(pass(game), 'Venomous Breath'), [5]);
+  assert.deepEqual(damage(pass(game), 'Venomous Breath'), [16]);
   assert.deepEqual(damage(pass(game), 'Dominant Heads'), [10]);
   assert.equal(engine.statusesOf(game, foes[0], 'afflict').length, 2);
-  assert.equal(engine.statusesOf(game, foes[0], 'healDown').length, 1);
+  assert.equal(engine.has(game, foes[0], 'healDown'), false);
   assert.deepEqual(damage(pass(game), 'Venomous Breath'), [5, 5]);
   const healed = cast(game, 2, 2, enemy(0));
-  assert.equal(healed.find(event => event.type === 'heal').amount, 25);
-  assert.equal(engine.statusesOf(game, foes[0], 'afflict').length, 1);
+  assert.equal(healed.find(event => event.type === 'heal').amount, 50);
   pass(game);
-  assert.deepEqual(damage(pass(game), 'Venomous Breath'), [5, 5]);
+  assert.deepEqual(damage(pass(game), 'Venomous Breath'), [17, 13]);
   pass(game);
   assert.deepEqual(damage(pass(game), 'Venomous Breath'), [5]);
   pass(game);
   assert.deepEqual(damage(pass(game), 'Venomous Breath'), []);
+});
+
+test('Venomous Breath starts or extends only the last skill’s cooldown', () => {
+  for (const [slot, expected] of [[0, 1], [1, 2]]) {
+    const { game, foes } = setup();
+    cast(game, 0, 2);
+    pass(game);
+    foes[1].hp = foes[2].hp = 60;
+    foes[0].readyAt[3] = 9;
+    cast(game, 0, slot, ally(1));
+    const hit = pass(game);
+    assert.ok(hit.some(event => event.type === 'cooldowns' && event.skill === 'Venomous Breath'));
+    assert.equal(engine.cooldownLeft(game, foes[0], slot), expected);
+    assert.equal(foes[0].readyAt[3], 9);
+    assert.equal(engine.cooldownLeft(game, foes[0], 1 - slot), 0);
+  }
+});
+
+test('Venomous Breath leaves a ready fighter alone before their first cast and follows a skill that swaps out', () => {
+  const { game, foes } = setup(['ninja', 'black-mage', 'white-mage']);
+  cast(game, 0, 2);
+  pass(game);
+  foes[1].hp = foes[2].hp = 60;
+  assert.equal(pass(game).some(event => event.type === 'cooldowns'), false);
+  pass(game);
+  foes[0].used['ninja-shuriken'] = 2;
+  cast(game, 0, 1, ally(1));
+  assert.equal(engine.skillAt(game, foes[0], 1).name, 'Fukiya');
+  pass(game);
+  assert.equal(foes[0].readyBy['ninja-shuriken'], 7);
+  assert.equal(engine.cooldownLeft(game, foes[0], 1), 0, 'Fukiya did not receive Shuriken’s cooldown');
+});
+
+test('Venomous poison switches to 20% of current HP at exactly 60', () => {
+  for (const [hp, expected] of [[59, 6], [60, 12]]) {
+    const { game, foes } = setup();
+    cast(game, 0, 2);
+    pass(game);
+    foes[0].hp = hp + 10;
+    foes[1].hp = foes[2].hp = 50;
+    pass(game);
+    assert.equal(foes[0].hp, hp);
+    assert.deepEqual(damage(pass(game), 'Venomous Breath'), [expected]);
+  }
 });
 
 test('Arcane Carapace reduces magical damage, blocks magical stuns, and retaliates once each round', () => {

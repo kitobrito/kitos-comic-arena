@@ -700,10 +700,11 @@
     healBlock: () => 'Cannot be healed.',
     healDown: status => `Receives ${status.amount}% less healing.`,
     nextDamageDown: status => `Their next damaging skill deals ${status.amount} less total damage.`,
+    nextStrikeDown: status => `Their next non-affliction hit from a harmful skill deals ${status.amount} less damage. Each hit uses one stack.`,
     damageDown: status => `Deals ${status.amount} less ${status.allDamage ? 'damage with harmful skills' : 'non-affliction damage'}.`,
     vulnerable: status => `Takes ${status.amount} additional damage from ${status.source}.`,
     fastChannel: status => `The next harmful skill deals all its damage immediately.${status.selfTax ? ` Until then, their other skills cost ${status.selfTax} extra random Aether.` : ''}`,
-    afflict: status => `Takes ${status.amount} affliction damage each turn.${status.extraOnHit
+    afflict: status => status.venomHpPercent ? 'Takes 10% of current HP each turn as affliction damage, or 20% at 60 HP or more.' : `Takes ${status.amount} affliction damage each turn.${status.extraOnHit
       ? ` When another of ${String(status.source || '').replace(/ \(FFI\)$/, '')}'s skills damages them, they take ${status.extraOnHit} additional affliction damage (up to ${status.extraOnHitMax || 1} times each turn).` : ''}`,
     mode: status => `${status.label || status.skill} is active.`,
     channel: status => status.drainHealth ? `Loses ${status.amount} health each turn to ${status.source}.`

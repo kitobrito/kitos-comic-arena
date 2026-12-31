@@ -695,19 +695,19 @@
     skills: [
       {
         id: 'tiamat-tempest-breath', name: 'Tempest Breath', icon: 'art/tiamat-hydra-strike-px36.png', anim: 'wind-cast',
-        description: 'For 3 turns, the Predatory Heads deal 10 additional damage and their strikes become piercing. Whenever they strike, all other enemies take 5 piercing damage.',
+        description: 'For 3 turns, the Predatory Heads deal 10 additional damage and their strikes become piercing. The strike gains 1% bonus damage for every 2 HP the target is missing, or 1% per missing HP if the target has 40 HP or less before the hit.',
         cost: ['vitality'], cooldown: 3, classes: ['Tactical', 'Instant'], target: 'self',
         effects: [{ type: 'mode', mode: 'tempest-breath', label: 'Tempest Breath', turns: 3 }],
       },
       {
         id: 'tiamat-voltaic-fangs', name: 'Voltaic Fangs', icon: 'art/tiamat-tri-attack-px36.png', anim: 'volt-cast',
-        description: 'For 3 turns, the Reactive Heads deal 10 additional damage. Enemies they strike deal 10 less damage with their next damaging skill within 2 turns. This penalty refreshes and does not stack.',
+        description: 'For 3 turns, the Reactive Heads deal 10 additional damage and deal 5 piercing damage to all enemies, including the main target, and paralyze their cooldowns for 1 turn. The main target gains one stack that reduces their next non-affliction hit from a harmful skill by 10. Stacks last until used, and each strike consumes one stack.',
         cost: ['intelligence'], cooldown: 3, classes: ['Tactical', 'Instant'], target: 'self',
         effects: [{ type: 'mode', mode: 'voltaic-fangs', label: 'Voltaic Fangs', turns: 3 }],
       },
       {
         id: 'tiamat-venomous-breath', name: 'Venomous Breath', icon: 'art/tiamat-poison-gas-px36.png', anim: 'venom-cast',
-        description: 'For 3 turns, the Dominant Heads deal 5 additional damage. Enemies they strike take 5 affliction damage per turn and receive 50% less healing for 2 turns. The poison stacks and the healing penalty refreshes.',
+        description: 'For 3 turns, the Dominant Heads deal 5 additional damage and their strikes deal affliction damage. Enemies they strike take 10% of their current HP as affliction damage each turn for 2 turns, or 20% if they have at least 60 HP when the poison ticks. The poison stacks. The strike puts the enemy’s last used skill on a 1-turn cooldown, or adds 1 turn if it is already cooling down.',
         cost: ['strength'], cooldown: 3, classes: ['Tactical', 'Instant'], target: 'self',
         effects: [{ type: 'mode', mode: 'venomous-breath', label: 'Venomous Breath', turns: 3 }],
       },
@@ -722,7 +722,7 @@
     passive: {
       id: 'tiamat-sixfold-instinct', name: 'Sixfold Instinct', icon: 'art/tiamat-wind-crystal-px36.png', classes: ['Passive', 'Instant'],
       description: 'Predatory Heads deal 5 damage to the enemy with the lowest health at the end of Tiamat’s turn. Reactive Heads deal 5 damage to the first enemy to use a new harmful skill each round, after it resolves. Dominant Heads deal 5 damage to the enemy with the highest health at the end of the enemy team’s turn. Each pair can strike once per round. The heads cannot strike while Tiamat’s offensive skills are stunned. These strikes cannot trigger one another.',
-      sixfold: true,
+      sixfold: true, revisedBreaths: true,
     },
   };
 

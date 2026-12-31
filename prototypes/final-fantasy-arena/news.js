@@ -14,6 +14,19 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-tiamat-head-balance',
+    id: '6a211c11000000000000016d',
+    date: '2026-12-31',
+    title: 'Tiamat’s head pairs get new effects',
+    paragraphs: [
+      'Tempest Breath strengthens one piercing strike against the weakest enemy. The more health the target has lost, the harder it hits, with a larger bonus at 40 HP or below.',
+      'Venomous Breath makes the Dominant Heads’ strike affliction damage and poisons enemies based on their current health. The strike puts their last used skill on cooldown for 1 turn, or adds 1 turn if it is already cooling down.',
+      'Voltaic Fangs adds a 5-point piercing hit against the enemy team and paralyzes their cooldowns for 1 turn. Its main target gains a stacking 10-point penalty, with one stack spent per non-affliction strike from a harmful skill.',
+    ],
+    sections: [{ character: 'tiamat', skills: ['tiamat-tempest-breath', 'tiamat-venomous-breath', 'tiamat-voltaic-fangs'] }],
+    link: { text: 'View Tiamat in Characters & Skills', href: '/fantasy/characters?character=tiamat' },
+  },
+  {
     key: 'ff-arena-ninja-shuriken',
     id: '6a211c11000000000000016c',
     date: '2026-12-31',
