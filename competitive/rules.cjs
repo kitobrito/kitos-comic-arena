@@ -21,7 +21,7 @@ function ids(values, valid, label) {
     return values.slice();
 }
 
-function configuration(input, roster, { expanded = false } = {}) {
+function configuration(input, roster, { expanded = false, knownCategories = [] } = {}) {
     const preset = Object.hasOwn(PRESETS, input.preset) ? PRESETS[input.preset] : null;
     if (!preset) fail('Select a tournament preset.');
     const size = input.size ?? preset.size;
@@ -40,7 +40,7 @@ function configuration(input, roster, { expanded = false } = {}) {
     const required = exhaustion === 'rounds' ? Math.log2(size) : exhaustion === 'series' ? Math.max(series, semifinals, finals) : 1;
     if (rosterSize && rosterSize - bans < required * 3) fail('The registered roster is too small after bans and exhaustion.');
     const all = new Set(roster.map(fighter => fighter.id));
-    const categories = new Set(roster.flatMap(fighter => fighter.categories ?? []));
+    const categories = new Set([...knownCategories, ...roster.flatMap(fighter => fighter.categories ?? [])]);
     const ranks = new Set(roster.map(fighter => fighter.rank).filter(Boolean));
     const factions = new Set(roster.flatMap(fighter => fighter.factions ?? []));
     const eras = new Set(roster.map(fighter => fighter.era).filter(Boolean));
@@ -72,7 +72,7 @@ function configuration(input, roster, { expanded = false } = {}) {
     const minUnlocked = int(input.minUnlocked ?? 0, 0, all.size, 'Minimum unlocked characters');
     const rules = {
         size, structure, series, semifinals, finals, rosterSize, bans, exhaustion, catalog, required,
-        mandatory, requiredFactions, categoryCaps, prohibited, poolSize, minRank, maxRank, minUnlocked,
+        banned, mandatory, requiredFactions, categoryCaps, prohibited, poolSize, minRank, maxRank, minUnlocked,
         rebanEachGame: input.rebanEachGame === true, copyRestriction: input.copyRestriction === true,
         readyMs: int(input.readySeconds ?? 60, 15, 180, 'Ready timer') * 1000,
         banMs: int(input.banSeconds ?? 60, 15, 300, 'Ban timer') * 1000,
@@ -81,6 +81,7 @@ function configuration(input, roster, { expanded = false } = {}) {
         gameMs: int(input.gameMinutes ?? 60, 10, 180, 'Game limit') * 60_000,
         rewards: [0, 1, 2, 3].map(i => int(input.rewards?.[i] ?? [500, 250, 100, 25][i], 0, 10000, 'Reward')),
     };
+    if (poolSize && rosterSize) fail('Choose a random pool or a player-picked registered roster. These settings cannot be used together.');
     if (poolSize && poolSize < Math.max(rosterSize, required * 3)) fail('The assigned pool is too small.');
     if (catalog.length < rosterSize || !findTeams(rules, catalog.map(fighter => fighter.id), required)) fail('These restrictions do not allow enough legal teams.');
     return rules;
@@ -96,9 +97,13 @@ function checker(rules, pool, forbidden = []) {
         const members = team.map(id => fighters.get(id));
         if (rules.requiredFactions.some(faction => !members.some(member => member.factions?.includes(faction)))) return 'Your team is missing a mandatory faction.';
         for (const cap of rules.categoryCaps) {
-            if (members.filter(member => cap.categories.some(category => member.categories?.includes(category))).length > cap.max) return 'Your team exceeds a competitive category limit.';
+            if (members.filter(member => cap.categories.some(category => member.categories?.includes(category))).length > cap.max) {
+                return 'Your team exceeds the category limit for ' + cap.categories.map(category => category.replaceAll('-', ' ')).join(' or ') + ' (maximum ' + cap.max + ').';
+            }
         }
-        if (rules.prohibited.some(pair => pair.every(id => team.includes(id))) || copied.has(teamKey(team))) return 'This team composition conflicts with the competitive rules.';
+        const blocked = rules.prohibited.find(group => group.every(id => team.includes(id)));
+        if (blocked) return 'This tournament bans ' + blocked.map(id => fighters.get(id)?.name ?? id).join(', ') + ' from playing together.';
+        if (copied.has(teamKey(team))) return 'This team composition conflicts with the competitive rules.';
         return null;
     };
 }

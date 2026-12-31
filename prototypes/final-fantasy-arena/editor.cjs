@@ -36,7 +36,16 @@ const ART = 'ff_character_edit_art';
 const UNLOCKS = 'ff_admin_unlocks';
 const TESTER_UNLOCKS = 'ff_tester_unlocks';
 const NEWS_POSTS = 'ff_news_posts';
-const TOURNAMENT_NEWS = {
+const TOURNAMENT_NEWS = [{
+    key: 'ff-arena-tournament-host-rules',
+    date: '2026-12-31',
+    title: 'More control when you host a tournament',
+    paragraphs: [
+        'The tournament creator now explains each preset, entry rule, and timer. Open Character bans and team rules to exclude individual fighters, ban pairs or exact teams, or limit how many fighters can use area damage, stuns, or Aether stealing and removal.',
+        'For example, set Stuns to Max 2 to prevent a full stun team. Players can review the host’s restrictions before entering.',
+    ],
+    link: { text: 'Open Fantasy Arena tournaments', href: '/fantasy/tournaments' },
+}, {
     key: 'ff-arena-tournament-preview',
     date: '2026-12-31',
     title: 'Fantasy Arena tournaments are open',
@@ -45,7 +54,7 @@ const TOURNAMENT_NEWS = {
         'Host a community tournament or enter an official tournament for a chance to earn Tournament Points, a championship trophy, and cosmetics.',
     ],
     link: { text: 'Open Fantasy Arena tournaments', href: '/fantasy/tournaments' },
-};
+}];
 // Mission characters administrators can play from the start until someone switches them off (kito, Dec 26).
 const ADMIN_UNLOCKED_FROM_THE_START = ['astos', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'warmech'];
 const { canPlay, isAdmin, isTester } = require('./permissions.cjs');
@@ -217,7 +226,7 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
             if (!store) return send(res, 503, { error: 'News storage is unavailable right now.' });
             if (method === 'GET') {
                 const posts = await store.find({ draft: { $ne: true } }, { projection: { _id: 0, createdBy: 0 } }).sort({ createdAt: -1, key: -1 }).toArray();
-                return send(res, 200, { posts: tournamentPreview ? [TOURNAMENT_NEWS, ...posts] : posts });
+                return send(res, 200, { posts: tournamentPreview ? [...TOURNAMENT_NEWS, ...posts] : posts });
             }
             if (method !== 'POST') return send(res, 405, { error: 'Method not allowed.' });
             if (req.headers['sec-fetch-site'] === 'cross-site') return send(res, 403, { error: 'Publish news from Fantasy Arena.' });

@@ -17,7 +17,7 @@ const COSMETICS = Object.freeze([
 ]);
 
 module.exports = function competitive({ getStore, getWallets = () => null, getSettings = () => null, resolveUser, authorize, admin, roster, profile, battles, now = Date.now, onError = console.error,
-    enabled = false, expanded = false, interval = 2500, minRankedGames = 5 }) {
+    enabled = false, expanded = false, interval = 2500, minRankedGames = 5, categories = [] }) {
     let indexed;
     let ticking;
     const stored = () => {
@@ -88,7 +88,7 @@ module.exports = function competitive({ getStore, getWallets = () => null, getSe
         const every = body.recurrence === 'daily' ? 86400000 : body.recurrence === 'weekly' ? 604800000 : 0;
         if (every && !admin(user)) fail('Only administrators may schedule recurring tournaments.', 403);
         if (every && registrationEnds - placement > every) fail('Registration must close before the next occurrence opens.');
-        const rules = configuration(body, roster(), { expanded: await expandedEnabled() });
+        const rules = configuration(body, roster(), { expanded: await expandedEnabled(), knownCategories: categories.map(category => category.id) });
         const store = stored();
         await setup(store);
         if (await store.countDocuments({ host: user.username, state: { $nin: T.CLOSED } }, { limit: 3 }) >= 3) fail('Finish or cancel one of your existing tournaments first.', 409);
@@ -291,7 +291,8 @@ module.exports = function competitive({ getStore, getWallets = () => null, getSe
             }
             if (req.method === 'GET' && parts[0] === 'eligible') {
                 const who = profile(user);
-                return send(200, { characters: roster().filter(fighter => who.unlocked.includes(fighter.id)) });
+                const catalog = roster();
+                return send(200, { characters: catalog.filter(fighter => who.unlocked.includes(fighter.id)), catalog, categories });
             }
             if (req.method === 'GET' && parts[0] === 'cosmetics') {
                 const player = url.searchParams.get('player') || user.username;

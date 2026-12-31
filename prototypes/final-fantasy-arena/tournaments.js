@@ -11,6 +11,8 @@
     const selectedEvent = params.get('tournament');
     let data = null;
     let eligible = [];
+    let hostCatalog = [];
+    let categories = [];
     let view = selectedProfile || params.get('view') === 'record' ? 'rewards' : 'available';
     let openId = selectedEvent;
     let pageRevision;
@@ -42,8 +44,8 @@
         const response = await fetch(root + path, { cache: 'no-store', ...(payload === undefined ? {} : {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
         }) });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error || 'Tournament preview is unavailable.');
+        const result = await response.json().catch(() => null);
+        if (!response.ok || !result) throw new Error(result?.error || 'The tournament service couldn’t complete your request. Try again shortly.');
         return result;
     }
 
@@ -61,13 +63,21 @@
         if (busy) return;
         busy = true;
         if (trigger) trigger.disabled = true;
+        const inlineError = trigger?.form?.querySelector('[data-create-error]')
+            ?? trigger?.closest('[data-pick-team]')?.querySelector('[role=alert]');
+        if (inlineError) inlineError.hidden = true;
         try {
             await api(id ? id + '/' + name : '', payload);
             report('Saved.');
             if (name === 'create') { view = 'mine'; openId = null; }
             pageRevision = null;
             await update(true);
-        } catch (err) { report(err.message); }
+        } catch (err) {
+            if (inlineError) {
+                inlineError.textContent = err.message;
+                inlineError.hidden = false;
+            } else report(err.message);
+        }
         finally { busy = false; if (trigger) trigger.disabled = false; }
     }
 
@@ -91,29 +101,110 @@
         return grid;
     }
 
+    function combinationPicker(container, combinations) {
+        const selected = [];
+        const current = el('p', '', 'ft-help');
+        current.setAttribute('aria-live', 'polite');
+        const saved = el('ul', '', 'ft-history');
+        const key = team => team.slice().sort().join('|');
+        const names = team => team.map(id => hostCatalog.find(fighter => fighter.id === id).name).join(', ');
+        const add = button('Ban this combination', () => {
+            combinations.push(selected.splice(0));
+            render();
+        });
+        const slot = el('div');
+        const updateSelection = () => {
+            add.disabled = selected.length < 2 || combinations.some(team => key(team) === key(selected));
+            current.textContent = selected.length ? 'Selected · ' + names(selected) : 'Pick two or three fighters.';
+        };
+        function render() {
+            slot.replaceChildren(picker(hostCatalog, 3, selected, updateSelection));
+            saved.replaceChildren(...combinations.map((team, index) => {
+                const row = el('li');
+                const remove = button('Remove ban', () => { combinations.splice(index, 1); render(); });
+                remove.setAttribute('aria-label', 'Remove ban for ' + names(team));
+                row.append(el('span', names(team)), remove);
+                return row;
+            }));
+            saved.hidden = !combinations.length;
+            updateSelection();
+        }
+        container.append(slot, current, add, saved);
+        render();
+    }
+
+    function categoryControls(container) {
+        return categories.map(({ id, label, help }) => {
+            const wrapper = el('div');
+            const field = el('label', label);
+            const select = el('select');
+            select.setAttribute('aria-label', label);
+            const hint = el('p', help, 'ft-help');
+            hint.id = 'ft-limit-' + id;
+            select.setAttribute('aria-describedby', hint.id);
+            for (const [value, title] of [['', 'No limit'], ['2', 'Max 2'], ['1', 'Max 1'], ['0', 'None allowed']]) {
+                const item = el('option', title);
+                item.value = value;
+                select.append(item);
+            }
+            field.append(select);
+            const fighters = el('details', '', 'ft-category-members');
+            fighters.append(el('summary', 'Fighters that count'), el('p', hostCatalog.filter(fighter => fighter.categories?.includes(id))
+                .map(fighter => fighter.name).join(', ') || 'No current fighters.'));
+            wrapper.append(field, hint, fighters);
+            container.append(wrapper);
+            return { id, select };
+        });
+    }
+
     function form() {
         const wrapper = document.querySelector('#ft-create').content.cloneNode(true);
         const form = wrapper.querySelector('form');
-        form.querySelectorAll('[data-admin]').forEach(node => { node.hidden = !data.admin; });
-        form.querySelectorAll('[data-expanded]').forEach(node => { node.hidden = !data.expanded; });
+        const showGroup = (node, visible) => {
+            node.hidden = !visible;
+            for (const field of node.querySelectorAll('input, select')) field.disabled = !visible;
+        };
+        form.querySelectorAll('[data-admin]').forEach(node => showGroup(node, data.admin));
+        form.querySelectorAll('[data-expanded]').forEach(node => showGroup(node, data.expanded));
         const fields = form.elements;
         if (data.admin) form.querySelector('h2').after(button(data.expanded ? 'Disable expanded formats' : 'Enable expanded formats', async () => {
             try {
                 const result = await api('formats', { expanded: !data.expanded });
                 data.expanded = result.expanded;
-                form.querySelectorAll('[data-expanded]').forEach(node => { node.hidden = !data.expanded; });
+                form.querySelectorAll('[data-expanded]').forEach(node => showGroup(node, data.expanded));
                 const control = form.querySelector('h2 + button');
                 control.textContent = data.expanded ? 'Disable expanded formats' : 'Enable expanded formats';
             } catch (error) { report(error.message); }
         }));
-        fields.access.addEventListener('change', () => form.querySelectorAll('[data-for-access]').forEach(node => { node.hidden = node.dataset.forAccess !== fields.access.value; }));
-        const restrictions = { banned: [], mandatory: [] };
-        form.querySelector('#ft-host-ban').append(picker(eligible, eligible.length, restrictions.banned));
-        form.querySelector('#ft-host-mandatory').append(picker(eligible, 3, restrictions.mandatory));
+        const accessHelp = {
+            public: 'Public tournaments are open to anyone who meets the entry requirements.',
+            private: 'Players can find this tournament, and they need the password to register.',
+            invite: 'Only players you list can find and join this tournament.',
+        };
+        const presetHelp = {
+            quick: 'Four players, one game per matchup. Players choose any legal team before each match.',
+            chunin: 'Eight players each register nine fighters. Both players secretly ban one rival fighter before picking their teams.',
+            survival: 'Eight players each register nine fighters. Fighters from a winning team can’t be reused later in the tournament. There are no blind bans.',
+        };
+        function updateAccess() {
+            form.querySelector('#ft-access-help').textContent = accessHelp[fields.access.value];
+            form.querySelectorAll('[data-for-access]').forEach(node => showGroup(node, node.dataset.forAccess === fields.access.value));
+        }
+        const updatePreset = () => { form.querySelector('#ft-preset-help').textContent = presetHelp[fields.preset.value]; };
+        fields.access.addEventListener('change', updateAccess);
+        fields.preset.addEventListener('change', updatePreset);
+        updateAccess();
+        updatePreset();
+        const restrictions = { banned: [], mandatory: [], prohibited: [] };
+        form.querySelector('#ft-host-ban').append(picker(hostCatalog, hostCatalog.length, restrictions.banned));
+        form.querySelector('#ft-host-mandatory').append(picker(hostCatalog, 3, restrictions.mandatory));
+        combinationPicker(form.querySelector('#ft-host-combination'), restrictions.prohibited);
+        const caps = categoryControls(form.querySelector('#ft-host-caps'));
         form.addEventListener('submit', event => {
             event.preventDefault();
             const values = Object.fromEntries(new FormData(form));
-            const payload = { ...restrictions };
+            const payload = { ...restrictions, categoryCaps: caps.filter(({ select }) => select.value !== '')
+                .map(({ id, select }) => ({ categories: [id], max: Number(select.value) })) };
             for (const key of ['preset', 'name', 'description', 'access', 'password', 'exhaustion', 'structure', 'recurrence']) if (values[key]) payload[key] = values[key];
             if (values.spectators) payload.spectators = values.spectators === 'public';
             for (const key of ['startsAt', 'registrationEnds']) if (values[key]) payload[key] = new Date(values[key]).toISOString();
@@ -126,6 +217,25 @@
             void action(null, 'create', payload, form.querySelector('[type=submit]'));
         });
         return wrapper;
+    }
+
+    function teamRuleSummary(rules) {
+        const names = list => list.map(id => [...rules.catalog, ...hostCatalog].find(fighter => fighter.id === id)?.name ?? id).join(', ');
+        const limits = [];
+        if (rules.banned?.length) limits.push('Banned fighters · ' + names(rules.banned));
+        if (rules.mandatory?.length) limits.push('Required on every team · ' + names(rules.mandatory));
+        for (const team of rules.prohibited ?? []) limits.push('Can’t play together · ' + names(team));
+        for (const cap of rules.categoryCaps ?? []) {
+            const label = cap.categories.map(id => categories.find(category => category.id === id)?.label ?? id).join(' or ');
+            limits.push(label + ' · ' + (cap.max ? 'max ' + cap.max + ' per team' : 'none allowed'));
+        }
+        if (!limits.length) return null;
+        const details = el('details', '', 'ft-setup-group');
+        details.open = true;
+        const list = el('ul', '', 'ft-history');
+        list.append(...limits.map(line => el('li', line)));
+        details.append(el('summary', 'Character bans and team rules'), list);
+        return details;
     }
 
     function card(event) {
@@ -179,6 +289,8 @@
             el('p', 'Player levels ' + event.rules.minRank + '–' + event.rules.maxRank + ' · ' + event.rules.minUnlocked + ' required unlocks · ' + event.rules.exhaustion + ' exhaustion'));
         if (event.champion) panel.append(el('p', 'Champion · ' + event.champion, 'ft-champion'));
         if (event.official) panel.append(el('p', 'Tournament Points · ' + event.rules.rewards.join(' / ')));
+        const teamRules = teamRuleSummary(event.rules);
+        if (teamRules) panel.append(teamRules);
         const me = event.players.find(player => player.name === data.user);
         if (event.state === 'ready') panel.append(clock(event.readyUntil));
         if (me && event.state === 'ready' && !me.ready && !me.reserve) panel.append(button('Confirm ready', e => void action(event._id, 'ready', {}, e.currentTarget)));
@@ -280,7 +392,16 @@
         const lock = button(match.state === 'ban' ? 'Lock bans' : 'Lock team',
             e => void action(event._id, match.state, { matchup: match.id, selection: choices }, e.currentTarget));
         lock.disabled = choices.length !== limit;
-        panel.append(picker(options, limit, choices, () => { lock.disabled = choices.length !== limit; }), lock);
+        const entry = el('div', '', 'ft-pick-team');
+        entry.dataset.pickTeam = '';
+        const error = el('p', '', 'ft-unavailable');
+        error.setAttribute('role', 'alert');
+        error.hidden = true;
+        entry.append(picker(options, limit, choices, () => {
+            lock.disabled = choices.length !== limit;
+            error.hidden = true;
+        }), lock, error);
+        panel.append(entry);
     }
 
     async function updatePanels() {
@@ -372,7 +493,7 @@
 
     async function init() {
         try {
-            [data, { characters: eligible }] = await Promise.all([api(), api('eligible')]);
+            [data, { characters: eligible, catalog: hostCatalog = eligible, categories = [] }] = await Promise.all([api(), api('eligible')]);
             report('');
             for (const tab of tabs) {
                 tab.setAttribute('aria-pressed', String(tab.dataset.view === view));

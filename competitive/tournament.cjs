@@ -56,7 +56,17 @@ function register(event, account, requested, now) {
     const { rules } = event;
     let pool = rules.catalog.map(fighter => fighter.id).filter(id => account.unlocked.includes(id));
     if (account.level < rules.minRank || account.level > rules.maxRank || account.unlocked.length < rules.minUnlocked) fail('Your account does not meet the entry requirements.', 403);
-    if (rules.poolSize) pool = shuffle(pool).slice(0, rules.poolSize);
+    if (rules.poolSize) {
+        if (pool.length < rules.poolSize) fail('You do not have enough eligible characters for this tournament’s random pool.');
+        const shuffled = shuffle(pool);
+        pool = shuffled.slice(0, rules.poolSize);
+        if (!findTeams(rules, pool, rules.required)) {
+            const legal = findTeams(rules, shuffled, rules.required);
+            if (!legal) fail('You do not have enough eligible characters to form a legal team.');
+            const needed = new Set(legal.flat());
+            pool = [...needed, ...shuffled.filter(id => !needed.has(id))].slice(0, rules.poolSize);
+        }
+    }
     if (rules.rosterSize) {
         if (!distinct(requested) || requested.length !== rules.rosterSize || requested.some(id => !pool.includes(id))) fail('Register exactly ' + rules.rosterSize + ' unique eligible characters.');
         pool = requested.slice();
