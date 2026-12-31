@@ -323,6 +323,16 @@ test('admins publish news once, testers can read it, and other accounts have no 
   assert.equal(Object.hasOwn(read.json().posts[0], 'createdBy'), false);
 });
 
+test('the tournament announcement follows the tournament preview flag', async () => {
+  const { editor, db } = setup();
+  const tester = { username: 'invited', role: 'player', finalFantasyArenaTester: true };
+  const enabled = createEditor({ resolveUser: async req => req.user, getCollection: db.collection, retryMs: 0, tournamentPreview: true });
+  const readNews = async handler => (await call(handler, 'GET', '/news', undefined, { user: tester })).json().posts;
+  assert.deepEqual(await readNews(editor), []);
+  assert.equal((await readNews(enabled))[0].link.href, '/fantasy/tournaments');
+  assert.deepEqual(db.stores.ff_news_posts, []);
+});
+
 test('effect kind, aim and recipients persist, work in battle and can be reset', async () => {
   const { editor, db } = setup();
   const skillId = 'warrior-sword-slash';
