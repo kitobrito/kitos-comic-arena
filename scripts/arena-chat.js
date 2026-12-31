@@ -203,14 +203,19 @@
     render();
   }
 
-  // The battles' older chat boxes now open this chat instead (Comic and Pokémon's Chat tab, Shinobi's OPEN CHAT).
+  // The battles' older chat boxes now open this chat instead (Comic and Pokémon's Chat tab, Shinobi's OPEN CHAT),
+  // and so does any page button marked data-arena-chat-open (Fantasy Arena's CHAT button in its top bar).
+  var LEGACY_TOGGLES = '[data-arena-chat-open], .match-chat-toggle, #shinobi-match-chat > summary, .bs-chat-closed';
   function hookLegacyChats() {
     document.documentElement.classList.add('ac-has-arena-chat');
     document.addEventListener('click', function (event) {
-      var target = event.target && event.target.closest && event.target.closest('.match-chat-toggle, #shinobi-match-chat > summary, .bs-chat-closed');
+      var target = event.target && event.target.closest && event.target.closest(LEGACY_TOGGLES);
       if (!target) return;
       event.preventDefault();
       event.stopImmediatePropagation();
+      // A button inside a page's own menu window closes that window first, so the chat shows on top.
+      var dialog = target.closest('dialog');
+      if (dialog && dialog.open && typeof dialog.close === 'function') dialog.close();
       setOpen(true);
     }, true);
   }
@@ -546,13 +551,16 @@
     if (!state.members.length) ui.members.appendChild(el('p', 'ac-side-note', 'Nobody else is here yet.'));
   }
 
-  // Where a battle page already has its own Chat button (Comic and Pokémon's Chat tab, Shinobi's OPEN CHAT), that
-  // button opens this chat and carries the unread count, and the floating button stays out of the way.
-  var LEGACY_TOGGLES = '.match-chat-toggle, #shinobi-match-chat > summary, .bs-chat-closed';
+  // Where a page already has its own Chat button (one of LEGACY_TOGGLES), that button opens this chat and carries
+  // the unread count, and the floating button stays out of the way.
+  // A page can also mark a button that only shows the unread count (data-arena-chat-badge), like Fantasy Arena's
+  // battle menu button, whose menu holds a CHAT button.
+  var BADGE_HOLDERS = LEGACY_TOGGLES + ', [data-arena-chat-badge]';
+  function shown(node) { return node.offsetParent !== null && node.getClientRects().length > 0; }
   function legacyToggle() {
-    var found = document.querySelectorAll(LEGACY_TOGGLES);
+    var found = document.querySelectorAll(BADGE_HOLDERS);
     for (var i = 0; i < found.length; i++) {
-      if (found[i].offsetParent !== null && found[i].getClientRects().length) return found[i];
+      if (shown(found[i]) && !found[i].closest('dialog')) return found[i];
     }
     return null;
   }
@@ -570,7 +578,10 @@
     for (var i = 0; i < marks.length; i++) if (!legacy || !legacy.contains(marks[i])) marks[i].remove();
     if (legacy) {
       var mark = legacy.querySelector('.ac-legacy-badge');
-      if (!mark) { mark = el('span', 'ac-badge ac-legacy-badge'); legacy.appendChild(mark); }
+      if (!mark) {
+        mark = el('span', 'ac-badge ac-legacy-badge' + (legacy.hasAttribute('data-arena-chat-badge') ? ' ac-corner-badge' : ''));
+        legacy.appendChild(mark);
+      }
       mark.textContent = ui.badge.textContent;
       mark.hidden = ui.badge.hidden;
     }

@@ -92,6 +92,7 @@
 html.ac-open .ac-launch, .ac-launch.ac-launch-hidden { display: none; }
 .ac-legacy-badge { display: inline-block; margin-left: 6px; vertical-align: middle; font-family: Arial, sans-serif; }
 .ac-legacy-badge[hidden] { display: none !important; }
+.ac-corner-badge { position: absolute; top: -7px; right: -7px; margin: 0; min-width: 16px; height: 16px; line-height: 16px; font-size: 10px; pointer-events: none; }
 
 /* The older chat boxes in battle open this chat now. */
 html.ac-has-arena-chat .match-chat-panel,
@@ -570,7 +571,6 @@ html.ac-has-arena-chat #shinobi-match-chat .shinobi-chat-panel { display: none !
   .ac-picker { grid-template-columns: repeat(7, 38px); }
   .ac-emoji { width: 38px; height: 38px; }
   .ac-delete { opacity: 1; top: 0; right: 8px; padding: 1px 4px !important; font-size: 12px; }
-  .ac-launch { right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); padding: 8px 12px 8px 10px; }
-  .ac-launch-text { display: none; }
+  .ac-launch { right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); padding: 10px 14px 10px 11px; font-size: 15px; }
   .ac-intro h3 { font-size: 21px; }
 }

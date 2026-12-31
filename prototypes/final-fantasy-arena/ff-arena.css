@@ -2362,3 +2362,6 @@ body.ff-hide-field .ff-card.is-dead .ff-card-tags { display: none; }
   .pb-team:has(.ff-limit) .pb-slots { grid-template-columns: repeat(6, calc(2.3 * var(--u))); }
   .pb-team:has(.ff-limit) .pb-slot { width: calc(2.3 * var(--u)); height: calc(2.3 * var(--u)); }
 }
+
+/* Arena Chat (scripts/arena-chat.js): phones fit the CHAT button by putting the arena links and the buttons on two rows. */
+@media (max-width: 720px) { .ff-select .ff-topbar { flex-wrap: wrap; row-gap: calc(1.2 * var(--u)); } }
