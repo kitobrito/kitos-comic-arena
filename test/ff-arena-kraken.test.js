@@ -247,7 +247,7 @@ test('Tentacle Counter ends after 1 turn if they use no harmful skill', () => {
 });
 
 test('Ink Defense pulls the enemy\'s harmful skills onto Kraken, cuts his damage by 20% and blinds whoever hits him', () => {
-  const { game, him, mates, foes } = setup(['warrior', 'black-mage', 'tiamat']);
+  const { game, him, mates, foes } = setup(['warrior', 'black-mage', 'black-wizard']);
   cast(game, 0, INK);
   pass(game);
   // The Warrior's Sword Stab on the Black Belt lands on Kraken.
@@ -256,10 +256,10 @@ test('Ink Defense pulls the enemy\'s harmful skills onto Kraken, cuts his damage
   assert.equal(him.hp, 100 - 32, '40 damage, 20% less');
   assert.deepEqual(stab.find(e => e.type === 'cast').targets, [{ side: 0, slot: 0 }]);
   assert.deepEqual(blinded(game, foes[0]).against, ['Physical'], 'he who hit Kraken is blinded');
-  // Tiamat's Poison Gas on the whole team hits only Kraken.
-  cast(game, 2, 2);
+  // An area attack still lands on Kraken alone.
+  const quake = cast(game, 2, 0);
   assert.deepEqual(hp(mates.slice(1)), [100, 100]);
-  assert.ok(engine.statusesOf(game, him, 'afflict').length === 1);
+  assert.deepEqual(quake.find(event => event.type === 'cast').targets, [ally(0)]);
 });
 
 test('Ink Defense cuts damage by 20%', () => {

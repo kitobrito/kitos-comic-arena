@@ -32,7 +32,7 @@ function round(game) {
 }
 const target = { side: 1, slot: 0 };
 
-test('Lich Drain steals health three times, blocks heals, and steals Aether on completion', () => {
+test('Drain steals health twice, blocks heals, and permanently weakens non-affliction damage', () => {
   const { game, caster, victim } = setup();
   caster.hp = 40;
   cast(game, 0, 0, target);
@@ -42,43 +42,60 @@ test('Lich Drain steals health three times, blocks heals, and steals Aether on c
   nextTurn(game);
   cast(game, 1, 1);
   assert.equal(victim.hp, 90, 'Regen cannot heal a target affected by Rotting Earth');
-  assert.equal(nextTurn(game).some(event => event.type === 'drain'), false);
+  const final = nextTurn(game);
+  assert.equal(final.some(event => event.type === 'drain'), false);
   assert.equal(victim.hp, 80);
-  assert.equal(round(game).filter(event => event.type === 'drain').length, 1);
-  assert.equal(victim.hp, 70);
-  assert.equal(caster.hp, 70);
+  assert.equal(caster.hp, 60);
   assert.equal(engine.statusesOf(game, victim, 'vulnerable')[0].amount, 5);
   assert.equal(engine.has(game, victim, 'channel'), false);
+  const [penalty] = engine.statusesOf(game, victim, 'damageDown');
+  assert.equal(penalty.amount, 5);
+  assert.equal(penalty.permanent, true);
+  nextTurn(game);
+  cast(game, 0, 0, { side: 0, slot: 0 });
+  assert.equal(caster.hp, 45, 'Sword Slash loses 5 damage');
 });
 
-test('a new skill interrupts a channel without awarding Rotting Earth or its finisher', () => {
+test('a stun interrupts Decay before its finisher or Rotting Earth is applied', () => {
   const { game, victim } = setup();
   cast(game, 0, 1, target);
-  round(game);
-  cast(game, 0, 2, { side: 1, slot: 1 });
-  round(game);
-  assert.equal(victim.hp, 80);
-  assert.equal(engine.has(game, victim, 'damageDown'), false);
+  nextTurn(game);
+  cast(game, 2, 1, { side: 0, slot: 0 });
+  nextTurn(game);
+  assert.equal(victim.hp, 90);
+  assert.equal(engine.has(game, victim, 'afflict'), false);
   assert.equal(engine.has(game, victim, 'vulnerable'), false);
 });
 
-test('completed Decays stack permanent damage changes, and only Lich benefits from Rotting Earth', () => {
-  const { game, caster, victim } = setup();
+test('Decay leaves permanent 5-point affliction without Rotting Earth on its ticks', () => {
+  const { game, victim } = setup();
   cast(game, 0, 1, target);
   round(game);
-  round(game);
-  assert.equal(victim.hp, 70);
+  assert.equal(victim.hp, 80);
+  assert.equal(engine.statusesOf(game, victim, 'vulnerable')[0].amount, 5);
+  assert.equal(engine.statusesOf(game, victim, 'afflict')[0].permanent, true);
+  assert.equal(engine.has(game, victim, 'damageDown'), false);
+  for (let count = 1; count <= 5; count++) {
+    const ticks = round(game);
+    assert.equal(victim.hp, 80 - count * 5);
+    assert.equal(engine.has(game, victim, 'healBlock'), false);
+    assert.ok(ticks.some(event => event.skill === 'Decay' && event.affliction && event.amount === 5));
+  }
   cast(game, 0, 1, target);
   round(game);
+  assert.equal(engine.statusesOf(game, victim, 'afflict').length, 1, 'reapplying does not stack');
+});
+
+test('Deathfrost deals its extra 15 piercing damage and stuns on the second turn', () => {
+  const { game, victim } = setup();
+  cast(game, 0, 2, target);
+  assert.equal(victim.hp, 90);
+  assert.equal(engine.stunned(game, victim), false);
+  victim.statuses.push({ kind: 'reduce', amount: 20, until: 99 });
   round(game);
-  assert.equal(victim.hp, 25);
-  assert.equal(engine.statusesOf(game, victim, 'damageDown')[0].amount, 20);
-  assert.equal(engine.statusesOf(game, victim, 'vulnerable')[0].amount, 10);
-  cast(game, 1, 0, target);
-  assert.equal(victim.hp, 5, 'Lich’s teammate still deals 20');
-  nextTurn(game);
-  cast(game, 0, 0, { side: 0, slot: 0 });
-  assert.equal(caster.hp, 100, 'Decay reduces outgoing non-affliction damage');
+  assert.equal(victim.hp, 75);
+  assert.equal(engine.stunned(game, victim), true);
+  assert.equal(engine.has(game, victim, 'channel'), false);
 });
 
 test('Stop Time bypasses invulnerability and front-loads Deathfrost without a lingering channel', () => {
@@ -91,45 +108,27 @@ test('Stop Time bypasses invulnerability and front-loads Deathfrost without a li
   round(game);
   victim.statuses = [];
   const events = cast(game, 0, 2, target);
-  assert.deepEqual(events.filter(event => event.type === 'damage').map(event => event.amount), [10, 10, 10, 25]);
-  assert.equal(victim.hp, 45);
+  assert.deepEqual(events.filter(event => event.type === 'damage').map(event => event.amount), [10, 10, 15]);
+  assert.equal(victim.hp, 65);
   assert.equal(engine.stunned(game, victim), true);
   assert.equal(engine.has(game, victim, 'channel'), false);
   assert.equal(engine.has(game, victim, 'vulnerable'), false);
   assert.equal(engine.has(game, caster, 'fastChannel'), false);
 });
 
-test('while Stop Time waits, Lich’s other skills cost 1 extra random Aether, and only his', () => {
+test('Stop Time does not change Aether costs and the next skill can use the last Aether', () => {
   const { game, caster } = setup();
-  const base = [0, 1, 2].map(index => lich.skills[index].cost);
   cast(game, 0, 3);
-  for (const index of [0, 1, 2]) {
-    assert.deepEqual(engine.effectiveSkill(game, caster, index).cost, [...base[index], 'random'], lich.skills[index].name);
+  round(game);
+  for (const index of [0, 1, 2, 3]) {
+    assert.deepEqual(engine.effectiveSkill(game, caster, index).cost, lich.skills[index].cost);
   }
-  assert.deepEqual(engine.effectiveSkill(game, caster, 3).cost, lich.skills[3].cost, 'Stop Time itself costs the same');
-  const ally = game.teams[0][1];
-  assert.deepEqual(engine.effectiveSkill(game, ally, 0).cost, ally.fighter.skills[0].cost, 'teammates pay their usual cost');
-  round(game);
-  // Still waiting on his next turn: the extra cost is paid out of the pool.
-  assert.deepEqual(engine.effectiveSkill(game, caster, 2).cost, [...base[2], 'random']);
-  const before = engine.AETHER.reduce((sum, color) => sum + game.aether[0][color], 0);
-  cast(game, 0, 2, target);
-  const after = engine.AETHER.reduce((sum, color) => sum + game.aether[0][color], 0);
-  assert.equal(before - after, base[2].length + 1);
-  // His next harmful skill used up Stop Time, so the costs go back to normal.
-  round(game);
-  for (const index of [0, 1, 2]) assert.deepEqual(engine.effectiveSkill(game, caster, index).cost, base[index]);
-});
-
-test('with too little Aether for the extra cost, Lich can’t use his other skills during Stop Time', () => {
-  const { game, caster } = setup();
-  cast(game, 0, 3);
-  round(game);
   for (const color of engine.AETHER) game.aether[0][color] = 0;
-  game.aether[0][lich.skills[2].cost[0]] = 1;
-  assert.equal(engine.usable(game, caster, 2).ok, false);
-  game.aether[0].strength += 1;
+  game.aether[0].wisdom = 1;
   assert.equal(engine.usable(game, caster, 2).ok, true);
+  cast(game, 0, 2, target);
+  assert.equal(game.aether[0].wisdom, 0);
+  assert.equal(engine.has(game, caster, 'fastChannel'), false);
 });
 
 test('Lich’s mission requires four consecutive Vampire Lord wins and ten in total', () => {

@@ -22,7 +22,7 @@
   const AETHER_WORDS = { strength: 'Red', intelligence: 'Blue', vitality: 'Green', wisdom: 'White' };
   const COST_TYPES = [...AETHER, 'random'];
   const HARMFUL = new Set(['damage', 'afflict', 'stun', 'comboStrike', 'channel', 'chain', 'sleep', 'tax', 'bleed', 'steal', 'silence',
-    'leech', 'freeze', 'mark', 'expose', 'burnAether', 'stealAether', 'healBlock', 'damageDown', 'vulnerable',
+    'leech', 'freeze', 'mark', 'expose', 'burnAether', 'stealAether', 'healBlock', 'healDown', 'damageDown', 'nextDamageDown', 'vulnerable',
     // Kraken (kito, Dec 28): blind, Tentacle Counter's hidden counter on an enemy (snare) and Waterga's soak.
     'blind', 'snare', 'soak',
     // Ninja (kito, Dec 29): Caltrops, on every enemy for good.
@@ -37,6 +37,8 @@
     'timedHit', 'limitDamage']);
   // White Mage's Silence: while it lasts, a skill the target uses keeps only these.
   const DAMAGING = new Set(['damage', 'limitDamage', 'afflict', 'comboStrike', 'channel', 'chain', 'bleed', 'leech', 'execute']);
+  const DELAYED_DAMAGE = new Set(['afflict', 'bleed', 'bounce', 'chain', 'channel', 'leech', 'randomFollowup', 'timedHit',
+    'caltrops', 'thorns', 'blowback']);
   // The Vampire Lord's skills that do more to a target at this much health or less.
   const LOW_HP = 50;
   // Pickpocket's five items, in the order kito listed them.
@@ -477,11 +479,14 @@
     events.push({ type: 'limit', target: ref(unit), value: unit.limit, ready: limitBreak(unit) });
   }
 
+  const healingMultiplier = (game, target) => 1 -
+    Math.max(0, ...statusesOf(game, target, 'healDown').map(status => status.amount)) / 100;
+
   function restoreHealth(game, target, amount) {
     const before = target.hp;
     if (amount > 0 && !has(game, target, 'healBlock')) {
       const bonus = statusesOf(game, target, 'cap')[0]?.healBonus || 0;
-      target.hp = Math.min(MAX_HP, target.hp + amount + bonus);
+      target.hp = Math.min(MAX_HP, target.hp + Math.round((amount + bonus) * healingMultiplier(game, target)));
     }
     return target.hp - before;
   }
@@ -528,7 +533,26 @@
     return affordable(game.aether[side], [...costs.filter(cost => cost !== 'random'), ...payment]);
   }
 
+  function castDamagePenalty(game, source, skill, events) {
+    const cast = game.resolvingSkill;
+    if (cast?.user !== source || cast.skillId !== skill.id) return skill.damagePenalty;
+    if (cast.damagePenalty !== undefined) return cast.damagePenalty;
+    const penalty = statusesOf(game, source, 'nextDamageDown')[0];
+    cast.damagePenalty = penalty ? { remaining: penalty.amount } : null;
+    if (penalty) {
+      penalty.until = game.turn;
+      events.push({ type: 'cancel', target: ref(source), skill: penalty.skill, kind: penalty.kind, why: 'used up' });
+    }
+    return cast.damagePenalty;
+  }
+
   function addStatus(game, source, target, effect, skill, events, extra = {}) {
+    if (source.side !== target.side && (effect.type === 'stun' || effect.type === 'sleep') &&
+        tagged(skill, 'Magical') && modeStacks(game, target, 'arcane-carapace')) {
+      events.push({ type: 'ignored', target: ref(target), skill: skill.name });
+      game.log.push(`${target.fighter.name}'s Arcane Carapace blocks ${skill.name}'s stun.`);
+      return;
+    }
     const status = {
       kind: effect.type, amount: effect.amount || 0, left: effect.amount || 0, mode: effect.mode, label: effect.label,
       bonus: effect.bonus || 0, combo: effect.combo || 0, piercing: Boolean(effect.piercing), notAffliction: Boolean(effect.notAffliction), luckOnEnd: effect.luckOnEnd || 0,
@@ -548,8 +572,13 @@
       ...(skill.uncleansable ? { uncleansable: true } : {}),
       ...extra,
     };
+    // Hits scheduled by the same cast share its remaining damage penalty, even across turns.
+    if (DELAYED_DAMAGE.has(status.kind)) {
+      const penalty = castDamagePenalty(game, source, skill, events);
+      if (penalty) status.damagePenalty = penalty;
+    }
     // `refresh` (the Black Wizard's skills): using it again on someone replaces its effect there instead of adding a second.
-    if (skill.refresh) {
+    if (skill.refresh || effect.refresh) {
       for (const old of live(game, target, status.kind)) {
         if (old.skillId === skill.id && old.casterSide === source.side && old.casterSlot === source.slot) old.until = game.turn;
       }
@@ -655,7 +684,8 @@
     return source.turnHits[target.slot] ||= { hits: 0, damage: 0 };
   }
 
-  const fromStatusOf = status => ({ name: status.skill, id: status.skillId, icon: status.icon, classes: status.classes });
+  const fromStatusOf = status => ({ name: status.skill, id: status.skillId, icon: status.icon, classes: status.classes,
+    damagePenalty: status.damagePenalty });
   // Awakening Breath's "deals 5 more damage" (and Knife Sharpener's) on the damage a counter or Retaliatory Strikes deals back.
   const boostOf = (game, unit) => (unit ? statusesOf(game, unit, 'boost').reduce((sum, status) => sum + status.amount, 0) : 0);
   /** Their effects of this kind from this caster (the Black Wizard's Fractured and Electrified only count for his own skills). */
@@ -667,7 +697,7 @@
    */
   const vsBonus = (game, source, target, holder) => (holder?.vsKind && holder.vsAmount && fromCaster(game, target, holder.vsKind, source).length
     ? holder.vsAmount : 0);
-  function hurt(game, source, target, amount, skill, events, { piercing = false, affliction = false, fromSkill = false, direct = false, noWrath = false, linked = false, stacks = 0, noResonance = false, notAffliction = false } = {}) {
+  function hurt(game, source, target, amount, skill, events, { piercing = false, affliction = false, fromSkill = false, direct = false, noWrath = false, noRotting = false, linked = false, stacks = 0, noResonance = false, notAffliction = false } = {}) {
     if (!target.alive || skill.slowHits?.has(target)) return 0;
     // Guardian Spirit just saved them from this skill: the rest of it deals them nothing.
     if (game.casting && target.savedCast === game.cast && source.side !== target.side) return 0;
@@ -680,7 +710,7 @@
       events.push({ type: 'ignored', target: ref(target), skill: skill.name });
       return 0;
     }
-    const vulnerable = statusesOf(game, target, 'vulnerable')
+    const vulnerable = noRotting ? 0 : statusesOf(game, target, 'vulnerable')
       .filter(status => status.casterSide === source.side && status.casterSlot === source.slot)
       .reduce((sum, status) => sum + status.amount, 0);
     // Waterga's soak: more damage from skills of the classes it names (Magical), whoever uses them.
@@ -703,6 +733,15 @@
     if (sleep && damage > 0) {
       target.statuses.filter(status => status.kind === 'sleep').forEach(status => { status.until = game.turn; });
       events.push({ type: 'wake', target: ref(target) });
+    }
+    // Voltaic Fangs reduces the total damage of one cast, including damage scheduled for later turns.
+    if (damage > 0 && source.side !== target.side) {
+      const penalty = skill.damagePenalty || ((fromSkill || direct) && castDamagePenalty(game, source, skill, events));
+      if (penalty?.remaining) {
+        const prevented = Math.min(damage, penalty.remaining);
+        damage -= prevented;
+        penalty.remaining -= prevented;
+      }
     }
     damage = protera(game, source, target, damage, events);
     // Gaze's expose: their damage reduction doesn't work.
@@ -746,7 +785,7 @@
       game.log.push(`${target.fighter.name}'s ${target.fighter.passive.name}: ${target.wrath} sword stack${target.wrath === 1 ? '' : 's'}.`);
     }
     const rotting = source.fighter.passive?.rottingEarth;
-    if (target.hp > 0 && target.hp < before && source.side !== target.side && rotting &&
+    if (target.hp > 0 && target.hp < before && source.side !== target.side && rotting && !noRotting &&
         !ignores(game, target, 'healBlock')) {
       const current = live(game, target, 'healBlock').find(status => status.casterSide === source.side && status.casterSlot === source.slot);
       if (current) current.until = game.turn + 2;
@@ -970,6 +1009,74 @@
     if (alreadyDamaged) lowerDamage(game, source, target, 5, passive, events, true);
   }
 
+  /** Sixfold Instinct and Carapace run after a cast or when the turn is handed over. Their damage never casts a skill. */
+  function hydraStrike(game, hydra, head, target, events) {
+    const round = Math.floor(game.turn / 2);
+    if (hydra.headRounds?.[head] === round) return;
+    hydra.headRounds = { ...hydra.headRounds, [head]: round };
+    if (!target?.alive || game.winner !== null || stunnedFor(game, hydra, true) || stunnedClass(game, hydra, ['Physical'])) return;
+
+    const empowered = head === 'Predatory' && modeStacks(game, hydra, 'tempest-breath');
+    const voltaic = head === 'Reactive' && modeStacks(game, hydra, 'voltaic-fangs');
+    const venomous = head === 'Dominant' && modeStacks(game, hydra, 'venomous-breath');
+    const carapace = head === 'Carapace';
+    const passive = hydra.fighter.passive;
+    const skill = { ...passive, name: carapace ? 'Arcane Carapace' : `${head} Heads`, classes: ['Physical', 'Instant'] };
+    if (!reachable(game, target, skill)) return;
+
+    const splash = empowered ? living(game, target.side).filter(enemy => enemy !== target && reachable(game, enemy, skill)) : [];
+    const pair = head === 'Predatory' ? 'wind' : head === 'Reactive' ? 'volt' : 'venom';
+    const anim = carapace ? 'carapace' : `${pair}-${empowered || voltaic || venomous ? 'cast' : 'bite'}`;
+    const projectile = empowered ? 'tornado' : voltaic ? `bolt-${round % 8 + 1}`
+      : venomous ? 'venom-fangs' : carapace ? 'bolt-8' : undefined;
+    const newSheets = Boolean(hydra.fighter.sprite?.frames[anim]);
+    events.push({ type: 'passivePulse', actor: ref(hydra), target: ref(target), targets: [target, ...splash].map(ref),
+      skillId: passive.id, name: skill.name,
+      ...(newSheets ? { anim, projectile, ...(projectile ? {} : { fx: { delivery: 'melee' } }) } : {
+        anim: carapace ? 'barrier' : empowered || venomous ? 'cast' : 'bite',
+        overlay: empowered ? 'wind' : voltaic ? 'lightning' : venomous ? 'poison' : undefined,
+      }) });
+    hurt(game, hydra, target, carapace ? 10 : 5 + (empowered || voltaic ? 10 : venomous ? 5 : 0),
+      skill, events, { piercing: Boolean(empowered || carapace) });
+    for (const enemy of splash) hurt(game, hydra, enemy, 5, skill, events, { piercing: true });
+    if (target.alive && voltaic && !ignores(game, target, 'nextDamageDown')) {
+      addStatus(game, hydra, target, { type: 'nextDamageDown', amount: 10, turns: 2, label: 'Voltaic Fangs' },
+        { ...skill, name: 'Voltaic Fangs', refresh: true }, events);
+    }
+    if (target.alive && venomous) {
+      const poison = { ...skill, name: 'Venomous Breath', classes: ['Affliction', 'Instant'] };
+      apply(game, hydra, target, { type: 'afflict', amount: 5, turns: 2, delay: true }, poison, events, {});
+      if (!ignores(game, target, 'healDown')) {
+        addStatus(game, hydra, target, { type: 'healDown', amount: 50, turns: 2, lingers: true, label: 'Venomous Breath' },
+          { ...poison, refresh: true }, events);
+      }
+    }
+    checkWinner(game);
+  }
+
+  function hydraAfterCast(game, unit, skill, targets, events) {
+    if (!isHarmful(skill) || game.winner !== null) return;
+    for (const hydra of living(game, other(unit.side))) {
+      if (!hydra.fighter.passive?.sixfold) continue;
+      hydraStrike(game, hydra, 'Reactive', unit, events);
+      if (tagged(skill, 'Magical') && targets.has(hydra) && modeStacks(game, hydra, 'arcane-carapace')) {
+        hydraStrike(game, hydra, 'Carapace', unit, events);
+      }
+    }
+  }
+
+  function hydraEndTurn(game, side, events) {
+    for (const owner of [side, other(side)]) {
+      for (const hydra of living(game, owner)) {
+        if (!hydra.fighter.passive?.sixfold) continue;
+        const predatory = owner === side;
+        const order = predatory ? 1 : -1;
+        const [target] = living(game, other(owner)).sort((a, b) => order * (a.hp - b.hp));
+        hydraStrike(game, hydra, predatory ? 'Predatory' : 'Dominant', target, events);
+      }
+    }
+  }
+
   /**
    * Warmech (kito's sheet, Dec 30). A `timedHit` mark strikes: War Missiles' "15 damage that bypasses invulnerability ...
    * increased by 10 if the enemy is stunned by Nuclear Strike" (`stunBonus`: more if the mark's user has them stunned),
@@ -981,8 +1088,7 @@
     status.until = game.turn;
     if (!unit.alive) return;
     const source = game.teams[status.casterSide]?.[status.casterSlot] || unit;
-    const skill = { name: status.skill, id: status.skillId, icon: status.icon, classes: status.classes, unignorable: status.unignorable,
-      effects: [{ type: 'timedHit' }] };
+    const skill = { ...fromStatusOf(status), unignorable: status.unignorable, effects: [{ type: 'timedHit' }] };
     if (stealthed(game, unit) || (!status.bypass && invulnerable(game, unit, skill))) {
       events.push({ type: 'cancel', target: ref(unit), skill: status.skill, kind: status.kind, why: 'invulnerable' });
       game.log.push(`${status.skill} can't reach ${unit.fighter.name}.`);
@@ -1020,6 +1126,8 @@
       events.push({ type: 'missed', target: ref(target), skill: skill.name });
       return;
     }
+    const cast = game.resolvingSkill;
+    if (cast?.user === source && cast.skillId === skill.id && HARMFUL.has(effect.type)) cast.targets.add(target);
     // An ignored harmful effect from the other team doesn't land, unless the skill is True (unignorable).
     const ignoreKind = effect.type === 'boltStun' ? 'stun' : effect.type === 'limitDamage' ? 'damage' : effect.type;
     if (source.side !== target.side && HARMFUL.has(effect.type) && !tagged(skill, 'True') && ignores(game, target, ignoreKind)) {
@@ -1089,7 +1197,7 @@
         if (!effect.once) {
           addStatus(game, source, target, effect, skill, events, {
             ...(skill.slowHits && effect.delay ? { until: game.turn + 3, halfDamage: true } : {}),
-            ...(effect.damageDown && !ctx.silence ? { damageDown: effect.damageDown } : {}), ...(effect.noWrath ? { noWrath: true } : {}),
+            ...(effect.damageDown && !ctx.silence ? { damageDown: effect.damageDown } : {}), ...(effect.noWrath ? { noWrath: true } : {}), ...(effect.noRotting ? { noRotting: true } : {}),
             // Poison Gas: more affliction damage when the user's other skills damage them (see linkedPoison).
             ...(effect.extraOnHit && !ctx.silence ? { extraOnHit: effect.extraOnHit, extraOnHitMax: effect.extraOnHitMax || 1 } : {}),
             // A recurring Aether removal is armed by a cast from Stealth, not by Stealth on a later turn.
@@ -1529,6 +1637,8 @@
         skill = { ...skill, hits: 1, slowHits: new Set() };
       }
       game.cast = (game.cast || 0) + 1;
+      const resolution = { user: unit, skillId: skill.id, targets: new Set() };
+      game.resolvingSkill = resolution;
       // Red Wizard: which skill he used this turn (Powerful Fire and Thunder Bolt each do more after the other).
       const rounds = skill.consecutivePairs ? gatlingRounds(game, unit, skill) : 0;
       if (rounds) unit.consecutivePairs = rounds;
@@ -1592,12 +1702,13 @@
       let retaliate = null;
       const caltrops = () => {
         if (retaliate) { const run = retaliate; retaliate = null; run(); }
+        hydraAfterCast(game, unit, skill, resolution.targets, events);
         if (!isHarmful(skill) || !unit.alive || game.winner !== null) return;
         for (const status of statusesOf(game, unit, 'caltrops')) {
           if (!unit.alive) break;
           const thrower = game.teams[status.casterSide]?.[status.casterSlot] || unit;
           events.push({ type: 'caltrops', target: ref(unit), actor: ref(thrower), amount: status.amount, skill: status.skill });
-          hurt(game, thrower, unit, status.amount, { name: status.skill, id: status.skillId, icon: status.icon, classes: status.classes }, events, { piercing: true });
+          hurt(game, thrower, unit, status.amount, fromStatusOf(status), events, { piercing: true });
         }
         checkWinner(game);
       };
@@ -1620,6 +1731,7 @@
         : mode === 'random' ? pickSome(game, candidates, skill.count || 1) : candidates;
       // Kraken's Ink Defense pulls the other team's harmful skills onto him.
       let hit = redirected(game, unit, picked, skill);
+      resolution.targets = new Set(hit);
       // Retaliatory Strikes (kito, Dec 29: "Any enemy that uses a new skill on a member of your team is dealt 15 damage
       // (once). If the DD is destroyed on an ally, this will not deal damage to an enemy who attacks them"): a harmful skill
       // used on someone whose Retaliatory Strikes defense is still up when it's used deals its user the damage once the
@@ -1931,7 +2043,10 @@
       endSpentCaps(game, events);
     });
     for (const later of afterTurn) later();
-    } finally { game.casting = false; }
+    } finally {
+      game.casting = false;
+      delete game.resolvingSkill;
+    }
     return events;
   }
 
@@ -1978,10 +2093,10 @@
         // Ongoing effects pause while their user is stunned or their target is invulnerable; Instant ones keep going.
         if (halted(game, status, unit)) continue;
         const source = game.teams[status.casterSide][status.casterSlot] || unit;
-        const skill = { name: status.skill, id: status.skillId, icon: status.icon, classes: status.classes, unignorable: status.unignorable };
+        const skill = { ...fromStatusOf(status), unignorable: status.unignorable };
         if (status.kind === 'afflict') {
           if (status.tickFx) events.push({ type: 'tickFx', actor: ref(source), target: ref(unit), skillId: status.skillId });
-          hurt(game, source, unit, status.amount + vsBonus(game, source, unit, status), status.halfDamage ? { ...skill, slowHits: new Set() } : skill, events, { affliction: true, noWrath: status.noWrath });
+          hurt(game, source, unit, status.amount + vsBonus(game, source, unit, status), status.halfDamage ? { ...skill, slowHits: new Set() } : skill, events, { affliction: true, noWrath: status.noWrath, noRotting: status.noRotting });
           if (status.damageDown) lowerDamage(game, source, unit, status.damageDown, skill, events);
           if (status.freezes && unit.alive && !ignores(game, unit, 'freeze')) {
             addStatus(game, source, unit, { type: 'freeze', turns: status.freezes }, skill, events);
@@ -1989,8 +2104,8 @@
           }
           if (status.burnAether) apply(game, source, unit, { type: 'burnAether' }, skill, events, {});
           if (status.hitStun && unit.alive && (status.unignorable || !ignores(game, unit, 'stun'))) {
-            addStatus(game, source, unit, { type: 'stun', turns: status.hitStun, only: status.hitStunOnly }, skill, events);
-            game.log.push(`${status.skill} stuns ${unit.fighter.name}'s ${status.hitStunOnly ? `${status.hitStunOnly} skills` : 'skills'}.`);
+            const stun = addStatus(game, source, unit, { type: 'stun', turns: status.hitStun, only: status.hitStunOnly }, skill, events);
+            if (stun) game.log.push(`${status.skill} stuns ${unit.fighter.name}'s ${status.hitStunOnly ? `${status.hitStunOnly} skills` : 'skills'}.`);
           }
         }
         if (status.kind === 'randomFollowup') {
@@ -2077,7 +2192,7 @@
     if (has(game, unit, 'healBlock')) return;
     const amount = unit.hp <= (regen.lowAt ?? LOW_HP) ? regen.low ?? regen.amount : regen.amount;
     const healed = restoreHealth(game, unit, amount);
-    const excess = amount - healed;
+    const excess = Math.round(amount * healingMultiplier(game, unit)) - healed;
     events.push({ type: 'regenerate', target: ref(unit), skillId: passive.id });
     events.push({ type: 'heal', target: ref(unit), amount: healed, hp: unit.hp, skill: passive.name });
     if (healed) game.log.push(`${unit.fighter.name}'s ${passive.name} heals ${unit.fighter.name} for ${healed}.`);
@@ -2101,6 +2216,7 @@
     const events = [];
     if (game.winner !== null) return events;
     endOfTurnEffects(game, active(game), events);
+    hydraEndTurn(game, active(game), events);
     if (game.winner !== null) return events;
     // Sleep (kito, Dec 27): a sleeping character's cooldowns are paralyzed. A turn they spend asleep doesn't count
     // toward any cooldown, so whatever is cooling down picks up where it stopped once they wake.
@@ -2195,6 +2311,10 @@
     };
     for (const unit of living(game, side)) {
       const skills = unit.fighter.skills.map((skill, index) => ({ skill: effectiveSkill(game, unit, index), index })).filter(({ skill }) => !skill.empty);
+      if (unit.fighter.passive?.sixfold) {
+        const order = unit.hp <= 40 ? [3, 0, 2, 1] : [0, 2, 1, 3];
+        if (order.some(index => tryAdd(unit, index))) continue;
+      }
       const guard = skills.find(({ skill }) => !isHarmful(skill) && skill.effects.some(effect => effect.type === 'invulnerable' || effect.type === 'stealth'));
       if (unit.hp <= 40 && guard && tryAdd(unit, guard.index)) continue;
       const attacks = skills.filter(({ skill }) => isHarmful(skill)).sort((a, b) => threat(game, unit, b.skill) - threat(game, unit, a.skill));

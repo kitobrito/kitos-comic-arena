@@ -698,6 +698,8 @@
     reflect: status => status.to ? 'Reflects the first new enemy harmful skill used on them to the enemy marked by Reflecting Strike.' : `Reflects the first harmful ${status.against?.length ? `${status.against.join(' or ')} ` : ''}skill used on them back at its user.`,
     ignore: status => ({ stun: 'Ignores stuns.', damage: 'Ignores damage.', nonDamage: 'Ignores harmful non-damage effects.' }[status.what] || 'Ignores harmful effects.'),
     healBlock: () => 'Cannot be healed.',
+    healDown: status => `Receives ${status.amount}% less healing.`,
+    nextDamageDown: status => `Their next damaging skill deals ${status.amount} less total damage.`,
     damageDown: status => `Deals ${status.amount} less ${status.allDamage ? 'damage with harmful skills' : 'non-affliction damage'}.`,
     vulnerable: status => `Takes ${status.amount} additional damage from ${status.source}.`,
     fastChannel: status => `The next harmful skill deals all its damage immediately.${status.selfTax ? ` Until then, their other skills cost ${status.selfTax} extra random Aether.` : ''}`,
@@ -1711,7 +1713,7 @@
       if (!count || !scene || !other || !start) return Promise.resolve();
       const from = spot(start);
       const to = spot(other);
-      const { w, h } = spec.overlays?.[name] || spec;
+      const { w, h, launch } = spec.overlays?.[name] || spec;
       const px = from.size / spec.h;
       const width = w * px; const height = h * px;
       const img = el('img', { alt: '', src: spriteSrc(spec, name), style: `width:${count * 100}%` });
@@ -1721,8 +1723,10 @@
       // Chest height. A sprite drawn in a taller box (`size`: the Knight, the Master) has its chest lower in that box.
       const lift = (size, who) => size * 0.55 / (who?.spec?.size || 1);
       const turn = flipped ? ' scaleX(-1)' : '';
+      const forwardOffset = start === actor ? (flipped ? -1 : 1) * from.size * (launch?.x ?? 0.3) / (start.spec?.size || 1) : 0;
+      const launchHeight = launch ? from.size * launch.y / (start.spec?.size || 1) : lift(from.size, start);
       const path = [
-        { transform: `translate(${from.x + (start === actor ? (flipped ? -1 : 1) * from.size * 0.3 / (start.spec?.size || 1) : 0)}px, ${from.y - lift(from.size, start)}px)${turn}` },
+        { transform: `translate(${from.x + forwardOffset}px, ${from.y - launchHeight}px)${turn}` },
         { transform: `translate(${to.x}px, ${to.y - lift(to.size, other)}px)${turn}` },
       ];
       const duration = 380;
@@ -2169,7 +2173,8 @@
         }
         // The Ninja throws her shuriken, eggshell or dart: it leaves her hand on the throw's last frames and flies there.
         if (actor && skill.projectile && actor.spec?.frames[skill.projectile] && aimed.length) {
-          await wait(Math.max(0, ((actor.spec.frames[name] || 3) - 1) * 95));
+          const release = actor.spec.overlays?.[skill.projectile]?.launch?.frame ?? (actor.spec.frames[name] || 3) - 1;
+          await wait(Math.max(0, release * 95));
           dodgeNow();
           await Promise.all(aimed.map(other => missile(actor, other, skill.projectile)));
         }
@@ -2844,17 +2849,19 @@
         case 'channelPulse':
         case 'passivePulse': {
           const actor = unit(event.actor);
-          const skill = event.type === 'passivePulse' ? actor.fighter.passive : allSkills(actor.fighter).find(entry => entry.id === event.skillId);
-          if (skill) {
+          const base = event.type === 'passivePulse' ? actor.fighter.passive : allSkills(actor.fighter).find(entry => entry.id === event.skillId);
+          if (base) {
+            const skill = event.name ? { ...base, name: event.name, anim: event.anim, overlay: event.overlay, projectile: event.projectile, fx: event.fx } : base;
+            const targets = event.targets || [event.target];
             if (event.type === 'passivePulse') {
               ticks.clear();
               recentMove = { mine: event.actor.side === viewSide(), face: actor.fighter.portrait, icon: skill.icon, skill: skill.name,
-                targets: [unit(event.target).fighter.name], hits: [], note: '' };
+                targets: targets.map(target => unit(target).fighter.name), hits: [], note: '' };
               battle.recent.push(recentMove);
               renderRecent();
             }
             fx(() => window.FFArenaSfx?.skill(skill));
-            await within(fx(() => Scene.cast(actor, skill, [event.target])), 1800);
+            await within(fx(() => Scene.cast(actor, skill, targets)), 1800);
           }
           break;
         }

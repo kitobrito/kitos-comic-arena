@@ -2,189 +2,219 @@
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
+const fs = require('node:fs');
+const path = require('node:path');
 const engine = require('../prototypes/final-fantasy-arena/engine');
-// Passes the turn. Effects from earlier turns act as their user ends a turn (kito, Dec 29), so the new side's
-// effects act here too, as if it ended its turn: these tests check what the effects do, and
-// ff-arena-tick-timing.test.js checks when.
-function nextTurn(game) {
-  const events = engine.endTurn(game);
-  return game.winner === null ? events.concat(engine.execute(game, [], [])) : events;
-}
 const missions = require('../prototypes/final-fantasy-arena/missions');
 const catalog = require('../prototypes/final-fantasy-arena/maker-catalog');
 const { roster } = require('../prototypes/final-fantasy-arena/roster');
 
 const tiamat = roster.find(fighter => fighter.id === 'tiamat');
 const enemy = slot => ({ side: 1, slot });
-function setup() {
+const ally = slot => ({ side: 0, slot });
+const pass = game => engine.endTurn(game);
+function setup(enemies = ['warrior', 'black-mage', 'white-mage'], firstSide = 0) {
   const game = engine.create({
-    teams: [['tiamat', 'monk', 'white-mage'], ['warrior', 'black-mage', 'white-mage']], roster, random: () => 0,
+    teams: [['tiamat', 'monk', 'white-mage'], enemies], roster, random: () => 0, firstSide,
   });
   for (const pool of game.aether) for (const color of engine.AETHER) pool[color] = 20;
-  return game;
+  return { game, hydra: game.teams[0][0], foes: game.teams[1] };
 }
 function cast(game, slot, skill, target) {
   const fighter = game.teams[engine.active(game)][slot];
   const cost = engine.effectiveSkill(game, fighter, skill).cost;
   return engine.execute(game, [{ slot, skill, target }], engine.autoPayment(game.aether[fighter.side], cost));
 }
-function round(game) {
-  nextTurn(game);
-  return nextTurn(game);
-}
 const damage = (events, name) => events.filter(event => event.type === 'damage' && event.skill === name).map(event => event.amount);
+const pulse = (events, name) => events.find(event => event.type === 'passivePulse' && event.name === name);
 
-test('Tiamat is a Boss with a six-headed description and the requested skill costs', () => {
+test('Tiamat’s new skills have the specified costs and cooldowns', () => {
   assert.equal(tiamat.group, 'villain');
-  assert.equal(tiamat.job, 'Boss');
   assert.match(tiamat.description, /six-headed/);
+  assert.equal(tiamat.passive.name, 'Sixfold Instinct');
   assert.deepEqual(tiamat.skills.map(skill => [skill.name, skill.cost, skill.cooldown]), [
-    ['Hydra Strike', ['strength'], 0], ['Tri-Attack', ['intelligence', 'random'], 1],
-    ['Poison Gas', ['vitality', 'intelligence'], 4], ['Magic Resistance', ['random'], 6],
+    ['Tempest Breath', ['vitality'], 3], ['Voltaic Fangs', ['intelligence'], 3],
+    ['Venomous Breath', ['strength'], 3], ['Arcane Carapace', ['wisdom'], 4],
   ]);
 });
 
-test('Hydra Strike stacks independent rolls and tracks repeat hits only for the current turn', () => {
-  const game = setup();
-  const first = cast(game, 0, 0, enemy(0));
-  assert.deepEqual(damage(first, 'Hydra Strike'), [10]);
-  assert.deepEqual(damage(first, 'Wind Crystal'), [10]);
-  assert.equal(engine.statusesOf(game, game.teams[1][0], 'damageDown')[0].allDamage, true);
-  assert.deepEqual(damage(round(game), 'Hydra Strike'), [10]);
-  const second = cast(game, 0, 0, enemy(0));
-  assert.deepEqual(damage(second, 'Hydra Strike'), [15]);
-  assert.deepEqual(damage(second, 'Wind Crystal'), [10]);
-  assert.deepEqual(damage(round(game), 'Hydra Strike'), [10, 15]);
-  assert.deepEqual(damage(round(game), 'Hydra Strike'), [10]);
-  assert.deepEqual(damage(round(game), 'Hydra Strike'), []);
+test('Tiamat’s sprite strips have complete frames for the head pairs and force field', () => {
+  const { base, frames, sheets, overlays, w, h, dual } = tiamat.sprite;
+  assert.equal(dual, 'arcane-carapace');
+  assert.equal(frames.idle, 12);
+  assert.equal(frames.idle2, 12);
+  assert.equal(frames.walk, 8);
+  assert.equal(frames.carapace, 12);
+  for (const skill of tiamat.skills) assert.equal(frames[skill.anim], 12);
+  for (const [name, count] of Object.entries(frames)) {
+    const filename = sheets[name] || `${base}${name}.png`;
+    const png = fs.readFileSync(path.join(__dirname, '../prototypes/final-fantasy-arena', filename));
+    assert.equal(png.readUInt32BE(16), (overlays[name]?.w || w) * count, `${name} sheet width`);
+    assert.equal(png.readUInt32BE(20), overlays[name]?.h || h, `${name} sheet height`);
+  }
+  for (let variant = 1; variant <= 8; variant++) assert.equal(frames[`bolt-${variant}`], 6);
 });
 
-test('Tri-Attack stuns only the primary enemy’s harmful skills and applies its three damage parts', () => {
-  const game = setup();
-  const events = cast(game, 0, 1, enemy(1));
-  assert.deepEqual(damage(events, 'Tri-Attack'), [10, 10, 10, 10, 10]);
-  assert.deepEqual(game.teams[1].map(unit => unit.hp), [70, 80, 90]);
-  assert.deepEqual(damage(events, 'Wind Crystal'), [10]);
-  assert.equal(engine.statusesOf(game, game.teams[1][1], 'stun')[0].only, 'harmful');
-  assert.equal(engine.has(game, game.teams[1][0], 'stun'), false);
-  assert.deepEqual(damage(round(game), 'Tri-Attack'), [10]);
-  assert.deepEqual(damage(round(game), 'Tri-Attack'), []);
+test('each head strikes at its own time, and only the first harmful cast triggers Reactive Heads', () => {
+  const { game, foes } = setup();
+  foes[0].hp = 60;
+  foes[1].hp = 70;
+  const predatory = pulse(pass(game), 'Predatory Heads');
+  assert.deepEqual(predatory.target, enemy(0));
+  assert.equal(predatory.anim, 'wind-bite');
+  assert.equal(predatory.fx.delivery, 'melee');
+  assert.equal(pulse(cast(game, 2, 2, enemy(2)), 'Reactive Heads'), undefined, 'a helpful cast does not count');
+  const attack = cast(game, 0, 0, ally(1));
+  assert.deepEqual(damage(attack, 'Reactive Heads'), [5]);
+  assert.equal(pulse(attack, 'Reactive Heads').anim, 'volt-bite');
+  assert.ok(attack.findIndex(event => event.name === 'Reactive Heads') >
+    attack.findIndex(event => event.type === 'damage' && event.skill === 'Sword Slash'));
+  assert.deepEqual(damage(cast(game, 1, 0, ally(1)), 'Reactive Heads'), []);
+  const dominant = pulse(pass(game), 'Dominant Heads');
+  assert.deepEqual(dominant.target, enemy(2));
+  assert.equal(dominant.anim, 'venom-bite');
+  pass(game);
+  assert.deepEqual(damage(cast(game, 0, 0, ally(1)), 'Reactive Heads'), [5], 'resets next round');
 });
 
-// Poison Gas (kito, Dec 29): 5 affliction damage to every enemy each turn for 3 turns, and 5 more each time another of
-// Tiamat's skills (Wind Crystal included) damages an affected enemy, up to 3 times per enemy each turn.
-const extra = (events, slot) => events.filter(event => event.type === 'damage' && event.skill === 'Poison Gas' && event.linked &&
-  (slot === undefined || event.target.slot === slot)).map(event => event.amount);
-const ticks = events => events.filter(event => event.type === 'damage' && event.skill === 'Poison Gas' && !event.linked).map(event => event.amount);
-
-test('Poison Gas uses kito\'s text and deals 5 affliction damage to the enemy team each turn for 3 turns', () => {
-  const gas = tiamat.skills[2];
-  assert.equal(gas.description, 'Tiamat envelops the enemy team in a toxic cloud, dealing 5 affliction damage each turn for 3 turns. Whenever an affected enemy takes damage from another of Tiamat\'s skills, they take 5 additional affliction damage. This additional damage can trigger up to 3 times per enemy each turn. Wind Crystal can trigger this effect.');
-  const game = setup();
-  const enemies = game.teams[1];
-  const cast0 = cast(game, 0, 2);
-  assert.deepEqual(ticks(cast0), [5, 5, 5]);
-  assert.ok(cast0.filter(event => event.skill === 'Poison Gas' && event.type === 'damage').every(event => event.affliction));
-  assert.equal(enemies.some(unit => engine.statusesOf(game, unit, 'damageDown').some(status => status.skillId === 'tiamat-poison-gas')), false,
-    'the old damage penalty is gone');
-  // Its own later hits don't add the extra damage.
-  const first = round(game);
-  assert.deepEqual(ticks(first), [5, 5, 5]);
-  assert.deepEqual(extra(first), []);
-  const second = round(game);
-  assert.deepEqual(ticks(second), [5, 5, 5]);
-  assert.deepEqual(extra(second), []);
-  assert.deepEqual(ticks(round(game)), [], 'three hits in all');
-  assert.ok(enemies.every(unit => !engine.has(game, unit, 'afflict')));
+test('passive strikes do not trigger each other and work when Tiamat goes second', () => {
+  const { game } = setup(['tiamat', 'black-mage', 'white-mage'], 1);
+  const turn = pass(game);
+  assert.deepEqual(turn.filter(event => event.type === 'passivePulse').map(event => event.name), ['Predatory Heads', 'Dominant Heads']);
+  const next = pass(game);
+  assert.deepEqual(next.filter(event => event.type === 'passivePulse').map(event => event.name), ['Predatory Heads', 'Dominant Heads']);
 });
 
-test('Wind Crystal triggers Poison Gas\'s extra damage, even on the turn Poison Gas is used', () => {
-  const game = setup();
-  const events = cast(game, 0, 2);
-  const pulse = events.find(event => event.type === 'passivePulse');
-  assert.ok(pulse);
-  assert.deepEqual(extra(events), [5]);
-  assert.deepEqual(extra(events, pulse.target.slot), [5]);
-  // The extra damage comes right after Wind Crystal's hit.
-  const windAt = events.findIndex(event => event.type === 'damage' && event.skill === 'Wind Crystal');
-  const extraAt = events.findIndex(event => event.linked);
-  assert.equal(extraAt, windAt + 1);
+test('Tempest Breath pierces reduction, splashes once, and powers three Predatory strikes', () => {
+  const { game, foes, hydra } = setup();
+  foes[1].hp = 70;
+  for (const foe of foes) foe.statuses.push({ kind: 'reduce', amount: 3, until: 99 });
+  const selected = cast(game, 0, 0);
+  assert.deepEqual(damage(selected, 'Predatory Heads'), []);
+  for (let round = 0; round < 3; round++) {
+    const events = pass(game);
+    assert.deepEqual(damage(events, 'Predatory Heads'), [15, 5, 5]);
+    const strike = pulse(events, 'Predatory Heads');
+    assert.deepEqual(strike.target, enemy(1));
+    assert.equal(strike.projectile, 'tornado');
+    pass(game);
+  }
+  assert.equal(engine.cooldownLeft(game, hydra, 0), 1);
+  assert.deepEqual(damage(pass(game), 'Predatory Heads'), [2]);
 });
 
-test('Hydra Strike, its later hits and Tri-Attack trigger the extra damage; the cap is 3 per enemy each turn', () => {
-  const game = setup();
+test('Voltaic Fangs weakens the next damaging cast only, across all its hits', () => {
+  const { game, foes } = setup(['kraken', 'black-mage', 'white-mage']);
+  cast(game, 0, 1);
+  pass(game);
+  const trigger = cast(game, 0, 0, ally(1));
+  assert.deepEqual(damage(trigger, 'Tentacle Slam'), [5, 5, 5, 5]);
+  assert.deepEqual(damage(trigger, 'Reactive Heads'), [15]);
+  assert.equal(pulse(trigger, 'Reactive Heads').projectile, 'bolt-1');
+  pass(game);
+  pass(game);
+  cast(game, 0, 2, ally(1));
+  assert.equal(engine.has(game, foes[0], 'nextDamageDown'), true, 'a non-damaging cast preserves the penalty');
+  assert.deepEqual(damage(cast(game, 0, 1), 'Waterga'), [0, 10, 10, 10]);
+  assert.equal(engine.has(game, foes[0], 'nextDamageDown'), false, 'the next damaging cast spends the one active penalty');
+  pass(game);
+  pass(game);
+  assert.deepEqual(damage(cast(game, 0, 0, ally(1)), 'Tentacle Slam').slice(0, 4), [5, 5, 5, 5],
+    'the spent penalty does not reduce another damaging cast');
+});
+
+test('Voltaic Fangs can weaken a delayed attack without weakening a later cast', () => {
+  const { game, foes } = setup(['warmech', 'black-mage', 'white-mage']);
+  cast(game, 0, 1);
+  pass(game);
+  cast(game, 0, 1);
+  assert.equal(engine.has(game, foes[0], 'nextDamageDown'), true);
+  pass(game);
+  pass(game);
+  cast(game, 0, 0, ally(1));
+  // It is applied again when Reactive Heads strikes for this round.
+  assert.equal(engine.statusesOf(game, foes[0], 'nextDamageDown').length, 1);
+  pass(game);
+  pass(game);
+  const first = pass(game);
+  assert.deepEqual(damage(first, 'War Missiles'), [5]);
+  pass(game);
+  assert.deepEqual(damage(pass(game), 'War Missiles'), [15], 'the two impacts share one 10-point penalty');
+});
+
+test('Venomous Breath stacks two-turn poison and keeps healing at a single 50% penalty', () => {
+  const { game, foes } = setup();
   cast(game, 0, 2);
-  round(game);
-  // Tri-Attack on the first enemy: its hit, its burn and its piercing hit trigger 3 times; Wind Crystal would be a 4th.
-  const tri = cast(game, 0, 1, enemy(0));
-  assert.deepEqual(extra(tri, 0), [5, 5, 5]);
-  assert.deepEqual(extra(tri, 1), [5]);
-  assert.deepEqual(extra(tri, 2), [5]);
-  // Tiamat's next turn starts the count again: Tri-Attack's burn (another skill) triggers it, and so do Hydra Strike
-  // and Wind Crystal.
-  const turn = round(game).concat(cast(game, 0, 0, enemy(1)));
-  assert.deepEqual(ticks(turn), [5, 5, 5]);
-  assert.deepEqual(extra(turn, 0), [5], 'Tri-Attack\'s burn (the Warrior falls to it)');
-  assert.equal(game.teams[1][0].alive, false);
-  assert.deepEqual(extra(turn, 1), [5, 5], 'Hydra Strike and Wind Crystal');
-  // Poison Gas has ended (3 turns), so Hydra Strike's later hit adds nothing.
-  const later = round(game);
-  assert.deepEqual(ticks(later), []);
-  assert.ok(damage(later, 'Hydra Strike').length > 0);
-  assert.deepEqual(extra(later), []);
+  pass(game);
+  foes[0].hp = 90;
+  foes[1].hp = foes[2].hp = 60;
+  const venom = pass(game);
+  assert.deepEqual(damage(venom, 'Dominant Heads'), [10]);
+  assert.equal(pulse(venom, 'Dominant Heads').projectile, 'venom-fangs');
+  assert.equal(engine.statusesOf(game, foes[0], 'afflict').length, 1);
+  assert.deepEqual(damage(pass(game), 'Venomous Breath'), [5]);
+  assert.deepEqual(damage(pass(game), 'Dominant Heads'), [10]);
+  assert.equal(engine.statusesOf(game, foes[0], 'afflict').length, 2);
+  assert.equal(engine.statusesOf(game, foes[0], 'healDown').length, 1);
+  assert.deepEqual(damage(pass(game), 'Venomous Breath'), [5, 5]);
+  const healed = cast(game, 2, 2, enemy(0));
+  assert.equal(healed.find(event => event.type === 'heal').amount, 25);
+  assert.equal(engine.statusesOf(game, foes[0], 'afflict').length, 1);
+  pass(game);
+  assert.deepEqual(damage(pass(game), 'Venomous Breath'), [5, 5]);
+  pass(game);
+  assert.deepEqual(damage(pass(game), 'Venomous Breath'), [5]);
+  pass(game);
+  assert.deepEqual(damage(pass(game), 'Venomous Breath'), []);
 });
 
-test('Hydra Strike\'s later hits trigger the extra damage while Poison Gas lasts', () => {
-  const game = setup();
-  cast(game, 0, 0, enemy(1));
-  round(game);
-  cast(game, 0, 2);
-  const events = round(game);
-  const hydra = events.filter(event => event.type === 'damage' && event.skill === 'Hydra Strike');
-  assert.equal(hydra.length, 1);
-  assert.deepEqual(extra(events, hydra[0].target.slot), [5]);
+test('Arcane Carapace reduces magical damage, blocks magical stuns, and retaliates once each round', () => {
+  const { game, hydra, foes } = setup(['white-mage', 'black-mage', 'red-mage']);
+  cast(game, 0, 3);
+  pass(game);
+  foes[1].affinity = 'fire';
+  const ice = cast(game, 1, 1, ally(0));
+  assert.deepEqual(damage(ice, 'Ice'), [0]);
+  assert.equal(engine.stunned(game, hydra), false);
+  assert.deepEqual(damage(ice, 'Arcane Carapace'), [10]);
+  assert.equal(pulse(ice, 'Arcane Carapace').anim, 'carapace');
+  assert.deepEqual(damage(ice, 'Reactive Heads'), [5]);
+  assert.deepEqual(damage(cast(game, 0, 0, ally(0)), 'Arcane Carapace'), []);
+  pass(game);
+  pass(game);
+  const second = cast(game, 1, 3, ally(0));
+  assert.equal(engine.stunned(game, hydra), false);
+  assert.deepEqual(damage(second, 'Arcane Carapace'), [10]);
+  pass(game);
+  pass(game);
+  const expired = cast(game, 1, 1, ally(0));
+  assert.deepEqual(damage(expired, 'Arcane Carapace'), []);
+  assert.equal(engine.stunned(game, hydra), true);
 });
 
-test('Allies\' skills and enemy skills don\'t trigger Poison Gas\'s extra damage', () => {
-  const game = setup();
-  cast(game, 0, 2);
-  const enemyTurn = nextTurn(game);
-  assert.deepEqual(extra(enemyTurn), []);
-  // An enemy's own skill on their poisoned ally doesn't either (White Mage's Regen heals, so use Sword Slash on Tiamat).
-  assert.deepEqual(extra(cast(game, 0, 0, { side: 0, slot: 0 })), []);
-  nextTurn(game);
-  // The Black Belt (Tiamat's ally) punches a poisoned enemy: no extra damage.
-  const punch = cast(game, 1, 0, enemy(2));
-  assert.ok(punch.some(event => event.type === 'damage' && event.target.side === 1 && event.target.slot === 2 && event.skill !== 'Poison Gas'));
-  assert.deepEqual(extra(punch), []);
+test('offensive stuns stop every pair of heads and Carapace retaliation', () => {
+  const { game, hydra } = setup();
+  cast(game, 0, 3);
+  hydra.statuses.push({ kind: 'stun', only: 'harmful', until: 6 });
+  assert.equal(pulse(pass(game), 'Predatory Heads'), undefined);
+  const castEvents = cast(game, 1, 1, ally(0));
+  assert.deepEqual(damage(castEvents, 'Arcane Carapace'), []);
+  assert.deepEqual(damage(castEvents, 'Reactive Heads'), []);
+  assert.equal(pulse(pass(game), 'Dominant Heads'), undefined);
 });
 
-test('A hit that destructible defense soaks up completely doesn\'t trigger the extra damage', () => {
-  const game = setup();
-  cast(game, 0, 2);
-  round(game);
-  const target = game.teams[1][1];
-  target.statuses.push({ kind: 'defense', amount: 50, left: 50, until: game.turn + 10, casterSide: 1, casterSlot: 1, skill: 'Test', harmful: false });
-  const before = target.hp;
-  const events = cast(game, 0, 0, enemy(1));
-  assert.deepEqual(damage(events, 'Hydra Strike'), [0]);
-  assert.deepEqual(extra(events, 1), []);
-  assert.equal(target.hp, before);
-});
-
-test('Magic Resistance protects from piercing Magical damage, but lets Physical damage through', () => {
-  const game = setup();
-  const caster = game.teams[0][0];
-  const events = cast(game, 0, 3);
-  assert.deepEqual(damage(events, 'Wind Crystal'), [5], 'a helpful skill still triggers Wind Crystal');
-  assert.equal(engine.statusesOf(game, caster, 'reduce')[0].percent, 75);
-  nextTurn(game);
-  assert.deepEqual(damage(cast(game, 1, 2, { side: 0, slot: 0 }), 'Thunder'), [4]);
-  assert.deepEqual(damage(cast(game, 0, 0, { side: 0, slot: 0 }), 'Sword Slash'), [20]);
-  nextTurn(game);
-  round(game);
-  round(game);
-  assert.equal(engine.has(game, caster, 'reduce'), false);
+test('online battle replay preserves the head targets and once-per-round strike limits', () => {
+  const start = { teams: [['tiamat', 'monk', 'white-mage'], ['warrior', 'black-mage', 'white-mage']],
+    roster, seed: 123, firstSide: 1 };
+  const firstCast = { side: 1, plan: [{ slot: 0, skill: 0, target: ally(1) }] };
+  const live = engine.replay(start);
+  firstCast.payment = engine.autoPayment(live.aether[1], ['strength']);
+  const events = engine.applyTurn(live, firstCast);
+  const replayed = engine.replay({ ...start, actions: [firstCast] });
+  assert.deepEqual(live.teams, replayed.teams);
+  assert.deepEqual(live.log, replayed.log);
+  assert.deepEqual(damage(events, 'Reactive Heads'), [5]);
+  assert.deepEqual(damage(events, 'Dominant Heads'), [5]);
 });
 
 test('Tiamat unlocks after 10 counted Kraken wins including four in a row (Kraken unlocks Tiamat, kito Dec 28)', () => {
