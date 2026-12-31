@@ -10418,6 +10418,7 @@ app.use('/fantasy-arena/social', finalFantasySocial);
 // the characters for new battles and every page. Mounted before the file handler, like the games above.
 const finalFantasyEditor = require('./prototypes/final-fantasy-arena/editor.cjs')({
     resolveUser: getSessionUserFromRequest,
+    tournamentPreview: fantasyTournamentPreview,
     getCollection: (name) => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null),
     withTransaction: (write) => mongoClient.withSession(session => session.withTransaction(() => write(session))),
 });

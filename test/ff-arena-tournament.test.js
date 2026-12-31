@@ -148,26 +148,42 @@ function setup() {
     return { events, battleStore, restart, tournament, battle, wake: () => service.wake(), step: ms => { time += ms; } };
 }
 
-test('the service runs a full official Cup through real Fantasy combat, restart and single reward distribution', async () => {
+for (const preset of ['quick', 'chunin', 'survival']) test(preset + ' completes through Fantasy combat with restart recovery and one award per player', async () => {
+    const entrantCount = preset === 'quick' ? 4 : 8;
+    const registeredRoster = preset === 'quick' ? undefined
+        : [...baseTeam, 'vampire-lord', 'lich', 'tiamat', 'marilith', 'kraken', 'warmech'];
     const { tournament, battle, wake, restart, step, events, battleStore } = setup();
     assert.equal((await tournament('Bravo', 'POST', '/', { preset: 'quick', official: true })).statusCode, 403);
-    const created = await tournament('Alpha', 'POST', '/', { preset: 'quick', official: true, name: 'Recovery Cup' });
+    const created = await tournament('Alpha', 'POST', '/', { preset, official: true, name: 'Recovery Cup' });
     assert.equal(created.statusCode, 201);
     const id = created.body.tournament._id;
-    for (const name of names.slice(0, 4)) {
-        const response = await tournament(name, 'POST', '/' + id + '/register', {});
+    for (const name of names.slice(0, entrantCount)) {
+        const response = await tournament(name, 'POST', '/' + id + '/register', { roster: registeredRoster });
         assert.equal(response.statusCode, 200, JSON.stringify(response.body));
     }
     const other = (await tournament('Bravo', 'POST', '/', { preset: 'quick' })).body.tournament;
-    assert.equal((await tournament('Bravo', 'POST', '/' + other._id + '/register', {})).statusCode, 409);
-    for (const name of names.slice(0, 4)) assert.equal((await tournament(name, 'POST', '/' + id + '/ready', {})).statusCode, 200);
+    assert.equal((await tournament('Bravo', 'POST', '/' + other._id + '/register', { roster: registeredRoster })).statusCode, 409);
+    for (const name of names.slice(0, entrantCount)) assert.equal((await tournament(name, 'POST', '/' + id + '/ready', {})).statusCode, 200);
     assert.equal((await battle('Bravo', 'POST', '/queue', { mode: 'quick', team: baseTeam })).statusCode, 409);
 
     let restarted = false;
-    for (const round of [0, 1]) {
+    for (let round = 0; round < Math.log2(entrantCount); round++) {
         const detail = (await tournament('Alpha', 'GET', '/' + id)).body.tournament;
         for (const match of detail.rounds[round]) {
-            for (const name of match.players) assert.equal((await tournament(name, 'POST', '/' + id + '/team', { matchup: match.id, selection: baseTeam })).statusCode, 200);
+            if (preset === 'chunin') {
+                for (const name of match.players) {
+                    const who = await tournament(name, 'GET', '/' + id);
+                    const slot = who.body.tournament.rounds[round].find(entry => entry.id === match.id);
+                    assert.equal((await tournament(name, 'POST', '/' + id + '/ban', { matchup: match.id, selection: [slot.banChoices.at(-1)] })).statusCode, 200);
+                }
+            }
+            for (const name of match.players) {
+                const who = await tournament(name, 'GET', '/' + id);
+                const slot = who.body.tournament.rounds[round].find(entry => entry.id === match.id);
+                const selection = registeredRoster ? slot.available.slice(0, 3) : baseTeam;
+                const answer = await tournament(name, 'POST', '/' + id + '/team', { matchup: match.id, selection });
+                assert.equal(answer.statusCode, 200, JSON.stringify(answer.body));
+            }
         }
         await wake();
         await wake();
@@ -178,6 +194,7 @@ test('the service runs a full official Cup through real Fantasy combat, restart 
                 assert.equal(view.mode, 'tournament');
                 assert.equal(view.competition.tournament, id);
                 if (view.winner !== null) break;
+                if (view.turnEndsIn > 60000) step(view.turnEndsIn - 60000 + 1);
                 const game = engine.replay(view);
                 const side = engine.active(game);
                 const action = engine.botPlan(game, side);
@@ -200,8 +217,8 @@ test('the service runs a full official Cup through real Fantasy combat, restart 
     }
     const final = await events.findOne({ _id: id });
     assert.equal(final.state, 'completed');
-    assert.equal(final.awards.length, 4);
-    assert.equal(await battleStore.countDocuments({}), 3);
+    assert.equal(final.awards.length, entrantCount);
+    assert.equal(await battleStore.countDocuments({}), entrantCount - 1);
     const before = final.awards;
     restart();
     await wake();
