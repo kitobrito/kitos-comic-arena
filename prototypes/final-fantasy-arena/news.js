@@ -14,17 +14,14 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
-    key: 'ff-arena-soldier-of-light',
-    id: '6a211c110000000000000171',
+    key: 'ff-arena-soldier-of-light-removed',
+    id: '6a211c110000000000000172',
     date: '2026-12-31',
-    title: 'Soldier of Light (FFI) joins Fantasy Arena',
+    title: 'Soldier of Light leaves the roster',
     paragraphs: [
-      'Soldier of Light is a Hero who protects his team with Swords of Light. He gains a sword after each skill, protects his team while he holds swords, and throws them at the enemy team if he starts his turn holding three.',
-      'Wave of Light stays at 20 piercing damage on its improved turn. Shield of Light counters a hit and can spend a sword to improve the next Barrier of Light. Ultimate Defense hides its protection from the enemy and can retaliate against the first attacker.',
-      'At Level 16, unlock him through The Light of the Six. Complete a separate streak of four Ranked or Quick wins with each of White Wizard, Black Wizard, Knight, Master, Ninja, and Red Wizard.',
+      'Soldier of Light (FFI) is no longer available for new battles or as a mission or point unlock. If he was on your saved team, pick another character before starting your next battle.',
     ],
-    sections: [{ character: 'soldier-of-light' }],
-    link: { text: 'View Soldier of Light in Characters & Skills', href: '/fantasy/characters?character=soldier-of-light' },
+    link: { text: 'Open Fantasy Arena', href: '/fantasy-arena/' },
   },
   {
     key: 'ff-arena-mission-editor-hero',
