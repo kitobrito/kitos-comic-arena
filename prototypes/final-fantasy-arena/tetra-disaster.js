@@ -112,8 +112,26 @@
 
   function drawTitan(canvas, elapsed, opponents) {
     if (!titan.naturalWidth) return;
-    const context = canvas.getContext('2d');
     const { width, height, headroom } = titanCel;
+    const panelWidth = canvas.clientWidth;
+    const panelHeight = canvas.clientHeight;
+    if (!panelWidth || !panelHeight) return;
+    const viewWidth = Math.max(1, Math.round(panelWidth / panelHeight * height));
+    if (canvas.width !== viewWidth * 2) canvas.width = viewWidth * 2;
+    const context = canvas.getContext('2d');
+
+    // Keep the middle of the shot at its original proportions. Ease the extra width into
+    // the scenery at the edges, so neither at the lift nor at the impact is anything cropped.
+    const halfWidth = width / 2;
+    const center = viewWidth / 2;
+    const centerScale = Math.min(1, viewWidth / width);
+    const extra = center - halfWidth * centerScale;
+    function screenX(x) {
+      const offset = x - halfWidth;
+      const edge = Math.max(0, Math.abs(offset) - 45) / (halfWidth - 45);
+      return center + offset * centerScale + Math.sign(offset) * extra * edge * edge;
+    }
+
     const phases = [[3000, 4800, 1, 8], [4800, 7100, 9, 16], [7100, 9000, 17, 24],
       [9000, 10250, 25, 32], [10250, 12250, 33, 40], [12250, 14850, 41, 48]];
     const [from, to, first, last] = phases.find(phase => elapsed < phase[1]) || phases.at(-1);
@@ -124,13 +142,20 @@
     context.save();
     context.scale(2, 2);
     context.imageSmoothingEnabled = false;
-    context.drawImage(titan, column, row, width, height, 0, 0, width, height);
+    for (let x = 0; x < width; x += 3) {
+      const right = Math.min(width, x + 3);
+      const leftPixel = Math.round(screenX(x) * 2) / 2;
+      const rightPixel = Math.round(screenX(right) * 2) / 2;
+      if (rightPixel > leftPixel) {
+        context.drawImage(titan, column + x, row, right - x, height, leftPixel, 0, rightPixel - leftPixel, height);
+      }
+    }
     const anchor = slab[cel - 27];
     if (anchor) {
       const [x, y, spread, tilt] = anchor;
       drawOpponents(context, opponents, slot => {
         const offset = (slot - (opponents.length - 1) / 2) * Math.min(35, spread / 1.5);
-        return { x: x + offset, y: headroom + y + 3 - offset * tilt / spread, size: 29 };
+        return { x: screenX(x + offset), y: headroom + y + 3 - offset * tilt / spread, size: 29 };
       }, null);
     }
     context.restore();
@@ -149,7 +174,7 @@
     if (illustrated) {
       movie.width = 2 * (isTitan ? titanCel.width : celWidth);
       movie.height = 2 * (isTitan ? titanCel.height : celHeight);
-      movie.className = 'ff-tetra-movie';
+      movie.className = isTitan ? 'ff-tetra-movie ff-titan-movie' : 'ff-tetra-movie';
       movie.setAttribute('aria-hidden', 'true');
       opponents.forEach(opponentSheet);
     }
