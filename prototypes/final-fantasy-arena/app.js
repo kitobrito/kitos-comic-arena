@@ -453,8 +453,8 @@
     view: 'ally', focus: { ally: 0, enemy: 0 }, effectsOf: null, shown: null, lastAetherAnimationTurn: -1 };
   // Ranked and Quick games are against other players (or a stand-in from the shared bot list), through the server.
   // So are private battles, against a player you invited by name (or who invited you).
-  const isOnline = mode => mode === 'ranked' || mode === 'quick' || mode === 'private';
-  const onlineLabel = mode => (mode === 'ranked' ? 'Ranked' : mode === 'private' ? 'Private battle' : 'Quick game');
+  const isOnline = mode => mode === 'ranked' || mode === 'quick' || mode === 'private' || mode === 'tournament';
+  const onlineLabel = mode => (mode === 'ranked' ? 'Ranked' : mode === 'private' ? 'Private battle' : mode === 'tournament' ? 'Tournament' : 'Quick game');
   const viewSide = () => (battle.mode === 'bot' ? 0 : isOnline(battle.mode) ? battle.side : E.active(battle.game));
   const humanTurn = () => battle.game && battle.game.winner === null && (battle.mode === 'local' || E.active(battle.game) === (isOnline(battle.mode) ? battle.side : 0));
   const unit = ref => E.unitAt(battle.game, ref);
@@ -3408,7 +3408,7 @@
     const won = solo ? game.winner === viewSide() : true;
     if (battle.mode === 'bot') { reportPractice(game, won); }
     // Missions: a practice, Quick or Ranked win with a job character on your team counts toward the Vampire Lord.
-    const moved = M ? M.recordBattle(missionState, { roster, team: game.teams[viewSide()].map(fighterUnit => fighterUnit.id), mode: battle.mode, won }) : [];
+    const moved = M && battle.mode !== 'tournament' ? M.recordBattle(missionState, { roster, team: game.teams[viewSide()].map(fighterUnit => fighterUnit.id), mode: battle.mode, won }) : [];
     if (moved.length) M.save(missionState);
     defaultInfo();
     $('#end-title').textContent = solo ? (won ? 'VICTORY' : 'DEFEAT') : `${battle.names[game.winner].toUpperCase()} WINS`;
@@ -3682,7 +3682,7 @@
     battle.names = view.players.map(player => player.name);
     const resumed = pendingPresentation(view);
     const revision = view.actions.length - Number(resumed);
-    battle.online = { id: view.id, revision, endsAt: receivedAt + view.turnEndsIn, roster: fighters };
+    battle.online = { id: view.id, revision, endsAt: receivedAt + view.turnEndsIn, roster: fighters, competition: view.competition };
     battle.game = E.replay({ teams: view.teams, roster: fighters, seed: view.seed, firstSide: view.firstSide, actions: view.actions.slice(0, revision) });
     enterBattle(resumed ? () => {
       battle.busy = true;
@@ -3926,7 +3926,11 @@
     document.querySelector('#modes [data-mode="private"]').addEventListener('click', () => { online.players = null; searchPlayers(); });
     showOnlineState();
     $('#surrender-cancel').addEventListener('click', () => $('#surrender-confirm').close());
-    $('#end-continue').addEventListener('click', backToSelect);
+    $('#end-continue').addEventListener('click', () => {
+      const tournament = battle.online?.competition?.tournament;
+      if (!tournament) return backToSelect();
+      location.href = '/fantasy/tournaments?tournament=' + encodeURIComponent(tournament);
+    });
     if (ADMIN_UNLOCK.admin) $('#ff-compose-news-link').hidden = false;
     $('#open-news').addEventListener('click', () => {
       $('#news-dialog').showModal();

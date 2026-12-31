@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Tournaments · Fantasy Arena</title>
+  <link rel="stylesheet" href="/fantasy-arena/tournaments.css?v=1">
+  <script defer src="/fantasy-arena/tournaments.js?v=1"></script>
+</head>
+<body class="ff-tournaments">
+  <header class="ft-top">
+    <a href="/fantasy">Fantasy Arena</a>
+    <nav aria-label="Fantasy Arena"><a href="/fantasy-arena/">Play</a><a href="/fantasy/guilds">Guilds</a><a href="/fantasy/characters">Characters</a></nav>
+  </header>
+  <main>
+    <header class="ft-title"><div><h1>Tournaments</h1><p>Community cups and official championships</p></div><button id="ft-notices-button" type="button">Notifications</button></header>
+    <aside id="ft-notices" hidden aria-label="Tournament notifications"></aside>
+    <nav id="ft-tabs" aria-label="Tournament views">
+      <button type="button" data-view="available">Available</button><button type="button" data-view="upcoming">Upcoming</button>
+      <button type="button" data-view="active">Active</button><button type="button" data-view="mine">My tournaments</button>
+      <button type="button" data-view="create">Create tournament</button><button type="button" data-view="history">History</button>
+      <button type="button" data-view="leaderboard">Leaderboard</button><button type="button" data-view="rewards">Rewards</button>
+    </nav>
+    <p id="ft-status" role="status" aria-live="polite">Loading tournaments…</p>
+    <section id="ft-content" aria-label="Tournament details"></section>
+    <template id="ft-create">
+      <form class="ft-form">
+        <h2>Create tournament</h2>
+        <label>Preset <select name="preset"><option value="quick">Quick Cup · 4 players</option><option value="chunin">Chunin Exams · 8 players</option><option value="survival">Survival Exams · 8 players</option></select></label>
+        <label>Name <input name="name" maxlength="80" placeholder="Use the preset name"></label>
+        <label>Description <textarea name="description" maxlength="500"></textarea></label>
+        <label>Registration <select name="access"><option value="public">Public</option><option value="private">Password protected</option><option value="invite">Invitation only</option></select></label>
+        <label data-for-access="private" hidden>Password <input type="password" name="password" minlength="6" maxlength="72"></label>
+        <label data-for-access="invite" hidden>Invited usernames, separated by commas <input name="invites"></label>
+        <label>Scheduled start <input type="datetime-local" name="startsAt"></label>
+        <label>Registration deadline <input type="datetime-local" name="registrationEnds"></label>
+        <label data-admin hidden>Repeat <select name="recurrence"><option value="">Do not repeat</option><option value="daily">Daily</option><option value="weekly">Weekly</option></select></label>
+        <details>
+          <summary>Competitive settings</summary>
+          <div class="ft-fields">
+            <label>Minimum player level <input type="number" name="minRank" min="0" max="100" value="0"></label>
+            <label>Maximum player level <input type="number" name="maxRank" min="0" max="100" value="100"></label>
+            <label>Required unlocked characters <input type="number" name="minUnlocked" min="0" value="0"></label>
+            <label>Ready check in seconds <input type="number" name="readySeconds" min="15" max="180" value="60"></label>
+            <label>Ban phase in seconds <input type="number" name="banSeconds" min="15" max="300" value="60"></label>
+            <label>Team selection in seconds <input type="number" name="teamSeconds" min="15" max="300" value="90"></label>
+            <label>Reconnect time in seconds <input type="number" name="graceSeconds" min="30" max="1800" value="180"></label>
+            <label>Game deadline in minutes <input type="number" name="gameMinutes" min="10" max="180" value="60"></label>
+            <label>Assigned pool size <input type="number" name="poolSize" min="0" value="0"></label>
+            <label>Registered roster size <input type="number" name="rosterSize" min="0" max="30"></label>
+            <label>Blind bans per player <input type="number" name="bans" min="0" max="6"></label>
+            <label>Character exhaustion <select name="exhaustion"><option value="">Use preset</option><option value="none">None</option><option value="series">Within a series</option><option value="rounds">Across victorious rounds</option></select></label>
+            <label data-expanded hidden>Players <select name="size"><option value="">Use preset</option><option>4</option><option>8</option><option>16</option><option>32</option></select></label>
+            <label data-expanded hidden>Bracket <select name="structure"><option value="single">Single elimination</option><option value="double">Double elimination</option><option value="round-robin">Round robin</option></select></label>
+            <label data-expanded hidden>Series length <select name="series"><option value="1">Best of one</option><option value="3">Best of three</option><option value="5">Best of five</option></select></label>
+            <label data-expanded hidden>Semifinal series <select name="semifinals"><option value="">Use series length</option><option>1</option><option>3</option><option>5</option></select></label>
+            <label data-expanded hidden>Final series <select name="finals"><option value="">Use series length</option><option>1</option><option>3</option><option>5</option></select></label>
+            <label class="ft-check"><input type="checkbox" name="copyRestriction"> Block copied opponent teams</label>
+            <label class="ft-check" data-expanded hidden><input type="checkbox" name="rebanEachGame"> Repeat blind bans each game</label>
+          </div>
+          <fieldset><legend>Globally banned characters</legend><div id="ft-host-ban"></div></fieldset>
+          <fieldset><legend>Mandatory characters</legend><div id="ft-host-mandatory"></div></fieldset>
+        </details>
+        <label class="ft-check" data-admin hidden><input type="checkbox" name="official"> Official tournament</label>
+        <label>Match history <select name="spectators"><option value="">Use registration setting</option><option value="public">Visible to spectators</option><option value="private">Only participants</option></select></label>
+        <button type="submit">Create tournament</button>
+      </form>
+    </template>
+  </main>
+</body>
+</html>

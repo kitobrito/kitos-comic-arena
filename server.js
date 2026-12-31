@@ -10357,13 +10357,18 @@ app.use('/fantasy-arena/teams', require('./prototypes/final-fantasy-arena/teams.
 // Fantasy Arena's Ranked and Quick games (matchmaking.cjs), available to administrators and invited testers.
 // Mounted before the arena's file handler, which would otherwise answer every /fantasy-arena/ address.
 // Stand-in players come from the same shared bot list and timings as the other arenas.
-const finalFantasyMatchmaking = require('./prototypes/final-fantasy-arena/matchmaking.cjs')({
+const createFinalFantasyMatchmaking = require('./prototypes/final-fantasy-arena/matchmaking.cjs');
+const fantasyTournamentPreview = process.env.ARENA_TOURNAMENT_PREVIEW === '1';
+const fantasyCompetitionCollection = name => mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null;
+const finalFantasyMatchmaking = createFinalFantasyMatchmaking({
     saveResult: finalFantasyWinRates.save,
     getPlayerHistory: finalFantasyWinRates.playerHistory,
     // A Ranked gain gives the player's guild its share (social.cjs).
     onRankedExperience: (username, gain) => finalFantasySocial.addGuildExperience(username, gain),
     resolveUser: getSessionUserFromRequest,
     getUsers: () => usersCollection,
+    competitiveStore: () => fantasyTournamentPreview ? fantasyCompetitionCollection('ff_tournament_battles') : null,
+    competitiveBusy: name => fantasyTournaments.blocked(name),
     bots: BATTLE_BOTS_ENABLED ? {
         accounts: FAKE_BATTLE_PLAYER_ACCOUNTS,
         queueDelay: BATTLE_BOT_QUEUE_TIMEOUT_MS,
@@ -10372,6 +10377,32 @@ const finalFantasyMatchmaking = require('./prototypes/final-fantasy-arena/matchm
     } : null,
 });
 app.use('/fantasy-arena/api', finalFantasyMatchmaking);
+const fantasyTournamentPermissions = require('./prototypes/final-fantasy-arena/permissions.cjs');
+const fantasyTournamentRoster = require('./prototypes/final-fantasy-arena/roster.js').roster;
+const fantasyTournaments = require('./competitive/service.cjs')({
+    enabled: fantasyTournamentPreview,
+    expanded: process.env.ARENA_TOURNAMENT_EXTENDED_FORMATS === '1',
+    getStore: () => fantasyCompetitionCollection('ff_tournaments'),
+    getWallets: () => fantasyCompetitionCollection('ff_tournament_wallets'),
+    getSettings: () => fantasyCompetitionCollection('ff_tournament_settings'),
+    resolveUser: getSessionUserFromRequest,
+    authorize: fantasyTournamentPermissions.canPlay,
+    admin: fantasyTournamentPermissions.isAdmin,
+    roster: () => fantasyTournamentRoster.map(fighter => ({ id: fighter.id, name: fighter.name,
+        portrait: fighter.portrait, rank: fighter.job || 'Job' })),
+    profile: user => ({ ...createFinalFantasyMatchmaking.tournamentProfile(user),
+        unlocked: fantasyTournamentRoster.filter(fighter => !fighter.mission
+            || (fantasyTournamentPermissions.isAdmin(user) && finalFantasyEditor.adminUnlocks().includes(fighter.id))
+            || (fantasyTournamentPermissions.isTester(user) && finalFantasyEditor.testerUnlocks().includes(fighter.id)))
+            .map(fighter => fighter.id) }),
+    battles: {
+        ...finalFantasyMatchmaking.competition,
+        busy: async name => await finalFantasyMatchmaking.competition.busy(name)
+            || Boolean(findQueuedEntry(name)) || Boolean(await findMostRecentActiveMatchForUser(name))
+            || Boolean(await shinobiRouterInstance?.competitionBusy(name)),
+    },
+});
+app.use('/fantasy-arena/tournament-api', express.json({ limit: '12kb' }), fantasyTournaments.handle);
 // Its player profiles, buddy lists and guilds (social.cjs, kito Dec 31). Guilds are the site's clans, so a player is in
 // one guild or clan at a time everywhere. Administrators and invited testers only, mounted before the file handler.
 const finalFantasySocial = require('./prototypes/final-fantasy-arena/social.cjs')({
@@ -10415,6 +10446,8 @@ app.get(['/fantasy/profile', '/fantasy/profile.html'], require('./prototypes/fin
 // Its guild ladder and guild pages (guilds.html), behind the same check.
 app.get(['/fantasy/guilds', '/fantasy/guilds.html', '/fantasy/guild'], require('./prototypes/final-fantasy-arena/access.cjs').homePage(
     require('./prototypes/final-fantasy-arena/access.cjs')({ resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname }), 'guilds.html'));
+if (fantasyTournamentPreview) app.get('/fantasy/tournaments', require('./prototypes/final-fantasy-arena/access.cjs').homePage(
+    require('./prototypes/final-fantasy-arena/access.cjs')({ resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname }), 'tournaments.html'));
 // Its character maker page, behind the same check.
 app.get(['/fantasy/maker', '/fantasy/maker.html'], require('./prototypes/final-fantasy-arena/access.cjs').homePage(
     require('./prototypes/final-fantasy-arena/access.cjs')({ resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname }), 'maker.html'));
@@ -10948,7 +10981,7 @@ if (shinobiEnabled) {
         // The character editor's saved changes and uploaded pictures.
         (name) => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null),
         // Who is looking (or nobody): the ladder marks the stand-in players for admins only.
-        getSessionUserFromRequest));
+        getSessionUserFromRequest, name => fantasyTournaments.blocked(name)));
 }
 
 // Arena Chat (arena-chat.cjs, kito Dec 31): the Chat button's shared chat for all four arenas, with a private room
@@ -15832,6 +15865,7 @@ app.post('/api/admin/arena-scene/start', requireSession, async (req, res) => {
 app.post('/api/match/join', requireSession, async (req, res) => {
     try {
         const username = req.authUser.username;
+        if (await fantasyTournaments.blocked(username)) return res.status(409).json({ error: 'Finish your active tournament before joining another queue.' });
         const { error: validationError, value } = matchJoinSchema.validate(req.body || {});
         if (validationError) {
             return res.status(400).json({
