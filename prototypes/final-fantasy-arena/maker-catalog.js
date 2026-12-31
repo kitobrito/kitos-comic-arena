@@ -133,8 +133,10 @@
       params: [n('amount', 'Damage each hit', 0, 100, { default: 15 }), { key: 'piercing', label: 'Piercing', kind: 'bool' }] },
     leech: { name: 'Steal health', harmful: true, text: 'Takes health straight from them and heals the user that much, now and on each of the user\'s next turns. Ignores damage reduction and destructible defense.',
       params: [n('amount', 'Health stolen', 0, 100, { default: 10 }), n('low', 'More at 50 health or less', 0, 50, { optional: true }), turns(5)] },
-    bleed: { name: 'Bleed (spends Luck)', harmful: true, needs: 'luck', text: 'Spends the user\'s Luck points, if they have them, to make the target take piercing damage on each of the user\'s next turns.',
-      params: [n('amount', 'Damage each turn', 0, 50, { default: 5 }), turns(5), n('luck', 'Luck points it spends', 0, 3, { default: 1 })] },
+    bleed: { name: 'Bleed', harmful: true, text: 'Deals piercing damage on each of the user’s next turns. Can require spending Luck points to apply.',
+      params: [n('amount', 'Damage each turn', 0, 50, { default: 5 }), turns(5),
+        n('luck', 'Luck points it spends', 0, 3, { optional: true }),
+        { key: 'noWrath', label: 'Gets no bonus from Wrath of a Snake stacks', kind: 'bool' }] },
     comboStrike: { name: 'Combo finisher', harmful: true, needs: 'combo', text: 'Spends all the user\'s combo points: this much damage for each point.',
       params: [n('perPoint', 'Damage per combo point', 1, 50, { default: 10 }), { key: 'piercing', label: 'Piercing', kind: 'bool' }] },
     stun: { name: 'Stun', harmful: true, text: 'They can\'t use skills. Can stop only their harmful or only their helpful skills.',
@@ -289,7 +291,7 @@
     const spec = EFFECTS[type];
     if (!spec) { problems.push(`${where}: pick what the effect does.`); return null; }
     if (spec.needs === 'combo' && !passive?.comboMax) problems.push(`${where}: ${spec.name} needs a passive that stores combo points.`);
-    if (spec.needs === 'luck' && !passive?.luckMax) problems.push(`${where}: ${spec.name} needs a passive that stores Luck points.`);
+    if ((spec.needs === 'luck' || (type === 'bleed' && Number(raw?.luck) > 0)) && !passive?.luckMax) problems.push(`${where}: ${spec.name} needs a passive that stores Luck points.`);
     const effect = type === 'fastChannel' || type === 'caltrops' ? { type, permanent: true } : { type };
     for (const param of [...spec.params, ...CONDITIONS]) {
       const value = raw?.[param.key];
@@ -546,7 +548,9 @@
         return `Deals ${effect.amount}${effect.piercing ? ' piercing' : ''} damage to ${who} each turn for ${plural(t, 'turn')}.`;
       case 'chain': return `Deals ${effect.amount}${effect.piercing ? ' piercing' : ''} damage to ${who}, then jumps to a different enemy each turn until every enemy has been hit.`;
       case 'leech': return `Steals ${effect.amount} health from ${who}${t > 1 ? ` each turn for ${plural(t, 'turn')}` : ''}${effect.low ? ` (${effect.amount + effect.low} at 50 health or less)` : ''}.`;
-      case 'bleed': return `Spends ${plural(effect.luck || 0, 'Luck point')} to make ${who} bleed for ${effect.amount} piercing damage each turn for ${plural(t, 'turn')}.`;
+      case 'bleed': return effect.luck
+        ? `Spends ${plural(effect.luck, 'Luck point')} to make ${who} bleed for ${effect.amount} piercing damage each turn for ${plural(t, 'turn')}.`
+        : `Deals ${effect.amount} piercing damage to ${who} on each of the user's next ${plural(t, 'turn')}.`;
       case 'comboStrike': return `Spends all combo points to deal ${effect.perPoint} damage per point to ${who}.`;
       case 'stun': return `Stuns ${effect.only ? `the ${effect.only} skills of ` : ''}${who} for ${plural(t, 'turn')}.`;
       case 'sleep': return `Puts ${who} to sleep for ${plural(t, 'turn')}: their skills are stunned, their cooldowns are paralyzed, and the next damaging skill on them deals ${effect.bonus} more and wakes them.`;

@@ -25,8 +25,8 @@
  *                                              toward cooldowns); the next skill that damages them deals `bonus`
  *                                              more, and any damage wakes them
  *   { type: 'tax', amount, turns }             their skills cost `amount` more random aether (refreshes, doesn't stack)
- *   { type: 'bleed', amount, turns, luck }     spends `luck` of the user's Luck points, if he has them, to make the
- *                                              target bleed: piercing damage on each of the user's next `turns` turns
+ *   { type: 'bleed', amount, turns, luck }     piercing damage on each of the user's next `turns` turns;
+ *                                              optionally spends `luck` points to apply the effect
  *   { type: 'steal', count, luck }             Pickpocket: `count` different random items (a mode can set `steals`);
  *                                              `luck`: spends that many Luck points, if he has them, for 1 more item;
  *                                              the skill's `items` list names and pictures them
@@ -727,8 +727,8 @@
   };
 
   // Marilith (kito, Dec 27): a boss, unlocked with Lich. Flame Sword lights her swords: while it lasts, Sword Slash
-  // hits the whole enemy team and burns them next turn, and her battle sprite swaps to its ignited sheets (sprite.dual).
-  // Wrath of a Snake: every enemy skill that damages her adds a sword stack (+5 to all her damage, up to 5), and her
+  // hits the whole enemy team and burns them for two turns. Her battle sprite swaps to its ignited sheets (sprite.dual).
+  // Wrath of a Snake: every enemy skill that damages her adds a sword stack (+5 per stack to her opening slash and Coil), and her
   // face turns to the angry one while she has any.
   const marilith = {
     id: 'marilith',
@@ -754,13 +754,11 @@
     skills: [
       {
         id: 'marlith-sword-slash', anim: 'slash', name: 'Sword Slash', icon: 'art/marlith-sword-slash-px36.png',
-        description: 'Marilith slashes at an enemy dealing 10 damage.',
-        cost: ['random'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemy',
-        effects: [{ type: 'damage', amount: 10 }],
-        // Flame Sword: every enemy, and 5 affliction damage on her next turn (`delay`: nothing now). The burn gets
-        // nothing from Wrath of a Snake (`noWrath`, kito Dec 28: "The burn shouldn't gain bonus damage from the passive").
+        description: 'Marilith deals 5 piercing damage to one enemy, then deals 5 piercing damage to them on each of her next 2 turns. Reapplying the effect refreshes its duration. Wrath of a Snake only boosts the initial hit.',
+        cost: ['random'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemy', refresh: true,
+        effects: [{ type: 'damage', amount: 5, piercing: true }, { type: 'bleed', amount: 5, turns: 2, noWrath: true }],
         modes: { 'flame-sword': { target: 'enemies',
-          effects: [{ type: 'damage', amount: 10 }, { type: 'afflict', amount: 5, turns: 2, delay: true, noWrath: true }] } },
+          effects: [{ type: 'afflict', now: 10, amount: 5, turns: 3, noWrath: true }] } },
         fx: hit,
       },
       {
@@ -775,7 +773,7 @@
       },
       {
         id: 'marlith-flame-sword', anim: 'ignite', name: 'Flame Sword', icon: 'art/marlith-flame-sword-px36.png',
-        description: 'Using her powers of fire, she lights her sword on fire. For 2 turns her Sword Slash will target all enemies and deal 5 affliction damage next turn.',
+        description: 'For 2 turns, Sword Slash instead deals 10 affliction damage to all enemies, then burns each of them for 5 affliction damage on each of Marilith’s next 2 turns. Reapplying the burn refreshes its duration. Wrath of a Snake only boosts the initial hit.',
         cost: ['strength', 'strength'], cooldown: 3, classes: ['Tactical', 'Instant'], target: 'self',
         effects: [{ type: 'mode', mode: 'flame-sword', label: 'Flame Sword', turns: 2 }],
         fx: { delivery: 'self', impact: 'type/fire' },
@@ -789,9 +787,7 @@
     ],
     passive: {
       id: 'marlith-wrath-of-a-snake', name: 'Wrath of a Snake', icon: 'art/marlith-wrath-of-a-snake-px36.png', classes: ['Passive', 'Instant'],
-      description: 'Marilith gets stronger whenever she gets damaged. Whenever Marilith takes a harmful damaging skill, she gains a sword stack adding +5 to all her skills. This stack has a cap of 5. Flame Sword\'s burn doesn\'t gain this bonus.',
-      // Each enemy skill that damages her adds a stack: +`wrath` damage on everything she deals (not Flame Sword's
-      // burn), up to `wrathMax` stacks.
+      description: 'Whenever an enemy skill damages Marilith on the turn it is used, she gains 1 sword stack, up to 5. Each stack adds 5 damage to the opening hit of Sword Slash and every hit of Coil. A skill only grants 1 stack even if it hits her more than once.',
       wrath: 5, wrathMax: 5,
     },
   };
