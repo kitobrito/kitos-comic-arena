@@ -68,7 +68,7 @@ const fighterContentFiles = [
 ];
 
 module.exports = function shinobiRouter(directory, requireSession, getUsers, bots = null, turnDurationMs = durationMs, getMatches = () => null, requirePageSession = requireSession, getCollection = () => null,
-    resolveViewer = async () => null) {
+    resolveViewer = async () => null, tournamentLocked = async () => false) {
     for (const module of ['roster-data.js', 'skill-range.js', 'mission-data.js', ...fighterContentFiles, 'character-names.js', 'character-edits.js', 'made-characters.js',
         'combat-kits.js', 'combat.js', 'match-protocol.js', 'missions.js']) {
         require(path.join(directory, module));
@@ -764,6 +764,7 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
 
     router.post('/api/queue', serialize(async (req, res) => {
         const username = req.authUser.username;
+        if (await tournamentLocked(username)) return res.status(409).json({ error: 'Finish your active tournament before joining another queue.' });
         const existing = await restoreEntry(username);
         if (existing?.match && games.get(existing.match).game.winner === null) return res.json(response(existing));
         const team = req.body?.team;
@@ -943,6 +944,10 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         const match = entry?.match ? games.get(entry.match) : null;
         if (!match || match.game.winner !== null) return null;
         return { matchId: entry.match, members: match.bot ? [username] : match.players.slice(0, 2) };
+    };
+    router.competitionBusy = async username => {
+        const entry = await restoreEntry(username);
+        return Boolean(entry && (entry.match ? games.get(entry.match)?.game.winner === null : Date.now() - entry.seen <= waitingLimit));
     };
 
     const files = ['roles.js', 'style.css', 'dashboard.css', 'selection-stage.css', 'scroll-select.css', 'scroll-battle.css', 'scroll-stage.js',

@@ -84,7 +84,8 @@ const playerAvatar = user => {
         : avatarOf(user?.profile?.avatarUrl);
 };
 
-module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers = () => null, bots = null, now = () => Date.now(), turnMs = TURN_MS, saveResult = null, getPlayerHistory = null, onRankedExperience = null } = {}) {
+module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers = () => null, bots = null, now = () => Date.now(), turnMs = TURN_MS, saveResult = null, getPlayerHistory = null, onRankedExperience = null,
+    competitiveStore = () => null, competitiveBusy = async () => false } = {}) {
     // Read each time: characters launched from the character maker join the roster while the server runs.
     const fighterIds = () => roster.map(fighter => fighter.id);
     const botAccounts = (bots?.accounts || []).filter(account => /^[A-Za-z0-9_]{3,16}$/.test(String(account?.username || '')));
@@ -96,7 +97,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
     const seenAt = new Map(); // username -> when their page last checked in
     const sameName = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
     const isOnlineNow = name => now() - (seenAt.get(name) || 0) <= ONLINE_MS;
-    const inBattle = name => { const match = matches.get(current.get(name)); return Boolean(match && match.game.winner === null); };
+    const inBattle = name => { const match = matches.get(current.get(name)); return Boolean(match && !match.competitionClosed && match.game.winner === null); };
 
     function profileOf(user) {
         const ranked = rankedOf(user);
@@ -184,8 +185,8 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
     }
     const validTeam = team => Array.isArray(team) && team.length === 3 && new Set(team).size === 3 && team.every(id => fighterIds().includes(id));
 
-    function createMatch(mode, players, teams) {
-        const id = randomUUID();
+    function createMatch(mode, players, teams, competition = null) {
+        const id = competition?.id ?? randomUUID();
         const match = {
             id, mode, players, teams, seed: randomBytes(4).readUInt32LE(0), firstSide: randomBytes(1)[0] % 2,
             actions: [], createdAt: now(), turnStartedAt: now(), seen: players.map(() => now()), botPlaysAt: 0, result: null, finishedAt: 0,
@@ -193,6 +194,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         // The characters as they are now (with the editor's changes, editor.cjs): a change saved mid-battle waits
         // for the next battle, so the server and both browsers keep replaying the same one.
         match.roster = JSON.parse(JSON.stringify(roster));
+        if (competition) match.competition = competition;
         match.game = E.replay(match);
         matches.set(id, match);
         players.forEach(player => { if (!player.bot) current.set(player.name, id); });
@@ -224,17 +226,27 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
 
     // Moves a battle on: the stand-in player's turn when it's due, a turn whose time ran out, a player who left.
     function advance(match) {
-        if (match.game.winner === null) {
+        if (match.game.winner === null && !match.competitionClosed) {
             const side = E.active(match.game);
             if (match.players[side].bot && now() >= match.botPlaysAt) {
                 const { plan, payment } = E.botPlan(match.game, side);
                 record(match, { exchanges: [], plan, payment });
             } else if (now() >= match.turnStartedAt + turnMs + TURN_GRACE_MS) {
-                record(match, { exchanges: [], plan: [], payment: [] });
+                record(match, { exchanges: [], plan: [], payment: [], ...(match.competition ? { automatic: true } : {}) });
             }
-            match.players.forEach((player, index) => {
-                if (!player.bot && match.game.winner === null && now() - match.seen[index] > BATTLE_IDLE_MS) record(match, { surrender: index });
-            });
+            if (match.competition) {
+                const offline = match.seen.map(time => now() - time > match.competition.graceMs);
+                const expired = now() >= match.competition.deadline;
+                if (match.game.winner === null && (offline.some(Boolean) || expired)) {
+                    const loser = offline[0] === offline[1] ? null : offline.indexOf(true);
+                    if (loser !== null) record(match, { surrender: loser, reason: 'disconnect' });
+                    else match.competitionClosed = offline.every(Boolean) ? 'Both players disconnected.' : 'The battle reached its deadline.';
+                }
+            } else {
+                match.players.forEach((player, index) => {
+                    if (!player.bot && match.game.winner === null && now() - match.seen[index] > BATTLE_IDLE_MS) record(match, { surrender: index });
+                });
+            }
         }
         return settle(match);
     }
@@ -244,6 +256,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         if (match.game.winner === null || match.result) return;
         match.finishedAt = now();
         match.result = { winner: match.game.winner, changes: match.players.map(() => null) };
+        if (match.competition) return;
         // Every finished Ranked, Quick and Private battle goes to the character win rates (winrates.cjs), with
         // whether each side was a stand-in player.
         try {
@@ -307,6 +320,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         const side = match.players.findIndex(player => !player.bot && player.name === name);
         return {
             id: match.id, mode: match.mode, side,
+            ...(match.competition ? { competition: match.competition } : {}),
             // Who is a stand-in stays hidden, as in the other arenas.
             players: match.players.map(({ bot, ...player }) => player),
             teams: match.teams, seed: match.seed, firstSide: match.firstSide, actions: match.actions, serverTime: now(),
@@ -320,6 +334,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
 
     async function state(user, withRoster = false) {
         const name = user.username;
+        if (competitiveStore() && !inBattle(name)) await restoreCompetitive(name);
         fillWithBot(name);
         const entry = waiting.get(name);
         if (entry) entry.seen = now();
@@ -330,6 +345,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
             const side = match.players.findIndex(player => !player.bot && player.name === name);
             if (side >= 0) match.seen[side] = now();
             await advance(match);
+            if (match.competition) await saveCompetitive(match);
         }
         return {
             me: await meOf(user),
@@ -340,7 +356,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
                 .map(([from, invite]) => ({ from, avatarUrl: invite.profile.avatarUrl, level: invite.profile.level,
                     wins: invite.profile.wins, losses: invite.profile.losses, waited: now() - invite.sentAt })),
             notice: takeNotice(name),
-            match: match ? view(name, match, withRoster) : null,
+            match: match && !match.competitionClosed ? view(name, match, withRoster) : null,
         };
     }
     function takeNotice(name) {
@@ -351,6 +367,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
 
     async function join(user, body) {
         const name = user.username;
+        if (await competitiveBusy(name)) return competitionBlocked();
         const existing = matches.get(current.get(name));
         if (existing && existing.game.winner === null) return { status: 409, body: { error: 'You are already in a battle.' } };
         if (!MODES.includes(body?.mode)) return { status: 400, body: { error: 'Pick Ranked or Quick.' } };
@@ -418,6 +435,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
 
     async function invite(user, body) {
         const name = user.username;
+        if (await competitiveBusy(name)) return competitionBlocked();
         if (inBattle(name)) return { status: 409, body: { error: 'You are already in a battle.' } };
         if (!validTeam(body?.team)) return { status: 400, body: { error: 'Pick three different characters.' } };
         const wanted = typeof body?.to === 'string' ? body.to.trim() : '';
@@ -427,6 +445,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
             || await getUsers()?.findOne?.({ username: { $regex: `^${escapeRegex(wanted)}$`, $options: 'i' } });
         if (!target || !canPlay(target)) return { status: 404, body: { error: `${wanted} can't play Fantasy Arena yet.` } };
         const to = target.username;
+        if (await competitiveBusy(to)) return competitionBlocked();
         if (inBattle(to)) return { status: 409, body: { error: `${to} is in a battle right now. Try again when it's over.` } };
         waiting.delete(name);
         const profile = await freshProfile(user);
@@ -443,6 +462,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
 
     async function accept(user, body) {
         const name = user.username;
+        if (await competitiveBusy(name) || await competitiveBusy(body?.from)) return competitionBlocked();
         const from = typeof body?.from === 'string' ? body.from : '';
         const theirs = invites.get(from);
         if (!theirs || !sameName(theirs.to, name)) return { status: 404, body: { error: 'That invite has ended.', state: await state(user) } };
@@ -475,11 +495,12 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
 
     async function turn(user, body) {
         const name = user.username;
+        if (competitiveStore() && !inBattle(name)) await restoreCompetitive(name);
         const match = matches.get(current.get(name));
         if (!match || match.id !== body?.match) return { status: 404, body: { error: 'That battle is over.' } };
         await advance(match);
         const side = match.players.findIndex(player => !player.bot && player.name === name);
-        if (match.game.winner !== null || E.active(match.game) !== side || match.actions.length !== body.revision) {
+        if (match.competitionClosed || match.game.winner !== null || E.active(match.game) !== side || match.actions.length !== body.revision) {
             return { status: 409, body: { error: 'The turn has moved on.', state: await state(user) } };
         }
         if (now() < match.turnStartedAt) return { status: 409, body: { error: 'The turn is still resolving.', state: await state(user) } };
@@ -491,16 +512,17 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         } catch (error) {
             return { status: 400, body: { error: error.message || 'That turn is not valid.', state: await state(user) } };
         }
-        record(match, action);
+        record(match, match.competition ? { ...action, actor: side } : action);
         await settle(match);
         return { status: 200, body: await state(user) };
     }
 
     async function surrender(user, body) {
+        if (competitiveStore() && !inBattle(user.username)) await restoreCompetitive(user.username);
         const match = matches.get(current.get(user.username));
         if (!match || match.id !== body?.match) return { status: 404, body: { error: 'That battle is over.' } };
         const side = match.players.findIndex(player => !player.bot && player.name === user.username);
-        if (match.game.winner === null) record(match, { surrender: side });
+        if (match.game.winner === null && !match.competitionClosed) record(match, { surrender: side });
         await settle(match);
         return { status: 200, body: await state(user) };
     }
@@ -555,6 +577,80 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
 
     let queue = Promise.resolve();
     const serial = work => { const run = queue.then(work); queue = run.catch(() => {}); return run; };
+
+    const competitionBlocked = () => ({ status: 409, body: { error: 'Your tournament is active. Return to Tournaments to play.' } });
+
+    function recoverCompetitive(saved) {
+        const { _id, version, open, ...match } = saved;
+        match.game = E.replay(match);
+        match.storageVersion = version;
+        matches.set(match.id, match);
+        if (open) match.players.forEach(player => current.set(player.name, match.id));
+        return match;
+    }
+
+    async function restoreCompetitive(name) {
+        const saved = await competitiveStore().findOne({ players: { $elemMatch: { name } }, open: true });
+        if (!saved) return;
+        if (!matches.has(saved.id)) recoverCompetitive(saved);
+        else current.set(name, saved.id);
+    }
+
+    async function saveCompetitive(match) {
+        const { game, storageVersion, ...fields } = match;
+        const store = competitiveStore();
+        const snapshot = { ...fields, open: game.winner === null && !match.competitionClosed, version: (storageVersion ?? 0) + 1 };
+        try {
+            if (storageVersion === undefined) await store.insertOne({ _id: match.id, ...snapshot });
+            else if (!(await store.replaceOne({ _id: match.id, version: storageVersion }, { _id: match.id, ...snapshot })).modifiedCount) {
+                throw new Error('The tournament battle changed. Refresh and try again.');
+            }
+            match.storageVersion = snapshot.version;
+        } catch (error) {
+            matches.delete(match.id);
+            match.players.forEach(player => { if (current.get(player.name) === match.id) current.delete(player.name); });
+            throw error;
+        }
+    }
+
+    async function syncCompetitive(competition) {
+        const store = competitiveStore();
+        let match = matches.get(competition.id);
+        if (!match) {
+            const saved = await store.findOne({ _id: competition.id });
+            if (saved) match = recoverCompetitive(saved);
+            else {
+                if (competition.players.some(inBattle) || !competition.teams.every(validTeam)) return null;
+                const users = await Promise.all(competition.players.map(username => getUsers().findOne({ username })));
+                if (!users.every(canPlay)) return null;
+                match = createMatch('tournament', users.map(profileOf), competition.teams, competition);
+                match.players.forEach(player => { waiting.delete(player.name); invites.delete(player.name); });
+                await saveCompetitive(match);
+            }
+        }
+        const actionsBefore = match.actions.length;
+        await advance(match);
+        if (actionsBefore !== match.actions.length || match.competitionClosed && !match.finishedAt) {
+            if (match.competitionClosed) match.finishedAt = now();
+            await saveCompetitive(match);
+        }
+        if (match.competitionClosed) return { id: match.id, ended: true, void: true, reason: match.competitionClosed };
+        if (match.game.winner === null) return { id: match.id, ended: false };
+        const last = match.actions.at(-1);
+        return { id: match.id, ended: true, winner: match.players[match.game.winner]?.name ?? null,
+            legitimate: last?.surrender === undefined && [0, 1].every(side => match.actions.some(action => action.actor === side && action.plan.length)),
+            reason: last?.reason ?? (last?.surrender === undefined ? 'combat' : 'surrender') };
+    }
+
+    async function cancelCompetitive(event) {
+        for (const entry of event.rounds.flat().filter(entry => entry.matchId)) {
+            const match = matches.get(entry.matchId) ?? await competitiveStore().findOne({ _id: entry.matchId, open: true }).then(saved => saved && recoverCompetitive(saved));
+            if (!match || match.game.winner !== null || match.competitionClosed) continue;
+            match.competitionClosed = 'The tournament was cancelled.';
+            match.finishedAt = now();
+            await saveCompetitive(match);
+        }
+    }
 
     async function playerProfile(user) {
         const [me, history] = await Promise.all([meOf(user), getPlayerHistory?.(user.username)]);
@@ -652,6 +748,11 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         }
     }
     handler.levelFor = levelFor;
+    handler.competition = {
+        busy: name => serial(() => inBattle(name) || waiting.has(name) || invites.has(name)),
+        sync: competition => serial(() => syncCompetitive(competition)),
+        cancel: event => serial(() => cancelCompetitive(event)),
+    };
     // Player profiles (social.cjs): another player's card (rank, level, record, accolades) and whether they're online.
     handler.cardOf = async user => {
         const card = await meOf(user);
@@ -674,10 +775,11 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
     handler.chatMatchFor = username => {
         const id = [...current.entries()].find(([name]) => sameName(name, username))?.[1];
         const match = matches.get(id);
-        if (!match || match.game.winner !== null) return null;
+        if (!match || match.competitionClosed || match.game.winner !== null) return null;
         return { matchId: match.id, members: match.players.filter(player => !player.bot).map(player => player.name) };
     };
     return handler;
 };
 module.exports.levelFor = levelFor;
 module.exports.experienceChange = experienceChange;
+module.exports.tournamentProfile = user => ({ name: user.username, level: rankedOf(user).level, avatar: playerAvatar(user) });

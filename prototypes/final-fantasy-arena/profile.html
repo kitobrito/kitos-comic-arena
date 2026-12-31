@@ -10,6 +10,7 @@
   <script defer src="/fantasy-arena/roster.js?v=91"></script>
   <script defer src="/fantasy-arena/editor/edits.js"></script>
   <script defer src="/fantasy-arena/profile.js?v=2"></script>
+  <script defer src="/fantasy-arena/tournament-nav.js?v=1"></script>
 </head>
 <body class="ff-profile">
   <header class="profile-top">
@@ -89,6 +90,12 @@
           <section class="profile-window" aria-labelledby="records-heading">
             <h2 id="records-heading">Other mode records</h2>
             <dl id="profile-records" class="profile-records"></dl>
+          </section>
+          <section class="profile-window" aria-labelledby="tournament-heading" data-tournament-record hidden>
+            <h2 id="tournament-heading">Tournament record</h2>
+            <dl class="profile-records" data-tournament-stats></dl>
+            <div data-tournament-trophies></div>
+            <a href="/fantasy/tournaments?view=record" data-tournament-link data-tournament-profile>Full tournament record</a>
           </section>
           <section class="profile-window" aria-labelledby="similar-heading" id="profile-similar-window" hidden>
             <h2 id="similar-heading">Players near your level</h2>
