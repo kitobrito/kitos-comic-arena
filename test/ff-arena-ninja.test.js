@@ -47,7 +47,7 @@ test('the Ninja is a Job with the kit on kito\'s sheet, unlocked through the Thi
     'Caltrops|random|0|Physical,Instant', 'Metsubushi|random|0|Affliction,Instant', 'Kaginawa|random|3|Tactical,Instant']);
   assert.equal(line(ninja.skills[SHURIKEN].swap), 'Fukiya|none|1|Affliction,Instant');
   assert.equal(ninja.passive.name, 'Ninja Tools');
-  assert.deepEqual(ninja.mission, { id: 'ninja', name: 'Class Change', wins: 5, characters: ['thief'], text: ninja.mission.text });
+  assert.deepEqual(ninja.mission, { id: 'ninja', minLevel: 6, name: 'Class Change', wins: 5, characters: ['thief'], text: ninja.mission.text });
 });
 
 test('her mission: 5 wins with the Thief on the team (kito, Dec 29: "just make their mission 5 wins with thief")', () => {

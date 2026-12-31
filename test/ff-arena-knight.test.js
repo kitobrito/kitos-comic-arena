@@ -50,7 +50,7 @@ test('the Knight is a Job with the kit on kito\'s sheet, unlocked through the Wa
   assert.equal(knight.passive.ruse, 3);
   assert.equal(knight.passive.description, 'After Knight uses 3 new skills, the next enemy harmful skill used on him will miss. This effect cannot stack.');
   assert.deepEqual(knight.passive.classes, ['Passive', 'Instant']);
-  assert.deepEqual(knight.mission, { id: 'knight', name: 'Oath of the Knight', wins: 5, characters: ['warrior'], text: knight.mission.text });
+  assert.deepEqual(knight.mission, { id: 'knight', minLevel: 1, name: 'Oath of the Knight', wins: 5, characters: ['warrior'], text: knight.mission.text });
   assert.ok(roster.indexOf(knight) === roster.findIndex(f => f.id === 'master') + 1, 'after the Master');
 });
 

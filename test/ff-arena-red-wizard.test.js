@@ -60,7 +60,7 @@ test('the Red Wizard is a Job with the kit on kito\'s sheet, unlocked through th
   assert.equal(wizard.passive.name, 'Arcane Resonance');
   assert.equal(wizard.passive.description, 'Whenever Red Wizard deals damage to an enemy, they permanently gain 1 stack of Arcane Resonance. When an enemy reaches 3 stacks, all 3 stacks are removed and they receive 15 affliction damage that cannot be ignored.');
   assert.equal(wizard.description, 'A versatile spellcaster who combines offensive black magic with defensive white magic, alternating between spells to amplify their effects and overwhelm enemies with accumulated magical energy.');
-  assert.deepEqual(wizard.mission, { id: 'red-wizard', name: 'Mastery of Red Magic', wins: 5, characters: ['red-mage'], text: wizard.mission.text });
+  assert.deepEqual(wizard.mission, { id: 'red-wizard', minLevel: 6, name: 'Mastery of Red Magic', wins: 5, characters: ['red-mage'], text: wizard.mission.text });
   assert.equal(roster.indexOf(wizard), roster.findIndex(f => f.id === 'white-wizard') + 1, 'after the White Wizard');
 });
 

@@ -164,7 +164,12 @@
     });
     var head = card.querySelector('.ff-home-kit-head > div');
     head.appendChild(el('p', 'ff-chars-meta', fighter.mission
-      ? (adminUnlock.tester && testerUnlocked(fighter.id) ? 'Available with tester access' : 'Unlocked by a mission') : 'Available from the start'));
+      ? (adminUnlock.tester && testerUnlocked(fighter.id) ? 'Available with tester access' : 'Unlock by mission or with points') : 'Available from the start'));
+    if (fighter.mission) {
+      var missions = window.FFArenaMissions;
+      head.appendChild(el('p', 'ff-chars-meta', 'Level ' + missions.requiredLevel(fighter.mission) +
+        ' required · ' + missions.unlockPrice(fighter.mission) + ' Character Unlock Points'));
+    }
     var bar = el('div', 'ff-chars-bar');
     if (adminUnlock.admin) {
       var edit = button('Edit this character', 'ff-chars-primary');

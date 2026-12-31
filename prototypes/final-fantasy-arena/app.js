@@ -15,6 +15,7 @@
   const SPRITE_VERSION = 'barrett-wallace-1';
   // Missions (missions.js): a fighter with a mission stays locked until it's done. Kept in this browser for now.
   const M = window.FFArenaMissions;
+  let unlockAccount = null;
   let missionState = M ? M.load() : { wins: {}, done: [] };
   // Administrators can play a mission character switched on for them on the Characters & Skills page without doing
   // the mission (kito, Dec 26). editor/edits.js says who is an administrator and which characters are switched on.
@@ -24,7 +25,7 @@
   const openToTesters = fighter => Boolean(fighter.mission && (ADMIN_UNLOCK.testerIds || []).includes(fighter.id));
   const adminFree = fighter => Boolean(ADMIN_UNLOCK.admin && openToAdmins(fighter));
   const testerFree = fighter => Boolean(ADMIN_UNLOCK.tester === true && openToTesters(fighter));
-  const isLocked = fighter => Boolean(M && fighter.mission && !M.unlocked(missionState, fighter) && !adminFree(fighter) && !testerFree(fighter));
+  const isLocked = fighter => Boolean(M && fighter.mission && !M.unlocked(missionState, fighter, unlockAccount?.level || 1) && !adminFree(fighter) && !testerFree(fighter));
   // The line under the mission bar says who the character is open to: admins, testers, or both.
   const accessNote = fighter => {
     if (!adminFree(fighter) && !testerFree(fighter)) return null;
@@ -96,7 +97,7 @@
     ...(skill.tools || []).filter(tool => tool.id !== skill.id)])];
   const KEY_TERMS = ['destructible defense', 'affliction damage', 'combo points?', 'affinit(?:y|ies)', 'invulnerable', 'invulnerability',
     'stun(?:ned|ning|s)?', 'asleep', 'sleep(?:ing)?', 'stacks?', 'aether', 'Fire', 'Frost', 'Lightning', 'Strength', 'Intelligence',
-    'Vitality', 'Wisdom', 'cooldowns?', 'evades?', 'evasion', 'damage reduction', 'reduces? damage', 'Luck points?', 'bleed(?:ing)?',
+    'Agility', 'Wisdom', 'cooldowns?', 'evades?', 'evasion', 'damage reduction', 'reduces? damage', 'Luck points?', 'bleed(?:ing)?',
     'critically strike', 'cleans(?:e|es|ed|ing)', 'nullif(?:y|ies)', 'revives?', 'improved', 'non-damage skills', 'damage skills', 'random Aether', 'Red or White Aether', 'Red or Blue Aether', 'steals?', 'paralyzes', 'piercing damage', 'Health Potion', 'Mana Potion', 'Knife Sharpener', 'Iron Ring', 'Lucky Coin'];
   const UNITS = '(?:(?:additional|more|less|extra|affliction|piercing|destructible|magical) )*(?:damage|turns?|combo points?|Luck points?|health|defense|aether|times|items?)';
   const KEY_RE = (() => {
@@ -421,26 +422,68 @@
     return [el('span', {}, 'Total wins', missionBar(progress)),
       el('span', {}, 'Wins in a row', missionBar(progress.streak))];
   }
+  function unlockBalance() {
+    if (!unlockAccount) return 'Sign in to earn Character Unlock Points.';
+    const { points, lockedUntil } = unlockAccount;
+    return `${points} Character Unlock Points${lockedUntil ? ` · earning paused until ${new Date(lockedUntil).toLocaleString()}` : ''}`;
+  }
+
+  function syncUnlocks(next) {
+    if (!next || next.revision < (unlockAccount?.revision || 0)) return;
+    if (unlockAccount && ['revision', 'level', 'lockedUntil'].every(key => next[key] === unlockAccount[key])) return;
+    const first = !unlockAccount;
+    unlockAccount = next;
+    missionState.purchased = next.purchased;
+    if (first) pick.team = restorePickedTeam();
+    if (!battle.game) renderSelect();
+    if ($('#missions-dialog').open) renderMissions();
+  }
+
+  function unlockOffer(fighter) {
+    if (unlockAccount?.purchased.includes(fighter.id)) return el('p', { class: 'ff-hint' }, 'Unlocked with Character Unlock Points.');
+    if (!isLocked(fighter)) return null;
+    const level = M.requiredLevel(fighter.mission);
+    const price = M.unlockPrice(fighter.mission);
+    const eligible = (unlockAccount?.level || 1) >= level;
+    const feedback = el('p', { class: 'ff-hint', role: 'status' });
+    const button = el('button', { type: 'button', class: 'ff-button',
+      disabled: !eligible || (unlockAccount?.points || 0) < price,
+      onclick: async () => {
+        if (!window.confirm(`Unlock ${fighter.name} for ${price} Character Unlock Points?`)) return;
+        button.disabled = true;
+        const result = await api('unlock-character', { id: fighter.id });
+        if (result.ok) syncUnlocks(result.body.unlocks);
+        else {
+          feedback.textContent = result.body?.error || 'The purchase could not be completed. Try again.';
+          button.disabled = false;
+        }
+      },
+    }, `Unlock for ${price} points`);
+    return el('div', {}, el('p', { class: 'ff-hint' },
+      `Required for the mission or purchase: Level ${level} · ${globalThis.FFArenaRanks.forLevel(level).name}`),
+    button, feedback);
+  }
+
   function missionBox(fighter) {
     if (!M || !fighter.mission) return null;
     const now = M.progress(missionState, fighter);
     return el('div', { class: `ff-mission${now.done ? ' is-done' : ''}` },
       el('p', { class: 'ff-mission-title' }, el('span', {}, now.done ? 'Mission complete' : 'Mission'), el('b', {}, fighter.mission.name)),
       el('p', { class: 'ff-mission-text' }, now.done ? `${fighter.name} is unlocked.` : fighter.mission.text),
-      now.done ? null : missionBars(now),
+      now.done ? null : missionBars(now), unlockOffer(fighter),
       !now.done && accessNote(fighter) ? el('p', { class: 'ff-mission-admin' }, accessNote(fighter)) : null);
   }
   function renderMissions() {
     const rows = M ? M.list(roster) : [];
-    $('#missions-body').replaceChildren(...(rows.length ? rows.map(({ fighter, mission }) => {
+    $('#missions-body').replaceChildren(el('p', { class: 'ff-hint' }, unlockBalance()), ...(rows.length ? rows.map(({ fighter, mission }) => {
       const now = M.progress(missionState, fighter);
       return el('section', { class: `ff-mission-row${now.done ? ' is-done' : ''}` },
         el('img', { src: fighter.portrait, alt: '' }),
         el('div', {}, el('h3', {}, mission.name), el('p', {}, now.done ? `Complete: ${fighter.name} is unlocked.` : mission.text),
-          el('p', { class: 'ff-hint' }, `Reward: ${fighter.name}`), missionBars(now),
+          el('p', { class: 'ff-hint' }, `Reward: ${fighter.name}`), missionBars(now), unlockOffer(fighter),
           !now.done && accessNote(fighter) ? el('p', { class: 'ff-mission-admin' }, accessNote(fighter)) : null));
     }) : [el('p', {}, 'No missions yet.')]),
-    el('p', { class: 'ff-hint' }, 'Mission progress is saved in this browser until the arena has accounts.'));
+    el('p', { class: 'ff-hint' }, 'Mission progress is saved in this browser. Character Unlock Points and purchases are saved to your account.'));
   }
 
   function renderLegend() {
@@ -3415,7 +3458,7 @@
     const won = solo ? game.winner === viewSide() : true;
     if (battle.mode === 'bot') { reportPractice(game, won); }
     // Missions: a practice, Quick or Ranked win with a job character on your team counts toward the Vampire Lord.
-    const moved = M && battle.mode !== 'tournament' ? M.recordBattle(missionState, { roster, team: game.teams[viewSide()].map(fighterUnit => fighterUnit.id), mode: battle.mode, won }) : [];
+    const moved = M && battle.mode !== 'tournament' ? M.recordBattle(missionState, { roster, team: game.teams[viewSide()].map(fighterUnit => fighterUnit.id), mode: battle.mode, won, level: unlockAccount?.level || 1 }) : [];
     if (moved.length) M.save(missionState);
     defaultInfo();
     $('#end-title').textContent = solo ? (won ? 'VICTORY' : 'DEFEAT') : `${battle.names[game.winner].toUpperCase()} WINS`;
@@ -3423,7 +3466,8 @@
       ? (won ? 'Your party stands victorious.' : 'Your party has fallen.')
       : `${battle.names[game.winner]} takes the battle.`;
     $('#end-ranked').replaceChildren();
-    if (battle.mode === 'ranked') showRankedResult(battle.online?.id);
+    $('#end-unlock-points').replaceChildren();
+    if (['ranked', 'quick'].includes(battle.mode)) showOnlineResult(battle.online?.id);
     $('#end-mission').replaceChildren(...moved.map(entry => el('p', { class: `ff-end-mission${entry.justDone ? ' is-done' : ''}` },
       entry.justDone ? `Mission complete! ${entry.fighter.name} is unlocked.` : entry.reset ? `Mission: the wins in a row toward ${entry.fighter.name} start again.`
         : `Mission: ${entry.count} of ${entry.goal} wins toward ${entry.fighter.name}.`,
@@ -3487,6 +3531,9 @@
 
   function renderOnlineInfo() {
     renderPlayerCard();
+    const points = $('#player-unlock-points');
+    points.textContent = unlockAccount ? `${unlockAccount.points} Unlock Points${unlockAccount.lockedUntil ? ' · paused' : ''}` : '';
+    points.title = unlockBalance();
     if (!$('#online-info')) return;
     const me = online.me;
     const showRecord = me && (isOnline(pick.mode) || online.queue);
@@ -3628,6 +3675,7 @@
     const state = given || (await api('state')).body;
     if (!state || !state.me) return;
     online.me = state.me;
+    syncUnlocks(state.unlocks);
     online.queue = state.queue;
     const hadInvites = online.invites.map(invite => invite.from).join();
     online.invite = state.invite || null;
@@ -3774,6 +3822,7 @@
       $('#end-title').textContent = 'BATTLE ENDED';
       $('#end-message').textContent = 'This battle is no longer running on the server. No result was recorded.';
       $('#end-ranked').replaceChildren();
+      $('#end-unlock-points').replaceChildren();
       $('#end-mission').replaceChildren();
       $('#battle-end').hidden = false;
       return;
@@ -3791,20 +3840,27 @@
   }
 
   // After a Ranked battle: the experience it gave or took and your record now.
-  async function showRankedResult(id) {
+  async function showOnlineResult(id) {
     for (let attempt = 0; attempt < 5; attempt++) {
       const result = await api('state');
       const view = result.body?.match;
-      if (result.ok) online.me = result.body.me;
+      if (result.ok) {
+        online.me = result.body.me;
+        syncUnlocks(result.body.unlocks);
+      }
       if (!view || view.id !== id) return;
+      const points = view.result?.unlockPoints;
+      if (points) $('#end-unlock-points').textContent = points.earned
+        ? `+${points.earned} Character Unlock Points`
+        : `Point earning paused until ${new Date(points.lockedUntil).toLocaleString()}`;
       const change = view.result?.change;
       if (change) {
         const sign = change.experience > 0 ? '+' : '';
         $('#end-ranked').replaceChildren(el('p', { class: 'ff-end-ranked' },
           `${sign}${change.experience} experience · Level ${change.after}${change.after !== change.before ? ` (was ${change.before})` : ''}`),
         el('p', { class: 'ff-end-ranked' }, `Ranked record: ${change.wins} W · ${change.losses} L`));
-        return;
       }
+      if (points && (view.mode !== 'ranked' || change)) return;
       await wait(800);
     }
   }

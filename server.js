@@ -10367,6 +10367,7 @@ const finalFantasyMatchmaking = createFinalFantasyMatchmaking({
     onRankedExperience: (username, gain) => finalFantasySocial.addGuildExperience(username, gain),
     resolveUser: getSessionUserFromRequest,
     getUsers: () => usersCollection,
+    withTransaction: write => mongoClient.withSession(session => session.withTransaction(() => write(session))),
     competitiveStore: () => fantasyTournamentPreview ? fantasyCompetitionCollection('ff_tournament_battles') : null,
     competitiveBusy: name => fantasyTournaments.blocked(name),
     bots: BATTLE_BOTS_ENABLED ? {
@@ -10391,11 +10392,13 @@ const fantasyTournaments = require('./competitive/service.cjs')({
     admin: fantasyTournamentPermissions.isAdmin,
     roster: () => fantasyTournamentCatalog.tournamentFighters(fantasyTournamentRoster),
     categories: fantasyTournamentCatalog.categories,
-    profile: user => ({ ...createFinalFantasyMatchmaking.tournamentProfile(user),
-        unlocked: fantasyTournamentRoster.filter(fighter => !fighter.mission
-            || (fantasyTournamentPermissions.isAdmin(user) && finalFantasyEditor.adminUnlocks().includes(fighter.id))
-            || (fantasyTournamentPermissions.isTester(user) && finalFantasyEditor.testerUnlocks().includes(fighter.id)))
-            .map(fighter => fighter.id) }),
+    profile: user => {
+        const unlocked = new Set(createFinalFantasyMatchmaking.purchasedCharacters(user));
+        if (fantasyTournamentPermissions.isAdmin(user)) finalFantasyEditor.adminUnlocks().forEach(id => unlocked.add(id));
+        if (fantasyTournamentPermissions.isTester(user)) finalFantasyEditor.testerUnlocks().forEach(id => unlocked.add(id));
+        return { ...createFinalFantasyMatchmaking.tournamentProfile(user),
+            unlocked: fantasyTournamentRoster.filter(fighter => !fighter.mission || unlocked.has(fighter.id)).map(fighter => fighter.id) };
+    },
     battles: {
         ...finalFantasyMatchmaking.competition,
         busy: async name => await finalFantasyMatchmaking.competition.busy(name)

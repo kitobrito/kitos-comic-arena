@@ -2,7 +2,7 @@
 
 /* Final Fantasy Arena roster.
  *
- * Aether colours: Strength is red, Intelligence is blue, Vitality is green, Wisdom is white, Random is black.
+ * Aether colours: Strength is red, Intelligence is blue, Agility is green, Wisdom is white, Random is black.
  * Each skill takes: name, description, icon (picture in art/), cost (strength, intelligence, vitality,
  * wisdom, random), cooldown (own turns), classes, target ('enemy', 'enemies', 'ally', 'allies', 'self'),
  * and effects. Effects land on every target in order, or on the user with on: 'self'.
@@ -570,7 +570,7 @@
     description: 'A lord of the night who drinks the blood of his prey. The weaker his enemies grow, the harder his claws, gaze and fangs bite, and when he is in danger he scatters into mist or a swarm of bats.',
     unlock: 'Mission: unlock Astos and win 8 battles with a job character',
     // Locked until the player wins 8 battles (practice, Quick or Ranked) with a job character on their team (they don't have to be in a row).
-    mission: { id: 'vampire-lord', name: 'The Vampire Lord', wins: 8, group: 'job', requiresMission: 'astos',
+    mission: { id: 'vampire-lord', minLevel: 6, name: 'The Vampire Lord', wins: 8, group: 'job', requiresMission: 'astos',
       text: 'Win 8 battles with a job character on your team: practice, Quick and Ranked wins all count. They don\'t have to be in a row. Unlock Astos first.' },
     portrait: 'art/vampire-lord-face-v2-pixel.png',
     render: 'art/vampire-lord-full-body-v2-pixel.png',
@@ -621,7 +621,7 @@
     group: 'villain',
     description: 'An undead sorcerer who drains the life from his enemies, spreads decay, and stops time to unleash his spells all at once.',
     unlock: 'Mission: Rotting Earth',
-    mission: { id: 'lich', name: 'Rotting Earth', wins: 10, streak: 4, characters: ['vampire-lord'],
+    mission: { id: 'lich', minLevel: 11, name: 'Rotting Earth', wins: 10, streak: 4, characters: ['vampire-lord'],
       text: 'Win 10 battles with the Vampire Lord on your team, including a streak of 4 wins in a row. Practice, Quick and Ranked wins count. A battle without them on your team doesn\'t count or break the streak.' },
     portrait: 'art/lich-face-pixel.png',
     render: 'art/lich-full-body-platform-pixel.png',
@@ -670,7 +670,7 @@
     description: 'A six-headed dragon who rules the skies with poisonous breath, elemental blasts, and the power of the Wind Crystal.',
     unlock: 'Mission: The Wind Crystal',
     // kito, Dec 28: Kraken now unlocks Tiamat (it was Marilith, who now unlocks Kraken).
-    mission: { id: 'tiamat', name: 'The Wind Crystal', wins: 10, streak: 4, characters: ['kraken'],
+    mission: { id: 'tiamat', minLevel: 16, name: 'The Wind Crystal', wins: 10, streak: 4, characters: ['kraken'],
       text: 'Win 10 battles with Kraken on your team, including 4 wins in a row. Practice, Quick and Ranked wins count. A battle without them on your team doesn\'t count or break the streak.' },
     portrait: 'art/tiamat-face-pixel.png',
     render: 'art/tiamat-full-body-pixel.png',
@@ -738,7 +738,7 @@
     description: 'A six-armed snake queen. She crushes one enemy in her coils, sets her swords on fire to cut down the whole enemy team, and every wound only makes her angrier.',
     unlock: 'Mission: The Snake Queen',
     // kito: "4 wins in a row with Lich and 10 games with lich". Missions count wins, the way Lich's own mission does.
-    mission: { id: 'marilith', name: 'The Snake Queen', wins: 10, streak: 4, characters: ['lich'],
+    mission: { id: 'marilith', minLevel: 11, name: 'The Snake Queen', wins: 10, streak: 4, characters: ['lich'],
       text: 'Win 10 battles with Lich on your team, including a streak of 4 wins in a row. Practice, Quick and Ranked wins count. A battle without them on your team doesn\'t count or break the streak.' },
     portrait: 'art/marlith-face-pixel.png',
     angryPortrait: 'art/marlith-angry-face-pixel.png', // shown while Wrath of a Snake has stacks
@@ -803,7 +803,7 @@
     description: 'A tentacled fiend of the deep who floods the battlefield and blinds his enemies with ink. The blinder they are, the harder he hits.',
     unlock: 'Mission: The Fiend of Water',
     // kito, Dec 28: "make Marilith unlock kraken and kraken unlock Tiamat". The same goal Tiamat had with Marilith.
-    mission: { id: 'kraken', name: 'The Fiend of Water', wins: 10, streak: 4, characters: ['marilith'],
+    mission: { id: 'kraken', minLevel: 16, name: 'The Fiend of Water', wins: 10, streak: 4, characters: ['marilith'],
       text: 'Win 10 battles with Marilith on your team, including 4 wins in a row. Practice, Quick and Ranked wins count. A battle without them on your team doesn\'t count or break the streak.' },
     portrait: 'art/kraken-face-pixel.png',
     render: 'art/kraken-platform-pixel.png',
@@ -901,7 +901,7 @@
     unlock: 'Mission: Class Change',
     // kito, Dec 29: "For master and ninja just make their mission 5 wins with thief (ninja) ... and that's it" (it was 10 wins
     // with 6 in a row). Wins already counted still count, so 5 or more of them unlock her.
-    mission: { id: 'ninja', name: 'Class Change', wins: 5, characters: ['thief'],
+    mission: { id: 'ninja', minLevel: 6, name: 'Class Change', wins: 5, characters: ['thief'],
       text: 'Win 5 battles with the Thief on your team. Practice, Quick and Ranked wins count.' },
     portrait: 'art/ninja-face-pixel.png',
     render: 'art/ninja-moonlight-chunkier-pixel.png',
@@ -964,7 +964,7 @@
     description: 'The Black Belt\'s training complete. The Master turns an enemy\'s strike back on the foe he marked, guards his allies behind a barrier of a thousand palms, and awakens his breath to fight on past any blow.',
     unlock: 'Mission: Path of the Master',
     // kito, Dec 29: "5 wins with black belt (master) and that's it".
-    mission: { id: 'master', name: 'Path of the Master', wins: 5, characters: ['monk'],
+    mission: { id: 'master', minLevel: 6, name: 'Path of the Master', wins: 5, characters: ['monk'],
       text: 'Win 5 battles with the Black Belt on your team. Practice, Quick and Ranked wins count.' },
     portrait: 'art/master-face-pixel.png',
     render: 'art/master-full-body-v3-pixel.png',
@@ -1024,7 +1024,7 @@
     description: 'The Warrior\'s oath fulfilled. The Knight draws every blow to himself, slams and hurls his shield to shut enemies down, and raises it over his whole team.',
     unlock: 'Mission: Oath of the Knight',
     // Following kito's latest job missions (Ninja and Master, Dec 29: 5 wins with the job they come from).
-    mission: { id: 'knight', name: 'Oath of the Knight', wins: 5, characters: ['warrior'],
+    mission: { id: 'knight', minLevel: 1, name: 'Oath of the Knight', wins: 5, characters: ['warrior'],
       text: 'Win 5 battles with the Warrior on your team. Practice, Quick and Ranked wins count.' },
     portrait: 'art/knight-face-v2-pixel.png',
     render: 'art/knight-full-body-pixel.png',
@@ -1091,7 +1091,7 @@
     description: 'The Black Mage\'s mastery complete. The Black Wizard splits the earth, sends lightning through whatever it cracked, poisons the air around his enemies and ends it all with one catastrophic blast.',
     unlock: 'Mission: Mastery of Black Magic',
     // Following kito's latest job missions (Ninja, Master and Knight, Dec 29: 5 wins with the job they come from).
-    mission: { id: 'black-wizard', name: 'Mastery of Black Magic', wins: 5, characters: ['black-mage'],
+    mission: { id: 'black-wizard', minLevel: 11, name: 'Mastery of Black Magic', wins: 5, characters: ['black-mage'],
       text: 'Win 5 battles with the Black Mage on your team. Practice, Quick and Ranked wins count.' },
     portrait: 'art/black-wizard-face-pixel.png',
     render: 'art/black-wizard-full-body-pixel.png',
@@ -1144,7 +1144,7 @@
     description: 'The White Mage\'s mastery complete. The White Wizard turns holy light into healing for his allies or a burning curse for his enemies, sets a guardian angel over an ally to catch them if they fall, and caps the damage his team takes with Protera.',
     unlock: 'Mission: Mastery of White Magic',
     // kito, Dec 30: "make this character unlocked after winning 5 games with white mage".
-    mission: { id: 'white-wizard', name: 'Mastery of White Magic', wins: 5, characters: ['white-mage'],
+    mission: { id: 'white-wizard', minLevel: 11, name: 'Mastery of White Magic', wins: 5, characters: ['white-mage'],
       text: 'Win 5 battles with the White Mage on your team. Practice, Quick and Ranked wins count.' },
     portrait: 'art/white-wizard-face-pixel.png',
     render: 'art/white-wizard-full-body-pixel.png',
@@ -1213,7 +1213,7 @@
     description: 'A versatile spellcaster who combines offensive black magic with defensive white magic, alternating between spells to amplify their effects and overwhelm enemies with accumulated magical energy.',
     unlock: 'Mission: Mastery of Red Magic',
     // kito, Dec 30: "his mission should unlock him after 5 wins with red mage".
-    mission: { id: 'red-wizard', name: 'Mastery of Red Magic', wins: 5, characters: ['red-mage'],
+    mission: { id: 'red-wizard', minLevel: 6, name: 'Mastery of Red Magic', wins: 5, characters: ['red-mage'],
       text: 'Win 5 battles with the Red Mage on your team. Practice, Quick and Ranked wins count.' },
     portrait: 'art/red-wizard-face-pixel.png',
     render: 'art/red-wizard-full-body-pixel.png',
@@ -1286,7 +1286,7 @@
     job: 'Boss',
     description: 'The Dark Elf king twists time and cloaks his allies in fog. His lightning can leave a slowed enemy helpless against the Reaper.',
     unlock: 'Mission: The Dark Elf',
-    mission: { id: 'astos', name: 'The Dark Elf', wins: 4, streak: 4, group: 'job',
+    mission: { id: 'astos', minLevel: 1, name: 'The Dark Elf', wins: 4, streak: 4, group: 'job',
       text: 'Win 4 battles in a row with at least one Job character on your team. Practice, Quick and Ranked wins count.' },
     portrait: 'art/astos-face-pixel.png',
     render: 'art/astos-full-body-pixel.png',
@@ -1338,7 +1338,7 @@
     unlock: 'Mission: The Flying Fortress',
     // kito, Dec 30: "4 in a row with Tiamat. And 10 Wins with Tiamat", "No job": the same goal as the other bosses' missions,
     // with Tiamat, the boss before him.
-    mission: { id: 'warmech', name: 'The Flying Fortress', wins: 10, streak: 4, characters: ['tiamat'],
+    mission: { id: 'warmech', minLevel: 16, name: 'The Flying Fortress', wins: 10, streak: 4, characters: ['tiamat'],
       text: 'Win 10 battles with Tiamat on your team, including 4 wins in a row. Practice, Quick and Ranked wins count. A battle without them on your team doesn\'t count or break the streak.' },
     portrait: 'art/warmech-face-pixel.png',
     render: 'art/warmech-full-body-pixel.png',
@@ -1478,7 +1478,7 @@
   const aether = {
     strength: { name: 'Strength', colour: '#e3343c' },
     intelligence: { name: 'Intelligence', colour: '#2f7ff0' },
-    vitality: { name: 'Vitality', colour: '#2fbf5b' },
+    vitality: { name: 'Agility', colour: '#2fbf5b' },
     wisdom: { name: 'Wisdom', colour: '#f4f4f8' },
     random: { name: 'Random', colour: '#15151c' },
   };

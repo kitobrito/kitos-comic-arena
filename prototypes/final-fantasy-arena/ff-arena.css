@@ -1982,6 +1982,7 @@ body.ff-hide-field .ff-card.is-dead .ff-card-tags { display: none; }
 .ff-pcard-level { flex: none; font-size: calc(2.6 * var(--u)); color: #fff; }
 .ff-pcard-exp { flex: 1 1 auto; min-width: 0; height: calc(2 * var(--u)); box-sizing: border-box; border: calc(.3 * var(--u)) solid #f3f5ff; border-radius: calc(1 * var(--u)); background: #05082e; overflow: hidden; }
 .ff-pcard-exp i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #36b7c4, var(--ff-teal) 70%, #b5f4f8); transition: width .4s ease; }
+.ff-pcard-points { margin: 0; font-size: calc(2.9 * var(--u)); color: #fff; }
 .ff-pcard-exp-text { margin: 0; font-size: calc(2.9 * var(--u)); color: #cfd8ff; }
 .ff-pcard-stats { margin: 0; display: flex; flex-wrap: wrap; gap: calc(.4 * var(--u)) calc(3 * var(--u)); font-size: calc(2.5 * var(--u)); }
 .ff-pcard-stats div { display: flex; gap: calc(1 * var(--u)); white-space: nowrap; }
@@ -2011,6 +2012,7 @@ body.ff-hide-field .ff-card.is-dead .ff-card-tags { display: none; }
   .ff-pcard-exprow { gap: calc(.8 * var(--u)); }
   .ff-pcard-level { font-size: calc(1.45 * var(--u)); }
   .ff-pcard-exp { height: calc(1.1 * var(--u)); border-width: calc(.2 * var(--u)); }
+  .ff-pcard-points { font-size: calc(1.4 * var(--u)); }
   .ff-pcard-exp-text { font-size: calc(1.4 * var(--u)); }
   .ff-pcard-stats { font-size: calc(1.28 * var(--u)); gap: calc(.2 * var(--u)) calc(1 * var(--u)); flex-wrap: nowrap; }
   .ff-pcard-stats div { letter-spacing: 0; }

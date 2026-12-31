@@ -55,7 +55,7 @@ test('the White Wizard is a Job with the kit on kito\'s sheet, unlocked through 
   assert.equal(wizard.skills[HOLY].description, 'Deals 20 damage to all enemies and heals your team 20HP.');
   assert.equal(wizard.skills[PROTERA].description, 'The next 3 enemy damaging skills that deal damage to White Wizard or one selected ally will have their damage capped to 25. While affected, the target receives 5 extra HP from every healing effect. This cannot be used on an already affected ally.');
   assert.equal(wizard.passive, undefined, 'his sheet has no passive');
-  assert.deepEqual(wizard.mission, { id: 'white-wizard', name: 'Mastery of White Magic', wins: 5, characters: ['white-mage'], text: wizard.mission.text });
+  assert.deepEqual(wizard.mission, { id: 'white-wizard', minLevel: 11, name: 'Mastery of White Magic', wins: 5, characters: ['white-mage'], text: wizard.mission.text });
   assert.equal(roster.indexOf(wizard), roster.findIndex(f => f.id === 'black-wizard') + 1, 'after the Black Wizard');
 });
 

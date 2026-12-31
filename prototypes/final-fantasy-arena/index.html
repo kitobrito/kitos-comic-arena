@@ -10,16 +10,16 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&display=swap">
   <link rel="stylesheet" href="../styles/battle-fx.css">
   <link rel="stylesheet" href="../styles/energy-fx.css?v=energy-fx-ff-1">
-  <link rel="stylesheet" href="ff-arena.css?v=80">
+  <link rel="stylesheet" href="ff-arena.css?v=81">
   <!-- Smooth art setting (kito, Dec 26): swaps the pixel pictures for smooth copies of kito's art. Not deferred, so
        pictures swap as they appear. -->
   <script src="smooth-art.js?v=24"></script>
-  <script defer src="roster.js?v=98"></script>
+  <script defer src="roster.js?v=101"></script>
   <!-- The character editor's saved changes (Characters & Skills page), laid on roster.js. -->
   <script defer src="editor/edits.js"></script>
-  <script defer src="missions.js?v=7"></script>
+  <script defer src="missions.js?v=8"></script>
   <script defer src="engine.js?v=52"></script>
-  <script defer src="news.js?v=155"></script>
+  <script defer src="news.js?v=158"></script>
   <script defer src="news-posts.js?v=3"></script>
   <script defer src="../scripts/battle-fx.js" data-asset-root="../"></script>
   <script defer src="../scripts/energy-fx.js?v=energy-fx-ff-1"></script>
@@ -32,7 +32,7 @@
   <script defer src="ranks.js?v=1"></script>
   <script defer src="appearance.js?v=2"></script>
   <script defer src="tetra-disaster.js?v=1"></script>
-  <script defer src="app.js?v=106"></script>
+  <script defer src="app.js?v=108"></script>
   <script defer src="/fantasy-arena/tournament-nav.js?v=1"></script>
 </head>
 <body class="arena-mode-ff" data-energy-word="AETHER">
@@ -81,6 +81,7 @@
       <button type="button" class="ff-pcard-face" id="open-avatar" aria-label="Change avatar" title="Change avatar"><img class="ff-pcard-avatar" id="player-avatar" src="art/avatar-player.png" alt=""><img class="ff-pcard-hat" id="player-hat" alt=""><span class="ff-avatar-edit" aria-hidden="true">Edit</span></button>
       <div class="ff-pcard-main">
         <p class="ff-pcard-rank"><b id="player-rank"></b><span id="player-ladder"></span></p>
+        <p id="player-unlock-points" class="ff-pcard-points"></p>
         <div class="ff-pcard-exprow">
           <span class="ff-pcard-level" id="player-level"></span>
           <div class="ff-pcard-exp" id="player-exp-bar" role="progressbar" aria-label="Experience to the next level" aria-valuemin="0" aria-valuemax="100"><i id="player-exp-fill"></i></div>
@@ -311,6 +312,7 @@
         <p class="ff-end-title" id="end-title"></p>
         <p class="ff-end-message" id="end-message"></p>
         <div id="end-ranked"></div>
+        <div id="end-unlock-points" class="ff-end-ranked" aria-live="polite"></div>
         <div id="end-mission"></div>
         <button type="button" class="ff-button" id="end-continue">CONTINUE</button>
       </div>

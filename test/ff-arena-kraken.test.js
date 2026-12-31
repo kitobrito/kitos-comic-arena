@@ -44,7 +44,7 @@ test('Kraken is a Boss with the kit kito wrote, unlocked by Marilith, and he unl
   ]);
   assert.equal(kraken.passive.name, 'Ink Supremacy');
   assert.doesNotMatch(kraken.skills[COUNTER].description, /40/, 'no more 40 damage on the already blinded');
-  assert.deepEqual(kraken.mission, { id: 'kraken', name: 'The Fiend of Water', wins: 10, streak: 4, characters: ['marilith'],
+  assert.deepEqual(kraken.mission, { id: 'kraken', minLevel: 16, name: 'The Fiend of Water', wins: 10, streak: 4, characters: ['marilith'],
     text: kraken.mission.text });
   assert.deepEqual(tiamat.mission.characters, ['kraken']);
   assert.match(tiamat.mission.text, /Kraken/);
