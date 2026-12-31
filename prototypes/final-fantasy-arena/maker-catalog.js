@@ -364,8 +364,9 @@
     skill.icon = art(raw?.icon, base?.icon || PLACEHOLDER.icon);
     skill.cost = cleanCost(raw?.cost);
     skill.cooldown = int(raw?.cooldown, 0, 10) ?? 0;
-    skill.classes = base?.classes?.length === 1 && base.classes[0] === 'Invisible' && !raw?.classes?.some(name => DAMAGE_CLASSES.includes(name))
-      ? ['Invisible']
+    const tagsOnly = Array.isArray(raw?.classes) && raw.classes.every(name => TAGS.includes(name));
+    skill.classes = base?.classes?.length === 1 && base.classes[0] === 'Invisible' && tagsOnly
+      ? TAGS.filter(name => raw.classes.includes(name))
       : classesOf(raw?.classes);
     skill.target = TARGETS.find(entry => entry.id === raw?.target)?.id || 'enemy';
     delete skill.count; delete skill.hits; delete skill.requires; delete skill.bonus; delete skill.revives; delete skill.ignoresInvulnerable;
