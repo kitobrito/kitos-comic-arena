@@ -125,14 +125,15 @@
     context.save();
     context.scale(2, 2);
     context.imageSmoothingEnabled = false;
-    context.drawImage(titan, column, row, width, 8, 0, 0, width, headroom);
+    // Use the empty sky from the opening cel so Titan and the slab never repeat above the frame.
+    context.drawImage(titan, 0, 0, width, headroom, 0, 0, width, headroom);
     context.drawImage(titan, column, row, width, height, 0, headroom, width, height);
     const anchor = slab[cel - 27];
     if (anchor) {
       const [x, y, spread, tilt] = anchor;
       drawOpponents(context, opponents, slot => {
         const offset = (slot - (opponents.length - 1) / 2) * Math.min(35, spread / 1.5);
-        return { x: x + offset, y: headroom + y - offset * tilt / spread, size: 29 };
+        return { x: x + offset, y: headroom + y + 3 - offset * tilt / spread, size: 29 };
       }, null);
     }
     context.restore();
