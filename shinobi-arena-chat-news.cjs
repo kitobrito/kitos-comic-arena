@@ -2,7 +2,8 @@
 
 // News: Arena Chat (arena-chat.cjs, scripts/arena-chat.js), the Chat button shared by every arena (kito, Dec 31).
 const title = 'Shinobi Arena: Arena Chat, one chat for every arena';
-const key = 'shinobi-arena-chat-news-v1';
+// v2: the post says where the Chat button is (Dec 31).
+const key = 'shinobi-arena-chat-news-v2';
 const id = '6a211c110000000000000165';
 const paragraphs = require('./sync_arena_chat_news').paragraphs('the OPEN CHAT button in battle');
 

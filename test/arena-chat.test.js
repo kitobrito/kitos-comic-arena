@@ -474,3 +474,16 @@ test('the page script shows text as text', () => {
     const source = fs.readFileSync(require('node:path').join(__dirname, '..', 'scripts', 'arena-chat.js'), 'utf8');
     assert.doesNotMatch(source, /innerHTML|insertAdjacentHTML|outerHTML|document\.write/);
 });
+
+test('Fantasy Arena has CHAT buttons in its top bar and both battle menus', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const page = fs.readFileSync(path.join(__dirname, '..', 'prototypes', 'final-fantasy-arena', 'index.html'), 'utf8');
+    assert.match(page, /<button type="button" id="open-chat" data-arena-chat-open>CHAT<\/button>/);
+    assert.match(page, /<button type="button" class="cl-btn" data-arena-chat-open>CHAT<\/button>/);
+    assert.match(page, /<button type="button" class="pb-btn" data-arena-chat-open>Chat<\/button>/);
+    const app = fs.readFileSync(path.join(__dirname, '..', 'prototypes', 'final-fantasy-arena', 'app.js'), 'utf8');
+    assert.match(app, /class: 'pb-menu-btn', 'aria-label': 'Battle menu', 'data-arena-chat-badge': ''/);
+    const client = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'arena-chat.js'), 'utf8');
+    assert.match(client, /\[data-arena-chat-open\]/);
+});

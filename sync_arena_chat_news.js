@@ -11,7 +11,7 @@ const newsCollectionName = process.env.MONGODB_NEWS_POSTS_COLLECTION || 'news_po
 
 // Fantasy Arena is still private, so the public posts name the three open arenas.
 const paragraphs = (oldButton) => [
-    'Press the Chat button on character select or in battle to open Arena Chat. It is laid out like one Discord server, with a channel for each arena: Pokémon, Comic and Shinobi. Your name is your in-game username.',
+    'Press the Chat button at the bottom right of character select or in battle to open Arena Chat. It is laid out like one Discord server, with a channel for each arena: Pokémon, Comic and Shinobi. Your name is your in-game username.',
     `In a battle against another player, the chat opens on a private room that only the two of you can read. The arena channels stay one tap away, and the room stays open for a few minutes after the battle so you can say gg. Battles against the computer have no private room. ${oldButton[0].toUpperCase()}${oldButton.slice(1)} now opens Arena Chat too.`,
     'Use the smiley button for emojis. Messages can be up to 300 characters.',
     'Moderators can warn, mute and ban in chat. Every third warning comes with a mute or a ban, from 60 seconds up to permanently. Admins are above moderators. Mutes and bans only cover chat, never your battles, and they apply in every arena. A banned player can send an appeal from the Chat window.',

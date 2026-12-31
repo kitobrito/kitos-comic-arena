@@ -1233,7 +1233,7 @@
     const who = (side, menu) => {
       const status = game.winner === null ? (turn === side ? 'TURN' : 'WAITING') : (game.winner === side ? 'WINNER' : 'DEFEATED');
       return [el('h2', {}, el('img', { class: 'pb-player-avatar', src: battleAvatar(side), alt: '' }), el('span', {}, battle.names[side])), el('p', {}, status),
-        menu ? el('button', { type: 'button', class: 'pb-menu-btn', 'aria-label': 'Battle menu', onclick: () => $('#pb-menu').showModal() }, '☰') : null];
+        menu ? el('button', { type: 'button', class: 'pb-menu-btn', 'aria-label': 'Battle menu', 'data-arena-chat-badge': '', onclick: () => $('#pb-menu').showModal() }, '☰') : null];
     };
     $('#pb-me').replaceChildren(...who(me, true).filter(Boolean));
     $('#pb-them').replaceChildren(...who(them, false).filter(Boolean));
