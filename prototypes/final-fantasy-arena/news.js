@@ -14,6 +14,18 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-black-belt-flurry',
+    id: '6a211c110000000000000169',
+    date: '2026-12-31',
+    title: 'Black Belt hits harder during Flurry of Punches',
+    paragraphs: [
+      'Flurry of Punches now deals 10 damage to all enemies each turn for 3 turns. Black Belt gains 1 combo point per turn from Flurry, even when it hits several enemies or overlaps with another Flurry.',
+      'Punch now deals 10 damage. While Flurry is active, it hits twice for 10 damage each and gives 2 combo points in total.',
+    ],
+    sections: [{ character: 'monk', skills: ['monk-punch', 'monk-flurry-of-punches'] }],
+    link: { text: 'View Black Belt in Characters & Skills', href: '/fantasy/characters?character=monk' },
+  },
+  {
     key: 'ff-arena-balance-suggestions',
     id: '6a211c110000000000000166',
     date: '2026-12-31',
