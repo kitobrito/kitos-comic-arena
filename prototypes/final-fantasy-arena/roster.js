@@ -701,13 +701,13 @@
       },
       {
         id: 'tiamat-voltaic-fangs', name: 'Voltaic Fangs', icon: 'art/tiamat-tri-attack-px36.png', anim: 'volt-cast',
-        description: 'For 3 turns, the Reactive Heads deal 10 additional damage and strike all enemies for 5 piercing damage, including the main target. The main target gains one stack that reduces their next non-affliction hit from a harmful skill by 10. Stacks last until used, and each strike consumes one stack.',
+        description: 'For 3 turns, the Reactive Heads deal 10 additional damage and deal 5 piercing damage to all enemies, including the main target, and paralyze their cooldowns for 1 turn. The main target gains one stack that reduces their next non-affliction hit from a harmful skill by 10. Stacks last until used, and each strike consumes one stack.',
         cost: ['intelligence'], cooldown: 3, classes: ['Tactical', 'Instant'], target: 'self',
         effects: [{ type: 'mode', mode: 'voltaic-fangs', label: 'Voltaic Fangs', turns: 3 }],
       },
       {
         id: 'tiamat-venomous-breath', name: 'Venomous Breath', icon: 'art/tiamat-poison-gas-px36.png', anim: 'venom-cast',
-        description: 'For 3 turns, the Dominant Heads deal 5 additional damage and their strikes deal affliction damage. Enemies they strike take 10% of their current HP as affliction damage each turn for 2 turns, or 20% if they have at least 60 HP when the poison ticks. They also receive 50% less healing for 2 turns. The poison stacks and the healing penalty refreshes.',
+        description: 'For 3 turns, the Dominant Heads deal 5 additional damage and their strikes deal affliction damage. Enemies they strike take 10% of their current HP as affliction damage each turn for 2 turns, or 20% if they have at least 60 HP when the poison ticks. The poison stacks. The strike puts the enemy’s last used skill on a 1-turn cooldown, or adds 1 turn if it is already cooling down.',
         cost: ['strength'], cooldown: 3, classes: ['Tactical', 'Instant'], target: 'self',
         effects: [{ type: 'mode', mode: 'venomous-breath', label: 'Venomous Breath', turns: 3 }],
       },

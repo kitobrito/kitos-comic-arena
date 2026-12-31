@@ -456,6 +456,18 @@
     game.log.push(`${skill.name}: ${target.fighter.name}'s cooldowns wait ${turns} more turn${turns === 1 ? '' : 's'}.`);
   }
 
+  function delayLastSkill(game, target, skill, events) {
+    const last = target.lastSkill;
+    if (!last || ignores(game, target, 'freeze')) return;
+    const cooldowns = last.separate ? target.readyBy : target.readyAt;
+    const key = last.separate ? last.id : last.slot;
+    // The Dominant Heads strike as the target's team ends its turn. Count from their next opportunity to act.
+    const next = game.turn + (active(game) === target.side ? 2 : 1);
+    cooldowns[key] = Math.max(cooldowns[key] || 0, next) + 2;
+    events.push({ type: 'cooldowns', target: ref(target), turns: 1, delayed: 1, skill: skill.name });
+    game.log.push(`${skill.name}: ${target.fighter.name}'s ${last.name} waits one more turn.`);
+  }
+
   /** Sleep: the own turn `turn` doesn't count toward their cooldowns. Skills that were ready stay ready. */
   function pauseCooldowns(game, unit, turn) {
     let paused = 0;
@@ -1068,7 +1080,11 @@
     }
     hurt(game, hydra, target, damage, skill, events,
       { piercing: Boolean(empowered || carapace), affliction: Boolean(revised && venomous) });
-    for (const enemy of splash) hurt(game, hydra, enemy, 5, skill, events, { piercing: true });
+    for (const enemy of splash) {
+      hurt(game, hydra, enemy, 5, skill, events, { piercing: true });
+      if (revised && voltaic) apply(game, hydra, enemy, { type: 'freeze', turns: 1 },
+        { ...skill, name: 'Voltaic Fangs' }, events, {});
+    }
     if (target.alive && voltaic) {
       const kind = revised ? 'nextStrikeDown' : 'nextDamageDown';
       if (!ignores(game, target, kind)) {
@@ -1083,12 +1099,13 @@
         if (!ignores(game, target, 'afflict')) {
           addStatus(game, hydra, target, { type: 'afflict', turns: 2 }, poison, events, { venomHpPercent: true });
         }
+        delayLastSkill(game, target, poison, events);
       } else {
         apply(game, hydra, target, { type: 'afflict', amount: 5, turns: 2, delay: true }, poison, events, {});
-      }
-      if (!ignores(game, target, 'healDown')) {
-        addStatus(game, hydra, target, { type: 'healDown', amount: 50, turns: 2, lingers: true, label: 'Venomous Breath' },
-          { ...poison, refresh: true }, events);
+        if (!ignores(game, target, 'healDown')) {
+          addStatus(game, hydra, target, { type: 'healDown', amount: 50, turns: 2, lingers: true, label: 'Venomous Breath' },
+            { ...poison, refresh: true }, events);
+        }
       }
     }
     checkWinner(game);
@@ -1667,9 +1684,11 @@
       // Focused Holy: on an ally only its ally effects are used, on an enemy only its enemy effects.
       if (skill.target === 'anyone') skill = sided(skill, unitAt(game, entry.target)?.side === unit.side);
       const readyAgain = game.turn + 2 * (skill.cooldown + 1);
-      if (perSkill(unit.fighter.skills[entry.skill])) unit.readyBy = { ...unit.readyBy, [skill.id]: readyAgain };
+      const separate = perSkill(unit.fighter.skills[entry.skill]);
+      if (separate) unit.readyBy = { ...unit.readyBy, [skill.id]: readyAgain };
       else unit.readyAt[entry.skill] = readyAgain;
       if (!unit.alive || (blocked(game, unit, skill) && !(skill.whileStunned && !has(game, unit, 'busy')))) return;
+      unit.lastSkill = { slot: entry.skill, id: skill.id, name: skill.name, separate };
       const slowed = isHarmful(skill) ? statusesOf(game, unit, 'slow')[0] : null;
       if (slowed) {
         slowed.until = game.turn;
