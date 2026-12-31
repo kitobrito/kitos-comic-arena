@@ -30,9 +30,9 @@
   // Numbers that are a share (0 to 1) rather than a count.
   const FRACTIONS = new Set(['healMissing', 'scale']);
   // The parts of a skill an edit can touch, restored from the code before the saved edits go on again.
-  const SKILL_KEYS = ['name', 'description', 'icon', 'cost', 'cooldown', 'classes', 'target', 'revives', 'effects', 'modes', 'bonus', 'requires', 'items'];
+  const SKILL_KEYS = ['name', 'description', 'icon', 'cost', 'cooldown', 'classes', 'target', 'revives', 'effects', 'modes', 'bonus', 'requires', 'items', 'extraHitsAtCombo'];
   // Where a skill's numbers live, including alternate versions.
-  const NUMBER_ROOTS = ['effects', 'modes', 'bonus', 'requires'];
+  const NUMBER_ROOTS = ['effects', 'modes', 'bonus', 'requires', 'extraHitsAtCombo'];
   const PASSIVE_NUMBERS = { comboMax: 'Most combo points', affinityBonus: 'Affinity bonus damage', luckMax: 'Most Luck points', luckStart: 'Luck points at the start', ruse: 'Ruse: new skills before the next enemy skill misses' };
 
   const clone = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
@@ -96,6 +96,7 @@
     const parts = path.split('.');
     if (parts[0] === 'effects') return effectLabel(skill.effects[Number(parts[1])] || {}, parts[2]);
     if (parts[0] === 'bonus') return `Extra damage during ${modeLabel(fighter, skill.bonus.mode)}`;
+    if (parts[0] === 'extraHitsAtCombo') return `Combo points for bonus hit ${Number(parts[1]) + 1}`;
     if (parts[0] === 'requires') return parts[1] === 'combo' ? 'Combo points needed' : `Needs ${parts[1]}`;
     if (parts[0] === 'modes') {
       const during = `While ${modeLabel(fighter, parts[1])}`;
@@ -408,6 +409,21 @@
     return next;
   }
 
+  function currentPunchEdit(skill, change) {
+    if (skill.id !== 'monk-punch' || !skill.extraHitsAtCombo || !change.numbers) return change;
+    const prefix = 'modes.flurry.extraHitsAtCombo.';
+    const oldPaths = Object.keys(change.numbers).filter(path => path.startsWith(prefix));
+    if (!oldPaths.length) return change;
+    // Carry over thresholds saved before they applied outside Flurry.
+    const numbers = { ...change.numbers };
+    for (const path of oldPaths) {
+      const current = 'extraHitsAtCombo.' + path.slice(prefix.length);
+      if (!Object.hasOwn(numbers, current)) numbers[current] = numbers[path];
+      delete numbers[path];
+    }
+    return { ...change, numbers };
+  }
+
   function layOn(fighter, edit) {
     for (const key of ['name', 'description', 'portrait', 'render']) if (edit[key]) fighter[key] = edit[key];
     if (edit.mission && fighter.mission) {
@@ -423,7 +439,7 @@
     for (const [id, savedChange] of Object.entries(edit.skills || {})) {
       const skill = skills.get(id);
       if (!skill) continue;
-      const change = currentDrainEdit(skill, savedChange);
+      const change = currentPunchEdit(skill, currentDrainEdit(skill, savedChange));
       for (const key of ['name', 'description', 'icon', 'cooldown', 'target']) if (change[key] !== undefined) skill[key] = change[key];
       if (change.cost) skill.cost = change.cost.slice();
       if (change.classes) skill.classes = change.classes.slice();

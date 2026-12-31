@@ -508,3 +508,18 @@ test('administrators can save and undo existing mission names, goals and ranks t
   assert.equal(reset.status, 200);
   assert.deepEqual(byId('ninja').mission, original);
 });
+
+test('Punch’s combo thresholds have clear editor labels and earlier threshold edits carry over', () => {
+  tools.apply(roster, []);
+  const monk = byId('monk');
+  const punch = monk.skills[0];
+  const comboFields = tools.numbers(monk, punch).filter(field => field.path.startsWith('extraHitsAtCombo.'));
+  assert.deepEqual(comboFields.map(({ label, value }) => [label, value]), [
+    ['Combo points for bonus hit 1', 5], ['Combo points for bonus hit 2', 10],
+  ]);
+  const changed = tools.editedCharacter('monk', { id: 'monk', skills: {
+    'monk-punch': { numbers: { 'modes.flurry.extraHitsAtCombo.0': 6, 'modes.flurry.extraHitsAtCombo.1': 9, 'extraHitsAtCombo.1': 8 } },
+  } });
+  assert.deepEqual(changed.skills[0].extraHitsAtCombo, [6, 8]);
+  assert.deepEqual(changed.skills[0].modes.flurry, { hits: 2 });
+});
