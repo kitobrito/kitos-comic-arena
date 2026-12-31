@@ -14,6 +14,18 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-warrior-of-light-visuals',
+    id: '6a211c110000000000000173',
+    date: '2026-12-31',
+    title: 'Warrior of Light (FFI) returns with new art',
+    paragraphs: [
+      'Warrior of Light (FFI), formerly Soldier of Light, is back with a new portrait, full-body art, skill icons and battle animations. The new art is available in both Pixel and Smooth.',
+      'His skills and The Light of the Six mission are the same. At Level 16, complete a separate four-win streak in Ranked or Quick with each of White Wizard, Black Wizard, Knight, Master, Ninja and Red Wizard. Existing unlocks and mission progress carry over.',
+    ],
+    sections: [{ character: 'soldier-of-light' }],
+    link: { text: 'View Warrior of Light in Characters & Skills', href: '/fantasy/characters?character=soldier-of-light' },
+  },
+  {
     key: 'ff-arena-soldier-of-light-removed',
     id: '6a211c110000000000000172',
     date: '2026-12-31',

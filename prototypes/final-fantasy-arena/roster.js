@@ -1446,6 +1446,61 @@
     ],
   };
 
+  // Warrior of Light (kito, Dec 31): skill 4 is invisible and spends one sword on the first attacker.
+  // The character keeps its original ID so existing unlocks and saved teams still work.
+  const warriorOfLight = {
+    id: 'soldier-of-light', group: 'hero', name: 'Warrior of Light (FFI)', job: 'Hero',
+    description: 'The first hero in the franchise. Warrior of Light protects his comrades using the power of light. When he gathers enough light, he can shine it upon his enemies.',
+    unlock: 'Mission: The Light of the Six',
+    mission: { id: 'soldier-of-light', minLevel: 16, name: 'The Light of the Six', wins: 4, each: true,
+      characters: ['white-wizard', 'black-wizard', 'knight', 'master', 'ninja', 'red-wizard'], modes: ['ranked', 'quick'],
+      text: 'Complete a separate streak of 4 Ranked or Quick wins with each of these characters on your team: White Wizard, Black Wizard, Knight, Master, Ninja, and Red Wizard. A battle can count for more than one of them.' },
+    portrait: 'art/warrior-of-light-face-pixel.png',
+    render: 'art/warrior-of-light-full-body-pixel.png',
+    mainAether: 'wisdom',
+    sprite: { base: 'art/sprites/warrior-of-light-', assetVersion: 'warrior-of-light-1', w: 144, h: 128, ax: 72, feet: 117, faces: 'right',
+      frames: { idle: 4, walk: 4, float: 4, fly: 4, hurt: 3, ko: 4, victory: 3, cast: 5, attack: 5, summon: 5,
+        wave: 4, shield: 5, barrier: 4, ultimate: 5, conjure: 5, throw: 5,
+        'sword-fx': 4, 'wave-fx': 3, 'shield-fx': 3, 'barrier-fx': 4, 'ultimate-fx': 3, 'swords-fx': 3, 'swords-vertical-fx': 5 },
+      overlays: Object.fromEntries(['sword-fx', 'wave-fx', 'shield-fx', 'barrier-fx', 'ultimate-fx', 'swords-fx', 'swords-vertical-fx']
+        .map(name => [name, { w: 132, h: 104, ax: 66, feet: 91 }])),
+    },
+    passive: { id: 'soldier-of-light-swords', name: 'Swords of Light', icon: 'art/warrior-of-light-swords-px36.png',
+      description: 'Whenever Warrior of Light finishes a skill, a Sword of Light forms around him, up to 3. His team gains 10 unpierceable damage reduction per sword. If he starts his turn with 3 swords, he throws them, dealing 10 piercing damage to the enemy team and bypassing invulnerability. He loses all 3 swords.',
+      swordsOfLight: { max: 3, reduction: 10, damage: 10 },
+    },
+    skills: [
+      {
+        id: 'soldier-of-light-wave', name: 'Wave of Light', icon: 'art/warrior-of-light-wave-px36.png',
+        anim: 'wave', projectile: 'wave-fx', lightWave: true, refresh: true,
+        description: 'Deals 20 piercing damage to one enemy. On the following turn, it costs 1 random Aether and still deals 20 piercing damage. It also makes the enemy ignore all helpful effects for 1 turn. Then the cost and effect return to normal whether the improved skill was used or skipped. The helpful-effect block does not stack.',
+        cost: ['strength'], cooldown: 0, classes: ['Magical', 'Instant'], target: 'enemy',
+        effects: [{ type: 'damage', amount: 20, piercing: true }, { type: 'ignore', what: 'helpful', turns: 1, lightWaveOnly: true }],
+      },
+      {
+        id: 'soldier-of-light-shield', name: 'Shield of Light', icon: 'art/warrior-of-light-shield-px36.png',
+        anim: 'shield', overlay: 'shield-fx', counterAnim: 'shield',
+        description: 'Raises a shield for himself or one ally for 1 turn, countering the first harmful skill used on them. On a successful counter, if Warrior of Light has a Sword of Light, he spends 1 sword to deal 10 piercing damage to the attacker. His next Barrier of Light then costs 2 random Aether instead of 2 Wisdom.',
+        cost: ['wisdom'], cooldown: 1, classes: ['Tactical', 'Instant'], target: 'ally',
+        effects: [{ type: 'counter', turns: 1, lightSwordDamage: 10 }],
+      },
+      {
+        id: 'soldier-of-light-barrier', name: 'Barrier of Light', icon: 'art/warrior-of-light-barrier-px36.png',
+        anim: 'barrier', overlay: 'barrier-fx', lightBarrier: true,
+        description: 'His team becomes invulnerable and ignores affliction damage for 1 turn. Each ally also gains 20 destructible defense that lasts until destroyed.',
+        cost: ['wisdom', 'wisdom'], cooldown: 4, classes: ['Tactical', 'Instant'], target: 'allies',
+        effects: [{ type: 'invulnerable', turns: 1 }, { type: 'defense', amount: 20, permanent: true }, { type: 'ignore', what: 'affliction', turns: 1 }],
+      },
+      {
+        id: 'soldier-of-light-ultimate', name: 'Ultimate Defense', icon: 'art/warrior-of-light-ultimate-px36.png',
+        anim: 'ultimate', overlay: 'ultimate-fx',
+        description: 'Warrior of Light or one ally ignores all harmful effects for 1 turn. This skill is invisible to the enemy. If the first enemy to use a new harmful skill on the protected fighter does so while Warrior of Light has a Sword of Light, he spends 1 sword to deal 20 piercing damage to that enemy.',
+        cost: ['random'], cooldown: 4, classes: ['Invisible'], target: 'ally',
+        effects: [{ type: 'ignore', what: 'harmful', turns: 1 }, { type: 'lightGuard', turns: 1, lightSwordDamage: 20 }],
+      },
+    ],
+  };
+
   const roster = [
     warrior,
     monk,
@@ -1460,6 +1515,7 @@
     whiteWizard, // a job: the White Mage unlocks him (kito, Dec 30)
     redWizard, // a job: the Red Mage unlocks him (kito, Dec 30)
     barrettWallace, // after the last Job (kito)
+    warriorOfLight,
     astos,
     vampireLord,
     lich,

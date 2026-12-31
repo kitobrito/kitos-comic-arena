@@ -13,7 +13,7 @@ const { roster } = require('../prototypes/final-fantasy-arena/roster.js');
 const M = require('../prototypes/final-fantasy-arena/missions.js');
 
 // A tiny users collection and a clock the test moves by hand.
-function setup({ bots = null, competitiveStore } = {}) {
+function setup({ bots = null } = {}) {
   const users = new Map([['kito', { username: 'kito', role: 'admin' }], ['ash', { username: 'ash', role: 'admin' }], ['pat', { username: 'pat', role: 'player' }]]);
   const collection = {
     findOne: async ({ username }) => users.get(username) || null,
@@ -31,14 +31,14 @@ function setup({ bots = null, competitiveStore } = {}) {
     },
   };
   const clock = { now: 1_000_000 };
-  const handler = createMatchmaking({ resolveUser: async req => users.get(req.user) || null, getUsers: () => collection, bots, competitiveStore, now: () => clock.now });
+  const handler = createMatchmaking({ resolveUser: async req => users.get(req.user) || null, getUsers: () => collection, bots, now: () => clock.now });
   async function call(user, method, path, body) {
     const req = Object.assign(new EventEmitter(), { user, method, url: path, body });
     const res = { statusCode: 200, headers: {}, setHeader(k, v) { this.headers[k.toLowerCase()] = v; }, end(text) { this.body = this.headers['content-type'] === 'image/jpeg' ? text : JSON.parse(text); } };
     await handler(req, res);
     return res;
   }
-  return { users, clock, call, competition: handler.competition };
+  return { users, clock, call };
 }
 
 test('avatar changes persist for the signed-in Arena account and serve only a versioned image link', async () => {
@@ -454,18 +454,16 @@ test('mission progress starts at the required rank and earned unlocks survive a 
   assert.equal(M.unlocked(state, vampire, 5), true);
 });
 
-test('Soldier of Light is unavailable for new matches and purchases, even with an old account unlock', async () => {
-  const { call, users, competition } = setup({ competitiveStore: () => ({ findOne: async () => null }) });
-  const retired = 'soldier-of-light';
-  users.get('kito').finalFantasyArena = { characterUnlocks: { points: 300, purchased: [retired] } };
-  const oldTeam = ['warrior', 'monk', retired];
-  assert.equal(roster.some(fighter => fighter.id === retired), false);
-  for (const mode of ['ranked', 'quick']) {
-    assert.equal((await call('kito', 'POST', '/queue', { mode, team: oldTeam })).statusCode, 400);
-  }
-  assert.equal((await call('kito', 'POST', '/unlock-character', { id: retired })).statusCode, 404);
-  assert.equal(users.get('kito').finalFantasyArena.characterUnlocks.points, 300);
-  assert.deepEqual(await competition.sync({ id: 'old-tournament-match', players: ['kito', 'ash'], teams: [oldTeam, unlockTeam] }), {
-    id: 'old-tournament-match', ended: true, void: true, reason: 'A locked team contains an unavailable character.',
-  });
+test('the visual redesign recognizes earlier unlocks and saved teams for Warrior of Light', async () => {
+  const { call, users } = setup();
+  const id = 'soldier-of-light';
+  users.get('kito').finalFantasyArena = { characterUnlocks: { points: 300, purchased: [id] } };
+  const savedTeam = ['warrior', 'monk', id];
+  const purchase = await call('kito', 'POST', '/unlock-character', { id });
+  assert.equal(purchase.statusCode, 200);
+  assert.deepEqual(purchase.body.unlocks.purchased, [id]);
+  assert.equal(purchase.body.unlocks.points, 300);
+  const queued = await call('kito', 'POST', '/queue', { mode: 'ranked', team: savedTeam });
+  assert.equal(queued.statusCode, 200);
+  assert.equal(queued.body.queue.mode, 'ranked');
 });
