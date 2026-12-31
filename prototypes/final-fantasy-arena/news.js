@@ -22,7 +22,7 @@
       'Ranked wins earn 10 Character Unlock Points and losses earn 3. Quick wins earn 5 and losses earn 1. Spend your points from Missions or the character’s details, or complete their mission.',
       'Each mission lists the required level. Level 1 characters cost 100 points, level 6 characters cost 150, level 11 characters cost 200, and level 16 characters cost 250. The same level is required for both unlock paths.',
       'Three surrenders in a row pause point earnings for five hours. Both players face the pause if they have surrendered to each other within the past five hours.',
-      'Green Aether is now called Agility.',
+      'Green Aether is now called Agility. The Aether key stays fully visible below the character roster on narrow and wide screens.',
     ],
     link: { text: 'Open Fantasy Arena', href: '/fantasy-arena/' },
   },

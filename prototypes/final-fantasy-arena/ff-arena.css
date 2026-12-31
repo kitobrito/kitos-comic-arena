@@ -912,7 +912,8 @@ body:has(#select:not([hidden]))::before { display: none; }
     box-sizing: border-box; width: calc(160 * var(--u)); height: calc(90 * var(--u)); max-width: none; min-height: 0; margin: 0 auto;
     padding: calc(1.6 * var(--u)) calc(1.6 * var(--u)) calc(2 * var(--u)); gap: calc(1.4 * var(--u));
     grid-template-columns: calc(31 * var(--u)) minmax(0, 1fr) calc(30.6 * var(--u)) calc(30.6 * var(--u));
-    grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
+    /* Keep a full roster row and the Aether key visible even when the match options grow. */
+    grid-template-rows: auto auto auto minmax(calc(22 * var(--u)), 1fr) minmax(0, auto) auto;
     grid-template-areas: "top top top top" "note note note note" "title title roster roster" "list detail roster roster" "list detail team options" "list detail start start";
     background: url('art/select-banner.png') 50% 0 / 100% calc(19 * var(--u)) no-repeat; image-rendering: pixelated;
     align-content: stretch;
@@ -969,6 +970,8 @@ body:has(#select:not([hidden]))::before { display: none; }
   /* Right side */
   .ff-select .ff-heading { font-size: calc(2.6 * var(--u)); margin-bottom: calc(1.2 * var(--u)); }
   .ff-roster { padding: calc(1.2 * var(--u)) calc(1.6 * var(--u)) calc(1.4 * var(--u)); min-height: 0; }
+  .ff-select .ff-options { min-height: 0; overflow-y: auto; }
+  .ff-roster .ff-legend { flex: none; }
   .ff-roster .ff-heading { padding-bottom: calc(.8 * var(--u)); border-bottom: calc(.3 * var(--u)) solid #f3f5ff; }
   /* Seven faces fit on one row, and the faces scroll if more characters come, so the aether key below never gets cut off. */
   /* Rows start at the top: centred rows that don't fit spill off both edges, and the top of the first row (its faces) can't
