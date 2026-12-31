@@ -126,6 +126,8 @@
     const center = viewWidth / 2;
     const centerScale = Math.min(1, viewWidth / width);
     const extra = center - halfWidth * centerScale;
+    const sceneHeight = height * centerScale;
+    const top = (height - sceneHeight) / 2;
     function screenX(x) {
       const offset = x - halfWidth;
       const edge = Math.max(0, Math.abs(offset) - 45) / (halfWidth - 45);
@@ -142,12 +144,17 @@
     context.save();
     context.scale(2, 2);
     context.imageSmoothingEnabled = false;
+    if (top > 0) {
+      // A narrow Classic panel keeps the shot proportional and continues the sky and ground.
+      context.drawImage(titan, 0, 0, width, headroom, 0, 0, viewWidth, top);
+      context.drawImage(titan, 0, height - 20, width, 20, 0, top + sceneHeight, viewWidth, top);
+    }
     for (let x = 0; x < width; x += 3) {
       const right = Math.min(width, x + 3);
       const leftPixel = Math.round(screenX(x) * 2) / 2;
       const rightPixel = Math.round(screenX(right) * 2) / 2;
       if (rightPixel > leftPixel) {
-        context.drawImage(titan, column + x, row, right - x, height, leftPixel, 0, rightPixel - leftPixel, height);
+        context.drawImage(titan, column + x, row, right - x, height, leftPixel, top, rightPixel - leftPixel, sceneHeight);
       }
     }
     const anchor = slab[cel - 27];
@@ -155,7 +162,7 @@
       const [x, y, spread, tilt] = anchor;
       drawOpponents(context, opponents, slot => {
         const offset = (slot - (opponents.length - 1) / 2) * Math.min(35, spread / 1.5);
-        return { x: screenX(x + offset), y: headroom + y + 3 - offset * tilt / spread, size: 29 };
+        return { x: screenX(x + offset), y: top + (headroom + y + 3 - offset * tilt / spread) * centerScale, size: 29 * centerScale };
       }, null);
     }
     context.restore();
