@@ -14,6 +14,17 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-job-unlock-missions',
+    id: '6a211c11000000000000016f',
+    date: '2026-12-31',
+    title: 'Six job upgrade missions open at Adventurer rank',
+    paragraphs: [
+      'Ninja, Master, Knight, Black Wizard, White Wizard, and Red Wizard each unlock after five Ranked or Quick wins with their starting job on your team. Their missions open at Adventurer rank, and each can also be unlocked for 100 Character Unlock Points.',
+      'Previously saved progress and unlocks carry over.',
+    ],
+    link: { text: 'Open Fantasy Arena to view Missions', href: '/fantasy-arena/' },
+  },
+  {
     key: 'ff-arena-character-unlock-points',
     id: '6a211c11000000000000016e',
     date: '2026-12-31',

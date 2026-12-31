@@ -47,12 +47,12 @@ test('the Ninja is a Job with the kit on kito\'s sheet, unlocked through the Thi
     'Caltrops|random|0|Physical,Instant', 'Metsubushi|random|0|Affliction,Instant', 'Kaginawa|random|3|Tactical,Instant']);
   assert.equal(line(ninja.skills[SHURIKEN].swap), 'Fukiya|none|1|Affliction,Instant');
   assert.equal(ninja.passive.name, 'Ninja Tools');
-  assert.deepEqual(ninja.mission, { id: 'ninja', minLevel: 6, name: 'Class Change', wins: 5, characters: ['thief'], text: ninja.mission.text });
+  assert.deepEqual(ninja.mission, { id: 'ninja', minLevel: 1, name: 'Stalker Of The Night', wins: 5, characters: ['thief'], modes: ['ranked', 'quick'], text: ninja.mission.text });
 });
 
 test('her mission: 5 wins with the Thief on the team (kito, Dec 29: "just make their mission 5 wins with thief")', () => {
   const state = missions.fresh();
-  const play = (won, team = ['thief', 'warrior', 'monk']) => missions.recordBattle(state, { roster, team, won, mode: 'bot' });
+  const play = (won, team = ['thief', 'warrior', 'monk']) => missions.recordBattle(state, { roster, team, won, mode: 'ranked' });
   for (let i = 0; i < 3; i++) play(true);
   play(false); // a loss takes nothing away: no wins in a row needed
   play(true, ['warrior', 'monk', 'red-mage']); // no Thief: doesn't count

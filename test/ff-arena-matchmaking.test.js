@@ -173,14 +173,20 @@ test('nobody else queued: a stand-in from the shared bot list takes the seat and
   assert.equal(state.result.change, null, 'Quick games keep no record');
 });
 
-test('Quick and Ranked wins count toward missions, local games still don\'t', () => {
-  for (const mode of ['bot', 'quick', 'ranked']) {
+test('all six job upgrades count Ranked and Quick wins, while Practice still counts for the boss missions', () => {
+  const jobTeams = [
+    { team: ['warrior', 'monk', 'thief'], missions: ['knight', 'master', 'ninja'] },
+    { team: ['black-mage', 'white-mage', 'red-mage'], missions: ['black-wizard', 'white-wizard', 'red-wizard'] },
+  ];
+  for (const { team, missions } of jobTeams) {
+    const record = (state, mode) => M.recordBattle(state, { roster, team, mode, won: true, level: 1 }).map(entry => entry.fighter.id);
     const state = M.fresh();
-    // Astos's and the Vampire Lord's missions (job characters), the Ninja's (the Thief), the Master's (the Black Belt) and the Knight's
-    // (the Warrior) all move.
-    assert.equal(M.recordBattle(state, { roster, team: ['warrior', 'monk', 'thief'], mode, won: true }).length, 5, mode);
+    for (const mode of ['local', 'private', 'tournament']) assert.deepEqual(record(state, mode), []);
+    assert.deepEqual(record(state, 'bot'), ['astos']);
+    assert.deepEqual(record(state, 'quick').sort(), ['astos', ...missions].sort());
+    assert.deepEqual(record(state, 'ranked').sort(), ['astos', ...missions].sort());
+    for (const id of missions) assert.equal(state.wins[id], 2);
   }
-  assert.deepEqual(M.recordBattle(M.fresh(), { roster, team: ['warrior', 'monk', 'thief'], mode: 'local', won: true }), []);
 });
 
 test('the same seed always gives the same battle', () => {
@@ -419,15 +425,15 @@ test('character purchases require the mission rank and charge its tier once', as
   const user = users.get('kito');
   user.finalFantasyArena = { characterUnlocks: { points: 450 } };
   const buy = id => call('kito', 'POST', '/unlock-character', { id });
-  assert.equal((await buy('ninja')).statusCode, 403);
+  assert.equal((await buy('vampire-lord')).statusCode, 403);
   assert.equal((await buy('warrior')).statusCode, 404);
   assert.equal((await buy('knight')).body.unlocks.points, 350);
   user.finalFantasyArena.ranked = { experience: experienceForLevel(6), experienceVersion: 2 };
-  const buys = await Promise.all([buy('ninja'), buy('ninja')]);
+  const buys = await Promise.all([buy('vampire-lord'), buy('vampire-lord')]);
   for (const purchase of buys) {
     assert.equal(purchase.statusCode, 200);
     assert.equal(purchase.body.unlocks.points, 200);
-    assert.deepEqual(purchase.body.unlocks.purchased, ['knight', 'ninja']);
+    assert.deepEqual(purchase.body.unlocks.purchased, ['knight', 'vampire-lord']);
   }
   assert.equal((await buy('lich')).statusCode, 403);
   user.finalFantasyArena.ranked.experience = experienceForLevel(11);
@@ -437,11 +443,13 @@ test('character purchases require the mission rank and charge its tier once', as
 });
 
 test('mission progress starts at the required rank and earned unlocks survive a later rank drop', () => {
-  const ninja = roster.find(fighter => fighter.id === 'ninja');
+  const vampire = roster.find(fighter => fighter.id === 'vampire-lord');
   const state = M.fresh();
-  const battle = { roster: [ninja], team: ['thief'], mode: 'ranked', won: true };
-  assert.deepEqual(M.recordBattle(state, { ...battle, level: 5 }), []);
-  assert.equal(M.unlocked(state, ninja, 5), false);
-  for (let wins = 0; wins < 5; wins++) M.recordBattle(state, { ...battle, level: 6 });
-  assert.equal(M.unlocked(state, ninja, 5), true);
+  state.done.push('astos');
+  const battle = { roster, team: ['thief'], mode: 'ranked', won: true };
+  M.recordBattle(state, { ...battle, level: 5 });
+  assert.equal(M.progress(state, vampire).count, 0);
+  assert.equal(M.unlocked(state, vampire, 5), false);
+  for (let wins = 0; wins < 8; wins++) M.recordBattle(state, { ...battle, level: 6 });
+  assert.equal(M.unlocked(state, vampire, 5), true);
 });

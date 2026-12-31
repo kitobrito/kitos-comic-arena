@@ -49,13 +49,13 @@ test('the Black Wizard is a Job with the kit on kito\'s sheet (ZAP! as kito chan
   assert.match(wizard.skills[QUAKE].description, /take 5 additional piercing damage from ZAP!/);
   assert.match(wizard.skills[ZAP].description, /dealing 5 piercing damage and an additional 5 piercing damage to Fractured enemies/);
   assert.equal(wizard.passive, undefined, 'his sheet has no passive');
-  assert.deepEqual(wizard.mission, { id: 'black-wizard', minLevel: 11, name: 'Mastery of Black Magic', wins: 5, characters: ['black-mage'], text: wizard.mission.text });
+  assert.deepEqual(wizard.mission, { id: 'black-wizard', minLevel: 1, name: 'Phenomenal Destructive Power', wins: 5, characters: ['black-mage'], modes: ['ranked', 'quick'], text: wizard.mission.text });
   assert.equal(roster.indexOf(wizard), roster.findIndex(f => f.id === 'knight') + 1, 'after the Knight');
 });
 
 test('his mission: 5 wins with the Black Mage on the team', () => {
   const state = missions.fresh();
-  const play = (won, team = ['black-mage', 'monk', 'thief']) => missions.recordBattle(state, { roster, team, won, mode: 'bot' });
+  const play = (won, team = ['black-mage', 'monk', 'thief']) => missions.recordBattle(state, { roster, team, won, mode: 'ranked' });
   for (let i = 0; i < 4; i++) play(true);
   play(false);
   play(true, ['monk', 'thief', 'red-mage']);
