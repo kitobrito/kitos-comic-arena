@@ -125,7 +125,7 @@
     return row;
   }
   // `only`: a list of skill ids (a Rework's news post shows only the skills it changed).
-  function kitCard(id, only, includePassive) {
+  function kitCard(id, only, includePassive, fatChocobo) {
     var fighter = byId[id];
     if (!fighter) return null;
     var card = el('section', 'ff-home-kit');
@@ -145,7 +145,12 @@
     head.appendChild(copy);
     card.appendChild(head);
     if (fighter.passive && (!only || includePassive)) card.appendChild(skillRow(fighter.passive, true));
-    allSkills(fighter).forEach(function (skill) { if (!only || only.indexOf(skill.id) !== -1) card.appendChild(skillRow(skill, false)); });
+    allSkills(fighter).forEach(function (skill) {
+      if (only && only.indexOf(skill.id) === -1) return;
+      var displayed = fatChocobo && skill.id === 'barrett-wallace-tetra-disaster'
+        ? { ...skill, name: 'The Fat Chocobo', icon: 'art/barrett-wallace-fat-chocobo.png' } : skill;
+      card.appendChild(skillRow(displayed, false));
+    });
     return card;
   }
 
@@ -153,7 +158,7 @@
   function postSection(section) {
     if (section.character) {
       var fighter = byId[section.character];
-      var card = kitCard(section.character, section.skills, section.passive);
+      var card = kitCard(section.character, section.skills, section.passive, section.fatChocobo);
       if (!card) return null;
       card.classList.add('ff-home-section');
       if (fighter.render) card.insertBefore(img(fighter.render, fighter.name, 'ff-home-kit-render'), card.firstChild);

@@ -534,3 +534,37 @@ test('only a server-confirmed trial victory unlocks Astos, even for an admin wit
     assert.equal((await call('kito', 'POST', '/queue', { mode: 'quick', team: oldTeam })).statusCode, 200);
   } finally { warrior.skills[0] = saved; }
 });
+
+test('The Fat Chocobo requires eight verified wins with Barrett and equips only the account that earned it', async () => {
+  const { call } = setup();
+  const team = ['barrett-wallace', 'monk', 'thief'];
+  const join = async (name, picked) => call(name, 'POST', '/queue', { mode: 'quick', team: picked });
+  const result = async (winner, picked) => {
+    assert.equal((await join('kito', picked)).statusCode, 200);
+    const { body: { match } } = await join('ash', team);
+    assert.ok(match);
+    const ended = await call(winner === 'kito' ? 'ash' : 'kito', 'POST', '/surrender', { match: match.id });
+    assert.equal(ended.statusCode, 200);
+    return match;
+  };
+  await result('kito', team);
+  assert.equal((await call('kito', 'GET', '/state')).body.fatChocobo.count, 1);
+  await result('ash', team);
+  assert.equal((await call('kito', 'GET', '/state')).body.fatChocobo.count, 0);
+  await result('kito', unlockTeam);
+  assert.equal((await call('kito', 'GET', '/state')).body.fatChocobo.count, 0);
+  for (let n = 1; n <= 8; n++) {
+    const battle = await result('kito', team);
+    assert.deepEqual(battle.fatChocobo, [false, false]);
+    const state = (await call('kito', 'GET', '/state')).body;
+    assert.deepEqual(state.fatChocobo, { count: n, goal: 8, unlocked: n === 8 });
+    assert.deepEqual((await call('kito', 'GET', '/state')).body.fatChocobo, state.fatChocobo);
+  }
+  await join('kito', team);
+  const { body: { match } } = await join('ash', team);
+  assert.deepEqual(match.fatChocobo, [true, false]);
+  const full = (await call('ash', 'GET', '/state?roster=1')).body.match;
+  const game = E.replay(full);
+  assert.equal(E.skillAt(game, game.teams[0][0], 2).name, 'The Fat Chocobo');
+  assert.equal(E.skillAt(game, game.teams[1][0], 2).name, 'Tetra Disaster (Summon)');
+});

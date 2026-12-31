@@ -28,6 +28,7 @@ const E = require('./engine.js');
 const { roster } = require('./roster.js');
 const { canPlay } = require('./permissions.cjs');
 const AstosTrial = require('./astos-trial.cjs');
+const FatChocobo = require('./fat-chocobo.cjs');
 const Missions = require('./missions.js');
 const createCharacterUnlocks = require('./character-unlocks.cjs');
 
@@ -105,7 +106,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
 
     function profileOf(user) {
         const ranked = rankedOf(user);
-        return { name: user.username, avatarUrl: playerAvatar(user), level: ranked.level, wins: ranked.wins, losses: ranked.losses, bot: false };
+        return { name: user.username, avatarUrl: playerAvatar(user), level: ranked.level, wins: ranked.wins, losses: ranked.losses, bot: false, fatChocobo: FatChocobo.progress(user).unlocked };
     }
     // The Ranked ladder: every real player with a Ranked game or experience, most experience first (then most wins, fewest losses,
     // name). Read again at most every 15 seconds, and straight after a Ranked battle ends.
@@ -199,7 +200,8 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
     function createMatch(mode, players, teams, competition = null) {
         const id = competition?.id ?? randomUUID();
         const match = {
-            id, mode, players, teams, seed: randomBytes(4).readUInt32LE(0), firstSide: randomBytes(1)[0] % 2,
+            id, mode, players, teams, fatChocobo: players.map((player, side) => Boolean(player.fatChocobo && teams[side].includes(FatChocobo.FIGHTER))),
+            seed: randomBytes(4).readUInt32LE(0), firstSide: randomBytes(1)[0] % 2,
             actions: [], createdAt: now(), turnStartedAt: now(), seen: players.map(() => now()), botPlaysAt: 0, result: null, finishedAt: 0,
         };
         // The characters as they are now (with the editor's changes, editor.cjs): a change saved mid-battle waits
@@ -227,12 +229,13 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
 
     function record(match, action) {
         const events = E.applyTurn(match.game, action);
-        const cinematic = events.findIndex(event => event.type === 'cast' && event.cinematic === 'tetra-disaster');
+        const cinematic = events.findIndex(event => event.type === 'cast' && E.summonPresentation(event.cinematic));
         match.turnStartedAt = now();
         if (cinematic !== -1) {
-            const { lead, duration } = E.TETRA_PRESENTATION;
+            const { lead, duration } = E.summonPresentation(events[cinematic].cinematic);
             const earlierCasts = events.slice(0, cinematic).filter(event => event.type === 'cast').length;
             action.presentationAt = match.turnStartedAt + lead + Math.min(earlierCasts, 3) * 3500;
+            action.presentationDuration = duration;
             match.turnStartedAt = action.presentationAt + duration;
         }
         match.actions.push(action);
@@ -291,17 +294,35 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         }
     }
 
+    async function settleFatChocobo(match) {
+        if (match.result.fatChocoboRecorded || !FatChocobo.modes.has(match.mode)) return;
+        const users = getUsers();
+        if (!users) return;
+        try {
+            for (const [side, player] of match.players.entries()) {
+                if (player.bot || !match.teams[side].includes(FatChocobo.FIGHTER)) continue;
+                const account = await users.findOne({ username: player.name });
+                await FatChocobo.record(users, account, match, side);
+            }
+            match.result.fatChocoboRecorded = true;
+        } catch (error) {
+            console.error('Fantasy Arena could not save The Fat Chocobo progress:', error.message);
+        }
+    }
+
     // A finished ranked battle: each real player's record and experience change once.
     async function settle(match) {
         if (match.game.winner === null) return;
         if (match.result) {
             await settleTrial(match);
+            await settleFatChocobo(match);
             return settleUnlockPoints(match);
         }
         match.finishedAt = now();
         match.result = { winner: match.game.winner, changes: match.players.map(() => null) };
         if (match.competition) return;
         await settleTrial(match);
+        await settleFatChocobo(match);
         if (match.mode === AstosTrial.MODE) return;
         // Every finished Ranked, Quick and Private battle goes to the character win rates (winrates.cjs), with
         // whether each side was a stand-in player.
@@ -369,7 +390,8 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
             id: match.id, mode: match.mode, side,
             ...(match.competition ? { competition: match.competition } : {}),
             // Who is a stand-in stays hidden, as in the other arenas.
-            players: match.players.map(({ bot, ...player }) => player),
+            players: match.players.map(({ bot, fatChocobo, ...player }) => player),
+            fatChocobo: match.fatChocobo,
             teams: match.teams, seed: match.seed, firstSide: match.firstSide, actions: match.actions, serverTime: now(),
             // The characters as they were when the match began, sent only when asked, so a page
             // opened before a character launched or was reworked can still replay the battle.
@@ -399,6 +421,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         const me = await meOf(user, account);
         return {
             me, unlocks: unlocks.publicWallet(account, me.level, now()),
+            fatChocobo: FatChocobo.progress(account),
             astosTrial: AstosTrial.progress(account, roster.find(fighter => fighter.id === AstosTrial.FIGHTER)?.mission),
             queue: entry ? { mode: entry.mode, waited: now() - entry.queuedAt } : null,
             // Your own invite while you wait for an answer, and the invites other players have sent you.
