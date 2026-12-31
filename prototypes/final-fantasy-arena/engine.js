@@ -293,6 +293,9 @@
     const up = unit.cooldownUp?.[skill.id] || 0;
     if (up) result = { ...result, cooldown: result.cooldown + up };
     for (const [mode, change] of Object.entries(skill.modes || {})) if (modeStacks(game, unit, mode)) result = { ...result, ...change };
+    if (result.extraHitsAtCombo) {
+      result = { ...result, hits: (result.hits || 1) + result.extraHitsAtCombo.filter(points => unit.combo >= points).length };
+    }
     // Dagger Stab: every skill costs 1 more random aether while it lasts.
     let tax = skill.empty ? 0 : Math.max(0, ...statusesOf(game, unit, 'tax').map(status => status.amount));
     // Stop Time: while it waits for the next harmful skill, the user's other skills cost more random aether.

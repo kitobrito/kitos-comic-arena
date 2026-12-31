@@ -46,7 +46,7 @@ test('the roster has Warrior, Black Belt, Thief, Red Mage, White Mage, Black Mag
     'Dual Wield Mode|random+random|4|Tactical,Instant', 'Sword Parry|random|4|Tactical,Instant']);
   assert.deepEqual(names('monk'), [
     'Punch|random|0|Physical,Instant', 'Strong Uppercut|vitality+strength|2|Physical,Instant',
-    'Flurry of Punches|strength|1|Physical,Instant', 'Evasive Dodge|random|4|Tactical,Instant']);
+    'Flurry of Punches|strength|2|Physical,Instant', 'Evasive Dodge|random|4|Tactical,Instant']);
   assert.deepEqual(names('black-mage'), [
     'Fire|strength|1|Affliction,Instant', 'Ice|wisdom|1|Magical,Instant',
     'Thunder|intelligence|1|Magical,Instant', 'Sleep|intelligence+strength|4|Magical,Instant,Bypassing']);
@@ -198,8 +198,29 @@ test('Black Belt: overlapping Flurries stack damage and still grant only one com
   assert.equal(monk.combo, 3, 'two Flurries still share one combo point');
   monk.combo = 9;
   const punch = use(game, 0, 'Punch', enemy(0));
-  assert.deepEqual(punch.filter(event => event.type === 'damage').map(event => event.amount), [10, 10], 'extra stacks do not add more strikes');
+  assert.deepEqual(punch.filter(event => event.type === 'damage').map(event => event.amount), [10, 10, 10], 'overlap and reaching 10 mid-Punch do not add strikes');
   assert.equal(monk.combo, 10, 'at most 10 combo points');
+});
+
+test('Black Belt: Punch uses combo thresholds only while Flurry is active', () => {
+  for (const [points, strikes] of [[0, 2], [4, 2], [5, 3], [9, 3], [10, 4]]) {
+    const game = setup(['monk', 'warrior', 'black-mage']);
+    const monk = game.teams[0][0];
+    use(game, 0, 'Flurry of Punches');
+    fullRound(game);
+    assert.equal(engine.usable(game, monk, skill('monk', 'Flurry of Punches')).ok, false);
+    fullRound(game);
+    assert.equal(engine.usable(game, monk, skill('monk', 'Flurry of Punches')).ok, false);
+    monk.combo = points;
+    const punch = use(game, 0, 'Punch', enemy(0));
+    assert.deepEqual(punch.filter(event => event.type === 'damage').map(event => event.amount), Array(strikes).fill(10));
+    assert.equal(monk.combo, Math.min(points + strikes, 10));
+    fullRound(game);
+    assert.equal(engine.usable(game, monk, skill('monk', 'Flurry of Punches')).ok, true);
+    monk.combo = 10;
+    const normal = use(game, 0, 'Punch', enemy(1));
+    assert.deepEqual(normal.filter(event => event.type === 'damage').map(event => event.amount), [10]);
+  }
 });
 
 test('Black Belt: Strong Uppercut consumes combo points and Evasive Dodge grants invulnerability', () => {

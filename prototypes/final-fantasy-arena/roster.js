@@ -258,10 +258,10 @@
     skills: [
       {
         id: 'monk-punch', anim: 'punch', name: 'Punch', icon: 'art/monk-punch-v2-px36.png',
-        description: 'The Black Belt strikes one enemy for 10 damage and gains 1 combo point. While Flurry of Punches is active, he strikes twice for 10 damage each and gains 2 combo points in total.',
+        description: 'The Black Belt strikes one enemy for 10 damage and gains 1 combo point per strike. While Flurry of Punches is active, Punch strikes twice, three times at 5 combo points, or four times at 10 combo points. The number of strikes is set when Punch starts.',
         cost: ['random'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemy',
         effects: [{ type: 'damage', amount: 10 }, { type: 'combo', amount: 1, on: 'self' }],
-        modes: { flurry: { hits: 2 } },
+        modes: { flurry: { hits: 2, extraHitsAtCombo: [5, 10] } },
         fx: hit,
       },
       {
@@ -274,8 +274,8 @@
       },
       {
         id: 'monk-flurry-of-punches', anim: 'flurry', name: 'Flurry of Punches', icon: 'art/monk-flurry-of-punches-v2-px36.png',
-        description: 'The Black Belt deals 10 damage to all enemies each turn for 3 turns and gains 1 combo point per turn. During this time, Punch strikes twice. Overlapping Flurries stack their damage, with a maximum of 1 combo point from Flurry per turn.',
-        cost: ['strength'], cooldown: 1, classes: ['Physical', 'Instant'], target: 'enemies',
+        description: 'The Black Belt deals 10 damage to all enemies each turn for 3 turns and gains 1 combo point per turn. During this time, Punch strikes 2 to 4 times based on his combo points. Overlapping Flurries stack their damage, with a maximum of 1 combo point from Flurry per turn.',
+        cost: ['strength'], cooldown: 2, classes: ['Physical', 'Instant'], target: 'enemies',
         effects: [{ type: 'channel', amount: 10, turns: 3, combo: 1, comboOncePerTurn: true }, { type: 'mode', mode: 'flurry', label: 'Flurry of Punches', turns: 3, on: 'self' }],
         fx: { delivery: 'melee', impact: 'impacts/symmetrical_impact_001' },
       },

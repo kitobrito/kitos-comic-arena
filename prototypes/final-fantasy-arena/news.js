@@ -19,8 +19,8 @@
     date: '2026-12-31',
     title: 'Black Belt hits harder during Flurry of Punches',
     paragraphs: [
-      'Flurry of Punches now deals 10 damage to all enemies each turn for 3 turns. Black Belt gains 1 combo point per turn from Flurry, even when it hits several enemies or overlaps with another Flurry.',
-      'Punch now deals 10 damage. While Flurry is active, it hits twice for 10 damage each and gives 2 combo points in total.',
+      'Flurry of Punches now deals 10 damage to all enemies each turn for 3 turns and has a 2-turn cooldown. Black Belt gains 1 combo point per turn from Flurry, even when it hits several enemies or overlaps with another Flurry.',
+      'Punch deals 10 damage and gives 1 combo point per strike. During Flurry, it strikes twice, three times at 5 combo points, or four times at 10 combo points. The number of strikes is set when Punch starts.',
     ],
     sections: [{ character: 'monk', skills: ['monk-punch', 'monk-flurry-of-punches'] }],
     link: { text: 'View Black Belt in Characters & Skills', href: '/fantasy/characters?character=monk' },
