@@ -564,6 +564,8 @@
     const value = data.limit || 0;
     const ready = battle.shown ? data.limitBreak : E.limitBreak(fighterUnit);
     const label = ready ? 'Limit Break' : 'Limit';
+    // Keep the glow and swirl in phase when battle cards are redrawn.
+    if (ready && gauge.dataset.tier !== 'break') gauge.style.setProperty('--limit-phase', `${-performance.now() / 1000}s`);
     gauge.dataset.tier = ready ? 'break' : value >= max ? 'full' : value >= 40 ? 'green' : value >= max / 2 ? 'yellow' : 'red';
     gauge.style.setProperty('--fill', `${100 * value / max}%`);
     gauge.setAttribute('aria-label', `${label} ${value} of ${max}`);

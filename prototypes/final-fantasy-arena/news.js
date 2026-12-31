@@ -22,6 +22,17 @@
     link: { text: 'Play Fantasy Arena', href: '/fantasy-arena/' },
   },
   {
+    key: 'ff-arena-barrett-classic-health',
+    id: '6a211c110000000000000161',
+    date: '2026-12-30',
+    title: 'Barrett’s health bar and Limit Break display',
+    paragraphs: [
+      'Barrett’s health bar now fills the same space as the other fighters’ bars in Classic layout. His Limit gauge sits on its own row below it.',
+      'Fill Limit to 50, then gain 30 more points to activate Limit Break. The rainbow gauge swirls and pulses with a glow, and the label changes to Limit Break.',
+    ],
+    link: { text: 'View Barrett in Characters & Skills', href: '/fantasy/characters?character=barrett-wallace' },
+  },
+  {
     key: 'ff-arena-admin-publishing-and-effects',
     id: '6a211c110000000000000160',
     date: '2026-12-30',

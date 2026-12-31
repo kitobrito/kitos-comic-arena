@@ -1378,7 +1378,7 @@ body.ff-layout-classic .ff-battle { background: #02031a url('art/character-selec
 .cl .ff-card.cl-card { display: grid; gap: calc(.5 * var(--c)); width: calc(15 * var(--c)); padding: 0; background: none; border: 0; cursor: pointer; }
 .cl .cl-card .character-face { width: calc(15 * var(--c)); height: calc(14 * var(--c)); object-fit: cover; border: calc(.4 * var(--c)) solid #fff; border-radius: calc(.9 * var(--c)); box-sizing: border-box; background: #0a1050; image-rendering: pixelated; }
 .cl .cl-card.is-focus .character-face { border-color: #ffd34d; }
-.cl .cl-card .ff-hp { position: relative; display: block; height: calc(3 * var(--c)); margin: 0; }
+.cl .cl-card .ff-hp { --cl-hp-height: calc(3 * var(--c)); position: relative; display: block; height: var(--cl-hp-height); margin: 0; }
 .cl .cl-card .ff-hp > span { display: none; }
 .cl .cl-card .ff-hp .ff-gauge { position: absolute; inset: 0; height: auto; border: calc(.25 * var(--c)) solid #fff; border-radius: calc(.5 * var(--c)); }
 .cl .cl-card .ff-hp b { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; font-size: calc(1.9 * var(--c)); font-weight: 400; line-height: 1; }
@@ -1507,7 +1507,7 @@ body.ff-layout-classic .ff-battle { background: #02031a url('art/character-selec
   .cl-skillbar { padding: calc(.8 * var(--c)) calc(1 * var(--c)); gap: calc(1 * var(--c)); }
   .cl .ff-card.cl-card, .cl .cl-card .character-face { width: calc(19 * var(--c)); }
   .cl .cl-card .character-face { height: calc(18 * var(--c)); }
-  .cl .cl-card .ff-hp { height: calc(4 * var(--c)); }
+  .cl .cl-card .ff-hp { --cl-hp-height: calc(4 * var(--c)); }
   .cl .cl-card .ff-hp b { font-size: calc(2.6 * var(--c)); }
   .cl .ff-card.cl-card.is-dead::after { width: calc(19 * var(--c)); height: calc(18 * var(--c)); font-size: calc(6 * var(--c)); }
   .cl-icon { width: calc(4.4 * var(--c)); height: calc(4.4 * var(--c)); }
@@ -2283,10 +2283,25 @@ body.ff-hide-field .ff-card.is-dead .ff-card-tags { display: none; }
 .ff-limit[data-tier="full"], .ff-limit[data-tier="break"] {
   --limit-color: linear-gradient(90deg,#ff606b,#ffce58,#f9ff60,#57ed8e,#50deff,#ae81ff);
 }
+.ff-limit[data-tier="break"] {
+  border-color: #fff1ad;
+  box-shadow: inset 0 0 0 1px #c285ee, 0 0 5px #ffce69, 0 0 10px #b767efbb;
+  animation: ff-limit-pulse 1.05s ease-in-out infinite alternate;
+  animation-delay: var(--limit-phase, 0s);
+}
+.ff-limit[data-tier="break"] .ff-limit-label {
+  color: #fff5cb;
+  text-shadow: 0 0 3px #ffb969, 1px 1px #02031a;
+}
+@keyframes ff-limit-pulse {
+  from { box-shadow: inset 0 0 0 1px #ad7de3, 0 0 3px #ffce6988, 0 0 6px #b767ef77; }
+  to { box-shadow: inset 0 0 0 1px #f8b4fb, 0 0 7px #ffe47c, 0 0 13px #f27bffe6; }
+}
 .ff-limit[data-tier="break"] .ff-limit-track > i::after {
   content: ''; position: absolute; inset: -15em -3em; opacity: .95;
   background: conic-gradient(#ff6ad5,#ff9056,#ffe767,#76ff8f,#38dbf9,#9572ff,#ff6ad5);
   animation: ff-limit-swirl 1.2s linear infinite;
+  animation-delay: var(--limit-phase, 0s);
 }
 @keyframes ff-limit-swirl { to { transform: rotate(1turn); } }
 .ff-limit-sprite {
@@ -2296,10 +2311,10 @@ body.ff-hide-field .ff-card.is-dead .ff-card-tags { display: none; }
 }
 .cl .cl-card .ff-hp-with-limit {
   height: auto; display: grid; grid-template-columns: 1fr;
-  grid-template-rows: calc(3 * var(--c)) auto; gap: 3px;
+  grid-template-rows: var(--cl-hp-height) auto; gap: 3px;
 }
-.cl .cl-card .ff-hp-with-limit > .ff-gauge { position: relative; grid-row: 1; }
-.cl .cl-card .ff-hp-with-limit > b { grid-row: 1; height: calc(3 * var(--c)); }
+.cl .cl-card .ff-hp-with-limit > .ff-gauge { position: relative; grid-area: 1 / 1; align-self: stretch; }
+.cl .cl-card .ff-hp-with-limit > b { position: relative; grid-area: 1 / 1; align-self: stretch; }
 .cl .cl-card .ff-hp-with-limit > .ff-limit { display: grid; grid-row: 2; }
 .ff-tetra-caster { z-index: 6; }
 .ff-tetra-shade {
@@ -2320,6 +2335,7 @@ body.ff-hide-field .ff-card.is-dead .ff-card-tags { display: none; }
   left: 50%; bottom: 15%; height: min(60vh, 65vw);
 }
 @media (prefers-reduced-motion: reduce) {
+  .ff-limit[data-tier="break"] { animation: none; }
   .ff-limit[data-tier="break"] .ff-limit-track > i::after { animation: none; opacity: 0; }
 }
 
