@@ -22,8 +22,8 @@
     media.src = `art/sprites/barrett-wallace-${name}.${fat ? 'mp3' : 'mp4'}?v=1`;
     videos.set(name, media);
     if (fat) {
-      cave.src = 'art/sprites/barrett-wallace-fat-chocobo.webp?v=1';
-      cover.src = 'art/sprites/barrett-wallace-fat-chocobo-cover.png?v=1';
+      cave.src = 'art/sprites/barrett-wallace-fat-chocobo.webp?v=2';
+      cover.src = 'art/sprites/barrett-wallace-fat-chocobo-cover.png?v=2';
     }
     return media;
   }
