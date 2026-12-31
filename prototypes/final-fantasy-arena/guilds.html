@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Guilds · Fantasy Arena</title>
+  <link rel="stylesheet" href="/fantasy-arena/profile.css?v=2">
+  <link rel="stylesheet" href="/fantasy-arena/guilds.css?v=1">
+  <script defer src="/fantasy-arena/guilds.js?v=1"></script>
+</head>
+<!-- Fantasy Arena's guilds (kito, Dec 31): the guild ladder, starting or joining a guild, and each guild's page with
+     its members and the roles it named itself. Guilds are the site's clans (social.cjs, clan-guilds.cjs). -->
+<body class="ff-profile ff-guilds">
+  <header class="profile-top">
+    <a class="profile-brand" href="/fantasy"><b>Fantasy</b> Arena</a>
+    <nav aria-label="Arena navigation">
+      <a href="/fantasy">Home</a>
+      <a href="/fantasy/characters">Characters</a>
+      <a href="/fantasy/guilds">Guilds</a>
+      <a href="/fantasy/profile">Your profile</a>
+      <a href="/fantasy-arena/" class="profile-play">Play Arena</a>
+    </nav>
+  </header>
+  <main>
+    <p id="guild-status" role="status">Loading guilds…</p>
+
+    <div id="guild-list-view" hidden>
+      <section class="profile-window" aria-labelledby="guild-mine-heading">
+        <h2 id="guild-mine-heading">Your guild</h2>
+        <div id="guild-mine"></div>
+        <form id="guild-create" class="guild-form" hidden>
+          <p class="profile-note">You aren't in a guild. Join one from the ladder below, or start your own. You can be in one guild at a time.</p>
+          <div class="guild-form-row">
+            <label>Guild name <input name="name" maxlength="35" required autocomplete="off"></label>
+            <label class="guild-tag-field">Tag <input name="abbreviation" maxlength="4" required autocomplete="off" placeholder="2-4"></label>
+          </div>
+          <label>About your guild (optional) <textarea name="about" maxlength="1000" rows="2"></textarea></label>
+          <button type="submit" class="profile-button">Start a guild</button>
+          <p class="profile-note" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+      <section class="profile-window" aria-labelledby="guild-ladder-heading">
+        <h2 id="guild-ladder-heading">Guild Ladder</h2>
+        <p class="profile-note">Guilds climb with the EXP their members earn in Ranked games. Each member's role decides whether they earn EXP for the guild.</p>
+        <label class="guild-search">Find a guild <input id="guild-search" type="search" autocomplete="off" placeholder="Guild name or tag"></label>
+        <ol id="guild-ladder" class="guild-ladder"></ol>
+      </section>
+    </div>
+
+    <div id="guild-view" hidden>
+      <p class="guild-back"><a href="/fantasy/guilds">← Guild Ladder</a></p>
+      <section class="profile-hero guild-hero" aria-labelledby="guild-name">
+        <div class="guild-crest" id="guild-crest" aria-hidden="true"></div>
+        <div class="profile-identity">
+          <h1 id="guild-name"></h1>
+          <p id="guild-level"></p>
+          <div class="profile-experience">
+            <progress id="guild-exp-bar" max="100" aria-label="Progress to the guild's next level"></progress>
+            <span id="guild-exp"></span>
+          </div>
+          <p id="guild-facts" class="guild-facts"></p>
+          <p id="guild-about" class="guild-about"></p>
+          <div id="guild-actions" class="profile-actions guild-actions"></div>
+        </div>
+      </section>
+      <section class="profile-window" aria-labelledby="guild-members-heading">
+        <h2 id="guild-members-heading">Members</h2>
+        <p id="guild-members-status" class="profile-note" role="status" aria-live="polite"></p>
+        <ul id="guild-members" class="profile-list guild-members"></ul>
+      </section>
+      <section class="profile-window" aria-labelledby="guild-roles-heading">
+        <h2 id="guild-roles-heading">Roles</h2>
+        <p class="profile-note">Each role has a name, the powers of one guild level, and either earns EXP for the guild or doesn't. Members whose role earns EXP give the guild half of every Ranked EXP gain.</p>
+        <p id="guild-roles-status" class="profile-note" role="status" aria-live="polite"></p>
+        <ul id="guild-roles" class="profile-list guild-roles"></ul>
+        <form id="guild-role-form" class="guild-form" hidden>
+          <h3>Make a role</h3>
+          <div class="guild-form-row">
+            <label>Role name <input name="name" maxlength="40" required autocomplete="off"></label>
+            <label>Powers like <select name="tier"></select></label>
+            <label>Guild EXP <select name="earnsExp">
+              <option value="true">EARNS EXP FOR GUILD</option>
+              <option value="false">DOESN'T EARN EXP</option>
+            </select></label>
+          </div>
+          <button type="submit" class="profile-button">Add role</button>
+        </form>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
