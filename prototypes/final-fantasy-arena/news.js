@@ -20,6 +20,7 @@
     title: 'Tiamat’s six heads strike independently, and Lich channels faster',
     paragraphs: [
       'Tiamat’s Predatory Heads strike the weakest enemy at the end of her turn. Her Reactive Heads strike the first enemy to use a harmful skill each round, and her Dominant Heads strike the healthiest enemy at the end of the opposing turn. Tempest Breath, Voltaic Fangs, and Venomous Breath each strengthen a different pair. Arcane Carapace protects Tiamat from Magical skills and lets her retaliate against them.',
+      'Tiamat’s three head pairs now have their own bite and spell animations. Tempest Breath sends tornadoes across the field, Voltaic Fangs fires lightning, Venomous Breath snaps at its target with green fangs, and Arcane Carapace surrounds Tiamat with a force field.',
       'Lich Drain, Decay, and Deathfrost now finish on their second turn. Drain permanently lowers the enemy’s non-affliction damage by 5, Decay leaves a permanent 5-damage affliction that does not activate Rotting Earth, and Deathfrost finishes with 15 piercing damage. Stop Time no longer adds to Lich’s Aether costs.',
     ],
     sections: [

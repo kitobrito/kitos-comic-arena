@@ -1025,9 +1025,17 @@
     if (!reachable(game, target, skill)) return;
 
     const splash = empowered ? living(game, target.side).filter(enemy => enemy !== target && reachable(game, enemy, skill)) : [];
+    const pair = head === 'Predatory' ? 'wind' : head === 'Reactive' ? 'volt' : 'venom';
+    const anim = carapace ? 'carapace' : `${pair}-${empowered || voltaic || venomous ? 'cast' : 'bite'}`;
+    const projectile = empowered ? 'tornado' : voltaic ? `bolt-${round % 8 + 1}`
+      : venomous ? 'venom-fangs' : carapace ? 'bolt-8' : undefined;
+    const newSheets = Boolean(hydra.fighter.sprite?.frames[anim]);
     events.push({ type: 'passivePulse', actor: ref(hydra), target: ref(target), targets: [target, ...splash].map(ref),
-      skillId: passive.id, name: skill.name, anim: carapace ? 'barrier' : empowered || venomous ? 'cast' : 'bite',
-      overlay: carapace ? undefined : empowered ? 'wind' : voltaic ? 'lightning' : venomous ? 'poison' : undefined });
+      skillId: passive.id, name: skill.name,
+      ...(newSheets ? { anim, projectile, ...(projectile ? {} : { fx: { delivery: 'melee' } }) } : {
+        anim: carapace ? 'barrier' : empowered || venomous ? 'cast' : 'bite',
+        overlay: empowered ? 'wind' : voltaic ? 'lightning' : venomous ? 'poison' : undefined,
+      }) });
     hurt(game, hydra, target, carapace ? 10 : 5 + (empowered || voltaic ? 10 : venomous ? 5 : 0),
       skill, events, { piercing: Boolean(empowered || carapace) });
     for (const enemy of splash) hurt(game, hydra, enemy, 5, skill, events, { piercing: true });

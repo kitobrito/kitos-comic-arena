@@ -2,6 +2,8 @@
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
+const fs = require('node:fs');
+const path = require('node:path');
 const engine = require('../prototypes/final-fantasy-arena/engine');
 const missions = require('../prototypes/final-fantasy-arena/missions');
 const catalog = require('../prototypes/final-fantasy-arena/maker-catalog');
@@ -36,18 +38,41 @@ test('Tiamat’s new skills have the specified costs and cooldowns', () => {
   ]);
 });
 
+test('Tiamat’s sprite strips have complete frames for the head pairs and force field', () => {
+  const { base, frames, sheets, overlays, w, h, dual } = tiamat.sprite;
+  assert.equal(dual, 'arcane-carapace');
+  assert.equal(frames.idle, 12);
+  assert.equal(frames.idle2, 12);
+  assert.equal(frames.walk, 8);
+  assert.equal(frames.carapace, 12);
+  for (const skill of tiamat.skills) assert.equal(frames[skill.anim], 12);
+  for (const [name, count] of Object.entries(frames)) {
+    const filename = sheets[name] || `${base}${name}.png`;
+    const png = fs.readFileSync(path.join(__dirname, '../prototypes/final-fantasy-arena', filename));
+    assert.equal(png.readUInt32BE(16), (overlays[name]?.w || w) * count, `${name} sheet width`);
+    assert.equal(png.readUInt32BE(20), overlays[name]?.h || h, `${name} sheet height`);
+  }
+  for (let variant = 1; variant <= 8; variant++) assert.equal(frames[`bolt-${variant}`], 6);
+});
+
 test('each head strikes at its own time, and only the first harmful cast triggers Reactive Heads', () => {
   const { game, foes } = setup();
   foes[0].hp = 60;
   foes[1].hp = 70;
-  assert.deepEqual(pulse(pass(game), 'Predatory Heads').target, enemy(0));
+  const predatory = pulse(pass(game), 'Predatory Heads');
+  assert.deepEqual(predatory.target, enemy(0));
+  assert.equal(predatory.anim, 'wind-bite');
+  assert.equal(predatory.fx.delivery, 'melee');
   assert.equal(pulse(cast(game, 2, 2, enemy(2)), 'Reactive Heads'), undefined, 'a helpful cast does not count');
   const attack = cast(game, 0, 0, ally(1));
   assert.deepEqual(damage(attack, 'Reactive Heads'), [5]);
+  assert.equal(pulse(attack, 'Reactive Heads').anim, 'volt-bite');
   assert.ok(attack.findIndex(event => event.name === 'Reactive Heads') >
     attack.findIndex(event => event.type === 'damage' && event.skill === 'Sword Slash'));
   assert.deepEqual(damage(cast(game, 1, 0, ally(1)), 'Reactive Heads'), []);
-  assert.deepEqual(pulse(pass(game), 'Dominant Heads').target, enemy(2));
+  const dominant = pulse(pass(game), 'Dominant Heads');
+  assert.deepEqual(dominant.target, enemy(2));
+  assert.equal(dominant.anim, 'venom-bite');
   pass(game);
   assert.deepEqual(damage(cast(game, 0, 0, ally(1)), 'Reactive Heads'), [5], 'resets next round');
 });
@@ -69,7 +94,9 @@ test('Tempest Breath pierces reduction, splashes once, and powers three Predator
   for (let round = 0; round < 3; round++) {
     const events = pass(game);
     assert.deepEqual(damage(events, 'Predatory Heads'), [15, 5, 5]);
-    assert.deepEqual(pulse(events, 'Predatory Heads').target, enemy(1));
+    const strike = pulse(events, 'Predatory Heads');
+    assert.deepEqual(strike.target, enemy(1));
+    assert.equal(strike.projectile, 'tornado');
     pass(game);
   }
   assert.equal(engine.cooldownLeft(game, hydra, 0), 1);
@@ -83,6 +110,7 @@ test('Voltaic Fangs weakens the next damaging cast only, across all its hits', (
   const trigger = cast(game, 0, 0, ally(1));
   assert.deepEqual(damage(trigger, 'Tentacle Slam'), [5, 5, 5, 5]);
   assert.deepEqual(damage(trigger, 'Reactive Heads'), [15]);
+  assert.equal(pulse(trigger, 'Reactive Heads').projectile, 'bolt-1');
   pass(game);
   pass(game);
   cast(game, 0, 2, ally(1));
@@ -120,7 +148,9 @@ test('Venomous Breath stacks two-turn poison and keeps healing at a single 50% p
   pass(game);
   foes[0].hp = 90;
   foes[1].hp = foes[2].hp = 60;
-  assert.deepEqual(damage(pass(game), 'Dominant Heads'), [10]);
+  const venom = pass(game);
+  assert.deepEqual(damage(venom, 'Dominant Heads'), [10]);
+  assert.equal(pulse(venom, 'Dominant Heads').projectile, 'venom-fangs');
   assert.equal(engine.statusesOf(game, foes[0], 'afflict').length, 1);
   assert.deepEqual(damage(pass(game), 'Venomous Breath'), [5]);
   assert.deepEqual(damage(pass(game), 'Dominant Heads'), [10]);
@@ -147,6 +177,7 @@ test('Arcane Carapace reduces magical damage, blocks magical stuns, and retaliat
   assert.deepEqual(damage(ice, 'Ice'), [0]);
   assert.equal(engine.stunned(game, hydra), false);
   assert.deepEqual(damage(ice, 'Arcane Carapace'), [10]);
+  assert.equal(pulse(ice, 'Arcane Carapace').anim, 'carapace');
   assert.deepEqual(damage(ice, 'Reactive Heads'), [5]);
   assert.deepEqual(damage(cast(game, 0, 0, ally(0)), 'Arcane Carapace'), []);
   pass(game);

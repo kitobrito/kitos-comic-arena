@@ -64,9 +64,11 @@ test('every Thief sheet is cut at his wider frame, so his whole cape fits and he
 test('Tiamat and the Thief battle frames are pixel art with hard edges (no see-through pixels)', () => {
   for (const id of ['tiamat', 'thief']) {
     const sprite = roster.find(fighter => fighter.id === id).sprite;
-    const body = Object.keys(sprite.frames).filter(name => !(sprite.overlays && sprite.overlays[name]) && !name.startsWith('drink-'));
+    // Tiamat’s two force-field sheets deliberately composite a translucent shield over the sprite.
+    const body = Object.keys(sprite.frames).filter(name => !sprite.overlays?.[name] && !name.startsWith('drink-') &&
+      !(id === 'tiamat' && ['idle2', 'carapace'].includes(name)));
     for (const name of body) {
-      const { width, alphas } = readPng(path.join(folder, `${sprite.base}${name}.png`));
+      const { width, alphas } = readPng(path.join(folder, sprite.sheets?.[name] || `${sprite.base}${name}.png`));
       assert.equal(width, sprite.w * sprite.frames[name], `${id} ${name}`);
       assert.ok(alphas, `${id} ${name} is RGBA`);
       assert.deepEqual([...alphas].filter(value => value !== 0 && value !== 255), [], `${id} ${name}`);

@@ -1713,7 +1713,7 @@
       if (!count || !scene || !other || !start) return Promise.resolve();
       const from = spot(start);
       const to = spot(other);
-      const { w, h } = spec.overlays?.[name] || spec;
+      const { w, h, launch } = spec.overlays?.[name] || spec;
       const px = from.size / spec.h;
       const width = w * px; const height = h * px;
       const img = el('img', { alt: '', src: spriteSrc(spec, name), style: `width:${count * 100}%` });
@@ -1723,8 +1723,10 @@
       // Chest height. A sprite drawn in a taller box (`size`: the Knight, the Master) has its chest lower in that box.
       const lift = (size, who) => size * 0.55 / (who?.spec?.size || 1);
       const turn = flipped ? ' scaleX(-1)' : '';
+      const forwardOffset = start === actor ? (flipped ? -1 : 1) * from.size * (launch?.x ?? 0.3) / (start.spec?.size || 1) : 0;
+      const launchHeight = launch ? from.size * launch.y / (start.spec?.size || 1) : lift(from.size, start);
       const path = [
-        { transform: `translate(${from.x + (start === actor ? (flipped ? -1 : 1) * from.size * 0.3 / (start.spec?.size || 1) : 0)}px, ${from.y - lift(from.size, start)}px)${turn}` },
+        { transform: `translate(${from.x + forwardOffset}px, ${from.y - launchHeight}px)${turn}` },
         { transform: `translate(${to.x}px, ${to.y - lift(to.size, other)}px)${turn}` },
       ];
       const duration = 380;
@@ -2171,7 +2173,8 @@
         }
         // The Ninja throws her shuriken, eggshell or dart: it leaves her hand on the throw's last frames and flies there.
         if (actor && skill.projectile && actor.spec?.frames[skill.projectile] && aimed.length) {
-          await wait(Math.max(0, ((actor.spec.frames[name] || 3) - 1) * 95));
+          const release = actor.spec.overlays?.[skill.projectile]?.launch?.frame ?? (actor.spec.frames[name] || 3) - 1;
+          await wait(Math.max(0, release * 95));
           dodgeNow();
           await Promise.all(aimed.map(other => missile(actor, other, skill.projectile)));
         }
@@ -2848,7 +2851,7 @@
           const actor = unit(event.actor);
           const base = event.type === 'passivePulse' ? actor.fighter.passive : allSkills(actor.fighter).find(entry => entry.id === event.skillId);
           if (base) {
-            const skill = event.name ? { ...base, name: event.name, anim: event.anim, overlay: event.overlay } : base;
+            const skill = event.name ? { ...base, name: event.name, anim: event.anim, overlay: event.overlay, projectile: event.projectile, fx: event.fx } : base;
             const targets = event.targets || [event.target];
             if (event.type === 'passivePulse') {
               ticks.clear();
