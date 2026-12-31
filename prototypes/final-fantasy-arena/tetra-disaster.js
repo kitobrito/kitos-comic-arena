@@ -27,7 +27,7 @@
       cave.src = 'art/sprites/barrett-wallace-fat-chocobo.webp?v=2';
       cover.src = 'art/sprites/barrett-wallace-fat-chocobo-cover.png?v=2';
     }
-    if (isTitan) titan.src = 'art/sprites/barrett-wallace-anger-of-the-land.webp?v=1';
+    if (isTitan) titan.src = 'art/sprites/barrett-wallace-anger-of-the-land.webp?v=2';
     return media;
   }
 
