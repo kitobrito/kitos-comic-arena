@@ -884,6 +884,9 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         const match = games.get(entry?.match);
         if (!match || requestedMatch !== entry.match) return res.status(404).json({ error: 'Match unavailable.' });
         if (match.bot || match.game.winner !== null) return res.status(409).json({ error: 'Chat is closed for this match.' });
+        // Arena Chat mutes and bans (arena-chat.cjs) cover this older battle chat too.
+        const allowed = router.chatGate?.(username);
+        if (allowed && !allowed.ok) return res.status(403).json({ error: allowed.error });
 
         const chat = match.chat ?? [];
         const now = Date.now();
@@ -933,6 +936,14 @@ module.exports = function shinobiRouter(directory, requireSession, getUsers, bot
         await settleMatch(entry.match, match);
         return res.json(response(entry));
     }));
+
+    // Arena Chat (arena-chat.cjs): the player's live battle against another person, for the private match room.
+    router.chatMatchFor = async username => {
+        const entry = await restoreEntry(username);
+        const match = entry?.match ? games.get(entry.match) : null;
+        if (!match || match.game.winner !== null) return null;
+        return { matchId: entry.match, members: match.bot ? [username] : match.players.slice(0, 2) };
+    };
 
     const files = ['roles.js', 'style.css', 'dashboard.css', 'selection-stage.css', 'scroll-select.css', 'scroll-battle.css', 'scroll-stage.js',
         'ui-layout.js', 'classic-battle.css', 'classic-select.css', 'classic-select.js', 'arena-select.js', 'arena-select-shinobi.css', 'ui-layout-settings.js', 'glossary.js', 'app.js', 'effect-tips.js', 'match.js',

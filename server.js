@@ -79,6 +79,8 @@ const { syncOngoingClassNews } = require('./sync_ongoing_class_news');
 const { syncCharacterMakerNews } = require('./sync_character_maker_news');
 const { syncMakerLaunchOwnerNews } = require('./sync_maker_launch_owner_news');
 const { syncLadderLevelsNews } = require('./sync_ladder_levels_news');
+const { syncArenaChatNews } = require('./sync_arena_chat_news');
+const { syncSkillSuggestionsNews } = require('./sync_skill_suggestions_news');
 const { syncNewsSkillPicturesNews } = require('./sync_news_skill_pictures_news');
 const { syncHulkRageMeterNews } = require('./sync_hulk_rage_meter_news');
 const { syncPokemonArenaClassicKitsNews } = require('./sync_pokemon_arena_classic_kits_news');
@@ -2267,6 +2269,7 @@ const LADDER_MAX_LEVEL = 50;
 // kito Dec 30, following Naruto-Arena's rules): level 2 at 200 experience, level 50 at 50,000.
 const LADDER_MAX_EXPERIENCE_POINTS = 156500;
 const ArenaLadder = require('./ladder-levels.cjs');
+const ClanGuilds = require('./clan-guilds.cjs');
 // Each tier keeps its hat; Comic and Pokémon Arena name the tiers in their own theme. A new tier every 5 levels.
 const LADDER_RANK_TIERS = [
     { minLevel: 46, hatUrl: 'assets/images/hats/kage.png', names: { comic: 'Omega', pokemon: 'Pokémon Master' } },
@@ -7154,9 +7157,14 @@ const normalizeUserProfile = (user = {}) => {
                       joinedAt: source.clan.joinedAt || null,
                       bio: typeof source.clan.bio === 'string' ? source.clan.bio : '',
                       experiencePoints: Math.max(0, Number(source.clan.experiencePoints) || 0),
+                      // Experience the clan earned in Fantasy Arena (kito, Dec 31: guilds). Kept apart while that arena is
+                      // private, so the Comic and Pokémon clan ladders don't show it; Fantasy Arena's guild ladder adds both.
+                      fantasyExperiencePoints: Math.max(0, Number(source.clan.fantasyExperiencePoints) || 0),
                       createdBy: typeof source.clan.createdBy === 'string' ? source.clan.createdBy : '',
                       createdAt: source.clan.createdAt || null,
                       customRankNames,
+                      // Whether each role earns the clan experience (clan-guilds.cjs).
+                      roleExp: ClanGuilds.normalizeRoleExp(source.clan.roleExp, customRankNames),
                   };
               })()
             : null;
@@ -8131,9 +8139,11 @@ const applyMatchCompletionRewards = async (match, winnerUsername, endedAt) => {
 
         const expDelta = nextExperiencePoints - previousExperiencePoints;
         const clanRankKey = normalizeClanRankKey(profile.clan?.rankKey || '', user, profile.clan);
+        // Half of the member's gain, when their role earns the clan experience (Trial doesn't, unless the clan says so;
+        // clan-guilds.cjs).
         const clanExpDelta =
-            expDelta > 0 && profile.clan?.name && clanRankKey !== 'trial'
-                ? Math.floor(expDelta / 2)
+            expDelta > 0 && ClanGuilds.memberEarns({ ...(profile.clan || {}), rankKey: clanRankKey })
+                ? ClanGuilds.clanShareOf(expDelta)
                 : 0;
 
         arenaProfile.recentLadderGames = normalizeRecentLadderGames([
@@ -10347,9 +10357,11 @@ app.use('/fantasy-arena/teams', require('./prototypes/final-fantasy-arena/teams.
 // Fantasy Arena's Ranked and Quick games (matchmaking.cjs), available to administrators and invited testers.
 // Mounted before the arena's file handler, which would otherwise answer every /fantasy-arena/ address.
 // Stand-in players come from the same shared bot list and timings as the other arenas.
-app.use('/fantasy-arena/api', require('./prototypes/final-fantasy-arena/matchmaking.cjs')({
+const finalFantasyMatchmaking = require('./prototypes/final-fantasy-arena/matchmaking.cjs')({
     saveResult: finalFantasyWinRates.save,
     getPlayerHistory: finalFantasyWinRates.playerHistory,
+    // A Ranked gain gives the player's guild its share (social.cjs).
+    onRankedExperience: (username, gain) => finalFantasySocial.addGuildExperience(username, gain),
     resolveUser: getSessionUserFromRequest,
     getUsers: () => usersCollection,
     bots: BATTLE_BOTS_ENABLED ? {
@@ -10358,7 +10370,19 @@ app.use('/fantasy-arena/api', require('./prototypes/final-fantasy-arena/matchmak
         minTurnDelay: BATTLE_BOT_ACTION_DELAY_MIN_MS,
         maxTurnDelay: BATTLE_BOT_ACTION_DELAY_MAX_MS,
     } : null,
-}));
+});
+app.use('/fantasy-arena/api', finalFantasyMatchmaking);
+// Its player profiles, buddy lists and guilds (social.cjs, kito Dec 31). Guilds are the site's clans, so a player is in
+// one guild or clan at a time everywhere. Administrators and invited testers only, mounted before the file handler.
+const finalFantasySocial = require('./prototypes/final-fantasy-arena/social.cjs')({
+    resolveUser: getSessionUserFromRequest,
+    getUsers: () => usersCollection,
+    getCollection: (name) => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null),
+    matchmaking: finalFantasyMatchmaking,
+    playerHistory: finalFantasyWinRates.playerHistory,
+    clanLevelFor: deriveClanLadderStateFromExperience,
+});
+app.use('/fantasy-arena/social', finalFantasySocial);
 // Its character editor (Characters & Skills page): saved changes and pictures live in the database and are laid on
 // the characters for new battles and every page. Mounted before the file handler, like the games above.
 const finalFantasyEditor = require('./prototypes/final-fantasy-arena/editor.cjs')({
@@ -10388,6 +10412,9 @@ app.get(['/fantasy/win-rates', '/fantasy/winrates', '/fantasy/win-rates.html'], 
     require('./prototypes/final-fantasy-arena/access.cjs')({ resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname }), 'winrates.html'));
 app.get(['/fantasy/profile', '/fantasy/profile.html'], require('./prototypes/final-fantasy-arena/access.cjs').homePage(
     require('./prototypes/final-fantasy-arena/access.cjs')({ resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname }), 'profile.html'));
+// Its guild ladder and guild pages (guilds.html), behind the same check.
+app.get(['/fantasy/guilds', '/fantasy/guilds.html', '/fantasy/guild'], require('./prototypes/final-fantasy-arena/access.cjs').homePage(
+    require('./prototypes/final-fantasy-arena/access.cjs')({ resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname }), 'guilds.html'));
 // Its character maker page, behind the same check.
 app.get(['/fantasy/maker', '/fantasy/maker.html'], require('./prototypes/final-fantasy-arena/access.cjs').homePage(
     require('./prototypes/final-fantasy-arena/access.cjs')({ resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname }), 'maker.html'));
@@ -10491,6 +10518,10 @@ const PUBLIC_SCRIPTS_FILES = new Set([
     '/scripts/ui-layout-settings.js',
     '/scripts/selection-scroll.js',
     '/scripts/ingame-scroll.js',
+    // Arena Chat's Chat button and window (every arena's select and battle pages).
+    '/scripts/arena-chat.js',
+    // The balance-suggestion button on every arena's character pages, and its admin list.
+    '/scripts/skill-suggest.js',
 ]);
 const isPrivateStaticSourcePath = (requestPath = '') => {
     if (require('./prototypes/pokemon-campaign/access.cjs').isCampaignSourcePath(requestPath)) return true;
@@ -10525,6 +10556,8 @@ const isPrivateStaticSourcePath = (requestPath = '') => {
     const isRootFile = /^\/[^/]+$/.test(normalizedPath);
     if (!isRootFile) return false;
     if (lowerPath === '/shinobi-battle-page.cjs') return true;
+    if (lowerPath === '/arena-chat.cjs' || lowerPath === '/arena-chat-rules.cjs') return true;
+    if (lowerPath === '/skill-suggestions.cjs') return true;
     if (/^\/sync_[^/]+\.js$/i.test(normalizedPath)) return true;
     if (/^\/(?:server|battleLogic|matchStability|pokemonTypeSystem)\.js$/i.test(normalizedPath)) {
         return true;
@@ -10918,6 +10951,66 @@ if (shinobiEnabled) {
         getSessionUserFromRequest));
 }
 
+// Arena Chat (arena-chat.cjs, kito Dec 31): the Chat button's shared chat for all four arenas, with a private room
+// for the two players of a battle, and chat-only warnings, mutes, bans and appeals. It runs on /ws/chat.
+const arenaChatPermissions = require('./prototypes/final-fantasy-arena/permissions.cjs');
+const findChatUser = async (name) => {
+    if (!usersCollection || typeof name !== 'string' || !name.trim()) return null;
+    const projection = { username: 1, role: 1, finalFantasyArenaTester: 1 };
+    const trimmed = name.trim();
+    return (await usersCollection.findOne({ usernameLower: trimmed.toLowerCase() }, { projection }))
+        || usersCollection.findOne({ username: trimmed }, { projection });
+};
+const arenaChat = require('./arena-chat.cjs').createArenaChat({
+    store: require('./arena-chat.cjs').createMongoStore(
+        (name) => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null)),
+    cookieName: SESSION_COOKIE_NAME,
+    getSessionUser: async (token) => {
+        let decoded;
+        try {
+            decoded = jwt.verify(token, JWT_SECRET);
+        } catch (error) {
+            return null;
+        }
+        if (!usersCollection || !decoded?.username) return null;
+        return usersCollection.findOne({ username: decoded.username },
+            { projection: { username: 1, role: 1, finalFantasyArenaTester: 1 } });
+    },
+    findUser: findChatUser,
+    // Fantasy Arena is still private: its channel shows only to the admins and testers who can play it.
+    canSeeArena: (user, arena) => arena !== 'fantasy' || arenaChatPermissions.canPlay(user),
+    resolveMatch: async (arena, user) => {
+        if (arena === 'fantasy') return arenaChatPermissions.canPlay(user) ? finalFantasyMatchmaking.chatMatchFor(user.username) : null;
+        if (arena === 'shinobi') return shinobiRouterInstance?.chatMatchFor ? shinobiRouterInstance.chatMatchFor(user.username) : null;
+        if (!matchesCollection) return null;
+        const match = await matchesCollection.findOne(
+            { 'players.username': user.username, status: 'active', arena, adminRenderPreview: { $ne: true } },
+            { projection: { matchId: 1, players: 1 }, sort: { matchStartsAt: -1 } }
+        );
+        if (!match?.matchId) return null;
+        const humans = (Array.isArray(match.players) ? match.players : [])
+            .filter((player) => player && !player.isBot && typeof player.username === 'string' && !isGameBotUsername(player.username))
+            .map((player) => player.username);
+        return { matchId: match.matchId, members: humans };
+    },
+});
+if (shinobiRouterInstance) shinobiRouterInstance.chatGate = (username) => arenaChat.checkSend(username);
+
+// Balance suggestions (skill-suggestions.cjs, kito Dec 31): the small button on each skill of every arena's character
+// pages, where players who aren't admins send admins a balance idea; admins read them on /skill-suggestions.
+const skillSuggestions = require('./skill-suggestions.cjs').createSkillSuggestions({
+    store: require('./skill-suggestions.cjs').createMongoStore(
+        (name) => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null)),
+    resolveUser: getSessionUserFromRequest,
+    // Fantasy Arena is still private: only its admins and testers see its pages, so only they can suggest there.
+    canUseArena: (user, arena) => arena !== 'fantasy' || arenaChatPermissions.canPlay(user),
+});
+app.use(skillSuggestions.router);
+app.get(['/skill-suggestions', '/skill-suggestions.html'], (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.sendFile(path.join(__dirname, 'pages', 'skill-suggestions.html'));
+});
+
 const parseCookieHeader = (cookieHeader = '') => {
     if (typeof cookieHeader !== 'string' || !cookieHeader.trim()) return {};
     return cookieHeader.split(';').reduce((acc, part) => {
@@ -11022,6 +11115,12 @@ const normalizeMatchChatText = (value) => {
 
 const broadcastMatchChatMessage = async (ws, rawText) => {
     if (!ws?.matchId || !ws?.username) return;
+    // Arena Chat mutes and bans (arena-chat.cjs) cover this older battle chat too.
+    const chatAllowed = arenaChat.checkSend(ws.username);
+    if (!chatAllowed.ok) {
+        sendJsonToSocket(ws, { type: 'chat_error', payload: { error: chatAllowed.error } });
+        return;
+    }
     const now = Date.now();
     if (ws.lastMatchChatAt && now - ws.lastMatchChatAt < MATCH_CHAT_MIN_INTERVAL_MS) {
         sendJsonToSocket(ws, {
@@ -11728,6 +11827,7 @@ const sweepExpiredMatches = async () => {
 const attachWebSocketSupport = (server) => {
     if (!server || typeof server.on !== 'function') return;
     server.on('upgrade', async (req, socket, head) => {
+        if (arenaChat.handleUpgrade(req, socket, head)) return;
         try {
             const requestUrl = new URL(req.url || '', `http://${req.headers.host || 'localhost'}`);
             if (requestUrl.pathname !== '/ws') {
@@ -15081,6 +15181,8 @@ async function initDb() {
         await require('./shinobi-ongoing-channeled-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-admin-bot-tags-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-ladder-levels-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-arena-chat-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-skill-suggestions-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         // Retire Chiriku's two balance posts while keeping the launch announcement public.
         await newsPostsCollection.updateMany(
             { _id: { $in: ['6a211c110000000000000018', '6a211c110000000000000019'].map(id => new ObjectId(id)) },
@@ -15193,6 +15295,8 @@ async function initDb() {
     console.log('Synced the Comic Arena and Pokemon Arena Character Maker news posts.');
     await syncMakerLaunchOwnerNews(db);
     await syncLadderLevelsNews(db);
+    await syncArenaChatNews(db);
+    await syncSkillSuggestionsNews(db);
     console.log('Synced the Comic Arena and Pokemon Arena maker launch news posts.');
     await syncNewsSkillPicturesNews(db);
     console.log('Synced the news skill pictures news posts.');
@@ -21184,6 +21288,12 @@ app.use((error, req, res, next) => {
 
 const startServer = async () => {
     await initDb();
+    try {
+        await arenaChat.start();
+        await skillSuggestions.start();
+    } catch (error) {
+        console.error('Failed to start Arena Chat:', error);
+    }
     try {
         await shinobiRouterInstance?.loadCharacterEdits?.();
     } catch (error) {

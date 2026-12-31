@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&display=swap">
   <link rel="stylesheet" href="../styles/battle-fx.css">
   <link rel="stylesheet" href="../styles/energy-fx.css?v=energy-fx-ff-1">
-  <link rel="stylesheet" href="ff-arena.css?v=78">
+  <link rel="stylesheet" href="ff-arena.css?v=80">
   <!-- Smooth art setting (kito, Dec 26): swaps the pixel pictures for smooth copies of kito's art. Not deferred, so
        pictures swap as they appear. -->
   <script src="smooth-art.js?v=24"></script>
@@ -19,7 +19,7 @@
   <script defer src="editor/edits.js"></script>
   <script defer src="missions.js?v=7"></script>
   <script defer src="engine.js?v=46"></script>
-  <script defer src="news.js?v=143"></script>
+  <script defer src="news.js?v=149"></script>
   <script defer src="news-posts.js?v=2"></script>
   <script defer src="../scripts/battle-fx.js" data-asset-root="../"></script>
   <script defer src="../scripts/energy-fx.js?v=energy-fx-ff-1"></script>
@@ -32,7 +32,7 @@
   <script defer src="ranks.js?v=1"></script>
   <script defer src="appearance.js?v=2"></script>
   <script defer src="tetra-disaster.js?v=1"></script>
-  <script defer src="app.js?v=101"></script>
+  <script defer src="app.js?v=103"></script>
 </head>
 <body class="arena-mode-ff" data-energy-word="AETHER">
   <main id="select" class="ff-screen ff-select" aria-label="Character select">
@@ -47,6 +47,7 @@
         <span class="on" aria-current="page">FANTASY</span>
       </nav>
       <div class="ff-topbtns">
+        <button type="button" id="open-chat" data-arena-chat-open>CHAT</button>
         <button type="button" id="open-missions">MISSIONS</button>
         <button type="button" id="open-news">NEWS</button>
         <a class="ff-skills-link" href="/fantasy/characters">SKILLS</a>
@@ -276,6 +277,7 @@
           <button type="button" class="cl-btn" id="cl-field" aria-pressed="false">HIDE BATTLEFIELD</button>
           <button type="button" class="cl-btn" id="cl-art" data-ff-art-toggle data-label-pixel="SMOOTH ART" data-label-smooth="PIXEL ART">SMOOTH ART</button>
           <button type="button" class="cl-btn" data-open-background>BACKGROUND</button>
+          <button type="button" class="cl-btn" data-arena-chat-open>CHAT</button>
           <button type="button" class="cl-btn cl-sound-btn" id="cl-sound-open" aria-label="Music and sound volume">SOUND</button>
           <div class="ff-sound" role="group" aria-label="Music and sounds">
         <div class="ff-sound-row" data-ff-sound>
@@ -378,6 +380,7 @@
   </dialog>
 
   <dialog id="pb-menu" class="ff-panel ff-dialog pb-menu-dialog" aria-label="Battle menu">
+    <button type="button" class="pb-btn" data-arena-chat-open>Chat</button>
     <button type="button" class="pb-btn" id="pb-exchange">Exchange Aether</button>
     <button type="button" class="pb-btn" id="pb-log">Battle Log</button>
     <button type="button" class="pb-btn" id="pb-surrender">Surrender</button>
@@ -477,5 +480,6 @@
     <div id="news-body"></div>
     <div class="ff-dialog-buttons"><button type="button" class="ff-button" data-close>CLOSE</button></div>
   </dialog>
+  <script src="/scripts/arena-chat.js?v=4" data-arena="fantasy" defer></script>
 </body>
 </html>

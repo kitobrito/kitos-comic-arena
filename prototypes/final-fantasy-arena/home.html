@@ -28,15 +28,15 @@
        (tri-portal.js loads reference-site.css), in classic blue menus. Private for now:
        served at /fantasy to administrators and invited testers. -->
   <script src="/scripts/tri-portal.js?v=fantasy-1"></script>
-  <link rel="stylesheet" href="/fantasy-arena/ff-home.css?v=9" />
+  <link rel="stylesheet" href="/fantasy-arena/ff-home.css?v=10" />
   <!-- Smooth art setting (kito, Dec 26), kept in this browser: smooth copies of kito's art in place of the pixel pictures. -->
   <script src="/fantasy-arena/smooth-art.js?v=24"></script>
   <script src="/fantasy-arena/roster.js?v=91" defer></script>
   <!-- The character editor's saved changes, laid on roster.js (editor.cjs). -->
   <script src="/fantasy-arena/editor/edits.js" defer></script>
-  <script src="/fantasy-arena/news.js?v=143" defer></script>
+  <script src="/fantasy-arena/news.js?v=149" defer></script>
   <script defer src="/fantasy-arena/news-posts.js?v=2"></script>
-  <script src="/fantasy-arena/home.js?v=16" defer></script>
+  <script src="/fantasy-arena/home.js?v=17" defer></script>
 </head>
 <body class="home-classic-page home-arena-ff reference-home tp-native" data-page-arena="fantasy">
   <div class="app">
@@ -48,6 +48,7 @@
           <a class="nav-link play-now" href="/fantasy-arena/"><span>Start Playing</span></a>
           <a class="nav-link" href="/fantasy/characters"><span>Characters</span></a>
           <a class="nav-link" href="/fantasy/win-rates"><span>Win Rates</span></a>
+          <a class="nav-link" href="/fantasy/guilds"><span>Guilds</span></a>
           <a class="nav-link" href="#news-feed"><span>News</span></a>
           <a class="nav-link reference-discord" href="https://discord.gg/j3uV3Y4HAw" target="_blank" rel="noopener noreferrer"><span>Discord</span></a>
         </nav>
@@ -90,6 +91,11 @@
         <h2 class="group-title">Your Account</h2>
         <p id="ff-account">Checking your account…</p>
         <a class="nav-link" href="/fantasy/profile">View Profile</a>
+      </section>
+      <!-- Your buddies and who is online (kito, Dec 31). -->
+      <section class="group ff-top ff-buddies" aria-labelledby="ff-buddies-title">
+        <h2 class="group-title" id="ff-buddies-title">Buddies</h2>
+        <div id="ff-buddies"><p class="group-note">Loading your buddies…</p></div>
       </section>
       <section class="group auth-shell">
         <h2 class="group-title">Latest News</h2>
@@ -148,6 +154,11 @@
         <h2 class="group-title" id="ff-top-best-title">Top 10 Highest Streaks</h2>
         <div id="ff-top-best"><p class="group-note">Loading…</p></div>
       </section>
+      <!-- The guild ladder's top ten (kito, Dec 31). -->
+      <section class="group ff-top" aria-labelledby="ff-top-guilds-title">
+        <h2 class="group-title" id="ff-top-guilds-title">Top 10 Guilds</h2>
+        <div id="ff-top-guilds"><p class="group-note">Loading…</p></div>
+      </section>
       <section class="group auth-shell">
         <h2 class="group-title">First Time Playing?</h2>
         <p class="group-note">Pick a party of three. Every turn brings aether in four colours: red Strength, blue Intelligence, green Vitality and white Wisdom. Spend it on skills, and trade 2 of one for 1 of another with Exchange.</p>
@@ -165,6 +176,7 @@
           <li>Local games for two players on one device</li>
           <li>First mission: win 8 battles with a job character to unlock the Vampire Lord</li>
           <li>Ranked levels, ranks and the top ten ladder</li>
+          <li>Player profiles, buddies and guilds</li>
         </ul>
       </section>
     </aside>

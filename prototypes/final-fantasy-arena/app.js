@@ -488,6 +488,7 @@
     $('#select').hidden = true;
     $('#battle').hidden = false;
     $('#battle-end').hidden = true;
+    window.ArenaChat?.refresh(); // Arena Chat opens the private room with the other player
     window.scrollTo(0, 0);
     fx(() => window.FFArenaMusic?.play('battle')); // the battle theme (music.js)
     sfx('battleStart');
@@ -500,6 +501,7 @@
   }
 
   function backToSelect() {
+    window.ArenaChat?.refresh();
     window.FFArenaTetra?.stop();
     stopTimer();
     if (battle.online) { battle.online = null; api('leave', {}).then(result => showOnlineState(result.body), () => {}); }
@@ -1231,7 +1233,7 @@
     const who = (side, menu) => {
       const status = game.winner === null ? (turn === side ? 'TURN' : 'WAITING') : (game.winner === side ? 'WINNER' : 'DEFEATED');
       return [el('h2', {}, el('img', { class: 'pb-player-avatar', src: battleAvatar(side), alt: '' }), el('span', {}, battle.names[side])), el('p', {}, status),
-        menu ? el('button', { type: 'button', class: 'pb-menu-btn', 'aria-label': 'Battle menu', onclick: () => $('#pb-menu').showModal() }, '☰') : null];
+        menu ? el('button', { type: 'button', class: 'pb-menu-btn', 'aria-label': 'Battle menu', 'data-arena-chat-badge': '', onclick: () => $('#pb-menu').showModal() }, '☰') : null];
     };
     $('#pb-me').replaceChildren(...who(me, true).filter(Boolean));
     $('#pb-them').replaceChildren(...who(them, false).filter(Boolean));
