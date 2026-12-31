@@ -8,7 +8,9 @@ const modes = new Set(['practice', 'quick', 'ranked']);
 const saved = account => account?.finalFantasyArena?.fatChocobo || {};
 function progress(account) {
     const count = Math.max(0, Math.min(GOAL, saved(account).streak || 0));
-    return { count, goal: GOAL, unlocked: count === GOAL };
+    const unlocked = count === GOAL;
+    const summon = unlocked && saved(account).summon !== 'tetra-disaster' ? 'fat-chocobo' : 'tetra-disaster';
+    return { count, goal: GOAL, unlocked, summon };
 }
 
 async function record(users, account, match, side) {
@@ -23,4 +25,21 @@ async function record(users, account, match, side) {
     if (result?.matchedCount === 0) throw new Error('The Fat Chocobo streak changed while saving.');
 }
 
-module.exports = { FIGHTER, modes, progress, record };
+async function equip(users, user, summon) {
+    if (!['tetra-disaster', 'fat-chocobo'].includes(summon)) {
+        return { status: 400, body: { error: 'Choose one of Barrett’s summons.' } };
+    }
+    const account = await users?.findOne?.({ username: user.username });
+    if (!account) return { status: 503, body: { error: 'Barrett’s summon could not be saved.' } };
+    const current = progress(account);
+    if (summon === 'fat-chocobo' && !current.unlocked) {
+        return { status: 403, body: { error: 'Complete The Fat Chocobo mission to equip that summon.' } };
+    }
+    if (current.summon !== summon) {
+        const result = await users.updateOne({ username: user.username }, { $set: { [FIELD + '.summon']: summon } });
+        if (result?.matchedCount === 0) return { status: 503, body: { error: 'Barrett’s summon could not be saved.' } };
+    }
+    return { status: 200, body: { fatChocobo: { ...current, summon } } };
+}
+
+module.exports = { FIGHTER, modes, progress, record, equip };

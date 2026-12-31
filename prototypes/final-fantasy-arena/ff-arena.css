@@ -2373,3 +2373,14 @@ body.ff-hide-field .ff-card.is-dead .ff-card-tags { display: none; }
    mode, which are 980px wide), so no button is ever pushed off the left edge. */
 .ff-select .ff-topbar { flex-wrap: wrap; row-gap: calc(1.2 * var(--u)); max-width: 100%; }
 .ff-select .ff-arenas, .ff-select .ff-topbtns { flex-wrap: wrap; justify-content: center; row-gap: calc(1.2 * var(--u)); }
+
+.ff-summon-options { display: grid; gap: .5rem; padding: .5rem; margin: .5rem 0; border: 1px solid #8596cf; }
+.ff-summon-options label {
+  display: grid; grid-template-columns: auto 2.25rem minmax(0, 1fr); align-items: center; gap: .6rem;
+  padding: .45rem; border: 1px solid #777fb5; border-radius: .3rem; cursor: pointer;
+}
+.ff-summon-options label:has(:checked) { border-color: #ffdb7a; background: #ffffff12; }
+.ff-summon-options label:has(:disabled) { opacity: .7; cursor: default; }
+.ff-summon-options img { width: 100%; image-rendering: pixelated; }
+.ff-summon-options small { display: block; }
+#barrett-summon-dialog { max-height: calc(100dvh - 1rem); overflow: auto; }

@@ -547,6 +547,9 @@ test('The Fat Chocobo requires eight verified wins with Barrett and equips only 
     assert.equal(ended.statusCode, 200);
     return match;
   };
+  const equip = (user, summon) => call(user, 'POST', '/barrett-summon', { summon });
+  assert.equal((await equip('kito', 'fat-chocobo')).statusCode, 403);
+  assert.equal((await equip('kito', 'unknown')).statusCode, 400);
   await result('kito', team);
   assert.equal((await call('kito', 'GET', '/state')).body.fatChocobo.count, 1);
   await result('ash', team);
@@ -557,7 +560,7 @@ test('The Fat Chocobo requires eight verified wins with Barrett and equips only 
     const battle = await result('kito', team);
     assert.deepEqual(battle.fatChocobo, [false, false]);
     const state = (await call('kito', 'GET', '/state')).body;
-    assert.deepEqual(state.fatChocobo, { count: n, goal: 8, unlocked: n === 8 });
+    assert.deepEqual(state.fatChocobo, { count: n, goal: 8, unlocked: n === 8, summon: n === 8 ? 'fat-chocobo' : 'tetra-disaster' });
     assert.deepEqual((await call('kito', 'GET', '/state')).body.fatChocobo, state.fatChocobo);
   }
   await join('kito', team);
@@ -567,4 +570,18 @@ test('The Fat Chocobo requires eight verified wins with Barrett and equips only 
   const game = E.replay(full);
   assert.equal(E.skillAt(game, game.teams[0][0], 2).name, 'The Fat Chocobo');
   assert.equal(E.skillAt(game, game.teams[1][0], 2).name, 'Tetra Disaster (Summon)');
+  assert.equal((await equip('ash', 'fat-chocobo')).statusCode, 403);
+  const equipped = await equip('kito', 'tetra-disaster');
+  assert.deepEqual(equipped.body.fatChocobo, { count: 8, goal: 8, unlocked: true, summon: 'tetra-disaster' });
+  const stillPlaying = (await call('kito', 'GET', '/state')).body;
+  assert.deepEqual(stillPlaying.match.fatChocobo, [true, false], 'changes wait until the next battle');
+  assert.equal(stillPlaying.fatChocobo.summon, 'tetra-disaster');
+  await call('ash', 'POST', '/surrender', { match: match.id });
+  const next = await result('kito', team);
+  assert.deepEqual(next.fatChocobo, [false, false]);
+
+  await join('kito', team);
+  assert.equal((await equip('kito', 'fat-chocobo')).statusCode, 200);
+  const queuedMatch = (await join('ash', team)).body.match;
+  assert.deepEqual(queuedMatch.fatChocobo, [true, false], 'a queued player can equip before matching');
 });

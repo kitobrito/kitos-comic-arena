@@ -17,7 +17,7 @@
   const M = window.FFArenaMissions;
   let unlockAccount = null;
   const FAT_CHOCOBO_ID = 'barrett-wallace-tetra-disaster';
-  let fatChocobo = { count: 0, goal: 8, unlocked: false };
+  let fatChocobo = { count: 0, goal: 8, unlocked: false, summon: 'tetra-disaster' };
   let missionState = M ? M.load() : { wins: {}, done: [] };
   // Administrators can play a mission character switched on for them on the Characters & Skills page without doing
   // the mission (kito, Dec 26). editor/edits.js says who is an administrator and which characters are switched on.
@@ -201,7 +201,7 @@
     const locked = isLocked(fighter);
     const passive = fighter.passive && { ...fighter.passive, passive: true };
     const skills = allSkills(fighter).map(skill =>
-      fatChocobo.unlocked && skill.id === FAT_CHOCOBO_ID ? E.fatChocoboSkill(skill) : skill);
+      fatChocobo.summon === 'fat-chocobo' && skill.id === FAT_CHOCOBO_ID ? E.fatChocoboSkill(skill) : skill);
     const skill = pick.skill === 'passive' && passive ? passive : skills[pick.skill] || skills[0];
     $('#detail').classList.toggle('has-render', Boolean(fighter.render));
     $('#detail').replaceChildren(
@@ -219,6 +219,8 @@
         missionBox(fighter),
         fighter.id === 'barrett-wallace' ? fatChocoboMission(false) : null,
         el('div', { class: 'ff-detail-actions' },
+          fighter.id === 'barrett-wallace' ? el('button', { type: 'button', class: 'ff-button', id: 'barrett-summon-open',
+            'aria-haspopup': 'dialog', onclick: openBarrettSummons }, 'Summons') : null,
           el('button', { type: 'button', class: 'ff-button', id: 'team-toggle', onclick: () => toggleTeam(fighter.id),
             disabled: locked || (!inTeam && pick.team.length >= 3) }, locked ? 'Locked' : inTeam ? 'Remove from Team' : 'Add to Team'))),
       el('div', { class: 'ff-skillrow', role: 'group', 'aria-label': `${fighter.name}'s skills` },
@@ -505,15 +507,43 @@
       !now.done && accessNote(fighter) ? el('p', { class: 'ff-mission-admin' }, accessNote(fighter)) : null);
   }
   function syncFatChocobo(next) {
-    if (!next || (next.count === fatChocobo.count && next.unlocked === fatChocobo.unlocked)) return;
+    if (!next || (next.count === fatChocobo.count && next.unlocked === fatChocobo.unlocked && next.summon === fatChocobo.summon)) return;
     fatChocobo = next;
     if (!battle.game) renderSelect();
     if ($('#missions-dialog').open) renderMissions();
   }
 
+  function openBarrettSummons() {
+    const form = $('#barrett-summon-form');
+    const alternate = form.elements.summon[1];
+    form.elements.summon.value = fatChocobo.summon;
+    alternate.disabled = !fatChocobo.unlocked;
+    $('#barrett-summon-lock').textContent = fatChocobo.unlocked ? ''
+      : `Locked · ${fatChocobo.count}/${fatChocobo.goal} wins in a row with Barrett`;
+    $('#barrett-summon-status').textContent = '';
+    $('#barrett-summon-dialog').showModal();
+  }
+
+  async function equipBarrettSummon(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    $('#barrett-summon-status').textContent = 'Saving…';
+    const result = await api('barrett-summon', { summon: form.elements.summon.value });
+    button.disabled = false;
+    if (!result.ok) {
+      $('#barrett-summon-status').textContent = result.body?.error || 'Could not save your summon. Try again.';
+      return;
+    }
+    syncFatChocobo(result.body.fatChocobo);
+    if ($('#barrett-summon-dialog').open) $('#barrett-summon-dialog').close();
+    $('#barrett-summon-open')?.focus();
+  }
+
   function fatChocoboMission(list) {
     const copy = el('div', {}, el('h3', {}, 'The Fat Chocobo'),
-      el('p', {}, fatChocobo.unlocked ? 'Complete. The Fat Chocobo replaces Tetra Disaster for your Barrett.'
+      el('p', {}, fatChocobo.unlocked ? 'Complete. Choose your summon from Barrett’s character panel.'
         : 'Win eight Practice, Quick, or Ranked battles in a row with Barrett Wallace on your team.'),
       missionBar(fatChocobo));
     const icon = el('img', { src: 'art/barrett-wallace-fat-chocobo.png', alt: '' });
@@ -563,7 +593,7 @@
     battle.mode = pick.mode;
     battle.names = pick.mode === 'bot' ? ['You', 'Computer'] : ['Player 1', 'Player 2'];
     battle.side = 0; battle.online = null; battle.players = null;
-    battle.game = E.create({ teams: [pick.team.slice(), others], roster, fatChocobo: [fatChocobo.unlocked], firstSide: Math.random() < 0.5 ? 0 : 1 });
+    battle.game = E.create({ teams: [pick.team.slice(), others], roster, fatChocobo: [fatChocobo.summon === 'fat-chocobo'], firstSide: Math.random() < 0.5 ? 0 : 1 });
     enterBattle();
   }
 
@@ -3963,7 +3993,7 @@
       }
       if (!view || view.id !== id || battle.online?.id !== id) return;
       if (fatChocobo.unlocked && !hadFatChocobo) {
-        $('#end-mission').replaceChildren(el('p', {}, 'The Fat Chocobo is unlocked. It replaces Tetra Disaster in Barrett’s next battle.'));
+        $('#end-mission').replaceChildren(el('p', {}, 'The Fat Chocobo is unlocked. Open Summons on Barrett’s character panel to choose which summon to use.'));
       }
       const trial = result.body.astosTrial;
       if (trial?.ready && !wasReady) {
@@ -4134,6 +4164,7 @@
       $('#news-dialog').showModal();
       window.FFArenaNewsPosts?.refresh().then(renderNews);
     });
+    $('#barrett-summon-form').addEventListener('submit', equipBarrettSummon);
     $('#open-missions').addEventListener('click', () => { renderMissions(); $('#missions-dialog').showModal(); });
     if (new URLSearchParams(location.search).get('mission') === 'fat-chocobo') $('#open-missions').click();
     document.querySelectorAll('dialog [data-close]').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));

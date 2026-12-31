@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&display=swap">
   <link rel="stylesheet" href="../styles/battle-fx.css">
   <link rel="stylesheet" href="../styles/energy-fx.css?v=energy-fx-ff-1">
-  <link rel="stylesheet" href="ff-arena.css?v=82">
+  <link rel="stylesheet" href="ff-arena.css?v=83">
   <!-- Smooth art setting (kito, Dec 26): swaps the pixel pictures for smooth copies of kito's art. Not deferred, so
        pictures swap as they appear. -->
   <script src="smooth-art.js?v=27"></script>
@@ -19,7 +19,7 @@
   <script defer src="editor/edits.js"></script>
   <script defer src="missions.js?v=10"></script>
   <script defer src="engine.js?v=57"></script>
-  <script defer src="news.js?v=166"></script>
+  <script defer src="news.js?v=167"></script>
   <script defer src="news-posts.js?v=3"></script>
   <script defer src="../scripts/battle-fx.js" data-asset-root="../"></script>
   <script defer src="../scripts/energy-fx.js?v=energy-fx-ff-1"></script>
@@ -32,7 +32,7 @@
   <script defer src="ranks.js?v=1"></script>
   <script defer src="appearance.js?v=2"></script>
   <script defer src="tetra-disaster.js?v=2"></script>
-  <script defer src="app.js?v=111"></script>
+  <script defer src="app.js?v=112"></script>
   <script defer src="/fantasy-arena/tournament-nav.js?v=1"></script>
 </head>
 <body class="arena-mode-ff" data-energy-word="AETHER">
@@ -475,6 +475,30 @@
         </div>
       </div>
     <div class="ff-dialog-buttons"><button type="button" class="ff-button" data-close>CLOSE</button></div>
+  </dialog>
+  <dialog id="barrett-summon-dialog" class="ff-panel ff-dialog" aria-labelledby="barrett-summon-title">
+    <h2 class="ff-heading" id="barrett-summon-title">Barrett’s Summons</h2>
+    <p class="ff-hint">Your choice takes effect in your next battle.</p>
+    <form id="barrett-summon-form">
+      <fieldset class="ff-summon-options">
+        <legend class="ff-hint">Choose a summon</legend>
+        <label>
+          <input type="radio" name="summon" value="tetra-disaster">
+          <img src="art/barrett-wallace-tetra-disaster-px36.png" alt="">
+          <span>Tetra Disaster</span>
+        </label>
+        <label>
+          <input type="radio" name="summon" value="fat-chocobo" aria-describedby="barrett-summon-lock">
+          <img src="art/barrett-wallace-fat-chocobo.png" alt="">
+          <span>The Fat Chocobo <small id="barrett-summon-lock"></small></span>
+        </label>
+      </fieldset>
+      <p id="barrett-summon-status" class="ff-hint" role="status"></p>
+      <div class="ff-dialog-buttons">
+        <button type="button" class="ff-button" data-close>Close</button>
+        <button type="submit" class="ff-button">Equip summon</button>
+      </div>
+    </form>
   </dialog>
   <dialog id="missions-dialog" class="ff-panel ff-dialog ff-missions" aria-labelledby="missions-title">
     <h2 class="ff-heading" id="missions-title">Missions</h2>

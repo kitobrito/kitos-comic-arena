@@ -20,7 +20,7 @@
     title: 'Unlock Barrett’s Fat Chocobo summon',
     paragraphs: [
       'Win eight Practice, Quick, or Ranked battles in a row with Barrett Wallace on your team to complete The Fat Chocobo mission.',
-      'The Fat Chocobo replaces Tetra Disaster once unlocked. It uses the same Limit Break requirement and deals 35 piercing damage with a one-turn full stun. The summon shows the opponents who are still standing.',
+      'Once unlocked, open Summons on Barrett’s character panel to switch between Tetra Disaster and The Fat Chocobo. Your choice is saved to your account. It uses the same Limit Break requirement and deals 35 piercing damage with a one-turn full stun. The summon shows the opponents who are still standing.',
     ],
     sections: [{ character: 'barrett-wallace', skills: ['barrett-wallace-tetra-disaster'], fatChocobo: true }],
     link: { text: 'Open The Fat Chocobo mission', href: '/fantasy-arena/?mission=fat-chocobo' },

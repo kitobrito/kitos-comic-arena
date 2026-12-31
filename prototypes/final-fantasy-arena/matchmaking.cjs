@@ -106,7 +106,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
 
     function profileOf(user) {
         const ranked = rankedOf(user);
-        return { name: user.username, avatarUrl: playerAvatar(user), level: ranked.level, wins: ranked.wins, losses: ranked.losses, bot: false, fatChocobo: FatChocobo.progress(user).unlocked };
+        return { name: user.username, avatarUrl: playerAvatar(user), level: ranked.level, wins: ranked.wins, losses: ranked.losses, bot: false, fatChocobo: FatChocobo.progress(user).summon === 'fat-chocobo' };
     }
     // The Ranked ladder: every real player with a Ranked game or experience, most experience first (then most wins, fewest losses,
     // name). Read again at most every 15 seconds, and straight after a Ranked battle ends.
@@ -844,6 +844,18 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
                 if (req.method === 'POST' && path === '/unlock-character') {
                     if (req.headers?.['sec-fetch-site'] === 'cross-site') return { status: 403, body: { error: 'Unlock characters from Fantasy Arena.' } };
                     return unlocks.buy(user, roster.find(fighter => fighter.id === body?.id));
+                }
+                if (req.method === 'POST' && path === '/barrett-summon') {
+                    if (req.headers?.['sec-fetch-site'] === 'cross-site') return { status: 403, body: { error: 'Select your summon from Fantasy Arena.' } };
+                    const equipped = await FatChocobo.equip(getUsers(), user, body?.summon);
+                    if (equipped.status === 200) {
+                        const selected = equipped.body.fatChocobo.summon === 'fat-chocobo';
+                        const queued = waiting.get(user.username);
+                        const invite = invites.get(user.username);
+                        if (queued) queued.profile.fatChocobo = selected;
+                        if (invite) invite.profile.fatChocobo = selected;
+                    }
+                    return equipped;
                 }
                 if (req.method === 'POST' && path === '/turn') return turn(user, body);
                 if (req.method === 'POST' && path === '/surrender') return surrender(user, body);
