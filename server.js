@@ -80,6 +80,7 @@ const { syncCharacterMakerNews } = require('./sync_character_maker_news');
 const { syncMakerLaunchOwnerNews } = require('./sync_maker_launch_owner_news');
 const { syncLadderLevelsNews } = require('./sync_ladder_levels_news');
 const { syncArenaChatNews } = require('./sync_arena_chat_news');
+const { syncSkillSuggestionsNews } = require('./sync_skill_suggestions_news');
 const { syncNewsSkillPicturesNews } = require('./sync_news_skill_pictures_news');
 const { syncHulkRageMeterNews } = require('./sync_hulk_rage_meter_news');
 const { syncPokemonArenaClassicKitsNews } = require('./sync_pokemon_arena_classic_kits_news');
@@ -10519,6 +10520,8 @@ const PUBLIC_SCRIPTS_FILES = new Set([
     '/scripts/ingame-scroll.js',
     // Arena Chat's Chat button and window (every arena's select and battle pages).
     '/scripts/arena-chat.js',
+    // The balance-suggestion button on every arena's character pages, and its admin list.
+    '/scripts/skill-suggest.js',
 ]);
 const isPrivateStaticSourcePath = (requestPath = '') => {
     if (require('./prototypes/pokemon-campaign/access.cjs').isCampaignSourcePath(requestPath)) return true;
@@ -10554,6 +10557,7 @@ const isPrivateStaticSourcePath = (requestPath = '') => {
     if (!isRootFile) return false;
     if (lowerPath === '/shinobi-battle-page.cjs') return true;
     if (lowerPath === '/arena-chat.cjs' || lowerPath === '/arena-chat-rules.cjs') return true;
+    if (lowerPath === '/skill-suggestions.cjs') return true;
     if (/^\/sync_[^/]+\.js$/i.test(normalizedPath)) return true;
     if (/^\/(?:server|battleLogic|matchStability|pokemonTypeSystem)\.js$/i.test(normalizedPath)) {
         return true;
@@ -10991,6 +10995,21 @@ const arenaChat = require('./arena-chat.cjs').createArenaChat({
     },
 });
 if (shinobiRouterInstance) shinobiRouterInstance.chatGate = (username) => arenaChat.checkSend(username);
+
+// Balance suggestions (skill-suggestions.cjs, kito Dec 31): the small button on each skill of every arena's character
+// pages, where players who aren't admins send admins a balance idea; admins read them on /skill-suggestions.
+const skillSuggestions = require('./skill-suggestions.cjs').createSkillSuggestions({
+    store: require('./skill-suggestions.cjs').createMongoStore(
+        (name) => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null)),
+    resolveUser: getSessionUserFromRequest,
+    // Fantasy Arena is still private: only its admins and testers see its pages, so only they can suggest there.
+    canUseArena: (user, arena) => arena !== 'fantasy' || arenaChatPermissions.canPlay(user),
+});
+app.use(skillSuggestions.router);
+app.get(['/skill-suggestions', '/skill-suggestions.html'], (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.sendFile(path.join(__dirname, 'pages', 'skill-suggestions.html'));
+});
 
 const parseCookieHeader = (cookieHeader = '') => {
     if (typeof cookieHeader !== 'string' || !cookieHeader.trim()) return {};
@@ -15163,6 +15182,7 @@ async function initDb() {
         await require('./shinobi-admin-bot-tags-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-ladder-levels-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         await require('./shinobi-arena-chat-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
+        await require('./shinobi-skill-suggestions-news.cjs')(newsPostsCollection, appStateCollection, ObjectId);
         // Retire Chiriku's two balance posts while keeping the launch announcement public.
         await newsPostsCollection.updateMany(
             { _id: { $in: ['6a211c110000000000000018', '6a211c110000000000000019'].map(id => new ObjectId(id)) },
@@ -15276,6 +15296,7 @@ async function initDb() {
     await syncMakerLaunchOwnerNews(db);
     await syncLadderLevelsNews(db);
     await syncArenaChatNews(db);
+    await syncSkillSuggestionsNews(db);
     console.log('Synced the Comic Arena and Pokemon Arena maker launch news posts.');
     await syncNewsSkillPicturesNews(db);
     console.log('Synced the news skill pictures news posts.');
@@ -21269,6 +21290,7 @@ const startServer = async () => {
     await initDb();
     try {
         await arenaChat.start();
+        await skillSuggestions.start();
     } catch (error) {
         console.error('Failed to start Arena Chat:', error);
     }

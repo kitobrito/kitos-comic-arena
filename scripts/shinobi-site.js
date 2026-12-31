@@ -53,9 +53,13 @@
   function characterHref(slug) { return '/shinobi-charactersandskills?characterId=' + encodeURIComponent(slug); }
   // One skill as it appears on the Characters & Skills page (also used by character changes in the news).
   // Text and classes are worded as the game's Settings > Terms says (shinobi-terms.js, saved on this device).
-  function skillRow(skill, fighter) {
+  // `suggest`: on the Characters & Skills page, each skill gets the balance-suggestion button (scripts/skill-suggest.js).
+  function skillRow(skill, fighter, suggest) {
     var shown = window.ShinobiTerms ? window.ShinobiTerms.skill(skill, fighter) : skill;
     var row = el('article', 'shinobi-skill');
+    if (suggest && fighter && window.SkillSuggest) {
+      window.SkillSuggest.mark(row, { arena: 'shinobi', character: fighter.slug, characterName: fighter.name, skillName: skill.name });
+    }
     row.appendChild(img(skill.image, skill.name, 'shinobi-skill-art'));
     var text = el('div', 'shinobi-skill-text');
     text.appendChild(el('h3', '', skill.name));
@@ -69,11 +73,11 @@
     return row;
   }
   // A list of skills. A character with alternate skill sets (Kurama) keeps each set in its own folded box, opened with a tap.
-  function skillList(skills, fighter) {
+  function skillList(skills, fighter, suggest) {
     var list = el('div', 'shinobi-skill-list');
     var boxes = {};
     skills.forEach(function (skill) {
-      if (!skill.group) { list.appendChild(skillRow(skill, fighter)); return; }
+      if (!skill.group) { list.appendChild(skillRow(skill, fighter, suggest)); return; }
       if (!boxes[skill.group]) {
         var box = el('details', 'shinobi-skill-group');
         var label = el('summary', 'shinobi-skill-group-name', skill.group);
@@ -82,7 +86,7 @@
         box.appendChild(boxes[skill.group]);
         list.appendChild(box);
       }
-      boxes[skill.group].appendChild(skillRow(skill, fighter));
+      boxes[skill.group].appendChild(skillRow(skill, fighter, suggest));
     });
     Object.keys(boxes).forEach(function (group) {
       var count = boxes[group].children.length;
@@ -193,7 +197,7 @@
     function redrawSkills() {
       if (!shownFighter || !shownSkills || !shownSkills.isConnected) return;
       var open = Array.prototype.map.call(shownSkills.querySelectorAll('details.shinobi-skill-group[open] > summary'), function (s) { return s.firstChild && s.firstChild.textContent; });
-      var fresh = skillList(shownFighter.skills, shownFighter);
+      var fresh = skillList(shownFighter.skills, shownFighter, true);
       fresh.querySelectorAll('details.shinobi-skill-group').forEach(function (box) {
         var name = box.querySelector('summary').firstChild;
         if (name && open.indexOf(name.textContent) !== -1) box.open = true;
@@ -375,8 +379,14 @@
       head.appendChild(close);
       me().then(function (user) {
         if (isAdmin(user)) copy.appendChild(link(editorHref(fighter.slug), 'Edit this character', 'shinobi-edit-link'));
+        // Admins: Shinobi Arena's balance suggestions, with how many are new.
+        if (isAdmin(user) && window.SkillSuggest) {
+          var inbox = window.SkillSuggest.inboxLink('shinobi');
+          inbox.classList.add('shinobi-edit-link');
+          copy.appendChild(inbox);
+        }
       });
-      var skills = skillList(fighter.skills, fighter);
+      var skills = skillList(fighter.skills, fighter, true);
       var skillsHead = el('div', 'shinobi-skills-head');
       skillsHead.appendChild(el('h3', 'shinobi-skills-title', 'Skills'));
       if (window.ShinobiTerms) skillsHead.appendChild(termsSwitch('is-in-detail'));
