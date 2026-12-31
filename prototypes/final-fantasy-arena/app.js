@@ -418,6 +418,8 @@
       el('i', { style: `width:${Math.round((count / goal) * 100)}%` }), el('b', {}, `${count}/${goal}`));
   }
   function missionBars(progress) {
+    if (progress.each) return progress.each.map(entry => el('span', { class: 'ff-mission-streak' },
+      byId.get(entry.id)?.name || entry.id, ' ', missionBar(entry)));
     if (!progress.streak) return missionBar(progress);
     return [el('span', {}, 'Total wins', missionBar(progress)),
       el('span', {}, 'Wins in a row', missionBar(progress.streak))];
@@ -687,6 +689,10 @@
     if (!passive) return null;
     if (passive.comboMax) return counterBadge('', 'COMBO', fighterUnit.combo, passive.comboMax, `${passive.name}: ${fighterUnit.combo} of ${passive.comboMax} combo points`);
     if (passive.luckMax) return counterBadge('luck', 'LUCK', fighterUnit.luck, passive.luckMax, `${passive.name}: ${fighterUnit.luck} of ${passive.luckMax} Luck points`);
+    if (passive.swordsOfLight && fighterUnit.side === viewSide()) {
+      const swords = fighterUnit.lightSwords || 0;
+      return counterBadge('', 'LIGHT', swords, passive.swordsOfLight.max, `${passive.name}: ${swords} swords`);
+    }
     if (passive.wrathMax) {
       const wrath = wrathOf(fighterUnit);
       return counterBadge('wrath', 'WRATH', wrath, passive.wrathMax, `${passive.name}: ${wrath} of ${passive.wrathMax} sword stacks`);
@@ -739,7 +745,7 @@
     fog: () => 'Skills cannot miss. One Physical attack on each ally misses on the first turn, then one Magical attack on the second.',
     electrify: status => `Electrified: BANE from ${status.source} deals them more affliction damage each turn.`,
     reflect: status => status.to ? 'Reflects the first new enemy harmful skill used on them to the enemy marked by Reflecting Strike.' : `Reflects the first harmful ${status.against?.length ? `${status.against.join(' or ')} ` : ''}skill used on them back at its user.`,
-    ignore: status => ({ stun: 'Ignores stuns.', damage: 'Ignores damage.', nonDamage: 'Ignores harmful non-damage effects.' }[status.what] || 'Ignores harmful effects.'),
+    ignore: status => ({ stun: 'Ignores stuns.', damage: 'Ignores damage.', nonDamage: 'Ignores harmful non-damage effects.', helpful: 'Ignores helpful effects.', affliction: 'Ignores affliction damage.' }[status.what] || 'Ignores harmful effects.'),
     healBlock: () => 'Cannot be healed.',
     healDown: status => `Receives ${status.amount}% less healing.`,
     nextDamageDown: status => `Their next damaging skill deals ${status.amount} less total damage.`,
@@ -3119,6 +3125,18 @@
           await wait(300);
           break;
         // Class rules (kito, Dec 25): counters, reflects, ignored effects and Control or Channeled effects that end early.
+        case 'lightSwords':
+          if (event.amount > 0 && (!event.invisible || event.actor.side === viewSide())) {
+            await within(fx(() => Scene.play(event.actor, 'conjure')), 850);
+          }
+          break;
+        case 'lightBlade':
+          fx(() => window.FFArenaSfx?.skill({ id: 'soldier-of-light-wave' }));
+          await within(fx(() => Scene.play(event.actor, 'throw')), 900);
+          await within(Promise.all(event.targets.map(target => fx(() => Scene.missileTo(event.actor,
+            event.targets.length > 1 ? 'swords-fx' : 'sword-fx', target)))), 850);
+          recentMove = null;
+          break;
         case 'countered': {
           // Evasion Guard (kito, Dec 29: "will miss"): MISS over whoever used it, and the Master who set it plays his guard
           // and counter palm (it shows itself only now: it's invisible until then).
@@ -3470,7 +3488,7 @@
     $('#end-unlock-points').replaceChildren();
     if (['ranked', 'quick'].includes(battle.mode)) showOnlineResult(battle.online?.id);
     $('#end-mission').replaceChildren(...moved.map(entry => el('p', { class: `ff-end-mission${entry.justDone ? ' is-done' : ''}` },
-      entry.justDone ? `Mission complete! ${entry.fighter.name} is unlocked.` : entry.reset ? `Mission: the wins in a row toward ${entry.fighter.name} start again.`
+      entry.justDone ? `Mission complete! ${entry.fighter.name} is unlocked.` : entry.each ? `Mission: ${entry.count} of ${entry.goal} character streaks complete for ${entry.fighter.name}.` : entry.reset ? `Mission: the wins in a row toward ${entry.fighter.name} start again.`
         : `Mission: ${entry.count} of ${entry.goal} wins toward ${entry.fighter.name}.`,
       entry.justDone ? null : missionBars(entry))));
     $('.ff-end-panel').classList.toggle('won', won);

@@ -28,10 +28,21 @@
   const unlockPrice = mission => 100 + 50 * Math.floor((requiredLevel(mission) - 1) / 5);
   const rankEligible = (mission, level) => level == null || level >= requiredLevel(mission);
 
+  function eachProgress(state, mission) {
+    return mission.characters.map(id => ({
+      id, count: Math.min(mission.wins, state.wins[`${mission.id}:each:${id}`] || 0), goal: mission.wins,
+    }));
+  }
+
   /** How far a mission has come: { count, goal, done }. */
   function progress(state, fighter) {
     const mission = fighter.mission;
     if (!mission) return { count: 0, goal: 0, done: true };
+    if (mission.each) {
+      const each = eachProgress(state, mission);
+      const complete = each.filter(entry => entry.count >= entry.goal).length;
+      return { count: complete, goal: each.length, each, done: state.done.includes(mission.id) || complete === each.length };
+    }
     const count = Math.min(mission.wins, state.wins[mission.id] || 0);
     const streak = mission.streak ? { count: Math.min(mission.streak, state.wins[`${mission.id}:streak`] || 0), goal: mission.streak } : null;
     const eligible = !mission.requiresMission || state.done.includes(mission.requiresMission) || Boolean(state.purchased?.includes(mission.requiresMission));
@@ -68,6 +79,15 @@
     for (const { fighter, mission } of list(roster)) {
       if (!rankEligible(mission, level) || state.done.includes(mission.id) || state.purchased?.includes(fighter.id) ||
           !(mission.modes || COUNTED_MODES).includes(mode)) continue;
+      if (mission.each) {
+        const entries = eachProgress(state, mission).filter(entry => team.includes(entry.id) && entry.count < entry.goal);
+        if (!entries.length || (!won && entries.every(entry => !entry.count))) continue;
+        for (const entry of entries) state.wins[`${mission.id}:each:${entry.id}`] = won ? entry.count + 1 : 0;
+        const now = progress(state, fighter);
+        if (now.done) state.done.push(mission.id);
+        moved.push({ fighter, ...now, justDone: now.done, reset: !won });
+        continue;
+      }
       const qualifies = counts(mission, roster, team);
       // kito, Dec 29: "For wins in a row, it should only affect a mission at all if the required character is in your
       // team". A battle without them neither adds to a mission nor starts its count again, win or lose.
