@@ -14,6 +14,21 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-tiamat-lich-balance',
+    id: '6a211c11000000000000016b',
+    date: '2026-12-31',
+    title: 'Tiamat’s six heads strike independently, and Lich channels faster',
+    paragraphs: [
+      'Tiamat’s Predatory Heads strike the weakest enemy at the end of her turn. Her Reactive Heads strike the first enemy to use a harmful skill each round, and her Dominant Heads strike the healthiest enemy at the end of the opposing turn. Tempest Breath, Voltaic Fangs, and Venomous Breath each strengthen a different pair. Arcane Carapace protects Tiamat from Magical skills and lets her retaliate against them.',
+      'Lich Drain, Decay, and Deathfrost now finish on their second turn. Drain permanently lowers the enemy’s non-affliction damage by 5, Decay leaves a permanent 5-damage affliction that does not activate Rotting Earth, and Deathfrost finishes with 15 piercing damage. Stop Time no longer adds to Lich’s Aether costs.',
+    ],
+    sections: [
+      { character: 'tiamat', passive: true, skills: ['tiamat-tempest-breath', 'tiamat-voltaic-fangs', 'tiamat-venomous-breath', 'tiamat-arcane-carapace', 'tiamat-sixfold-instinct'] },
+      { character: 'lich', passive: true, skills: ['lich-drain', 'lich-decay', 'lich-deathfrost', 'lich-stop-time', 'lich-rotting-earth'] },
+    ],
+    link: { text: 'View Tiamat and Lich in Characters & Skills', href: '/fantasy/characters?character=tiamat' },
+  },
+  {
     key: 'ff-arena-black-belt-flurry',
     id: '6a211c110000000000000169',
     date: '2026-12-31',

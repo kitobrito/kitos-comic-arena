@@ -632,33 +632,32 @@
     skills: [
       {
         id: 'lich-drain', name: 'Lich Drain', icon: 'art/lich-drain-px36.png', anim: 'cast', beam: 'drain-beam',
-        description: 'Steals 10 HP from one enemy each turn for 3 turns. On the last turn, also steals 1 random Aether from them.',
+        description: 'Steals 10 HP from one enemy each turn for 2 turns. On the last turn, the enemy permanently deals 5 less non-affliction damage. This stacks.',
         cost: ['intelligence'], cooldown: 1, classes: ['Magical', 'Channeled'], target: 'enemy',
-        effects: [{ type: 'channel', amount: 10, turns: 3, drainHealth: true, finish: [{ type: 'stealAether' }] }],
+        effects: [{ type: 'channel', amount: 10, turns: 2, drainHealth: true, finish: [{ type: 'damageDown', amount: 5, permanent: true }] }],
       },
       {
         id: 'lich-decay', name: 'Decay', icon: 'art/lich-decay-px36.png', anim: 'cast', beam: 'decay-beam',
-        description: 'Deals 10 affliction damage to one enemy each turn for 3 turns. On the last turn, that enemy permanently deals 10 less non-affliction damage. This stacks.',
+        description: 'Deals 10 affliction damage to one enemy each turn for 2 turns. On the last turn, applies a permanent affliction that deals 5 damage per turn and does not trigger Rotting Earth. Reapplying it does not stack.',
         cost: ['vitality'], cooldown: 1, classes: ['Affliction', 'Channeled'], target: 'enemy',
-        effects: [{ type: 'channel', amount: 10, turns: 3, finish: [{ type: 'damageDown', amount: 10, permanent: true }] }],
+        effects: [{ type: 'channel', amount: 10, turns: 2, finish: [{ type: 'afflict', amount: 5, delay: true, permanent: true, refresh: true, noRotting: true }] }],
       },
       {
         id: 'lich-deathfrost', name: 'Deathfrost', icon: 'art/lich-deathfrost-px36.png', anim: 'cast', beam: 'frost-beam',
-        description: 'Deals 10 damage to one enemy each turn for 3 turns. On the last turn, also deals 25 piercing damage and stuns all of their skills for 1 turn.',
+        description: 'Deals 10 damage to one enemy each turn for 2 turns. On the last turn, also deals 15 piercing damage and stuns all of their skills for 1 turn.',
         cost: ['wisdom'], cooldown: 1, classes: ['Magical', 'Channeled'], target: 'enemy',
-        effects: [{ type: 'channel', amount: 10, turns: 3, finalDamage: 25, finish: [{ type: 'stun', turns: 1 }] }],
+        effects: [{ type: 'channel', amount: 10, turns: 2, finalDamage: 15, finish: [{ type: 'stun', turns: 1 }] }],
       },
       {
         id: 'lich-stop-time', name: 'Stop Time', icon: 'art/lich-stop-time-px36.png', anim: 'cast', windup: 'move',
-        description: 'Fully stuns every other character for 1 turn. Lich’s next harmful skill deals all of its damage immediately and lasts 1 turn. Until then, Lich’s other skills cost 1 extra random Aether.',
+        description: 'Fully stuns every other character for 1 turn. Lich’s next harmful skill deals all of its damage immediately and lasts 1 turn.',
         cost: ['random', 'random', 'random'], cooldown: 4, classes: ['Tactical', 'Instant', 'Bypassing'], target: 'everyoneElse',
-        // `tax`: while Stop Time is waiting, every other Lich skill costs this much more random Aether.
-        effects: [{ type: 'stun', turns: 1 }, { type: 'fastChannel', permanent: true, on: 'self', tax: 1 }],
+        effects: [{ type: 'stun', turns: 1 }, { type: 'fastChannel', permanent: true, on: 'self' }],
       },
     ],
     passive: {
       id: 'lich-rotting-earth', name: 'Rotting Earth', icon: 'art/lich-rotting-earth-px36.png', classes: ['Passive', 'Instant'],
-      description: 'Enemies that take damage from Lich cannot be healed for 1 turn. If Lich channels a skill on an enemy for all 3 turns, they permanently take 5 additional damage from him. This stacks.',
+      description: 'Enemies that take damage from Lich cannot be healed for 1 turn. If Lich channels a skill on an enemy for both turns, they permanently take 5 additional damage from him. This stacks.',
       rottingEarth: 5,
     },
   };
@@ -685,39 +684,35 @@
     },
     skills: [
       {
-        id: 'tiamat-hydra-strike', name: 'Hydra Strike', icon: 'art/tiamat-hydra-strike-px36.png', anim: 'bite',
-        description: 'Deals 10 damage to one enemy. On each of the next 2 turns, it strikes a random enemy for 10 damage. Each use runs separately. Hydra Strike and Wind Crystal deal 5 more damage to enemies Tiamat has already hit this turn.',
-        cost: ['strength'], cooldown: 0, classes: ['Physical', 'Ongoing'], target: 'enemy', repeatHitBonus: 5,
-        effects: [{ type: 'damage', amount: 10 }, { type: 'randomFollowup', amount: 10, turns: 3, on: 'self' }],
-        fx: { delivery: 'melee', impact: 'impacts/directional_impact_003' },
+        id: 'tiamat-tempest-breath', name: 'Tempest Breath', icon: 'art/tiamat-hydra-strike-px36.png', anim: 'cast',
+        description: 'For 3 turns, the Predatory Heads deal 10 additional damage and their strikes become piercing. Whenever they strike, all other enemies take 5 piercing damage.',
+        cost: ['vitality'], cooldown: 3, classes: ['Tactical', 'Instant'], target: 'self',
+        effects: [{ type: 'mode', mode: 'tempest-breath', label: 'Tempest Breath', turns: 3 }],
       },
       {
-        id: 'tiamat-tri-attack', name: 'Tri-Attack', icon: 'art/tiamat-tri-attack-px36.png', anim: 'cast',
-        description: 'Deals 10 damage to one enemy and stuns their harmful skills for 1 turn. Deals 10 affliction damage each turn for 2 turns to a random enemy and 10 piercing damage to all enemies.',
-        cost: ['intelligence', 'random'], cooldown: 1, classes: ['Magical', 'Instant'], target: 'enemy',
-        effects: [{ type: 'damage', amount: 10 }, { type: 'stun', turns: 1, only: 'harmful' },
-          { type: 'afflict', amount: 10, turns: 2, on: 'randomEnemy' }, { type: 'damage', amount: 10, piercing: true, on: 'enemies' }],
-        overlays: ['lightning', 'fire', 'frost'],
+        id: 'tiamat-voltaic-fangs', name: 'Voltaic Fangs', icon: 'art/tiamat-tri-attack-px36.png', anim: 'cast',
+        description: 'For 3 turns, the Reactive Heads deal 10 additional damage. Enemies they strike deal 10 less damage with their next damaging skill within 2 turns. This penalty refreshes and does not stack.',
+        cost: ['intelligence'], cooldown: 3, classes: ['Tactical', 'Instant'], target: 'self',
+        effects: [{ type: 'mode', mode: 'voltaic-fangs', label: 'Voltaic Fangs', turns: 3 }],
       },
       {
-        id: 'tiamat-poison-gas', name: 'Poison Gas', icon: 'art/tiamat-poison-gas-px36.png', anim: 'cast', overlay: 'poison',
-        // kito, Dec 29: the text below, word for word. The extra damage is Poison Gas's own (affliction), never from its
-        // own hits or from itself; Hydra Strike (and its later hits), Tri-Attack (and its burn) and Wind Crystal trigger it.
-        description: 'Tiamat envelops the enemy team in a toxic cloud, dealing 5 affliction damage each turn for 3 turns. Whenever an affected enemy takes damage from another of Tiamat\'s skills, they take 5 additional affliction damage. This additional damage can trigger up to 3 times per enemy each turn. Wind Crystal can trigger this effect.',
-        cost: ['vitality', 'intelligence'], cooldown: 4, classes: ['Affliction', 'Instant'], target: 'enemies',
-        effects: [{ type: 'afflict', amount: 5, turns: 3, extraOnHit: 5, extraOnHitMax: 3 }],
+        id: 'tiamat-venomous-breath', name: 'Venomous Breath', icon: 'art/tiamat-poison-gas-px36.png', anim: 'cast',
+        description: 'For 3 turns, the Dominant Heads deal 5 additional damage. Enemies they strike take 5 affliction damage per turn and receive 50% less healing for 2 turns. The poison stacks and the healing penalty refreshes.',
+        cost: ['strength'], cooldown: 3, classes: ['Tactical', 'Instant'], target: 'self',
+        effects: [{ type: 'mode', mode: 'venomous-breath', label: 'Venomous Breath', turns: 3 }],
       },
       {
-        id: 'tiamat-magic-resistance', name: 'Magic Resistance', icon: 'art/tiamat-magic-resistance-px36.png', anim: 'barrier',
-        description: 'Tiamat takes 75% less Magical damage for 3 turns. Piercing damage does not bypass this reduction.',
-        cost: ['random'], cooldown: 6, classes: ['Tactical', 'Instant'], target: 'self',
-        effects: [{ type: 'reduce', amount: 0, percent: 75, unpierceable: true, turns: 3, against: ['Magical'] }],
+        id: 'tiamat-arcane-carapace', name: 'Arcane Carapace', icon: 'art/tiamat-magic-resistance-px36.png', anim: 'barrier',
+        description: 'For 2 turns, Tiamat gains 15 damage reduction against Magical skills and is immune to stuns from Magical skills. Each round, the first enemy to target Tiamat with a harmful Magical skill takes 10 piercing damage after their skill resolves. Tiamat cannot retaliate while her offensive skills are stunned.',
+        cost: ['wisdom'], cooldown: 4, classes: ['Tactical', 'Instant'], target: 'self',
+        effects: [{ type: 'mode', mode: 'arcane-carapace', label: 'Arcane Carapace', turns: 2 },
+          { type: 'reduce', amount: 15, turns: 2, against: ['Magical'] }],
       },
     ],
     passive: {
-      id: 'tiamat-wind-crystal', name: 'Wind Crystal', icon: 'art/tiamat-wind-crystal-px36.png', classes: ['Passive', 'Instant'],
-      description: 'Whenever Tiamat uses a new skill, a random enemy takes 5 piercing damage. If that enemy has already taken damage from another of Tiamat’s skills this turn, their harmful skills deal 5 less damage for 1 turn.',
-      windCrystal: 5, repeatHitBonus: 5, overlay: 'wind',
+      id: 'tiamat-sixfold-instinct', name: 'Sixfold Instinct', icon: 'art/tiamat-wind-crystal-px36.png', classes: ['Passive', 'Instant'],
+      description: 'Predatory Heads deal 5 damage to the enemy with the lowest health at the end of Tiamat’s turn. Reactive Heads deal 5 damage to the first enemy to use a new harmful skill each round, after it resolves. Dominant Heads deal 5 damage to the enemy with the highest health at the end of the enemy team’s turn. Each pair can strike once per round. The heads cannot strike while Tiamat’s offensive skills are stunned. These strikes cannot trigger one another.',
+      sixfold: true,
     },
   };
 

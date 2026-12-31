@@ -71,11 +71,11 @@
     'vampire-lord-gaze': 'paralyzing-gaze',        // paralyzing gaze (107_se14)
     'vampire-lord-vampire-bite': 'fang',           // fang (107_se04)
     'vampire-lord-flee': 'enemy-runs-away',        // enemy runs away (108_se02)
-    'tiamat-hydra-strike': 'big-claw',
-    'tiamat-tri-attack': 'thundara',
-    'tiamat-poison-gas': 'poison-gas',
-    'tiamat-magic-resistance': 'shield-guard',
-    'tiamat-wind-crystal': 'mind-blast',
+    'tiamat-tempest-breath': 'mind-blast',
+    'tiamat-voltaic-fangs': 'thundara',
+    'tiamat-venomous-breath': 'poison-gas',
+    'tiamat-arcane-carapace': 'shield-guard',
+    'tiamat-sixfold-instinct': 'big-claw',
     'lich-drain': 'black-magic',                  // black magic chant (100_se00)
     'lich-decay': 'poison-gas',                   // poison gas damage (107_se25)
     'lich-deathfrost': 'blizzara',                // Blizzara (105_se07)
@@ -207,7 +207,15 @@
   }
 
   // ---- Skill sounds -----------------------------------------------------------------------------------
-  const skillFile = skill => SKILL_SOUNDS[skill?.id]
+  // Matches created before the redesign retain their original roster.
+  const LEGACY_TIAMAT_SOUNDS = {
+    'tiamat-hydra-strike': 'big-claw',
+    'tiamat-tri-attack': 'thundara',
+    'tiamat-poison-gas': 'poison-gas',
+    'tiamat-magic-resistance': 'shield-guard',
+    'tiamat-wind-crystal': 'mind-blast',
+  };
+  const skillFile = skill => SKILL_SOUNDS[skill?.id] || LEGACY_TIAMAT_SOUNDS[skill?.id]
     || CLASS_SOUNDS[(skill?.classes || []).find(name => CLASS_SOUNDS[name])] || CLASS_SOUNDS.Physical;
   const skillSounds = {}; // file -> decoded sound, or an audio element without Web Audio
   const skillLoads = {};

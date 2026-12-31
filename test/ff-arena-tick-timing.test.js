@@ -60,8 +60,8 @@ test('a turn ended with no skills used (or a timed-out turn) still gets its effe
   assert.deepEqual(game.teams[0].map(unit => unit.hp), [90, 90, 90]);
 });
 
-test("the Lich's Drain hits as he ends each of his turns: 3 hits in all, none as his turn starts", () => {
-  const game = setup(['warrior', 'monk', 'red-mage'], ['lich', 'marilith', 'tiamat']);
+test("the Lich's Drain hits as he ends each of his turns: 2 hits in all, none as his turn starts", () => {
+  const game = setup(['warrior', 'monk', 'red-mage'], ['lich', 'marilith', 'warrior']);
   const victim = game.teams[0][0];
   endEmpty(game); // our turn
   const hits = [];
@@ -76,12 +76,12 @@ test("the Lich's Drain hits as he ends each of his turns: 3 hits in all, none as
     assert.equal(hitsFrom(ours, 'Lich Drain'), 0, 'nothing of his acts when his turn starts');
     hits.push(hitsFrom(endEmpty(game), 'Lich Drain'));
   }
-  assert.deepEqual(hits, [1, 1, 1, 0]);
-  assert.equal(victim.hp, 70);
+  assert.deepEqual(hits, [1, 1, 0, 0]);
+  assert.equal(victim.hp, 80);
 });
 
-test('a Channeled effect still gets its hit on a turn its user uses a new skill, then ends', () => {
-  const game = setup(['warrior', 'monk', 'red-mage'], ['lich', 'marilith', 'tiamat']);
+test('a channel finishes its last hit before the user starts a new skill', () => {
+  const game = setup(['warrior', 'monk', 'red-mage'], ['lich', 'marilith', 'warrior']);
   endEmpty(game);
   use(game, 0, 'Lich Drain', { side: 0, slot: 0 });
   engine.endTurn(game);
@@ -90,7 +90,7 @@ test('a Channeled effect still gets its hit on a turn its user uses a new skill,
   const drainHit = events.findIndex(event => event.type === 'damage' && event.skill === 'Lich Drain');
   const decayCast = events.findIndex(event => event.type === 'cast' && event.name === 'Decay');
   assert.ok(drainHit >= 0 && drainHit < decayCast, 'the Drain hits first, as he ends his turn');
-  assert.ok(events.some(event => event.type === 'cancel' && event.skill === 'Lich Drain'));
+  assert.ok(events.some(event => event.kind === 'damageDown' && event.skill === 'Lich Drain'));
   engine.endTurn(game);
   endEmpty(game);
   assert.equal(hitsFrom(endEmpty(game), 'Lich Drain'), 0);

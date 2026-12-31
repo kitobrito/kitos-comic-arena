@@ -698,6 +698,8 @@
     reflect: status => status.to ? 'Reflects the first new enemy harmful skill used on them to the enemy marked by Reflecting Strike.' : `Reflects the first harmful ${status.against?.length ? `${status.against.join(' or ')} ` : ''}skill used on them back at its user.`,
     ignore: status => ({ stun: 'Ignores stuns.', damage: 'Ignores damage.', nonDamage: 'Ignores harmful non-damage effects.' }[status.what] || 'Ignores harmful effects.'),
     healBlock: () => 'Cannot be healed.',
+    healDown: status => `Receives ${status.amount}% less healing.`,
+    nextDamageDown: status => `Their next damaging skill deals ${status.amount} less total damage.`,
     damageDown: status => `Deals ${status.amount} less ${status.allDamage ? 'damage with harmful skills' : 'non-affliction damage'}.`,
     vulnerable: status => `Takes ${status.amount} additional damage from ${status.source}.`,
     fastChannel: status => `The next harmful skill deals all its damage immediately.${status.selfTax ? ` Until then, their other skills cost ${status.selfTax} extra random Aether.` : ''}`,
@@ -2844,17 +2846,19 @@
         case 'channelPulse':
         case 'passivePulse': {
           const actor = unit(event.actor);
-          const skill = event.type === 'passivePulse' ? actor.fighter.passive : allSkills(actor.fighter).find(entry => entry.id === event.skillId);
-          if (skill) {
+          const base = event.type === 'passivePulse' ? actor.fighter.passive : allSkills(actor.fighter).find(entry => entry.id === event.skillId);
+          if (base) {
+            const skill = event.name ? { ...base, name: event.name, anim: event.anim, overlay: event.overlay } : base;
+            const targets = event.targets || [event.target];
             if (event.type === 'passivePulse') {
               ticks.clear();
               recentMove = { mine: event.actor.side === viewSide(), face: actor.fighter.portrait, icon: skill.icon, skill: skill.name,
-                targets: [unit(event.target).fighter.name], hits: [], note: '' };
+                targets: targets.map(target => unit(target).fighter.name), hits: [], note: '' };
               battle.recent.push(recentMove);
               renderRecent();
             }
             fx(() => window.FFArenaSfx?.skill(skill));
-            await within(fx(() => Scene.cast(actor, skill, [event.target])), 1800);
+            await within(fx(() => Scene.cast(actor, skill, targets)), 1800);
           }
           break;
         }

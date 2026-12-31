@@ -334,7 +334,8 @@ test('an official disqualification advances the other player and ignores a late 
 test('Fantasy ability categories use actual effects, including conditional and alternate skills', () => {
     const tags = Object.fromEntries(catalog.map(fighter => [fighter.id, fighter.categories]));
     assert.deepEqual(tags.thief, ['aether-steal', 'aether-control'], 'Pickpocket can roll a Mana Potion');
-    assert.ok(tags.lich.includes('aether-steal'), 'Lich steals Aether at the end of a channel');
+    assert.ok(!tags.lich.includes('aether-steal'), 'Lich Drain no longer steals Aether');
+    assert.deepEqual(tags.tiamat, ['area-damage'], 'Tempest Breath splashes and Tiamat no longer stuns');
     assert.ok(tags['vampire-lord'].includes('aether-remove'));
     assert.ok(!tags['vampire-lord'].includes('aether-steal'), 'removal is not stealing');
     assert.ok(tags['red-mage'].includes('area-damage'), 'mage variants can hit multiple enemies');
@@ -348,13 +349,13 @@ test('host rules are saved and enforced for manual teams and teams assigned afte
     const { tournament, events, step, wake } = setup();
     const available = await tournament('Bravo', 'GET', '/eligible');
     assert.deepEqual(available.body.categories, categories);
-    assert.ok(available.body.catalog.find(fighter => fighter.id === 'lich').categories.includes('aether-steal'));
+    assert.ok(available.body.catalog.find(fighter => fighter.id === 'thief').categories.includes('aether-steal'));
     const created = await tournament('Alpha', 'POST', '/', {
         preset: 'quick',
         banned: ['barrett-wallace'],
         prohibited: [['warrior', 'black-mage'], ['thief', 'white-mage', 'master']],
         categoryCaps: [{ categories: ['area-damage'], max: 2 }, { categories: ['stun'], max: 2 },
-            { categories: ['aether-steal'], max: 1 }],
+            { categories: ['aether-remove'], max: 1 }],
     });
     assert.equal(created.statusCode, 201);
     const id = created.body.tournament._id;
@@ -367,7 +368,7 @@ test('host rules are saved and enforced for manual teams and teams assigned afte
     for (const [team, message] of [
         [['black-mage', 'warrior', 'monk'], /playing together/],
         [['master', 'thief', 'white-mage'], /playing together/],
-        [['thief', 'lich', 'warrior'], /aether steal/],
+        [['vampire-lord', 'ninja', 'warrior'], /aether remove/],
         [['monk', 'black-mage', 'knight'], /stun/],
         [['red-mage', 'tiamat', 'kraken'], /area damage/],
         [['barrett-wallace', 'thief', 'warrior'], /available/],

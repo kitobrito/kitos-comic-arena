@@ -35,6 +35,8 @@ function classify(fighter) {
         for (const mode of Object.values(skill.modes || {})) readEffects(mode.effects ?? skill.effects, mode.target ?? skill.target);
     }
     readEffects(fighter.passive?.effects, undefined);
+    if (fighter.passive?.sixfold && fighter.skills.some(skill =>
+        skill.effects.some(effect => effect.type === 'mode' && effect.mode === 'tempest-breath'))) tags.add('area-damage');
     if (tags.has('aether-steal') || tags.has('aether-remove')) tags.add('aether-control');
     return [...tags];
 }
