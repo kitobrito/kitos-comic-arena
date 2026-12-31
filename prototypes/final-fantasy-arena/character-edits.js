@@ -333,6 +333,12 @@
       for (const [index, item] of Object.entries(change.items || {})) if (skill.items?.[index]) Object.assign(skill.items[index], item);
     }
   }
+
+  function editedCharacter(id, edit) {
+    const fighter = clone(original(id));
+    if (fighter && edit) layOn(fighter, edit);
+    return fighter;
+  }
   let launched = [];
   /**
    * Puts every character back as the code wrote them, then lays on the characters launched from the character maker
@@ -367,7 +373,7 @@
   }
 
   return {
-    COST_TYPES, ART, DAMAGE_CLASSES, ACTION_TYPES, TAGS, cleanClasses, apply, clean, isEmpty, original, originalSkill, skillsOf, numbers, passiveNumbers, effectSlots, get,
+    COST_TYPES, ART, DAMAGE_CLASSES, ACTION_TYPES, TAGS, cleanClasses, apply, clean, isEmpty, original, originalSkill, editedCharacter, skillsOf, numbers, passiveNumbers, effectSlots, get,
     edits: () => clone(saved),
     launched: () => clone(launched),
   };

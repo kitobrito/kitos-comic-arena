@@ -10364,6 +10364,7 @@ app.use('/fantasy-arena/api', require('./prototypes/final-fantasy-arena/matchmak
 const finalFantasyEditor = require('./prototypes/final-fantasy-arena/editor.cjs')({
     resolveUser: getSessionUserFromRequest,
     getCollection: (name) => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null),
+    withTransaction: (write) => mongoClient.withSession(session => session.withTransaction(() => write(session))),
 });
 app.use('/fantasy-arena/editor', finalFantasyEditor);
 // Its character maker: administrators build characters on the site; kito adds their art and launches them (maker.cjs).

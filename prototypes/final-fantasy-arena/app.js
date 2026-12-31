@@ -3815,11 +3815,13 @@
 
   // A character's kit in a news post, laid out like the character select shows it.
   // `only`: a list of skill ids (a Rework's news post shows only the skills it changed).
-  function kitCard(id, only = null) {
+  function kitCard(id, only = null, includePassive = false) {
     const fighter = byId.get(id);
     if (!fighter) return null;
-    const entries = only ? allSkills(fighter).filter(skill => only.includes(skill.id))
-      : [...(fighter.passive ? [{ ...fighter.passive, passive: true }] : []), ...allSkills(fighter)];
+    const entries = [
+      ...(fighter.passive && (!only || includePassive) ? [{ ...fighter.passive, passive: true }] : []),
+      ...allSkills(fighter).filter(skill => !only || only.includes(skill.id)),
+    ];
     return el('section', { class: 'ff-news-kit' },
       fighter.render ? el('img', { class: 'ff-news-render', src: fighter.render, alt: fighter.name }) : null,
       el('div', { class: 'ff-news-kit-head' }, el('a', { href: `/fantasy/characters?character=${encodeURIComponent(fighter.id)}`,
@@ -3833,7 +3835,7 @@
   // A short part of a post: a title and a line or a few points, with a picture or a character's kit.
   function newsSection(section) {
     if (section.character) {
-      const card = kitCard(section.character, section.skills);
+      const card = kitCard(section.character, section.skills, section.passive);
       // The section's short line takes the place of the character's longer description.
       if (card && section.text) card.querySelector('.ff-news-kit-head p:not(.ff-news-unlock)').textContent = section.text;
       return card;
@@ -3849,9 +3851,9 @@
     $('#news-body').replaceChildren(...NEWS.map(post => el('article', {},
       el('h3', {}, post.title), el('time', { datetime: post.date }, new Date(`${post.date}T12:00:00`).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })),
       post.image ? el('img', { src: post.image.src, alt: post.image.alt }) : null,
-      post.paragraphs.map(text => el('p', {}, text)),
+      post.paragraphs.map(text => el('p', post.key.startsWith('balance-') ? { style: 'white-space: pre-line' } : {}, text)),
       (post.sections || []).map(newsSection),
-      (post.characters || []).map(kitCard))));
+      (post.characters || []).map(id => kitCard(id)))));
   }
 
   // ---- Wiring ----------------------------------------------------------------------------------

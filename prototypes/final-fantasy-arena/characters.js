@@ -651,7 +651,7 @@
     var form = el('form', 'ff-ed');
     form.noValidate = true;
     form.appendChild(el('h2', 'ff-ed-title', 'Edit ' + fighter.name));
-    form.appendChild(el('p', 'ff-ed-intro', 'Change what you like and press Save. Everyone sees saved changes, and new battles use them straight away. Update the description when you change an effect or its target.'));
+    form.appendChild(el('p', 'ff-ed-intro', 'Saved changes go live for new battles. Skill and passive changes also go into the shared balance news draft. Update the description when you change an effect or its target.'));
 
     var who = el('fieldset', 'ff-ed-skill');
     who.appendChild(el('legend', '', 'Character'));
@@ -730,6 +730,13 @@
       if (H.renderDrops) H.renderDrops();
       open(id, false);
       var note = el('p', 'ff-chars-saved', text);
+      if (json.balanceDraft) {
+        var draftLink = el('a', '', 'Review balance news draft');
+        draftLink.href = '/fantasy?balanceDraft=1#ff-news-composer';
+        note.append(' Changes added to the shared draft. ', draftLink);
+      } else if (json.balanceDraftFailed) {
+        note.append(' The changes are live, but they could not be added to the balance news draft.');
+      }
       note.setAttribute('role', 'status');
       detail.insertBefore(note, detail.children[1] || null);
       detail.scrollIntoView({ block: 'start' });

@@ -29,6 +29,7 @@ const path = require('node:path');
 const { createHash, randomUUID } = require('node:crypto');
 const tools = require('./character-edits.js');
 const { roster } = require('./roster.js');
+const balanceDraft = require('./balance-drafts.cjs');
 
 const EDITS = 'ff_character_edits';
 const ART = 'ff_character_edit_art';
@@ -41,6 +42,8 @@ const { canPlay, isAdmin, isTester } = require('./permissions.cjs');
 const PICTURE_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
 const MAX_PICTURE = 4 * 1024 * 1024;
 const MAX_JSON = 256 * 1024;
+const MAX_BALANCE_CONTENT = 240000;
+const BALANCE_KEY = /^balance-[a-f0-9-]{36}$/;
 
 function readBody(req, limit) {
     if (Buffer.isBuffer(req.body)) return req.body.length <= limit ? Promise.resolve(req.body)
@@ -58,13 +61,43 @@ function readBody(req, limit) {
     });
 }
 
-module.exports = function createFinalFantasyEditor({ resolveUser, getCollection = () => null, retryMs = 5000 }) {
+module.exports = function createFinalFantasyEditor({ resolveUser, getCollection = () => null, withTransaction, retryMs = 5000 }) {
     const collection = (name) => getCollection(name) || null;
     const moduleText = fs.readFileSync(path.join(__dirname, 'character-edits.js'), 'utf8');
     const moduleVersion = createHash('sha1').update(moduleText).digest('base64url').slice(0, 8);
     let version = 'none';
     let loaded = false;
     let loading = null;
+    let balanceWrites = Promise.resolve();
+    let draftIndex;
+
+    function inBalanceOrder(write) {
+        const next = balanceWrites.then(write);
+        balanceWrites = next.catch(() => {});
+        return next;
+    }
+
+    function prepareBalanceDrafts(store) {
+        // Keep a single unpublished draft even if more than one server is serving the editor.
+        if (!draftIndex) {
+            draftIndex = store.createIndex({ draft: 1 }, {
+                unique: true, partialFilterExpression: { draft: true }, name: 'one_balance_draft',
+            }).catch(error => { draftIndex = null; throw error; });
+        }
+        return draftIndex;
+    }
+
+    async function appendBalanceChange(store, change, session) {
+        const key = 'balance-' + randomUUID();
+        const append = () => store.updateOne({ draft: true }, {
+            $setOnInsert: { _id: key, key }, $push: { changes: change },
+        }, { upsert: true, session });
+        try { await append(); }
+        catch (error) {
+            if (session || error.code !== 11000) throw error;
+            await append();
+        }
+    }
 
     let madeNews = [];
     // Every saved edit, also those set aside while a Rework of that character is live (a roll back brings them back).
@@ -143,15 +176,36 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
         const rosterArt = method === 'GET' && parts[0] === 'art' && parts.length === 2;
         const admin = isAdmin(user);
         const newsRoute = parts[0] === 'news' && parts.length === 1;
+        const draftRoute = parts[0] === 'news' && parts[1] === 'draft' && parts.length === 2;
         if (newsRoute && !admin && method !== 'GET') return send(res, 403, { error: 'Only administrators can publish news.' });
         if (!admin && !rosterScript && !rosterArt && !newsRoute) {
             return send(res, 403, { error: 'Only administrators can use the character editor.' });
+        }
+        if (draftRoute) {
+            const store = collection(NEWS_POSTS);
+            if (!store) return send(res, 503, { error: 'News storage is unavailable right now.' });
+            if (method === 'GET') {
+                const draft = await store.findOne({ draft: true });
+                return send(res, 200, { draft: draft ? balanceDraft.compose(draft) : null });
+            }
+            if (method !== 'DELETE') return send(res, 405, { error: 'Method not allowed.' });
+            if (req.headers['sec-fetch-site'] === 'cross-site') return send(res, 403, { error: 'Manage drafts from Fantasy Arena.' });
+            const key = url.searchParams.get('key') || '';
+            const revision = Number(url.searchParams.get('revision'));
+            if (!BALANCE_KEY.test(key) || !Number.isSafeInteger(revision) || revision < 1) {
+                return send(res, 400, { error: 'Select a balance draft to delete.' });
+            }
+            return inBalanceOrder(async () => {
+                const removed = await store.deleteOne({ _id: key, draft: true, changes: { $size: revision } });
+                return removed.deletedCount ? send(res, 200, { ok: true })
+                    : send(res, 409, { error: 'The draft changed. Reopen it to review the latest version.' });
+            });
         }
         if (newsRoute) {
             const store = collection(NEWS_POSTS);
             if (!store) return send(res, 503, { error: 'News storage is unavailable right now.' });
             if (method === 'GET') {
-                const posts = await store.find({}, { projection: { _id: 0, createdBy: 0 } }).sort({ createdAt: -1, key: -1 }).toArray();
+                const posts = await store.find({ draft: { $ne: true } }, { projection: { _id: 0, createdBy: 0 } }).sort({ createdAt: -1, key: -1 }).toArray();
                 return send(res, 200, { posts });
             }
             if (method !== 'POST') return send(res, 405, { error: 'Method not allowed.' });
@@ -161,21 +215,46 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
             }
             let body;
             try {
-                body = JSON.parse((await readBody(req, 32 * 1024)).toString('utf8'));
+                body = JSON.parse((await readBody(req, MAX_JSON * 4)).toString('utf8'));
             } catch (error) {
                 return send(res, error.status || 400, { error: 'The news post could not be read.' });
             }
             const title = typeof body?.title === 'string' ? body.title.trim() : '';
             const content = typeof body?.content === 'string' ? body.content.trim() : '';
-            if (!title || !content || title.length > 120 || content.length > 6000 || /[\r\n]/.test(title)) {
-                return send(res, 400, { error: 'Enter a title up to 120 characters and a post up to 6,000 characters.' });
+            const isBalance = typeof body?.balanceKey === 'string' && BALANCE_KEY.test(body.balanceKey);
+            if (body?.balanceKey !== undefined && (!isBalance || !Number.isSafeInteger(body.revision) || body.revision < 1)) {
+                return send(res, 400, { error: 'Select the current balance draft to publish.' });
             }
+            const contentLimit = isBalance ? MAX_BALANCE_CONTENT : 6000;
+            if (!title || (!content && (!isBalance || body.content !== undefined)) || title.length > 120 || content.length > contentLimit || /[\r\n]/.test(title)) {
+                return send(res, 400, { error: `Enter a title up to 120 characters and a post up to ${contentLimit.toLocaleString('en-US')} characters.` });
+            }
+            const makePost = (key, text) => {
+                const createdAt = new Date().toISOString();
+                return { key, title, date: createdAt.slice(0, 10), createdAt,
+                    paragraphs: text.split(/\r?\n\s*\r?\n/).map(line => line.trim()).filter(Boolean) };
+            };
+            if (isBalance) return inBalanceOrder(async () => {
+                const key = body.balanceKey;
+                const entry = await store.findOne({ _id: key });
+                if (!entry || (entry.draft && entry.changes.length !== body.revision)) {
+                    return send(res, 409, { error: 'The draft changed. Reopen it to review the latest version.' });
+                }
+                if (!entry.draft) {
+                    const { _id, createdBy, ...post } = entry;
+                    return send(res, 201, { post });
+                }
+                const draft = balanceDraft.compose(entry);
+                const post = { ...makePost(key, content || draft.content), sections: draft.sections };
+                const result = await store.replaceOne({ _id: key, draft: true, changes: { $size: draft.revision } },
+                    { ...post, createdBy: user.username });
+                return result.matchedCount ? send(res, 201, { post })
+                    : send(res, 409, { error: 'The draft changed. Reopen it to review the latest version.' });
+            });
             // The same submission can be safely retried if a response was lost.
             const request = typeof body.request === 'string' && /^[a-f0-9-]{36}$/.test(body.request) ? body.request : randomUUID();
             const key = 'admin-' + request;
-            const createdAt = new Date().toISOString();
-            const post = { key, title, date: createdAt.slice(0, 10), createdAt,
-                paragraphs: content.split(/\r?\n\s*\r?\n/).map(line => line.trim()).filter(Boolean) };
+            const post = makePost(key, content);
             await store.updateOne({ _id: key }, { $setOnInsert: { ...post, createdBy: user.username } }, { upsert: true });
             const stored = await store.findOne({ _id: key });
             if (stored?.createdBy !== user.username) return send(res, 409, { error: 'Start a new post and try again.' });
@@ -243,10 +322,52 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
                 edit = tools.clean(id, body, problems);
                 if (problems.length) return send(res, 400, { error: problems.join(' ') });
             }
-            if (tools.isEmpty(edit)) await store.deleteOne({ id });
-            else await store.replaceOne({ id }, { ...edit, updatedBy: user.username, updatedAt: new Date() }, { upsert: true });
-            layOn(stored.filter((entry) => entry.id !== id).concat(tools.isEmpty(edit) ? [] : [edit]));
-            return send(res, 200, { ok: true, edit: tools.edits().find((entry) => entry.id === id) || null, edits: tools.edits() });
+            return inBalanceOrder(async () => {
+                const empty = tools.isEmpty(edit);
+                const news = collection(NEWS_POSTS);
+                const after = tools.editedCharacter(id, edit);
+                const changesFrom = previous => balanceDraft(tools.editedCharacter(id, previous), after);
+                const save = async session => {
+                    if (empty) await store.deleteOne({ id }, { session });
+                    else await store.replaceOne({ id }, { ...edit, updatedBy: user.username, updatedAt: new Date() }, { upsert: true, session });
+                };
+                const previous = await store.findOne({ id });
+                let change = changesFrom(previous);
+                let draftAdded = false;
+                let savedTogether = false;
+                if (change && news && withTransaction) {
+                    await prepareBalanceDrafts(news);
+                    try {
+                        draftAdded = await withTransaction(async session => {
+                            const current = await store.findOne({ id }, { session });
+                            change = changesFrom(current);
+                            await save(session);
+                            if (change) await appendBalanceChange(news, change, session);
+                            return Boolean(change);
+                        });
+                        savedTogether = true;
+                    } catch (error) {
+                        // A standalone MongoDB instance cannot use transactions. Keep the editor usable there.
+                        if (error.code !== 20 || !error.message.includes('Transaction numbers are only allowed')) throw error;
+                    }
+                }
+                if (!savedTogether) {
+                    if (change && news) await prepareBalanceDrafts(news);
+                    await save();
+                    if (change && news) {
+                        try {
+                            await appendBalanceChange(news, change);
+                            draftAdded = true;
+                        } catch (error) {
+                            console.error('Fantasy Arena could not append to the balance draft:', error);
+                        }
+                    }
+                }
+                layOn(stored.filter((entry) => entry.id !== id).concat(empty ? [] : [edit]));
+                const edits = tools.edits();
+                return send(res, 200, { ok: true, edit: edits.find((entry) => entry.id === id) || null, edits,
+                    balanceDraft: draftAdded, balanceDraftFailed: Boolean(change && !draftAdded) });
+            });
         }
         if (method === 'POST' && parts[0] === 'art' && parts.length === 1) {
             const art = collection(ART);

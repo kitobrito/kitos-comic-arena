@@ -14,6 +14,14 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-balance-news-drafts',
+    id: '6a211c110000000000000163',
+    date: '2026-12-30',
+    title: 'Balance changes can now be shared in one news post',
+    paragraphs: ['When admins save changes to skills or passives in Characters & Skills, the changes are added in order to one shared draft. Admins can review, edit, and publish it from Fantasy Arena news.'],
+    link: { text: 'Read Fantasy Arena news', href: '/fantasy#news-feed' },
+  },
+  {
     key: 'ff-arena-admin-publishing-and-effects',
     id: '6a211c110000000000000160',
     date: '2026-12-30',
