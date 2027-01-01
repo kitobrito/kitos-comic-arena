@@ -146,7 +146,7 @@ test('a turn that runs out of time passes, and surrendering ends a Ranked battle
 });
 
 test('nobody else queued: a stand-in from the shared bot list takes the seat and plays its turns', async () => {
-  const bots = { accounts: [{ username: 'Plastic', avatarUrl: 'assets/images/plastic.png', level: 7, wins: 18, losses: 12 }],
+  const bots = { accounts: [{ username: 'Plastic', avatarUrl: 'assets/images/plastic.png', level: 50, wins: 18, losses: 12 }],
     queueDelay: 20_000, minTurnDelay: 15_000, maxTurnDelay: 15_000 };
   const { call, clock } = setup({ bots });
   await call('kito', 'POST', '/queue', { mode: 'quick', team: ['warrior', 'monk', 'thief'] });
@@ -155,7 +155,7 @@ test('nobody else queued: a stand-in from the shared bot list takes the seat and
   clock.now += 10_000;
   const view = (await call('kito', 'GET', '/state')).body.match;
   assert.equal(view.mode, 'quick');
-  assert.deepEqual(view.players[1], { name: 'Plastic', avatarUrl: '/assets/images/plastic.png', level: 7, wins: 18, losses: 12 });
+  assert.deepEqual(view.players[1], { name: 'Plastic', avatarUrl: '/assets/images/plastic.png', level: 6, wins: 18, losses: 12 });
   // Play it out: kito passes every turn, the stand-in plays its own when its delay is up.
   let state = view;
   for (let step = 0; step < 400 && state.winner === null; step++) {

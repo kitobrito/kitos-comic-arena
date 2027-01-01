@@ -57,13 +57,13 @@ test('each level range gets kito\'s hat, and the number one player gets the Crys
   assert.ok(fs.existsSync(path.join(dir, 'art/rank-hats/crystal-sovereign.png')));
 });
 
-test('in practice you and the computer both wear your Ranked level\'s hat; local games have none', () => {
-  // kito, Dec 27: the enemy team's faces show hats too, so the practice computer wears the hat of your level.
+test('in practice the computer’s hat is capped at level 6 and local games have none', () => {
+  // The practice computer follows the player’s level only up to its cap.
   assert.equal(hats({ mode: 'bot' }, { me: { level: 23 } })(0).src, 'art/rank-hats/red-mage.png');
-  assert.equal(hats({ mode: 'bot' }, { me: { level: 23 } })(1).src, 'art/rank-hats/red-mage.png');
+  assert.equal(hats({ mode: 'bot' }, { me: { level: 23 } })(1).src, 'art/rank-hats/thief.png');
   assert.equal(hats({ mode: 'bot' })(0).src, 'art/rank-hats/adventurer.png');
   assert.equal(hats({ mode: 'bot' })(1).src, 'art/rank-hats/adventurer.png');
-  assert.equal(hats({ mode: 'bot' }, { me: { level: 50, top: true } })(1).src, 'art/rank-hats/holy-paladin.png');
+  assert.equal(hats({ mode: 'bot' }, { me: { level: 50, top: true } })(1).src, 'art/rank-hats/thief.png');
   // A new rank every 5 levels (kito, Dec 30): Dark Knight for 41-45, Holy Paladin from 46.
   assert.equal(hats({ mode: 'bot' }, { me: { level: 45 } })(0).src, 'art/rank-hats/dark-knight.png');
   assert.equal(hats({ mode: 'bot' }, { me: { level: 46 } })(0).src, 'art/rank-hats/holy-paladin.png');

@@ -1602,9 +1602,11 @@
       const player = battle.players?.[side];
       return player ? { level: player.level, top: Boolean(player.top) } : null;
     }
-    // Practice: you have your Ranked level (level 1 until you've played one), and the computer wears the hat of
-    // your level too, so both teams show one (kito, Dec 27).
-    if (battle.mode === 'bot') return { level: online.me?.level || 1, top: false };
+    // The player keeps their Ranked level. The practice opponent uses the bot level cap.
+    if (battle.mode === 'bot') {
+      const level = online.me?.level || 1;
+      return { level: side === 1 ? Ranks.botLevel(level) : level, top: false };
+    }
     return null;
   }
   function rankHat(side) {
