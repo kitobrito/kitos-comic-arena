@@ -450,6 +450,18 @@
     return `${points} Character Unlock Points${lockedUntil ? ` · earning paused until ${new Date(lockedUntil).toLocaleString()}` : ''}`;
   }
 
+  let missionRevision;
+  function syncMissions(next) {
+    if (!next || (missionRevision !== undefined && next.revision <= missionRevision)) return [];
+    const previouslyDone = missionState.done;
+    missionRevision = next.revision;
+    missionState = { ...missionState, ...M.normalize(next) };
+    if (!battle.game) renderSelect();
+    if ($('#missions-dialog').open) renderMissions();
+    return missionState.done.filter(id => !previouslyDone.includes(id))
+      .map(id => roster.find(fighter => fighter.mission?.id === id)).filter(Boolean);
+  }
+
   function syncUnlocks(next) {
     if (!next || next.revision < (unlockAccount?.revision || 0)) return;
     if (unlockAccount && ['revision', 'level', 'lockedUntil'].every(key => next[key] === unlockAccount[key])) return;
@@ -593,7 +605,7 @@
           el('p', { class: 'ff-hint' }, `Reward: ${fighter.name}`), missionBars(now), unlockOffer(fighter),
           !now.done && accessNote(fighter) ? el('p', { class: 'ff-mission-admin' }, accessNote(fighter)) : null));
     }) : [el('p', {}, 'No missions yet.')]),
-    el('p', { class: 'ff-hint' }, 'The Dark Elf trial, Barrett’s summon missions, and Character Unlock Points are saved to your account. Other mission progress is saved in this browser.'));
+    el('p', { class: 'ff-hint' }, `The Dark Elf trial, Barrett’s summon missions, and Character Unlock Points are saved to your account. ${window.FFArenaReleased ? 'Character mission progress is saved to your account.' : 'Other mission progress is saved in this browser.'}`));
   }
 
   function renderLegend() {
@@ -3713,7 +3725,7 @@
     const privateBattle = game.teams[0].some(fighterUnit => isPrivateFighter(fighterUnit.id));
     if (battle.mode === 'bot' && !privateBattle) { reportPractice(game, won); }
     // Mission goals and streaks are updated only for qualifying Ranked and Quick battles.
-    const moved = M && battle.mode !== 'tournament' && !privateBattle ? M.recordBattle(missionState, { roster, team: game.teams[viewSide()].map(fighterUnit => fighterUnit.id), mode: battle.mode, won, level: unlockAccount?.level || 1 }) : [];
+    const moved = M && !window.FFArenaReleased && battle.mode !== 'tournament' && !privateBattle ? M.recordBattle(missionState, { roster, team: game.teams[viewSide()].map(fighterUnit => fighterUnit.id), mode: battle.mode, won, level: unlockAccount?.level || 1 }) : [];
     if (moved.length) M.save(missionState);
     defaultInfo();
     $('#end-title').textContent = solo ? (won ? 'VICTORY' : 'DEFEAT') : `${battle.names[game.winner].toUpperCase()} WINS`;
@@ -3935,6 +3947,7 @@
     const state = given || (await api('state')).body;
     if (!state || !state.me) return;
     online.me = state.me;
+    syncMissions(state.missions);
     syncTrial(state.astosTrial);
     syncBarrettSummons(state.fatChocobo, state.titan);
     syncUnlocks(state.unlocks);
@@ -4125,6 +4138,9 @@
       const view = result.body?.match;
       if (result.ok) {
         online.me = result.body.me;
+        const completed = syncMissions(result.body.missions);
+        for (const fighter of completed) $('#end-mission').append(el('p', { class: 'ff-end-mission is-done' },
+          `Mission complete! ${fighter.name} is unlocked.`));
         syncTrial(result.body.astosTrial);
         syncBarrettSummons(result.body.fatChocobo, result.body.titan);
         syncUnlocks(result.body.unlocks);
@@ -4241,6 +4257,7 @@
   function renderNews() {
     $('#news-body').replaceChildren(...NEWS.map(post => el('article', {},
       el('h3', {}, post.title), el('time', { datetime: post.date }, new Date(`${post.date}T12:00:00`).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })),
+      post.author ? el('p', { class: 'ff-hint' }, `By ${post.author}`) : null,
       post.image ? el('img', { src: post.image.src, alt: post.image.alt }) : null,
       post.paragraphs.map(text => el('p', post.key.startsWith('balance-') ? { style: 'white-space: pre-line' } : {}, text)),
       (post.sections || []).map(newsSection),

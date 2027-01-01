@@ -1,6 +1,8 @@
 'use strict';
 
 const Missions = require('./missions.js');
+const { STARTING_POINTS } = require('./public-release.cjs');
+const { launchState } = require('./launch.cjs');
 const FIELD = 'finalFantasyArena.characterUnlocks';
 const LOCK_MS = 5 * 60 * 60 * 1000;
 const SURRENDERS_TO_LOCK = 3;
@@ -14,7 +16,7 @@ function walletOf(user, now) {
     const previous = stored(user) || {};
     const lockedUntil = Number(previous.lockedUntil) > now ? previous.lockedUntil : 0;
     return {
-        revision: number(previous.revision), points: number(previous.points),
+        revision: number(previous.revision), points: number(previous.points ?? (launchState.released() ? STARTING_POINTS : 0)),
         purchased: previous.purchased || [], lockedUntil,
         surrenderStreak: previous.lockedUntil && !lockedUntil ? 0 : number(previous.surrenderStreak),
         surrenderHistory: (previous.surrenderHistory || []).filter(entry => entry.at > now - LOCK_MS),

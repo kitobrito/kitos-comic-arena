@@ -30,6 +30,8 @@ const { canPlay, isPublic } = require('./permissions.cjs');
 const AstosTrial = require('./astos-trial.cjs');
 const BarrettSummons = require('./barrett-summons.cjs');
 const Missions = require('./missions.js');
+const AccountMissions = require('./account-missions.cjs');
+const { launchState } = require('./launch.cjs');
 const createCharacterUnlocks = require('./character-unlocks.cjs');
 
 const MODES = ['ranked', 'quick'];
@@ -189,12 +191,15 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         return team;
     }
     const validTeam = team => Array.isArray(team) && team.length === 3 && new Set(team).size === 3 && team.every(id => fighterIds().includes(id));
-    async function canFieldTeam(user, team) {
-        if (!team.includes(AstosTrial.FIGHTER)) return true;
-        const account = await getUsers()?.findOne?.({ username: user.username }) || user;
-        return AstosTrial.cleared(account);
+    async function lockedFighter(user, team, freshAccount) {
+        if (!launchState.released() && !team.includes(AstosTrial.FIGHTER)) return null;
+        const account = freshAccount || await getUsers()?.findOne?.({ username: user.username }) || user;
+        if (!launchState.released()) return AstosTrial.cleared(account) ? null : roster.find(fighter => fighter.id === AstosTrial.FIGHTER);
+        return roster.find(fighter => team.includes(fighter.id) && !AccountMissions.canUse(account, fighter, rankedOf(account).level));
     }
-    const astosLocked = () => ({ status: 403, body: { error: 'Defeat Astos in The Dark Elf trial before adding him to your team.' } });
+    const lockedTeam = fighter => ({ status: 403, body: { error: fighter.id === AstosTrial.FIGHTER
+        ? 'Defeat Astos in The Dark Elf trial before adding him to your team.'
+        : `Unlock ${fighter.name} before adding them to your team.` } });
 
 
     function createMatch(mode, players, teams, competition = null) {
@@ -279,6 +284,20 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         }
     }
 
+    async function settleMissions(match) {
+        if (!launchState.released() || match.result.missionsRecorded || !MODES.includes(match.mode)) return;
+        const users = getUsers();
+        if (!users) return;
+        try {
+            for (const [side, player] of match.players.entries()) {
+                if (!player.bot) await AccountMissions.record(users, player.name, match, side, account => rankedOf(account).level);
+            }
+            match.result.missionsRecorded = true;
+        } catch (error) {
+            console.error('Fantasy Arena could not save mission progress:', error.message);
+        }
+    }
+
     async function settleTrial(match) {
         if (match.result.trialRecorded || (!AstosTrial.qualifyingModes.has(match.mode) && match.mode !== AstosTrial.MODE)) return;
         const users = getUsers();
@@ -317,6 +336,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         if (match.result) {
             await settleTrial(match);
             await settleBarrettSummons(match);
+            await settleMissions(match);
             return settleUnlockPoints(match);
         }
         match.finishedAt = now();
@@ -324,6 +344,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         if (match.competition) return;
         await settleTrial(match);
         await settleBarrettSummons(match);
+        await settleMissions(match);
         if (match.mode === AstosTrial.MODE) return;
         // Every finished Ranked, Quick and Private battle goes to the character win rates (winrates.cjs), with
         // whether each side was a stand-in player.
@@ -423,6 +444,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         const me = await meOf(user, account);
         return {
             me, unlocks: unlocks.publicWallet(account, me.level, now()),
+            ...(launchState.released() ? { missions: AccountMissions.progressOf(account) } : {}),
             fatChocobo: BarrettSummons.progress(account),
             titan: BarrettSummons.titanProgress(account),
             astosTrial: AstosTrial.progress(account, roster.find(fighter => fighter.id === AstosTrial.FIGHTER)?.mission),
@@ -449,7 +471,8 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         if (!validTeam(body?.team)) return { status: 400, body: { error: 'Pick three different characters.' } };
         const account = await getUsers()?.findOne?.({ username: name });
         if (!account) return { status: 503, body: { error: 'Practice is unavailable right now.' } };
-        if (body.team.includes(AstosTrial.FIGHTER) && !AstosTrial.cleared(account)) return astosLocked();
+        const locked = await lockedFighter(user, body.team, account);
+        if (locked) return lockedTeam(locked);
         const mode = body.mode;
         if (!['practice', AstosTrial.MODE].includes(mode)) return { status: 400, body: { error: 'Pick Practice or the Astos trial.' } };
         if (mode === AstosTrial.MODE) {
@@ -473,7 +496,8 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         if (existing && existing.game.winner === null) return { status: 409, body: { error: 'You are already in a battle.' } };
         if (!MODES.includes(body?.mode)) return { status: 400, body: { error: 'Pick Ranked or Quick.' } };
         if (!validTeam(body?.team)) return { status: 400, body: { error: 'Pick three different characters.' } };
-        if (!await canFieldTeam(user, body.team)) return astosLocked();
+        const locked = await lockedFighter(user, body.team);
+        if (locked) return lockedTeam(locked);
         current.delete(name);
         waiting.delete(name);
         invites.delete(name);
@@ -540,7 +564,8 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         if (await competitiveBusy(name)) return competitionBlocked();
         if (inBattle(name)) return { status: 409, body: { error: 'You are already in a battle.' } };
         if (!validTeam(body?.team)) return { status: 400, body: { error: 'Pick three different characters.' } };
-        if (!await canFieldTeam(user, body.team)) return astosLocked();
+        const locked = await lockedFighter(user, body.team);
+        if (locked) return lockedTeam(locked);
         const wanted = typeof body?.to === 'string' ? body.to.trim() : '';
         if (!wanted || wanted.length > 64 || sameName(wanted, name)) return { status: 400, body: { error: 'Pick another player to invite.' } };
         // Names are found whatever their capitals (AceHunterIce, acehunterice).
@@ -571,7 +596,8 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         if (!theirs || !sameName(theirs.to, name)) return { status: 404, body: { error: 'That invite has ended.', state: await state(user) } };
         if (inBattle(name)) return { status: 409, body: { error: 'You are already in a battle.' } };
         if (!validTeam(body?.team)) return { status: 400, body: { error: 'Pick three different characters to accept.' } };
-        if (!await canFieldTeam(user, body.team)) return astosLocked();
+        const locked = await lockedFighter(user, body.team);
+        if (locked) return lockedTeam(locked);
         await startPrivate(from, theirs, await freshProfile(user), body.team);
         return { status: 200, body: await state(user) };
     }
@@ -732,8 +758,10 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
                 if (competition.players.some(inBattle)) return null;
                 const users = await Promise.all(competition.players.map(username => getUsers().findOne({ username })));
                 if (!users.every(canPlay)) return null;
-                if (competition.teams.some((team, side) => team.includes(AstosTrial.FIGHTER) && !AstosTrial.cleared(users[side]))) {
-                    return { id: competition.id, ended: true, void: true, reason: 'A locked team includes Astos, who now requires clearing The Dark Elf trial.' };
+                for (const [side, team] of competition.teams.entries()) {
+                    if (await lockedFighter(users[side], team, users[side])) {
+                        return { id: competition.id, ended: true, void: true, reason: 'A locked team contains a character the player has not unlocked.' };
+                    }
                 }
                 match = createMatch('tournament', users.map(profileOf), competition.teams, competition);
                 match.players.forEach(player => { waiting.delete(player.name); invites.delete(player.name); });

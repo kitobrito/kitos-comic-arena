@@ -10396,8 +10396,10 @@ const fantasyTournaments = require('./competitive/service.cjs')({
         const unlocked = new Set(createFinalFantasyMatchmaking.purchasedCharacters(user));
         if (fantasyArenaPermissions.isAdmin(user)) finalFantasyEditor.adminUnlocks().forEach(id => unlocked.add(id));
         if (fantasyArenaPermissions.isTester(user)) finalFantasyEditor.testerUnlocks().forEach(id => unlocked.add(id));
-        return { ...createFinalFantasyMatchmaking.tournamentProfile(user),
-            unlocked: fantasyTournamentRoster.filter(fighter => !fighter.mission || unlocked.has(fighter.id)).map(fighter => fighter.id) };
+        const profile = createFinalFantasyMatchmaking.tournamentProfile(user);
+        const accountMissions = require('./prototypes/final-fantasy-arena/account-missions.cjs');
+        return { ...profile, unlocked: fantasyTournamentRoster.filter(fighter => fantasyLaunch.released()
+            ? accountMissions.canUse(user, fighter, profile.level) : !fighter.mission || unlocked.has(fighter.id)).map(fighter => fighter.id) };
     },
     battles: {
         ...finalFantasyMatchmaking.competition,
@@ -10430,11 +10432,12 @@ const finalFantasyEditor = require('./prototypes/final-fantasy-arena/editor.cjs'
 });
 app.use('/fantasy-arena/editor', finalFantasyEditor);
 // Its character maker: administrators build characters on the site; kito adds their art and launches them (maker.cjs).
-app.use('/fantasy-arena/maker', require('./prototypes/final-fantasy-arena/maker.cjs')({
+const finalFantasyMaker = require('./prototypes/final-fantasy-arena/maker.cjs')({
     resolveUser: getSessionUserFromRequest,
     getCollection: (name) => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null),
     editor: finalFantasyEditor,
-}));
+});
+app.use('/fantasy-arena/maker', finalFantasyMaker);
 const { launchState: fantasyLaunch, createLaunchHandler } = require('./prototypes/final-fantasy-arena/launch.cjs');
 app.all('/fantasy-arena/launch-status', express.json({ limit: '1kb' }), createLaunchHandler({
     getCollection: () => appStateCollection,
@@ -21338,7 +21341,16 @@ app.use((error, req, res, next) => {
 
 const startServer = async () => {
     await initDb();
+    if (process.env.FANTASY_ARENA_RELEASE_2027 === '1') {
+        const { launchPublicRelease } = require('./prototypes/final-fantasy-arena/public-release.cjs');
+        const db = mongoClient.db(DATABASE_NAME);
+        await mongoClient.withSession(session => launchPublicRelease({
+            users: usersCollection, appState: appStateCollection, session,
+            madeCharacters: db.collection('ff_made_characters'), news: db.collection('ff_news_posts'),
+        }));
+    }
     await fantasyLaunch.refresh(appStateCollection);
+    if (fantasyLaunch.released()) await finalFantasyMaker.refresh();
     setInterval(() => void fantasyLaunch.refresh(appStateCollection), 5000).unref();
     try {
         await arenaChat.start();
