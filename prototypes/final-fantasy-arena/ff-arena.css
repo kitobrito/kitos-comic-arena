@@ -2390,3 +2390,19 @@ body.ff-hide-field .ff-card.is-dead .ff-card-tags { display: none; }
 .ff-summon-options img { width: 100%; image-rendering: pixelated; }
 .ff-summon-options small { display: block; }
 #barrett-summon-dialog { max-height: calc(100dvh - 1rem); overflow: auto; }
+
+.pb-actor.is-dueling > .pb-sheet, .pb-actor.is-dueling > .pb-still { visibility: hidden; }
+
+.pb-chaos {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  top: 4px;
+  padding: 2px 4px;
+  color: #f5dcff;
+  background: #261541e8;
+  border: 1px solid #a179ca;
+  border-radius: 3px;
+  font: 600 9px/1.1 system-ui, sans-serif;
+  white-space: nowrap;
+}

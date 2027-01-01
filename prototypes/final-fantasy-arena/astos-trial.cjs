@@ -54,7 +54,7 @@ const skill = (key, name, description, cost, cooldown, classes, target, effects,
 });
 const attackSkills = [
     skill('beam', 'Dual Rune Beam', 'Deals 20 damage to one enemy for 3 turns. Ends if Piscodemon uses a new skill.',
-        ['intelligence', 'intelligence'], 3, ['Magical', 'Channeled'], 'enemy',
+        ['intelligence'], 3, ['Magical', 'Channeled'], 'enemy',
         [{ type: 'channel', amount: 20, turns: 3 }], { anim: 'beam', windup: 'cast', beam: 'beam-fx' }),
     skill('tentacle', 'Tentacle Grab', 'Deals 20 damage to one enemy and stuns their Physical and Magical skills for 1 turn.',
         ['strength'], 2, ['Magical', 'Instant'], 'enemy',
@@ -73,10 +73,10 @@ const mending = skill('mending', 'Simple Water Mending', 'Heals Piscodemon or on
 function encounterRoster(roster) {
     const boss = roster.find(fighter => fighter.id === FIGHTER);
     const npc = (id, support) => ({
-        id, name: 'Piscodemon', group: 'villain', job: 'Boss', hpMax: 80, portrait: 'art/piscodemon-face.png',
+        id, name: 'Piscodemon', group: 'villain', job: 'Boss', hpMax: 100, portrait: 'art/piscodemon-face.png',
         render: 'art/piscodemon-render.png', sprite, skills: [...attackSkills, support],
     });
-    return [...roster.filter(fighter => fighter.id !== FIGHTER), { ...boss, hpMax: 140 },
+    return [...roster.filter(fighter => fighter.id !== FIGHTER), { ...boss, hpMax: 200 },
         npc(TEAM[0], shield), npc(TEAM[2], mending)];
 }
 
