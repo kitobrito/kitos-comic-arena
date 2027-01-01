@@ -60,6 +60,28 @@ test('Garland is absent from the public roster and has local art for every appro
     }
 });
 
+test('Garland unlocks at Black Mage rank after a separate four-win streak with each Fiend', () => {
+    const missions = require(folder + 'missions.js');
+    const { forLevel } = require(folder + 'ranks.js');
+    const state = missions.fresh();
+    const fight = (team, won = true, mode = 'ranked', level = 16) => missions.recordBattle(state, {
+        roster: [garland], team, mode, won, level,
+    });
+    assert.equal(garland.mission.name, 'The Former Knight of Cornelia');
+    assert.equal(forLevel(garland.mission.minLevel).name, 'Black Mage');
+    assert.deepEqual(garland.mission.characters, ['lich', 'marilith', 'kraken', 'tiamat']);
+    assert.deepEqual(fight(['lich'], true, 'ranked', 15), []);
+    assert.deepEqual(fight(['lich'], true, 'practice'), []);
+    fight(['lich', 'marilith']);
+    fight(['lich'], false);
+    assert.deepEqual(missions.progress(state, garland).each.map(entry => entry.count), [0, 1, 0, 0]);
+    for (let win = 0; win < 4; win++) fight(['lich', 'marilith', 'kraken'], true, 'quick');
+    assert.equal(missions.unlocked(state, garland, 16), false);
+    fight(['lich', 'tiamat'], false);
+    for (let win = 0; win < 4; win++) fight(['tiamat']);
+    assert.equal(missions.unlocked(state, garland, 16), true);
+});
+
 test('Chaos grows once on either side’s turn, changes the third skill and caps without raising attack damage', () => {
     const { game, knight } = setup();
     knight.hp = 20;
@@ -229,10 +251,42 @@ test('admins can save Garland’s alternate forms in approvals without adding hi
     const pending = (await request('/approval', 'admin')).body.entries.find(entry => entry.fighter.id === garland.id);
     assert.equal(pending.status, 'pending');
     const fighter = structuredClone(pending.fighter);
+    fighter.mission = { name: 'Ignored simple approval fields', wins: 1, character: 'lich' };
     fighter.skills[2].tools[0].effects[0].amount = 21;
     const saved = await request('/approval/garland', 'admin', { revision: 0, action: 'pending', fighter });
     assert.equal(saved.status, 200);
     assert.equal(saved.body.entry.fighter.skills[2].tools[0].effects[0].amount, 21);
+    assert.deepEqual(saved.body.entry.fighter.mission, garland.mission);
     assert.deepEqual((await request('/launched.json', 'admin')).body.launched, []);
     assert.deepEqual(maker.news(), []);
+});
+
+test('releasing an older Garland approval carries the new mission into the roster and announcement', async () => {
+    const fighter = structuredClone(garland);
+    delete fighter.mission;
+    delete fighter.unlock;
+    fighter.missionOptional = true;
+    let entry = { _id: 'approval-garland', status: 'waiting', kind: 'new', revision: 2, fighter };
+    const store = {
+        client: { withSession: run => run({ withTransaction: callback => callback() }) },
+        find: query => ({ toArray: async () => entry.status === query.status ? [entry] : [] }),
+        findOne: async query => query._id === entry._id && query.revision === entry.revision ? structuredClone(entry) : null,
+        replaceOne: async (query, changed) => { assert.equal(query._id, entry._id); entry = changed; },
+    };
+    const maker = require(folder + 'maker.cjs')({
+        resolveUser: async () => ({ username: 'kito', role: 'admin' }),
+        getCollection: name => name === 'ff_made_characters' ? store : null,
+        editor: { setLaunched() {} }, retryMs: 0,
+    });
+    const status = await new Promise(resolve => {
+        maker({ method: 'POST', url: '/approval/batch', body: { action: 'release', items: [{ id: entry._id, revision: 2 }] } }, {
+            setHeader() {}, end() { resolve(this.statusCode); },
+        });
+    });
+    assert.equal(status, 200);
+    assert.equal(entry.status, 'live');
+    assert.deepEqual(entry.fighter.mission, garland.mission);
+    assert.equal(entry.fighter.missionOptional, undefined);
+    assert.match(entry.news.paragraphs[0], /The Former Knight of Cornelia.*Black Mage rank.*Tiamat/);
+    assert.equal(entry.news.link.href, '/fantasy/characters?character=garland');
 });

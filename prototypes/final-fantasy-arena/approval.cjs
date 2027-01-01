@@ -48,6 +48,8 @@ function edit(base, body, roster) {
       if (effect.cap < effect.amount) fail('Maximum damage must cover base damage.');
     }
   }
+  // The simple approval form cannot represent separate streaks. Keep the full mission from the character definition.
+  if (base.mission?.each) return f;
   delete f.mission;
   delete f.unlock;
   const m = body.mission;
@@ -137,7 +139,12 @@ module.exports = async function approval({
             status: entry?.rangerReview ? entry.status : 'pending' };
         }
         if (!entry) return { fighter, status: 'pending', revision: 0 };
-        return { ...entry, fighter: refreshSoraSprite(entry.fighter) };
+        const reviewed = refreshSoraSprite(entry.fighter);
+        if (fighter.mission?.each && ['pending', 'waiting', 'changes', 'scheduled'].includes(entry.status)) {
+          const { mission, unlock, missionOptional } = fighter;
+          return { ...entry, fighter: { ...reviewed, mission, unlock, missionOptional } };
+        }
+        return { ...entry, fighter: reviewed };
       }),
     );
     for (const draft of drafts)

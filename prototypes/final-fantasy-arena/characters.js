@@ -172,17 +172,20 @@
     }
     var bar = el('div', 'ff-chars-bar');
     if (adminUnlock.admin) {
-      var edit = button('Edit this character', 'ff-chars-primary');
-      edit.addEventListener('click', function () { openEditor(id); });
-      if (!T) { edit.disabled = true; bar.appendChild(el('span', 'ff-chars-note', 'The editor could not load. Refresh the page to try again.')); }
-      // Characters launched or reworked in the character maker are changed there, with a Rework.
+      var makerUrl = '/fantasy/maker?rework=' + encodeURIComponent(id);
+      var edit;
       if (fighter.made || fighter.reworked) {
-        edit.disabled = true;
-        bar.appendChild(el('span', 'ff-chars-note', (fighter.made ? 'Made' : 'Reworked') + ' in the character maker: change them there with a Rework.'));
+        edit = el('a', 'ff-chars-button ff-chars-primary', 'Edit this character');
+        edit.href = makerUrl;
+        bar.appendChild(el('span', 'ff-chars-note', 'Opens this character in the Character Maker for a rework.'));
+      } else {
+        edit = button('Edit this character', 'ff-chars-primary');
+        edit.addEventListener('click', function () { openEditor(id); });
+        if (!T) { edit.disabled = true; bar.appendChild(el('span', 'ff-chars-note', 'The editor could not load. Refresh the page to try again.')); }
+        var maker = el('a', 'ff-chars-button', 'Rework in the maker');
+        maker.href = makerUrl;
+        bar.appendChild(maker);
       }
-      var maker = el('a', 'ff-chars-button', 'Rework in the maker');
-      maker.href = '/fantasy/maker';
-      bar.appendChild(maker);
       bar.prepend(edit);
     }
     // Admins: the arena's balance suggestions, with how many are new.
@@ -756,12 +759,12 @@
     if (!window.FFArenaMaker) {
       catalogLoading = catalogLoading || new Promise(function (resolve, reject) {
         var script = el('script');
-        script.src = '/fantasy-arena/maker-catalog.js?v=33';
-        script.onload = resolve;
+        script.src = '/fantasy-arena/maker-catalog.js?v=38';
+        script.onload = function () { if (window.FFArenaMaker) resolve(); else reject(); };
         script.onerror = reject;
         document.head.appendChild(script);
       });
-      catalogLoading.then(function () { openEditor(id); }).catch(function () {
+      catalogLoading.then(function () { if (state.selected === id && !state.editing) openEditor(id); }).catch(function () {
         catalogLoading = null;
         window.alert('The effect editor could not load. Try opening the editor again.');
       });

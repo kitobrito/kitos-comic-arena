@@ -25,7 +25,13 @@ const soul = move('soul-of-chaos', 'Soul of Chaos', [...red, ...red], 3, [...mag
     'Isolates Garland and one enemy for 3 turns. Neither can act or interact with other fighters. Each turn, Garland deals 10 piercing damage to that enemy and heals 10 HP. This cannot be countered, reflected, removed or ignored. It ends early if either character dies.',
     [{ type: 'garlandDuel', amount: 10, heal: 10, turns: 3 }]);
 const garland = {
-    id: 'garland', name: 'Garland (FFI)', group: 'villain', job: 'Boss', hpMax: 100, mainAether: 'strength', missionOptional: true,
+    id: 'garland', name: 'Garland (FFI)', group: 'villain', job: 'Boss', hpMax: 100, mainAether: 'strength',
+    unlock: 'Mission: The Former Knight of Cornelia',
+    mission: {
+        id: 'garland', name: 'The Former Knight of Cornelia', minLevel: 16, wins: 4, each: true,
+        characters: ['lich', 'marilith', 'kraken', 'tiamat'], modes: ['ranked', 'quick'],
+        text: 'At Black Mage rank (level 16), earn a separate 4-win streak in Ranked or Quick with each of these characters on your team: Lich, Marilith, Kraken, and Tiamat.',
+    },
     description: 'An armored knight who draws the enemy into battle with him, recovers health as combat goes on, and protects his allies by keeping the most dangerous foe occupied.',
     portrait: 'art/garland-face-pixel.png', render: 'art/garland-full-body-pixel.png',
     sprite: {
