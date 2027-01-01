@@ -10418,9 +10418,11 @@ const finalFantasySocial = require('./prototypes/final-fantasy-arena/social.cjs'
     clanLevelFor: deriveClanLadderStateFromExperience,
 });
 app.use('/fantasy-arena/social', finalFantasySocial);
-// Its character editor (Characters & Skills page): saved changes and pictures live in the database and are laid on
-// the characters for new battles and every page. Mounted before the file handler, like the games above.
+// The editor keeps character changes in MongoDB and stores new picture files on the Render disk when mounted.
+const renderDataMounted = process.env.RENDER === 'true' && fs.existsSync('/proc/self/mountinfo') &&
+    fs.readFileSync('/proc/self/mountinfo', 'utf8').split('\n').some(line => line.split(' ')[4] === '/var/data');
 const finalFantasyEditor = require('./prototypes/final-fantasy-arena/editor.cjs')({
+    pictureDirectory: process.env.FF_PICTURE_DIRECTORY || (renderDataMounted ? '/var/data/ff-character-pictures' : null),
     resolveUser: getSessionUserFromRequest,
     tournamentPreview: fantasyTournamentPreview,
     getCollection: (name) => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null),

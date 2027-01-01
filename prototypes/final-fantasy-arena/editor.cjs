@@ -5,7 +5,7 @@
  * Works like Shinobi Arena's editor (shinobi-editor.cjs): an administrator's changes to a character are saved in
  * the database (ff_character_edits, one document per character) and laid on top of roster.js by
  * character-edits.js, here for online battles and in every page that loads editor/edits.js. Uploaded pictures go in
- * ff_character_edit_art and are served at editor/art/<id>.<ext>. A saved change reaches new battles straight away,
+ * ff_character_edit_art or a persistent disk and are served at editor/art/<id>.<ext>. A saved change reaches new battles straight away,
  * without a deploy; a battle already under way keeps the characters it started with (matchmaking.cjs).
  *
  *   GET    edits.js           character-edits.js and the saved edits, for pages to load after roster.js
@@ -25,6 +25,7 @@
  * runs in tests and before the site's body parser.
  */
 const fs = require('node:fs');
+const { mkdir, readFile, rename, unlink, writeFile } = require('node:fs/promises');
 const path = require('node:path');
 const { createHash, randomUUID } = require('node:crypto');
 const tools = require('./character-edits.js');
@@ -59,6 +60,7 @@ const TOURNAMENT_NEWS = [{
 const ADMIN_UNLOCKED_FROM_THE_START = ['soldier-of-light', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'warmech'];
 const { canPlay, isAdmin, isTester } = require('./permissions.cjs');
 const PICTURE_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
+const PICTURE_CONTENT_TYPES = Object.fromEntries(Object.entries(PICTURE_TYPES).map(([type, extension]) => [extension, type]));
 const MAX_PICTURE = 4 * 1024 * 1024;
 const PICTURE_TIMEOUT_MS = 15_000;
 const PICTURE_STORE_ERRORS = new Set([
@@ -84,8 +86,21 @@ function readBody(req, limit) {
     });
 }
 
+async function writePicture(directory, filename, data) {
+    await mkdir(directory, { recursive: true });
+    const destination = path.join(directory, filename);
+    const temporary = destination + '.' + randomUUID() + '.tmp';
+    try {
+        await writeFile(temporary, data, { flag: 'wx', flush: true });
+        await rename(temporary, destination);
+    } catch (error) {
+        await unlink(temporary).catch(() => {});
+        throw error;
+    }
+}
+
 module.exports = function createFinalFantasyEditor({ resolveUser, getCollection = () => null, withTransaction, retryMs = 5000,
-    tournamentPreview = false }) {
+    tournamentPreview = false, pictureDirectory }) {
     const collection = (name) => getCollection(name) || null;
     const moduleText = fs.readFileSync(path.join(__dirname, 'character-edits.js'), 'utf8');
     const moduleVersion = createHash('sha1').update(moduleText).digest('base64url').slice(0, 8);
@@ -198,6 +213,7 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
         const method = req.method;
         const rosterScript = method === 'GET' && parts[0] === 'edits.js' && parts.length === 1;
         const rosterArt = method === 'GET' && parts[0] === 'art' && parts.length === 2;
+        const pictureUpload = method === 'POST' && parts[0] === 'art' && parts.length === 1;
         const admin = isAdmin(user);
         const newsRoute = parts[0] === 'news' && parts.length === 1;
         const draftRoute = parts[0] === 'news' && parts[1] === 'draft' && parts.length === 2;
@@ -285,7 +301,7 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
             const { _id, createdBy, ...published } = stored;
             return send(res, 201, { post: published });
         }
-        if (!loaded) await load();
+        if (!loaded && !rosterArt && !pictureUpload) await load();
 
         if (rosterScript) {
             const tester = isTester(user);
@@ -298,14 +314,24 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
         }
         if (rosterArt) {
             const match = /^([a-f0-9]{24})\.(png|jpg|webp|gif)$/.exec(parts[1]);
+            if (!match) return send(res, 404, { error: 'Not found.' });
+            const headers = { 'Content-Type': PICTURE_CONTENT_TYPES[match[2]],
+                'Cache-Control': 'private, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' };
+            if (pictureDirectory) {
+                try {
+                    const bytes = await readFile(path.join(pictureDirectory, match[0]));
+                    return send(res, 200, bytes, headers);
+                } catch (error) {
+                    if (error.code !== 'ENOENT') throw error;
+                }
+            }
             const art = collection(ART);
-            if (!match || !art) return send(res, 404, { error: 'Not found.' });
+            if (!art) return send(res, 404, { error: 'Not found.' });
             const picture = await art.findOne({ _id: match[1] }, { timeoutMS: PICTURE_TIMEOUT_MS });
             if (!picture) return send(res, 404, { error: 'Not found.' });
             // The database hands back a Binary (its bytes in .buffer); the test stand-in keeps the Buffer itself.
             const bytes = Buffer.isBuffer(picture.data) ? picture.data : Buffer.from(picture.data.buffer ?? picture.data);
-            return send(res, 200, bytes,
-                { 'Content-Type': picture.type, 'Cache-Control': 'private, max-age=31536000, immutable' });
+            return send(res, 200, bytes, { ...headers, 'Content-Type': picture.type });
         }
         if (method === 'GET' && parts[0] === 'characters' && parts.length === 1) {
             return send(res, 200, { ok: true, saving: Boolean(collection(EDITS)), edits: tools.edits(), adminUnlocks: adminUnlocks(), testerUnlocks: testerUnlocks() });
@@ -402,9 +428,7 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
                     balanceDraft: draftAdded, balanceDraftFailed: Boolean(change && !draftAdded) });
             });
         }
-        if (method === 'POST' && parts[0] === 'art' && parts.length === 1) {
-            const art = collection(ART);
-            if (!art) return send(res, 503, { error: 'The database is not connected, so pictures cannot be saved.' });
+        if (pictureUpload) {
             const type = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
             const extension = PICTURE_TYPES[type];
             if (!extension) return send(res, 415, { error: 'Pictures must be PNG, JPG, WEBP or GIF.' });
@@ -414,6 +438,19 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
             }
             if (!data.length) return send(res, 400, { error: 'The picture was empty.' });
             const id = createHash('sha1').update(data).digest('hex').slice(0, 24);
+            const filename = `${id}.${extension}`;
+            const result = { ok: true, path: `editor/art/${filename}` };
+            if (pictureDirectory) {
+                try {
+                    await writePicture(pictureDirectory, filename, data);
+                } catch (error) {
+                    console.error('Fantasy Arena picture disk write failed:', error);
+                    return send(res, 503, { error: 'Picture storage is unavailable. Try uploading the picture again later.' });
+                }
+                return send(res, 200, result);
+            }
+            const art = collection(ART);
+            if (!art) return send(res, 503, { error: 'The database is not connected, so pictures cannot be saved.' });
             const update = { $setOnInsert: { type, data, uploadedBy: user.username, uploadedAt: new Date() } };
             const savePicture = () => art.updateOne({ _id: id }, update, { upsert: true, timeoutMS: PICTURE_TIMEOUT_MS });
             try {
@@ -429,7 +466,7 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
                     return send(res, 503, { error: 'The picture storage connection timed out. Try uploading the same picture again.' });
                 }
             }
-            return send(res, 200, { ok: true, path: `editor/art/${id}.${extension}` });
+            return send(res, 200, result);
         }
         return send(res, 404, { error: 'Not found.' });
     }
