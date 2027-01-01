@@ -231,6 +231,11 @@ test('only admins may review, comments persist, a mission is mandatory and stale
   const result = await request(data);
   assert.equal(result.entry.history.length, 1);
   assert.equal(result.entry.fighter.skills[0].effects[0].iron, 20);
+  const saved = store.docs.get('approval-ranger').fighter;
+  saved.skills[1].description = 'Custom note. Each consecutive turn an enemy receives damage from this skill, its damage against them increases by 10.';
+  const reviewed = (await request()).entries[0].fighter;
+  assert.match(reviewed.skills[1].description, /^Custom note.*capped at 20 total/);
+  assert.equal(reviewed.skills[0].effects[0].iron, 20);
   assert.equal(handler.news().length, 0);
   fighter.mission = { name: 'Practice', wins: 2, character: 'warrior' };
   data.revision++;
