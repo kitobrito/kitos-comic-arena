@@ -58,6 +58,7 @@ const TOURNAMENT_NEWS = [{
 }];
 // Mission characters administrators can play from the start until someone switches them off (kito, Dec 26).
 const ADMIN_UNLOCKED_FROM_THE_START = ['soldier-of-light', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'warmech'];
+const { launchState } = require('./launch.cjs');
 const { canPlay, isAdmin, isTester, canPreviewRanger } = require('./permissions.cjs');
 const rangerTemplate = require('./ranger.cjs');
 const updateBarrageText = require('./ranger-barrage.cjs');
@@ -151,15 +152,17 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
     // character before this switch existed (kito, Dec 29).
     let testerSwitches = new Map();
     function adminUnlocks() {
+        if (launchState.released()) return [];
         return roster.filter((fighter) => fighter.mission && !fighter.mission.encounter && (switches.has(fighter.id)
             ? switches.get(fighter.id) : ADMIN_UNLOCKED_FROM_THE_START.includes(fighter.id))).map((fighter) => fighter.id);
     }
     function testerUnlocks() {
+        if (launchState.released()) return [];
         return roster.filter((fighter) => fighter.mission && !fighter.mission.encounter && (testerSwitches.has(fighter.id) ? testerSwitches.get(fighter.id) : true))
             .map((fighter) => fighter.id);
     }
     function stamp() {
-        version = createHash('sha1').update(JSON.stringify([tools.edits(), tools.launched(), madeNews, adminUnlocks(), testerUnlocks()])).digest('base64url').slice(0, 16);
+        version = createHash('sha1').update(JSON.stringify([tools.edits(), tools.launched(), madeNews, adminUnlocks(), testerUnlocks(), launchState.released()])).digest('base64url').slice(0, 16);
     }
     function layOn(list, launched) {
         stored = list;
@@ -309,7 +312,7 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
         if (rosterScript) {
             const tester = isTester(user);
             const preview = canPreviewRanger(user);
-            const etag = `"${moduleVersion}-${version}-${Number(admin)}${Number(tester)}"`;
+            const etag = `"${moduleVersion}-${version}-${Number(admin)}${Number(tester)}${Number(launchState.released())}"`;
             if (!preview && req.headers['if-none-match'] === etag) { res.statusCode = 304; res.setHeader('ETag', etag); return res.end(); }
             let previewLine = '';
             if (preview) {
@@ -326,7 +329,7 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
                 previewLine = `globalThis.FFArenaPrivateFighter = ${JSON.stringify(ranger)};\n`;
             }
             // Both lists go to administrators and testers, so the mission box can say who a character is open to.
-            const unlockLine = `globalThis.FFArenaAdminUnlock = ${JSON.stringify({ admin, ids: adminUnlocks(), tester, testerIds: testerUnlocks() })};`;
+            const unlockLine = `globalThis.FFArenaReleased = ${launchState.released()};\nglobalThis.FFArenaAdminUnlock = ${JSON.stringify({ admin, ids: adminUnlocks(), tester, testerIds: testerUnlocks() })};`;
             return send(res, 200, `${moduleText}\nglobalThis.FFArenaMadeNews = ${JSON.stringify(madeNews)};\nglobalThis.FFArenaEdits.apply(globalThis.FFArenaRoster.roster, ${JSON.stringify(tools.edits())}, ${JSON.stringify(tools.launched())});\n${unlockLine}\n${previewLine}`,
                 { 'Content-Type': 'text/javascript; charset=utf-8', Vary: 'Cookie', ...(preview ? {} : { 'Cache-Control': 'private, no-cache', ETag: etag }) });
         }

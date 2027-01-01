@@ -191,7 +191,7 @@
     var article = el('section', 'news-post ff-home-news-post');
     article.id = 'news-' + post.key;
     article.appendChild(el('h2', 'ff-home-news-title', post.title));
-    article.appendChild(el('p', 'byline', '» ' + formatDate(post.date).toUpperCase() + ' BY ARENA TEAM'));
+    article.appendChild(el('p', 'byline', '» ' + formatDate(post.date).toUpperCase() + ' BY ' + (post.author || 'ARENA TEAM')));
     if (post.image) article.appendChild(img(post.image.src, post.image.alt, 'ff-home-news-image'));
     post.paragraphs.forEach(function (text) {
       article.appendChild(el('p', post.key.startsWith('balance-') ? 'ff-news-balance-copy' : '', text));

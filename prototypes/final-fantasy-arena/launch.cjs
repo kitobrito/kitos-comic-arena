@@ -12,6 +12,7 @@ function createLaunchState({ envPublic = () => process.env.FANTASY_ARENA_PUBLIC 
         live: envPublic() || saved.launched === true,
         maintenance: saved.maintenance,
         revision: saved.revision,
+        ...(saved.release ? { release: saved.release } : {}),
     });
 
     function accept(doc) {
@@ -51,7 +52,7 @@ function createLaunchState({ envPublic = () => process.env.FANTASY_ARENA_PUBLIC 
         return accept(doc);
     }
 
-    return { status, refresh, change };
+    return { status, refresh, change, released: () => Boolean(saved.release) };
 }
 
 const launchState = createLaunchState();
@@ -81,4 +82,4 @@ function createLaunchHandler({ getCollection, resolveUser, isAdmin, requestOrigi
     };
 }
 
-module.exports = { launchState, createLaunchState, createLaunchHandler };
+module.exports = { LAUNCH_KEY: KEY, launchState, createLaunchState, createLaunchHandler };

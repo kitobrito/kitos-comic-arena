@@ -9,7 +9,7 @@
   if (typeof module === 'object' && module.exports) module.exports = missions;
   else root.FFArenaMissions = missions;
 }(typeof globalThis !== 'undefined' ? globalThis : this, () => {
-  const KEY = 'ff-arena-missions-v1';
+  const KEY = globalThis.FFArenaReleased ? 'ff-arena-missions-live-v1' : 'ff-arena-missions-v1';
 
   const fresh = () => ({ wins: {}, done: [] });
   function normalize(state) {
