@@ -94,7 +94,7 @@ test('the announcement is ready but held back while the arena is private', async
     'Passive: Jack of All Trades.', 'Sword Slice.', 'Cure.', 'Temper.', 'Haste.', 'Fira.', 'Thundera.', 'Blizzard.',
     'Silence.', 'Regen. For 2 turns, heals your entire team 20HP and cleanses their harmful affliction skills each turn. The turn it is used, your entire team also gains 15 points of destructible defense for 1 turn. Cost: 1 Random, 1 Random. Cooldown: 3. Classes: Tactical, Control.',
     'Life.', 'Blink.', 'cleanses all affliction skills from them', 'maximum of 10 combo points',
-    'Vampire Lord (FFI), Unlock: Win 8 battles with a job character on your team: practice, Quick and Ranked wins all count.', 'Vampire Claw.', 'Gaze (Dazzle).', 'Vampire Bite.', 'Flee.',
+    'Vampire Lord (FFI), Unlock: Win 8 battles with a job character on your team: Quick and Ranked wins count.', 'Vampire Claw.', 'Gaze (Dazzle).', 'Vampire Bite.', 'Flee.',
     'Swarm of Bats. Vampire Lord becomes invulnerable for 2 turns']) assert.ok(kitText.includes(line), line);
   assert.ok(!/ [-–—] /.test(kitText), 'no dashes');
   assert.ok(!/\bMonk\b/.test(kitText.replace('under the name Monk', '')), 'the post calls him the Black Belt');
@@ -266,18 +266,19 @@ test('the Vampire Lord is locked behind his mission: 8 wins with a job character
   assert.ok(roster.filter(fighter => fighter.group === 'job' && !fighter.mission).every(fighter => M.unlocked(state, fighter)));
   // Local games, losses and a team with no job character don't count.
   assert.deepEqual(M.recordBattle(state, { roster, team: ['warrior', 'monk', 'thief'], mode: 'local', won: true }), []);
-  assert.deepEqual(M.recordBattle(state, { roster, team: ['warrior', 'monk', 'thief'], mode: 'bot', won: false }), []);
+  assert.deepEqual(M.recordBattle(state, { roster, team: ['warrior', 'monk', 'thief'], mode: 'bot', won: true }), []);
+  assert.deepEqual(M.recordBattle(state, { roster, team: ['warrior', 'monk', 'thief'], mode: 'quick', won: false }), []);
   for (let win = 1; win <= 7; win++) {
-    const moved = M.recordBattle(state, { roster, team: ['warrior', 'monk', 'thief'], mode: 'bot', won: true }).find(entry => entry.fighter.id === 'vampire-lord');
+    const moved = M.recordBattle(state, { roster, team: ['warrior', 'monk', 'thief'], mode: 'quick', won: true }).find(entry => entry.fighter.id === 'vampire-lord');
     assert.equal(moved.count, win);
     assert.equal(moved.justDone, false);
   }
   // A loss in between doesn't reset it: the wins don't have to be in a row.
-  M.recordBattle(state, { roster, team: ['red-mage', 'white-mage', 'black-mage'], mode: 'bot', won: false });
-  const last = M.recordBattle(state, { roster, team: ['red-mage', 'white-mage', 'black-mage'], mode: 'bot', won: true }).find(entry => entry.fighter.id === 'vampire-lord');
+  M.recordBattle(state, { roster, team: ['red-mage', 'white-mage', 'black-mage'], mode: 'quick', won: false });
+  const last = M.recordBattle(state, { roster, team: ['red-mage', 'white-mage', 'black-mage'], mode: 'quick', won: true }).find(entry => entry.fighter.id === 'vampire-lord');
   assert.ok(last.justDone);
   assert.ok(M.unlocked(state, lord));
-  assert.ok(M.recordBattle(state, { roster, team: ['warrior', 'monk', 'vampire-lord'], mode: 'bot', won: true })
+  assert.ok(M.recordBattle(state, { roster, team: ['warrior', 'monk', 'vampire-lord'], mode: 'quick', won: true })
     .every(entry => entry.fighter !== lord), 'the completed Vampire Lord mission stays done');
   // Saved and read back through the browser's storage.
   const store = new Map();

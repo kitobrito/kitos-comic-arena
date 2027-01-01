@@ -150,9 +150,12 @@ test('Stop Time does not change Aether costs and the next skill can use the last
 test('Lich’s mission requires four consecutive Vampire Lord wins and ten in total', () => {
   const state = missions.fresh();
   const team = ['vampire-lord', 'warrior', 'monk'];
-  const play = (won = true, party = team, mode = 'bot') => missions.recordBattle(state, { roster, team: party, mode, won });
+  const play = (won = true, party = team, mode = 'quick') => missions.recordBattle(state, { roster, team: party, mode, won });
   for (let count = 0; count < 3; count++) play();
   play(false, team, 'local');
+  play(false, team, 'practice');
+  play(true, team, 'practice');
+  assert.equal(missions.progress(state, lich).count, 3);
   assert.equal(missions.progress(state, lich).streak.count, 3);
   play();
   play(false);

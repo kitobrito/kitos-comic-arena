@@ -283,7 +283,7 @@ test('Tiamat unlocks after 10 counted Kraken wins including four in a row (Krake
   for (let i = 0; i < 4; i++) play('kraken', true, 'ranked');
   play('kraken', false);
   play('kraken', true, 'local');
-  for (let i = 0; i < 2; i++) play('kraken', true, 'bot');
+  for (let i = 0; i < 2; i++) play('kraken', true, 'quick');
   assert.deepEqual(missions.progress(state, tiamat), { count: 9, goal: 10, streak: { count: 4, goal: 4 }, done: false });
   assert.equal(play('kraken').find(entry => entry.fighter === tiamat).justDone, true);
   assert.equal(missions.unlocked(state, tiamat), true);

@@ -25,6 +25,17 @@
     link: { text: 'Character Approval', href: '/fantasy-arena/approval.html' },
   }] : []),
   {
+    key: 'ff-arena-mission-match-modes',
+    id: '6a211c11000000000000017b',
+    date: '2027-01-01',
+    title: 'Play Ranked or Quick to advance missions',
+    paragraphs: [
+      'Practice wins and losses leave your mission totals and streaks as they are. Ranked and Quick results count, including for Astos’s trial entry and Barrett’s summon missions.',
+      'Tap twice outside a popup such as Missions or News to close it.',
+    ],
+    link: { text: 'Open Fantasy Arena', href: '/fantasy-arena/' },
+  },
+  {
     key: 'ff-arena-private-cooldowns',
     id: '6a211c110000000000000179',
     date: '2026-12-31',
@@ -47,7 +58,7 @@
     date: '2026-12-31',
     title: 'Unlock Titan for Barrett Wallace',
     paragraphs: [
-      'Win 30 Practice, Quick, or Ranked battles with Barrett Wallace to unlock Titan. The wins do not have to be consecutive.',
+      'Win 30 Quick or Ranked battles with Barrett Wallace to unlock Titan. The wins do not have to be consecutive.',
       'Equip Anger of the Land in Barrett’s Summons menu. Titan lifts the surviving enemy fighters with the ground beneath them. The summon uses Barrett’s usual Limit Break rules.',
     ],
     sections: [{ character: 'barrett-wallace', skills: ['barrett-wallace-tetra-disaster'], summon: 'anger-of-the-land' }],
@@ -59,7 +70,7 @@
     date: '2026-12-31',
     title: 'Unlock Barrett’s Fat Chocobo summon',
     paragraphs: [
-      'Win eight Practice, Quick, or Ranked battles in a row with Barrett Wallace on your team to complete The Fat Chocobo mission.',
+      'Win eight Quick or Ranked battles in a row with Barrett Wallace on your team to complete The Fat Chocobo mission.',
       'Once unlocked, open Summons on Barrett’s character panel to switch between Tetra Disaster and The Fat Chocobo. Your choice is saved to your account. It uses the same Limit Break requirement and deals 35 piercing damage with a one-turn full stun. The summon shows the opponents who are still standing.',
     ],
     sections: [{ character: 'barrett-wallace', skills: ['barrett-wallace-tetra-disaster'], fatChocobo: true }],
@@ -71,7 +82,7 @@
     date: '2026-12-31',
     title: 'Defeat Astos in The Dark Elf trial',
     paragraphs: [
-      'Win two Practice, Quick, or Ranked battles in a row with a Job character on your team to open the trial. Pick your own team and defeat Astos and his two Piscodemons to unlock him. All players must clear the trial.',
+      'Win two Quick or Ranked battles in a row with a Job character on your team to open the trial. Pick your own team and defeat Astos and his two Piscodemons to unlock him. All players must clear the trial.',
       'Astos starts with 140 HP, and each Piscodemon has 80 HP. One heals Astos and the other shields him when they can. The opponents gain and spend normal Aether.',
       'Fog now prevents misses for three turns for both versions of Astos. Its first-turn Physical dodge and second-turn Magical dodge are unchanged.',
     ],
