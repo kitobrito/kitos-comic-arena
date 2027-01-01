@@ -90,6 +90,17 @@
     link: { text: 'Open Fantasy Arena to enter the trial', href: '/fantasy-arena/' },
   },
   {
+    key: 'ff-arena-black-belt-punch-combo',
+    id: '6a211c110000000000000174',
+    date: '2026-12-31',
+    title: 'Black Belt’s Punch gains strikes from combo points',
+    paragraphs: [
+      'Punch now hits once by default, twice at 5 combo points, and three times at 10. Flurry of Punches adds one more strike while active, bringing the total to two, three, or four. The strike count is set when Punch starts.',
+    ],
+    sections: [{ character: 'monk', skills: ['monk-punch', 'monk-flurry-of-punches'] }],
+    link: { text: 'View Black Belt in Characters & Skills', href: '/fantasy/characters?character=monk' },
+  },
+  {
     key: 'ff-arena-warrior-of-light-visuals',
     id: '6a211c110000000000000173',
     date: '2026-12-31',

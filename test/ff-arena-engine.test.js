@@ -178,8 +178,8 @@ test('Black Belt: Flurry hits all enemies for three turns and Punch hits twice d
   assert.equal(monk.combo, 6);
   fullRound(game);
   assert.deepEqual(enemyHealth(), [40, 70, 70], 'Flurry expires after three turns');
-  assert.deepEqual(punchHits(use(game, 0, 'Punch', enemy(1))), [10]);
-  assert.equal(monk.combo, 7);
+  assert.deepEqual(punchHits(use(game, 0, 'Punch', enemy(1))), [10, 10]);
+  assert.equal(monk.combo, 8);
 });
 
 test('Black Belt: overlapping Flurries stack damage and still grant only one combo point per turn', () => {
@@ -202,8 +202,8 @@ test('Black Belt: overlapping Flurries stack damage and still grant only one com
   assert.equal(monk.combo, 10, 'at most 10 combo points');
 });
 
-test('Black Belt: Punch uses combo thresholds only while Flurry is active', () => {
-  for (const [points, strikes] of [[0, 2], [4, 2], [5, 3], [9, 3], [10, 4]]) {
+test('Black Belt: Punch gains a strike at each combo threshold, with one extra while Flurry is active', () => {
+  for (const [points, strikes] of [[0, 1], [4, 1], [5, 2], [9, 2], [10, 3]]) {
     const game = setup(['monk', 'warrior', 'black-mage']);
     const monk = game.teams[0][0];
     use(game, 0, 'Flurry of Punches');
@@ -213,13 +213,14 @@ test('Black Belt: Punch uses combo thresholds only while Flurry is active', () =
     assert.equal(engine.usable(game, monk, skill('monk', 'Flurry of Punches')).ok, false);
     monk.combo = points;
     const punch = use(game, 0, 'Punch', enemy(0));
-    assert.deepEqual(punch.filter(event => event.type === 'damage').map(event => event.amount), Array(strikes).fill(10));
-    assert.equal(monk.combo, Math.min(points + strikes, 10));
+    assert.deepEqual(punch.filter(event => event.type === 'damage').map(event => event.amount), Array(strikes + 1).fill(10));
+    assert.equal(monk.combo, Math.min(points + strikes + 1, 10));
     fullRound(game);
     assert.equal(engine.usable(game, monk, skill('monk', 'Flurry of Punches')).ok, true);
-    monk.combo = 10;
+    monk.combo = points;
     const normal = use(game, 0, 'Punch', enemy(1));
-    assert.deepEqual(normal.filter(event => event.type === 'damage').map(event => event.amount), [10]);
+    assert.deepEqual(normal.filter(event => event.type === 'damage').map(event => event.amount), Array(strikes).fill(10));
+    assert.equal(monk.combo, Math.min(points + strikes, 10));
   }
 });
 
