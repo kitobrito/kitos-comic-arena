@@ -66,10 +66,11 @@ async function api(path = '', body, method = 'PUT') {
 function preview(parent, f) {
   const spec = f.sprite;
   const names = Object.keys(spec.frames);
-  const path = (key) => spec.sheets?.[key] || spec.base + key + '.png';
+  const path = (key) =>
+    spec.sheets?.[key] || spec.base + key + '.png' + (spec.assetVersion ? '?v=' + spec.assetVersion : '');
   if (f.id === 'ranger') {
     const video = make('video', parent);
-    video.src = 'art/ranger-review.mp4';
+    video.src = 'art/ranger-review.mp4?v=2';
     video.controls = true;
     video.loop = true;
     video.muted = true;
@@ -122,18 +123,74 @@ function preview(parent, f) {
         ' frames',
     ]),
   );
+  const stage = make('canvas', d, null, 'frame-stage');
+  const controls = make('div', d, null, 'frame-controls');
+  const previous = make('button', controls, '‹ Previous');
+  const count = make('output', controls);
+  const next = make('button', controls, 'Next ›');
+  const backdrop = make('select', controls);
+  backdrop.setAttribute('aria-label', 'Frame background');
+  for (const [value, label] of [
+    ['dark', 'Dark'],
+    ['light', 'Light'],
+    ['teal', 'Teal'],
+    ['grid', 'Checkerboard'],
+  ]) {
+    make('option', backdrop, label).value = value;
+  }
+  backdrop.oninput = () => {
+    stage.dataset.backdrop = backdrop.value;
+  };
   const strip = make('div', d, null, 'frames');
+  let current = 0,
+    image;
+  function drawFrame(index) {
+    const total = spec.frames[select.value];
+    current = (index + total) % total;
+    const { width: w, height: h } = stage;
+    const ctx = stage.getContext('2d');
+    ctx.clearRect(0, 0, w, h);
+    if (image.naturalWidth) ctx.drawImage(image, current * w, 0, w, h, 0, 0, w, h);
+    count.textContent = current + 1 + ' / ' + total;
+    stage.setAttribute('aria-label', select.selectedOptions[0].textContent + ', frame ' + (current + 1));
+    [...strip.children].forEach((item, i) => item.setAttribute('aria-pressed', String(i === current)));
+    const selected = strip.children[current];
+    if (
+      selected.offsetLeft < strip.scrollLeft ||
+      selected.offsetLeft + selected.offsetWidth > strip.scrollLeft + strip.clientWidth
+    )
+      strip.scrollLeft = selected.offsetLeft;
+  }
+  previous.onclick = () => drawFrame(current - 1);
+  next.onclick = () => drawFrame(current + 1);
   select.oninput = () => {
     strip.replaceChildren();
     const key = select.value;
     const { w, h } = spec.overlays?.[key] || spec;
+    stage.width = w;
+    stage.height = h;
+    const source = new Image();
+    image = source;
     for (let i = 0; i < spec.frames[key]; i++) {
-      const frame = make('div', strip);
-      frame.style.width = (w * 88) / h + 'px';
-      frame.style.backgroundImage = 'url("' + path(key) + '")';
-      frame.style.backgroundPosition = (-i * w * 88) / h + 'px 0';
-      frame.title = 'Frame ' + (i + 1);
+      const frame = make('button', strip);
+      frame.setAttribute('aria-label', 'Frame ' + (i + 1));
+      frame.onclick = () => drawFrame(i);
+      const thumb = make('canvas', frame);
+      thumb.width = w;
+      thumb.height = h;
     }
+    source.onload = () => {
+      if (source !== image) return;
+      [...strip.children].forEach((item, i) =>
+        item.firstChild.getContext('2d').drawImage(source, i * w, 0, w, h, 0, 0, w, h),
+      );
+      drawFrame(current);
+    };
+    source.onerror = () => {
+      if (source === image) count.textContent = 'Frame unavailable';
+    };
+    source.src = path(key);
+    drawFrame(0);
   };
   select.oninput();
 }

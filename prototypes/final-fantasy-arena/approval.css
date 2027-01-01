@@ -222,16 +222,56 @@ details {
 #queue:empty {
   display: none;
 }
-.frames {
-  display: flex;
-  overflow: auto;
-  padding: 10px;
-  background: #091a26;
+.frame-stage {
+  background: #091822;
 }
-.frames div {
+.frame-stage[data-backdrop='light'] {
+  background: #eef2f2;
+}
+.frame-stage[data-backdrop='teal'] {
+  background: #167d83;
+}
+.frame-stage[data-backdrop='grid'] {
+  background: conic-gradient(#617787 25%, #344955 0 50%, #617787 0 75%, #344955 0) 0 0/26px 26px;
+}
+.frame-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.frame-controls button,
+.frame-controls select {
+  padding: 6px 9px;
+  font-size: 14px;
+  width: auto;
+  margin: 0;
+}
+.frame-controls output {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.frames {
+  position: relative;
+  display: flex;
+  overflow-x: auto;
+  gap: 5px;
+  padding-bottom: 6px;
+}
+.frames button {
   flex: none;
-  background-size: auto 100%;
-  height: 88px;
+  width: 98px;
+  background: #0c1b27;
+  padding: 1px;
+}
+.frames button[aria-pressed='true'] {
+  border-color: var(--gold);
+  background: #234e56;
+}
+.frames canvas {
+  background: transparent;
 }
 @media (max-width: 760px) {
   main {

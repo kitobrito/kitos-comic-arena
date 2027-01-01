@@ -20,7 +20,7 @@
     id: '6a211c110000000000000180',
     date: '2027-01-01',
     title: 'Review characters and schedule releases',
-    paragraphs: ['Open Character Approval to inspect animations, edit skills and leave feedback. Approve characters to hold them for later or add their missions and release them with news. Select approved characters in the release queue to publish them together now or at a scheduled time.'],
+    paragraphs: ['Open Character Approval to step through animation frames on different backgrounds, edit skills and leave feedback. Approve characters to hold them for later or add their missions and release them with news. Select approved characters in the release queue to publish them together now or at a scheduled time.'],
     link: { text: 'Character Approval', href: '/fantasy-arena/approval.html' },
   }] : []),
   {

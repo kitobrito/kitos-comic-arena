@@ -283,7 +283,7 @@ test('his battle frames all face right, toward the enemy team, and his effects a
   }
   assert.ok(frames[wizard.skills[REFLECT].counterAnim] && frames[wizard.skills[REFLECT].counterFx.projectile]);
   assert.ok(frames[wizard.skills[FIRE].tickFx.projectile]);
-  assert.match(app, /const SPRITE_VERSION = 'ranger-1';/);
+  assert.match(app, /const SPRITE_VERSION = 'ranger-2';/);
   // The Resonance name's flames (kito, Dec 30): its pixel flame, and the burst at 3 over their head.
   assert.ok(fs.existsSync(path.join(folder, 'art/sprites/red-wizard-tag-flame.png')));
   const css = fs.readFileSync(path.join(folder, 'ff-arena.css'), 'utf8');
