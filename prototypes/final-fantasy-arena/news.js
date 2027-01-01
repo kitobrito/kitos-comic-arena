@@ -11,6 +11,7 @@
   if (typeof module === 'object' && module.exports) module.exports = news;
   else root.FFArenaNews = news;
 }(typeof globalThis !== 'undefined' ? globalThis : this, () => [
+  // Ranger joins with his full kit, mission and Arrow Barrage cap in ff-made-approval-ranger.
   // Character Approval is private. Release posts (including scheduled batches) are supplied
   // by maker.cjs with the mission and full kit only when the character goes live.
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.

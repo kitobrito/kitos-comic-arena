@@ -62,7 +62,7 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
     /** The live characters, laid on the roster through the editor (or straight on, without one). */
     function publish(list) {
         live = list;
-        const fighters = list.map((entry) => entry.fighter);
+        const fighters = list.map((entry) => require('./ranger-barrage.cjs')(entry.fighter));
         // Existing launch posts are stored in the database with the former branding.
         const rebrand = (text) => text.replace(/Final Fantasy Arena/gi, 'Fantasy Arena');
         const news = list.filter((entry) => entry.news).map(({ news }) => ({
@@ -77,9 +77,20 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
     async function refresh() {
         const store = collection(ENTRIES);
         if (!store) return false;
+        if (!loaded && retryMs) await require('./release-ranger.cjs')(store, now, newsPost);
         const list = await store.find({ status: 'live' }).toArray();
         list.sort((a, b) => String(a.launchedAt || '').localeCompare(String(b.launchedAt || '')));
         publish(list);
+        if (!loaded) {
+            const ranger = list.find(entry => entry.fighter.id === 'ranger');
+            if (ranger) {
+                const { mission, allowIron, immediateBounce } = ranger.fighter;
+                console.info('Fantasy Arena Ranger live', JSON.stringify({
+                    news: ranger.news?.key, wins: mission?.wins, each: mission?.each,
+                    characters: mission?.characters, allowIron, immediateBounce,
+                }));
+            }
+        }
         loaded = true;
         return true;
     }

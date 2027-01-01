@@ -1,7 +1,7 @@
 'use strict';
 
 // Ranger (kito, Dec 31): "instead of putting him in the game straight away".
-// Only the admin review handler imports this template. Maker publishes a snapshot on release.
+// Maker publishes a snapshot of the approved kit and mission on release.
 const sprite = {
   base: 'art/sprites/ranger-',
   w: 240,
@@ -151,7 +151,7 @@ const ranger = {
       ['Physical', 'Ongoing'],
       'randomEnemy',
       { type: 'arrowBarrage', amount: 10, turns: 4, bonus: 10 },
-      'For 4 turns, deals 10 damage to a random enemy each turn. If any enemies are marked by Boomerang, this skill targets a random marked enemy instead. Each consecutive turn an enemy receives damage from this skill, its damage against them increases by 10. This bonus resets if they do not receive damage from Arrow Barrage for a turn. This skill cannot overlap with itself.',
+      'For 4 turns, deals 10 damage to a random enemy each turn. If any enemies are marked by Boomerang, this skill targets a random marked enemy instead. If the same enemy took damage from Arrow Barrage last turn, they take 20 damage instead. The +10 bonus never stacks and resets after a turn without a hit. This skill cannot overlap with itself.',
     ),
     skill(
       'boomerang',
