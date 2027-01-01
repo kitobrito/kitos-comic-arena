@@ -1209,7 +1209,7 @@
     const passive = fighterUnit.fighter.passive;
     if (!passive) return;
     const chaos = shownOf(fighterUnit).chaos || 0;
-    const now = passive.chaos ? `${chaos} of ${passive.chaos.max} Chaos stacks. ${chaos * passive.chaos.reduction} damage reduction and ${chaos * passive.chaos.heal} HP healed at the end of each turn.`
+    const now = passive.chaos ? `${chaos} of ${passive.chaos.max} Chaos stacks. ${passive.chaos.stackOnOwnTurn ? 'Gains a stack at the end of his own turn. ' : ''}${chaos * passive.chaos.heal} HP healed at the end of each turn.${passive.chaos.reduction ? ` ${chaos * passive.chaos.reduction} damage reduction.` : ''}`
       : passive.comboMax ? `${fighterUnit.combo} of ${passive.comboMax} combo points stored.`
       : passive.wrathMax ? `${wrathOf(fighterUnit)} of ${passive.wrathMax} sword stacks: +${wrathOf(fighterUnit) * passive.wrath} damage on her hits (not Flame Sword's burn).`
       : passive.luckMax ? `${fighterUnit.luck} of ${passive.luckMax} Luck points stored.`

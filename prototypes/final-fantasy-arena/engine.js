@@ -2522,9 +2522,11 @@
     for (const unit of game.teams.flat()) {
       const passive = unit.fighter.passive;
       if (!unit.alive || !passive?.chaos) continue;
-      unit.chaos = Math.min(passive.chaos.max, (unit.chaos || 0) + 1);
-      events.push({ type: 'chaos', target: ref(unit), chaos: unit.chaos });
-      if (!ignoresHelp(game, unit)) garlandHeal(game, unit, unit.chaos * passive.chaos.heal, passive, events);
+      if (side === unit.side || !passive.chaos.stackOnOwnTurn) {
+        unit.chaos = Math.min(passive.chaos.max, (unit.chaos || 0) + 1);
+        events.push({ type: 'chaos', target: ref(unit), chaos: unit.chaos });
+      }
+      if (unit.chaos && !ignoresHelp(game, unit)) garlandHeal(game, unit, unit.chaos * passive.chaos.heal, passive, events);
     }
     checkWinner(game);
   }

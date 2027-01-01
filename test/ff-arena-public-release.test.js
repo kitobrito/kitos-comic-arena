@@ -82,7 +82,8 @@ test('account missions count qualifying Quick and Ranked wins once, and gate ent
 test('a live Garland record from before his mission is locked in matchmaking and shown with the correct mission', async () => {
     const garland = require(dir + 'garland.cjs');
     const fighter = { ...garland, hpMax: 107, missionOptional: true };
-    fighter.passive = { ...garland.passive, chaos: { ...garland.passive.chaos, reduction: 5 }, description: garland.passive.description + ' Each stack also grants 5 damage reduction.' };
+    fighter.passive = { ...garland.passive, chaos: { max: 6, heal: 2, reduction: 5 },
+        description: 'At the end of every turn, Garland gains 1 Chaos stack, up to 6, and heals 2 HP per stack. Each stack also grants 5 damage reduction. His third skill becomes Earthquake at 0–1 stacks, Cyclone at 2–3, Blaze at 4–5 and Soul of Chaos at 6.' };
     delete fighter.mission;
     delete fighter.unlock;
     const legacy = { _id: 'approval-garland', kind: 'new', status: 'live', fighter, launchedAt: date.toISOString() };
