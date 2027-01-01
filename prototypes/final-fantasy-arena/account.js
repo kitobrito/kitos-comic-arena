@@ -65,9 +65,12 @@ form.addEventListener('submit', async event => {
 
   busy = submit.disabled = mode.disabled = true;
   report(registering ? 'Creating your account…' : 'Signing in…');
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 25_000);
   try {
     const response = await fetch(registering ? '/api/register' : '/api/login', {
       method: 'POST',
+      signal: controller.signal,
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -77,9 +80,13 @@ form.addEventListener('submit', async event => {
       window.location.reload();
       return;
     }
-    report(result.error || 'Your request could not be completed. Try again.', true);
+    report(result.error || (response.status >= 500
+      ? 'The server is temporarily unavailable. Try again.'
+      : 'Your request could not be completed. Try again.'), true);
   } catch {
-    report('Couldn’t reach the server. Try again.', true);
+    report(controller.signal.aborted ? 'The server took too long to respond. Try again.' : 'Couldn’t reach the server. Try again.', true);
+  } finally {
+    clearTimeout(timeout);
   }
   busy = submit.disabled = mode.disabled = false;
 });

@@ -38,6 +38,7 @@ const Joi = require('joi');
 const { MongoClient, ObjectId } = require('mongodb');
 const { WebSocketServer, WebSocket } = require('ws');
 const { hashPassword, comparePassword } = require('./passwordHashing');
+const { createPublicReadCache } = require('./public-read-cache.cjs');
 const battleLogic = require('./battleLogic');
 const { resolveBattleTurn } = require('./scripts/battle-resolution');
 const { projectChakraExchange, adjustRandomChakra, reserveSkillChakra } = require('./scripts/battle-chakra');
@@ -9704,25 +9705,20 @@ const buildPublicClanProfile = async (requestedClanName = '') => {
     };
 };
 
-const buildSidebarLeaderboards = async (arena = DEFAULT_ARENA_MODE) => {
-    const normalizedArena = normalizeArenaMode(arena);
-    const users = await usersCollection
-        .find(
-            {},
-            {
-                projection: {
-                    username: 1,
-                    profile: 1,
-                },
-            }
-        )
-        .toArray();
+const sidebarLeaderboardsCache = createPublicReadCache(async () => {
+    const users = await usersCollection.find({}, { timeoutMS: 10_000, projection: {
+        _id: 0, username: 1, 'profile.ladder': 1, 'profile.arenas.pokemon.ladder': 1,
+        'profile.clan.name': 1, 'profile.clan.abbreviation': 1, 'profile.clan.experiencePoints': 1,
+        'profile.recentLadderGames': 1, 'profile.arenas.pokemon.recentLadderGames': 1,
+    } }).toArray();
+    const normalizedUsers = users.map(user => ({ username: user.username, profile: normalizeUserProfile(user) }));
+    return {
+        comic: buildSidebarLeaderboards(normalizedUsers, 'comic'),
+        pokemon: buildSidebarLeaderboards(normalizedUsers, 'pokemon'),
+    };
+});
 
-    const normalizedUsers = users.map((user) => ({
-        username: user.username,
-        profile: normalizeUserProfile(user),
-    }));
-
+const buildSidebarLeaderboards = (normalizedUsers, normalizedArena) => {
     const byNumberDescThenName = (getValue) => (left, right) => {
         const leftValue = Number(getValue(left)) || 0;
         const rightValue = Number(getValue(right)) || 0;
@@ -10013,29 +10009,32 @@ const getLatestCharacterReleases = async (arena = 'comic') => {
 };
 
 const getMaintenanceModeState = async () => {
-    if (!appStateCollection) {
-        return false;
-    }
-    const now = Date.now();
-    if (maintenanceModeCache.expiresAt > now) {
+    if (!appStateCollection || maintenanceModeCache.expiresAt > Date.now()) {
         return maintenanceModeCache.enabled;
     }
     if (!maintenanceModeStatePromise) {
+        const previous = maintenanceModeCache;
         maintenanceModeStatePromise = appStateCollection
             .findOne({ key: MAINTENANCE_MODE_STATE_KEY })
-            .then((state) => {
-                const enabled = Boolean(state?.enabled);
-                maintenanceModeCache = {
-                    enabled,
-                    expiresAt: Date.now() + MAINTENANCE_MODE_CACHE_TTL_MS,
-                };
-                return enabled;
+            .then(state => {
+                if (maintenanceModeCache === previous) {
+                    maintenanceModeCache = {
+                        enabled: Boolean(state?.enabled),
+                        expiresAt: Date.now() + MAINTENANCE_MODE_CACHE_TTL_MS,
+                    };
+                }
+            })
+            .catch(() => {
+                if (maintenanceModeCache === previous) {
+                    maintenanceModeCache = { enabled: previous.enabled, expiresAt: Date.now() + 3000 };
+                }
             })
             .finally(() => {
                 maintenanceModeStatePromise = null;
             });
     }
-    return maintenanceModeStatePromise;
+    if (!maintenanceModeCache.expiresAt) await maintenanceModeStatePromise;
+    return maintenanceModeCache.enabled;
 };
 
 const parseSessionTokenFromRequest = (req = {}) => {
@@ -10905,9 +10904,8 @@ const requireSession = async (req, res, next, unauthorized = () => res.status(40
             return unauthorized();
         }
 
-        req.authUser = {
-            ...serializeUserForClient(user),
-        };
+        req.authUser = serializeUserForClient(user);
+        req.authUserId = user._id;
         if (/^\/api\/match\/scene-/i.test(decodeURIComponent(req.path)) && String(user.role || '').trim().toLowerCase() !== 'admin') {
             return res.status(403).json({ error: 'Admin preview access required.' });
         }
@@ -15682,6 +15680,17 @@ const clanMemberRankSchema = Joi.object({
     customRankName: Joi.string().allow('').max(40).required(),
 });
 
+// Last-seen activity is useful for the lobby, but is not required to establish a session.
+function noteSessionActivity(user, now) {
+    const cutoff = new Date(now.getTime() - 60_000);
+    const lastOnline = 'profile.activity.lastOnlineAt';
+    if (new Date(user.profile?.activity?.lastOnlineAt || 0) > cutoff) return;
+    void usersCollection.updateOne({
+        _id: user._id,
+        $or: [{ [lastOnline]: { $lte: cutoff } }, { [lastOnline]: { $exists: false } }],
+    }, { $set: { [lastOnline]: now } }).catch(() => {});
+}
+
 app.post('/api/login', loginLimiter, async (req, res) => {
     try {
         const { error: validationError, value } = loginSchema.validate(req.body || {});
@@ -15703,16 +15712,7 @@ app.post('/api/login', loginLimiter, async (req, res) => {
         const normalizedProfile = normalizeUserProfile(user);
         normalizedProfile.activity.lastOnlineAt = new Date();
         const savedTeamIndicesByArena = buildSanitizedSavedTeamIndicesByArena(user);
-        await usersCollection.updateOne(
-            { _id: user._id },
-            {
-                $set: {
-                    profile: normalizedProfile,
-                    savedTeamIndices: savedTeamIndicesByArena.comic,
-                    savedTeamIndicesByArena,
-                },
-            }
-        );
+        noteSessionActivity(user, normalizedProfile.activity.lastOnlineAt);
         const hydratedUser = {
             ...user,
             profile: normalizedProfile,
@@ -15729,7 +15729,7 @@ app.post('/api/login', loginLimiter, async (req, res) => {
         });
     } catch (error) {
         console.error('Login error:', error);
-        return res.status(500).json({ error: 'Internal server error.' });
+        return res.status(503).json({ error: 'Sign-in is temporarily unavailable. Please try again.' });
     }
 });
 
@@ -15784,12 +15784,9 @@ app.post('/api/register', registerLimiter, async (req, res) => {
         const result = await usersCollection.insertOne(newUser);
         const token = signSession({ ...newUser, _id: result.insertedId });
         setSessionCookie(res, token);
-        await recalculatePlayerLadderStandings();
-        const createdUser = await usersCollection.findOne({ _id: result.insertedId });
-
         return res.status(201).json({
             ok: true,
-            user: serializeUserForClient(createdUser || newUser),
+            user: serializeUserForClient(newUser),
         });
     } catch (error) {
         if (error?.code === 11000) {
@@ -17353,30 +17350,12 @@ app.get('/api/me', (req, res, next) => {
     if (fantasyArenaPermissions.isPublic()) res.set('X-Fantasy-Arena-Public', '1');
     next();
 }, requireSession, async (req, res) => {
-    const user = await usersCollection.findOne({ username: req.authUser.username });
-    if (!user) {
-        return res.status(401).json({ error: 'Unauthorized.' });
-    }
-    const normalizedProfile = normalizeUserProfile(user);
-    normalizedProfile.activity.lastOnlineAt = new Date();
-    const savedTeamIndicesByArena = buildSanitizedSavedTeamIndicesByArena(user);
-    await usersCollection.updateOne(
-        { _id: user._id },
-        {
-            $set: {
-                profile: normalizedProfile,
-                savedTeamIndices: savedTeamIndicesByArena.comic,
-                savedTeamIndicesByArena,
-            },
-        }
-    );
-    const hydratedUser = {
-        ...user,
-        profile: normalizedProfile,
-        savedTeamIndices: savedTeamIndicesByArena.comic,
-        savedTeamIndicesByArena,
-    };
-    res.json({ ok: true, user: serializeUserForClient(hydratedUser) });
+    const user = req.authUser;
+    const now = new Date();
+    // requireSession has already read the account and built its public profile.
+    noteSessionActivity({ _id: req.authUserId, profile: user.profile }, now);
+    res.json({ ok: true, user });
+
 });
 
 // Player polls shown on the character select screen. One vote per account (it can be changed); the vote lives
@@ -17668,35 +17647,36 @@ app.post('/api/admin/winrates/reset', requireSession, async (req, res) => {
     }
 });
 
+const publicNewsCache = createPublicReadCache(async () => {
+    const posts = await newsPostsCollection.find({ archived: { $ne: true } }, {
+        timeoutMS: 10_000,
+        sort: { createdAt: -1 },
+        projection: { title: 1, paragraphs: 1, changes: 1, blocks: 1, arena: 1, author: 1, createdAt: 1, updatedAt: 1 },
+    }).toArray();
+    const stored = posts.map(serializeNewsPost);
+    const shinobiTitles = new Set();
+    return {
+        all: stored,
+        comic: stored.filter(post => post.arena === 'comic'),
+        pokemon: stored.filter(post => post.arena === 'pokemon'),
+        shinobi: posts.flatMap((post, index) => {
+            const title = typeof post.title === 'string' ? post.title : '';
+            if ((stored[index].arena !== 'shinobi' && !/shinobi/i.test(title)) || shinobiTitles.has(title)) return [];
+            shinobiTitles.add(title);
+            return [stored[index]];
+        }),
+    };
+});
+
 app.get('/api/news', async (req, res) => {
     try {
         const askedArena = typeof req.query?.arena === 'string' ? req.query.arena.trim().toLowerCase() : '';
-        const requestedArena = askedArena === 'shinobi' ? 'shinobi' : askedArena ? normalizeArenaMode(askedArena) : '';
-        const storedPosts = await newsPostsCollection
-            .find({ archived: { $ne: true } }, { sort: { createdAt: -1 } })
-            .toArray();
-        // Shinobi Arena's board: its own posts, plus Comic and Pokemon posts announcing Shinobi Arena changes
-        // (each of those is published once per arena, so keep one copy of each title).
-        const shinobiTitles = new Set();
-        const posts = requestedArena === 'shinobi'
-            ? storedPosts.filter((post) => {
-                const own = normalizeNewsArena(post) === 'shinobi';
-                const title = typeof post.title === 'string' ? post.title : '';
-                if (!own && !/shinobi/i.test(title)) return false;
-                if (shinobiTitles.has(title)) return false;
-                shinobiTitles.add(title);
-                return true;
-            })
-            : requestedArena
-                ? storedPosts.filter((post) => normalizeNewsArena(post) === requestedArena)
-                : storedPosts;
-        return res.json({
-            ok: true,
-            posts: posts.map(serializeNewsPost),
-        });
+        const arena = askedArena === 'shinobi' ? 'shinobi' : askedArena ? normalizeArenaMode(askedArena) : 'all';
+        const posts = await publicNewsCache.read();
+        return res.json({ ok: true, posts: posts[arena] });
     } catch (error) {
         console.error('News load error:', error);
-        return res.status(500).json({ error: 'Unable to load news posts.' });
+        return res.status(503).json({ error: 'Unable to load news posts.' });
     }
 });
 
@@ -19037,6 +19017,7 @@ app.post('/api/admin/news', requireSession, async (req, res) => {
             updatedAt: now,
         };
         const result = await newsPostsCollection.insertOne(post);
+        publicNewsCache.invalidate();
         return res.status(201).json({
             ok: true,
             post: serializeNewsPost({ ...post, _id: result.insertedId }),
@@ -19087,6 +19068,7 @@ app.put('/api/admin/news/:id', requireSession, async (req, res) => {
                 $set: nextPost,
             }
         );
+        publicNewsCache.invalidate();
         return res.json({
             ok: true,
             post: serializeNewsPost({ ...existing, ...nextPost }),
@@ -19112,6 +19094,7 @@ app.delete('/api/admin/news/:id', requireSession, async (req, res) => {
         if (!result.deletedCount) {
             return res.status(404).json({ error: 'News post not found.' });
         }
+        publicNewsCache.invalidate();
         return res.json({ ok: true });
     } catch (error) {
         console.error('Admin news delete error:', error);
@@ -19470,7 +19453,7 @@ app.get('/api/clans/:clanName/profile', async (req, res) => {
 app.get('/api/leaderboards/sidebar', async (req, res) => {
     try {
         const arena = normalizeArenaMode(req.query?.arena);
-        const leaderboards = await buildSidebarLeaderboards(arena);
+        const leaderboards = (await sidebarLeaderboardsCache.read())[arena];
         return res.json({
             ok: true,
             arena,

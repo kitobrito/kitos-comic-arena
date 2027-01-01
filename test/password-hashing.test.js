@@ -15,3 +15,13 @@ test('password hashing remains bcrypt-compatible outside the main event loop', a
     assert.equal(await comparePassword('correct horse battery staple', passwordHash), true);
     assert.equal(await comparePassword('wrong password', passwordHash), false);
 });
+
+test('concurrent logins keep independent results when reusing the password worker', async () => {
+    const passwordHash = await hashPassword('arena-test-password');
+    const results = await Promise.all([
+        comparePassword('arena-test-password', passwordHash),
+        comparePassword('wrong', passwordHash),
+        comparePassword('arena-test-password', passwordHash),
+    ]);
+    assert.deepEqual(results, [true, false, true]);
+});

@@ -423,7 +423,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         };
     }
 
-    async function state(user, withRoster = false) {
+    async function state(user, withRoster = false, readOnly = false) {
         const name = user.username;
         if (competitiveStore() && !inBattle(name)) await restoreCompetitive(name);
         fillWithBot(name);
@@ -438,7 +438,8 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
             await advance(match);
             if (match.competition) await saveCompetitive(match);
         }
-        const account = await getUsers()?.findOne?.({ username: user.username }) || user;
+        const account = readOnly && !match?.result ? user
+            : await getUsers()?.findOne?.({ username: user.username }) || user;
         const me = await meOf(user, account);
         return {
             me, unlocks: unlocks.publicWallet(account, me.level, now()),
@@ -867,7 +868,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
             const result = await serial(async () => {
                 seenAt.set(user.username, now());
                 tidy();
-                if (req.method === 'GET' && path === '/state') return { status: 200, body: await state(user, new URL(req.url, 'http://localhost').searchParams.get('roster') === '1') };
+                if (req.method === 'GET' && path === '/state') return { status: 200, body: await state(user, new URL(req.url, 'http://localhost').searchParams.get('roster') === '1', true) };
                 if (req.method === 'POST' && path === '/queue') return join(user, body);
                 if (req.method === 'POST' && path === '/solo') return startSolo(user, body);
                 if (req.method === 'POST' && path === '/unlock-character') {
