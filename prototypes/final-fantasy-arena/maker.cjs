@@ -89,6 +89,12 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
         refresh().catch(() => {});
     }
 
+    if (retryMs) {
+        const run = () => require('./release-batch.cjs').due({store:collection(ENTRIES),now,newsPost,refresh})
+            .catch(error=>console.error('Character release check',error.message));
+        setInterval(run,15000).unref?.();
+        run();
+    }
     const send = (res, status, body) => {
         res.statusCode = status;
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -177,6 +183,10 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
         const parts = url.pathname.replace(/^\/+|\/+$/g, '').split('/').map((part) => decodeURIComponent(part));
         const method = req.method;
         if (method === 'GET' && parts[0] === 'launched.json') return send(res, 200, { ok: true, launched: live.map(view) });
+        if (parts[0] === 'approval') return require('./approval.cjs')({
+            store, roster, user, send, res, method, id: parts[1], refresh, now, newsPost, launchProblems, withArt,
+            readJson: async () => JSON.parse((await readBody(req, MAX_JSON)).toString('utf8')),
+        });
         if (parts[0] !== 'entries') return send(res, 404, { error: 'Not found.' });
         if (!store) return send(res, 503, { error: 'The database is not connected, so characters cannot be saved.' });
         const owner = isOwner(user);
@@ -254,6 +264,7 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
             const problems = launchProblems(entry);
             if (problems.length) return send(res, 422, { error: 'Not ready to launch yet.', problems });
             const id = entry.fighter.id;
+            if (entry.kind === 'new' && id === 'ranger') return send(res, 409, { error: 'Use Character Approval for Ranger.' });
             if (entry.kind === 'new' && rosterIds().includes(id)) return send(res, 409, { error: 'Another character already has this name.' });
             const fighter = withArt(entry.fighter, entry.art);
             const previous = await store.findOne({ status: 'live', 'fighter.id': id });

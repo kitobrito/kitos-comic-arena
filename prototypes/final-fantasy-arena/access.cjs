@@ -30,7 +30,7 @@ module.exports = function createFinalFantasyArenaHandler({ resolveUser, reposito
             const user = await resolveUser(req);
             const url = new URL(req.url, 'http://localhost');
             const name = decodeURIComponent(url.pathname).replace(/^\/+/, '') || 'index.html';
-            const makerFile = ['maker.html', 'maker.js', 'maker-catalog.js'].includes(name);
+            const makerFile = ['approval.html', 'approval.js', 'approval.css', 'art/ranger-review.mp4', 'maker.html', 'maker.js', 'maker-catalog.js'].includes(normalize(name));
             const allowed = makerFile ? isAdmin(user) : canPlay(user);
             if (!allowed) {
                 res.statusCode = user ? 403 : 401;

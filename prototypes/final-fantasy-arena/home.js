@@ -103,6 +103,12 @@
     var copy = el('div', 'ff-home-skill-copy');
     copy.appendChild(el('h4', '', passive ? 'Passive: ' + skill.name : skill.name));
     copy.appendChild(el('p', '', skill.description));
+    for (const arrow of skill.ammunition || []) {
+      const line = el('div','ff-home-skill');
+      line.appendChild(img(arrow.icon, arrow.key + ' arrow', 'ff-home-skill-art'));
+      line.appendChild(el('p','ff-home-skill-copy',arrow.description));
+      copy.appendChild(line);
+    }
     if (skill.items && skill.items.length) copy.appendChild(itemsLine(skill.items));
     var meta = el('p', 'ff-home-skill-meta');
     if (passive) meta.appendChild(el('span', '', 'Always on'));

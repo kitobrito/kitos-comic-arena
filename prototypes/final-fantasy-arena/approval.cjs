@@ -1,0 +1,213 @@
+'use strict';
+
+const { COST_TYPES, cleanClasses } = require('./character-edits.js');
+const candidates = [require('./ranger.cjs')];
+const key = (id) => 'approval-' + id;
+const fail = (message) => {
+  throw new RangeError(message);
+};
+function words(value, max) {
+  if (typeof value !== 'string' || !value.trim() || value.length > max)
+    fail('Complete each text field within its length limit.');
+  return value.trim();
+}
+function number(value, min, max) {
+  if (!Number.isInteger(value) || value < min || value > max)
+    fail('Enter a whole number from ' + min + ' to ' + max + '.');
+  return value;
+}
+
+// Only accept editable fields. Art, IDs, effect types and release metadata come from the server.
+function edit(base, body, roster) {
+  const f = structuredClone(base);
+  f.hpMax = number(body.hpMax, 1, 999);
+  f.description = words(body.description, 800);
+  if (f.passive) f.passive.description = words(body.passive.description, 1200);
+  for (const [i, skill] of f.skills.entries()) {
+    const input = body.skills[i];
+    skill.name = words(input.name, 40);
+    skill.description = words(input.description, 1600);
+    skill.cooldown = number(input.cooldown, 0, 10);
+    if (!Array.isArray(input.cost) || input.cost.length > 6 || input.cost.some((c) => !COST_TYPES.includes(c)))
+      fail('Invalid Aether cost.');
+    skill.cost = input.cost;
+    skill.classes = cleanClasses(input.classes, skill.classes);
+    if (!skill.classes?.length) fail('Choose a damage class and action type.');
+    for (const [j, effect] of skill.effects.entries()) {
+      for (const [field, value] of Object.entries(effect)) {
+        if (typeof value !== 'number') continue;
+        const time = /turns|delay/i.test(field);
+        effect[field] = number(input.effects[j][field], time ? 1 : 0, time ? 10 : field === 'maxCost' ? 6 : 100);
+      }
+      if (effect.cap < effect.amount) fail('Maximum damage must cover base damage.');
+    }
+  }
+  delete f.mission;
+  delete f.unlock;
+  const m = body.mission;
+  if (m?.name?.trim()) {
+    const name = words(m.name, 60);
+    const wins = number(m.wins, 1, 100);
+    const ally = roster.find((x) => x.id === m.character && x.id !== f.id);
+    if (!ally) fail('Choose an available mission teammate.');
+    f.mission = {
+      id: f.id,
+      name,
+      wins,
+      minLevel: 1,
+      characters: [ally.id],
+      modes: ['ranked', 'quick'],
+      text:
+        'Win ' +
+        wins +
+        ' Ranked or Quick ' +
+        (wins === 1 ? 'battle' : 'battles') +
+        ' with ' +
+        ally.name +
+        ' on your team.',
+    };
+    f.unlock = 'Mission: ' + name;
+  }
+  return f;
+}
+
+module.exports = async function approval({
+  store,
+  roster,
+  user,
+  readJson,
+  send,
+  res,
+  method,
+  id,
+  refresh,
+  now,
+  newsPost,
+  launchProblems,
+  withArt,
+}) {
+  if (!store) return send(res, 503, { error: 'The character database is offline.' });
+  if (method === 'POST' && id === 'batch') {
+    try {
+      const b = await readJson();
+      if (b.group != null && (typeof b.group !== 'string' || b.action !== 'cancel')) fail('Invalid batch.');
+      await require('./release-batch.cjs').transition(
+        { store, newsPost, now },
+        b.items,
+        b.action,
+        user.username,
+        b.when,
+        b.group,
+      );
+      if (b.action === 'release') await refresh();
+      return send(res, 200, { ok: true });
+    } catch (error) {
+      if (error instanceof RangeError || error instanceof SyntaxError)
+        return send(res, 422, { error: error.message });
+      throw error;
+    }
+  }
+  // New Maker characters with completed artwork can join the same queue.
+  const drafts = (
+    await store.find({ status: { $in: ['art', 'pending', 'waiting', 'changes', 'scheduled'] } }).toArray()
+  ).filter(
+    (e) =>
+      e.kind === 'new' &&
+      e.fighter &&
+      !candidates.some((c) => c.id === e.fighter.id) &&
+      (e.status !== 'art' || (!launchProblems(e).length && e.art?.sheets?.idle)),
+  );
+  if (method === 'GET') {
+    const entries = await Promise.all(
+      candidates.map(async (fighter) => {
+        const entry = await store.findOne({ _id: key(fighter.id) });
+        return entry || { fighter, status: 'pending', revision: 0 };
+      }),
+    );
+    for (const draft of drafts)
+      entries.push({
+        ...draft,
+        revision: draft.revision || 0,
+        fighter: draft.status === 'art' ? withArt(draft.fighter, draft.art) : draft.fighter,
+      });
+    return send(res, 200, { entries, team: roster.map(({ id, name }) => ({ id, name })) });
+  }
+  const draft = drafts.find((e) => e._id === id);
+  const base = draft
+    ? draft.status === 'art'
+      ? withArt(draft.fighter, draft.art)
+      : draft.fighter
+    : candidates.find((f) => f.id === id);
+  if (!base || method !== 'PUT') return send(res, 404, { error: 'Unknown review.' });
+  const _id = draft ? draft._id : key(id);
+  const old = await store.findOne({ _id });
+  const conflict = () => send(res, 409, { error: 'This review changed. Reload to see the latest version.' });
+  let entry;
+  try {
+    const body = await readJson();
+    if (
+      (old?.revision || 0) !== body.revision ||
+      (old && !['art', 'pending', 'waiting', 'changes'].includes(old.status))
+    )
+      return conflict();
+    const status = body.action;
+    if (!['pending', 'waiting', 'changes', 'live'].includes(status)) fail('Unknown decision.');
+    const fighter = edit(base, body.fighter, roster);
+    if (fighter.id === 'ranger') {
+      fighter.skills[0].ammunition = require('./arrow-details.js')(fighter.skills[0].effects[0]);
+      for (const field of ['allowIron', 'immediateBounce']) {
+        if (typeof body.fighter[field] === 'boolean') fighter[field] = body.fighter[field];
+        else if (['waiting', 'live'].includes(status))
+          fail('Choose both ammunition and ricochet rules before approval.');
+      }
+    }
+    const date = now().toISOString();
+    const history = old?.history || [];
+    const comment = body.comment?.trim();
+    if (status === 'changes' && !comment) fail('Describe what needs fixing.');
+    if (comment) history.push({ by: user.username, date, comment: words(comment, 2000) });
+    entry = {
+      _id,
+      kind: 'new',
+      status,
+      fighter,
+      history,
+      revision: body.revision + 1,
+      updatedAt: date,
+      updatedBy: user.username,
+    };
+    if (status === 'live') {
+      if (!fighter.mission) fail('Create an unlock mission before release.');
+      if (roster.some((x) => x.id === fighter.id)) return conflict();
+      Object.assign(entry, { launchedBy: user.username, launchedAt: date, news: newsPost(entry, fighter, date) });
+    }
+  } catch (e) {
+    return send(res, 422, { error: e instanceof RangeError ? e.message : 'Invalid review fields.' });
+  }
+  // One conditional document write commits the fighter, mission and announcement together.
+  if (old) {
+    if (
+      !(
+        await store.replaceOne(
+          {
+            _id,
+            status: old.status,
+            updatedAt: old.updatedAt,
+            ...(old.revision ? { revision: old.revision } : {}),
+          },
+          entry,
+        )
+      ).matchedCount
+    )
+      return conflict();
+  } else {
+    try {
+      await store.insertOne(entry);
+    } catch (e) {
+      if (e.code === 11000) return conflict();
+      throw e;
+    }
+  }
+  if (entry.status === 'live') await refresh();
+  return send(res, 200, { entry });
+};

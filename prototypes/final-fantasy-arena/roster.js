@@ -1,6 +1,8 @@
 'use strict';
 
 /* Final Fantasy Arena roster.
+ * Ranger (kito): aimedArrow waits for a Boomerang mark or the next turn, arrowBarrage tracks
+ * consecutive hits and boomerang can return or ricochet. Only approved releases join via maker.cjs.
  *
  * Aether colours: Strength is red, Intelligence is blue, Agility is green, Wisdom is white, Random is black.
  * Each skill takes: name, description, icon (picture in art/), cost (strength, intelligence, vitality,

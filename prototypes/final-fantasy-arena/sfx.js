@@ -35,6 +35,10 @@
   // from the Character Maker, say) plays the sound for its damage class.
   const SKILL_FOLDER = 'audio/sfx/skills/';
   const SKILL_SOUNDS = {
+    'ranger-aimed-arrow': 'hit',
+    'ranger-barrage': 'big-hit',
+    'ranger-boomerang': 'hit',
+    'ranger-roll': 'haste',
     'barrett-wallace-gatling-gun': 'rapid-hits',
     'barrett-wallace-catastrophe': 'big-hit',
     'barrett-wallace-steelskin': 'shield-guard',
