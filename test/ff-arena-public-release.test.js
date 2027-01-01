@@ -37,7 +37,7 @@ test('the launch archives and resets only Fantasy progress, adds Sora, and publi
     assert.ok(pipeline[1].$unset.every(path => /^finalFantasyArena\./.test(path)));
     assert.ok(!pipeline[1].$unset.includes('finalFantasyArena.avatar'));
     assert.equal(pipeline[2].$set['finalFantasyArena.characterUnlocks'].points, 100);
-    assert.equal(options.writes[1].args[1].$set.fighter.name, 'Sora (Kingdom of Hearts)');
+    assert.equal(options.writes[1].args[1].$set.fighter.name, 'Sora (Kingdom Hearts)');
     assert.equal(options.writes[1].args[1].$set.status, 'live');
     const post = options.writes[2].args[1].$setOnInsert;
     assert.equal(post.author, Release.AUTHOR);

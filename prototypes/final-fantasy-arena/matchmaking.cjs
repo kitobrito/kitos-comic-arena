@@ -253,7 +253,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
             if (match.players[side].bot && now() >= match.botPlaysAt) {
                 const { plan, payment } = match.mode === AstosTrial.MODE ? AstosTrial.plan(match.game) : E.botPlan(match.game, side);
                 record(match, { exchanges: [], plan, payment });
-            } else if (now() >= match.turnStartedAt + turnMs + TURN_GRACE_MS) {
+            } else if (match.mode !== 'practice' && now() >= match.turnStartedAt + turnMs + TURN_GRACE_MS) {
                 record(match, { exchanges: [], plan: [], payment: [], ...(match.competition ? { automatic: true } : {}) });
             }
             if (match.competition) {
@@ -417,7 +417,8 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
             // The characters as they were when the match began, sent only when asked, so a page
             // opened before a character launched or was reworked can still replay the battle.
             ...(withRoster ? { roster: match.roster } : {}),
-            winner: match.game.winner, turnEndsIn: match.game.winner === null ? Math.max(0, match.turnStartedAt + turnMs - now()) : 0,
+            winner: match.game.winner,
+            turnEndsIn: match.mode === 'practice' ? null : match.game.winner === null ? Math.max(0, match.turnStartedAt + turnMs - now()) : 0,
             result: match.result && { winner: match.result.winner, change: match.result.changes[side],
                 ...(match.result.unlockPoints ? { unlockPoints: match.result.unlockPoints[side] } : {}) },
         };

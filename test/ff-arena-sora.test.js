@@ -7,7 +7,7 @@ const path = require('node:path');
 const arena = path.join(__dirname, '../prototypes/final-fantasy-arena');
 const E = require(path.join(arena, 'engine.js'));
 const { roster } = require(path.join(arena, 'roster.js'));
-const { sora, refreshSoraSprite } = require(path.join(arena, 'sora.cjs'));
+const { sora, refreshSora } = require(path.join(arena, 'sora.cjs'));
 const catalog = require(path.join(arena, 'maker-catalog.js'));
 const maker = require(path.join(arena, 'maker.cjs'));
 
@@ -170,10 +170,11 @@ test('every Sora battle strip has the expected frame size and both art settings 
 });
 
 test('saved Sora reviews use the recut bundled sprites without changing their balance or custom art', () => {
-    const saved = { ...sora, hpMax: 105, sprite: { ...sora.sprite, assetVersion: 'sora-1' } };
-    assert.equal(refreshSoraSprite(saved).sprite.assetVersion, 'sora-2');
-    assert.equal(refreshSoraSprite(saved).hpMax, 105);
+    const saved = { ...sora, name: 'Sora (Kingdom of Hearts)', hpMax: 105, sprite: { ...sora.sprite, assetVersion: 'sora-1' } };
+    assert.equal(refreshSora(saved).sprite.assetVersion, 'sora-2');
+    assert.equal(refreshSora(saved).hpMax, 105);
+    assert.equal(refreshSora(saved).name, 'Sora (Kingdom Hearts)');
     assert.equal(saved.sprite.assetVersion, 'sora-1');
     const custom = { ...saved, sprite: { ...saved.sprite, base: 'art/sprites/custom-' } };
-    assert.equal(refreshSoraSprite(custom), custom);
+    assert.deepEqual(refreshSora(custom), { ...custom, name: 'Sora (Kingdom Hearts)' });
 });

@@ -619,6 +619,8 @@
   // Ranked and Quick games are against other players (or a stand-in from the shared bot list), through the server.
   // So are private battles, against a player you invited by name (or who invited you).
   const isOnline = mode => ['ranked', 'quick', 'private', 'tournament', 'practice', 'astos-trial'].includes(mode);
+  const untimedPractice = () => battle.mode === 'bot' || battle.mode === 'practice';
+  const turnDeadline = (view, receivedAt = Date.now()) => view?.turnEndsIn == null ? null : receivedAt + view.turnEndsIn;
   const onlineLabel = mode => ({ ranked: 'Ranked', private: 'Private battle', tournament: 'Tournament', practice: 'Practice', 'astos-trial': 'Astos trial' }[mode] || 'Quick game');
   const viewSide = () => (battle.mode === 'bot' ? 0 : isOnline(battle.mode) ? battle.side : E.active(battle.game));
   const humanTurn = () => battle.game && battle.game.winner === null && (battle.mode === 'local' || E.active(battle.game) === (isOnline(battle.mode) ? battle.side : 0));
@@ -645,6 +647,8 @@
 
   // The battle screen for a new battle (practice, local or online), with battle.game already made.
   function enterBattle(begin = startTurn) {
+    stopTimer();
+    $('#battle').classList.toggle('ff-untimed', untimedPractice());
     battle.lastAetherAnimationTurn = -1;
     battle.queue = []; battle.exchanges = []; battle.picking = null; battle.busy = false; battle.recent = []; battle.effectsOf = null; battle.shown = null; renderRecent();
     closeConfirm();
@@ -1537,9 +1541,7 @@
     try { localStorage.setItem(LAYOUT_KEY, layout); } catch { /* private mode: kept until the page closes */ }
     applyLayout();
   }
-  // Hide the battlefield (kito, Dec 26): the characters fighting in the middle can be switched off. Only the characters go;
-  // both layouts stay as they are (kito: leave the rearranging for now). Kept in this browser like the layout, and switched
-  // on character select or in battle.
+  // The battlefield and its frame can be hidden without moving the battle controls.
   const FIELD_KEY = 'ff-arena-hide-field-v1';
   let hideField = (() => { try { return localStorage.getItem(FIELD_KEY) === 'on'; } catch { return false; } })();
   const fieldHidden = () => hideField;
@@ -1551,7 +1553,7 @@
   function applyLayout() {
     const classic = layout === 'classic';
     document.body.classList.toggle('ff-layout-classic', classic);
-    window.FFAppearance?.setLayout(layout);
+    window.FFAppearance?.setLayout(layout, hideField);
     document.body.classList.toggle('ff-hide-field', hideField);
     // One battlefield (with its sprites) is shown at a time, so it moves into whichever layout is on.
     const scene = $('#pb-scene');
@@ -2689,8 +2691,10 @@
       fx(() => window.EnergyFX?.play({ gains: game.lastGain[side].map(type => FX_TYPE[type]), losses: [] }));
     }
     // Online, the server's clock decides; the page sends the turn a moment before the server passes it.
-    const seconds = isOnline(battle.mode) ? Math.max(3, Math.min(TURN_SECONDS, (battle.online.endsAt - Date.now()) / 1000 - 1)) : TURN_SECONDS;
-    startTimer(seconds, () => autoReady());
+    if (!untimedPractice()) {
+      const seconds = isOnline(battle.mode) ? Math.max(3, Math.min(TURN_SECONDS, (battle.online.endsAt - Date.now()) / 1000 - 1)) : TURN_SECONDS;
+      startTimer(seconds, () => autoReady());
+    }
     if (isOnline(battle.mode)) watchMyTurn(game);
   }
 
@@ -2698,7 +2702,6 @@
     battle.busy = true;
     renderBattle();
     defaultInfo();
-    startTimer(1.4);
     await wait(1400);
     const { plan, payment } = E.botPlan(battle.game);
     await finishTurn(plan, payment);
@@ -2808,12 +2811,14 @@
 
     // Dragging a skill: it follows the finger or mouse, and passing the middle of the one beside it swaps the two.
     const startDrag = (event, node) => {
-      if (state.order.length < 2 || (event.pointerType === 'mouse' && event.button !== 0)) return;
+      if (state.dragging || state.order.length < 2 || (event.pointerType === 'mouse' && event.button !== 0)) return;
       event.preventDefault();
+      state.dragging = true;
+      const drag = new AbortController();
+      const dialog = $('#turn-confirmation');
       const row = $('#order-row');
       let originX = event.clientX;
       let moved = false;
-      node.setPointerCapture?.(event.pointerId);
       node.classList.add('is-dragging');
       const place = x => { node.style.transform = `translateX(${x - originX}px)`; };
       const onMove = move => {
@@ -2836,20 +2841,22 @@
         else if (after && middle > after.getBoundingClientRect().left + after.getBoundingClientRect().width / 2) swap(after.nextElementSibling);
       };
       const onUp = up => {
-        if (up.pointerId !== event.pointerId) return;
-        node.removeEventListener('pointermove', onMove);
-        node.removeEventListener('pointerup', onUp);
-        node.removeEventListener('pointercancel', onUp);
+        if (up.pointerId != null && up.pointerId !== event.pointerId) return;
+        drag.abort();
+        state.dragging = false;
         node.classList.remove('is-dragging');
         node.style.transform = '';
-        if (!moved) return;
+        if (!moved || !dialog.open) return;
         const slots = [...row.children].map(child => Number(child.dataset.slot));
         state.order = slots.map(slot => state.order.find(entry => entry.slot === slot));
         drawOrder();
       };
-      node.addEventListener('pointermove', onMove);
-      node.addEventListener('pointerup', onUp);
-      node.addEventListener('pointercancel', onUp);
+      const options = { signal: drag.signal };
+      window.addEventListener('pointermove', onMove, options);
+      window.addEventListener('pointerup', onUp, options);
+      window.addEventListener('pointercancel', onUp, options);
+      window.addEventListener('blur', onUp, options);
+      dialog.addEventListener('close', onUp, options);
     };
 
     const draw = () => {
@@ -2891,7 +2898,7 @@
       battle.online.revision += 1;
       const view = sent.body.match;
       setPresentation(view?.actions.at(-1), view);
-      battle.online.endsAt = Date.now() + (sent.body.match?.turnEndsIn ?? TURN_SECONDS * 1000);
+      battle.online.endsAt = turnDeadline(sent.body.match);
     }
     battle.exchanges = [];
     battle.queue = [];
@@ -4028,12 +4035,12 @@
     battle.names = view.players.map(player => player.name);
     const resumed = pendingPresentation(view);
     const revision = view.actions.length - Number(resumed);
-    battle.online = { id: view.id, revision, endsAt: receivedAt + view.turnEndsIn, roster: fighters, competition: view.competition };
+    battle.online = { id: view.id, revision, endsAt: turnDeadline(view, receivedAt), roster: fighters, competition: view.competition };
     battle.game = E.replay({ ...view, roster: fighters, actions: view.actions.slice(0, revision) });
     enterBattle(resumed ? () => {
       battle.busy = true;
       const elapsed = Date.now() - receivedAt;
-      catchUp({ ...view, serverTime: view.serverTime + elapsed, turnEndsIn: view.turnEndsIn - elapsed });
+      catchUp({ ...view, serverTime: view.serverTime + elapsed, turnEndsIn: view.turnEndsIn == null ? null : view.turnEndsIn - elapsed });
     } : startTurn);
   }
 
@@ -4043,7 +4050,7 @@
     battle.busy = true;
     renderBattle();
     defaultInfo();
-    startTimer(Math.max(1, (battle.online.endsAt - Date.now()) / 1000));
+    if (!untimedPractice()) startTimer(Math.max(1, (battle.online.endsAt - Date.now()) / 1000));
     while (battle.game === game && game.winner === null) {
       await wait(1500);
       if (battle.game !== game) return;
@@ -4083,7 +4090,7 @@
     const game = battle.game;
     try {
       const receivedAt = Date.now();
-      const endsAt = receivedAt + view.turnEndsIn;
+      const endsAt = turnDeadline(view, receivedAt);
       for (const action of view.actions.slice(battle.online.revision)) {
         setPresentation(action, { serverTime: view.serverTime + Date.now() - receivedAt });
         await playAction(game, action);
@@ -4122,7 +4129,7 @@
     }
     if (!battle.online.roster) battle.online.roster = await matchRoster(view);
     battle.game = E.replay({ ...view, roster: battle.online.roster });
-    Object.assign(battle.online, { revision: view.actions.length, endsAt: Date.now() + view.turnEndsIn });
+    Object.assign(battle.online, { revision: view.actions.length, endsAt: turnDeadline(view) });
     battle.queue = []; battle.exchanges = []; battle.picking = null; battle.busy = false; battle.shown = null;
     Scene.reset();
     battle.cinematicStart = null;
@@ -4342,6 +4349,9 @@
     $('#pb-confirm').addEventListener('click', pressReady);
     watchDoubleTap();
     watchDialogDoubleTap();
+    document.addEventListener('dragstart', event => {
+      if (event.target instanceof HTMLImageElement) event.preventDefault();
+    });
     // Phones: the music and sound controls open in their own window (the Selected Move box keeps its room).
     $('#pb-sound-open')?.addEventListener('click', () => $('#sound-dialog').showModal());
     $('#pb-view-ally').addEventListener('click', () => { battle.view = 'ally'; renderBattle(); });

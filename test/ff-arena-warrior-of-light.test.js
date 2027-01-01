@@ -109,13 +109,16 @@ test('Ultimate Defense hides the cast and buff from enemies and spends one sword
   assert.equal(hero.lightSwords, 1);
 });
 
-test('Swords reduce piercing damage while held and clear at the start of the Hero’s next turn', () => {
+test('Swords reduce normal damage, let piercing damage through, and clear when thrown', () => {
   const { game, hero, ally: friend, enemies } = setup();
   hero.lightSwords = 2;
   enemies[0].fighter = { ...enemies[0].fighter, skills: [{ ...enemies[0].fighter.skills[0], effects: [{ type: 'damage', amount: 35, piercing: true }] }] };
   next(game);
   cast(game, 0, ally(1));
-  assert.equal(friend.hp, 85, 'two swords block twenty piercing damage');
+  assert.equal(friend.hp, 65, 'piercing damage bypasses both swords');
+  enemies[1].fighter = { ...enemies[1].fighter, skills: [{ ...enemies[1].fighter.skills[0], effects: [{ type: 'damage', amount: 35 }] }] };
+  cast(game, 0, ally(1), 1);
+  assert.equal(friend.hp, 50, 'two swords reduce a normal hit by twenty');
   hero.lightSwords = 3;
   defend(enemies[0], 'invulnerable');
   const events = next(game);

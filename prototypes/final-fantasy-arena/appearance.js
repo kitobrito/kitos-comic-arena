@@ -27,11 +27,14 @@
     element.classList.toggle('ff-has-backdrop', Boolean(url));
   };
   let activeLayout = 'modern';
+  let hideBattlefield = false;
   function apply() {
-    paint($('battle'), backgroundUrl(activeLayout, screen()));
+    const url = backgroundUrl(activeLayout, screen());
+    paint($('battle'), hideBattlefield && url === backgrounds.courtyard ? '' : url);
   }
-  function setLayout(layout) {
+  function setLayout(layout, hidden = false) {
     activeLayout = layout;
+    hideBattlefield = hidden;
     apply();
   }
 
