@@ -31,7 +31,7 @@ module.exports = function createFinalFantasyArenaHandler({ resolveUser, reposito
             const normalizedName = normalize(name);
             if (!['GET', 'HEAD'].includes(req.method)) { res.statusCode = 405; res.end(); return; }
             const head = req.method === 'HEAD';
-            if (['account.css', 'account.js'].includes(name)) {
+            if (['account.css', 'account.js', 'launch.css', 'launch.js'].includes(name)) {
                 const content = await readFile(join(folder, name));
                 res.setHeader('Content-Type', TYPES[name.endsWith('.css') ? '.css' : '.js']);
                 res.end(head ? undefined : content);
@@ -75,6 +75,9 @@ module.exports = function createFinalFantasyArenaHandler({ resolveUser, reposito
                 res.statusCode = 404; res.end('Not found.'); return;
             }
             let content = await readFile(file);
+            if (name === 'home.html' && !isAdmin(user)) {
+                content = content.toString('utf8').replace(/<!-- launch-admin:start -->[\s\S]*?<!-- launch-admin:end -->/, '');
+            }
             if (['home.html', 'characters.html'].includes(name) && isPublic()) {
                 content = content.toString('utf8').replace(/<p class="reference-intro-note"><strong>PRIVATE PLAYTEST<\/strong>.*?<\/p>/, '');
                 if (!canViewWinRates) content = content.replace(/<a [^>]*href="\/fantasy\/win-rates"[^>]*>.*?<\/a>/g, '');

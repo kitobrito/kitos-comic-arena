@@ -36,8 +36,10 @@
   <script src="/fantasy-arena/editor/edits.js" defer></script>
   <script src="/fantasy-arena/news.js?v=175" defer></script>
   <script defer src="/fantasy-arena/news-posts.js?v=3"></script>
-  <script src="/fantasy-arena/home.js?v=21" defer></script>
+  <script src="/fantasy-arena/home.js?v=22" defer></script>
   <script defer src="/fantasy-arena/tournament-nav.js?v=1"></script>
+  <link rel="stylesheet" href="/fantasy-arena/launch.css?v=1">
+  <script defer src="/fantasy-arena/launch.js?v=1"></script>
 </head>
 <body class="home-classic-page home-arena-ff reference-home tp-native" data-page-arena="fantasy">
   <div class="app">
@@ -113,6 +115,22 @@
           <p id="home-arena-description">Choose your party. Gather your aether. Restore the light.</p>
           <a class="ff-play-link" href="/fantasy-arena/">Play Fantasy Arena</a>
           <a class="ff-hero-profile" href="/fantasy/profile">View Profile</a>
+          <!-- launch-admin:start -->
+          <section id="ff-launch-admin" aria-label="Fantasy Arena launch">
+            <p id="ff-launch-state" role="status"></p>
+            <button type="button" data-ff-launch="launch" disabled>Launch Fantasy Arena</button>
+            <button type="button" data-ff-launch="maintenance" disabled>Post maintenance notice</button>
+          </section>
+          <dialog id="ff-launch-dialog" aria-labelledby="ff-launch-title" aria-describedby="ff-launch-details">
+            <h2 id="ff-launch-title"></h2>
+            <p id="ff-launch-details"></p>
+            <p id="ff-launch-error" role="status"></p>
+            <div class="ff-launch-actions">
+              <button type="button" id="ff-launch-cancel" autofocus>Cancel</button>
+              <button type="button" id="ff-launch-confirm"></button>
+            </div>
+          </dialog>
+          <!-- launch-admin:end -->
           <p class="reference-intro-note"><strong>PRIVATE PLAYTEST</strong> Invited testers can play with the full roster.</p>
         </div>
       </section>

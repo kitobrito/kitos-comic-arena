@@ -10435,7 +10435,13 @@ app.use('/fantasy-arena/maker', require('./prototypes/final-fantasy-arena/maker.
     getCollection: (name) => (mongoClient && usersCollection ? mongoClient.db(DATABASE_NAME).collection(name) : null),
     editor: finalFantasyEditor,
 }));
-// Private Fantasy Arena prototype: limited to administrators and invited testers.
+const { launchState: fantasyLaunch, createLaunchHandler } = require('./prototypes/final-fantasy-arena/launch.cjs');
+app.all('/fantasy-arena/launch-status', express.json({ limit: '1kb' }), createLaunchHandler({
+    getCollection: () => appStateCollection,
+    resolveUser: getSessionUserFromRequest,
+    isAdmin: fantasyArenaPermissions.isAdmin,
+    requestOrigin: resolveRequestOrigin,
+}));
 app.use('/fantasy-arena', require('./prototypes/final-fantasy-arena/access.cjs')({
     resolveUser: getSessionUserFromRequest, repositoryRoot: __dirname,
 }));
@@ -21332,6 +21338,8 @@ app.use((error, req, res, next) => {
 
 const startServer = async () => {
     await initDb();
+    await fantasyLaunch.refresh(appStateCollection);
+    setInterval(() => void fantasyLaunch.refresh(appStateCollection), 5000).unref();
     try {
         await arenaChat.start();
         await skillSuggestions.start();

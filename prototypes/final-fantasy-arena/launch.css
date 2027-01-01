@@ -1,0 +1,50 @@
+.ff-site-notice {
+    position: fixed;
+    z-index: 10000;
+    inset: auto 1rem max(1rem, env(safe-area-inset-bottom)) auto;
+    box-sizing: border-box;
+    width: min(28rem, calc(100% - 2rem));
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .35rem .85rem;
+    padding: .65rem .85rem;
+    border: 2px solid #ffd86b;
+    border-radius: .5rem;
+    background: #131b50;
+    color: #fff;
+    box-shadow: 0 4px 16px #0009;
+    font: 16px/1.45 system-ui, sans-serif;
+}
+.ff-site-notice[hidden] { display: none; }
+.ff-site-notice p { flex: 1 1 13rem; margin: 0; }
+#ff-launch-admin { margin-top: .65rem; }
+#ff-launch-state { margin: 0 0 .35rem; color: #fff; }
+#ff-launch-admin button, #ff-launch-dialog button, .ff-site-notice button {
+    min-height: 2.75rem;
+    margin: .2rem .25rem .2rem 0;
+    padding: .4rem .7rem;
+    border: 1px solid #dde5ff;
+    border-radius: .35rem;
+    background: #203586;
+    color: #fff;
+    font: inherit;
+    cursor: pointer;
+}
+#ff-launch-admin button:disabled, #ff-launch-dialog button:disabled { opacity: .65; cursor: default; }
+#ff-launch-admin [data-ff-launch="launch"], #ff-launch-confirm:not(:disabled) { background: #ffda76; color: #1b190f; }
+#ff-launch-dialog {
+    box-sizing: border-box;
+    width: min(28rem, calc(100% - 2rem));
+    padding: 1.2rem;
+    border: 2px solid #dde5ff;
+    border-radius: .65rem;
+    background: #131b50;
+    color: #fff;
+    font: 16px/1.5 system-ui, sans-serif;
+}
+#ff-launch-dialog h2 { margin: 0 0 .4rem; }
+#ff-launch-dialog p { margin: .35rem 0; }
+#ff-launch-error:empty { display: none; }
+#ff-launch-dialog::backdrop { background: #050921b8; }
+.ff-launch-actions { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .75rem; }
