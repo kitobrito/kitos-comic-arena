@@ -29,6 +29,7 @@ const tools = require('./character-edits.js');
 const { roster } = require('./roster.js');
 const { makerOwners } = require('../../maker-owners.cjs');
 const { canPreviewRanger } = require('./permissions.cjs');
+const { refreshSoraSprite } = require('./sora.cjs');
 
 const ENTRIES = 'ff_made_characters';
 const EDITS = 'ff_character_edits';
@@ -63,7 +64,7 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
     /** The live characters, laid on the roster through the editor (or straight on, without one). */
     function publish(list) {
         live = list;
-        const fighters = list.map((entry) => require('./ranger-barrage.cjs')(entry.fighter));
+        const fighters = list.map(entry => refreshSoraSprite(require('./ranger-barrage.cjs')(entry.fighter)));
         // Existing launch posts are stored in the database with the former branding.
         const rebrand = (text) => text.replace(/Final Fantasy Arena/gi, 'Fantasy Arena');
         const news = list.filter((entry) => entry.news).map(({ news }) => ({
@@ -78,10 +79,10 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
     async function refresh() {
         const store = collection(ENTRIES);
         if (!store) return false;
-        // Withdraw Ranger from play, review and scheduling without deleting the archived kit.
+        // Retire earlier public Ranger records while leaving Kito's private review intact.
         if (!loaded && store.updateMany) {
             await store.updateMany(
-                { 'fighter.id': 'ranger', status: { $in: ['live','scheduled','waiting','pending','changes','art'] } },
+                { 'fighter.id': 'ranger', rangerReview: { $ne: true }, status: { $in: ['live','scheduled','waiting','pending','changes','art'] } },
                 { $set: { status: 'retired', retiredAt: now().toISOString() },
                   $unset: { batch: '', releaseAt: '', news: '' }, $inc: { revision: 1 } }
             );
@@ -89,7 +90,6 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
         const list = await store.find({ status: 'live' }).toArray();
         list.sort((a, b) => String(a.launchedAt || '').localeCompare(String(b.launchedAt || '')));
         publish(list.filter(entry => entry.fighter.id !== 'ranger'));
-        if (!loaded) console.info('Fantasy Arena Ranger withdrawn: live roster and approval queue disabled');
         loaded = true;
         return true;
     }
@@ -330,7 +330,7 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
             title: reworked ? `Fantasy Arena: ${fighter.name} reworked` : `Fantasy Arena: ${fighter.name} joins the arena`,
             paragraphs: [text.slice(0, 260), ...(!reworked && fighter.id === 'sora' ? [
                 'Sora chains three Keyblade strikes and cycles Fire, Thunder, and Blizzard. Continue the Keyblade chain on the same enemy to mark them for Sealing The Keyhole.',
-                'Sealing The Keyhole banishes its target for two turns and features that enemy in the animation. Sora’s artwork is available in Smooth and Pixel.',
+                'Sealing The Keyhole banishes its target for two turns and features that enemy in the animation. His recut pixel sprites have cleaner outlines and a smaller scale. His portraits are available in Smooth and Pixel.',
             ] : [])], sections: [{ character: fighter.id, text: reworked ? 'The skills this Rework changed.' : 'Their full kit.', ...(changed.length ? { skills: changed } : {}) }],
             link: !reworked && fighter.id === 'sora' ? { text: 'View Sora in Characters & Skills', href: '/fantasy/characters?character=sora' }
                 : { text: 'Play Fantasy Arena', href: '/fantasy-arena/' },

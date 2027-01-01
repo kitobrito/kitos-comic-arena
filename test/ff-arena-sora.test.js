@@ -7,7 +7,7 @@ const path = require('node:path');
 const arena = path.join(__dirname, '../prototypes/final-fantasy-arena');
 const E = require(path.join(arena, 'engine.js'));
 const { roster } = require(path.join(arena, 'roster.js'));
-const sora = require(path.join(arena, 'sora.cjs'));
+const { sora, refreshSoraSprite } = require(path.join(arena, 'sora.cjs'));
 const catalog = require(path.join(arena, 'maker-catalog.js'));
 const maker = require(path.join(arena, 'maker.cjs'));
 
@@ -167,4 +167,13 @@ test('every Sora battle strip has the expected frame size and both art settings 
         assert.ok(fs.existsSync(path.join(arena, 'art/smooth', 'sora-' + file + '.jpg')));
     }
     assert.ok(fs.existsSync(path.join(arena, 'art/sprites/sora-keyhole.webp')));
+});
+
+test('saved Sora reviews use the recut bundled sprites without changing their balance or custom art', () => {
+    const saved = { ...sora, hpMax: 105, sprite: { ...sora.sprite, assetVersion: 'sora-1' } };
+    assert.equal(refreshSoraSprite(saved).sprite.assetVersion, 'sora-2');
+    assert.equal(refreshSoraSprite(saved).hpMax, 105);
+    assert.equal(saved.sprite.assetVersion, 'sora-1');
+    const custom = { ...saved, sprite: { ...saved.sprite, base: 'art/sprites/custom-' } };
+    assert.equal(refreshSoraSprite(custom), custom);
 });

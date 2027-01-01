@@ -244,6 +244,36 @@ test('only admins may review, comments persist, a mission is mandatory and stale
   assert.equal(handler.news().length, 1);
   assert.equal(roster.find((f) => f.id === 'review-fixture').mission.wins, 2);
 });
+test('Kito can review the archived Ranger kit privately and hold his decision without releasing him', async () => {
+  const store = database();
+  const archived = structuredClone(ranger);
+  archived.skills[0].effects[0].iron = 21;
+  await store.insertOne({ _id: 'approval-ranger', status: 'retired', revision: 4, fighter: archived });
+  let username = 'kito';
+  const handler = maker({ getCollection: () => store, resolveUser: async () => ({ username, role: 'admin' }), retryMs: 0 });
+  function request(body) {
+    return new Promise(resolve => handler({
+      method: body ? 'PUT' : 'GET', url: body ? '/approval/ranger' : '/approval', body,
+    }, {
+      setHeader() {},
+      end(value) { resolve({ status: this.statusCode, ...JSON.parse(value) }); },
+    }));
+  }
+  const entry = (await request()).entries.find(item => item.fighter.id === 'ranger');
+  assert.equal(entry.privateReview, true);
+  assert.equal(entry.status, 'pending');
+  assert.equal(entry.fighter.skills[0].effects[0].iron, 21);
+  const form = { fighter: entry.fighter, revision: entry.revision };
+  assert.equal((await request({ ...form, action: 'live' })).status, 422);
+  assert.equal((await request({ ...form, action: 'waiting' })).status, 200);
+  assert.equal((await request()).entries.find(item => item.fighter.id === 'ranger').status, 'waiting');
+  assert.deepEqual(handler.news(), []);
+  assert.ok(!roster.some(fighter => fighter.id === 'ranger'));
+  username = 'another-admin';
+  assert.equal((await request()).entries.some(item => item.fighter.id === 'ranger'), false);
+  assert.equal((await request({ ...form, action: 'pending' })).status, 404);
+});
+
 test('a scheduled batch can be canceled, resumes after restart and publishes exactly once', async () => {
   const store = database();
   let date = new Date('2027-01-01T00:00Z');

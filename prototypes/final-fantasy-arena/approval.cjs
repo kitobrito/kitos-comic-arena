@@ -1,7 +1,10 @@
 'use strict';
 
 const { COST_TYPES, cleanClasses } = require('./character-edits.js');
-const candidates = [require('./sora.cjs')];
+const { sora, refreshSoraSprite } = require('./sora.cjs');
+const ranger = require('./ranger.cjs');
+const { canPreviewRanger } = require('./permissions.cjs');
+const updateBarrageText = require('./ranger-barrage.cjs');
 const key = (id) => 'approval-' + id;
 const fail = (message) => {
   throw new RangeError(message);
@@ -53,7 +56,8 @@ function edit(base, body, roster) {
     const wins = number(m.wins, 1, 100);
     const ally = roster.find((x) => x.id === m.character && x.id !== f.id);
     if (!ally) fail('Choose an available mission teammate.');
-    f.mission = {
+    f.mission = base.mission?.name === name && base.mission.wins === wins && base.mission.characters?.[0] === ally.id
+      ? structuredClone(base.mission) : {
       id: f.id,
       name,
       wins,
@@ -90,6 +94,7 @@ module.exports = async function approval({
   withArt,
 }) {
   if (!store) return send(res, 503, { error: 'The character database is offline.' });
+  const candidates = canPreviewRanger(user) ? [sora, ranger] : [sora];
   if (method === 'POST' && id === 'batch') {
     try {
       const b = await readJson();
@@ -124,8 +129,15 @@ module.exports = async function approval({
     const entries = await Promise.all(
       candidates.map(async (fighter) => {
         const entry = await store.findOne({ _id: key(fighter.id) });
-        if (entry) require('./ranger-barrage.cjs')(entry.fighter);
-        return entry || { fighter, status: 'pending', revision: 0 };
+        if (fighter.id === 'ranger') {
+          const kit = updateBarrageText(structuredClone(entry?.fighter || fighter));
+          kit.allowIron ??= true;
+          kit.immediateBounce ??= false;
+          return { ...entry, fighter: kit, privateReview: true, revision: entry?.revision || 0,
+            status: entry?.rangerReview ? entry.status : 'pending' };
+        }
+        if (!entry) return { fighter, status: 'pending', revision: 0 };
+        return { ...entry, fighter: refreshSoraSprite(entry.fighter) };
       }),
     );
     for (const draft of drafts)
@@ -145,18 +157,20 @@ module.exports = async function approval({
   if (!base || method !== 'PUT') return send(res, 404, { error: 'Unknown review.' });
   const _id = draft ? draft._id : key(id);
   const old = await store.findOne({ _id });
+  const privateReview = base.id === 'ranger';
   const conflict = () => send(res, 409, { error: 'This review changed. Reload to see the latest version.' });
   let entry;
   try {
     const body = await readJson();
     if (
       (old?.revision || 0) !== body.revision ||
-      (old && !['art', 'pending', 'waiting', 'changes'].includes(old.status))
+      (old && !['art', 'pending', 'waiting', 'changes'].includes(old.status) && !(privateReview && old.status === 'retired'))
     )
       return conflict();
     const status = body.action;
     if (!['pending', 'waiting', 'changes', 'live'].includes(status)) fail('Unknown decision.');
-    const fighter = edit(base, body.fighter, roster);
+    if (privateReview && status === 'live') fail('Ranger is available for private review only.');
+    const fighter = edit(privateReview ? old?.fighter || base : base, body.fighter, roster);
     if (fighter.id === 'ranger') {
       fighter.skills[0].ammunition = require('./arrow-details.js')(fighter.skills[0].effects[0]);
       for (const field of ['allowIron', 'immediateBounce']) {
@@ -179,6 +193,7 @@ module.exports = async function approval({
       revision: body.revision + 1,
       updatedAt: date,
       updatedBy: user.username,
+      ...(privateReview ? { rangerReview: true } : {}),
     };
     if (status === 'live') {
       if (!fighter.mission && !fighter.missionOptional) fail('Create an unlock mission before release.');

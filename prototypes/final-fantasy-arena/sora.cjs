@@ -31,12 +31,12 @@ const blizzard = move('blizzard', 'Sora Blizzard', randomPair, 0, magical, 'ice'
     'Deals 25 damage to one enemy, stuns their Physical and Magical skills, and marks them for 1 turn. If Upward Slash is used on the marked target, they have their Tactical and Affliction skills stunned for 1 turn. Swaps to Sora Fire.',
     [{ type: 'damage', amount: 25 }, { type: 'stun', against: ['Physical', 'Magical'], turns: 1 }, mark('blizzard')]);
 
-module.exports = {
+const sora = {
     id: 'sora', name: 'Sora (Kingdom of Hearts)', group: 'hero', job: 'Hero', hpMax: 100, mainAether: 'strength', missionOptional: true,
     description: 'A Keyblade wielder who chains strikes and elemental spells before sealing a marked enemy away.',
     portrait: 'art/sora-face-pixel.png', render: 'art/sora-full-body-pixel.png',
     sprite: {
-        base: 'art/sprites/sora-', assetVersion: 'sora-1', w: 440, h: 230, ax: 110, feet: 211, faces: 'right', size: 1.18,
+        base: 'art/sprites/sora-', assetVersion: 'sora-2', w: 440, h: 230, ax: 110, feet: 211, faces: 'right', size: 1.18,
         frames: { idle: 3, walk: 4, hurt: 2, victory: 3, ko: 3, dodge: 3, slash: 3, thrust: 3, slam: 3, light: 5, fire: 5, thunder: 4, ice: 6 },
     },
     skills: [
@@ -58,3 +58,10 @@ module.exports = {
             [{ type: 'banish', turns: 2 }], { requires: { soraMark: 'keyhole' }, cinematic: 'sora-keyhole' }),
     ],
 };
+
+function refreshSoraSprite(fighter) {
+    if (fighter?.id !== sora.id || fighter.sprite?.base !== sora.sprite.base) return fighter;
+    return { ...fighter, sprite: { ...fighter.sprite, assetVersion: sora.sprite.assetVersion } };
+}
+
+module.exports = { sora, refreshSoraSprite };

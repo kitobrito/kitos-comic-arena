@@ -91,7 +91,7 @@ test('every skill in the roster has its own sound, and every sound file is there
   const skills = skillTable('SKILL_SOUNDS');
   const classes = skillTable('CLASS_SOUNDS');
   const { roster } = require('../prototypes/final-fantasy-arena/roster.js');
-  const candidates = ['ranger', 'sora'].map(id => require(`../prototypes/final-fantasy-arena/${id}.cjs`));
+  const candidates = [require('../prototypes/final-fantasy-arena/ranger.cjs'), require('../prototypes/final-fantasy-arena/sora.cjs').sora];
   const all = [...roster, ...candidates].flatMap(fighter => [...fighter.skills, ...fighter.skills.flatMap(skill => [...Object.values(skill.jack || {}), ...(skill.swap ? [skill.swap] : []),
     ...(skill.tools || [])])]);
   for (const skill of all) assert.ok(skills[skill.id] || skill.cinematic, `${skill.id} has a sound or a cinematic soundtrack`);
