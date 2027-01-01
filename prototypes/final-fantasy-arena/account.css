@@ -1,0 +1,73 @@
+:root {
+  color-scheme: dark;
+  background: #080c2a;
+  color: #f4f6ff;
+  font: 16px/1.5 system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(ellipse at top, #1b2f76, #080c2a 70%);
+}
+
+.account {
+  width: min(100% - 2rem, 30rem);
+  margin-inline: auto;
+  padding-block: clamp(1.25rem, 5vh, 3rem) 2rem;
+}
+
+h1, h2, p { margin: 0; }
+h1 { color: #ffd86b; font: 700 clamp(2rem, 8vw, 3rem)/1.1 Georgia, serif; }
+h2 { font-size: 1.45rem; }
+header p { margin-block: .45rem 1.2rem; color: #dbe4ff; }
+
+.account-window {
+  display: grid;
+  gap: .6rem;
+  padding: clamp(1rem, 5vw, 1.6rem);
+  background: linear-gradient(#243b99, #101b58);
+  border: 2px solid #e4ecff;
+  border-radius: .75rem;
+  box-shadow: 0 .35rem 1.75rem #0006;
+}
+
+#account-form, #account-wait, #account-email, #account-confirm { display: grid; gap: .4rem; }
+#preview-note, #account-wait p { margin-bottom: .6rem; color: #e1eaff; }
+label, button { font-weight: 600; }
+input, button { font: inherit; }
+input:not([type="checkbox"]) {
+  width: 100%;
+  min-height: 2.75rem;
+  margin-bottom: .25rem;
+  padding: .45rem .65rem;
+  color: inherit;
+  background: #0a1443;
+  border: 1px solid #a4b4ef;
+  border-radius: .35rem;
+}
+
+.hint { margin: -.3rem 0 .25rem; color: #dbe4ff; font-size: .875rem; }
+.show-password { display: flex; align-items: center; gap: .45rem; min-height: 2.5rem; cursor: pointer; }
+.show-password input { width: 1.1rem; height: 1.1rem; accent-color: #ffd86b; }
+
+button {
+  min-height: 2.75rem;
+  padding: .4rem .8rem;
+  color: #1b190f;
+  background: #ffda76;
+  border: 1px solid #ffe6a7;
+  border-radius: .35rem;
+  cursor: pointer;
+}
+
+button:disabled { opacity: .65; cursor: wait; }
+:focus-visible { outline: 2px solid #8ef0ff; outline-offset: 3px; }
+#account-status:empty { display: none; }
+#account-status { margin-top: .25rem; }
+#account-status[data-error] { color: #ffdad2; }
+.account-heading { display: flex; flex-wrap: wrap; gap: .1rem .65rem; justify-content: space-between; align-items: center; }
+#account-mode { padding-inline: .35rem; background: none; border-color: transparent; color: #ffdf87; text-decoration: underline; }
+.back { display: inline-block; margin-top: .85rem; color: #dbe4ff; }

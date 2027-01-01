@@ -23,9 +23,11 @@ async function visit(user, url, originalUrl = `/fantasy-arena${url}`, method = '
 test('administrators and invited testers can open the private Fantasy Arena', async () => {
   const signedOut = await visit(null, '/');
   assert.equal(signedOut.statusCode, 401);
-  assert.doesNotMatch(String(signedOut.body), /Fantasy Arena/);
+  assert.match(String(signedOut.body), /Create an account/);
+  assert.match(String(signedOut.body), /Fantasy Arena is in a private playtest/);
   const player = await visit({ username: 'someone', role: 'player' }, '/');
   assert.equal(player.statusCode, 403);
+  assert.match(String(player.body), /Sign in with another account/);
   const tester = { username: 'tester', role: 'player', finalFantasyArenaTester: true };
   assert.equal((await visit(tester, '/')).statusCode, 200);
   assert.equal((await visit(tester, '/art/character-select-background.jpg')).statusCode, 200);
@@ -44,6 +46,34 @@ test('administrators and invited testers can open the private Fantasy Arena', as
   assert.equal((await visit({ role: 'admin' }, '/app.js?v=1')).headers['cache-control'], 'private, max-age=86400');
   assert.equal((await visit({ role: 'admin' }, '/app.js')).headers['cache-control'], 'private, no-store');
   assert.equal((await visit(null, '/art/character-select-background.jpg')).headers['cache-control'], 'private, no-store');
+});
+
+test('account scripts are available signed out and public launch opens the game only after signing in', async () => {
+  assert.equal((await visit(null, '/account.css?v=1')).statusCode, 200);
+  assert.match((await visit(null, '/account.js?v=1')).headers['content-type'], /javascript/);
+  assert.equal((await visit(null, '/account.html')).statusCode, 404);
+  assert.equal((await visit(null, '/', '/fantasy-arena/', 'HEAD')).body, undefined);
+  assert.equal((await visit(null, '/', '/fantasy-arena/', 'POST')).statusCode, 405);
+  assert.equal((await visit(null, '/roster.js')).statusCode, 401);
+
+  const previous = process.env.FANTASY_ARENA_PUBLIC;
+  process.env.FANTASY_ARENA_PUBLIC = '1';
+  try {
+    const signedOut = await visit(null, '/');
+    assert.equal(signedOut.statusCode, 401);
+    assert.match(String(signedOut.body), /id="preview-note" hidden/);
+    const player = { username: 'new-player', role: 'player' };
+    assert.equal((await visit(player, '/')).statusCode, 200);
+    assert.match(String((await visit(player, '/')).body), /Your characters/i);
+    assert.doesNotMatch(String((await visit(player, '/home.html')).body), /PRIVATE PLAYTEST|href="\/fantasy\/win-rates"/);
+    assert.equal((await visit(player, '/maker.html')).statusCode, 403);
+    assert.equal((await visit(player, '/winrates.html')).statusCode, 403);
+    assert.equal((await visit(player, '/art/smooth/ranger-full-body.jpg')).statusCode, 403);
+    assert.equal((await visit(null, '/roster.js')).statusCode, 401);
+  } finally {
+    if (previous === undefined) delete process.env.FANTASY_ARENA_PUBLIC;
+    else process.env.FANTASY_ARENA_PUBLIC = previous;
+  }
 });
 
 test('the private page adds its trailing slash and serves nothing outside its folder', async () => {
@@ -150,7 +180,10 @@ test('the Fantasy Arena homepage shares private arena access', async () => {
     const res = { statusCode: 200, headers: {}, body: null, setHeader(k, v) { this.headers[k.toLowerCase()] = v; }, end(body) { this.body = body; } };
     return Promise.resolve(handler({ url: '/', originalUrl: '/fantasy', method: 'GET' }, res)).then(() => res);
   };
-  assert.equal((await home(null)).statusCode, 401);
+  const signedOut = await home(null);
+  assert.equal(signedOut.statusCode, 401);
+  assert.match(String(signedOut.body), /Create an account/);
+  assert.doesNotMatch(String(signedOut.body), /news-feed/);
   assert.equal((await home({ username: 'someone', role: 'player' })).statusCode, 403);
   assert.equal((await home({ username: 'tester', role: 'player', finalFantasyArenaTester: true })).statusCode, 200);
   const admin = await home({ username: 'kito', role: 'admin' });
@@ -172,10 +205,11 @@ test('the Fantasy Arena homepage shares private arena access', async () => {
   assert.match(fs.readFileSync(path.join(folder, 'index.html'), 'utf8'), /<a href="\/fantasy">HOME<\/a>/);
 });
 
-test('only administrators and invited testers get the Fantasy button in the other arenas\' switches', () => {
+test('the Fantasy button appears for invited accounts during playtest and for everyone after launch', () => {
   const script = fs.readFileSync(path.join(root, 'scripts/ff-arena-switch.js'), 'utf8');
   assert.match(script, /fetch\('\/api\/me'/);
-  assert.match(script, /allowed = canPlay\(d && d\.user\);\s*if \(!allowed\) return;/);
+  assert.match(script, /r\.headers\.get\('X-Fantasy-Arena-Public'\) === '1'/);
+  assert.match(script, /allowed = Boolean\(d && \(d\.publicArena \|\| canPlay\(d\.user\)\)\);/);
   assert.match(script, /\.home-arena-switch, \.reference-game-switch/);
   const portal = fs.readFileSync(path.join(root, 'scripts/tri-portal.js'), 'utf8');
   assert.match(portal, /\/scripts\/ff-arena-switch\.js/);

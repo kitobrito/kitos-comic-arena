@@ -19,7 +19,7 @@
  *
  * Administrators and invited testers only, like the rest of the arena. No Express: a plain (req, res) handler. */
 const { roster } = require('./roster.js');
-const { canPlay } = require('./permissions.cjs');
+const { isAdmin, isTester } = require('./permissions.cjs');
 
 const RESULTS = 'ff_battle_results';
 const MODES = ['ranked', 'quick', 'private', 'practice'];
@@ -151,7 +151,7 @@ module.exports = function createFinalFantasyWinRates({ resolveUser, getCollectio
         const send = (status, body) => { res.statusCode = status; res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.end(JSON.stringify(body)); };
         try {
             const user = await resolveUser(req);
-            if (!canPlay(user)) return send(user ? 403 : 401, { error: 'Sign in with an account that can open Fantasy Arena.' });
+            if (!isAdmin(user) && !isTester(user)) return send(user ? 403 : 401, { error: 'Sign in with an account that can open Fantasy Arena.' });
             const path = new URL(req.url, 'http://localhost').pathname.replace(/\/+$/, '');
             let result;
             if (req.method === 'GET' && path === '/data') result = await data();

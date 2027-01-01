@@ -39,6 +39,8 @@ After deploy, your game will be available on the generated `onrender.com` URL. Y
 
 ## Optional Environment Variables
 
+- An admin can use **Launch Fantasy Arena** on `/fantasy` to open the arena to signed-in players. **Post maintenance notice** displays an announcement on Fantasy Arena pages. Both settings are saved in MongoDB. `FANTASY_ARENA_PUBLIC=1` is also available as a deployment override.
+
 - `MONGODB_DB`
 - `MONGODB_USERS_COLLECTION`
 - `MONGODB_MATCHES_COLLECTION`

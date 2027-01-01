@@ -299,7 +299,7 @@
         var user = d && d.user;
         if (!user) { box.textContent = 'Not signed in.'; return; }
         box.replaceChildren(document.createTextNode('Signed in as '), el('b', '', user.username || 'you'),
-          document.createTextNode(access.admin ? ' (administrator).' : ' (Fantasy Arena tester).'));
+          document.createTextNode(access.admin ? ' (administrator).' : access.tester ? ' (Fantasy Arena tester).' : '.'));
         // Your rank, level and Ranked record, once the ladder has loaded.
         return ladderReady.then(function () {
           if (!ladderMe) return;

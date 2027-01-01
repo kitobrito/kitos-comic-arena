@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fantasy Arena Account</title>
+  <link rel="stylesheet" href="/fantasy-arena/account.css?v=1">
+  <script defer src="/fantasy-arena/account.js?v=1"></script>
+  <link rel="stylesheet" href="/fantasy-arena/launch.css?v=1">
+  <script defer src="/fantasy-arena/launch.js?v=1"></script>
+</head>
+<body>
+  <main class="account">
+    <header>
+      <h1>Fantasy Arena</h1>
+      <p>Use your Comic Arena account or create one here.</p>
+    </header>
+    <section class="account-window" aria-labelledby="account-title">
+      <div id="account-wait" {{WAIT}}>
+        <h2 id="account-title">You’re signed in</h2>
+        <p>This account still needs a Fantasy Arena playtest invitation. If you were invited on another account, switch to it below.</p>
+        <button type="button" id="account-switch">Sign in with another account</button>
+      </div>
+      <form id="account-form" method="post" {{FORM}}>
+        <div class="account-heading">
+          <h2 id="form-title">Create an account</h2>
+          <button type="button" id="account-mode">Sign in</button>
+        </div>
+        <p id="preview-note" {{PREVIEW}}>Fantasy Arena is in a private playtest. You can create an account now. Playing still requires an invitation.</p>
+        <label for="account-name">Username</label>
+        <input id="account-name" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="64" required>
+        <div id="account-email">
+          <label for="signup-email">Email</label>
+          <input id="signup-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+        </div>
+        <label for="account-password">Password</label>
+        <input id="account-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required aria-describedby="password-hint">
+        <p id="password-hint" class="hint">Use at least 8 characters.</p>
+        <div id="account-confirm">
+          <label for="signup-confirm">Confirm password</label>
+          <input id="signup-confirm" name="confirmPassword" type="password" autocomplete="new-password" maxlength="128" required>
+        </div>
+        <label class="show-password"><input id="account-show" type="checkbox"> Show password</label>
+        <button type="submit" id="account-submit">Create account</button>
+        <p id="account-status" role="status"></p>
+      </form>
+      <noscript><p>Enable JavaScript to create an account or sign in.</p></noscript>
+    </section>
+    <a class="back" href="/">All arenas</a>
+  </main>
+</body>
+</html>
