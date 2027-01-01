@@ -124,6 +124,20 @@
   var status = el('p', 'ff-ed-status'); status.setAttribute('role', 'status');
   function say(text, bad) { status.textContent = text || ''; status.classList.toggle('is-bad', Boolean(bad)); }
 
+  function reworkDraft(id) {
+    return state.entries.find(function (entry) {
+      return entry.kind === 'rework' && entry.reworkOf === id && ['draft', 'art'].includes(entry.status);
+    });
+  }
+
+  function startRework(id, jumpToMission) {
+    var draft = reworkDraft(id);
+    return (draft ? Promise.resolve(draft) : api('', 'POST', { kind: 'rework', reworkOf: id }).then(function (json) {
+      state.entries.unshift(json.entry);
+      return json.entry;
+    })).then(function (entry) { openEntry(entry, jumpToMission); });
+  }
+
   function drawList() {
     state.open = null;
     var tools = el('div', 'ff-maker-tools');
@@ -143,7 +157,7 @@
     pick.classList.add('ff-maker-rework');
     tools.append(pick, once(button('Start the Rework', ''), function () {
       if (!pick.value) { say('Pick the character to rework first.', true); return Promise.resolve(); }
-      return api('', 'POST', { kind: 'rework', reworkOf: pick.value }).then(function (json) { openEntry(json.entry); });
+      return startRework(pick.value);
     }));
     var help = el('p', 'ff-maker-help', 'A Rework starts from the character as they play now, art included. The game keeps the current version until kito launches the Rework, and kito can roll it back.');
     var groups = [['draft', 'Drafts'], ['art', 'Waiting for kito\'s art'], ['live', 'In the game from the maker'], ['old', 'Earlier versions']];
@@ -548,7 +562,7 @@
     } };
   }
 
-  function openEntry(entry) {
+  function openEntry(entry, jumpToMission) {
     state.open = entry;
     state.dirty = false;
     say('');
@@ -595,6 +609,16 @@
     var art = state.owner && entry.fighter && editable ? artEditor(entry) : null;
     if (art) form.appendChild(art.node);
     if (!editable) form.querySelectorAll('input, select, textarea, .ff-maker-effects button, .ff-maker-modes button').forEach(function (node) { node.disabled = true; });
+    if (entry.status === 'live') {
+      var editMission = button('Edit unlock mission', 'ff-chars-primary', function () {
+        editMission.disabled = true;
+        startRework(entry.fighter.id, true).catch(function (error) {
+          say(error.message, true);
+          editMission.disabled = false;
+        });
+      });
+      mission.node.appendChild(editMission);
+    }
 
     function read() {
       return { name: name.value, description: description.value, job: job.value, group: group.value, mainAether: main.value,
@@ -658,14 +682,13 @@
     box.replaceChildren(status, form);
     form.insertBefore(top, form.children[2]);
     top.appendChild(el('span', 'ff-maker-note', 'Save and the buttons are at the bottom.'));
-    window.scrollTo(0, box.getBoundingClientRect().top + window.scrollY - 10);
+    if (jumpToMission) mission.node.scrollIntoView({ block: 'start' });
+    else window.scrollTo(0, box.getBoundingClientRect().top + window.scrollY - 10);
   }
 
   window.addEventListener('beforeunload', function (event) { if (state.open && state.dirty) { event.preventDefault(); event.returnValue = ''; } });
   load().then(function () {
-    var draft = reworkTarget && state.entries.find(function (entry) {
-      return entry.kind === 'rework' && entry.reworkOf === reworkTarget && ['draft', 'art'].includes(entry.status);
-    });
+    var draft = reworkTarget && reworkDraft(reworkTarget);
     if (draft) openEntry(draft);
     else drawList();
   });

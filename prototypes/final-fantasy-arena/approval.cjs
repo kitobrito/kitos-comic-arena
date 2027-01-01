@@ -140,7 +140,8 @@ module.exports = async function approval({
         }
         if (!entry) return { fighter, status: 'pending', revision: 0 };
         const reviewed = refreshSoraSprite(entry.fighter);
-        if (fighter.mission?.each && ['pending', 'waiting', 'changes', 'scheduled'].includes(entry.status)) {
+        if (fighter.mission?.each && (['pending', 'waiting', 'changes', 'scheduled'].includes(entry.status) ||
+          (entry.status === 'live' && !reviewed.mission?.each))) {
           const { mission, unlock, missionOptional } = fighter;
           return { ...entry, fighter: { ...reviewed, mission, unlock, missionOptional } };
         }
