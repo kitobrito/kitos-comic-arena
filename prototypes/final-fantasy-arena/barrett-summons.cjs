@@ -5,7 +5,7 @@ const GOAL = 8;
 const FIELD = 'finalFantasyArena.fatChocobo';
 const TITAN_FIELD = 'finalFantasyArena.titanSummon';
 const TITAN_GOAL = 30;
-const modes = new Set(['practice', 'quick', 'ranked']);
+const modes = new Set(require('./missions.js').COUNTED_MODES);
 
 const saved = account => account?.finalFantasyArena?.fatChocobo || {};
 function progress(account) {

@@ -62,6 +62,7 @@
 
   function hero(player, guild) {
     $('profile-avatar').src = asset(player.avatarUrl || 'art/avatar-player.png');
+    $('open-avatar').hidden = !data.self || !window.FFAppearance;
     $('profile-hat').src = root + 'art/rank-hats/' + encodeURIComponent(player.hat || 'adventurer') + '.png';
     $('profile-name').textContent = player.name;
     document.title = (data.self ? 'Your Profile' : `${player.name}'s Profile`) + ' · Fantasy Arena';
@@ -319,6 +320,18 @@
       form.elements.showCurrentTeam.checked = data.privacy.showCurrentTeam;
     }
   });
+
+  window.FFAppearance?.wireAvatar(
+    () => $('profile-avatar').src,
+    async image => {
+      if (!data?.self) throw new Error('Open your own profile to change your avatar.');
+      const { avatarUrl } = await send('api/avatar', { image });
+      data.player.avatarUrl = avatarUrl;
+      const src = asset(avatarUrl || 'art/avatar-player.png');
+      $('profile-avatar').src = src;
+      return src;
+    }
+  );
 
   async function load() {
     try {

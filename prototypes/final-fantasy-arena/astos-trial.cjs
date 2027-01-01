@@ -7,7 +7,7 @@ const FIGHTER = 'astos';
 const MODE = 'astos-trial';
 const FIELD = 'finalFantasyArena.astosTrial';
 const TEAM = ['piscodemon-shield', FIGHTER, 'piscodemon-mending'];
-const qualifyingModes = new Set(['practice', 'ranked', 'quick']);
+const qualifyingModes = new Set(Missions.COUNTED_MODES);
 
 const read = user => user?.finalFantasyArena?.astosTrial || {};
 const cleared = user => read(user).cleared === true;
@@ -30,10 +30,9 @@ async function record(users, account, match, side, level) {
     }
     if (!qualifyingModes.has(match.mode)) return;
     const mission = match.roster.find(fighter => fighter.id === FIGHTER)?.mission;
-    const playing = match.mode === 'practice' ? 'bot' : match.mode;
     const jobRoster = match.roster.filter(fighter => fighter.group !== 'job' || fighter.job === 'Job');
     if (!mission?.encounter || previous.streak >= (mission.streak || mission.wins) ||
-        !Missions.rankEligible(mission, level) || (mission.modes && !mission.modes.includes(playing)) ||
+        !Missions.rankEligible(mission, level) || !Missions.modesForMission(mission).includes(match.mode) ||
         !Missions.counts(mission, jobRoster, match.teams[side])) return;
     const streak = match.game.winner === side ? (previous.streak || 0) + 1 : 0;
     // A repeated settlement cannot add a second win. The revision check also protects concurrent updates.

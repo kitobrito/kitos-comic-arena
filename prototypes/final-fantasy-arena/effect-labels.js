@@ -21,6 +21,8 @@
   const SHORT = { Physical: 'Phys', Magical: 'Mag', Mental: 'Ment', Affliction: 'Aff', Tactical: 'Tac' };
   // Each status kind's name over the head, most important first (the order they stack in).
   const NAMES = {
+    aimedArrow: () => 'Targeted', iceDelay: () => 'Delayed', paralyzed: () => 'Paralyzed',
+    boomerangMark: () => 'Marked', ricochet: () => 'Ricochet',
     // Sleep is a stun with extra damage on top, so it reads as one (kito, Dec 26: "Change to Stunned").
     sleep: () => 'Stunned',
     // Nuclear Strike (Warmech, kito Dec 30) stuns only Physical and Tactical skills: "Phys/Tac Stun".
@@ -57,6 +59,7 @@
   // Helpful effects with a name over the head (kito, Dec 29: "for being in stealth make sure to put it above the ninja's
   // head"). Stealth comes first, so it's the name that shows while she has it.
   const HELPFUL_NAMES = {
+    barraging: () => 'Barrage',
     stealth: () => 'Stealth',
     fog: () => 'Fog',
   };

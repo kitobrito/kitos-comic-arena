@@ -13,6 +13,20 @@
   'use strict';
   var KEY = 'ff-arena-art-v1';
   var SMOOTH = {
+    'ranger-iron-px36.png': 'smooth/ranger-iron.jpg',
+    'ranger-fire-px36.png': 'smooth/ranger-fire.jpg',
+    'ranger-ice-px36.png': 'smooth/ranger-ice.jpg',
+    'ranger-lightning-px36.png': 'smooth/ranger-lightning.jpg',
+    'ranger-earth-px36.png': 'smooth/ranger-earth.jpg',
+    'ranger-holy-px36.png': 'smooth/ranger-holy.jpg',
+    'ranger-demon-px36.png': 'smooth/ranger-demon.jpg',
+    'ranger-face-pixel.png': 'smooth/ranger-face.jpg',
+    'ranger-barrage-px36.png': 'smooth/ranger-barrage.jpg',
+    'ranger-roll-px36.png': 'smooth/ranger-roll.jpg',
+    'ranger-boomerang-px36.png': 'smooth/ranger-boomerang.jpg',
+    'ranger-passive-px36.png': 'smooth/ranger-passive.jpg',
+    'ranger-full-body-pixel.png': 'smooth/ranger-full-body.jpg',
+
     'barrett-wallace-face-pixel.png': 'smooth/barrett-wallace-face.jpg',
     'barrett-wallace-full-body-pixel.png': 'smooth/barrett-wallace-full-body.jpg',
     'barrett-wallace-gatling-gun-px36.png': 'smooth/barrett-wallace-gatling-gun.jpg',

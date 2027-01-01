@@ -472,7 +472,9 @@ test('the visual redesign recognizes earlier unlocks and saved teams for Warrior
 test('only a server-confirmed trial victory unlocks Astos, even for an admin with an old purchase', async () => {
   const { call, clock, users } = setup();
   const oldTeam = ['astos', 'monk', 'thief'];
-  users.get('kito').finalFantasyArena = { characterUnlocks: { points: 500, purchased: ['astos'] } };
+  users.get('kito').finalFantasyArena = {
+    characterUnlocks: { points: 500, purchased: ['astos'] }, fatChocobo: { streak: 3 }, titanSummon: { wins: 7 },
+  };
   const start = (mode, team = unlockTeam) => call('kito', 'POST', '/solo', { mode, team });
   assert.equal((await call('kito', 'GET', '/state')).body.unlocks.purchased.includes('astos'), false);
   assert.equal((await call('kito', 'POST', '/unlock-character', { id: 'astos' })).statusCode, 403);
@@ -489,9 +491,9 @@ test('only a server-confirmed trial victory unlocks Astos, even for an admin wit
   warrior.skills[0] = { ...saved, cost: [], target: 'enemies', classes: ['Mental', 'Instant'],
     effects: [{ type: 'damage', amount: 500 }] };
   try {
-    async function startPlayerFirst(mode) {
+    async function startPlayerFirst(mode, team) {
       for (let attempt = 0; attempt < 40; attempt++) {
-        const battle = await start(mode);
+        const battle = await start(mode, team);
         assert.equal(battle.statusCode, 200, JSON.stringify(battle.body));
         const { match } = battle.body;
         if (match.firstSide === 0) return match;
@@ -502,9 +504,19 @@ test('only a server-confirmed trial victory unlocks Astos, even for an admin wit
     }
     const win = match => call('kito', 'POST', '/turn', { match: match.id, revision: match.actions.length,
       action: { plan: [{ slot: 0, skill: 0 }], exchanges: [], payment: [] } });
-    const practice = await win(await startPlayerFirst('practice'));
+    await surrenderGame(call, 'quick', 'ash', 'kito');
+    const practiceTeam = ['warrior', 'monk', 'barrett-wallace'];
+    const practice = await win(await startPlayerFirst('practice', practiceTeam));
     assert.equal(practice.statusCode, 200, JSON.stringify(practice.body));
-    assert.equal(practice.body.astosTrial.streak, 1);
+    assert.equal(practice.body.astosTrial.streak, 1, 'the Practice win does not add to the trial streak');
+    assert.equal(practice.body.fatChocobo.count, 3);
+    assert.equal(practice.body.titan.count, 7);
+    const training = await start('practice', practiceTeam);
+    const lostPractice = await call('kito', 'POST', '/surrender', { match: training.body.match.id });
+    assert.equal(lostPractice.body.astosTrial.streak, 1, 'a Practice loss does not reset the trial streak');
+    assert.equal(lostPractice.body.fatChocobo.count, 3);
+    assert.equal(lostPractice.body.titan.count, 7);
+    assert.equal((await start('astos-trial')).statusCode, 403);
     await surrenderGame(call, 'ranked', 'ash', 'kito');
     const ready = (await call('kito', 'GET', '/state')).body.astosTrial;
     assert.deepEqual(ready, { goal: 2, streak: 2, ready: true, cleared: false });

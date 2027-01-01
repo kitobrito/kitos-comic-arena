@@ -21,7 +21,7 @@
   // Players call aether by its colour, so the battle log does too.
   const AETHER_WORDS = { strength: 'Red', intelligence: 'Blue', vitality: 'Green', wisdom: 'White' };
   const COST_TYPES = [...AETHER, 'random'];
-  const HARMFUL = new Set(['damage', 'afflict', 'stun', 'comboStrike', 'channel', 'chain', 'sleep', 'tax', 'bleed', 'steal', 'silence',
+  const HARMFUL = new Set(['aimedArrow','arrowBarrage','boomerang','iceDelay','paralyzed','boomerangMark','ricochet','damage', 'afflict', 'stun', 'comboStrike', 'channel', 'chain', 'sleep', 'tax', 'bleed', 'steal', 'silence',
     'leech', 'freeze', 'mark', 'expose', 'burnAether', 'stealAether', 'healBlock', 'healDown', 'damageDown', 'nextDamageDown', 'nextStrikeDown', 'vulnerable',
     // Kraken (kito, Dec 28): blind, Tentacle Counter's hidden counter on an enemy (snare) and Waterga's soak.
     'blind', 'snare', 'soak',
@@ -36,7 +36,7 @@
     // Warmech (kito, Dec 30): War Missiles' and Nuclear Strike's marks.
     'timedHit', 'limitDamage']);
   // White Mage's Silence: while it lasts, a skill the target uses keeps only these.
-  const DAMAGING = new Set(['damage', 'limitDamage', 'afflict', 'comboStrike', 'channel', 'chain', 'bleed', 'leech', 'execute']);
+  const DAMAGING = new Set(['aimedArrow','arrowBarrage','boomerang','damage', 'limitDamage', 'afflict', 'comboStrike', 'channel', 'chain', 'bleed', 'leech', 'execute']);
   const DELAYED_DAMAGE = new Set(['afflict', 'bleed', 'bounce', 'chain', 'channel', 'leech', 'randomFollowup', 'timedHit',
     'caltrops', 'thorns', 'blowback']);
   // The Vampire Lord's skills that do more to a target at this much health or less.
@@ -295,6 +295,10 @@
    */
   function skillAt(game, unit, index) {
     const skill = unit?.fighter.skills[index];
+    if (skill?.effects?.[0]?.type === 'aimedArrow') return loadedArrow(skill,unit.arrow || 'iron');
+    if (skill?.effects?.[0]?.type === 'boomerang' && unit.returns && unit.returnUntil >= game.turn) {
+      return {...skill,cost:skill.cost.concat(Array(Math.min(unit.returns,skill.effects[0].maxCost)).fill('random'))};
+    }
     // Ninja Tools: the slot shows the tool she has out this turn.
     // (The slot itself is its first tool, so an edit made to that tool in the character editor shows.)
     if (skill?.tools) return unit.tool === skill.id ? skill : skill.tools.find(tool => tool.id === unit.tool) || skill;
@@ -402,6 +406,7 @@
       .filter(enemy => !isHarmful(skill) || reachable(game, enemy, skill))
       // Metsubushi (kito, Dec 29: "make it unusable on an already affected enemy"): not on an enemy who still has its effects.
       .filter(enemy => !skill.unlessAffected || !live(game, enemy).some(status => status.harmful && status.skillId === skill.id));
+    if (skill.effects?.[0]?.type === 'arrowBarrage') enemies = barrageTargets(game,enemies);
     if (skill.requires?.reaper) enemies = enemies.filter(enemy => canReap(game, unit, enemy));
     // Sword Lunge's taunt (kito, Dec 29: "forces them to only be able to target Knight with new harmful skills for 1 turn"):
     // while the Knight is up, a harmful skill of theirs can only be used on him, a skill on the whole team included.
@@ -438,6 +443,8 @@
     const skill = effectiveSkill(game, unit, index);
     if (game.winner !== null) return { ok: false, reason: 'The battle is over.' };
     if (!skill) return { ok: false, reason: 'No skill.' };
+    if (skill.effects?.[0]?.type === 'arrowBarrage' && live(game,unit,'barraging').length)
+      return {ok:false,reason:'Arrow Barrage is already active.'};
     if (skill.empty) return { ok: false, reason: 'This skill slot is still empty.' };
     if (unit.side !== active(game)) return { ok: false, reason: 'Not your turn.' };
     if (!unit.alive) return { ok: false, reason: `${unit.fighter.name} is down.` };
@@ -1230,6 +1237,89 @@
   }
 
   /** One effect on one target. ctx: { bonus, scale } for this cast (Spellbook, Flurry, Dual Wield). */
+  // Ranger (kito): "If the target is or becomes marked by Boomerang" and
+  // "the equipped arrow remains unchanged until it is fired".
+  const ammunition = ['iron','fire','ice','lightning','earth','holy','demon'];
+  function loadedArrow(skill, arrow) {
+    const detail = skill.ammunition?.find(a=>a.key===arrow);
+    return { ...skill, description:detail ? detail.description+' '+skill.description : skill.description, icon: 'art/ranger-' + arrow + '-px36.png', anim: arrow, projectile: arrow + '-shot' };
+  }
+  function fireArrow(game, source, target, skill, events, marked) {
+    const arrow = source.arrow || 'iron';
+    const e = skill.effects[0];
+    if (marked) source.readyAt[source.fighter.skills.findIndex(s => s.id === skill.id)] = game.turn;
+    events.push({ type:'channelPulse', actor:ref(source), target:ref(target), skillId:skill.id,
+      name:skill.name, anim:arrow, projectile:arrow + '-shot' });
+    const hit = (unit, amount, piercing = false) => hurt(game,source,unit,amount,skill,events,{piercing,fromSkill:true});
+    const status = (unit,type,extra={}) => {
+      if (unit.alive && !ignores(game,unit,type)) addStatus(game,source,unit,{type,turns:e.turns,...extra},skill,events);
+    };
+    if (arrow === 'earth') for (const shield of live(game,target,'defense')) shield.until = game.turn;
+    hit(target,e[arrow],arrow === 'lightning' || arrow === 'demon');
+    switch (arrow) {
+      case 'fire':
+        if (target.alive) apply(game,source,target,{type:'afflict',now:e.burn,amount:e.tick,turns:e.burnTurns+1},
+          {...skill,classes:['Physical','Instant']},events,{scale:1,bonus:0});
+        break;
+      case 'ice': status(target,'iceDelay',{amount:e.delay}); break;
+      case 'lightning':
+        for (const foe of living(game,target.side)) {
+          if (foe !== target && !reachable(game,foe,skill)) continue;
+          if (foe !== target) hit(foe,e.splash,true);
+          status(foe,'paralyzed');
+        }
+        break;
+      case 'earth': status(target,'stun',{only:'helpful'}); break;
+      case 'holy': status(target,'silence'); mend(game,source,source,e.heal,skill,events); break;
+      case 'demon':
+        status(target,'healBlock');
+        source.hp = Math.max(0,source.hp-e.loss);
+        events.push({type:'damage',target:ref(source),amount:e.loss,hp:source.hp,skill:skill.name});
+        if (!source.hp) defeat(game,source,source,skill,events);
+        break;
+    }
+    source.arrow = pickOne(game,ammunition.filter(a => a !== arrow && (a !== 'iron' || source.fighter.allowIron)));
+  }
+
+  // Resolve pending shots after this turn's skills so a new mark can still refresh the cooldown.
+  function pendingShots(game,side,events) {
+    if (game.winner !== null) return;
+    for (const target of living(game,other(side))) {
+      for (const aim of statusesOf(game,target,'aimedArrow')) {
+        if (aim.at >= game.turn || aim.casterSide !== side) continue;
+        aim.until = game.turn;
+        const archer = game.teams[side][aim.casterSlot];
+        fireArrow(game,archer,target,archer.fighter.skills.find(s=>s.id===aim.skillId),events,false);
+      }
+    }
+    checkWinner(game);
+  }
+
+  function markBoomerang(game,source,target,skill,events) {
+    if (!target.alive || ignores(game,target,'boomerangMark')) return;
+    addStatus(game,source,target,{type:'boomerangMark',turns:skill.effects[0].turns,lingers:true,refresh:true},skill,events);
+    for (const aim of statusesOf(game,target,'aimedArrow')) {
+      if (aim.casterSide !== source.side) continue;
+      aim.until = game.turn;
+      const archer = game.teams[aim.casterSide][aim.casterSlot];
+      fireArrow(game,archer,target,archer.fighter.skills.find(s=>s.id === aim.skillId),events,true);
+    }
+  }
+  function barrageTargets(game,list) {
+    const marked = list.filter(u=>has(game,u,'boomerangMark'));
+    return marked.length ? marked : list;
+  }
+  function barrageHit(game,source,target,skill,events,status) {
+    // Ranger (kito): "only increase its own damage by 10 total (20 max)".
+    const effect = skill.effects[0];
+    const consecutive = status.last === game.turn - 2 && status.slot === target.slot;
+    const bonus = consecutive ? Math.min(10, effect.bonus) : 0;
+    const damage = Math.min(20, effect.amount + bonus);
+    const dealt = hurt(game, source, target, damage, skill, events, { fromSkill: true });
+    status.last = dealt > 0 ? game.turn : null;
+    status.slot = target.slot;
+  }
+
   function apply(game, source, target, effect, skill, events, ctx) {
     if (!target.alive && !(effect.type === 'heal' && effect.revives)) return;
     // Focused Holy: an effect for one side only (see `sided`).
@@ -1272,6 +1362,36 @@
       return Math.round(amount * ctx.scale) + ctx.bonus + (affliction ? 0 : ctx.boost || 0) + tempered;
     };
     switch (effect.type) {
+      case 'aimedArrow':
+        if (has(game,target,'boomerangMark')) fireArrow(game,source,target,skill,events,true);
+        else addStatus(game,source,target,{type:'aimedArrow',turns:2},skill,events);
+        break;
+      case 'boomerang': {
+        const amount = Math.min(effect.cap,effect.amount * 2 ** (source.returns || 0));
+        hurt(game,source,target,amount,skill,events,{fromSkill:true});
+        markBoomerang(game,source,target,skill,events);
+        if (game.random()*100 < effect.returnPct) {
+          source.returns = Math.min(10,(source.returns || 0)+1);
+          source.returnUntil = game.turn+2;
+          events.push({type:'equip',target:ref(source),anim:'catch',skill:skill.name,spent:skill.name});
+        } else {
+          source.returns = 0;
+          if (game.random()*100 < effect.bouncePct) {
+            const others = living(game,target.side).filter(u=>u!==target && reachable(game,u,skill));
+            if (others.length) {
+              const next = pickOne(game,others);
+              if (source.fighter.immediateBounce) hurt(game,source,next,amount,skill,events,{fromSkill:true});
+              addStatus(game,source,next,{type:'ricochet',turns:2,amount},skill,events);
+            }
+          }
+        }
+        break;
+      }
+      case 'arrowBarrage': {
+        addStatus(game,source,source,{...effect,type:'barraging'},skill,events);
+        barrageHit(game,source,target,skill,events,source.statuses.at(-1));
+        break;
+      }
       case 'slow':
         addStatus(game, source, target, effect, skill, events);
         delayCooldowns(game, target, 2, events, skill);
@@ -1757,7 +1877,9 @@
       const { mode, candidates } = targets(game, unit, entry.skill);
       // Focused Holy: on an ally only its ally effects are used, on an enemy only its enemy effects.
       if (skill.target === 'anyone') skill = sided(skill, unitAt(game, entry.target)?.side === unit.side);
-      const readyAgain = game.turn + 2 * (skill.cooldown + 1);
+      const ice = statusesOf(game,unit,'iceDelay')[0];
+      const readyAgain = game.turn + 2 * (skill.cooldown + 1 + (ice?.amount || 0));
+      if (ice) ice.until = game.turn;
       const separate = perSkill(unit.fighter.skills[entry.skill]);
       if (separate) unit.readyBy = { ...unit.readyBy, [skill.id]: readyAgain };
       else unit.readyAt[entry.skill] = readyAgain;
@@ -1950,6 +2072,7 @@
       // An Invisible skill's use is hidden from the other team (Tentacle Counter, kito Dec 28: "make the counter invisible").
       events.push({ type: 'cast', actor: ref(unit), skill: entry.skill, skillId: skill.id, characterId: unit.id,
         name: skill.name, harmful: isHarmful(skill), targets: hit.map(ref), boosted,
+        ...(skill.effects?.[0]?.type === 'aimedArrow' ? { aiming:skill.anim } : {}),
         ...(skill.cinematic ? { cinematic: skill.cinematic } : {}), ...(tagged(skill, 'Invisible') ? { invisible: true } : {}) });
       if (ammo) events.push(ammo);
       if (!hit.length) {
@@ -2192,6 +2315,7 @@
       endSpentCaps(game, events);
     });
     for (const later of afterTurn) later();
+    pendingShots(game,side,events);
     } finally {
       game.casting = false;
       delete game.resolvingSkill;
@@ -2243,6 +2367,25 @@
         if (halted(game, status, unit)) continue;
         const source = game.teams[status.casterSide][status.casterSlot] || unit;
         const skill = { ...fromStatusOf(status), unignorable: status.unignorable };
+        if (['ricochet','barraging'].includes(status.kind)) {
+          const move = source.fighter.skills.find(s=>s.id===status.skillId);
+          if (status.kind === 'ricochet') {
+            status.until = game.turn;
+            if (!source.fighter.immediateBounce) {
+              events.push({type:'channelPulse',actor:ref(source),target:ref(unit),skillId:move.id});
+              hurt(game,source,unit,status.amount,move,events,{fromSkill:true});
+            }
+            markBoomerang(game,source,unit,move,events);
+          } else {
+            const foes = living(game,other(side)).filter(u=>reachable(game,u,move));
+            if (foes.length) {
+              const foe = pickOne(game,barrageTargets(game,foes));
+              events.push({type:'channelPulse',actor:ref(source),target:ref(foe),skillId:move.id});
+              barrageHit(game,source,foe,move,events,status);
+            }
+          }
+          continue;
+        }
         if (status.kind === 'afflict') {
           if (status.tickFx) events.push({ type: 'tickFx', actor: ref(source), target: ref(unit), skillId: status.skillId });
           const amount = status.venomHpPercent ? Math.round(unit.hp * (unit.hp >= 60 ? 0.20 : 0.10)) : status.amount;
@@ -2366,13 +2509,15 @@
     const events = [];
     if (game.winner !== null) return events;
     endOfTurnEffects(game, active(game), events);
+    pendingShots(game,active(game),events);
     hydraEndTurn(game, active(game), events);
     if (game.winner !== null) return events;
     // Sleep (kito, Dec 27): a sleeping character's cooldowns are paralyzed. A turn they spend asleep doesn't count
     // toward any cooldown, so whatever is cooling down picks up where it stopped once they wake.
-    const sleepers = living(game, active(game)).filter(unit => has(game, unit, 'sleep'));
+    const sleepers = living(game, active(game)).filter(unit => has(game, unit, 'sleep') || has(game,unit,'paralyzed'));
     const turnAsleep = game.turn;
     game.turn += 1;
+    for (const team of game.teams) for (const unit of team) if (unit.returnUntil < game.turn) unit.returns = 0;
     for (const unit of sleepers) pauseCooldowns(game, unit, turnAsleep);
     const side = active(game);
     sweep(game, events);

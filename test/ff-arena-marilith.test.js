@@ -245,9 +245,9 @@ test('her stacks show in the events, and the battle page swaps her face and play
 test('her mission counts wins with Lich on the team, and four in a row', () => {
   const state = missions.fresh();
   const team = ['lich', 'warrior', 'monk'];
-  for (let i = 0; i < 3; i++) missions.recordBattle(state, { roster, team, mode: 'bot', won: true });
-  missions.recordBattle(state, { roster, team, mode: 'bot', won: false });
-  for (let i = 0; i < 3; i++) missions.recordBattle(state, { roster, team: ['warrior', 'monk', 'thief'], mode: 'bot', won: true });
+  for (let i = 0; i < 3; i++) missions.recordBattle(state, { roster, team, mode: 'quick', won: true });
+  missions.recordBattle(state, { roster, team, mode: 'quick', won: false });
+  for (let i = 0; i < 3; i++) missions.recordBattle(state, { roster, team: ['warrior', 'monk', 'thief'], mode: 'quick', won: true });
   let now = missions.progress(state, marilith);
   assert.equal(now.count, 3);
   assert.equal(now.streak.count, 0);

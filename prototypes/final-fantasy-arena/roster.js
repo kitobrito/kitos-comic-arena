@@ -1,6 +1,8 @@
 'use strict';
 
 /* Final Fantasy Arena roster.
+ * Ranger (kito): aimedArrow waits for a Boomerang mark or the next turn, arrowBarrage tracks
+ * consecutive hits and boomerang can return or ricochet. Only approved releases join via maker.cjs.
  *
  * Aether colours: Strength is red, Intelligence is blue, Agility is green, Wisdom is white, Random is black.
  * Each skill takes: name, description, icon (picture in art/), cost (strength, intelligence, vitality,
@@ -259,10 +261,11 @@
     skills: [
       {
         id: 'monk-punch', anim: 'punch', name: 'Punch', icon: 'art/monk-punch-v2-px36.png',
-        description: 'The Black Belt strikes one enemy for 10 damage and gains 1 combo point per strike. While Flurry of Punches is active, Punch strikes twice, three times at 5 combo points, or four times at 10 combo points. The number of strikes is set when Punch starts.',
+        description: 'The Black Belt strikes one enemy for 10 damage and gains 1 combo point per strike. Punch adds one strike at 5 combo points and another at 10. Flurry of Punches adds one more strike while active. The number of strikes is set when Punch starts.',
         cost: ['random'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'enemy',
         effects: [{ type: 'damage', amount: 10 }, { type: 'combo', amount: 1, on: 'self' }],
-        modes: { flurry: { hits: 2, extraHitsAtCombo: [5, 10] } },
+        extraHitsAtCombo: [5, 10],
+        modes: { flurry: { hits: 2 } },
         fx: hit,
       },
       {
@@ -275,7 +278,7 @@
       },
       {
         id: 'monk-flurry-of-punches', anim: 'flurry', name: 'Flurry of Punches', icon: 'art/monk-flurry-of-punches-v2-px36.png',
-        description: 'The Black Belt deals 10 damage to all enemies each turn for 3 turns and gains 1 combo point per turn. During this time, Punch strikes 2 to 4 times based on his combo points. Overlapping Flurries stack their damage, with a maximum of 1 combo point from Flurry per turn.',
+        description: 'The Black Belt deals 10 damage to all enemies each turn for 3 turns and gains 1 combo point per turn. During this time, Punch gains one strike on top of its normal combo-point bonuses. Overlapping Flurries stack their damage, with a maximum of 1 combo point from Flurry per turn.',
         cost: ['strength'], cooldown: 2, classes: ['Physical', 'Instant'], target: 'enemies',
         effects: [{ type: 'channel', amount: 10, turns: 3, combo: 1, comboOncePerTurn: true }, { type: 'mode', mode: 'flurry', label: 'Flurry of Punches', turns: 3, on: 'self' }],
         fx: { delivery: 'melee', impact: 'impacts/symmetrical_impact_001' },
@@ -570,9 +573,9 @@
     job: 'Boss', // the title under his name (kito, Dec 27)
     description: 'A lord of the night who drinks the blood of his prey. The weaker his enemies grow, the harder his claws, gaze and fangs bite, and when he is in danger he scatters into mist or a swarm of bats.',
     unlock: 'Mission: unlock Astos and win 8 battles with a job character',
-    // Locked until the player wins 8 battles (practice, Quick or Ranked) with a job character on their team (they don't have to be in a row).
+    // Locked until the player wins 8 battles (Quick or Ranked) with a job character on their team (they don't have to be in a row).
     mission: { id: 'vampire-lord', minLevel: 6, name: 'The Vampire Lord', wins: 8, group: 'job', requiresMission: 'astos',
-      text: 'Win 8 battles with a job character on your team: practice, Quick and Ranked wins all count. They don\'t have to be in a row. Unlock Astos first.' },
+      text: 'Win 8 battles with a job character on your team: Quick and Ranked wins count. They don\'t have to be in a row. Unlock Astos first.' },
     portrait: 'art/vampire-lord-face-v2-pixel.png',
     render: 'art/vampire-lord-full-body-v2-pixel.png',
     // Battlefield sprite cut from kito's Vampire Lord sheet. Gaze is the cast and eye beam rows together;
@@ -623,7 +626,7 @@
     description: 'An undead sorcerer who drains the life from his enemies, spreads decay, and stops time to unleash his spells all at once.',
     unlock: 'Mission: Rotting Earth',
     mission: { id: 'lich', minLevel: 11, name: 'Rotting Earth', wins: 10, streak: 4, characters: ['vampire-lord'],
-      text: 'Win 10 battles with the Vampire Lord on your team, including a streak of 4 wins in a row. Practice, Quick and Ranked wins count. A battle without them on your team doesn\'t count or break the streak.' },
+      text: 'Win 10 battles with the Vampire Lord on your team, including a streak of 4 wins in a row. Quick and Ranked wins count. A battle without them on your team doesn\'t count or break the streak.' },
     portrait: 'art/lich-face-pixel.png',
     render: 'art/lich-full-body-platform-pixel.png',
     mainAether: 'intelligence',
@@ -672,7 +675,7 @@
     unlock: 'Mission: The Wind Crystal',
     // kito, Dec 28: Kraken now unlocks Tiamat (it was Marilith, who now unlocks Kraken).
     mission: { id: 'tiamat', minLevel: 16, name: 'The Wind Crystal', wins: 10, streak: 4, characters: ['kraken'],
-      text: 'Win 10 battles with Kraken on your team, including 4 wins in a row. Practice, Quick and Ranked wins count. A battle without them on your team doesn\'t count or break the streak.' },
+      text: 'Win 10 battles with Kraken on your team, including 4 wins in a row. Quick and Ranked wins count. A battle without them on your team doesn\'t count or break the streak.' },
     portrait: 'art/tiamat-face-pixel.png',
     render: 'art/tiamat-full-body-pixel.png',
     mainAether: 'intelligence',
@@ -740,7 +743,7 @@
     unlock: 'Mission: The Snake Queen',
     // kito: "4 wins in a row with Lich and 10 games with lich". Missions count wins, the way Lich's own mission does.
     mission: { id: 'marilith', minLevel: 11, name: 'The Snake Queen', wins: 10, streak: 4, characters: ['lich'],
-      text: 'Win 10 battles with Lich on your team, including a streak of 4 wins in a row. Practice, Quick and Ranked wins count. A battle without them on your team doesn\'t count or break the streak.' },
+      text: 'Win 10 battles with Lich on your team, including a streak of 4 wins in a row. Quick and Ranked wins count. A battle without them on your team doesn\'t count or break the streak.' },
     portrait: 'art/marlith-face-pixel.png',
     angryPortrait: 'art/marlith-angry-face-pixel.png', // shown while Wrath of a Snake has stacks
     render: 'art/marlith-full-body-platform-pixel.png',
@@ -805,7 +808,7 @@
     unlock: 'Mission: The Fiend of Water',
     // kito, Dec 28: "make Marilith unlock kraken and kraken unlock Tiamat". The same goal Tiamat had with Marilith.
     mission: { id: 'kraken', minLevel: 16, name: 'The Fiend of Water', wins: 10, streak: 4, characters: ['marilith'],
-      text: 'Win 10 battles with Marilith on your team, including 4 wins in a row. Practice, Quick and Ranked wins count. A battle without them on your team doesn\'t count or break the streak.' },
+      text: 'Win 10 battles with Marilith on your team, including 4 wins in a row. Quick and Ranked wins count. A battle without them on your team doesn\'t count or break the streak.' },
     portrait: 'art/kraken-face-pixel.png',
     render: 'art/kraken-platform-pixel.png',
     mainAether: 'intelligence',
@@ -1281,7 +1284,7 @@
     description: 'The Dark Elf king twists time and cloaks his allies in fog. His lightning can leave a slowed enemy helpless against the Reaper.',
     unlock: 'Mission: The Dark Elf',
     mission: { id: 'astos', minLevel: 1, name: 'The Dark Elf', wins: 2, streak: 2, group: 'job', encounter: true,
-      text: 'Win 2 battles in a row with at least one Job character on your team to enter the trial. Practice, Quick and Ranked wins count. Defeat Astos and his Piscodemons in the trial to unlock Astos.' },
+      text: 'Win 2 battles in a row with at least one Job character on your team to enter the trial. Quick and Ranked wins count. Defeat Astos and his Piscodemons in the trial to unlock Astos.' },
     portrait: 'art/astos-face-pixel.png',
     render: 'art/astos-full-body-pixel.png',
     mainAether: 'intelligence',
@@ -1333,7 +1336,7 @@
     // kito, Dec 30: "4 in a row with Tiamat. And 10 Wins with Tiamat", "No job": the same goal as the other bosses' missions,
     // with Tiamat, the boss before him.
     mission: { id: 'warmech', minLevel: 16, name: 'The Flying Fortress', wins: 10, streak: 4, characters: ['tiamat'],
-      text: 'Win 10 battles with Tiamat on your team, including 4 wins in a row. Practice, Quick and Ranked wins count. A battle without them on your team doesn\'t count or break the streak.' },
+      text: 'Win 10 battles with Tiamat on your team, including 4 wins in a row. Quick and Ranked wins count. A battle without them on your team doesn\'t count or break the streak.' },
     portrait: 'art/warmech-face-pixel.png',
     render: 'art/warmech-full-body-pixel.png',
     mainAether: 'strength',

@@ -54,7 +54,7 @@ test('Kraken is a Boss with the kit kito wrote, unlocked by Marilith, and he unl
 
 test('the missions chain: wins with Marilith unlock Kraken, wins with Kraken unlock Tiamat', () => {
   const state = { wins: {}, done: [] };
-  const win = id => missions.recordBattle(state, { roster, team: [id, 'warrior', 'monk'], won: true, mode: 'bot' });
+  const win = id => missions.recordBattle(state, { roster, team: [id, 'warrior', 'monk'], won: true, mode: 'quick' });
   for (let i = 0; i < 10; i++) win('marilith');
   assert.equal(missions.unlocked(state, kraken), true);
   assert.equal(missions.unlocked(state, tiamat), false, 'Marilith no longer counts for Tiamat');

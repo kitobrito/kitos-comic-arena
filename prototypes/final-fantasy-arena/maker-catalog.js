@@ -24,7 +24,7 @@
   const ACTION_TYPES = ['Instant', 'Ongoing', 'Control', 'Channeled'];
   const TAGS = ['Soulbound', 'Bypassing', 'Uncounterable', 'Unreflectable', 'True', 'Invisible'];
   const GROUPS = [{ id: 'job', name: 'Job character' }, { id: 'villain', name: 'Boss' }, { id: 'hero', name: 'Hero' }];
-  const MODES = [{ id: 'bot', name: 'Practice' }, { id: 'quick', name: 'Quick' }, { id: 'ranked', name: 'Ranked' }];
+  const MODES = [{ id: 'quick', name: 'Quick' }, { id: 'ranked', name: 'Ranked' }];
   // Uploaded pictures (editor.cjs) or the arena's own placeholder art.
   const ART = /^(editor\/art\/[a-f0-9]{24}\.(png|jpg|webp|gif)|art\/[a-z0-9-]+\.(png|jpg|svg|webp))$/;
   const PLACEHOLDER = { portrait: 'art/made-portrait.svg', icon: 'art/skill-empty.svg' };
@@ -87,6 +87,13 @@
    * them unless the skill is Bypassing). `needs` names a passive the effect only works with.
    */
   const EFFECTS = {
+    aimedArrow: {name:'Aimed Arrow', harmful:true, text:'Fire the equipped arrow on a mark or next turn.',
+      params:'iron fire burn tick burnTurns ice delay lightning splash earth holy heal demon loss turns'.split(' ').map((key,i)=>
+        n(key,key,/turns|delay/i.test(key)?1:0,/turns|delay/i.test(key)?10:100,{default:[25,15,15,5,2,15,2,15,10,20,15,15,40,15,1][i]}))},
+    boomerang: {name:'Boomerang', harmful:true, text:'Mark a target and roll for a return or ricochet.',
+      params:['amount','turns','returnPct','bouncePct','cap','maxCost'].map((key,i)=>n(key,key,key==='turns'?1:0,key==='maxCost'?6:100,{default:[8,1,50,50,32,2][i]}))},
+    arrowBarrage: {name:'Arrow Barrage', harmful:true, text:'Prefer marked enemies. Consecutive hits gain a single bonus of up to 10 damage, capped at 20 total.',
+      params:[n('amount','Damage',0,20,{default:10}),n('turns','Duration',1,10,{default:4}),n('bonus','Consecutive bonus',0,10,{default:10})]},
     slow: { name: 'Slow', harmful: true, text: 'Raises cooldowns and weakens the next new harmful skill.', params: [turns(5)] },
     boltStun: { name: 'Bolt stun', harmful: true, text: 'Stuns helpful skills, or all skills on a target affected by the user’s Slow.', params: [turns(5)] },
     fog: { name: 'Fog', text: 'Prevents misses and gives each ally a Physical dodge, then a Magical dodge.', params: [turns(5), { key: 'lingers', label: 'Lasts through the user’s next turn', kind: 'bool' }] },
@@ -449,6 +456,10 @@
    * The unlock mission. { wins, inRow, groups, characters, need ('any' or 'all'), modes }: win `wins` battles (in a row,
    * if `inRow`) in these modes with a team that has a character of these groups or these characters.
    */
+  function missionModes(values) {
+    const allowed = (Array.isArray(values) ? values : []).filter(id => MODES.some(mode => mode.id === id));
+    return allowed.length ? [...new Set(allowed)] : MODES.map(mode => mode.id);
+  }
   function cleanMission(raw, fighter, rosterIds = []) {
     if (!raw || raw.none) return null;
     const wins = int(raw.wins, 1, 100) ?? 5;
@@ -457,10 +468,9 @@
     const pending = (fighter.mission?.characters || []).filter(id => !rosterIds.includes(id));
     const selected = (Array.isArray(raw.characters) ? raw.characters : []).filter(id => rosterIds.includes(id) && id !== fighter.id);
     const characters = [...new Set([...pending, ...selected])].slice(0, 6);
-    const modes = (Array.isArray(raw.modes) ? raw.modes : []).filter(id => MODES.some(mode => mode.id === id));
     const mission = {
       id: fighter.id, name: text(raw.name, 60) || `Unlock ${fighter.name}`, wins, inRow: Boolean(raw.inRow),
-      groups, characters, need: raw.need === 'all' && characters.length > 1 ? 'all' : 'any', modes: modes.length ? modes : MODES.map(mode => mode.id),
+      groups, characters, need: raw.need === 'all' && characters.length > 1 ? 'all' : 'any', modes: missionModes(raw.modes),
     };
     const minLevel = Number(raw.minLevel ?? fighter.mission?.minLevel ?? 1);
     if (Number.isInteger(minLevel) && minLevel >= 1 && minLevel <= 46 && (minLevel - 1) % 5 === 0) mission.minLevel = minLevel;
@@ -474,10 +484,9 @@
   function missionText(mission, names = id => id) {
     const who = [...mission.groups.map(id => (id === 'job' ? 'a job character' : id === 'hero' ? 'a hero' : 'a boss')),
       ...(mission.need === 'all' && mission.characters.length > 1 ? [mission.characters.map(names).join(' and ')] : mission.characters.map(names))];
-    const modeNames = mission.modes.map(id => MODES.find(mode => mode.id === id).name);
-    const allModes = modeNames.length === MODES.length;
+    const modeNames = missionModes(mission.modes).map(id => MODES.find(mode => mode.id === id).name);
     return `Win ${mission.wins} battle${mission.wins === 1 ? '' : 's'}${mission.inRow ? ' in a row' : ''}${who.length ? ` with ${who.join(' or ')} on your team` : ''}` +
-      `${allModes ? '' : ` in ${modeNames.join(' or ')} games`}.${allModes ? ' Practice, Quick and Ranked wins all count.' : ''}${mission.inRow ? ` A loss${who.length ? ' with them on your team' : ''} starts the count again.` : ''}`;
+      ` in ${modeNames.join(' or ')} games.${mission.inRow ? ` A loss${who.length ? ' with them on your team' : ''} starts the count again.` : ''}`;
   }
 
   /**
@@ -666,13 +675,13 @@
       mission: fighter.mission ? {
         name: fighter.mission.name, text: fighter.mission.text, wins: fighter.mission.wins, minLevel: fighter.mission.minLevel, inRow: Boolean(fighter.mission.inRow),
         groups: fighter.mission.groups || (fighter.mission.group ? [fighter.mission.group] : []), characters: fighter.mission.characters || [],
-        need: fighter.mission.need || 'any', modes: fighter.mission.modes || MODES.map(mode => mode.id),
+        need: fighter.mission.need || 'any', modes: missionModes(fighter.mission.modes),
       } : { none: true },
     };
   }
 
   return {
-    AETHER, COST_TYPES, DAMAGE_CLASSES, ACTION_TYPES, TAGS, GROUPS, MODES, TARGETS, RECIPIENTS, STATUS_KINDS, EFFECTS, CONDITIONS, SKILL_FIELDS,
+    AETHER, COST_TYPES, DAMAGE_CLASSES, ACTION_TYPES, TAGS, GROUPS, MODES, missionModes, TARGETS, RECIPIENTS, STATUS_KINDS, EFFECTS, CONDITIONS, SKILL_FIELDS,
     ART, PLACEHOLDER, toBody, skillToBody, allSkills, cleanCharacter, cleanSkill, cleanEffect, cleanMission, missionText, describe, slug,
   };
 }));
