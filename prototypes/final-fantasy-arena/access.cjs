@@ -5,7 +5,7 @@
 // served directly (see isFinalFantasySourcePath, used by server.js).
 const { readFile } = require('node:fs/promises');
 const { join, normalize, sep } = require('node:path');
-const { canPlay, isAdmin, canPreviewRanger } = require('./permissions.cjs');
+const { canPlay, isAdmin } = require('./permissions.cjs');
 
 const TYPES = {
     '.html': 'text/html; charset=utf-8',
@@ -32,7 +32,7 @@ module.exports = function createFinalFantasyArenaHandler({ resolveUser, reposito
             const name = decodeURIComponent(url.pathname).replace(/^\/+/, '') || 'index.html';
             const normalizedName = normalize(name);
             const rangerArt = /^art\/(?:smooth\/|sprites\/)?ranger-/.test(normalizedName);
-            if (rangerArt && !canPreviewRanger(user)) {
+            if (rangerArt && !isAdmin(user)) {
                 res.statusCode = user ? 403 : 401;
                 res.end('Not found.');
                 return;

@@ -16,6 +16,14 @@
   // by maker.cjs with the mission and full kit only when the character goes live.
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
+  {
+    key: 'ff-arena-astos-trial-reinforcements',
+    id: '6a211c110000000000000197',
+    date: '2027-01-01',
+    title: 'Astos and his Piscodemons are tougher',
+    paragraphs: ['Astos now has 200 HP in his unlock trial, and each Piscodemon has 100 HP. Dual Rune Beam still channels for three turns and now costs one Intelligence Aether.'],
+    link: { text: 'View The Dark Elf mission', href: '/fantasy-arena/?mission=astos' },
+  },
   ...(globalThis.FFArenaAdminUnlock?.admin ? [{
     key: 'ff-arena-character-approval',
     id: '6a211c110000000000000180',
@@ -91,7 +99,7 @@
     title: 'Defeat Astos in The Dark Elf trial',
     paragraphs: [
       'Win two Quick or Ranked battles in a row with a Job character on your team to open the trial. Pick your own team and defeat Astos and his two Piscodemons to unlock him. All players must clear the trial.',
-      'Astos starts with 140 HP, and each Piscodemon has 80 HP. One heals Astos and the other shields him when they can. The opponents gain and spend normal Aether.',
+      'Astos starts with 200 HP, and each Piscodemon has 100 HP. One heals Astos and the other shields him when they can. The opponents gain and spend normal Aether.',
       'Fog now prevents misses for three turns for both versions of Astos. Its first-turn Physical dodge and second-turn Magical dodge are unchanged.',
     ],
     sections: [{ character: 'astos', skills: ['astos-fog'] }],

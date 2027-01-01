@@ -34,11 +34,11 @@
     // Black Wizard (kito, Dec 29): QUAKE leaves enemies Fractured and ZAP! leaves them Electrified.
     'fracture', 'electrify', 'slow', 'boltStun', 'execute',
     // Warmech (kito, Dec 30): War Missiles' and Nuclear Strike's marks.
-    'timedHit', 'limitDamage', 'soraMark', 'soraTrigger', 'banish']);
+    'timedHit', 'limitDamage', 'soraMark', 'soraTrigger', 'banish', 'garlandBlades', 'garlandChain', 'garlandBlaze', 'garlandDuel', 'noInvulnerability']);
   // White Mage's Silence: while it lasts, a skill the target uses keeps only these.
-  const DAMAGING = new Set(['aimedArrow','arrowBarrage','boomerang','damage', 'limitDamage', 'afflict', 'comboStrike', 'channel', 'chain', 'bleed', 'leech', 'execute']);
+  const DAMAGING = new Set(['aimedArrow','arrowBarrage','boomerang','damage', 'limitDamage', 'afflict', 'comboStrike', 'channel', 'chain', 'bleed', 'leech', 'execute', 'garlandBlades', 'garlandDuel']);
   const DELAYED_DAMAGE = new Set(['afflict', 'bleed', 'bounce', 'chain', 'channel', 'leech', 'randomFollowup', 'timedHit',
-    'caltrops', 'thorns', 'blowback']);
+    'caltrops', 'thorns', 'blowback', 'garlandBlades']);
   // The Vampire Lord's skills that do more to a target at this much health or less.
   const LOW_HP = 50;
   // Pickpocket's five items, in the order kito listed them.
@@ -152,7 +152,7 @@
 
   const active = game => (game.firstSide + game.turn) % 2;
   const unitAt = (game, at) => game.teams[at?.side]?.[at?.slot] || null;
-  const living = (game, side) => game.teams[side].filter(unit => unit.alive);
+  const living = (game, side) => game.teams[side].filter(unit => unit.alive && !unit.duel);
 
   // ---- Classes (kito, Dec 25). Every skill has one damage class, one action type and any number of tags.
   // The text that explains each one is in roster.js (`classes`). Skills written before this said 'Action': that is Ongoing.
@@ -187,7 +187,7 @@
   }
   const has = (game, unit, kind, depth = 0) => statusesOf(game, unit, kind, depth).length > 0;
   // Gaze: an exposed character's invulnerability doesn't work. With a skill, invulnerability `against` some classes only counts for those.
-  const invulnerable = (game, unit, skill = null, depth = 0) => stealthed(game, unit, depth) || (!has(game, unit, 'expose', depth) &&
+  const invulnerable = (game, unit, skill = null, depth = 0) => unit.duel || stealthed(game, unit, depth) || (!has(game, unit, 'expose', depth) &&
     statusesOf(game, unit, 'invulnerable', depth).some(status => !skill || matches(status.against, classesOf(skill))));
   /**
    * Stealth (kito, Dec 29: "Stealth is a new invuln that can't be bypassed and ends when the user uses a new skill"): an
@@ -196,9 +196,9 @@
    */
   const stealthed = (game, unit, depth = 0) => live(game, unit, 'stealth').length > 0 && has(game, unit, 'stealth', depth);
   /** Whether a harmful skill can reach them: Bypassing gets through invulnerability, but never through Stealth. */
-  const reachable = (game, unit, skill) => !stealthed(game, unit) && (bypassing(skill) || !invulnerable(game, unit, skill));
+  const reachable = (game, unit, skill) => !unit.duel && !stealthed(game, unit) && (bypassing(skill) || !invulnerable(game, unit, skill));
   // A stun can stop every skill, or only harmful or only helpful ones (Red Mage's improved Thundera and Blizzard).
-  const stunned = (game, unit, depth = 0) => statusesOf(game, unit, 'stun', depth).some(status => !status.only && !status.against?.length) ||
+  const stunned = (game, unit, depth = 0) => unit.duel || statusesOf(game, unit, 'stun', depth).some(status => !status.only && !status.against?.length) ||
     has(game, unit, 'sleep', depth);
   /**
    * Nuclear Strike (kito's sheet, Dec 30: "have their physical and tactical skills stunned for 2 turns"): a stun with
@@ -221,6 +221,7 @@
    */
   function halted(game, status, unit, depth = 0) {
     if (!status.action || status.action === 'Instant') return null;
+    if (unit.duel || game.teams[status.casterSide]?.[status.casterSlot]?.duel) return 'isolated';
     const caster = game.teams[status.casterSide]?.[status.casterSlot];
     if (!caster || !caster.alive) return 'dead';
     if (stunnedFor(game, caster, status.castHarmful, depth + 1) || stunnedClass(game, caster, status.classes, depth + 1)) return 'stunned';
@@ -247,7 +248,7 @@
       for (const team of game.teams) for (const unit of team) {
         for (const status of live(game, unit)) {
           const why = halted(game, status, unit);
-          if (!why || (why !== 'dead' && status.action === 'Ongoing')) continue;
+          if (!why || why === 'isolated' || (why !== 'dead' && status.action === 'Ongoing')) continue;
           status.until = game.turn;
           changed = true;
           events.push({ type: 'cancel', target: ref(unit), skill: status.skill, kind: status.kind, why });
@@ -269,7 +270,7 @@
 
   /** Ninja Tools: a tool for slot 3 at random, never the one she had out last turn. */
   function rollTool(game, unit) {
-    const slot = unit.fighter.skills.find(skill => skill.tools && !skill.sequence);
+    const slot = unit.fighter.skills.find(skill => skill.tools && !skill.sequence && !skill.chaosForms);
     if (!slot || !unit.alive) return null;
     const choices = slot.tools.filter(tool => tool.id !== unit.tool);
     unit.tool = pickOne(game, choices).id;
@@ -297,6 +298,10 @@
    */
   function skillAt(game, unit, index) {
     const skill = unit?.fighter.skills[index];
+    if (skill?.chaosForms) {
+      const stage = Math.min(skill.tools.length, Math.floor((unit.chaos || 0) / 2));
+      return stage ? skill.tools[stage - 1] : skill;
+    }
     if (skill?.sequence) {
       const forms = [skill, ...skill.tools];
       const latest = forms.reduce((last, form, at) =>
@@ -409,9 +414,34 @@
       fromCaster(game, target, 'stun', source).some(status => status.fullBolt);
   }
 
+  function garlandChain(game, source, target) {
+    if (!source.alive || !target.alive) return null;
+    return fromCaster(game, target, 'garlandChain', source)[0];
+  }
+
+  function garlandIncomingChain(game, unit) {
+    return statusesOf(game, unit, 'garlandChain').map(status => unitAt(game, status.to)).find(source => source?.alive);
+  }
+
+  function garlandOutgoingChain(game, unit) {
+    if (!unit.fighter.passive?.chaos) return null;
+    return game.teams[other(unit.side)].find(target => garlandChain(game, unit, target));
+  }
+
+  // Unlike ordinary taunts, Chain Impact and Blaze also restrict secondary targets of a new skill.
+  function garlandForcedTarget(game, unit) {
+    return garlandOutgoingChain(game, unit) || garlandIncomingChain(game, unit) ||
+      statusesOf(game, unit, 'garlandBlaze').map(status => unitAt(game, status.to)).find(source => source?.alive);
+  }
+
+  function outsideGarlandTarget(game, source, target, skill) {
+    const cast = game.resolvingSkill;
+    return cast?.user === source && cast.skillId === skill.id && cast.forcedTarget && target !== cast.forcedTarget;
+  }
+
   function targets(game, unit, index) {
     const skill = effectiveSkill(game, unit, index);
-    if (!skill || skill.empty) return { mode: 'one', candidates: [] };
+    if (!skill || skill.empty || unit.duel) return { mode: 'one', candidates: [] };
     let enemies = living(game, other(unit.side))
       .filter(enemy => !isHarmful(skill) || reachable(game, enemy, skill))
       // Metsubushi (kito, Dec 29: "make it unusable on an already affected enemy"): not on an enemy who still has its effects.
@@ -421,12 +451,13 @@
     if (skill.requires?.soraMark) enemies = enemies.filter(enemy => soraMark(game, unit, enemy, skill.requires.soraMark));
     // Sword Lunge's taunt (kito, Dec 29: "forces them to only be able to target Knight with new harmful skills for 1 turn"):
     // while the Knight is up, a harmful skill of theirs can only be used on him, a skill on the whole team included.
-    const taunt = isHarmful(skill) && statusesOf(game, unit, 'taunt').map(status => unitAt(game, status.to)).find(to => to?.alive);
+    const forced = isHarmful(skill) && garlandForcedTarget(game, unit);
+    const taunt = forced || (isHarmful(skill) && statusesOf(game, unit, 'taunt').map(status => unitAt(game, status.to)).find(to => to?.alive));
     if (taunt) enemies = enemies.filter(enemy => enemy === taunt);
     // Life can also be used on a fallen ally.
     // Protera (kito's sheet, Dec 30: "This cannot be used on an already affected ally"): `unlessAffected` keeps it off an
     // ally who still has its effect, as it keeps Metsubushi off an enemy.
-    const allies = (skill.revives ? game.teams[unit.side].filter(ally => !ally.banishedUntil) : living(game, unit.side))
+    const allies = (skill.revives ? game.teams[unit.side].filter(ally => !ally.banishedUntil && !ally.duel) : living(game, unit.side))
       .filter(ally => !skill.unlessAffected || !live(game, ally).some(status => !status.harmful && status.skillId === skill.id));
     switch (skill.target) {
       case 'enemy': return { mode: 'one', candidates: enemies };
@@ -435,7 +466,7 @@
       case 'allies': return { mode: 'all', candidates: allies };
       case 'other': return { mode: 'one', candidates: allies.filter(ally => ally !== unit) };
       case 'others': return { mode: 'all', candidates: allies.filter(ally => ally !== unit) };
-      case 'twoEnemies': return { mode: 'two', candidates: enemies };
+      case 'twoEnemies': return { mode: forced ? 'one' : 'two', candidates: enemies };
       case 'twoAllies': return { mode: 'two', candidates: allies };
       case 'randomEnemy': case 'randomEnemies': return { mode: 'random', candidates: enemies };
       case 'randomAlly': case 'randomAllies': return { mode: 'random', candidates: allies };
@@ -459,6 +490,7 @@
     if (skill.empty) return { ok: false, reason: 'This skill slot is still empty.' };
     if (unit.side !== active(game)) return { ok: false, reason: 'Not your turn.' };
     if (!unit.alive) return { ok: false, reason: `${unit.fighter.name} is down.` };
+    if (unit.duel) return { ok: false, reason: 'Isolated by Soul of Chaos.' };
     // Awakening Breath (kito, Dec 29: "This skill may be used even while stunned"): `whileStunned` skills ignore stuns and sleep.
     if (stunned(game, unit) && !skill.whileStunned) return { ok: false, reason: `${unit.fighter.name} is stunned.` };
     if (has(game, unit, 'busy')) return { ok: false, reason: `${unit.fighter.name} can't use a new skill during ${statusesOf(game, unit, 'busy')[0].label}.` };
@@ -647,6 +679,11 @@
   }
 
   function addStatus(game, source, target, effect, skill, events, extra = {}) {
+    if (source.duel || target.duel) return;
+    if (['invulnerable', 'stealth'].includes(effect.type) && has(game, target, 'noInvulnerability')) {
+      events.push({ type: 'ignored', target: ref(target), skill: skill.name });
+      return;
+    }
     if (source.side !== target.side && (effect.type === 'stun' || effect.type === 'sleep') &&
         tagged(skill, 'Magical') && modeStacks(game, target, 'arcane-carapace')) {
       events.push({ type: 'ignored', target: ref(target), skill: skill.name });
@@ -801,7 +838,9 @@
    */
   const vsBonus = (game, source, target, holder) => (holder?.vsKind && holder.vsAmount && fromCaster(game, target, holder.vsKind, source).length
     ? holder.vsAmount : 0);
-  function hurt(game, source, target, amount, skill, events, { piercing = false, affliction = false, fromSkill = false, direct = false, noWrath = false, noRotting = false, linked = false, stacks = 0, noResonance = false, notAffliction = false, executeAt } = {}) {
+  function hurt(game, source, target, amount, skill, events, { piercing = false, affliction = false, fromSkill = false, direct = false, noWrath = false, noRotting = false, linked = false, stacks = 0, noResonance = false, notAffliction = false, executeAt, duelHit = false } = {}) {
+    if ((source.duel || target.duel) && !duelHit) return 0;
+    if (source.side !== target.side && outsideGarlandTarget(game, source, target, skill)) return 0;
     if (!target.alive || skill.slowHits?.has(target)) return 0;
     // Guardian Spirit just saved them from this skill: the rest of it deals them nothing.
     if (game.casting && target.savedCast === game.cast && source.side !== target.side) return 0;
@@ -864,7 +903,10 @@
         .filter(status => (!piercing || status.unpierceable) && matches(status.against, classesOf(skill)));
       const swordReduction = living(game, target.side).reduce((sum, ally) =>
         sum + (ally.lightSwords || 0) * (ally.fighter.passive?.swordsOfLight?.reduction || 0), 0);
-      const flat = reductions.reduce((sum, status) => sum + status.amount, swordReduction);
+      const chained = !piercing && garlandOutgoingChain(game, target);
+      const chaos = !piercing && !ignoresHelp(game, target) ? (target.chaos || 0) * (target.fighter.passive?.chaos?.reduction || 0) : 0;
+      const chainReduction = chained && !ignoresHelp(game, target) ? garlandChain(game, target, chained).amount : 0;
+      const flat = reductions.reduce((sum, status) => sum + status.amount, swordReduction + chaos + chainReduction);
       const proportion = reductions.reduce((left, status) => left * (1 - (status.percent || 0) / 100), 1);
       damage = Math.max(0, damage - flat);
       if (proportion < 1) damage = Math.round(damage * proportion);
@@ -1104,7 +1146,7 @@
    * A character who can't be targeted by the skill (invulnerable to it) doesn't pull it.
    */
   function redirected(game, unit, list, skill) {
-    if (!isHarmful(skill)) return list;
+    if (!isHarmful(skill) || game.resolvingSkill?.forcedTarget || garlandForcedTarget(game, unit)) return list;
     const out = [];
     for (const target of list) {
       let to = target;
@@ -1333,8 +1375,23 @@
 
   const soraMark = (game, source, target, mark) => fromCaster(game, target, 'soraMark', source).find(status => status.mode === mark);
 
+  function garlandHeal(game, unit, amount, skill, events) {
+    if (!unit.alive) return;
+    const healed = restoreHealth(game, unit, amount);
+    if (healed) events.push({ type: 'heal', target: ref(unit), amount: healed, hp: unit.hp, skill: skill.name });
+  }
+
+  function bladeHit(game, source, target, amount, effect, skill, events) {
+    const healed = effect.heal + (garlandChain(game, source, target) ? effect.chainHeal : 0);
+    if (hurt(game, source, target, amount, skill, events, { fromSkill: true })) {
+      garlandHeal(game, source, healed, skill, events);
+    }
+  }
+
   function apply(game, source, target, effect, skill, events, ctx) {
-    if (target.banishedUntil) return;
+    if (target.banishedUntil || source.duel || target.duel) return;
+    if (target.side !== source.side && harmfulEffect(effect) && outsideGarlandTarget(game, source, target, skill)) return;
+    if (effect.garlandChained && !garlandChain(game, source, target)) return;
     if (!target.alive && !(effect.type === 'heal' && effect.revives)) return;
     // Focused Holy: an effect for one side only (see `sided`).
     if (effect.side && effect.side !== (target.side === source.side ? 'ally' : 'enemy')) return;
@@ -1360,7 +1417,7 @@
     const cast = game.resolvingSkill;
     if (cast?.user === source && cast.skillId === skill.id && HARMFUL.has(effect.type)) cast.targets.add(target);
     // An ignored harmful effect from the other team doesn't land, unless the skill is True (unignorable).
-    const ignoreKind = effect.type === 'boltStun' ? 'stun' : effect.type === 'limitDamage' ? 'damage' : effect.type;
+    const ignoreKind = effect.type === 'garlandBlades' ? 'damage' : effect.type === 'boltStun' ? 'stun' : effect.type === 'limitDamage' ? 'damage' : effect.type;
     if (source.side !== target.side && harmfulEffect(effect) && !tagged(skill, 'True') && ignores(game, target, ignoreKind)) {
       events.push({ type: 'ignored', target: ref(target), skill: skill.name });
       return;
@@ -1501,7 +1558,7 @@
             // Powerful Fire (Red Wizard): each later hit also stuns them (`hitStun` turns, `hitStunOnly` harmful or helpful
             // skills), and plays the skill's follow-up animation (`tickFx`).
             ...(effect.hitStun && !ctx.silence ? { hitStun: effect.hitStun, hitStunOnly: effect.hitStunOnly } : {}),
-            ...(effect.tickFx ? { tickFx: true } : {}) });
+            ...(effect.tickFx ? { tickFx: true } : {}), ...(effect.skipCastTick ? { skipCastTick: true } : {}) });
         }
         // `delay` (Flame Sword's burn): no hit now, only on the user's next turns.
         if (!effect.delay) hurt(game, source, target, strike((effect.now ?? effect.amount) + vsBonus(game, source, target, effect), true), skill, events, { affliction: true, fromSkill: true });
@@ -1536,6 +1593,28 @@
         addStatus(game, source, target, effect, skill, events);
         delayCooldowns(game, target, effect.turns || 1, events, skill);
         break;
+      case 'garlandBlades':
+        addStatus(game, source, target, effect, skill, events, { heal: effect.heal, chainHeal: effect.chainHeal });
+        bladeHit(game, source, target, strike(effect.amount), effect, skill, events);
+        break;
+      case 'garlandChain':
+        if (target.side !== source.side) addStatus(game, source, target, effect, skill, events, { to: ref(source) });
+        break;
+      case 'garlandBlaze':
+        if (target.side !== source.side) addStatus(game, source, target, effect, skill, events, { to: ref(source), heal: effect.heal });
+        break;
+      case 'garlandDuel':
+        if (target.side === source.side || !source.alive) break;
+        game.duels ??= [];
+        game.duels.push({ actor: ref(source), target: ref(target), skill, amount: effect.amount, heal: effect.heal, remaining: effect.turns });
+        source.duel = target.duel = true;
+        events.push({ type: 'duelStart', actor: ref(source), target: ref(target) });
+        break;
+      case 'garlandThrill':
+        garlandHeal(game, target, (source.chaos || 0) * effect.amount, skill, events);
+        addStatus(game, source, target, { type: 'ignore', what: 'stun', turns: Math.max(1, Math.ceil((source.chaos || 0) / 2)) }, skill, events);
+        break;
+      case 'noInvulnerability':
       case 'paralyzed':
         addStatus(game, source, target, effect, skill, events);
         break;
@@ -1819,7 +1898,9 @@
    */
   function recipients(game, unit, effect, hit, skill) {
     const harmful = harmfulEffect(effect);
-    const enemies = living(game, other(unit.side)).filter(enemy => !harmful || reachable(game, enemy, skill));
+    const forced = harmful && game.resolvingSkill?.user === unit && game.resolvingSkill.forcedTarget;
+    const enemies = living(game, other(unit.side)).filter(enemy =>
+      (!forced || enemy === forced) && (!harmful || reachable(game, enemy, skill)));
     const allies = living(game, unit.side);
     const count = Math.max(1, effect.count || 1);
     switch (effect.on) {
@@ -1890,7 +1971,7 @@
 
   function checkWinner(game) {
     if (game.winner !== null) return;
-    const down = [0, 1].map(side => living(game, side).length === 0);
+    const down = game.teams.map(team => team.every(unit => !unit.alive));
     if (down[0] && down[1]) game.winner = active(game);
     else if (down[0]) game.winner = 1;
     else if (down[1]) game.winner = 0;
@@ -1930,7 +2011,7 @@
       const separate = perSkill(unit.fighter.skills[entry.skill]);
       if (separate) unit.readyBy = { ...unit.readyBy, [skill.id]: readyAgain };
       else unit.readyAt[entry.skill] = readyAgain;
-      if (!unit.alive || (blocked(game, unit, skill) && !(skill.whileStunned && !has(game, unit, 'busy')))) return;
+      if (!unit.alive || unit.duel || (blocked(game, unit, skill) && !(skill.whileStunned && !has(game, unit, 'busy')))) return;
       if (skill.lightBarrier) unit.lightBarrierReady = false;
       if (skill.lightWave && !skill.lightWaveEnhanced) unit.lightWaveReadyAt = game.turn + 2;
       unit.lastSkill = { slot: entry.skill, id: skill.id, name: skill.name, separate };
@@ -1941,7 +2022,7 @@
         skill = { ...skill, hits: 1, slowHits: new Set() };
       }
       game.cast = (game.cast || 0) + 1;
-      const resolution = { user: unit, skillId: skill.id, harmful: isHarmful(skill), targets: new Set() };
+      const resolution = { user: unit, skillId: skill.id, harmful: isHarmful(skill), targets: new Set(), forcedTarget: garlandForcedTarget(game, unit) };
       game.resolvingSkill = resolution;
       // Red Wizard: which skill he used this turn (Powerful Fire and Thunder Bolt each do more after the other).
       const rounds = skill.consecutivePairs ? gatlingRounds(game, unit, skill) : 0;
@@ -2004,8 +2085,18 @@
       // once the skill is done (whether it hit, missed or was countered).
       // Retaliatory Strikes: owed by this skill (worked out once its targets are known, below), dealt as it ends.
       let retaliate = null;
+      let blazeMarks = [];
       const finishCast = () => {
         if (retaliate) { const run = retaliate; retaliate = null; run(); }
+        for (const status of blazeMarks) {
+          status.spent = true;
+          const garland = unitAt(game, status.to);
+          if (!unit.alive || !garland?.alive || unit.duel || garland.duel) continue;
+          const blaze = fromStatusOf(status);
+          hurt(game, garland, unit, status.amount, blaze, events, { affliction: true });
+          garlandHeal(game, garland, status.heal, blaze, events);
+        }
+        if (blazeMarks.length) checkWinner(game);
         hydraAfterCast(game, unit, skill, resolution.targets, events);
         if (isHarmful(skill) && unit.alive && game.winner === null) {
           for (const status of statusesOf(game, unit, 'caltrops')) {
@@ -2038,6 +2129,8 @@
       // Kraken's Ink Defense pulls the other team's harmful skills onto him.
       let hit = redirected(game, unit, picked, skill);
       resolution.targets = new Set(hit);
+      if (isHarmful(skill)) blazeMarks = statusesOf(game, unit, 'garlandBlaze')
+        .filter(status => !status.spent && hit.includes(unitAt(game, status.to)));
       // Retaliatory Strikes (kito, Dec 29: "Any enemy that uses a new skill on a member of your team is dealt 15 damage
       // (once). If the DD is destroyed on an ally, this will not deal damage to an enemy who attacks them"): a harmful skill
       // used on someone whose Retaliatory Strikes defense is still up when it's used deals its user the damage once the
@@ -2385,6 +2478,32 @@
     checkWinner(game);
   }
 
+  function endGarlandTurn(game, side, events) {
+    for (const duel of game.duels || []) {
+      const source = unitAt(game, duel.actor);
+      const target = unitAt(game, duel.target);
+      if (source.alive && target.alive && source.side === side) {
+        hurt(game, source, target, duel.amount, duel.skill, events, { piercing: true, duelHit: true });
+        garlandHeal(game, source, duel.heal, duel.skill, events);
+        duel.remaining -= 1;
+      }
+      if (duel.remaining > 0 && source.alive && target.alive) continue;
+      delete source.duel;
+      delete target.duel;
+      duel.ended = true;
+      events.push({ type: 'duelEnd', actor: duel.actor, target: duel.target });
+    }
+    if (game.duels) game.duels = game.duels.filter(duel => !duel.ended);
+    for (const unit of game.teams.flat()) {
+      const passive = unit.fighter.passive;
+      if (!unit.alive || !passive?.chaos) continue;
+      unit.chaos = Math.min(passive.chaos.max, (unit.chaos || 0) + 1);
+      events.push({ type: 'chaos', target: ref(unit), chaos: unit.chaos });
+      if (!ignoresHelp(game, unit)) garlandHeal(game, unit, unit.chaos * passive.chaos.heal, passive, events);
+    }
+    checkWinner(game);
+  }
+
   /**
    * Reflect (Red Wizard, kito's sheet): "For each enemy countered, 'Dualcast' will cost 1 less random aether for 1 turn. If
    * all 3 enemies are countered, 'Dualcast' will be free to cast." The discount lasts through the user's next turn.
@@ -2410,11 +2529,16 @@
     const strikes = [];
     for (const team of game.teams) for (const unit of team) {
       for (const status of unit.statuses.slice()) {
-        if (status.casterSide !== side || status.until <= game.turn || !unit.alive) continue;
+        if (status.casterSide !== side || status.until <= game.turn || !unit.alive || unit.duel) continue;
         // Ongoing effects pause while their user is stunned or their target is invulnerable; Instant ones keep going.
         if (halted(game, status, unit)) continue;
         const source = game.teams[status.casterSide][status.casterSlot] || unit;
+        if (source.duel) continue;
         const skill = { ...fromStatusOf(status), unignorable: status.unignorable };
+        if (status.kind === 'garlandBlades' && status.at < game.turn && reachable(game, unit, skill)) {
+          events.push({ type: 'channelPulse', actor: ref(source), target: ref(unit), skillId: status.skillId });
+          bladeHit(game, source, unit, status.amount, status, skill, events);
+        }
         if (['ricochet','barraging'].includes(status.kind)) {
           const move = source.fighter.skills.find(s=>s.id===status.skillId);
           if (status.kind === 'ricochet') {
@@ -2434,7 +2558,7 @@
           }
           continue;
         }
-        if (status.kind === 'afflict') {
+        if (status.kind === 'afflict' && (!status.skipCastTick || status.at < game.turn)) {
           if (status.tickFx) events.push({ type: 'tickFx', actor: ref(source), target: ref(unit), skillId: status.skillId });
           const amount = status.venomHpPercent ? Math.round(unit.hp * (unit.hp >= 60 ? 0.20 : 0.10)) : status.amount;
           hurt(game, source, unit, amount + vsBonus(game, source, unit, status), status.halfDamage ? { ...skill, slowHits: new Set() } : skill, events, { affliction: true, noWrath: status.noWrath, noRotting: status.noRotting });
@@ -2560,6 +2684,8 @@
     pendingShots(game,active(game),events);
     hydraEndTurn(game, active(game), events);
     if (game.winner !== null) return events;
+    endGarlandTurn(game, active(game), events);
+    if (game.winner !== null) return events;
     // Sleep (kito, Dec 27): a sleeping character's cooldowns are paralyzed. A turn they spend asleep doesn't count
     // toward any cooldown, so whatever is cooling down picks up where it stopped once they wake.
     const sleepers = living(game, active(game)).filter(unit => has(game, unit, 'sleep') || has(game,unit,'paralyzed'));
@@ -2627,7 +2753,9 @@
       if (effect.type === 'damage') score += effect.amount * (skill.scale || 1) * hits;
       if (effect.type === 'limitDamage') score += unit.limit;
       if (effect.type === 'afflict') score += (effect.now ?? effect.amount) + (effect.once ? 0 : effect.amount * ((effect.turns || 1) - 1));
-      if (effect.type === 'channel') score += effect.amount * (effect.endless ? 3 : effect.turns || 1);
+      if (['channel', 'garlandBlades', 'garlandDuel'].includes(effect.type)) {
+        score += effect.amount * (effect.endless ? 3 : effect.turns || 1);
+      }
       if (effect.type === 'chain') score += effect.amount * 2;
       if (effect.type === 'comboStrike') score += effect.perPoint * unit.combo;
       if (effect.type === 'stun' || effect.type === 'sleep' || effect.type === 'boltStun' || effect.type === 'slow') score += 12;

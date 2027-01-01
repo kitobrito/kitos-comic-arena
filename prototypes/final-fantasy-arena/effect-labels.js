@@ -46,6 +46,9 @@
     soak: () => 'Soaked',
     // Knight (kito, Dec 29): Sword Lunge.
     taunt: () => 'Taunted',
+    garlandChain: () => 'Chained',
+    garlandBlaze: () => 'Taunted',
+    noInvulnerability: () => 'Invulnerability Blocked',
     // Black Wizard (kito, Dec 29): QUAKE and ZAP!.
     fracture: () => 'Fractured',
     electrify: () => 'Electrified',

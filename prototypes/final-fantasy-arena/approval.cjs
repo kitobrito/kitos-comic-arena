@@ -3,7 +3,7 @@
 const { COST_TYPES, cleanClasses } = require('./character-edits.js');
 const { sora, refreshSoraSprite } = require('./sora.cjs');
 const ranger = require('./ranger.cjs');
-const { canPreviewRanger } = require('./permissions.cjs');
+const garland = require('./garland.cjs');
 const updateBarrageText = require('./ranger-barrage.cjs');
 const key = (id) => 'approval-' + id;
 const fail = (message) => {
@@ -27,7 +27,7 @@ function edit(base, body, roster) {
   f.description = words(body.description, 800);
   if (f.passive) f.passive.description = words(body.passive.description, 1200);
   const rows = f.skills.flatMap((skill, i) => [[skill, body.skills[i]],
-    ...(skill.sequence ? skill.tools.map((form, j) => [form, body.skills[i].tools[j]]) : [])]);
+    ...((skill.sequence || skill.chaosForms) ? skill.tools.map((form, j) => [form, body.skills[i].tools[j]]) : [])]);
   for (const [skill, input] of rows) {
     skill.name = words(input.name, 40);
     skill.description = words(input.description, 1600);
@@ -94,7 +94,7 @@ module.exports = async function approval({
   withArt,
 }) {
   if (!store) return send(res, 503, { error: 'The character database is offline.' });
-  const candidates = canPreviewRanger(user) ? [sora, ranger] : [sora];
+  const candidates = [sora, ranger, garland];
   if (method === 'POST' && id === 'batch') {
     try {
       const b = await readJson();

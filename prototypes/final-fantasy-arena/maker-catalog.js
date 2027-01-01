@@ -102,6 +102,19 @@
       params: [{ key: 'mode', label: 'Mark name', kind: 'text' }, turns(5)] },
     soraTrigger: { name: 'Trigger Sora marks', harmful: true, text: 'Triggers spell and Ragnarok marks when Upward Slash connects.',
       params: [n('fire', 'Fire affliction damage', 0, 100, { default: 15 }), n('thunder', 'Thunder team piercing damage', 0, 100, { default: 10 }), turns(5)] },
+    garlandBlades: { name: 'Twin Blades follow-up', harmful: true, text: 'Hits each turn and heals Garland when he deals damage.',
+      params: [n('amount', 'Damage per hit', 0, 100, { default: 15 }), turns(5), n('heal', 'Healing per hit', 0, 100, { default: 5 }),
+        n('chainHeal', 'Extra healing against a chained target', 0, 100, { default: 5 })] },
+    garlandChain: { name: 'Chain Impact', harmful: true, text: 'Restricts the target and Garland to fighting each other.',
+      params: [n('amount', 'Damage reduction for Garland', 0, 100, { default: 15 }), turns(5)] },
+    garlandBlaze: { name: 'Blaze taunt', harmful: true, text: 'Taunts the target and retaliates the first time they use a new harmful skill on Garland.',
+      params: [n('amount', 'Affliction damage on retaliation', 0, 100, { default: 10 }), n('heal', 'Healing on retaliation', 0, 100, { default: 5 }), turns(5)] },
+    noInvulnerability: { name: 'Prevent invulnerability', harmful: true, text: 'The target cannot gain invulnerability.', params: [turns(5)] },
+    paralyzed: { name: 'Paralyze cooldowns', harmful: true, text: 'Pauses the target’s cooldowns during their turn.', params: [turns(5)] },
+    garlandDuel: { name: 'Soul of Chaos duel', harmful: true, text: 'Isolates the user and target for several turns with a piercing hit and heal each turn.',
+      params: [n('amount', 'Piercing damage per turn', 0, 100, { default: 10 }), n('heal', 'Healing per turn', 0, 100, { default: 10 }), turns(5)] },
+    garlandThrill: { name: 'Thrill of Battle', text: 'Heals per Chaos stack and gives stun immunity based on the current stacks.',
+      params: [n('amount', 'Healing per Chaos stack', 0, 100, { default: 5 })] },
     banish: { name: 'Banish', harmful: true, text: 'Removes a target from active play until they return with their remaining HP.', params: [turns(5)] },
     damage: { name: 'Damage', harmful: true, text: 'Deals damage. Damage reduction and destructible defense take some of it, unless it is piercing.',
       params: [n('amount', 'Damage', 0, 200, { default: 20 }), { key: 'piercing', label: 'Piercing (ignores damage reduction)', kind: 'bool' },
@@ -277,6 +290,7 @@
     n('userBelow', 'Only if the user has this much health or less', 1, 99, { optional: true }),
     { key: 'ifHas', label: 'Only if the target is', kind: 'status', optional: true },
     { key: 'ifNot', label: 'Only if the target is not', kind: 'status', optional: true },
+    { key: 'garlandChained', label: 'Only if the target is bound by the user’s Chain Impact', kind: 'bool' },
     { key: 'soraMark', label: 'Only if the target has this Sora mark from the user', kind: 'text' },
     n('chance', 'Chance it happens (%)', 1, 100, { optional: true }),
     // Red Wizard (kito, Dec 30): Powerful Fire after Thunder Bolt, and back.
@@ -402,6 +416,7 @@
         const cleaned = cleanEffect(effect, `${where}, effect ${i + 1}`, problems, passive);
         const original = base?.effects?.[i];
         if (cleaned?.type === 'channel' && original?.type === 'channel' && original.finish) cleaned.finish = structuredClone(original.finish);
+        if (cleaned?.type === 'afflict' && original?.type === 'afflict' && original.skipCastTick) cleaned.skipCastTick = true;
         return cleaned;
       }).filter(Boolean);
     if (!effects.length) problems.push(`${where}: add at least one effect.`);

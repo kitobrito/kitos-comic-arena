@@ -79,7 +79,7 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
     async function refresh() {
         const store = collection(ENTRIES);
         if (!store) return false;
-        // Retire earlier public Ranger records while leaving Kito's private review intact.
+        // Retire earlier public Ranger records while preserving the administrator review.
         if (!loaded && store.updateMany) {
             await store.updateMany(
                 { 'fighter.id': 'ranger', rangerReview: { $ne: true }, status: { $in: ['live','scheduled','waiting','pending','changes','art'] } },
@@ -332,7 +332,7 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
                 'Sora chains three Keyblade strikes and cycles Fire, Thunder, and Blizzard. Continue the Keyblade chain on the same enemy to mark them for Sealing The Keyhole.',
                 'Sealing The Keyhole banishes its target for two turns and features that enemy in the animation. His recut pixel sprites have cleaner outlines and a smaller scale. His portraits are available in Smooth and Pixel.',
             ] : [])], sections: [{ character: fighter.id, text: reworked ? 'The skills this Rework changed.' : 'Their full kit.', ...(changed.length ? { skills: changed } : {}) }],
-            link: !reworked && fighter.id === 'sora' ? { text: 'View Sora in Characters & Skills', href: '/fantasy/characters?character=sora' }
+            link: !reworked && ['sora', 'garland'].includes(fighter.id) ? { text: `View ${fighter.name.split(' (')[0]} in Characters & Skills`, href: `/fantasy/characters?character=${fighter.id}` }
                 : { text: 'Play Fantasy Arena', href: '/fantasy-arena/' },
         };
     }

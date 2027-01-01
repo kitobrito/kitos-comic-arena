@@ -587,7 +587,7 @@
     $('#missions-body').replaceChildren(el('p', { class: 'ff-hint' }, unlockBalance()),
       el('p', { class: 'ff-hint' }, 'Ranked and Quick battles count toward mission wins and streaks. Practice keeps your current progress.'), fatChocoboMission(true), titanMissionBox(true), ...(rows.length ? rows.map(({ fighter, mission }) => {
       const now = M.progress(missionState, fighter);
-      return el('section', { class: `ff-mission-row${now.done ? ' is-done' : ''}` },
+      return el('section', { class: `ff-mission-row${now.done ? ' is-done' : ''}`, id: `mission-${mission.id}` },
         el('img', { src: fighter.portrait, alt: '' }),
         el('div', {}, el('h3', {}, mission.name), el('p', {}, now.done ? `Complete: ${fighter.name} is unlocked.` : mission.text),
           el('p', { class: 'ff-hint' }, `Reward: ${fighter.name}`), missionBars(now), unlockOffer(fighter),
@@ -709,7 +709,7 @@
     .reduce((most, status) => Math.max(most, status.stacks || 0), 0);
   /** Works out one step of a turn (run gives its events) and plays it, showing health and falls as they happen. */
   async function playStep(game, run) {
-    const shown = new Map(game.teams.flat().map(fighterUnit => [shownKey(fighterUnit), { hp: fighterUnit.hp, alive: fighterUnit.alive, executed: fighterUnit.executed, banishedUntil: fighterUnit.banishedUntil, wrath: fighterUnit.wrath || 0,
+    const shown = new Map(game.teams.flat().map(fighterUnit => [shownKey(fighterUnit), { hp: fighterUnit.hp, alive: fighterUnit.alive, executed: fighterUnit.executed, banishedUntil: fighterUnit.banishedUntil, duel: fighterUnit.duel, chaos: fighterUnit.chaos, wrath: fighterUnit.wrath || 0,
       used: { ...(fighterUnit.used || {}) }, limit: fighterUnit.limit, limitBreak: E.limitBreak(fighterUnit), stealth: fighterUnit.statuses.some(status => status.kind === 'stealth' && status.until > game.turn),
       resonance: resonanceOn(game, fighterUnit) }]));
     battle.shown = shown;
@@ -894,6 +894,12 @@
     regen: status => `Regen: heals ${status.amount} and cleanses their afflictions each turn.`,
     silence: status => `Silenced: their skills keep only their damage, and each new skill they use deals them ${status.amount} damage.`,
     leech: status => `Loses ${status.amount} health each turn to ${status.source}, ${status.amount + (status.low || 0)} at 50 health or less.`,
+    garlandChain: status => `Forces this fighter and ${status.source} to target each other with harmful skills.`,
+    garlandBlaze: status => status.spent ? 'Harmful skills still target Garland.' :
+      `The next harmful skill used on Garland deals ${status.amount} affliction damage to this fighter and heals Garland for ${status.heal} HP.`,
+    garlandBlades: status => `Takes ${status.amount} damage from ${status.source} again on his next turn.`,
+    noInvulnerability: () => 'Cannot gain invulnerability.',
+    paralyzed: () => 'Cooldowns stay paused during this fighter’s turn.',
     freeze: () => 'Cooldowns paralyzed: everything cooling down waits a turn longer.',
     mark: status => `The next new skill ${status.source} uses on them steals ${status.amount} health.`,
     soraMark: status => status.mode === 'keyhole' ? 'Sora can target this enemy with Sealing The Keyhole on his next turn.'
@@ -910,7 +916,7 @@
     cap: status => `Protera: the next ${status.uses} enemy damaging skill${status.uses === 1 ? '' : 's'} that deal${status.uses === 1 ? 's' : ''} them damage will have ${status.uses === 1 ? 'its' : 'their'} damage capped to ${status.amount}.${status.healBonus ? ` Healing effects restore ${status.healBonus} extra HP.` : ''}`,
   };
   // Why an Ongoing effect is paused right now, added to its text.
-  const HALTED = { stunned: ' Paused: its user is stunned.', invulnerable: ' Paused: they are invulnerable to it.' };
+  const HALTED = { isolated: ' Paused by Soul of Chaos.', stunned: ' Paused: its user is stunned.', invulnerable: ' Paused: they are invulnerable to it.' };
   const statusLine = status => `${STATUS_TEXT[status.kind]?.(status) || status.kind}${HALTED[status.halted] || ''}${status.ignored ? ' Ignored.' : ''}`;
   // The effects the person looking at the screen can see (Invisible ones only show to their own team).
   const shownEffects = fighterUnit => E.effectsOn(battle.game, fighterUnit, viewSide());
@@ -1188,7 +1194,9 @@
   function showPassive(fighterUnit) {
     const passive = fighterUnit.fighter.passive;
     if (!passive) return;
-    const now = passive.comboMax ? `${fighterUnit.combo} of ${passive.comboMax} combo points stored.`
+    const chaos = shownOf(fighterUnit).chaos || 0;
+    const now = passive.chaos ? `${chaos} of ${passive.chaos.max} Chaos stacks. ${chaos * passive.chaos.reduction} damage reduction and ${chaos * passive.chaos.heal} HP healed at the end of each turn.`
+      : passive.comboMax ? `${fighterUnit.combo} of ${passive.comboMax} combo points stored.`
       : passive.wrathMax ? `${wrathOf(fighterUnit)} of ${passive.wrathMax} sword stacks: +${wrathOf(fighterUnit) * passive.wrath} damage on her hits (not Flame Sword's burn).`
       : passive.luckMax ? `${fighterUnit.luck} of ${passive.luckMax} Luck points stored.`
       : fighterUnit.tool && battle.game ? `Slot 3 this turn: ${E.skillAt(battle.game, fighterUnit, fighterUnit.fighter.skills.findIndex(skill => skill.tools)).name}.`
@@ -1715,7 +1723,9 @@
     let ticker = null;
     const key = ref => `${ref.side}-${ref.slot}`;
     const dualOn = (fighterUnit, spec) => spec.dual && battle.game && E.statusesOf(battle.game, fighterUnit, 'mode').some(status => status.mode === spec.dual);
-    const variant = (actor, name) => (dualOn(actor.unit, actor.spec) && actor.spec.frames[`${name}2`] ? `${name}2` : name);
+    const auraOn = ({ spec, unit }) => spec.auraSkill && battle.game &&
+      E.statusesOf(battle.game, unit, 'ignore').some(status => status.skillId === spec.auraSkill && status.what === 'stun');
+    const variant = (actor, name) => ((dualOn(actor.unit, actor.spec) || auraOn(actor)) && actor.spec.frames[`${name}2`] ? `${name}2` : name);
     function idleName(actor) {
       const { unit: fighterUnit, spec } = actor;
       if (!standing(fighterUnit) && spec.frames.ko) return 'ko';
@@ -1801,6 +1811,10 @@
         node.append(el('img', { class: `pb-still${fighterUnit.fighter.render ? '' : ' is-face'}`, src: picture, alt: '' }));
       }
       node.append(tags);
+      if (fighterUnit.fighter.passive?.chaos) {
+        actor.chaos = el('span', { class: 'pb-chaos' });
+        node.append(actor.chaos);
+      }
       const gauge = limitGauge(fighterUnit, true);
       if (gauge) { node.append(gauge); actor.gauge = gauge; gauge.style.scale = actor.node.style.transform ? '-1 1' : ''; }
       actors.set(key(fighterUnit), actor);
@@ -2059,9 +2073,14 @@
       if (!playing) actor.announced.clear();
       let labels = Labels.labelsFor(E, battle.game, actor.unit, viewSide(), standing(actor.unit));
       if (playing) labels = withShownResonance(labels, actor.unit);
-      for (const holder of [actor.tags, actor.cardTags]) Labels.render(holder, labels, { only: playing ? actor.announced : null });
+      if (shownOf(actor.unit).duel) labels = [{ key: 'soul-of-chaos', text: 'Isolated', kind: 'stun', skill: 'Soul of Chaos', source: 'Garland' }];
+      for (const holder of [actor.tags, actor.cardTags]) Labels.render(holder, labels, { only: playing && !shownOf(actor.unit).duel ? actor.announced : null });
       syncAngel(actor);
       if (actor.gauge) drawLimit(actor.gauge, actor.unit);
+      if (actor.chaos) {
+        actor.chaos.hidden = !standing(actor.unit);
+        actor.chaos.textContent = `Chaos ${shownOf(actor.unit).chaos || 0}/${actor.unit.fighter.passive.chaos.max}`;
+      }
     }
     return {
       reset() { window.FFArenaTetra?.stop(); window.FFArenaKeyhole?.stop(); actors.clear(); angelsShown.clear(); game = null; },
@@ -2260,6 +2279,7 @@
           actor.node.classList.toggle('is-dead', !standing(actor.unit));
           actor.node.classList.toggle('is-executed', Boolean(shownOf(actor.unit).executed));
           actor.node.classList.toggle('is-banished', Boolean(shownOf(actor.unit).banishedUntil));
+          actor.node.classList.toggle('is-dueling', Boolean(shownOf(actor.unit).duel));
           actor.node.classList.toggle('is-stunned', E.stunned(battle.game, actor.unit));
           actor.node.classList.toggle('is-focus', battle.view === (actor.unit.side === me ? 'ally' : 'enemy')
             && (actor.unit.side === me ? battle.focus.ally : battle.focus.enemy) === actor.unit.slot);
@@ -3293,6 +3313,20 @@
           number(event.target, `PROTERA ${event.limit}`, 'small heal');
           await wait(220);
           break;
+        case 'chaos':
+          setShown(event.target, { chaos: event.chaos });
+          Scene.update(viewSide(), 1 - viewSide());
+          break;
+        case 'duelStart':
+        case 'duelEnd': {
+          const duel = event.type === 'duelStart';
+          for (const ref of [event.actor, event.target]) {
+            setShown(ref, { duel });
+            if (duel) number(ref, 'ISOLATED', 'small');
+          }
+          Scene.update(viewSide(), 1 - viewSide());
+          break;
+        }
         case 'banish':
           setShown(event.target, { alive: false, banishedUntil: true });
           number(event.target, 'BANISHED', 'small');
@@ -4273,7 +4307,11 @@
     });
     $('#barrett-summon-form').addEventListener('submit', equipBarrettSummon);
     $('#open-missions').addEventListener('click', () => { renderMissions(); $('#missions-dialog').showModal(); });
-    if (['fat-chocobo', 'anger-of-the-land'].includes(new URLSearchParams(location.search).get('mission'))) $('#open-missions').click();
+    const linkedMission = new URLSearchParams(location.search).get('mission');
+    if (['fat-chocobo', 'anger-of-the-land', 'astos'].includes(linkedMission)) {
+      $('#open-missions').click();
+      document.getElementById(`mission-${linkedMission}`)?.scrollIntoView({ block: 'center' });
+    }
     document.querySelectorAll('dialog [data-close]').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape' && battle.picking) { battle.picking = null; sfx('cancel'); renderBattle(); return; }
@@ -4327,10 +4365,10 @@
     const id = new URLSearchParams(location.search).get('try');
     if (!id) return;
     try {
-      const approval = id === 'approval-sora';
+      const approval = ['approval-sora', 'approval-garland'].includes(id);
       const response = await fetch(approval ? 'maker/approval' : `maker/entries/${encodeURIComponent(id)}`, { credentials: 'same-origin', cache: 'no-store' });
       const json = await response.json();
-      const entry = approval ? json.entries?.find(item => item.fighter?.id === 'sora') : json.entry;
+      const entry = approval ? json.entries?.find(item => item.fighter?.id === id.slice('approval-'.length)) : json.entry;
       const fighter = entry?.fighter;
       if (!response.ok || !fighter) throw new Error(json.error || 'That character could not be loaded.');
       const art = entry.art || {};

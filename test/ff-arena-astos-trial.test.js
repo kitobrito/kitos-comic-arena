@@ -22,11 +22,15 @@ const execute = (game, plan) => E.execute(game, plan, E.autoPayment(game.aether[
 test('the trial places both Piscodemons around Astos and uses normal starting Aether and per-turn gains', () => {
     const { game } = setup();
     assert.deepEqual(game.teams[1].map(unit => [unit.id, unit.hp]), [
-        ['piscodemon-shield', 80], ['astos', 140], ['piscodemon-mending', 80],
+        ['piscodemon-shield', 100], ['astos', 200], ['piscodemon-mending', 100],
     ]);
     assert.equal(roster.find(fighter => fighter.id === 'astos').hpMax, undefined);
     assert.ok(!roster.some(fighter => fighter.id.startsWith('piscodemon')));
     assert.equal(E.total(game.aether[1]), 1);
+    for (const slot of [0, 2]) {
+        assert.deepEqual(E.effectiveSkill(game, game.teams[1][slot], 0).cost, ['intelligence']);
+        assert.equal(E.usable(game, game.teams[1][slot], 0, { intelligence: 1 }).ok, true);
+    }
     assert.ok(T.plan(game).plan.length <= 1);
     assert.ok(E.checkPayment(game, 1, T.plan(game).plan, T.plan(game).payment));
     fullRound(game);
@@ -35,7 +39,7 @@ test('the trial places both Piscodemons around Astos and uses normal starting Ae
     assert.ok(E.checkPayment(game, 1, T.plan(game).plan, T.plan(game).payment));
 });
 
-test('the Piscodemons shield and mend damaged Astos, and the heal respects his 140 HP maximum', () => {
+test('the Piscodemons shield and mend damaged Astos, and the heal respects his 200 HP maximum', () => {
     const { game, boss } = setup({ full: true });
     boss.hp = 85;
     const action = T.plan(game);
@@ -47,9 +51,9 @@ test('the Piscodemons shield and mend damaged Astos, and the heal respects his 1
     assert.equal(boss.hp, 105);
     assert.equal(E.statusesOf(game, boss, 'defense')[0].left, 20);
     pass(game);
-    boss.hp = 135;
+    boss.hp = 195;
     pass(game);
-    assert.equal(boss.hp, 140);
+    assert.equal(boss.hp, 200);
     assert.ok(!T.plan({ ...game, turn: game.turn + 1 }).plan.some(order => order.slot !== 1 && order.skill === 3));
 });
 
