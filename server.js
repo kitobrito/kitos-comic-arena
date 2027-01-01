@@ -10378,7 +10378,7 @@ const finalFantasyMatchmaking = createFinalFantasyMatchmaking({
     } : null,
 });
 app.use('/fantasy-arena/api', finalFantasyMatchmaking);
-const fantasyTournamentPermissions = require('./prototypes/final-fantasy-arena/permissions.cjs');
+const fantasyArenaPermissions = require('./prototypes/final-fantasy-arena/permissions.cjs');
 const fantasyTournamentRoster = require('./prototypes/final-fantasy-arena/roster.js').roster;
 const fantasyTournamentCatalog = require('./prototypes/final-fantasy-arena/tournament-catalog.cjs');
 const fantasyTournaments = require('./competitive/service.cjs')({
@@ -10388,14 +10388,14 @@ const fantasyTournaments = require('./competitive/service.cjs')({
     getWallets: () => fantasyCompetitionCollection('ff_tournament_wallets'),
     getSettings: () => fantasyCompetitionCollection('ff_tournament_settings'),
     resolveUser: getSessionUserFromRequest,
-    authorize: fantasyTournamentPermissions.canPlay,
-    admin: fantasyTournamentPermissions.isAdmin,
+    authorize: fantasyArenaPermissions.canPlay,
+    admin: fantasyArenaPermissions.isAdmin,
     roster: () => fantasyTournamentCatalog.tournamentFighters(fantasyTournamentRoster),
     categories: fantasyTournamentCatalog.categories,
     profile: user => {
         const unlocked = new Set(createFinalFantasyMatchmaking.purchasedCharacters(user));
-        if (fantasyTournamentPermissions.isAdmin(user)) finalFantasyEditor.adminUnlocks().forEach(id => unlocked.add(id));
-        if (fantasyTournamentPermissions.isTester(user)) finalFantasyEditor.testerUnlocks().forEach(id => unlocked.add(id));
+        if (fantasyArenaPermissions.isAdmin(user)) finalFantasyEditor.adminUnlocks().forEach(id => unlocked.add(id));
+        if (fantasyArenaPermissions.isTester(user)) finalFantasyEditor.testerUnlocks().forEach(id => unlocked.add(id));
         return { ...createFinalFantasyMatchmaking.tournamentProfile(user),
             unlocked: fantasyTournamentRoster.filter(fighter => !fighter.mission || unlocked.has(fighter.id)).map(fighter => fighter.id) };
     },
@@ -17340,7 +17340,10 @@ app.post('/api/refresh', requireSession, async (req, res) => {
     }
 });
 
-app.get('/api/me', requireSession, async (req, res) => {
+app.get('/api/me', (req, res, next) => {
+    if (fantasyArenaPermissions.isPublic()) res.set('X-Fantasy-Arena-Public', '1');
+    next();
+}, requireSession, async (req, res) => {
     const user = await usersCollection.findOne({ username: req.authUser.username });
     if (!user) {
         return res.status(401).json({ error: 'Unauthorized.' });

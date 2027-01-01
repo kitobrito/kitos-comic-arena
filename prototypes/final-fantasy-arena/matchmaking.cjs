@@ -26,7 +26,7 @@
 const { randomUUID, randomBytes } = require('node:crypto');
 const E = require('./engine.js');
 const { roster } = require('./roster.js');
-const { canPlay } = require('./permissions.cjs');
+const { canPlay, isPublic } = require('./permissions.cjs');
 const AstosTrial = require('./astos-trial.cjs');
 const BarrettSummons = require('./barrett-summons.cjs');
 const Missions = require('./missions.js');
@@ -506,7 +506,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         const users = getUsers();
         let found = [];
         if (users?.find) {
-            const filter = { $or: [{ role: { $regex: '^\\s*admin\\s*$', $options: 'i' } }, { finalFantasyArenaTester: true }] };
+            const filter = isPublic() ? {} : { $or: [{ role: { $regex: '^\\s*admin\\s*$', $options: 'i' } }, { finalFantasyArenaTester: true }] };
             if (text) filter.username = { $regex: escapeRegex(text), $options: 'i' };
             else filter.username = { $in: [...seenAt.keys()].filter(isOnlineNow) };
             try {
@@ -776,7 +776,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
             const names = [me.name, ...similar.map(player => player.name)];
             const newcomers = await getUsers()?.find?.({
                 username: { $nin: names }, 'finalFantasyArena.ranked.experience': { $not: { $gt: 0 } },
-                $or: [{ role: 'admin' }, { finalFantasyArenaTester: true }],
+                ...(!isPublic() && { $or: [{ role: 'admin' }, { finalFantasyArenaTester: true }] }),
             }, { projection: { username: 1, role: 1, finalFantasyArenaTester: 1, 'finalFantasyArena.ranked': 1,
                 'finalFantasyArena.avatar.version': 1, 'profile.avatarUrl': 1 } }).sort({ username: 1 }).limit(6).toArray();
             for (const peer of newcomers || []) {

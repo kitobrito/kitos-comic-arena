@@ -39,6 +39,8 @@ After deploy, your game will be available on the generated `onrender.com` URL. Y
 
 ## Optional Environment Variables
 
+- `FANTASY_ARENA_PUBLIC=1` opens Fantasy Arena to signed-in players. Leave it unset during the private playtest. Account creation and sign-in are available from `/fantasy` and `/fantasy-arena/` in either mode.
+
 - `MONGODB_DB`
 - `MONGODB_USERS_COLLECTION`
 - `MONGODB_MATCHES_COLLECTION`

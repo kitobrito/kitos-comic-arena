@@ -1,6 +1,6 @@
 /* Fantasy Arena in the arena switches (loaded by scripts/tri-portal.js on every website page).
- * The arena and its homepage (/fantasy) are private for now, so the button is added only for a
- * signed-in administrator or invited tester: everyone else's pages are unchanged. Covers the homepage switch
+ * During the playtest, the button appears for admins and invited testers. After launch it links
+ * everyone to the Fantasy Arena homepage and its account forms. Covers the homepage switch
  * (.home-arena-switch: Comic, Pokémon, Shinobi) and the inner pages' switch (.reference-game-switch). */
 (function () {
   'use strict';
@@ -55,9 +55,12 @@
   }
 
   fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' })
-    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (r) {
+      if (r.headers.get('X-Fantasy-Arena-Public') === '1') return { publicArena: true };
+      return r.ok ? r.json() : null;
+    })
     .then(function (d) {
-      allowed = canPlay(d && d.user);
+      allowed = Boolean(d && (d.publicArena || canPlay(d.user)));
       if (!allowed) return;
       addStyle();
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch);

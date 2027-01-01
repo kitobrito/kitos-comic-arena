@@ -1,11 +1,10 @@
 'use strict';
 
-// Fantasy Arena prototype: private for now. Served at /fantasy-arena/ (and its homepage,
-// home.html, at /fantasy) to signed-in administrators and invited testers. The files under /prototypes/ are never
-// served directly (see isFinalFantasySourcePath, used by server.js).
+// The account forms are available at the arena's entry points. Game content and
+// tools use the arena's access rules, including during the private playtest.
 const { readFile } = require('node:fs/promises');
 const { join, normalize, sep } = require('node:path');
-const { canPlay, isAdmin } = require('./permissions.cjs');
+const { canPlay, isAdmin, isPublic, isTester } = require('./permissions.cjs');
 
 const TYPES = {
     '.html': 'text/html; charset=utf-8',
@@ -27,10 +26,19 @@ module.exports = function createFinalFantasyArenaHandler({ resolveUser, reposito
         res.setHeader('Vary', 'Cookie');
         res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
         try {
-            const user = await resolveUser(req);
             const url = new URL(req.url, 'http://localhost');
             const name = decodeURIComponent(url.pathname).replace(/^\/+/, '') || 'index.html';
             const normalizedName = normalize(name);
+            if (!['GET', 'HEAD'].includes(req.method)) { res.statusCode = 405; res.end(); return; }
+            const head = req.method === 'HEAD';
+            if (['account.css', 'account.js'].includes(name)) {
+                const content = await readFile(join(folder, name));
+                res.setHeader('Content-Type', TYPES[name.endsWith('.css') ? '.css' : '.js']);
+                res.end(head ? undefined : content);
+                return;
+            }
+            if (name === 'account.html') { res.statusCode = 404; res.end(); return; }
+            const user = await resolveUser(req);
             const rangerArt = /^art\/(?:smooth\/|sprites\/)?ranger-/.test(normalizedName);
             if (rangerArt && !isAdmin(user)) {
                 res.statusCode = user ? 403 : 401;
@@ -38,15 +46,25 @@ module.exports = function createFinalFantasyArenaHandler({ resolveUser, reposito
                 return;
             }
             const makerFile = ['approval.html', 'approval.js', 'approval.css', 'maker.html', 'maker.js', 'maker-catalog.js'].includes(normalizedName);
-            const allowed = makerFile ? isAdmin(user) : canPlay(user);
+            const winRatesFile = ['winrates.html', 'winrates-page.js', 'ff-winrates.css'].includes(normalizedName);
+            const canViewWinRates = isAdmin(user) || isTester(user);
+            const allowed = makerFile ? isAdmin(user) : winRatesFile ? canViewWinRates : canPlay(user);
             if (!allowed) {
                 res.statusCode = user ? 403 : 401;
                 res.setHeader('Content-Type', 'text/html; charset=utf-8');
-                res.end('<!doctype html><meta name="viewport" content="width=device-width"><title>Private preview</title>' +
+                if (['home.html', 'index.html'].includes(name)) {
+                    const account = (await readFile(join(folder, 'account.html'), 'utf8'))
+                        .replace('{{WAIT}}', user ? '' : 'hidden')
+                        .replace('{{FORM}}', user ? 'hidden' : '')
+                        .replace('{{PREVIEW}}', isPublic() ? 'hidden' : '')
+                        .replace('aria-labelledby="account-title"', user ? 'aria-labelledby="account-title"' : 'aria-labelledby="form-title"');
+                    res.end(head ? undefined : account);
+                    return;
+                }
+                res.end(head ? undefined : '<!doctype html><meta name="viewport" content="width=device-width"><title>Private preview</title>' +
                     '<h1>Private preview</h1><p>Sign in with an account that has access to this page.</p><a href="/">Return home</a>');
                 return;
             }
-            if (!['GET', 'HEAD'].includes(req.method)) { res.statusCode = 405; res.end(); return; }
             // The page loads its files by relative path, so it needs the trailing slash.
             if (url.pathname === '/' && !String(req.originalUrl || '').split('?')[0].endsWith('/')) {
                 res.statusCode = 302; res.setHeader('Location', `/fantasy-arena/${url.search}`); res.end(); return;
@@ -56,7 +74,11 @@ module.exports = function createFinalFantasyArenaHandler({ resolveUser, reposito
             if (name.includes('..') || name.includes('\\') || !file.startsWith(folder + sep) || !TYPES[ext] || ext === '.cjs') {
                 res.statusCode = 404; res.end('Not found.'); return;
             }
-            const content = await readFile(file);
+            let content = await readFile(file);
+            if (['home.html', 'characters.html'].includes(name) && isPublic()) {
+                content = content.toString('utf8').replace(/<p class="reference-intro-note"><strong>PRIVATE PLAYTEST<\/strong>.*?<\/p>/, '');
+                if (!canViewWinRates) content = content.replace(/<a [^>]*href="\/fantasy\/win-rates"[^>]*>.*?<\/a>/g, '');
+            }
             res.setHeader('Content-Type', TYPES[ext]);
             // Music and cinematics: iPhones need media to support being loaded in parts
             // (Range requests). It stays in this browser's cache like the pictures.
