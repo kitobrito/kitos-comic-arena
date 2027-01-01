@@ -87,6 +87,13 @@
    * them unless the skill is Bypassing). `needs` names a passive the effect only works with.
    */
   const EFFECTS = {
+    aimedArrow: {name:'Aimed Arrow', harmful:true, text:'Fire the equipped arrow on a mark or next turn.',
+      params:'iron fire burn tick burnTurns ice delay lightning splash earth holy heal demon loss turns'.split(' ').map((key,i)=>
+        n(key,key,/turns|delay/i.test(key)?1:0,/turns|delay/i.test(key)?10:100,{default:[25,15,15,5,2,15,2,15,10,20,15,15,40,15,1][i]}))},
+    boomerang: {name:'Boomerang', harmful:true, text:'Mark a target and roll for a return or ricochet.',
+      params:['amount','turns','returnPct','bouncePct','cap','maxCost'].map((key,i)=>n(key,key,key==='turns'?1:0,key==='maxCost'?6:100,{default:[8,1,50,50,32,2][i]}))},
+    arrowBarrage: {name:'Arrow Barrage', harmful:true, text:'Prefer marked enemies and reward consecutive hits.',
+      params:[n('amount','Damage',0,100,{default:10}),n('turns','Duration',1,10,{default:4}),n('bonus','Consecutive bonus',0,100,{default:10})]},
     slow: { name: 'Slow', harmful: true, text: 'Raises cooldowns and weakens the next new harmful skill.', params: [turns(5)] },
     boltStun: { name: 'Bolt stun', harmful: true, text: 'Stuns helpful skills, or all skills on a target affected by the user’s Slow.', params: [turns(5)] },
     fog: { name: 'Fog', text: 'Prevents misses and gives each ally a Physical dodge, then a Magical dodge.', params: [turns(5), { key: 'lingers', label: 'Lasts through the user’s next turn', kind: 'bool' }] },

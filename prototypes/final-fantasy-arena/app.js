@@ -12,7 +12,7 @@
   const E = window.FFArenaEngine;
   const NEWS = window.FFArenaNews || [];
   // Bump when battle sprite sheets (art/sprites/) are recut, so browsers drop their cached copies.
-  const SPRITE_VERSION = 'barrett-wallace-1';
+  const SPRITE_VERSION = 'ranger-1';
   // Missions (missions.js): a fighter with a mission stays locked until it's done. Kept in this browser for now.
   const M = window.FFArenaMissions;
   let unlockAccount = null;
@@ -2927,7 +2927,8 @@
           // An Invisible skill (Kraken's Tentacle Counter) is hidden from the other team: they don't see it used.
           if (event.invisible && event.actor.side !== viewSide()) { recentMove = null; break; }
           const actor = unit(event.actor);
-          const skill = allSkills(actor.fighter).find(entry => entry.id === event.skillId) || actor.fighter.skills[event.skill];
+          const base = allSkills(actor.fighter).find(entry => entry.id === event.skillId) || actor.fighter.skills[event.skill];
+          const skill = event.aiming ? {...base,anim:event.aiming,icon:'art/ranger-'+event.aiming+'-px36.png',projectile:null} : base;
           info(el('h3', {}, event.chained ? `${skill.name} chains to another enemy` : event.bounced ? `${skill.name} bounces to another enemy` : event.again ? `${skill.name} strikes again` : `${actor.fighter.name} uses ${skill.name}`),
             el('p', { class: 'ff-rich' }, rich(skill.description)), itemsLine(skill));
           battle.recent = battle.recent || [];
