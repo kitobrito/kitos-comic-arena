@@ -3969,7 +3969,7 @@
     if (online.invites.some(invite => !hadInvites.split(',').includes(invite.from))) sfx('missionComplete');
     renderMatchBar();
     // Keep checking while you wait, and every few seconds on character select so invites sent to you show up.
-    online.poll = setTimeout(() => showOnlineState(), online.queue || online.invite ? 1500 : 4000);
+    online.poll = setTimeout(() => showOnlineState(), document.hidden ? 20000 : online.queue || online.invite ? 1500 : 4000);
   }
 
   async function startSolo(mode) {
