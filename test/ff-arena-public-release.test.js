@@ -78,3 +78,34 @@ test('account missions count qualifying Quick and Ranked wins once, and gate ent
     assert.equal(Missions.progressOf(account).revision, 5);
     assert.equal(Missions.canUse(account, ninja, 1), true);
 });
+
+test('a live Garland record from before his mission is locked in matchmaking and shown with the correct mission', async () => {
+    const garland = require(dir + 'garland.cjs');
+    const fighter = { ...garland, hpMax: 107, missionOptional: true };
+    delete fighter.mission;
+    delete fighter.unlock;
+    const legacy = { _id: 'approval-garland', kind: 'new', status: 'live', fighter, launchedAt: date.toISOString() };
+    const store = { find: () => ({ toArray: async () => [legacy] }) };
+    const account = { username: 'new', role: 'player' };
+    const resolveUser = async () => account;
+    const editor = require(dir + 'editor.cjs')({ resolveUser, retryMs: 0 });
+    const maker = require(dir + 'maker.cjs')({ resolveUser, editor, retryMs: 0, getCollection: () => store });
+    await maker.refresh();
+    try {
+        const live = roster.find(entry => entry.id === 'garland');
+        assert.deepEqual(live.mission, garland.mission);
+        assert.equal(live.hpMax, 107);
+        assert.equal(legacy.fighter.mission, undefined);
+        assert.match(maker.news()[0].paragraphs[0], /The Former Knight of Cornelia.*Tiamat/);
+        const matchmaking = require(dir + 'matchmaking.cjs')({ resolveUser, getUsers: () => ({ findOne: async () => account }) });
+        const request = { method: 'POST', url: '/queue', body: { mode: 'quick', team: ['garland', 'warrior', 'thief'] } };
+        const response = { setHeader() {}, end(body) { this.body = JSON.parse(body); } };
+        await matchmaking(request, response);
+        assert.equal(response.statusCode, 403);
+        assert.match(response.body.error, /Unlock Garland/);
+        account.finalFantasyArena = { missions: { done: ['garland'] } };
+        assert.equal(Missions.canUse(account, live, 16), true);
+    } finally {
+        editor.setLaunched([], []);
+    }
+});

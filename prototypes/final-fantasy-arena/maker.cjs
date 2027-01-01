@@ -30,6 +30,7 @@ const { roster } = require('./roster.js');
 const { makerOwners } = require('../../maker-owners.cjs');
 const { canPreviewRanger } = require('./permissions.cjs');
 const { refreshSoraSprite } = require('./sora.cjs');
+const garland = require('./garland.cjs');
 
 const ENTRIES = 'ff_made_characters';
 const EDITS = 'ff_character_edits';
@@ -63,6 +64,15 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
 
     /** The live characters, laid on the roster through the editor (or straight on, without one). */
     function publish(list) {
+        list = list.map(entry => {
+            if (entry.fighter.id !== garland.id || entry.fighter.mission?.each) return entry;
+            // Releases saved before Garland's mission was added still carry their original fighter record.
+            const fighter = { ...entry.fighter, mission: garland.mission, unlock: garland.unlock };
+            delete fighter.missionOptional;
+            const news = newsPost({ ...entry, newsText: '' }, fighter, entry.launchedAt || now().toISOString());
+            if (entry.kind === 'rework') news.paragraphs.push(`Unlock Garland with ${garland.mission.name}. ${garland.mission.text}`);
+            return { ...entry, fighter, news };
+        });
         live = list;
         const fighters = list.map(entry => refreshSoraSprite(require('./ranger-barrage.cjs')(entry.fighter)));
         // Existing launch posts are stored in the database with the former branding.
@@ -117,7 +127,11 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
         const fighter = roster.find((entry) => entry.id === id);
         return fighter ? clone(fighter) : null;
     };
-    const view = (entry) => ({ ...entry, _id: undefined, id: entry._id, characterId: entry.fighter?.id });
+    const view = (entry) => ({
+        ...entry,
+        ...(entry.status === 'live' ? { fighter: live.find(saved => saved._id === entry._id)?.fighter || entry.fighter, draft: undefined } : {}),
+        _id: undefined, id: entry._id, characterId: entry.fighter?.id,
+    });
     function check(entry, body) {
         const base = entry.kind === 'rework' ? entry.base : null;
         const { fighter, problems } = catalog.cleanCharacter(body, { base, rosterIds: rosterIds() });
