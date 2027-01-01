@@ -204,7 +204,7 @@ function arrows(parent, e) {
 function skillCard(grid, skill, passive = false) {
   const card = make('article', grid);
   const row = make('div', card, null, 'row');
-  picture(row, skill.icon.replace(/^art\/(ranger-.*)-px36.png$/, 'art/smooth/$1.jpg'));
+  picture(row, skill.icon.replace(/^art\/((?:ranger|sora)-.*)-px36.png$/, 'art/smooth/$1.jpg'));
   const title = make('div', row);
   make('h3', title, skill.name);
   make('small', title, passive ? 'PASSIVE · INSTANT' : skill.classes.join(' · '));
@@ -265,7 +265,7 @@ function show(entry) {
   for (const [i, b] of [...$('tabs').children].entries()) b.classList.toggle('active', entries[i] === entry);
   const hero = make('section', root, null, 'hero');
   const intro = make('div', hero);
-  picture(intro, f.id === 'ranger' ? 'art/smooth/ranger-full-body.jpg' : f.render || f.portrait, '', 'portrait');
+  picture(intro, ['ranger', 'sora'].includes(f.id) ? `art/smooth/${f.id}-full-body.jpg` : f.render || f.portrait, '', 'portrait');
   make(
     'small',
     intro,
@@ -288,6 +288,7 @@ function show(entry) {
   preview(make('div', hero), f);
   const grid = make('div', root, null, 'grid');
   f.skills.forEach((s) => skillCard(grid, s));
+  f.skills.filter(s => s.sequence).flatMap(s => s.tools).forEach((s) => skillCard(grid, s));
   if (f.passive) skillCard(grid, f.passive, true);
   const box = make('section', root);
   if (['scheduled', 'live', 'retired', 'replaced'].includes(entry.status)) {
@@ -316,7 +317,7 @@ function show(entry) {
     ]);
   }
   make('h3', box, 'Unlock mission');
-  make('p', box, 'Required for release. Wins count in Ranked and Quick battles.');
+  make('p', box, f.missionOptional ? 'Leave blank to make this character available from the start.' : 'Required for release. Wins count in Ranked and Quick battles.');
   const m = (f.mission ||= {});
   m.character = m.characters?.[0] || '';
   const fields = make('div', box, null, 'fields');
@@ -328,6 +329,9 @@ function show(entry) {
   ]);
   const decision = make('section', root);
   make('h3', decision, 'Review decision');
+  if (f.id === 'sora') {
+    button(decision, 'Try Sora in a practice battle', () => window.open('/fantasy-arena/?try=approval-sora', '_blank', 'noopener'));
+  }
   for (const h of entry.history || [])
     make('p', decision, h.by + ' · ' + new Date(h.date).toLocaleString() + ' — ' + h.comment);
   const note = {};
@@ -371,7 +375,7 @@ function queue() {
     const label = make('label', box);
     const check = make('input', label);
     check.type = 'checkbox';
-    check.disabled = !e.fighter.mission;
+    check.disabled = !e.fighter.mission && !e.fighter.missionOptional;
     check.onchange = () => (check.checked ? selected.add(e) : selected.delete(e));
     label.append(' ' + e.fighter.name + (check.disabled ? ' · Add a mission first' : ''));
   }

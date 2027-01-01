@@ -85,6 +85,7 @@
  *                                              other target effects) land on a random enemy it didn't hit (Shield Throw)
  *   { type: 'ruse' }                           for 1 turn, the next enemy harmful skill used on the user misses them, unless
  *                                              they already hold that (a passive with `ruse: n` gives it after n new skills)
+ *   Sora: soraMark, soraTrigger and banish power the Keyblade follow-ups. A skill with sequence cycles its tools.
  *   Skill `requires: { notMode, reason }`: it can't be used while the user is in that mode (no shield, the Knight).
  *   Any effect can take `above: n`: it only works on a target with more than n health.
  *   { type: 'fracture', turns } / { type: 'electrify', turns }  marks them Fractured or Electrified (the Black Wizard's

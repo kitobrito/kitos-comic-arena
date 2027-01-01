@@ -208,12 +208,12 @@ test('only admins may review, comments persist, a mission is mandatory and stale
     );
   assert.equal((await request()).status, 403);
   role = 'admin';
-  assert.deepEqual((await request()).entries, []);
+  assert.ok(!(await request()).entries.some(entry => entry.fighter.id === 'ranger'));
   assert.equal((await request({action:'live'})).status,404);
   const fixture = structuredClone(ranger);
   fixture.id = 'review-fixture';
   await store.insertOne({_id:'sample',kind:'new',status:'pending',revision:0,fighter:fixture});
-  const fighter = (await request()).entries[0].fighter;
+  const fighter = (await request()).entries.find(entry => entry._id === 'sample').fighter;
   fighter.allowIron = false;
   fighter.immediateBounce = false;
   fighter.skills[0].effects[0].iron = 20;

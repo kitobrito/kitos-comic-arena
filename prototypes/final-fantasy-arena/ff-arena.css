@@ -2333,6 +2333,11 @@ body.ff-hide-field .ff-card.is-dead .ff-card-tags { display: none; }
 .ff-tetra-cast[hidden] { display: none; }
 .ff-tetra-movie { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
 .ff-illustrated-summon { object-fit: fill; }
+.ff-keyhole-cinematic {
+  position: absolute; inset: 0; z-index: 9; width: 100%; height: 100%;
+  background: #182331; object-fit: contain; image-rendering: pixelated; pointer-events: none;
+}
+.pb-actor.is-banished > .pb-sheet, .pb-actor.is-banished > .pb-still { visibility: hidden; }
 .ff-tetra-cast {
   position: absolute; left: 0; bottom: calc(-.065 * var(--sprite-h));
   height: calc(1.38 * var(--sprite-h)); transform: translateX(-50%); image-rendering: pixelated;

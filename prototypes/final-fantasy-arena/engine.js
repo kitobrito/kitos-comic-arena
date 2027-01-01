@@ -34,7 +34,7 @@
     // Black Wizard (kito, Dec 29): QUAKE leaves enemies Fractured and ZAP! leaves them Electrified.
     'fracture', 'electrify', 'slow', 'boltStun', 'execute',
     // Warmech (kito, Dec 30): War Missiles' and Nuclear Strike's marks.
-    'timedHit', 'limitDamage']);
+    'timedHit', 'limitDamage', 'soraMark', 'soraTrigger', 'banish']);
   // White Mage's Silence: while it lasts, a skill the target uses keeps only these.
   const DAMAGING = new Set(['aimedArrow','arrowBarrage','boomerang','damage', 'limitDamage', 'afflict', 'comboStrike', 'channel', 'chain', 'bleed', 'leech', 'execute']);
   const DELAYED_DAMAGE = new Set(['afflict', 'bleed', 'bounce', 'chain', 'channel', 'leech', 'randomFollowup', 'timedHit',
@@ -50,8 +50,10 @@
 
   const FAT_CHOCOBO_PRESENTATION = { duration: 9450, portal: 3000, impact: 9400, lead: 2200 };
   const TITAN_PRESENTATION = { duration: 15000, portal: 3000, impact: 14850, lead: 2200 };
+  const KEYHOLE_PRESENTATION = { duration: 6000, lead: 1200 };
   const summonPresentation = name => ({
     'tetra-disaster': TETRA_PRESENTATION, 'fat-chocobo': FAT_CHOCOBO_PRESENTATION, 'anger-of-the-land': TITAN_PRESENTATION,
+    'sora-keyhole': KEYHOLE_PRESENTATION,
   })[name];
   function fatChocoboSkill(skill) {
     return { ...skill, name: 'The Fat Chocobo', icon: 'art/barrett-wallace-fat-chocobo.png', cinematic: 'fat-chocobo' };
@@ -267,7 +269,7 @@
 
   /** Ninja Tools: a tool for slot 3 at random, never the one she had out last turn. */
   function rollTool(game, unit) {
-    const slot = unit.fighter.skills.find(skill => skill.tools);
+    const slot = unit.fighter.skills.find(skill => skill.tools && !skill.sequence);
     if (!slot || !unit.alive) return null;
     const choices = slot.tools.filter(tool => tool.id !== unit.tool);
     unit.tool = pickOne(game, choices).id;
@@ -295,6 +297,14 @@
    */
   function skillAt(game, unit, index) {
     const skill = unit?.fighter.skills[index];
+    if (skill?.sequence) {
+      const forms = [skill, ...skill.tools];
+      const latest = forms.reduce((last, form, at) =>
+        (unit.usedAt?.[form.id] ?? -Infinity) > (unit.usedAt?.[forms[last].id] ?? -Infinity) ? at : last, 0);
+      const used = unit.usedAt?.[forms[latest].id];
+      if (used === undefined || (skill.sequence === 'nextTurn' && used !== nextOwnTurn(game, unit) - 2)) return skill;
+      return forms[(latest + 1) % forms.length];
+    }
     if (skill?.effects?.[0]?.type === 'aimedArrow') return loadedArrow(skill,unit.arrow || 'iron');
     if (skill?.effects?.[0]?.type === 'boomerang' && unit.returns && unit.returnUntil >= game.turn) {
       return {...skill,cost:skill.cost.concat(Array(Math.min(unit.returns,skill.effects[0].maxCost)).fill('random'))};
@@ -408,6 +418,7 @@
       .filter(enemy => !skill.unlessAffected || !live(game, enemy).some(status => status.harmful && status.skillId === skill.id));
     if (skill.effects?.[0]?.type === 'arrowBarrage') enemies = barrageTargets(game,enemies);
     if (skill.requires?.reaper) enemies = enemies.filter(enemy => canReap(game, unit, enemy));
+    if (skill.requires?.soraMark) enemies = enemies.filter(enemy => soraMark(game, unit, enemy, skill.requires.soraMark));
     // Sword Lunge's taunt (kito, Dec 29: "forces them to only be able to target Knight with new harmful skills for 1 turn"):
     // while the Knight is up, a harmful skill of theirs can only be used on him, a skill on the whole team included.
     const taunt = isHarmful(skill) && statusesOf(game, unit, 'taunt').map(status => unitAt(game, status.to)).find(to => to?.alive);
@@ -415,7 +426,7 @@
     // Life can also be used on a fallen ally.
     // Protera (kito's sheet, Dec 30: "This cannot be used on an already affected ally"): `unlessAffected` keeps it off an
     // ally who still has its effect, as it keeps Metsubushi off an enemy.
-    const allies = (skill.revives ? game.teams[unit.side] : living(game, unit.side))
+    const allies = (skill.revives ? game.teams[unit.side].filter(ally => !ally.banishedUntil) : living(game, unit.side))
       .filter(ally => !skill.unlessAffected || !live(game, ally).some(status => !status.harmful && status.skillId === skill.id));
     switch (skill.target) {
       case 'enemy': return { mode: 'one', candidates: enemies };
@@ -1320,7 +1331,10 @@
     status.slot = target.slot;
   }
 
+  const soraMark = (game, source, target, mark) => fromCaster(game, target, 'soraMark', source).find(status => status.mode === mark);
+
   function apply(game, source, target, effect, skill, events, ctx) {
+    if (target.banishedUntil) return;
     if (!target.alive && !(effect.type === 'heal' && effect.revives)) return;
     // Focused Holy: an effect for one side only (see `sided`).
     if (effect.side && effect.side !== (target.side === source.side ? 'ally' : 'enemy')) return;
@@ -1334,6 +1348,7 @@
     // that much health or less, or only some of the time (`chance` out of 100, rolled with the battle's own numbers).
     if (effect.ifHas && !has(game, target, effect.ifHas)) return;
     if (effect.ifNot && has(game, target, effect.ifNot)) return;
+    if (effect.soraMark && !soraMark(game, source, target, effect.soraMark)) return;
     if (effect.userBelow != null && source.hp > effect.userBelow) return;
     // Red Wizard (kito's sheet, Dec 30): only if (or unless) the user used that skill on their last turn.
     if (effect.ifUsedLastTurn && !usedLastTurn(game, source, effect.ifUsedLastTurn)) return;
@@ -1408,6 +1423,34 @@
       case 'execute':
         if (canReap(game, source, target)) defeat(game, source, target, skill, events, true);
         break;
+      case 'soraMark':
+        addStatus(game, source, target, { ...effect, refresh: true, lingers: true }, skill, events);
+        break;
+      case 'soraTrigger': {
+        if (target.side === source.side) break;
+        if (soraMark(game, source, target, 'ragnarok')) apply(game, source, target, { type: 'burnAether' }, skill, events, ctx);
+        if (soraMark(game, source, target, 'blizzard')) apply(game, source, target,
+          { type: 'stun', against: ['Tactical', 'Affliction'], turns: effect.turns }, skill, events, ctx);
+        if (soraMark(game, source, target, 'thunder')) {
+          for (const foe of living(game, target.side).filter(unit => reachable(game, unit, skill))) {
+            apply(game, source, foe, { type: 'paralyzed', turns: effect.turns }, skill, events, ctx);
+            apply(game, source, foe, { type: 'damage', amount: effect.thunder, piercing: true }, skill, events, ctx);
+          }
+        }
+        if (soraMark(game, source, target, 'fire')) apply(game, source, target,
+          { type: 'afflict', amount: effect.fire, once: true, turns: 1 }, skill, events, ctx);
+        break;
+      }
+      case 'banish': {
+        // A banished combatant cannot act, be targeted, generate Aether or be revived, but keeps their HP.
+        target.banishedUntil = game.turn + 2 * effect.turns;
+        target.alive = false;
+        const castEvent = events.findLast(event => event.type === 'cast' && event.skillId === skill.id);
+        if (castEvent && skill.cinematic) castEvent.cinematic = skill.cinematic;
+        events.push({ type: 'banish', actor: ref(source), target: ref(target), skill: skill.name });
+        game.log.push(`${skill.name} banishes ${target.fighter.name}.`);
+        break;
+      }
       case 'limitDamage':
         if (ctx.limitSpent > 0) hurt(game, source, target, strike(ctx.limitSpent), skill, events, { piercing: true, fromSkill: true });
         break;
@@ -1417,7 +1460,8 @@
         const consumed = effect.consume ? live(game, target).filter(status => status.casterSide === source.side &&
           status.casterSlot === source.slot && status.skillId !== skill.id && (source.fighter.skills || []).some(own => own.id === status.skillId)) : [];
         const skills = new Set(consumed.map(status => status.skillId)).size;
-        const extra = vsBonus(game, source, target, effect) + skills * (effect.consume || 0);
+        const extra = vsBonus(game, source, target, effect) + skills * (effect.consume || 0)
+          + (effect.soraBonus && soraMark(game, source, target, effect.soraBonus) ? effect.soraBonusAmount : 0);
         const executeAt = ctx.fromStealth ? effect.stealthExecuteAt ?? effect.executeAt : effect.executeAt;
         const dealt = hurt(game, source, target, strike(effect.amount + extra), skill, events, {
           piercing: effect.piercing || (effect.luckPiercing && ctx.lucky), fromSkill: true, stacks: effect.resonance || 0, executeAt,
@@ -1491,6 +1535,9 @@
         // Gaze: their cooldowns stop for a turn, so whatever is cooling down waits a turn longer.
         addStatus(game, source, target, effect, skill, events);
         delayCooldowns(game, target, effect.turns || 1, events, skill);
+        break;
+      case 'paralyzed':
+        addStatus(game, source, target, effect, skill, events);
         break;
       case 'stealAether': {
         const pool = game.aether[target.side];
@@ -2073,7 +2120,8 @@
       events.push({ type: 'cast', actor: ref(unit), skill: entry.skill, skillId: skill.id, characterId: unit.id,
         name: skill.name, harmful: isHarmful(skill), targets: hit.map(ref), boosted,
         ...(skill.effects?.[0]?.type === 'aimedArrow' ? { aiming:skill.anim } : {}),
-        ...(skill.cinematic ? { cinematic: skill.cinematic } : {}), ...(tagged(skill, 'Invisible') ? { invisible: true } : {}) });
+        ...(skill.cinematic && !skill.effects.some(effect => effect.type === 'banish') ? { cinematic: skill.cinematic } : {}),
+        ...(tagged(skill, 'Invisible') ? { invisible: true } : {}) });
       if (ammo) events.push(ammo);
       if (!hit.length) {
         events.push({ type: 'fizzle', actor: ref(unit), name: skill.name });
@@ -2520,6 +2568,12 @@
     for (const team of game.teams) for (const unit of team) if (unit.returnUntil < game.turn) unit.returns = 0;
     for (const unit of sleepers) pauseCooldowns(game, unit, turnAsleep);
     const side = active(game);
+    for (const team of game.teams) for (const unit of team) {
+      if (!unit.banishedUntil || unit.banishedUntil > game.turn) continue;
+      delete unit.banishedUntil;
+      unit.alive = true;
+      events.push({ type: 'returnFromBanish', target: ref(unit), hp: unit.hp });
+    }
     sweep(game, events);
     for (const team of game.teams) for (const unit of team) {
       // Backflip: a Luck point when it ends.
@@ -2536,7 +2590,7 @@
       for (const unit of living(game, side)) rollAffinity(game, unit);
       // Ninja Tools: slot 3 takes out a different tool as each of her turns starts.
       for (const unit of living(game, side)) {
-        const tool = unit.fighter.skills.some(skill => skill.tools) ? rollTool(game, unit) : null;
+        const tool = rollTool(game, unit);
         if (tool) events.push({ type: 'equip', target: ref(unit), anim: `equip-${tool.tool}`, skill: tool.name });
       }
       const gained = gain(game, side, living(game, side).length);

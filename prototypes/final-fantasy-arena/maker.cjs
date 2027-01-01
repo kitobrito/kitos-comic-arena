@@ -328,8 +328,12 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
         return {
             key: `ff-made-${entry._id}`, date: date.slice(0, 10),
             title: reworked ? `Fantasy Arena: ${fighter.name} reworked` : `Fantasy Arena: ${fighter.name} joins the arena`,
-            paragraphs: [text.slice(0, 260)], sections: [{ character: fighter.id, text: reworked ? 'The skills this Rework changed.' : 'Their full kit.', ...(changed.length ? { skills: changed } : {}) }],
-            link: { text: 'Play Fantasy Arena', href: '/fantasy-arena/' },
+            paragraphs: [text.slice(0, 260), ...(!reworked && fighter.id === 'sora' ? [
+                'Sora chains three Keyblade strikes and cycles Fire, Thunder, and Blizzard. Continue the Keyblade chain on the same enemy to mark them for Sealing The Keyhole.',
+                'Sealing The Keyhole banishes its target for two turns and features that enemy in the animation. Sora’s artwork is available in Smooth and Pixel.',
+            ] : [])], sections: [{ character: fighter.id, text: reworked ? 'The skills this Rework changed.' : 'Their full kit.', ...(changed.length ? { skills: changed } : {}) }],
+            link: !reworked && fighter.id === 'sora' ? { text: 'View Sora in Characters & Skills', href: '/fantasy/characters?character=sora' }
+                : { text: 'Play Fantasy Arena', href: '/fantasy-arena/' },
         };
     }
 
