@@ -96,6 +96,16 @@ test('Chaos grows once on either side’s turn, changes the third skill and caps
     assert.equal(knight.chaos, 6);
 });
 
+test('six Chaos stacks heal Garland but do not reduce damage in a new battle', () => {
+    const { game, knight } = setup();
+    knight.chaos = 6;
+    pass(game);
+    cast(game, 0, 0, self);
+    assert.equal(knight.hp, 68);
+    pass(game);
+    assert.equal(knight.hp, 80);
+});
+
 test('Chain Impact is reciprocal, confines secondary damage, and adds pierceable reduction', () => {
     const { game, knight, enemy, ally: healer } = setup();
     cast(game, 0, 1, foe);
@@ -105,13 +115,13 @@ test('Chain Impact is reciprocal, confines secondary damage, and adds pierceable
     assert.deepEqual(E.targets(game, enemy, 0).candidates, [knight]);
     assert.match(E.checkPlan(game, 1, [{ slot: 0, skill: 0, target: { side: 0, slot: 1 } }]), /can't be chosen/);
     cast(game, 0, 0, self);
-    assert.equal(knight.hp, 88);
+    assert.equal(knight.hp, 83);
     assert.equal(healer.hp, 100);
     assert.equal(game.teams[0][2].hp, 100);
     pass(game);
     pass(game);
     cast(game, 0, 1, self);
-    assert.equal(knight.hp, 63);
+    assert.equal(knight.hp, 58);
     pass(game);
     assert.equal(E.targets(game, knight, 0).candidates.length, 3);
 });

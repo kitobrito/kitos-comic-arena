@@ -1,6 +1,7 @@
 'use strict';
 const { randomUUID } = require('node:crypto');
 const garland = require('./garland.cjs');
+const refreshGarlandPassive = require('./garland-passive.cjs');
 
 // A scheduled batch is stored on the approved entries. The server resumes due batches
 // on startup. Transactions prevent a second admin or worker from releasing half a batch.
@@ -32,6 +33,7 @@ async function transition({ store, newsPost, now }, items, action, by, when, gro
         )
           throw new RangeError('Review changed. Reload before trying again.');
         if (e._id === 'approval-garland') {
+          e.fighter = refreshGarlandPassive(e.fighter);
           e.fighter.mission = garland.mission;
           e.fighter.unlock = garland.unlock;
           delete e.fighter.missionOptional;

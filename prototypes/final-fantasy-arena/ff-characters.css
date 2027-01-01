@@ -120,6 +120,29 @@ html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-
 
 .ff-ed-effect-group, .ff-ed-effect-list { display: grid; gap: 9px; }
 .ff-ed-effect-group > button, .ff-ed-effect > button { justify-self: start; }
+.ff-ed [hidden] { display: none !important; }
+.ff-ed-navigation { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.ff-ed-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.ff-ed-navigation .ff-ed-section { min-height: 40px; max-width: 100%; display: inline-flex; align-items: center; gap: 6px; text-align: left; white-space: normal; }
+.ff-ed-navigation .ff-ed-section[aria-pressed="true"] { border-color: #ffe08f !important; background: #ffe08f !important; color: #20143d !important; text-shadow: none !important; }
+.ff-ed-section img { flex: 0 0 auto; object-fit: contain; image-rendering: pixelated; }
+.ff-ed-optional { min-width: 0; border: 1px solid #798bc5; border-radius: 6px; padding: 0 9px; }
+.ff-ed-optional > summary { cursor: pointer; padding: 9px 0; color: #b4edfb; font: 600 13px/1.4 'Trebuchet MS', Verdana, sans-serif; }
+.ff-ed-optional-body { min-width: 0; display: grid; gap: 9px; }
+.ff-ed-optional > .ff-ed-optional-body { padding: 2px 0 10px; }
+.ff-ed-mission-team { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr)); gap: 7px; }
+.ff-ed-effects .ff-ed-heading { margin: 7px 0 0; color: #ffe08f; font: 700 15px/1.3 'Trebuchet MS', Verdana, sans-serif; }
+.ff-ed-effects p { margin: 0; }
+.ff-ed-form, .ff-ed-footer, .ff-ed-optional-body > *, .ff-maker-effect-head > *, .ff-maker-params > * { min-width: 0; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed .ff-ed-label { font: 600 13px/1.35 'Trebuchet MS', Verdana, sans-serif; letter-spacing: 0; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed .ff-ed-hint { font-size: 12px; }
+html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .ff-ed .ff-ed-row { grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); }
+@media (min-width: 1024px) {
+  html#reference-home.tp-on[data-home-design="classic-reference"] body.home-arena-ff .app:has(.ff-ed) {
+    width: min(1140px, calc(100% - 24px)) !important;
+    grid-template-columns: 182px 182px minmax(0, 1fr) !important;
+  }
+}
 .ff-character-draft { margin: auto; width: min(680px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow: auto; }
 .ff-character-draft header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .ff-character-draft h2 { margin: 0; font-size: 1.15rem; }

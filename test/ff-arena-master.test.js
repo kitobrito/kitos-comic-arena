@@ -38,13 +38,13 @@ test('the Master is a Job with the kit on kito\'s sheet, unlocked through the Bl
   const line = s => `${s.name}|${s.cost.join('+') || 'none'}|${s.cooldown}|${s.classes.join(',')}`;
   assert.deepEqual(master.skills.map(line), [
     'Reflecting Strike|vitality+random|1|Physical,Instant',
-    'Awakening Breath|wisdom|4|Tactical,Instant',
+    'Awakening Breath|random|4|Tactical,Instant',
     'Retaliatory Strikes|random+random|3|Physical,Instant',
     'Evasion Guard|vitality|2|Physical,Instant,Invisible',
   ]);
   assert.equal(master.passive, undefined);
   assert.deepEqual(master.mission, { id: 'master', minLevel: 1, name: 'The Fruits Of My Training', wins: 5, characters: ['monk'], modes: ['ranked', 'quick'], text: master.mission.text });
-  assert.match(master.skills[BREATH].description, /Retaliatory Strikes costs 1 random Aether/);
+  assert.match(master.skills[BREATH].description, /reflects 15% of all damage/);
   assert.ok(roster.indexOf(master) === roster.findIndex(f => f.id === 'ninja') + 1, 'after the Ninja');
 });
 
@@ -88,29 +88,48 @@ test('Reflecting Strike\'s reflect does nothing once the marked enemy is down', 
   assert.ok(him.hp < 100, 'nobody marked to send it to: it hits him');
 });
 
-test('Awakening Breath: 2 turns of ignoring non-damage effects, +5 damage, no dropping below 1 health, cheaper skills, usable while stunned', () => {
-  const { game, him, foes } = setup(['black-mage', 'warrior', 'white-mage']);
-  pass(game);
-  // Black Mage's Sleep stuns him.
-  cast(game, 0, 3, me);
-  pass(game);
-  assert.equal(engine.stunned(game, him), true);
-  assert.equal(engine.usable(game, him, REFLECT).ok, false);
-  assert.equal(engine.usable(game, him, BREATH).ok, true, 'usable while stunned');
+test('Awakening Breath renews defense and discounts random Aether for exactly three turns', () => {
+  const { game, him, foes } = setup();
+  const shield = () => engine.statusesOf(game, him, 'defense').filter(s => s.skillId === master.skills[BREATH].id);
   cast(game, 0, BREATH, me);
-  assert.equal(engine.stunned(game, him), false, 'the sleep is ignored now');
-  assert.deepEqual(engine.effectiveSkill(game, him, REFLECT).cost, ['random', 'random']);
+  assert.deepEqual(shield().map(s => s.left), [10]);
+  assert.deepEqual(engine.effectiveSkill(game, him, REFLECT).cost, ['vitality']);
   assert.deepEqual(engine.effectiveSkill(game, him, RETALIATE).cost, ['random']);
-  him.hp = 5;
+  assert.deepEqual(engine.effectiveSkill(game, him, GUARD).cost, ['vitality']);
   pass(game);
-  cast(game, 1, 0, me); // Sword Slash
-  assert.equal(him.hp, 1, 'cannot be reduced below 1');
+  const damage = cast(game, 0, 0, me).filter(event => event.type === 'damage');
+  assert.equal(damage[0].absorbed, 10);
+  assert.equal(damage[1].amount, Math.round(damage[0].amount * .15));
+  assert.equal(foes[0].hp, 100 - damage[1].amount);
   pass(game);
-  cast(game, 0, REFLECT, foe(2));
-  assert.equal(foes[2].hp, 65, '30 + 5');
-  pass(game); pass(game); pass(game);
-  // Over after 2 turns.
+  assert.deepEqual(shield().map(s => s.left), [10]);
+  pass(game); pass(game);
+  assert.deepEqual(shield().map(s => s.left), [10], 'unused defense is replaced instead of stacking');
+  assert.deepEqual(engine.effectiveSkill(game, him, RETALIATE).cost, ['random']);
+  pass(game); pass(game);
+  assert.deepEqual(shield(), []);
   assert.deepEqual(engine.effectiveSkill(game, him, REFLECT).cost, ['vitality', 'random']);
+  assert.deepEqual(engine.effectiveSkill(game, him, RETALIATE).cost, ['random', 'random']);
+});
+
+test('Awakening Breath reflects affliction health damage and reflected damage cannot bounce back', () => {
+  const { game, him, foes } = setup(['master', 'black-mage', 'white-mage']);
+  cast(game, 0, BREATH, me);
+  pass(game);
+  cast(game, 0, BREATH, foe(0));
+  const fire = cast(game, 1, 0, me).filter(event => event.type === 'damage');
+  assert.equal(fire[0].affliction, true);
+  assert.equal(fire[0].absorbed, 0);
+  assert.equal(fire[1].amount, Math.round(fire[0].amount * .15));
+  pass(game);
+  // Break the attacker's defense so a reflection would have HP damage to return.
+  const shield = engine.statusesOf(game, him, 'defense')[0];
+  shield.until = game.turn;
+  const damage = cast(game, 0, REFLECT, foe(0)).filter(event => event.type === 'damage');
+  assert.equal(damage.length, 2);
+  assert.equal(damage[0].absorbed, 10);
+  assert.equal(damage[1].amount, 3);
+  assert.equal(foes[0].hp, 80);
 });
 
 test('Retaliatory Strikes: 20 defense on his team; an enemy using a skill on a guarded ally takes 15, once', () => {
@@ -165,7 +184,7 @@ test('Evasion Guard: invisible; the next physical skill on them misses and its u
   pass(g3);
   cast(g3, 0, 0, ally(1)); // Fire
   assert.equal(g3.teams[0][1].hp, 100);
-  assert.equal(f3[0].hp, 80, '15 + 5 from Awakening Breath');
+  assert.equal(f3[0].hp, 85, 'Evasion Guard retains its regular counter damage');
 });
 
 test('his pictures come in Pixel and Smooth, and every battle frame strip is there', () => {

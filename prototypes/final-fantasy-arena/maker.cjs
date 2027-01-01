@@ -31,6 +31,7 @@ const { makerOwners } = require('../../maker-owners.cjs');
 const { canPreviewRanger } = require('./permissions.cjs');
 const { refreshSoraSprite } = require('./sora.cjs');
 const garland = require('./garland.cjs');
+const refreshGarlandPassive = require('./garland-passive.cjs');
 
 const ENTRIES = 'ff_made_characters';
 const EDITS = 'ff_character_edits';
@@ -65,9 +66,12 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
     /** The live characters, laid on the roster through the editor (or straight on, without one). */
     function publish(list) {
         list = list.map(entry => {
-            if (entry.fighter.id !== garland.id || entry.fighter.mission?.each) return entry;
+            if (entry.fighter.id !== garland.id) return entry;
+            const fighter = { ...refreshGarlandPassive(entry.fighter) };
+            if (fighter.mission?.each) return { ...entry, fighter };
             // Releases saved before Garland's mission was added still carry their original fighter record.
-            const fighter = { ...entry.fighter, mission: garland.mission, unlock: garland.unlock };
+            fighter.mission = garland.mission;
+            fighter.unlock = garland.unlock;
             delete fighter.missionOptional;
             const news = newsPost({ ...entry, newsText: '' }, fighter, entry.launchedAt || now().toISOString());
             if (entry.kind === 'rework') news.paragraphs.push(`Unlock Garland with ${garland.mission.name}. ${garland.mission.text}`);
@@ -129,17 +133,18 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
     };
     const view = (entry) => ({
         ...entry,
-        ...(entry.status === 'live' ? { fighter: live.find(saved => saved._id === entry._id)?.fighter || entry.fighter, draft: undefined } : {}),
+        ...(entry.status === 'live' ? { fighter: live.find(saved => saved._id === entry._id)?.fighter || entry.fighter, draft: undefined }
+            : { fighter: refreshGarlandPassive(entry.fighter) }),
         _id: undefined, id: entry._id, characterId: entry.fighter?.id,
     });
     function check(entry, body) {
-        const base = entry.kind === 'rework' ? entry.base : null;
+        const base = entry.kind === 'rework' ? refreshGarlandPassive(entry.base) : null;
         const { fighter, problems } = catalog.cleanCharacter(body, { base, rosterIds: rosterIds() });
         if (entry.kind === 'new') {
             const taken = rosterIds().includes(fighter.id) && !live.some((other) => other._id === entry._id && other.fighter.id === fighter.id);
             if (taken) problems.push('Another character already has this name. Pick a different one.');
         }
-        return { fighter, problems };
+        return { fighter: refreshGarlandPassive(fighter), problems };
     }
     // The art kito adds before a launch, laid on the character.
     function withArt(fighter, art = {}) {

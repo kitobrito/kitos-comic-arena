@@ -884,7 +884,9 @@
     fastChannel: status => `The next harmful skill deals all its damage immediately.${status.selfTax ? ` Until then, their other skills cost ${status.selfTax} extra random Aether.` : ''}`,
     afflict: status => status.venomHpPercent ? 'Takes 10% of current HP each turn as affliction damage, or 20% at 60 HP or more.' : `Takes ${status.amount} affliction damage each turn.${status.extraOnHit
       ? ` When another of ${String(status.source || '').replace(/ \(FFI\)$/, '')}'s skills damages them, they take ${status.extraOnHit} additional affliction damage (up to ${status.extraOnHitMax || 1} times each turn).` : ''}`,
-    mode: status => `${status.label || status.skill} is active.`,
+    mode: status => status.awakeningBreath
+      ? `Skills cost ${status.discount} less random Aether. Returns ${status.reflectPercent}% of damage taken and gains ${status.defense} destructible defense each turn.`
+      : `${status.label || status.skill} is active.`,
     channel: status => status.drainHealth ? `Loses ${status.amount} health each turn to ${status.source}.`
       : status.endless ? `Takes ${status.amount} damage each turn from ${status.source} until ${status.source} is stunned or dies.${status.uncleansable ? ' Can\'t be cleansed.' : ''}`
       : `Takes ${status.amount} ${status.classes?.includes('Affliction') ? 'affliction ' : ''}damage each turn from ${status.source}.`,

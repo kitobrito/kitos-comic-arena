@@ -95,6 +95,9 @@
     arrowBarrage: {name:'Arrow Barrage', harmful:true, text:'Prefer marked enemies. Consecutive hits gain a single bonus of up to 10 damage, capped at 20 total.',
       params:[n('amount','Damage',0,20,{default:10}),n('turns','Duration',1,10,{default:4}),n('bonus','Consecutive bonus',0,10,{default:10})]},
     slow: { name: 'Slow', harmful: true, text: 'Raises cooldowns and weakens the next new harmful skill.', params: [turns(5)] },
+    awakeningBreath: { name: 'Awakening Breath', text: 'Reduces the random Aether portion of skills, returns a share of damage taken, and grants fresh defense on each of the recipient’s turns.',
+      params: [turns(5), n('discount', 'Random Aether discount', 0, 6, { default: 1 }), n('reflectPercent', 'Damage reflected (%)', 0, 100, { default: 15 }),
+        n('defense', 'Destructible defense per turn', 0, 100, { default: 10 })] },
     boltStun: { name: 'Bolt stun', harmful: true, text: 'Stuns helpful skills, or all skills on a target affected by the user’s Slow.', params: [turns(5)] },
     fog: { name: 'Fog', text: 'Prevents misses and gives each ally a Physical dodge, then a Magical dodge.', params: [turns(5), { key: 'lingers', label: 'Lasts through the user’s next turn', kind: 'bool' }] },
     execute: { name: 'Reaper execute', harmful: true, text: 'Defeats a target fully stunned by the user’s Bolt while the user has Fog.', params: [] },
@@ -492,6 +495,7 @@
     const pending = (fighter.mission?.characters || []).filter(id => !rosterIds.includes(id));
     const selected = (Array.isArray(raw.characters) ? raw.characters : []).filter(id => rosterIds.includes(id) && id !== fighter.id);
     const characters = [...new Set([...pending, ...selected])].slice(0, 6);
+    if (fighter.mission?.each && !characters.length) return null;
     const mission = {
       id: fighter.id, name: text(raw.name, 60) || `Unlock ${fighter.name}`, wins, inRow: Boolean(raw.inRow),
       groups, characters, need: raw.need === 'all' && characters.length > 1 ? 'all' : 'any', modes: missionModes(raw.modes),
@@ -509,6 +513,7 @@
     const who = [...mission.groups.map(id => (id === 'job' ? 'a job character' : id === 'hero' ? 'a hero' : 'a boss')),
       ...(mission.need === 'all' && mission.characters.length > 1 ? [mission.characters.map(names).join(' and ')] : mission.characters.map(names))];
     const modeNames = missionModes(mission.modes).map(id => MODES.find(mode => mode.id === id).name);
+    if (mission.each) return `Win ${mission.wins} battles in a row in ${modeNames.join(' or ')} with each required character: ${mission.characters.map(names).join(', ')}.`;
     return `Win ${mission.wins} battle${mission.wins === 1 ? '' : 's'}${mission.inRow ? ' in a row' : ''}${who.length ? ` with ${who.join(' or ')} on your team` : ''}` +
       ` in ${modeNames.join(' or ')} games.${mission.inRow ? ` A loss${who.length ? ' with them on your team' : ''} starts the count again.` : ''}`;
   }
@@ -561,6 +566,7 @@
       fighter.mission = mission;
       fighter.unlock = base?.mission && base.unlock && mission.text === base.mission.text ? base.unlock : `Mission: ${mission.name}`;
     } else if (!base?.mission) { delete fighter.mission; fighter.unlock = 'None'; }
+    else if (base.mission.each && body?.mission && !body.mission.none) problems.push('Select at least one character for the separate win streaks.');
     return { fighter, problems };
   }
 

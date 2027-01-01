@@ -257,6 +257,7 @@
 
   function field(labelText, control, hint) {
     var wrap = el('label', 'ff-ed-field');
+    if (!control.hasAttribute('aria-label')) control.setAttribute('aria-label', labelText);
     wrap.appendChild(el('span', 'ff-ed-label', labelText));
     wrap.appendChild(control);
     if (hint) wrap.appendChild(el('small', 'ff-ed-hint', hint));
@@ -437,10 +438,10 @@
       message(note, 'The description says ' + before + ' more than once: check it says what you mean.');
     } else message(note, '');
   }
-  function numbersField(list, currentOf, textarea) {
+  function numbersField(list, currentOf, textarea, heading) {
     var wrap = el('div', 'ff-ed-numbers');
     if (!list.length) return { node: wrap, read: function () { return {}; } };
-    wrap.appendChild(el('span', 'ff-ed-label', 'Numbers the game uses'));
+    if (heading) wrap.appendChild(el('span', 'ff-ed-label', heading));
     var inputs = list.map(function (entry) {
       var scale = entry.fraction ? 100 : 1;
       var value = currentOf(entry.path);
@@ -451,7 +452,7 @@
       var row = el('label', 'ff-ed-number');
       row.append(el('span', '', entry.label + (entry.fraction ? ' (%)' : '')), node);
       var base = Math.round(entry.value * scale);
-      if (Number(node.value) !== base) row.appendChild(el('small', 'ff-ed-was', 'code: ' + base));
+      if (Number(node.value) !== base) row.appendChild(el('small', 'ff-ed-was', 'Original value: ' + base));
       row.appendChild(hint);
       node.addEventListener('change', function () {
         dirty = true;
@@ -555,6 +556,7 @@
   function effectEditors(fighter, skill, base, description) {
     var C = window.FFArenaMaker;
     var node = el('div', 'ff-ed-effects');
+    node.append(el('h3', 'ff-ed-heading', 'Effects'), el('p', 'ff-ed-hint', 'Each effect does one thing. For example, deal damage to the selected enemy, then heal the user.'));
     var baseNumbers = T.numbers(fighter, base);
     var typeOptions = Object.entries(C.EFFECTS).map(function ([id, spec]) { return { id: id, name: spec.name }; });
     var saved = editOf(fighter.id)?.skills?.[base.id]?.addedEffects || {};
@@ -567,10 +569,14 @@
         if (!options.some(function (entry) { return entry.id === id; })) options.push({ id: id, name: id });
       });
       var type = pickField(options, current.type);
+      window.FFArenaEditorUI.groupEffects(type);
       var recipient = pickField(C.RECIPIENTS, current.on || 'target');
       var panel = el('fieldset', 'ff-ed-effect');
       var params = el('div', 'ff-ed-effect-fields');
+      var conditions = el('div', 'ff-ed-effect-fields');
+      var advanced = window.FFArenaEditorUI.optional('Conditions for this effect', conditions);
       var hint = el('small', 'ff-ed-hint');
+      var recipientHint = el('small', 'ff-ed-hint');
       var baseControls = slot && numbersField(baseNumbers.filter(function (entry) { return entry.path.startsWith(slot.path + '.'); }), function (path) {
         return T.get(skill, path) ?? T.get(base, path);
       }, description);
@@ -581,6 +587,7 @@
       function drawParams() {
         var spec = C.EFFECTS[type.value];
         hint.textContent = spec?.text || 'This is a built-in effect.';
+        advanced.hidden = usesBase();
         if (usesBase()) {
           params.replaceChildren(baseControls.node);
           controls = [];
@@ -597,8 +604,13 @@
           else if (value != null) input.value = param.kind === 'percent' && !draftByType.has(type.value + ':raw') ? Math.round(value * 100) : value;
           return control;
         });
-        params.replaceChildren(...controls.map(function (control) { return control.node; }));
+        var conditionKeys = new Set(C.CONDITIONS.map(function (param) { return param.key; }));
+        params.replaceChildren(...controls.filter(function (control) { return !conditionKeys.has(control.key); }).map(function (control) { return control.node; }));
+        conditions.replaceChildren(...controls.filter(function (control) { return conditionKeys.has(control.key); }).map(function (control) { return control.node; }));
       }
+      function showRecipient() { recipientHint.textContent = C.RECIPIENTS.find(function (r) { return r.id === recipient.value; })?.text || ''; }
+      recipient.addEventListener('change', showRecipient);
+      showRecipient();
       var previousType = type.value;
       type.addEventListener('change', function () {
         if (controls.length) {
@@ -612,7 +624,9 @@
         dirty = true;
       });
       panel.addEventListener('input', function () { dirty = true; });
-      panel.append(el('legend', '', label), field('Effect type', type), field('Effect recipient', recipient), hint, params);
+      var selectors = el('div', 'ff-ed-row');
+      selectors.append(field('Effect type', type), field('Who gets this effect', recipient));
+      panel.append(el('legend', '', label), selectors, hint, recipientHint, params, advanced);
       container.appendChild(panel);
       drawParams();
 
@@ -694,12 +708,19 @@
     var classes = classField(skill.classes);
     var effects = effectEditors(fighter, skill, base, description);
     var numbers = numbersField(T.numbers(fighter, base).filter(function (entry) { return !entry.path.includes('effects.'); }), function (path) { return T.get(skill, path); }, description);
-    var targeting = pickField(window.FFArenaMaker.TARGETS, skill.target);
-    targeting.setAttribute('aria-label', 'Skill targeting');
-    targeting.addEventListener('change', function () { dirty = true; });
+    var targets = window.FFArenaMaker.TARGETS;
+    var targeting = pickField(targets, skill.target);
+    var targetHint = el('small', 'ff-ed-hint');
+    function showTarget() { targetHint.textContent = targets.find(function (t) { return t.id === targeting.value; })?.text || ''; }
+    targeting.addEventListener('change', function () { dirty = true; showTarget(); });
+    showTarget();
     var small = el('div', 'ff-ed-row');
-    small.append(field('Cooldown (turns)', cooldown), field('Skill targeting', targeting));
-    set.append(icon, field('Name', name), field('Description', description), cost, small, classes.node, effects.node, numbers.node);
+    small.append(field('Cooldown (turns)', cooldown, '0 lets players use it every turn.'), field('Who the player targets', targeting));
+    small.lastChild.appendChild(targetHint);
+    set.append(field('Skill name', name), small, cost, effects.node);
+    if (numbers.node.childElementCount) set.appendChild(window.FFArenaEditorUI.optional('Bonuses and skill requirements', numbers.node));
+    set.append(window.FFArenaEditorUI.optional('Skill classes and tags', classes.node),
+      window.FFArenaEditorUI.optional('Player description and picture', field('Player description', description, 'Check this wording after changing who the skill hits or what it does.'), icon));
     var items = (base.items || []).map(function (item, index) {
       var now = skill.items[index];
       var line = el('div', 'ff-ed-item');
@@ -759,7 +780,7 @@
     if (!window.FFArenaMaker) {
       catalogLoading = catalogLoading || new Promise(function (resolve, reject) {
         var script = el('script');
-        script.src = '/fantasy-arena/maker-catalog.js?v=38';
+        script.src = '/fantasy-arena/maker-catalog.js?v=39';
         script.onload = function () { if (window.FFArenaMaker) resolve(); else reject(); };
         script.onerror = reject;
         document.head.appendChild(script);
@@ -775,10 +796,11 @@
     if (!fighter || !base) return;
     state.editing = true;
     dirty = false;
-    var form = el('form', 'ff-ed');
+    var form = el('form', 'ff-ed ff-ed-form');
+    var sections = [];
     form.noValidate = true;
     form.appendChild(el('h2', 'ff-ed-title', 'Edit ' + fighter.name));
-    form.appendChild(el('p', 'ff-ed-intro', 'Saved changes go live for new battles. Skill, passive, and mission changes also go into the shared balance news draft. Update the description when you change an effect or its target.'));
+    form.appendChild(el('p', 'ff-ed-intro', 'Pick a section to edit. Changes across sections save together and apply to new battles. Balance edits also go into the shared news draft.'));
 
     var who = el('fieldset', 'ff-ed-skill');
     who.appendChild(el('legend', '', 'Character'));
@@ -790,9 +812,9 @@
     pictures.appendChild(portrait);
     if (render) pictures.appendChild(render);
     who.append(field('Name', name), field('Description', description), pictures);
-    form.appendChild(who);
+    sections.push({ name: 'Character', node: who });
     var mission = fighter.mission ? missionEditor(fighter.mission) : null;
-    if (mission) form.appendChild(mission.node);
+    if (mission) sections.push({ name: 'Unlock mission', node: mission.node });
 
     var passive = null;
     if (base.passive) {
@@ -801,9 +823,9 @@
       var picon = pictureField('Passive picture', fighter.passive.icon, base.passive.icon, true);
       var pname = input(fighter.passive.name);
       var pdescription = area(fighter.passive.description, 4);
-      var pnumbers = numbersField(T.passiveNumbers(base.passive), function (path) { return fighter.passive[path]; }, pdescription);
+      var pnumbers = numbersField(T.passiveNumbers(base.passive), function (path) { return fighter.passive[path]; }, pdescription, 'Passive settings');
       pset.append(picon, field('Name', pname), field('Description', pdescription), pnumbers.node);
-      form.appendChild(pset);
+      sections.push({ name: 'Passive', node: pset, icon: H.art(fighter.passive.icon) });
       passive = function () { return { name: pname.value, description: pdescription.value, icon: picon.value, numbers: pnumbers.read() }; };
     }
 
@@ -822,18 +844,23 @@
       });
       if (skill.swap) slots[skill.swap.id] = 'Skill ' + (index + 1) + (skill.swapWhile ? ' while ' + modeLabel(fighter, skill.swapWhile) + ' is on'
         : skill.swapWhen === 'spent' ? ' once ' + skill.name + ' is used up' : ' while ' + skill.name + ' cools down');
-      (skill.tools || []).forEach(function (tool) { slots[tool.id] = 'Skill ' + (index + 1) + ', one of the Ninja Tools'; });
+      (skill.tools || []).forEach(function (tool) { if (tool.id !== skill.id) slots[tool.id] = 'Skill ' + (index + 1) + ' alternate'; });
     });
     var skills = T.skillsOf(base).map(function (skillBase) {
       var skill = current.find(function (entry) { return entry.id === skillBase.id; });
       var editor = skillEditor(base, skill, skillBase, slots[skillBase.id] || 'Skill');
-      form.appendChild(editor.node);
+      sections.push({ name: skill.name, node: editor.node, icon: H.art(skill.icon) });
       return { id: skillBase.id, read: editor.read };
     });
 
+    window.FFArenaEditorUI.sections(form, sections);
     var footer = el('div', 'ff-ed-footer');
-    var save = button('Save', 'ff-chars-primary'); save.type = 'submit';
+    var save = button('Save changes', 'ff-chars-primary'); save.type = 'submit';
+    var saveAtEnd = button('Save and close', 'ff-chars-primary'); saveAtEnd.type = 'submit';
     var cancel = button('Cancel');
+    var actions = el('div', 'ff-ed-actions');
+    actions.append(save, cancel);
+    form.insertBefore(actions, form.querySelector('.ff-ed-navigation'));
     var reset = button('Undo all saved changes', 'ff-chars-danger');
     reset.hidden = !editOf(id);
     // A "?" beside it explains what it undoes (tap on phones, hover on computers).
@@ -848,7 +875,7 @@
     resetSaid.hidden = true;
     resetHelp.addEventListener('click', function () { resetSaid.hidden = !resetSaid.hidden; resetHelp.setAttribute('aria-expanded', String(!resetSaid.hidden)); });
     var status = el('p', 'ff-ed-status'); status.setAttribute('role', 'status');
-    footer.append(save, cancel, reset, resetHelp, resetSaid, status);
+    footer.append(saveAtEnd, reset, resetHelp, resetSaid, status);
     form.appendChild(footer);
     form.addEventListener('input', function () { dirty = true; });
 
@@ -872,17 +899,18 @@
     }
     form.addEventListener('submit', function (event) {
       event.preventDefault();
+      if (save.disabled) return;
       var body = { name: name.value, description: description.value, portrait: portrait.value, skills: {} };
       if (portrait.smooth) body.portraitSmooth = portrait.smooth;
       if (render) body.render = render.value;
       if (passive) body.passive = passive();
       if (mission) body.mission = mission.read();
       skills.forEach(function (entry) { body.skills[entry.id] = entry.read(); });
-      save.disabled = true;
+      save.disabled = saveAtEnd.disabled = true;
       message(status, 'Saving…');
       request('PUT', 'characters/' + encodeURIComponent(id), body)
         .then(function (json) { done(json, json.edit ? 'Saved. New battles and every page use the changes now.' : 'Saved: nothing differs from the code now.'); })
-        .catch(function (error) { message(status, error.message, true); save.disabled = false; });
+        .catch(function (error) { message(status, error.message, true); save.disabled = saveAtEnd.disabled = false; status.scrollIntoView({ block: 'nearest' }); });
     });
     cancel.addEventListener('click', function () { if (leaveEditor()) open(id, true); });
     reset.addEventListener('click', function () {
@@ -894,9 +922,7 @@
         .catch(function (error) { message(status, error.message, true); reset.disabled = false; });
     });
 
-    var bar = el('div', 'ff-chars-bar');
-    bar.appendChild(el('span', 'ff-chars-note', 'Editing ' + fighter.name));
-    detail.replaceChildren(bar, form);
+    detail.replaceChildren(form);
     detail.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 

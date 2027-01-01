@@ -82,6 +82,7 @@ test('account missions count qualifying Quick and Ranked wins once, and gate ent
 test('a live Garland record from before his mission is locked in matchmaking and shown with the correct mission', async () => {
     const garland = require(dir + 'garland.cjs');
     const fighter = { ...garland, hpMax: 107, missionOptional: true };
+    fighter.passive = { ...garland.passive, chaos: { ...garland.passive.chaos, reduction: 5 }, description: garland.passive.description + ' Each stack also grants 5 damage reduction.' };
     delete fighter.mission;
     delete fighter.unlock;
     const legacy = { _id: 'approval-garland', kind: 'new', status: 'live', fighter, launchedAt: date.toISOString() };
@@ -95,6 +96,8 @@ test('a live Garland record from before his mission is locked in matchmaking and
         const live = roster.find(entry => entry.id === 'garland');
         assert.deepEqual(live.mission, garland.mission);
         assert.equal(live.hpMax, 107);
+        assert.deepEqual(live.passive, garland.passive);
+        assert.equal(legacy.fighter.passive.chaos.reduction, 5);
         assert.equal(legacy.fighter.mission, undefined);
         assert.match(maker.news()[0].paragraphs[0], /The Former Knight of Cornelia.*Tiamat/);
         const matchmaking = require(dir + 'matchmaking.cjs')({ resolveUser, getUsers: () => ({ findOne: async () => account }) });

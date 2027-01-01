@@ -351,6 +351,10 @@
       };
     }
     if (result.lightBarrier && unit.lightBarrierReady) result = { ...result, cost: result.cost.map(() => 'random') };
+    let awakeningDiscount = awakeningOf(game, unit)?.discount || 0;
+    if (awakeningDiscount) {
+      result = { ...result, cost: result.cost.filter(cost => !(cost === 'random' && awakeningDiscount > 0 && (awakeningDiscount -= 1, true))) };
+    }
     // Dagger Stab: every skill costs 1 more random aether while it lasts.
     let tax = skill.empty ? 0 : Math.max(0, ...statusesOf(game, unit, 'tax').map(status => status.amount));
     // Stop Time: while it waits for the next harmful skill, the user's other skills cost more random aether.
@@ -827,7 +831,7 @@
 
   const fromStatusOf = status => ({ name: status.skill, id: status.skillId, icon: status.icon, classes: status.classes,
     damagePenalty: status.damagePenalty, harmfulDamageCast: status.harmfulDamageCast });
-  // Awakening Breath's "deals 5 more damage" (and Knife Sharpener's) on the damage a counter or Retaliatory Strikes deals back.
+  // Damage boosts also apply to the damage a counter or Retaliatory Strikes deals back.
   const boostOf = (game, unit) => (unit ? statusesOf(game, unit, 'boost').reduce((sum, status) => sum + status.amount, 0) : 0);
   /** Their effects of this kind from this caster (the Black Wizard's Fractured and Electrified only count for his own skills). */
   const fromCaster = (game, unit, kind, caster) => statusesOf(game, unit, kind)
@@ -838,7 +842,7 @@
    */
   const vsBonus = (game, source, target, holder) => (holder?.vsKind && holder.vsAmount && fromCaster(game, target, holder.vsKind, source).length
     ? holder.vsAmount : 0);
-  function hurt(game, source, target, amount, skill, events, { piercing = false, affliction = false, fromSkill = false, direct = false, noWrath = false, noRotting = false, linked = false, stacks = 0, noResonance = false, notAffliction = false, executeAt, duelHit = false } = {}) {
+  function hurt(game, source, target, amount, skill, events, { piercing = false, affliction = false, fromSkill = false, direct = false, noWrath = false, noRotting = false, linked = false, stacks = 0, noResonance = false, notAffliction = false, executeAt, duelHit = false, reflectedDamage = false } = {}) {
     if ((source.duel || target.duel) && !duelHit) return 0;
     if (source.side !== target.side && outsideGarlandTarget(game, source, target, skill)) return 0;
     if (!target.alive || skill.slowHits?.has(target)) return 0;
@@ -950,13 +954,28 @@
       else addStatus(game, source, target, { type: 'healBlock', turns: 1 }, source.fighter.passive, events);
     }
     const dealt = before - target.hp;
+    const awakening = dealt > 0 && source.side !== target.side && !reflectedDamage && awakeningOf(game, target);
     if (dealt > 0 && source.side !== target.side) chargeLimit(target, events);
     const executed = dealt > 0 && source.side !== target.side && executeAt != null && target.hp <= executeAt;
     if (executed || target.hp <= 0) defeat(game, source, target, skill, events, executed);
     if (dealt > 0 && target.alive) linkedPoison(game, source, target, skill, events);
     // Arcane Resonance (Red Wizard): every time he deals damage to an enemy, they gain a stack (`stacks` more from Dualcast).
     if (!noResonance && source.side !== target.side && target.alive && (dealt > 0 || absorbed > 0)) resonate(game, source, target, 1 + stacks, events);
+    if (awakening && source.alive) {
+      const reflected = Math.round(dealt * awakening.reflectPercent / 100);
+      const retaliation = fromStatusOf(awakening);
+      if (reflected && !invulnerable(game, source, retaliation)) {
+        hurt(game, target, source, reflected, retaliation, events, { reflectedDamage: true, noWrath: true });
+      }
+    }
     return dealt;
+  }
+
+  const awakeningOf = (game, unit) => statusesOf(game, unit, 'mode').find(status => status.awakeningBreath);
+  function awakeningDefense(game, unit, status, events) {
+    if (!status?.defense || ignoresHelp(game, unit)) return;
+    addStatus(game, unit, unit, { type: 'defense', amount: status.defense, turns: 1 }, fromStatusOf(status), events);
+    events.push({ type: 'defenseUp', target: ref(unit), amount: status.defense, skill: status.skill });
   }
 
   /**
@@ -1854,6 +1873,12 @@
       case 'endure':
         addStatus(game, source, target, effect, skill, events, { harmful: false });
         break;
+      case 'awakeningBreath': {
+        const status = addStatus(game, source, target, { ...effect, type: 'mode', mode: 'awakening', label: skill.name, refresh: true }, skill, events,
+          { awakeningBreath: true, discount: effect.discount, reflectPercent: effect.reflectPercent, defense: effect.defense });
+        awakeningDefense(game, target, status, events);
+        break;
+      }
       case 'redirect':
         addStatus(game, source, target, effect, skill, events, { blinds: Boolean(effect.blinds) });
         game.log.push(`${source.fighter.name}'s ${skill.name}: harmful skills on ${target.fighter.name}'s team go to ${target.fighter.name}.`);
@@ -2713,6 +2738,7 @@
     checkWinner(game);
     if (game.winner === null) releaseLightSwords(game, side, events);
     if (game.winner === null) {
+      for (const unit of living(game, side)) awakeningDefense(game, unit, awakeningOf(game, unit), events);
       for (const unit of living(game, side)) rollAffinity(game, unit);
       // Ninja Tools: slot 3 takes out a different tool as each of her turns starts.
       for (const unit of living(game, side)) {
