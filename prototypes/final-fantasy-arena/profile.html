@@ -5,11 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>Profile · Fantasy Arena</title>
-  <link rel="stylesheet" href="/fantasy-arena/profile.css?v=2">
-  <script src="/fantasy-arena/smooth-art.js?v=26"></script>
-  <script defer src="/fantasy-arena/roster.js?v=107"></script>
+  <link rel="stylesheet" href="/fantasy-arena/profile.css?v=4">
+  <script src="/fantasy-arena/smooth-art.js?v=28"></script>
+  <script defer src="/fantasy-arena/roster.js?v=111"></script>
   <script defer src="/fantasy-arena/editor/edits.js"></script>
-  <script defer src="/fantasy-arena/profile.js?v=2"></script>
+  <script defer src="/fantasy-arena/appearance.js?v=3"></script>
+  <script defer src="/fantasy-arena/profile.js?v=3"></script>
   <script defer src="/fantasy-arena/tournament-nav.js?v=1"></script>
 </head>
 <body class="ff-profile">
@@ -40,6 +41,7 @@
           </div>
           <p id="profile-guild" class="profile-guild"></p>
           <div class="profile-actions">
+            <button type="button" id="open-avatar" class="profile-button" aria-haspopup="dialog" hidden>Change avatar</button>
             <span id="profile-presence" class="profile-presence"></span>
             <div id="profile-buddy-action" class="profile-buddy-action"></div>
           </div>
@@ -105,5 +107,17 @@
       </div>
     </div>
   </main>
+  <dialog id="avatar-settings" class="profile-avatar-dialog" aria-labelledby="avatar-title">
+    <h2 id="avatar-title">Change avatar</h2>
+    <img id="avatar-preview" alt="Avatar preview">
+    <label for="avatar-file">Choose a JPG, PNG, or WebP image</label>
+    <input id="avatar-file" type="file" accept="image/jpeg,image/png,image/webp">
+    <p id="avatar-status" role="status"></p>
+    <div class="profile-row-buttons">
+      <button type="button" class="profile-button" id="save-avatar" disabled>Save avatar</button>
+      <button type="button" class="profile-button is-quiet" id="reset-avatar">Use account avatar</button>
+      <form method="dialog"><button class="profile-button is-quiet">Close</button></form>
+    </div>
+  </dialog>
 </body>
 </html>

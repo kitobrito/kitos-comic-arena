@@ -308,7 +308,7 @@ body:has(#battle:not([hidden])) {
 
 /* ---- Dialogs ------------------------------------------------------------------------------------ */
 .ff-dialog { color: #fff; padding: 18px 22px; max-width: min(440px, 92vw); }
-.ff-dialog::backdrop { background: rgba(2, 4, 20, .6); }
+.ff-dialog::backdrop { background: rgba(2, 4, 20, .6); touch-action: manipulation; }
 .ff-dialog p { font-size: 14px; color: #e7ecff; }
 .ff-dialog-buttons { display: flex; gap: 10px; justify-content: flex-end; margin-top: 12px; }
 /* Confirm turn (kito, Dec 26): pick the aether for random costs, then drag the turn's skills into order. */
@@ -1553,10 +1553,10 @@ body.ff-layout-classic .ff-battle { background: #02031a url('art/character-selec
 .cl .ff-card.cl-card { --face: calc(15 * var(--c)); }
 .cl-hat {
   position: absolute; z-index: 2; pointer-events: none; image-rendering: pixelated;
-  width: calc(var(--face) * 1.22); height: calc(var(--face) * 1.22); left: calc(var(--face) * -.08); top: calc(var(--face) * -.18);
+  width: calc(var(--face) * 1.22); height: calc(var(--face) * 1.22); left: calc(var(--face) * -.13); top: calc(var(--face) * -.23);
   filter: drop-shadow(calc(.25 * var(--c)) calc(.3 * var(--c)) 0 rgba(0, 0, 0, .55));
 }
-.cl-foe .cl-hat { left: auto; right: calc(var(--face) * -.08); transform: scaleX(-1); }
+.cl-foe .cl-hat { left: auto; right: calc(var(--face) * -.13); transform: scaleX(-1); }
 @media (max-aspect-ratio: 3/4) { .cl .ff-card.cl-card { --face: calc(19 * var(--c)); } }
 /* ---- Status effect names over heads (effect-labels.js, kito Dec 26) ------------------------------- */
 /* Each harmful effect an enemy put on a fighter (Stunned, Asleep, Silenced...) floats over their head until it ends.
@@ -1974,7 +1974,7 @@ body.ff-hide-field .ff-card.is-dead .ff-card-tags { display: none; }
 .ff-pcard-avatar { display: block; width: 100%; height: 100%; object-fit: cover; box-sizing: border-box; border: calc(.4 * var(--u)) solid #f3f5ff; border-radius: calc(1 * var(--u)); background: #05082e; image-rendering: pixelated; }
 .ff-pcard-hat {
   position: absolute; pointer-events: none; image-rendering: pixelated; width: calc(var(--pf) * 1.22); height: calc(var(--pf) * 1.22);
-  left: calc(var(--pf) * -.08); top: calc(var(--pf) * -.18); filter: drop-shadow(calc(.25 * var(--u)) calc(.3 * var(--u)) 0 rgba(0, 0, 0, .55));
+  left: calc(var(--pf) * -.13); top: calc(var(--pf) * -.23); filter: drop-shadow(calc(.25 * var(--u)) calc(.3 * var(--u)) 0 rgba(0, 0, 0, .55));
 }
 .ff-pcard-main { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(1 * var(--u)); }
 .ff-pcard-rank { margin: 0; display: flex; align-items: baseline; justify-content: space-between; gap: calc(1.6 * var(--u)); min-width: 0; }
@@ -2332,6 +2332,7 @@ body.ff-hide-field .ff-card.is-dead .ff-card-tags { display: none; }
 .ff-tetra-wait { opacity: 0; }
 .ff-tetra-cast[hidden] { display: none; }
 .ff-tetra-movie { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.ff-titan-movie { object-fit: fill; }
 .ff-tetra-cast {
   position: absolute; left: 0; bottom: calc(-.065 * var(--sprite-h));
   height: calc(1.38 * var(--sprite-h)); transform: translateX(-50%); image-rendering: pixelated;
@@ -2373,3 +2374,14 @@ body.ff-hide-field .ff-card.is-dead .ff-card-tags { display: none; }
    mode, which are 980px wide), so no button is ever pushed off the left edge. */
 .ff-select .ff-topbar { flex-wrap: wrap; row-gap: calc(1.2 * var(--u)); max-width: 100%; }
 .ff-select .ff-arenas, .ff-select .ff-topbtns { flex-wrap: wrap; justify-content: center; row-gap: calc(1.2 * var(--u)); }
+
+.ff-summon-options { display: grid; gap: .5rem; padding: .5rem; margin: .5rem 0; border: 1px solid #8596cf; }
+.ff-summon-options label {
+  display: grid; grid-template-columns: auto 2.25rem minmax(0, 1fr); align-items: center; gap: .6rem;
+  padding: .45rem; border: 1px solid #777fb5; border-radius: .3rem; cursor: pointer;
+}
+.ff-summon-options label:has(:checked) { border-color: #ffdb7a; background: #ffffff12; }
+.ff-summon-options label:has(:disabled) { opacity: .7; cursor: default; }
+.ff-summon-options img { width: 100%; image-rendering: pixelated; }
+.ff-summon-options small { display: block; }
+#barrett-summon-dialog { max-height: calc(100dvh - 1rem); overflow: auto; }

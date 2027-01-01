@@ -11,8 +11,84 @@
   if (typeof module === 'object' && module.exports) module.exports = news;
   else root.FFArenaNews = news;
 }(typeof globalThis !== 'undefined' ? globalThis : this, () => [
+  // Withdrawn characters and their launch posts are excluded by the Maker.
+  // Character Approval is private. Release posts (including scheduled batches) are supplied
+  // by maker.cjs with the mission and full kit only when the character goes live.
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
+  ...(globalThis.FFArenaAdminUnlock?.admin ? [{
+    key: 'ff-arena-character-approval',
+    id: '6a211c110000000000000180',
+    date: '2027-01-01',
+    title: 'Review characters and schedule releases',
+    paragraphs: ['Open Character Approval to step through animation frames on different backgrounds, edit skills and leave feedback. Approve characters to hold them for later or add their missions and release them with news. Select approved characters in the release queue to publish them together now or at a scheduled time.'],
+    link: { text: 'Character Approval', href: '/fantasy-arena/approval.html' },
+  }] : []),
+  {
+    key: 'ff-arena-mission-match-modes',
+    id: '6a211c11000000000000017b',
+    date: '2027-01-01',
+    title: 'Play Ranked or Quick to advance missions',
+    paragraphs: [
+      'Practice wins and losses leave your mission totals and streaks as they are. Ranked and Quick results count, including for Astos’s trial entry and Barrett’s summon missions.',
+      'Tap twice outside a popup such as Missions or News to close it.',
+    ],
+    link: { text: 'Open Fantasy Arena', href: '/fantasy-arena/' },
+  },
+  {
+    key: 'ff-arena-private-cooldowns',
+    id: '6a211c110000000000000179',
+    date: '2026-12-31',
+    title: 'Enemy cooldowns are hidden in battle',
+    paragraphs: ['Modern and Classic battles show cooldowns for your team only. You can still inspect enemy skill descriptions, and the character roster still lists each skill’s base cooldown.'],
+    link: { text: 'Open Fantasy Arena', href: '/fantasy-arena/' },
+  },
+  {
+    key: 'ff-arena-titan-framing',
+    id: '6a211c110000000000000178',
+    date: '2026-12-31',
+    title: 'A clearer view of Titan’s summon',
+    paragraphs: ['Anger of the Land now fills the battle panel, with a continuous sky and more room above the slab so the fighters stay in view.'],
+    sections: [{ character: 'barrett-wallace', skills: ['barrett-wallace-tetra-disaster'], summon: 'anger-of-the-land' }],
+    link: { text: 'Open the Anger of the Land mission', href: '/fantasy-arena/?mission=anger-of-the-land' },
+  },
+  {
+    key: 'ff-arena-titan-summon',
+    id: '6a211c110000000000000177',
+    date: '2026-12-31',
+    title: 'Unlock Titan for Barrett Wallace',
+    paragraphs: [
+      'Win 30 Quick or Ranked battles with Barrett Wallace to unlock Titan. The wins do not have to be consecutive.',
+      'Equip Anger of the Land in Barrett’s Summons menu. Titan lifts the surviving enemy fighters with the ground beneath them. The summon uses Barrett’s usual Limit Break rules.',
+    ],
+    sections: [{ character: 'barrett-wallace', skills: ['barrett-wallace-tetra-disaster'], summon: 'anger-of-the-land' }],
+    link: { text: 'Open the Anger of the Land mission', href: '/fantasy-arena/?mission=anger-of-the-land' },
+  },
+  {
+    key: 'ff-arena-fat-chocobo',
+    id: '6a211c110000000000000176',
+    date: '2026-12-31',
+    title: 'Unlock Barrett’s Fat Chocobo summon',
+    paragraphs: [
+      'Win eight Quick or Ranked battles in a row with Barrett Wallace on your team to complete The Fat Chocobo mission.',
+      'Once unlocked, open Summons on Barrett’s character panel to switch between Tetra Disaster and The Fat Chocobo. Your choice is saved to your account. It uses the same Limit Break requirement and deals 35 piercing damage with a one-turn full stun. The summon shows the opponents who are still standing.',
+    ],
+    sections: [{ character: 'barrett-wallace', skills: ['barrett-wallace-tetra-disaster'], fatChocobo: true }],
+    link: { text: 'Open The Fat Chocobo mission', href: '/fantasy-arena/?mission=fat-chocobo' },
+  },
+  {
+    key: 'ff-arena-astos-trial',
+    id: '6a211c110000000000000175',
+    date: '2026-12-31',
+    title: 'Defeat Astos in The Dark Elf trial',
+    paragraphs: [
+      'Win two Quick or Ranked battles in a row with a Job character on your team to open the trial. Pick your own team and defeat Astos and his two Piscodemons to unlock him. All players must clear the trial.',
+      'Astos starts with 140 HP, and each Piscodemon has 80 HP. One heals Astos and the other shields him when they can. The opponents gain and spend normal Aether.',
+      'Fog now prevents misses for three turns for both versions of Astos. Its first-turn Physical dodge and second-turn Magical dodge are unchanged.',
+    ],
+    sections: [{ character: 'astos', skills: ['astos-fog'] }],
+    link: { text: 'Open Fantasy Arena to enter the trial', href: '/fantasy-arena/' },
+  },
   {
     key: 'ff-arena-black-belt-punch-combo',
     id: '6a211c110000000000000174',

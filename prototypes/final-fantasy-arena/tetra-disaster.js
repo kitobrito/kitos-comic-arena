@@ -1,27 +1,190 @@
 'use strict';
 
 (() => {
-  const { duration, impact, portal } = window.FFArenaEngine.TETRA_PRESENTATION;
+  const E = window.FFArenaEngine;
   const casting = new Image();
-  const video = document.createElement('video');
-  video.playsInline = true;
-  video.preload = 'none';
-  video.className = 'ff-tetra-movie';
-  video.setAttribute('aria-hidden', 'true');
+  const videos = new Map();
+  const cave = new Image();
+  const cover = new Image();
+  const titan = new Image();
+  const fighterSheets = new Map();
+  const celWidth = 188, celHeight = 165;
+  const titanCel = { width: 186, height: 168, headroom: 34 };
   let active = null;
 
-  function preload() {
-    if (video.hasAttribute('src')) return;
-    casting.src = 'art/sprites/barrett-wallace-summon.png?v=1';
-    video.preload = 'auto';
-    video.src = 'art/sprites/barrett-wallace-tetra-disaster.mp4?v=1';
+  function preload(name = 'tetra-disaster') {
+    if (videos.has(name)) return videos.get(name);
+    if (!casting.hasAttribute('src')) casting.src = 'art/sprites/barrett-wallace-summon.png?v=1';
+    const fat = name === 'fat-chocobo';
+    const isTitan = name === 'anger-of-the-land';
+    const media = document.createElement(fat || isTitan ? 'audio' : 'video');
+    media.playsInline = true;
+    media.preload = 'auto';
+    media.className = 'ff-tetra-movie';
+    media.setAttribute('aria-hidden', 'true');
+    media.src = `art/sprites/barrett-wallace-${name}.${fat || isTitan ? 'mp3' : 'mp4'}?v=1`;
+    videos.set(name, media);
+    if (fat) {
+      cave.src = 'art/sprites/barrett-wallace-fat-chocobo.webp?v=2';
+      cover.src = 'art/sprites/barrett-wallace-fat-chocobo-cover.png?v=2';
+    }
+    if (isTitan) titan.src = 'art/sprites/barrett-wallace-anger-of-the-land.webp?v=3';
+    return media;
+  }
+
+  function opponentSheet(opponent) {
+    const path = opponent.src || opponent.portrait;
+    if (!fighterSheets.has(path)) {
+      const image = new Image();
+      image.src = path;
+      fighterSheets.set(path, image);
+    }
+    return fighterSheets.get(path);
+  }
+
+  function chocoboCel(elapsed) {
+    // The recording's landing cue is about 6.7 seconds after casting begins.
+    const phases = [[3000, 5410, 1, 12], [5410, 6360, 13, 24], [6360, 6710, 25, 28],
+      [6710, 7900, 29, 40], [7900, 9450, 41, 48]];
+    const [from, to, first, last] = phases.find(phase => elapsed < phase[1]) || phases.at(-1);
+    return Math.min(last, first + Math.floor((elapsed - from) / (to - from) * (last - first + 1)));
+  }
+
+  function drawChocobo(canvas, elapsed, opponents) {
+    if (!cave.naturalWidth) return;
+    const context = canvas.getContext('2d');
+    if (!context) return;
+    context.imageSmoothingEnabled = false;
+    const cel = chocoboCel(elapsed);
+    canvas.dataset.cel = cel;
+    const i = cel - 1;
+    context.drawImage(cave, (i % 8) * celWidth, Math.floor(i / 8) * celHeight, celWidth, celHeight,
+      0, 0, canvas.width, canvas.height);
+    if (!((cel >= 25 && cel <= 30) || cel >= 41)) return;
+    context.save();
+    context.scale(2, 2);
+    drawOpponents(context, opponents, slot => ({
+      x: celWidth / 2 + (slot - (opponents.length - 1) / 2) * 52, y: 147, size: 47,
+    }), cel >= 41 ? Math.min(8, (elapsed - 7900) / 120) : null);
+    if (cel >= 27 && cel <= 30 && cover.naturalWidth) {
+      context.drawImage(cover, (cel - 27) * celWidth, 0, celWidth, celHeight, 0, 0, celWidth, celHeight);
+    }
+    context.restore();
+  }
+
+  function drawOpponents(context, opponents, position, rise) {
+    opponents.forEach((opponent, slot) => {
+      const { x, y, size } = position(slot);
+      const image = opponentSheet(opponent);
+      const spec = opponent.spec;
+      if (image.naturalWidth) {
+        context.save();
+        context.translate(x, y);
+        if (spec && opponent.facesRight) context.scale(-1, 1);
+        const scale = spec ? Math.min(size / spec.w, size / spec.h) : size / image.naturalHeight;
+        if (spec) context.drawImage(image, 0, 0, spec.w, spec.h, -(spec.ax ?? spec.w / 2) * scale,
+          -(spec.feet ?? spec.h) * scale, spec.w * scale, spec.h * scale);
+        else context.drawImage(image, -size / 2, -size, size, size);
+        context.restore();
+      }
+      if (rise === null) return;
+      context.textAlign = 'center';
+      context.lineWidth = 2.8;
+      context.strokeStyle = '#190f18';
+      const lines = [opponent.damage > 0 && [`-${opponent.damage} HP`, '#ff7377'],
+        opponent.stunned && ['STUNNED', '#ffe289']].filter(Boolean);
+      lines.forEach(([text, color], line) => {
+        const textY = y - size - 20 + line * 13 - rise;
+        context.font = 'bold 10px monospace';
+        context.fillStyle = color;
+        context.strokeText(text, x, textY);
+        context.fillText(text, x, textY);
+      });
+    });
+  }
+
+  // Each entry follows a point on the visible top face, with space for up to three opposing fighters.
+  const slab = [
+    [95,116,54,3], [93,107,58,4], [93,95,65,5], [93,81,69,7], [92,69,70,9], [91,42,69,12],
+    [90,40,67,11], [90,42,67,11], [90,45,66,12], [92,46,65,12], [94,44,64,13],
+    [95,34,63,13], [97,24,61,13], [99,16,58,13], [102,16,55,13], [104,14,54,13],
+  ];
+
+  function drawTitan(canvas, elapsed, opponents) {
+    if (!titan.naturalWidth) return;
+    const { width, height, headroom } = titanCel;
+    const panelWidth = canvas.clientWidth;
+    const panelHeight = canvas.clientHeight;
+    if (!panelWidth || !panelHeight) return;
+    const viewWidth = Math.max(1, Math.round(panelWidth / panelHeight * height));
+    if (canvas.width !== viewWidth * 2) canvas.width = viewWidth * 2;
+    const context = canvas.getContext('2d');
+
+    // Keep the middle of the shot at its original proportions. Ease the extra width into
+    // the scenery at the edges, so neither at the lift nor at the impact is anything cropped.
+    const halfWidth = width / 2;
+    const center = viewWidth / 2;
+    const centerScale = Math.min(1, viewWidth / width);
+    const extra = center - halfWidth * centerScale;
+    const sceneHeight = height * centerScale;
+    const top = (height - sceneHeight) / 2;
+    function screenX(x) {
+      const offset = x - halfWidth;
+      const edge = Math.max(0, Math.abs(offset) - 45) / (halfWidth - 45);
+      return center + offset * centerScale + Math.sign(offset) * extra * edge * edge;
+    }
+
+    const phases = [[3000, 4800, 1, 8], [4800, 7100, 9, 16], [7100, 9000, 17, 24],
+      [9000, 10250, 25, 32], [10250, 12250, 33, 40], [12250, 14850, 41, 48]];
+    const [from, to, first, last] = phases.find(phase => elapsed < phase[1]) || phases.at(-1);
+    const cel = Math.min(last, first + Math.floor((elapsed - from) / (to - from) * (last - first + 1)));
+    canvas.dataset.cel = cel;
+    const column = (cel - 1) % 8 * width;
+    const row = Math.floor((cel - 1) / 8) * height;
+    context.save();
+    context.scale(2, 2);
+    context.imageSmoothingEnabled = false;
+    if (top > 0) {
+      // A narrow Classic panel keeps the shot proportional and continues the sky and ground.
+      context.drawImage(titan, 0, 0, width, headroom, 0, 0, viewWidth, top);
+      context.drawImage(titan, 0, height - 20, width, 20, 0, top + sceneHeight, viewWidth, top);
+    }
+    for (let x = 0; x < width; x += 3) {
+      const right = Math.min(width, x + 3);
+      const leftPixel = Math.round(screenX(x) * 2) / 2;
+      const rightPixel = Math.round(screenX(right) * 2) / 2;
+      if (rightPixel > leftPixel) {
+        context.drawImage(titan, column + x, row, right - x, height, leftPixel, top, rightPixel - leftPixel, sceneHeight);
+      }
+    }
+    const anchor = slab[cel - 27];
+    if (anchor) {
+      const [x, y, spread, tilt] = anchor;
+      drawOpponents(context, opponents, slot => {
+        const offset = (slot - (opponents.length - 1) / 2) * Math.min(35, spread / 1.5);
+        return { x: screenX(x + offset), y: top + (headroom + y + 3 - offset * tilt / spread) * centerScale, size: 29 * centerScale };
+      }, null);
+    }
+    context.restore();
   }
 
   function stop() { active?.(); }
 
-  function play({ actor, field, start, title }) {
+  function play({ actor, field, start, title, name = 'tetra-disaster', opponents = [] }) {
     stop();
-    preload();
+    const video = preload(name);
+    const { duration, impact, portal } = E.summonPresentation(name);
+    const fat = name === 'fat-chocobo';
+    const isTitan = name === 'anger-of-the-land';
+    const illustrated = fat || isTitan;
+    const movie = illustrated ? document.createElement('canvas') : video;
+    if (illustrated) {
+      movie.width = 2 * (isTitan ? titanCel.width : celWidth);
+      movie.height = 2 * (isTitan ? titanCel.height : celHeight);
+      movie.className = isTitan ? 'ff-tetra-movie ff-titan-movie' : 'ff-tetra-movie';
+      movie.setAttribute('aria-hidden', 'true');
+      opponents.forEach(opponentSheet);
+    }
     const mask = document.createElement('div');
     mask.className = 'ff-tetra-shade';
     const canvas = document.createElement('canvas');
@@ -35,7 +198,11 @@
     const root = document.createElement('div');
     root.className = `ff-tetra ${visible ? '' : 'ff-tetra-full'}`;
     root.setAttribute('aria-label', title);
-    root.append(video);
+    root.append(movie);
+    if (illustrated) {
+      video.hidden = true;
+      root.append(video);
+    }
     mask.hidden = true;
     root.classList.add('ff-tetra-wait');
     host.append(mask, root);
@@ -83,15 +250,15 @@
       }
       if (elapsed >= 0 && first && video.readyState >= 2) {
         first = false;
-        video.currentTime = elapsed;
-        video.play().catch(() => {
+        if (!illustrated || elapsed < video.duration) video.currentTime = elapsed;
+        if (!illustrated || elapsed < video.duration) video.play().catch(() => {
           if (active !== finish) return;
           video.muted = true;
           return video.play().catch(() => {});
         }).then(() => { readyToPlay = !video.paused; });
       }
       if (elapsed >= 0) {
-        if (readyToPlay && video.readyState >= 2 && Math.abs(video.currentTime - elapsed) > .5 && !video.seeking) video.currentTime = elapsed;
+        if (readyToPlay && (!illustrated || elapsed < video.duration) && video.readyState >= 2 && Math.abs(video.currentTime - elapsed) > .5 && !video.seeking) video.currentTime = elapsed;
         // The encoded portal and beast share one track with the provided audio. Casting cels use that same cue clock.
         if (elapsed < portal / 1000) {
           const i = Math.min(19, Math.max(0, Math.floor(elapsed / (portal / 1000) * 20)));
@@ -103,9 +270,11 @@
         } else if (!struck) {
           canvas.hidden = true;
           root.classList.remove('ff-tetra-wait');
+          if (fat) drawChocobo(movie, elapsed * 1000, opponents);
+          if (isTitan) drawTitan(movie, elapsed * 1000, opponents);
         }
       }
-      const mediaTime = readyToPlay ? video.currentTime : elapsed;
+      const mediaTime = readyToPlay && !illustrated ? video.currentTime : elapsed;
       if (!struck && (mediaTime >= impact / 1000 || elapsed >= impact / 1000 + .4)) {
         struck = true;
         root.classList.add('ff-tetra-wait');

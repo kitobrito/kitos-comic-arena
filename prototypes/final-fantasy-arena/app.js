@@ -6,16 +6,23 @@
  * of each turn (scripts/energy-fx.js). */
 (() => {
   const { roster, aether: AETHER_INFO, affinities: AFFINITY_INFO = {}, classes: CLASS_INFO = {} } = window.FFArenaRoster;
+  const privateFighter = window.FFArenaPrivateFighter;
+  if (privateFighter) roster.push(privateFighter);
+  const isPrivateFighter = id => privateFighter?.id === id;
+  const hasPrivateFighter = team => team.some(isPrivateFighter);
   // Each class name with its short explanation on hover (kito's three tiers, roster.js).
   const classText = name => CLASS_INFO.damage?.[name] || CLASS_INFO.action?.[name] || CLASS_INFO.tags?.[name] || '';
   const classList = skill => (skill.classes.length ? skill.classes.map((name, i) => [i ? ', ' : '', el('abbr', { title: classText(name === 'Action' ? 'Ongoing' : name) }, name === 'Action' ? 'Ongoing' : name)]).flat() : 'None');
   const E = window.FFArenaEngine;
   const NEWS = window.FFArenaNews || [];
   // Bump when battle sprite sheets (art/sprites/) are recut, so browsers drop their cached copies.
-  const SPRITE_VERSION = 'barrett-wallace-1';
+  const SPRITE_VERSION = 'ranger-2';
   // Missions (missions.js): a fighter with a mission stays locked until it's done. Kept in this browser for now.
   const M = window.FFArenaMissions;
   let unlockAccount = null;
+  const FAT_CHOCOBO_ID = 'barrett-wallace-tetra-disaster';
+  let fatChocobo = { count: 0, goal: 8, unlocked: false, summon: 'tetra-disaster' };
+  let titanMission = { count: 0, goal: 30, unlocked: false };
   let missionState = M ? M.load() : { wins: {}, done: [] };
   // Administrators can play a mission character switched on for them on the Characters & Skills page without doing
   // the mission (kito, Dec 26). editor/edits.js says who is an administrator and which characters are switched on.
@@ -161,12 +168,12 @@
     ? el('span', { class: 'ff-costs', 'aria-label': costs.map(cost => AETHER_INFO[cost].name).join(', ') }, costs.map(crystal))
     : el('span', { class: 'ff-costs-none' }, 'None');
 
-  function skillMeta(skill) {
+  function skillMeta(skill, showCooldown = true) {
     if (skill.empty) return el('div', { class: 'ff-skill-meta' }, el('span', {}, 'Waiting for its real skill.'));
     if (skill.passive) return el('div', { class: 'ff-skill-meta' }, el('span', {}, el('b', {}, 'Passive: '), 'Always on'));
     return el('div', { class: 'ff-skill-meta' },
       el('span', {}, el('b', {}, 'Cost: '), costCrystals(skill.cost)),
-      el('span', {}, el('b', {}, 'Cooldown: '), skill.cooldown ? String(skill.cooldown) : 'None'),
+      showCooldown ? el('span', {}, el('b', {}, 'Cooldown: '), skill.cooldown ? String(skill.cooldown) : 'None') : null,
       el('span', {}, el('b', {}, 'Classes: '), classList(skill)));
   }
 
@@ -186,7 +193,7 @@
   }
 
   function rememberPickedTeam(team) {
-    try { localStorage.setItem(PICKED_TEAM_KEY, JSON.stringify(team)); }
+    try { localStorage.setItem(PICKED_TEAM_KEY, JSON.stringify(team.filter(id => !isPrivateFighter(id)))); }
     catch { /* The selection still works if browser storage is unavailable. */ }
   }
 
@@ -198,7 +205,9 @@
     const inTeam = pick.team.includes(fighter.id);
     const locked = isLocked(fighter);
     const passive = fighter.passive && { ...fighter.passive, passive: true };
-    const skill = pick.skill === 'passive' && passive ? passive : allSkills(fighter)[pick.skill] || fighter.skills[0];
+    const skills = allSkills(fighter).map(skill =>
+      skill.id === FAT_CHOCOBO_ID ? E.barrettSummonSkill(skill, fatChocobo.summon) : skill);
+    const skill = pick.skill === 'passive' && passive ? passive : skills[pick.skill] || skills[0];
     $('#detail').classList.toggle('has-render', Boolean(fighter.render));
     $('#detail').replaceChildren(
       fighter.render ? el('img', { class: 'ff-detail-render', src: fighter.render, alt: fighter.name })
@@ -211,13 +220,17 @@
           fighter.blank ? el('span', { class: 'ff-detail-extra' }, `Main Aether: ${AETHER_INFO[fighter.mainAether].name}`)
             : fighter.unlock ? el('span', { class: 'ff-detail-extra' }, `Unlock: ${fighter.unlock}`) : null),
         el('p', { class: 'ff-detail-text ff-rich' }, rich(fighter.description)),
+        isPrivateFighter(fighter.id) ? el('p', { class: 'ff-hint' }, 'Private preview · Practice vs Computer only') : null,
         fighter.blank ? el('span', { class: 'ff-tag' }, 'BLANK STARTER') : null,
         missionBox(fighter),
+        fighter.id === 'barrett-wallace' ? [fatChocoboMission(false), titanMissionBox(false)] : null,
         el('div', { class: 'ff-detail-actions' },
+          fighter.id === 'barrett-wallace' ? el('button', { type: 'button', class: 'ff-button', id: 'barrett-summon-open',
+            'aria-haspopup': 'dialog', onclick: openBarrettSummons }, 'Summons') : null,
           el('button', { type: 'button', class: 'ff-button', id: 'team-toggle', onclick: () => toggleTeam(fighter.id),
             disabled: locked || (!inTeam && pick.team.length >= 3) }, locked ? 'Locked' : inTeam ? 'Remove from Team' : 'Add to Team'))),
       el('div', { class: 'ff-skillrow', role: 'group', 'aria-label': `${fighter.name}'s skills` },
-        allSkills(fighter).map((entry, index) => el('button', {
+        skills.map((entry, index) => el('button', {
           type: 'button', class: 'ff-skill-thumb', 'aria-pressed': String(index === pick.skill), 'aria-label': entry.name,
           onclick: () => { pick.skill = index; renderSelect(); },
         }, el('img', { src: entry.icon, alt: '' }))),
@@ -260,8 +273,13 @@
   // server redraw just these, not the whole character select (kito, Dec 29: picking a mode lagged on iPhone and
   // sometimes took two taps while the whole screen was being redrawn every few seconds).
   function renderMatchBar() {
-    $('#start').disabled = pick.team.length !== 3 || Boolean(online.queue) || Boolean(online.invite) || (pick.mode === 'private' && !online.privateTo);
-    $('#start').textContent = pick.mode === 'private' ? (online.invite ? 'Invite Sent' : online.privateTo ? `Invite ${online.privateTo}` : 'Pick a Player')
+    const privateTeam = hasPrivateFighter(pick.team);
+    $('#trial-mode').hidden = !missionState.astosTrial?.ready;
+    $('#start').disabled = online.soloStarting || pick.team.length !== 3 || Boolean(online.queue) || Boolean(online.invite) ||
+      (privateTeam && (pick.mode !== 'bot' || Boolean(online.starting))) || (pick.mode === 'private' && !online.privateTo);
+    $('#start').textContent = privateTeam && pick.mode === 'bot' ? 'Start Private Practice'
+      : pick.mode === 'private' ? (online.invite ? 'Invite Sent' : online.privateTo ? `Invite ${online.privateTo}` : 'Pick a Player')
+      : pick.mode === 'astos-trial' ? 'Fight Astos'
       : isOnline(pick.mode) ? `Find ${pick.mode === 'ranked' ? 'a Ranked' : 'a Quick'} Game` : 'Start Match';
     document.querySelectorAll('#modes button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.mode === pick.mode)));
     renderOnlineInfo();
@@ -271,6 +289,7 @@
     if (pick.team.includes(id)) { pick.team = pick.team.filter(member => member !== id); sfx('removeFromTeam'); }
     else if (pick.team.length < 3 && !isLocked(byId.get(id))) { pick.team.push(id); sfx('addToTeam'); }
     else { sfx('deny'); return; }
+    if (hasPrivateFighter(pick.team)) pick.mode = 'bot';
     rememberPickedTeam(pick.team);
     renderSelect();
   }
@@ -308,7 +327,7 @@
 
   function renderSaved() {
     if (!$('#saved-box')) return;
-    $('#team-save').disabled = pick.team.length !== 3 || saved.busy;
+    $('#team-save').disabled = pick.team.length !== 3 || saved.busy || hasPrivateFighter(pick.team);
     $('#saved-note').textContent = saved.note || (saved.teams.length ? '' : 'Pick three characters, then press Save Team.');
     const key = JSON.stringify([saved.teams, saved.armed, pick.team, [...byId.keys()].filter(id => isLocked(byId.get(id)))]);
     if ($('#saved-list').dataset.key === key) return;
@@ -343,7 +362,7 @@
   }
 
   function openSaveTeam() {
-    if (pick.team.length !== 3) return;
+    if (pick.team.length !== 3 || hasPrivateFighter(pick.team)) return;
     const names = pick.team.map(id => byId.get(id));
     $('#save-team-faces').replaceChildren(...names.map(member => el('img', { src: member.portrait, alt: member.name })));
     const current = saved.teams.find(entry => entry.team.every((id, at) => pick.team[at] === id));
@@ -358,7 +377,7 @@
   async function saveTeam() {
     const name = $('#save-team-name').value.replace(/\s+/g, ' ').trim().slice(0, 24);
     if (!name) { $('#save-team-status').textContent = 'Give the team a name.'; return; }
-    if (pick.team.length !== 3 || saved.busy) return;
+    if (pick.team.length !== 3 || saved.busy || hasPrivateFighter(pick.team)) return;
     const team = pick.team.slice();
     const replacing = saved.teams.some(entry => sameTeamName(entry.name, name));
     saved.busy = true;
@@ -441,7 +460,33 @@
     if ($('#missions-dialog').open) renderMissions();
   }
 
+  function syncTrial(next) {
+    if (!next) return;
+    const previous = missionState.astosTrial;
+    if (previous && ['goal', 'streak', 'cleared', 'ready'].every(key => next[key] === previous[key])) return;
+    missionState.astosTrial = next;
+    if (!battle.game) renderSelect();
+    if ($('#missions-dialog').open) renderMissions();
+  }
+
+  function chooseTrial() {
+    if ($('#missions-dialog').open) $('#missions-dialog').close();
+    if (hasPrivateFighter(pick.team)) {
+      if (battle.game) backToSelect();
+      return;
+    }
+    pick.mode = 'astos-trial';
+    if (battle.game) backToSelect();
+    else renderMatchBar();
+    $('#start').focus();
+  }
+
   function unlockOffer(fighter) {
+    if (fighter.mission.encounter) {
+      const trial = missionState.astosTrial;
+      return trial?.ready ? el('button', { type: 'button', class: 'ff-button', onclick: chooseTrial },
+        trial.cleared ? 'Replay The Dark Elf trial' : 'Choose a team for The Dark Elf trial') : null;
+    }
     if (unlockAccount?.purchased.includes(fighter.id)) return el('p', { class: 'ff-hint' }, 'Unlocked with Character Unlock Points.');
     if (!isLocked(fighter)) return null;
     const level = M.requiredLevel(fighter.mission);
@@ -475,9 +520,71 @@
       now.done ? null : missionBars(now), unlockOffer(fighter),
       !now.done && accessNote(fighter) ? el('p', { class: 'ff-mission-admin' }, accessNote(fighter)) : null);
   }
+  function syncBarrettSummons(next = fatChocobo, titan = titanMission) {
+    if (next.count === fatChocobo.count && next.unlocked === fatChocobo.unlocked && next.summon === fatChocobo.summon &&
+        titan.count === titanMission.count && titan.unlocked === titanMission.unlocked) return;
+    fatChocobo = next;
+    titanMission = titan;
+    if (!battle.game) renderSelect();
+    if ($('#missions-dialog').open) renderMissions();
+  }
+
+  function openBarrettSummons() {
+    const form = $('#barrett-summon-form');
+    const alternate = form.elements.summon[1];
+    const titan = form.elements.summon[2];
+    titan.disabled = !titanMission.unlocked;
+    $('#barrett-titan-lock').textContent = titanMission.unlocked ? ''
+      : `Locked · ${titanMission.count}/${titanMission.goal} wins with Barrett`;
+    form.elements.summon.value = fatChocobo.summon;
+    alternate.disabled = !fatChocobo.unlocked;
+    $('#barrett-summon-lock').textContent = fatChocobo.unlocked ? ''
+      : `Locked · ${fatChocobo.count}/${fatChocobo.goal} wins in a row with Barrett`;
+    $('#barrett-summon-status').textContent = '';
+    $('#barrett-summon-dialog').showModal();
+  }
+
+  async function equipBarrettSummon(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    $('#barrett-summon-status').textContent = 'Saving…';
+    const result = await api('barrett-summon', { summon: form.elements.summon.value });
+    button.disabled = false;
+    if (!result.ok) {
+      $('#barrett-summon-status').textContent = result.body?.error || 'Could not save your summon. Try again.';
+      return;
+    }
+    syncBarrettSummons(result.body.fatChocobo, result.body.titan);
+    if ($('#barrett-summon-dialog').open) $('#barrett-summon-dialog').close();
+    $('#barrett-summon-open')?.focus();
+  }
+
+  function fatChocoboMission(list) {
+    const copy = el('div', {}, el('h3', {}, 'The Fat Chocobo'),
+      el('p', {}, fatChocobo.unlocked ? 'Complete. Choose your summon from Barrett’s character panel.'
+        : 'Win eight Quick or Ranked battles in a row with Barrett Wallace on your team.'),
+      missionBar(fatChocobo));
+    const icon = el('img', { src: 'art/barrett-wallace-fat-chocobo.png', alt: '' });
+    return list ? el('section', { id: 'mission-fat-chocobo', class: `ff-mission-row${fatChocobo.unlocked ? ' is-done' : ''}` }, icon, copy)
+      : el('div', { class: `ff-mission${fatChocobo.unlocked ? ' is-done' : ''}` }, copy);
+  }
+
+  function titanMissionBox(list) {
+    const copy = el('div', {}, el('h3', {}, 'Anger of the Land'),
+      el('p', {}, titanMission.unlocked ? 'Complete. Equip Anger of the Land from Barrett’s Summons menu.'
+        : 'Win 30 Quick or Ranked battles with Barrett Wallace on your team. The wins do not have to be consecutive.'),
+      missionBar(titanMission));
+    return list ? el('section', { id: 'mission-anger-of-the-land', class: `ff-mission-row${titanMission.unlocked ? ' is-done' : ''}` },
+      el('img', { src: 'art/barrett-wallace-titan.png', alt: '' }), copy)
+      : el('div', { class: `ff-mission${titanMission.unlocked ? ' is-done' : ''}` }, copy);
+  }
+
   function renderMissions() {
     const rows = M ? M.list(roster) : [];
-    $('#missions-body').replaceChildren(el('p', { class: 'ff-hint' }, unlockBalance()), ...(rows.length ? rows.map(({ fighter, mission }) => {
+    $('#missions-body').replaceChildren(el('p', { class: 'ff-hint' }, unlockBalance()),
+      el('p', { class: 'ff-hint' }, 'Ranked and Quick battles count toward mission wins and streaks. Practice keeps your current progress.'), fatChocoboMission(true), titanMissionBox(true), ...(rows.length ? rows.map(({ fighter, mission }) => {
       const now = M.progress(missionState, fighter);
       return el('section', { class: `ff-mission-row${now.done ? ' is-done' : ''}` },
         el('img', { src: fighter.portrait, alt: '' }),
@@ -485,7 +592,7 @@
           el('p', { class: 'ff-hint' }, `Reward: ${fighter.name}`), missionBars(now), unlockOffer(fighter),
           !now.done && accessNote(fighter) ? el('p', { class: 'ff-mission-admin' }, accessNote(fighter)) : null));
     }) : [el('p', {}, 'No missions yet.')]),
-    el('p', { class: 'ff-hint' }, 'Mission progress is saved in this browser. Character Unlock Points and purchases are saved to your account.'));
+    el('p', { class: 'ff-hint' }, 'The Dark Elf trial, Barrett’s summon missions, and Character Unlock Points are saved to your account. Other mission progress is saved in this browser.'));
   }
 
   function renderLegend() {
@@ -498,8 +605,8 @@
     view: 'ally', focus: { ally: 0, enemy: 0 }, effectsOf: null, shown: null, lastAetherAnimationTurn: -1 };
   // Ranked and Quick games are against other players (or a stand-in from the shared bot list), through the server.
   // So are private battles, against a player you invited by name (or who invited you).
-  const isOnline = mode => mode === 'ranked' || mode === 'quick' || mode === 'private' || mode === 'tournament';
-  const onlineLabel = mode => (mode === 'ranked' ? 'Ranked' : mode === 'private' ? 'Private battle' : mode === 'tournament' ? 'Tournament' : 'Quick game');
+  const isOnline = mode => ['ranked', 'quick', 'private', 'tournament', 'practice', 'astos-trial'].includes(mode);
+  const onlineLabel = mode => ({ ranked: 'Ranked', private: 'Private battle', tournament: 'Tournament', practice: 'Practice', 'astos-trial': 'Astos trial' }[mode] || 'Quick game');
   const viewSide = () => (battle.mode === 'bot' ? 0 : isOnline(battle.mode) ? battle.side : E.active(battle.game));
   const humanTurn = () => battle.game && battle.game.winner === null && (battle.mode === 'local' || E.active(battle.game) === (isOnline(battle.mode) ? battle.side : 0));
   const unit = ref => E.unitAt(battle.game, ref);
@@ -510,13 +617,16 @@
     .flatMap(entry => E.effectiveSkill(battle.game, battle.game.teams[E.active(battle.game)][entry.slot], entry.skill).cost);
 
   function startMatch() {
+    const privateTeam = hasPrivateFighter(pick.team);
+    if (privateTeam && (pick.mode !== 'bot' || pick.team.length !== 3 || online.queue || online.invite || online.starting)) return;
     if (pick.mode === 'private') return sendInvite();
+    if (pick.mode === 'astos-trial' || (pick.mode === 'bot' && online.me && !privateTeam)) return startSolo(pick.mode === 'bot' ? 'practice' : pick.mode);
     if (isOnline(pick.mode)) return joinQueue(pick.mode);
-    const others = [...roster].sort(() => Math.random() - 0.5).slice(0, 3).map(fighter => fighter.id);
+    const others = roster.filter(fighter => !fighter.mission?.encounter && !isPrivateFighter(fighter.id)).sort(() => Math.random() - 0.5).slice(0, 3).map(fighter => fighter.id);
     battle.mode = pick.mode;
     battle.names = pick.mode === 'bot' ? ['You', 'Computer'] : ['Player 1', 'Player 2'];
     battle.side = 0; battle.online = null; battle.players = null;
-    battle.game = E.create({ teams: [pick.team.slice(), others], roster, firstSide: Math.random() < 0.5 ? 0 : 1 });
+    battle.game = E.create({ teams: [pick.team.slice(), others], roster, barrettSummons: [fatChocobo.summon], firstSide: Math.random() < 0.5 ? 0 : 1 });
     enterBattle();
   }
 
@@ -529,7 +639,8 @@
     Scene.reset();
     battle.cinematicStart = null;
     battle.cinematicEnd = null;
-    if (battle.game.teams.flat().some(unit => unit.fighter.skills.some(skill => skill.cinematic))) window.FFArenaTetra?.preload();
+    const cinematics = new Set(battle.game.teams.flatMap(team => team.flatMap(unit => unit.fighter.skills.map(skill => skill.cinematic))));
+    for (const name of cinematics) if (E.summonPresentation(name)) window.FFArenaTetra?.preload(name);
     $('#select').hidden = true;
     $('#battle').hidden = false;
     $('#battle-end').hidden = true;
@@ -630,9 +741,10 @@
 
   function hpBox(fighterUnit) {
     const hp = hpOf(fighterUnit);
-    const box = el('div', { class: 'ff-hp' }, el('span', {}, 'HP'), el('b', {}, `${hp}/${E.MAX_HP}`),
-      el('div', { class: 'ff-gauge' }, el('i', { style: `width:${hp}%` })));
-    hpColor(box, hp);
+    const max = E.maxHealth(fighterUnit);
+    const box = el('div', { class: 'ff-hp', dataset: { maxHp: String(max) } }, el('span', {}, 'HP'), el('b', {}, `${hp}/${max}`),
+      el('div', { class: 'ff-gauge' }, el('i', { style: `width:${100 * hp / max}%` })));
+    hpColor(box, hp, max);
     const limit = limitGauge(fighterUnit);
     if (limit) {
       box.classList.add('ff-hp-with-limit');
@@ -641,8 +753,8 @@
     return box;
   }
   // Health bar colour blends with health: green at full, yellow at half, red near 0 (hue 120 down to 0).
-  function hpColor(box, hp) {
-    const share = Math.max(0, Math.min(1, hp / E.MAX_HP));
+  function hpColor(box, hp, max) {
+    const share = Math.max(0, Math.min(1, hp / max));
     box.style.setProperty('--hp-h', String(Math.round(share * 120)));
   }
   function setHp(ref, hp) {
@@ -651,9 +763,10 @@
   function setHpOn(card, hp) {
     const box = card.querySelector('.ff-hp');
     if (!box) return;
-    box.querySelector('b').textContent = `${hp}/${E.MAX_HP}`;
-    box.querySelector('.ff-gauge > i').style.width = `${hp}%`;
-    hpColor(box, hp);
+    const max = Number(box.dataset.maxHp) || E.MAX_HP;
+    box.querySelector('b').textContent = `${hp}/${max}`;
+    box.querySelector('.ff-gauge > i').style.width = `${100 * hp / max}%`;
+    hpColor(box, hp, max);
   }
 
   function card(fighterUnit, targetable) {
@@ -869,7 +982,7 @@
     const game = battle.game;
     if (!game) return [];
     const list = shownEffects(fighterUnit);
-    return [el('b', { class: 'ff-tip-title' }, fighterUnit.fighter.name), el('span', { class: 'ff-tip-tag' }, `${hpOf(fighterUnit)}/${E.MAX_HP} health`),
+    return [el('b', { class: 'ff-tip-title' }, fighterUnit.fighter.name), el('span', { class: 'ff-tip-tag' }, `${hpOf(fighterUnit)}/${E.maxHealth(fighterUnit)} health`),
       ...(list.length ? list.map(status => {
         const left = Math.max(1, Math.ceil((status.until - game.turn - (['stealth', 'fog'].includes(status.kind) ? 1 : 0)) / 2));
         return el('p', { class: 'ff-rich ff-tip-line' }, el('b', {}, `${status.skill}: `), statusLine(status), el('span', { class: 'ff-tip-hint' }, ` ${effectTime(status, left)}.`));
@@ -985,7 +1098,7 @@
       const player = battle.players[side];
       stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Level'), el('b', {}, String(player.level))));
     }
-    stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Team health'), el('b', {}, `${health}/${team.length * E.MAX_HP}`)));
+    stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Team health'), el('b', {}, `${health}/${team.reduce((sum, fighterUnit) => sum + E.maxHealth(fighterUnit), 0)}`)));
     stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Standing'), el('b', {}, `${up} of ${team.length}`)));
     // The enemy's aether stays hidden (kito, Dec 27), so you can't read what they can afford.
     if (showsAetherOf(side)) stats.append(el('p', { class: 'pb-opp-stat' }, el('span', {}, 'Aether'), el('b', { class: 'pb-opp-aether' },
@@ -994,7 +1107,7 @@
       type: 'button', class: `pb-opp-char${standing(fighterUnit) ? '' : ' is-dead'}`, 'aria-label': `Read about ${fighterUnit.fighter.name}`,
       onclick: () => phoneCardClick(fighterUnit),
     }, el('img', { src: faceOf(fighterUnit), alt: '' }), nameTile(fighterUnit.fighter.name),
-    el('small', {}, standing(fighterUnit) ? `HP ${hpOf(fighterUnit)}/${E.MAX_HP}` : 'KO')))));
+    el('small', {}, standing(fighterUnit) ? `HP ${hpOf(fighterUnit)}/${E.maxHealth(fighterUnit)}` : 'KO')))));
     return lines;
   }
   function battleAvatar(side) {
@@ -1019,9 +1132,18 @@
     if (!battle.game) return;
     showOpponent();
   }
+  function viewedSkill(fighterUnit, index, effective = false) {
+    const base = fighterUnit.fighter.skills[index];
+    if (!battle.game) return base;
+    // Flee's slot changing to Swarm of Bats would reveal whether Flee is cooling down.
+    if (fighterUnit.side !== viewSide() && base.swap && !base.swapWhile && !base.swapWhen) return base;
+    return effective ? E.effectiveSkill(battle.game, fighterUnit, index) : E.skillAt(battle.game, fighterUnit, index);
+  }
+
   function showSkill(fighterUnit, index) {
-    const skill = battle.game ? E.skillAt(battle.game, fighterUnit, index) : fighterUnit.fighter.skills[index];
-    const live = battle.game ? E.effectiveSkill(battle.game, fighterUnit, index) : skill;
+    const skill = viewedSkill(fighterUnit, index);
+    const live = viewedSkill(fighterUnit, index, true);
+    const ownSkill = !battle.game || fighterUnit.side === viewSide();
     const notes = [];
     if (live.cost.join() !== skill.cost.join() || live.hits > 1) notes.push(`Right now it costs ${live.cost.length ? live.cost.map(cost => AETHER_INFO[cost].name).join(' + ') : 'nothing'}${live.hits > 1 ? ` and casts ${live.hits} times` : ''}.`);
     // Red Mage: her other kind of skill improved this one for this turn.
@@ -1032,7 +1154,7 @@
     const base = fighterUnit.fighter.skills[index];
     if (battle.game && base?.swap && base.swapWhile && skill === base.swap) {
       notes.push(`${modeName(fighterUnit.fighter, base.swapWhile)} is on, so this slot is ${skill.name} instead of ${base.name}.`);
-    } else if (battle.game && base?.swap && skill === base.swap) {
+    } else if (battle.game && ownSkill && base?.swap && skill === base.swap) {
       const left = Math.max(1, Math.ceil(((fighterUnit.readyBy?.[base.id] || 0) - (fighterUnit.side === E.active(battle.game) ? battle.game.turn : battle.game.turn + 1)) / 2));
       notes.push(`${base.name} is cooling down, so this slot is ${skill.name} for ${left} more turn${left === 1 ? '' : 's'}.`);
     }
@@ -1045,15 +1167,15 @@
     if (battle.game && base?.tools) notes.push(`Ninja Tools: slot 3 is ${skill.name} this turn. It changes to another tool next turn.`);
     if (battle.game && skill.requires?.stealth && !E.stealthed(battle.game, fighterUnit) && fighterUnit.alive) notes.push(`Only from Stealth: use Smoke Bomb or Kaginawa first.`);
     // Red Mage's slot 1 (kito, Dec 28): the slot keeps the cooldown of the skill she used there, whichever skill it shows now.
-    const slotLeft = battle.game && base?.jack ? E.cooldownLeft(battle.game, fighterUnit, index) : 0;
+    const slotLeft = battle.game && ownSkill && base?.jack ? E.cooldownLeft(battle.game, fighterUnit, index) : 0;
     if (slotLeft && fighterUnit.alive) notes.push(`Slot 1 is on cooldown for ${slotLeft} more turn${slotLeft === 1 ? '' : 's'}, whichever skill it changes to.`);
     if (battle.game && E.affinityMatch(fighterUnit, skill)) {
       notes.push(`It matches the ${AFFINITY_INFO[fighterUnit.affinity]?.name || fighterUnit.affinity} affinity: ${fighterUnit.fighter.passive.affinityBonus} more damage this turn.`);
     }
-    info(el('h3', {}, `${fighterUnit.fighter.name}: ${skill.name}`), el('p', { class: 'ff-rich' }, rich(skill.description)), itemsLine(skill), skillMeta(live),
+    info(el('h3', {}, `${fighterUnit.fighter.name}: ${skill.name}`), el('p', { class: 'ff-rich' }, rich(skill.description)), itemsLine(skill), skillMeta(live, ownSkill),
       ...notes.map(note => el('p', { class: 'ff-hint ff-now' }, note)));
     phoneMove({ icon: skill.icon, title: skill.name, tag: `${fighterUnit.fighter.name} Skill`,
-      lines: [el('p', { class: 'ff-rich' }, rich(skill.description)), itemsLine(skill), phoneMeta(live),
+      lines: [el('p', { class: 'ff-rich' }, rich(skill.description)), itemsLine(skill), phoneMeta(live, ownSkill),
         ...notes.map(note => el('p', { class: 'ff-hint' }, note))] });
   }
   function showPassive(fighterUnit) {
@@ -1166,11 +1288,11 @@
     return el('span', { class: `ff-costup ${where}`, title: `Costs ${extra} extra random Aether right now`,
       'aria-label': `Costs ${extra} extra random Aether right now` }, `+${extra}`);
   }
-  function phoneMeta(skill) {
+  function phoneMeta(skill, showCooldown = true) {
     if (skill.empty || skill.passive) return null;
     return el('p', { class: 'pb-meta' },
       el('b', {}, 'Cost'), costCrystals(skill.cost), el('i', {}, '|'),
-      el('b', {}, 'Cooldown'), skill.cooldown ? String(skill.cooldown) : 'None', el('i', {}, '|'),
+      showCooldown ? [el('b', {}, 'Cooldown'), skill.cooldown ? String(skill.cooldown) : 'None', el('i', {}, '|')] : null,
       el('b', {}, 'Classes'), classList(skill));
   }
   // The Selected Move box (modern layout) and the classic layout's info box show the same thing. `lines` is a list of
@@ -1320,9 +1442,9 @@
     const enemyView = battle.view === 'enemy';
     const fighterUnit = enemyView ? enemies[battle.focus.enemy] : allies[battle.focus.ally];
     const buttons = fighterUnit.fighter.skills.map((_, index) => {
-      const skill = E.skillAt(game, fighterUnit, index);
-      const live = E.effectiveSkill(game, fighterUnit, index);
-      const cooldown = E.cooldownLeft(game, fighterUnit, index);
+      const skill = viewedSkill(fighterUnit, index);
+      const live = viewedSkill(fighterUnit, index, true);
+      const cooldown = enemyView ? 0 : E.cooldownLeft(game, fighterUnit, index);
       let usable = false;
       const locked = !enemyView && battle.queue.some(entry => entry.slot === fighterUnit.slot);
       if (!enemyView && mine && !locked) {
@@ -1332,7 +1454,7 @@
       const queued = !enemyView && battle.queue.some(entry => entry.slot === fighterUnit.slot && entry.skill === index);
       const pressed = enemyView ? battle.enemyPick === index
         : Boolean(battle.picking && battle.picking.slot === fighterUnit.slot && battle.picking.skill === index);
-      // A skill on cooldown shows its turns left in the middle of its picture (enemies' skills too).
+      // A skill on cooldown shows its turns left in the middle of its picture on your side.
       const cooling = cooldown > 0 && fighterUnit.alive;
       return el('button', {
         type: 'button', 'aria-pressed': String(pressed),
@@ -1349,7 +1471,7 @@
       costUp(skill, live, 'is-phone'), ammoTag(fighterUnit, index, 'is-phone'),
       el('span', { class: 'pb-skill-name' }, skill.name),
       el('span', { class: 'pb-skill-cost' }, costCrystals(live.cost),
-        el('span', {}, cooldown && fighterUnit.alive ? `CD ${cooldown}` : live.cooldown ? `CD ${live.cooldown}` : '—'),
+        enemyView ? null : el('span', {}, cooldown && fighterUnit.alive ? `CD ${cooldown}` : live.cooldown ? `CD ${live.cooldown}` : '—'),
         ...(() => {
           const base = fighterUnit.fighter.skills[index];
           if (!base?.uses || skill !== base) return [];
@@ -1564,8 +1686,8 @@
       const passive = peeked.fighter.passive;
       peek.replaceChildren(el('p', { class: 'cl-peek-hint' }, 'Click on a skill'), el('div', { class: 'cl-peek-row' },
         ...peeked.fighter.skills.map((_, index) => {
-          const skill = E.skillAt(game, peeked, index);
-          const cooldown = E.cooldownLeft(game, peeked, index);
+          const skill = viewedSkill(peeked, index);
+          const cooldown = peeked.side === me ? E.cooldownLeft(game, peeked, index) : 0;
           const cooling = cooldown > 0 && peeked.alive;
           return el('button', { type: 'button', class: `cl-peek-skill${cooling ? ' is-cooling' : ''}`, title: skill.name, 'aria-label': `${peeked.fighter.name}: ${skill.name}`,
             onclick: () => showSkill(peeked, index) }, el('img', { src: skill.icon, alt: '' }),
@@ -1940,9 +2062,17 @@
         const actor = actors.get(key(ref));
         if (actor?.gauge) drawLimit(actor.gauge, actor.unit);
       },
-      tetra(unit, start, title) {
+      tetra(unit, start, title, name, opponents) {
         return window.FFArenaTetra?.play({ actor: actors.get(key(unit))?.node,
-          field: fieldHidden() ? null : $('#pb-scene'), start, title });
+          field: fieldHidden() ? null : $('#pb-scene'), start, title, name,
+          opponents: opponents.map(({ unit, damage, stunned }) => {
+            const { fighter } = unit;
+            const spec = fighter.sprite;
+            const idle = spec && shownOf(unit).stealth && spec.stealthIdle ? spec.stealthIdle
+              : spec?.dual && spec.frames.idle2 && dualOn(unit, spec) ? 'idle2' : 'idle';
+            return { spec, src: spec?.frames[idle] ? spriteSrc(spec, idle) : null, portrait: fighter.portrait,
+              facesRight: (spec?.facing?.[idle] || spec?.faces) === 'right', damage, stunned };
+          }) });
       },
       /** Plays one of `source`'s effect sheets over `target` (Kraken's ink splash on whoever he blinds). */
       overlayOn(source, name, target) {
@@ -2335,6 +2465,29 @@
     }, true);
     document.addEventListener('pointercancel', () => { down = null; last = null; }, true);
   }
+  function watchDialogDoubleTap() {
+    for (const dialog of document.querySelectorAll('dialog.ff-dialog:not(#handoff)')) {
+      let last = null;
+      dialog.addEventListener('close', () => { last = null; });
+      dialog.addEventListener('click', event => {
+        const bounds = dialog.getBoundingClientRect();
+        const { clientX: x, clientY: y, timeStamp: t } = event;
+        const outside = x < bounds.left || x >= bounds.right || y < bounds.top || y >= bounds.bottom;
+        if (!dialog.open || event.target !== dialog || !outside || event.detail === 0) {
+          last = null;
+          return;
+        }
+        if (last && t - last.t <= DOUBLE_TAP_MS && Math.hypot(x - last.x, y - last.y) <= 36) {
+          last = null;
+          if (typeof dialog.requestClose === 'function') dialog.requestClose();
+          else if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
+          return;
+        }
+        last = { x, y, t };
+      });
+    }
+  }
+
   // A line in the Selected Move box after a skill is put on someone, saying how to take it back.
   function cancelTip(fighterUnit) {
     const whose = fighterUnit && fighterUnit.side === viewSide() ? 'your' : 'the enemy';
@@ -2431,7 +2584,7 @@
     }
     if (fighterUnit.fighter.passive && standing(fighterUnit)) return showPassive(fighterUnit);
     info(el('h3', {}, fighterUnit.fighter.name), el('p', { class: 'ff-info-title' }, titleOf(fighterUnit.fighter)), el('p', { class: 'ff-rich' }, rich(fighterUnit.fighter.description)),
-      el('p', { class: 'ff-hint' }, `${hpOf(fighterUnit)}/${E.MAX_HP} health${standing(fighterUnit) ? '' : ' · defeated'}`));
+      el('p', { class: 'ff-hint' }, `${hpOf(fighterUnit)}/${E.maxHealth(fighterUnit)} health${standing(fighterUnit) ? '' : ' · defeated'}`));
   }
 
   // ---- Turns -----------------------------------------------------------------------------------
@@ -2800,7 +2953,7 @@
       if (able.length) misses.set(event, able);
     });
     let interrupted = null; // who is standing mid-step until the counter has hit back
-    for (const event of events) {
+    for (const [at, event] of events.entries()) {
       if (battle.game !== game) return;
       // A stolen Mana Potion: the Thief drinks it, then the Aether it took shows as +1 of its colour over him
       // (then the gem flies as for any stolen Aether).
@@ -2813,7 +2966,8 @@
           // An Invisible skill (Kraken's Tentacle Counter) is hidden from the other team: they don't see it used.
           if (event.invisible && event.actor.side !== viewSide()) { recentMove = null; break; }
           const actor = unit(event.actor);
-          const skill = allSkills(actor.fighter).find(entry => entry.id === event.skillId) || actor.fighter.skills[event.skill];
+          const base = allSkills(actor.fighter).find(entry => entry.id === event.skillId) || actor.fighter.skills[event.skill];
+          const skill = event.aiming ? {...base,anim:event.aiming,icon:'art/ranger-'+event.aiming+'-px36.png',projectile:null} : base;
           info(el('h3', {}, event.chained ? `${skill.name} chains to another enemy` : event.bounced ? `${skill.name} bounces to another enemy` : event.again ? `${skill.name} strikes again` : `${actor.fighter.name} uses ${skill.name}`),
             el('p', { class: 'ff-rich' }, rich(skill.description)), itemsLine(skill));
           battle.recent = battle.recent || [];
@@ -2836,12 +2990,26 @@
           }
           $('#announce').textContent = `${actor.fighter.name} uses ${skill.name}.`;
           fx(() => window.FFArenaSfx?.skill(skill)); // the skill's sound from the pack (sfx.js)
-          if (event.cinematic === 'tetra-disaster') {
+          const presentation = event.cinematic && E.summonPresentation(event.cinematic);
+          if (presentation) {
             stopTimer();
             const start = battle.cinematicStart ?? performance.now();
-            const { duration } = E.TETRA_PRESENTATION;
-            battle.cinematicEnd = start + duration;
-            await Scene.tetra(actor, start, skill.name);
+            battle.cinematicEnd = start + presentation.duration;
+            const opponents = [];
+            if (event.cinematic === 'fat-chocobo' || event.cinematic === 'anger-of-the-land') {
+              const outcomes = [];
+              for (const item of events.slice(at + 1)) {
+                if (item.type === 'cast') break;
+                if (item.skill === skill.name && item.target) outcomes.push(item);
+              }
+              for (const foe of game.teams[1 - actor.side].filter(standing)) {
+                const affected = outcomes.filter(item => refKey(item.target) === refKey(foe));
+                opponents.push({ unit: foe,
+                  damage: affected.filter(item => item.type === 'damage').reduce((total, item) => total + item.amount, 0),
+                  stunned: affected.some(item => item.type === 'status' && item.kind === 'stun') });
+              }
+            }
+            await Scene.tetra(actor, start, skill.name, event.cinematic, opponents);
             if (battle.game !== game) return;
             break;
           }
@@ -2867,7 +3035,7 @@
             const spec = unit(event.target)?.fighter.sprite;
             hurting.set(shownKey(event.target), fx(() => Scene.play(event.target, spec?.heavy && event.amount >= spec.heavy ? 'heavy' : 'hurt')));
           }
-          if (recentMove?.skill !== 'Tetra Disaster (Summon)') await wait(260);
+          if (!['Tetra Disaster (Summon)', 'The Fat Chocobo', 'Anger of the Land'].includes(recentMove?.skill)) await wait(260);
           break;
         case 'steelskinEnd':
           await within(fx(() => Scene.play(event.target, 'release')), 650);
@@ -3069,7 +3237,7 @@
           await aetherMoves(event, recentMove, ticks);
           break;
         case 'cooldowns':
-          if (event.delayed) number(event.target, `+${event.turns} COOLDOWN`, 'small');
+          if (event.delayed) number(event.target, event.target.side === viewSide() ? `+${event.turns} COOLDOWN` : 'COOLDOWN EXTENDED', 'small');
           await wait(event.delayed ? 220 : 0);
           break;
         case 'wake':
@@ -3475,9 +3643,10 @@
     fx(() => window.BattleFX?.defeat(losers));
     const solo = battle.mode !== 'local';
     const won = solo ? game.winner === viewSide() : true;
-    if (battle.mode === 'bot') { reportPractice(game, won); }
-    // Missions: a practice, Quick or Ranked win with a job character on your team counts toward the Vampire Lord.
-    const moved = M && battle.mode !== 'tournament' ? M.recordBattle(missionState, { roster, team: game.teams[viewSide()].map(fighterUnit => fighterUnit.id), mode: battle.mode, won, level: unlockAccount?.level || 1 }) : [];
+    const privateBattle = game.teams[0].some(fighterUnit => isPrivateFighter(fighterUnit.id));
+    if (battle.mode === 'bot' && !privateBattle) { reportPractice(game, won); }
+    // Mission goals and streaks are updated only for qualifying Ranked and Quick battles.
+    const moved = M && battle.mode !== 'tournament' && !privateBattle ? M.recordBattle(missionState, { roster, team: game.teams[viewSide()].map(fighterUnit => fighterUnit.id), mode: battle.mode, won, level: unlockAccount?.level || 1 }) : [];
     if (moved.length) M.save(missionState);
     defaultInfo();
     $('#end-title').textContent = solo ? (won ? 'VICTORY' : 'DEFEAT') : `${battle.names[game.winner].toUpperCase()} WINS`;
@@ -3486,7 +3655,9 @@
       : `${battle.names[game.winner]} takes the battle.`;
     $('#end-ranked').replaceChildren();
     $('#end-unlock-points').replaceChildren();
-    if (['ranked', 'quick'].includes(battle.mode)) showOnlineResult(battle.online?.id);
+    $('#end-trial-note').textContent = '';
+    $('#end-trial').hidden = true;
+    if (['ranked', 'quick', 'practice', 'astos-trial'].includes(battle.mode)) showOnlineResult(battle.online?.id);
     $('#end-mission').replaceChildren(...moved.map(entry => el('p', { class: `ff-end-mission${entry.justDone ? ' is-done' : ''}` },
       entry.justDone ? `Mission complete! ${entry.fighter.name} is unlocked.` : entry.each ? `Mission: ${entry.count} of ${entry.goal} character streaks complete for ${entry.fighter.name}.` : entry.reset ? `Mission: the wins in a row toward ${entry.fighter.name} start again.`
         : `Mission: ${entry.count} of ${entry.goal} wins toward ${entry.fighter.name}.`,
@@ -3504,7 +3675,7 @@
   // matchmaking.cjs on the server matches two queued players, or a stand-in from the shared bot list once
   // nobody has turned up. It keeps the battle's seed and every turn; this page builds the same battle from
   // them, sends its own turns and plays the other player's as they arrive.
-  const online = { me: null, queue: null, error: '', poll: null,
+  const online = { me: null, queue: null, error: '', poll: null, soloStarting: false,
     // Private battles: the invite you sent, the invites sent to you, the player you picked and the search.
     invite: null, invites: [], privateTo: null, players: null, search: '', searchSeq: 0, searchTimer: null };
   async function api(path, body) {
@@ -3564,7 +3735,10 @@
     } else if (online.invite) {
       $('#queue-text').textContent = `Waiting for ${online.invite.to} to answer… ${clock(online.invite.waited)}`;
     }
-    document.querySelectorAll('#modes button').forEach(button => { button.disabled = Boolean(online.queue || online.invite); });
+    const privateTeam = hasPrivateFighter(pick.team);
+    document.querySelectorAll('#modes button').forEach(button => {
+      button.disabled = Boolean(online.queue || online.invite) || (privateTeam && button.dataset.mode !== 'bot');
+    });
     renderPrivate();
     renderInvites();
     renderResetStats();
@@ -3664,7 +3838,7 @@
   function renderInvites() {
     const box = $('#invite-list');
     if (!box) return;
-    const ready = pick.team.length === 3;
+    const ready = pick.team.length === 3 && !hasPrivateFighter(pick.team);
     // Drawn again only when something on them changes, so the cards don't flash each time the page checks in.
     const key = JSON.stringify([ready, online.invites.map(invite => [invite.from, invite.level, invite.avatarUrl])]);
     if (box.dataset.key === key) return;
@@ -3680,7 +3854,7 @@
   }
   async function answerInvite(from, yes) {
     online.error = '';
-    if (yes && pick.team.length !== 3) return;
+    if (yes && (pick.team.length !== 3 || hasPrivateFighter(pick.team))) return;
     online.invites = online.invites.filter(invite => invite.from !== from);
     renderMatchBar();
     const result = await api(yes ? 'accept' : 'decline', yes ? { from, team: pick.team.slice() } : { from });
@@ -3694,6 +3868,8 @@
     const state = given || (await api('state')).body;
     if (!state || !state.me) return;
     online.me = state.me;
+    syncTrial(state.astosTrial);
+    syncBarrettSummons(state.fatChocobo, state.titan);
     syncUnlocks(state.unlocks);
     online.queue = state.queue;
     const hadInvites = online.invites.map(invite => invite.from).join();
@@ -3712,6 +3888,17 @@
     renderMatchBar();
     // Keep checking while you wait, and every few seconds on character select so invites sent to you show up.
     online.poll = setTimeout(() => showOnlineState(), online.queue || online.invite ? 1500 : 4000);
+  }
+
+  async function startSolo(mode) {
+    if (online.soloStarting || pick.team.length !== 3) return;
+    online.soloStarting = true;
+    online.error = '';
+    renderMatchBar();
+    const result = await api('solo', { mode, team: pick.team.slice() });
+    online.soloStarting = false;
+    if (!result.ok) { online.error = result.body?.error || 'Could not start the battle.'; renderMatchBar(); return; }
+    showOnlineState(result.body);
   }
 
   async function joinQueue(mode) {
@@ -3741,7 +3928,8 @@
   }
 
   function pendingPresentation(view) {
-    return view.actions.at(-1)?.presentationAt + E.TETRA_PRESENTATION.duration > view.serverTime;
+    const action = view.actions.at(-1);
+    return action?.presentationAt + (action?.presentationDuration ?? E.TETRA_PRESENTATION.duration) > view.serverTime;
   }
 
   async function startOnlineMatch(view) {
@@ -3757,7 +3945,7 @@
     const resumed = pendingPresentation(view);
     const revision = view.actions.length - Number(resumed);
     battle.online = { id: view.id, revision, endsAt: receivedAt + view.turnEndsIn, roster: fighters, competition: view.competition };
-    battle.game = E.replay({ teams: view.teams, roster: fighters, seed: view.seed, firstSide: view.firstSide, actions: view.actions.slice(0, revision) });
+    battle.game = E.replay({ ...view, roster: fighters, actions: view.actions.slice(0, revision) });
     enterBattle(resumed ? () => {
       battle.busy = true;
       const elapsed = Date.now() - receivedAt;
@@ -3843,11 +4031,13 @@
       $('#end-ranked').replaceChildren();
       $('#end-unlock-points').replaceChildren();
       $('#end-mission').replaceChildren();
+      $('#end-trial-note').textContent = '';
+      $('#end-trial').hidden = true;
       $('#battle-end').hidden = false;
       return;
     }
     if (!battle.online.roster) battle.online.roster = await matchRoster(view);
-    battle.game = E.replay({ teams: view.teams, roster: battle.online.roster, seed: view.seed, firstSide: view.firstSide, actions: view.actions });
+    battle.game = E.replay({ ...view, roster: battle.online.roster });
     Object.assign(battle.online, { revision: view.actions.length, endsAt: Date.now() + view.turnEndsIn });
     battle.queue = []; battle.exchanges = []; battle.picking = null; battle.busy = false; battle.shown = null;
     Scene.reset();
@@ -3860,14 +4050,42 @@
 
   // After a Ranked battle: the experience it gave or took and your record now.
   async function showOnlineResult(id) {
+    const wasReady = Boolean(missionState.astosTrial?.ready);
+    const hadFatChocobo = fatChocobo.unlocked;
+    const hadTitan = titanMission.unlocked;
     for (let attempt = 0; attempt < 5; attempt++) {
       const result = await api('state');
       const view = result.body?.match;
       if (result.ok) {
         online.me = result.body.me;
+        syncTrial(result.body.astosTrial);
+        syncBarrettSummons(result.body.fatChocobo, result.body.titan);
         syncUnlocks(result.body.unlocks);
       }
-      if (!view || view.id !== id) return;
+      if (!view || view.id !== id || battle.online?.id !== id) return;
+      if (fatChocobo.unlocked && !hadFatChocobo) {
+        $('#end-mission').replaceChildren(el('p', {}, 'The Fat Chocobo is unlocked. Open Summons on Barrett’s character panel to choose which summon to use.'));
+      }
+      if (titanMission.unlocked && !hadTitan) {
+        $('#end-mission').append(el('p', {}, 'Anger of the Land is unlocked. Equip it from Barrett’s Summons menu.'));
+      }
+      const trial = result.body.astosTrial;
+      if (trial?.ready && !wasReady) {
+        $('#end-trial-note').textContent = 'The Dark Elf trial is ready. Choose your team to face Astos.';
+        $('#end-trial').hidden = false;
+      }
+      if (view.mode === 'astos-trial') {
+        if (view.winner !== view.side) {
+          $('#end-trial-note').textContent = 'The trial is still open. You can choose a different team and try again.';
+          $('#end-trial').hidden = false;
+          return;
+        }
+        if (trial?.cleared) {
+          $('#end-trial-note').textContent = 'The Dark Elf trial is complete. Astos is unlocked.';
+          return;
+        }
+      }
+      if (view.mode === 'practice') return;
       const points = view.result?.unlockPoints;
       if (points) $('#end-unlock-points').textContent = points.earned
         ? `+${points.earned} Character Unlock Points`
@@ -3920,12 +4138,13 @@
 
   // A character's kit in a news post, laid out like the character select shows it.
   // `only`: a list of skill ids (a Rework's news post shows only the skills it changed).
-  function kitCard(id, only = null, includePassive = false) {
+  function kitCard(id, only = null, includePassive = false, summon = null) {
     const fighter = byId.get(id);
     if (!fighter) return null;
     const entries = [
       ...(fighter.passive && (!only || includePassive) ? [{ ...fighter.passive, passive: true }] : []),
-      ...allSkills(fighter).filter(skill => !only || only.includes(skill.id)),
+      ...allSkills(fighter).filter(skill => !only || only.includes(skill.id))
+        .map(skill => summon && skill.id === FAT_CHOCOBO_ID ? E.barrettSummonSkill(skill, summon) : skill),
     ];
     return el('section', { class: 'ff-news-kit' },
       fighter.render ? el('img', { class: 'ff-news-render', src: fighter.render, alt: fighter.name }) : null,
@@ -3940,7 +4159,7 @@
   // A short part of a post: a title and a line or a few points, with a picture or a character's kit.
   function newsSection(section) {
     if (section.character) {
-      const card = kitCard(section.character, section.skills, section.passive);
+      const card = kitCard(section.character, section.skills, section.passive, section.summon || (section.fatChocobo ? 'fat-chocobo' : null));
       // The section's short line takes the place of the character's longer description.
       if (card && section.text) card.querySelector('.ff-news-kit-head p:not(.ff-news-unlock)').textContent = section.text;
       return card;
@@ -4008,6 +4227,7 @@
     document.querySelector('#modes [data-mode="private"]').addEventListener('click', () => { online.players = null; searchPlayers(); });
     showOnlineState();
     $('#surrender-cancel').addEventListener('click', () => $('#surrender-confirm').close());
+    $('#end-trial').addEventListener('click', chooseTrial);
     $('#end-continue').addEventListener('click', () => {
       const tournament = battle.online?.competition?.tournament;
       if (!tournament) return backToSelect();
@@ -4018,7 +4238,9 @@
       $('#news-dialog').showModal();
       window.FFArenaNewsPosts?.refresh().then(renderNews);
     });
+    $('#barrett-summon-form').addEventListener('submit', equipBarrettSummon);
     $('#open-missions').addEventListener('click', () => { renderMissions(); $('#missions-dialog').showModal(); });
+    if (['fat-chocobo', 'anger-of-the-land'].includes(new URLSearchParams(location.search).get('mission'))) $('#open-missions').click();
     document.querySelectorAll('dialog [data-close]').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape' && battle.picking) { battle.picking = null; sfx('cancel'); renderBattle(); return; }
@@ -4027,6 +4249,7 @@
     });
     $('#pb-confirm').addEventListener('click', pressReady);
     watchDoubleTap();
+    watchDialogDoubleTap();
     // Phones: the music and sound controls open in their own window (the Selected Move box keeps its room).
     $('#pb-sound-open')?.addEventListener('click', () => $('#sound-dialog').showModal());
     $('#pb-view-ally').addEventListener('click', () => { battle.view = 'ally'; renderBattle(); });

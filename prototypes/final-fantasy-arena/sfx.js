@@ -35,6 +35,10 @@
   // from the Character Maker, say) plays the sound for its damage class.
   const SKILL_FOLDER = 'audio/sfx/skills/';
   const SKILL_SOUNDS = {
+    'ranger-aimed-arrow': 'hit',
+    'ranger-barrage': 'big-hit',
+    'ranger-boomerang': 'hit',
+    'ranger-roll': 'haste',
     'barrett-wallace-gatling-gun': 'rapid-hits',
     'barrett-wallace-catastrophe': 'big-hit',
     'barrett-wallace-steelskin': 'shield-guard',
@@ -219,7 +223,11 @@
     'tiamat-magic-resistance': 'shield-guard',
     'tiamat-wind-crystal': 'mind-blast',
   };
-  const skillFile = skill => SKILL_SOUNDS[skill?.id] || LEGACY_SKILL_SOUNDS[skill?.id]
+  const ENCOUNTER_SKILL_SOUNDS = {
+    'piscodemon-beam': 'black-magic', 'piscodemon-tentacle': 'big-claw', 'piscodemon-slam': 'big-hit',
+    'piscodemon-shield': 'shield-guard', 'piscodemon-mending': 'heal',
+  };
+  const skillFile = skill => ENCOUNTER_SKILL_SOUNDS[skill?.id] || SKILL_SOUNDS[skill?.id] || LEGACY_SKILL_SOUNDS[skill?.id]
     || CLASS_SOUNDS[(skill?.classes || []).find(name => CLASS_SOUNDS[name])] || CLASS_SOUNDS.Physical;
   const skillSounds = {}; // file -> decoded sound, or an audio element without Web Audio
   const skillLoads = {};

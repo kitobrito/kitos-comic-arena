@@ -11,6 +11,7 @@ const createMatchmaking = require('../prototypes/final-fantasy-arena/matchmaking
 const E = require('../prototypes/final-fantasy-arena/engine.js');
 const { roster } = require('../prototypes/final-fantasy-arena/roster.js');
 const M = require('../prototypes/final-fantasy-arena/missions.js');
+const AstosTrial = require('../prototypes/final-fantasy-arena/astos-trial.cjs');
 
 // A tiny users collection and a clock the test moves by hand.
 function setup({ bots = null } = {}) {
@@ -173,7 +174,7 @@ test('nobody else queued: a stand-in from the shared bot list takes the seat and
   assert.equal(state.result.change, null, 'Quick games keep no record');
 });
 
-test('all six job upgrades count Ranked and Quick wins, while Practice still counts for the boss missions', () => {
+test('all six job upgrades count Ranked and Quick wins while Astos qualification is tracked separately', () => {
   const jobTeams = [
     { team: ['warrior', 'monk', 'thief'], missions: ['knight', 'master', 'ninja'] },
     { team: ['black-mage', 'white-mage', 'red-mage'], missions: ['black-wizard', 'white-wizard', 'red-wizard'] },
@@ -182,9 +183,9 @@ test('all six job upgrades count Ranked and Quick wins, while Practice still cou
     const record = (state, mode) => M.recordBattle(state, { roster, team, mode, won: true, level: 1 }).map(entry => entry.fighter.id);
     const state = M.fresh();
     for (const mode of ['local', 'private', 'tournament']) assert.deepEqual(record(state, mode), []);
-    assert.deepEqual(record(state, 'bot'), ['astos']);
-    assert.deepEqual(record(state, 'quick').sort(), ['astos', ...missions].sort());
-    assert.deepEqual(record(state, 'ranked').sort(), ['astos', ...missions].sort());
+    assert.deepEqual(record(state, 'bot'), []);
+    assert.deepEqual(record(state, 'quick').sort(), missions.slice().sort());
+    assert.deepEqual(record(state, 'ranked').sort(), missions.slice().sort());
     for (const id of missions) assert.equal(state.wins[id], 2);
   }
 });
@@ -445,7 +446,7 @@ test('character purchases require the mission rank and charge its tier once', as
 test('mission progress starts at the required rank and earned unlocks survive a later rank drop', () => {
   const vampire = roster.find(fighter => fighter.id === 'vampire-lord');
   const state = M.fresh();
-  state.done.push('astos');
+  state.astosTrial = { cleared: true };
   const battle = { roster, team: ['thief'], mode: 'ranked', won: true };
   M.recordBattle(state, { ...battle, level: 5 });
   assert.equal(M.progress(state, vampire).count, 0);
@@ -466,4 +467,166 @@ test('the visual redesign recognizes earlier unlocks and saved teams for Warrior
   const queued = await call('kito', 'POST', '/queue', { mode: 'ranked', team: savedTeam });
   assert.equal(queued.statusCode, 200);
   assert.equal(queued.body.queue.mode, 'ranked');
+});
+
+test('only a server-confirmed trial victory unlocks Astos, even for an admin with an old purchase', async () => {
+  const { call, clock, users } = setup();
+  const oldTeam = ['astos', 'monk', 'thief'];
+  users.get('kito').finalFantasyArena = {
+    characterUnlocks: { points: 500, purchased: ['astos'] }, fatChocobo: { streak: 3 }, titanSummon: { wins: 7 },
+  };
+  const start = (mode, team = unlockTeam) => call('kito', 'POST', '/solo', { mode, team });
+  assert.equal((await call('kito', 'GET', '/state')).body.unlocks.purchased.includes('astos'), false);
+  assert.equal((await call('kito', 'POST', '/unlock-character', { id: 'astos' })).statusCode, 403);
+  assert.equal((await call('kito', 'POST', '/queue', { mode: 'ranked', team: oldTeam })).statusCode, 403);
+  assert.equal((await start('astos-trial')).statusCode, 403);
+  await surrenderGame(call, 'quick', 'ash', 'kito');
+  assert.equal((await call('kito', 'GET', '/state')).body.astosTrial.streak, 1);
+  await surrenderGame(call, 'quick', 'kito', 'ash');
+  assert.equal((await call('kito', 'GET', '/state')).body.astosTrial.streak, 0);
+
+  // In the settlement fixture, use a free practice skill to make battle outcomes deterministic.
+  const warrior = roster.find(fighter => fighter.id === 'warrior');
+  const saved = warrior.skills[0];
+  warrior.skills[0] = { ...saved, cost: [], target: 'enemies', classes: ['Mental', 'Instant'],
+    effects: [{ type: 'damage', amount: 500 }] };
+  try {
+    async function startPlayerFirst(mode, team) {
+      for (let attempt = 0; attempt < 40; attempt++) {
+        const battle = await start(mode, team);
+        assert.equal(battle.statusCode, 200, JSON.stringify(battle.body));
+        const { match } = battle.body;
+        if (match.firstSide === 0) return match;
+        const ended = await call('kito', 'POST', '/surrender', { match: match.id });
+        assert.equal(ended.statusCode, 200);
+      }
+      assert.fail('No player-first seed was generated.');
+    }
+    const win = match => call('kito', 'POST', '/turn', { match: match.id, revision: match.actions.length,
+      action: { plan: [{ slot: 0, skill: 0 }], exchanges: [], payment: [] } });
+    await surrenderGame(call, 'quick', 'ash', 'kito');
+    const practiceTeam = ['warrior', 'monk', 'barrett-wallace'];
+    const practice = await win(await startPlayerFirst('practice', practiceTeam));
+    assert.equal(practice.statusCode, 200, JSON.stringify(practice.body));
+    assert.equal(practice.body.astosTrial.streak, 1, 'the Practice win does not add to the trial streak');
+    assert.equal(practice.body.fatChocobo.count, 3);
+    assert.equal(practice.body.titan.count, 7);
+    const training = await start('practice', practiceTeam);
+    const lostPractice = await call('kito', 'POST', '/surrender', { match: training.body.match.id });
+    assert.equal(lostPractice.body.astosTrial.streak, 1, 'a Practice loss does not reset the trial streak');
+    assert.equal(lostPractice.body.fatChocobo.count, 3);
+    assert.equal(lostPractice.body.titan.count, 7);
+    assert.equal((await start('astos-trial')).statusCode, 403);
+    await surrenderGame(call, 'ranked', 'ash', 'kito');
+    const ready = (await call('kito', 'GET', '/state')).body.astosTrial;
+    assert.deepEqual(ready, { goal: 2, streak: 2, ready: true, cleared: false });
+
+    const trial = await start('astos-trial');
+    assert.equal(trial.statusCode, 200);
+    assert.deepEqual(trial.body.match.teams[1], ['piscodemon-shield', 'astos', 'piscodemon-mending']);
+    // Check the live bot's chosen turn against the encounter planner before any unlock.
+    let opening = (await call('kito', 'GET', '/state?roster=1')).body.match;
+    if (opening.firstSide === 0) {
+      const passed = await call('kito', 'POST', '/turn', { match: opening.id, revision: 0,
+        action: { plan: [], exchanges: [], payment: [] } });
+      assert.equal(passed.statusCode, 200);
+      opening = (await call('kito', 'GET', '/state?roster=1')).body.match;
+    }
+    const expected = AstosTrial.plan(E.replay(opening));
+    clock.now += 1000;
+    const acted = (await call('kito', 'GET', '/state')).body.match.actions.at(-1);
+    assert.deepEqual({ plan: acted.plan, payment: acted.payment }, expected);
+    assert.equal((await call('kito', 'POST', '/surrender', { match: trial.body.match.id })).body.astosTrial.cleared, false);
+
+    const won = await win(await startPlayerFirst('astos-trial'));
+    assert.equal(won.statusCode, 200);
+    assert.equal(won.body.match.winner, 0);
+    assert.equal(won.body.astosTrial.cleared, true);
+    assert.equal((await call('kito', 'GET', '/state')).body.astosTrial.cleared, true);
+    assert.equal((await call('kito', 'POST', '/queue', { mode: 'quick', team: oldTeam })).statusCode, 200);
+  } finally { warrior.skills[0] = saved; }
+});
+
+test('The Fat Chocobo requires eight verified wins with Barrett and equips only the account that earned it', async () => {
+  const { call } = setup();
+  const team = ['barrett-wallace', 'monk', 'thief'];
+  const join = async (name, picked) => call(name, 'POST', '/queue', { mode: 'quick', team: picked });
+  const result = async (winner, picked) => {
+    assert.equal((await join('kito', picked)).statusCode, 200);
+    const { body: { match } } = await join('ash', team);
+    assert.ok(match);
+    const ended = await call(winner === 'kito' ? 'ash' : 'kito', 'POST', '/surrender', { match: match.id });
+    assert.equal(ended.statusCode, 200);
+    return match;
+  };
+  const equip = (user, summon) => call(user, 'POST', '/barrett-summon', { summon });
+  assert.equal((await equip('kito', 'fat-chocobo')).statusCode, 403);
+  assert.equal((await equip('kito', 'unknown')).statusCode, 400);
+  await result('kito', team);
+  assert.equal((await call('kito', 'GET', '/state')).body.fatChocobo.count, 1);
+  await result('ash', team);
+  assert.equal((await call('kito', 'GET', '/state')).body.fatChocobo.count, 0);
+  await result('kito', unlockTeam);
+  assert.equal((await call('kito', 'GET', '/state')).body.fatChocobo.count, 0);
+  for (let n = 1; n <= 8; n++) {
+    const battle = await result('kito', team);
+    assert.deepEqual(battle.fatChocobo, [false, false]);
+    const state = (await call('kito', 'GET', '/state')).body;
+    assert.deepEqual(state.fatChocobo, { count: n, goal: 8, unlocked: n === 8, summon: n === 8 ? 'fat-chocobo' : 'tetra-disaster' });
+    assert.deepEqual((await call('kito', 'GET', '/state')).body.fatChocobo, state.fatChocobo);
+  }
+  await join('kito', team);
+  const { body: { match } } = await join('ash', team);
+  assert.deepEqual(match.fatChocobo, [true, false]);
+  const full = (await call('ash', 'GET', '/state?roster=1')).body.match;
+  const game = E.replay(full);
+  assert.equal(E.skillAt(game, game.teams[0][0], 2).name, 'The Fat Chocobo');
+  assert.equal(E.skillAt(game, game.teams[1][0], 2).name, 'Tetra Disaster (Summon)');
+  assert.equal((await equip('ash', 'fat-chocobo')).statusCode, 403);
+  const equipped = await equip('kito', 'tetra-disaster');
+  assert.deepEqual(equipped.body.fatChocobo, { count: 8, goal: 8, unlocked: true, summon: 'tetra-disaster' });
+  const stillPlaying = (await call('kito', 'GET', '/state')).body;
+  assert.deepEqual(stillPlaying.match.fatChocobo, [true, false], 'changes wait until the next battle');
+  assert.equal(stillPlaying.fatChocobo.summon, 'tetra-disaster');
+  await call('ash', 'POST', '/surrender', { match: match.id });
+  const next = await result('kito', team);
+  assert.deepEqual(next.fatChocobo, [false, false]);
+
+  await join('kito', team);
+  assert.equal((await equip('kito', 'fat-chocobo')).statusCode, 200);
+  const queuedMatch = (await join('ash', team)).body.match;
+  assert.deepEqual(queuedMatch.fatChocobo, [true, false], 'a queued player can equip before matching');
+});
+
+test('Anger of the Land unlocks after 30 total wins with Barrett and remains a separate summon choice', async () => {
+  const { call, users } = setup();
+  const team = ['barrett-wallace', 'monk', 'thief'];
+  users.get('kito').finalFantasyArena = { fatChocobo: { streak: 8 }, titanSummon: { wins: 28 } };
+  const equip = summon => call('kito', 'POST', '/barrett-summon', { summon });
+  const join = (who, picked) => call(who, 'POST', '/queue', { mode: 'quick', team: picked });
+  async function finish(winner, picked) {
+    assert.equal((await join('kito', picked)).statusCode, 200);
+    const { body: { match } } = await join('ash', team);
+    assert.equal((await call(winner === 'kito' ? 'ash' : 'kito', 'POST', '/surrender', { match: match.id })).statusCode, 200);
+    return (await call('kito', 'GET', '/state')).body;
+  }
+  assert.equal((await equip('anger-of-the-land')).statusCode, 403);
+  assert.equal((await finish('kito', team)).titan.count, 29);
+  assert.equal((await finish('ash', team)).titan.count, 29, 'a loss does not reset total wins');
+  assert.equal((await finish('kito', unlockTeam)).titan.count, 29);
+  const unlocked = await finish('kito', team);
+  assert.deepEqual(unlocked.titan, { count: 30, goal: 30, unlocked: true });
+  assert.equal(unlocked.fatChocobo.summon, 'fat-chocobo', 'unlocking Titan does not change the equipped summon');
+  assert.equal((await equip('anger-of-the-land')).body.fatChocobo.summon, 'anger-of-the-land');
+  await join('kito', team);
+  await join('ash', team);
+  const match = (await call('ash', 'GET', '/state?roster=1')).body.match;
+  const game = E.replay(match);
+  const titanSkill = E.skillAt(game, game.teams[0][0], 2);
+  const tetra = E.skillAt(game, game.teams[1][0], 2);
+  assert.equal(titanSkill.name, 'Anger of the Land');
+  assert.equal(titanSkill.cinematic, 'anger-of-the-land');
+  assert.deepEqual(titanSkill.effects, tetra.effects);
+  assert.deepEqual(titanSkill.cost, tetra.cost);
+  assert.equal(tetra.name, 'Tetra Disaster (Summon)');
 });

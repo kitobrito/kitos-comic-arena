@@ -38,6 +38,11 @@
   function progress(state, fighter) {
     const mission = fighter.mission;
     if (!mission) return { count: 0, goal: 0, done: true };
+    if (mission.encounter) {
+      const trial = state.astosTrial;
+      const goal = trial?.goal ?? (mission.streak || mission.wins);
+      return { count: trial?.streak || 0, goal, done: Boolean(trial?.cleared), ready: Boolean(trial?.ready) };
+    }
     if (mission.each) {
       const each = eachProgress(state, mission);
       const complete = each.filter(entry => entry.count >= entry.goal).length;
@@ -45,20 +50,26 @@
     }
     const count = Math.min(mission.wins, state.wins[mission.id] || 0);
     const streak = mission.streak ? { count: Math.min(mission.streak, state.wins[`${mission.id}:streak`] || 0), goal: mission.streak } : null;
-    const eligible = !mission.requiresMission || state.done.includes(mission.requiresMission) || Boolean(state.purchased?.includes(mission.requiresMission));
+    const eligible = mission.requiresMission === 'astos' ? Boolean(state.astosTrial?.cleared)
+      : !mission.requiresMission || state.done.includes(mission.requiresMission) || Boolean(state.purchased?.includes(mission.requiresMission));
     return { count, goal: mission.wins, ...(streak ? { streak } : {}),
       done: state.done.includes(mission.id) || (eligible && count >= mission.wins && (!streak || streak.count >= streak.goal)) };
   }
 
   /** Whether a fighter can be picked: no mission, or its mission is done. */
-  const unlocked = (state, fighter, level) => !fighter.mission || state.purchased?.includes(fighter.id) ||
-    state.done.includes(fighter.mission.id) || (rankEligible(fighter.mission, level) && progress(state, fighter).done);
+  const unlocked = (state, fighter, level) => fighter.mission?.encounter ? Boolean(state.astosTrial?.cleared)
+    : !fighter.mission || state.purchased?.includes(fighter.id) || state.done.includes(fighter.mission.id) ||
+      (rankEligible(fighter.mission, level) && progress(state, fighter).done);
 
   /**
-   * A finished battle. Only a practice, Quick or Ranked win counts (not a local game, where both players are you), and only for missions whose group (job characters) was on the winning
-   * team. Returns what moved: [{ fighter, count, goal, done, justDone }].
+   * A finished Ranked or Quick battle counts if the required characters or groups were on the team. Returns what moved: [{ fighter, count, goal, done, justDone }].
    */
-  const COUNTED_MODES = ['bot', 'quick', 'ranked'];
+  const COUNTED_MODES = Object.freeze(['quick', 'ranked']);
+  function modesForMission(mission) {
+    const allowed = (mission.modes || COUNTED_MODES).filter(mode => COUNTED_MODES.includes(mode));
+    // Keep legacy Practice-only missions playable under the new rules.
+    return allowed.length ? allowed : COUNTED_MODES;
+  }
   /**
    * Whether a team counts for a mission. A mission names a `group` (the Vampire Lord's: job characters), or, made in the
    * character maker, `groups` and `characters` (any one of them on the team, or all of the characters with need: 'all').
@@ -77,8 +88,8 @@
     if (!COUNTED_MODES.includes(mode)) return [];
     const moved = [];
     for (const { fighter, mission } of list(roster)) {
-      if (!rankEligible(mission, level) || state.done.includes(mission.id) || state.purchased?.includes(fighter.id) ||
-          !(mission.modes || COUNTED_MODES).includes(mode)) continue;
+      if (mission.encounter || !rankEligible(mission, level) || state.done.includes(mission.id) || state.purchased?.includes(fighter.id) ||
+          !modesForMission(mission).includes(mode)) continue;
       if (mission.each) {
         const entries = eachProgress(state, mission).filter(entry => team.includes(entry.id) && entry.count < entry.goal);
         if (!entries.length || (!won && entries.every(entry => !entry.count))) continue;
@@ -121,5 +132,5 @@
     try { storage?.setItem(KEY, JSON.stringify(normalize(state))); } catch { /* private mode */ }
   }
 
-  return { KEY, fresh, normalize, list, progress, unlocked, requiredLevel, unlockPrice, rankEligible, counts, recordBattle, load, save };
+  return { KEY, fresh, normalize, list, progress, unlocked, requiredLevel, unlockPrice, rankEligible, COUNTED_MODES, modesForMission, counts, recordBattle, load, save };
 }));

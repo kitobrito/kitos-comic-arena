@@ -10,29 +10,29 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&display=swap">
   <link rel="stylesheet" href="../styles/battle-fx.css">
   <link rel="stylesheet" href="../styles/energy-fx.css?v=energy-fx-ff-1">
-  <link rel="stylesheet" href="ff-arena.css?v=82">
+  <link rel="stylesheet" href="ff-arena.css?v=87">
   <!-- Smooth art setting (kito, Dec 26): swaps the pixel pictures for smooth copies of kito's art. Not deferred, so
        pictures swap as they appear. -->
-  <script src="smooth-art.js?v=26"></script>
-  <script defer src="roster.js?v=107"></script>
+  <script src="smooth-art.js?v=28"></script>
+  <script defer src="roster.js?v=111"></script>
   <!-- The character editor's saved changes (Characters & Skills page), laid on roster.js. -->
   <script defer src="editor/edits.js"></script>
-  <script defer src="missions.js?v=9"></script>
-  <script defer src="engine.js?v=55"></script>
-  <script defer src="news.js?v=164"></script>
+  <script defer src="missions.js?v=11"></script>
+  <script defer src="engine.js?v=60"></script>
+  <script defer src="news.js?v=173"></script>
   <script defer src="news-posts.js?v=3"></script>
   <script defer src="../scripts/battle-fx.js" data-asset-root="../"></script>
   <script defer src="../scripts/energy-fx.js?v=energy-fx-ff-1"></script>
   <script defer src="music.js?v=7"></script>
   <!-- UI sounds (sfx.js): taps, windows, battle start and end, under the same mute button and volume bar. -->
-  <script defer src="sfx.js?v=22"></script>
+  <script defer src="sfx.js?v=24"></script>
   <!-- Status effect names over a character's head in battle (any battle layout can use it). -->
-  <script defer src="effect-labels.js?v=13"></script>
+  <script defer src="effect-labels.js?v=14"></script>
   <!-- Ranks: a name and hat for every 5 levels (ranks.js), for the battle hats and the player card. -->
   <script defer src="ranks.js?v=1"></script>
-  <script defer src="appearance.js?v=2"></script>
-  <script defer src="tetra-disaster.js?v=1"></script>
-  <script defer src="app.js?v=109"></script>
+  <script defer src="appearance.js?v=3"></script>
+  <script defer src="tetra-disaster.js?v=8"></script>
+  <script defer src="app.js?v=118"></script>
   <script defer src="/fantasy-arena/tournament-nav.js?v=1"></script>
 </head>
 <body class="arena-mode-ff" data-energy-word="AETHER">
@@ -138,6 +138,7 @@
         <li><button type="button" data-mode="quick" aria-pressed="false">Quick Game</button></li>
         <li><button type="button" data-mode="private" aria-pressed="false">Private Battle</button></li>
         <li><button type="button" data-mode="bot" aria-pressed="true">Practice vs Computer</button></li>
+        <li id="trial-mode" hidden><button type="button" data-mode="astos-trial" aria-pressed="false">The Dark Elf Trial</button></li>
         <li><button type="button" data-mode="local" aria-pressed="false">Local Game (2 players)</button></li>
       </ul>
       <!-- Battle layout (kito, Dec 26): Modern is the layout below the battlefield; Classic is the classic arena screen. Kept in this browser. -->
@@ -314,6 +315,8 @@
         <div id="end-ranked"></div>
         <div id="end-unlock-points" class="ff-end-ranked" aria-live="polite"></div>
         <div id="end-mission"></div>
+        <p id="end-trial-note" aria-live="polite"></p>
+        <button type="button" class="ff-button" id="end-trial" hidden>CHOOSE A TEAM FOR ASTOS</button>
         <button type="button" class="ff-button" id="end-continue">CONTINUE</button>
       </div>
     </div>
@@ -472,6 +475,35 @@
         </div>
       </div>
     <div class="ff-dialog-buttons"><button type="button" class="ff-button" data-close>CLOSE</button></div>
+  </dialog>
+  <dialog id="barrett-summon-dialog" class="ff-panel ff-dialog" aria-labelledby="barrett-summon-title">
+    <h2 class="ff-heading" id="barrett-summon-title">Barrett’s Summons</h2>
+    <p class="ff-hint">Your choice takes effect in your next battle.</p>
+    <form id="barrett-summon-form">
+      <fieldset class="ff-summon-options">
+        <legend class="ff-hint">Choose a summon</legend>
+        <label>
+          <input type="radio" name="summon" value="tetra-disaster">
+          <img src="art/barrett-wallace-tetra-disaster-px36.png" alt="">
+          <span>Tetra Disaster</span>
+        </label>
+        <label>
+          <input type="radio" name="summon" value="fat-chocobo" aria-describedby="barrett-summon-lock">
+          <img src="art/barrett-wallace-fat-chocobo.png" alt="">
+          <span>The Fat Chocobo <small id="barrett-summon-lock"></small></span>
+        </label>
+        <label>
+          <input type="radio" name="summon" value="anger-of-the-land" aria-describedby="barrett-titan-lock">
+          <img src="art/barrett-wallace-titan.png" alt="">
+          <span>Anger of the Land <small id="barrett-titan-lock"></small></span>
+        </label>
+      </fieldset>
+      <p id="barrett-summon-status" class="ff-hint" role="status"></p>
+      <div class="ff-dialog-buttons">
+        <button type="button" class="ff-button" data-close>Close</button>
+        <button type="submit" class="ff-button">Equip summon</button>
+      </div>
+    </form>
   </dialog>
   <dialog id="missions-dialog" class="ff-panel ff-dialog ff-missions" aria-labelledby="missions-title">
     <h2 class="ff-heading" id="missions-title">Missions</h2>

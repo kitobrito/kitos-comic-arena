@@ -3,6 +3,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
+const { mkdtemp, readdir, rm } = require('node:fs/promises');
+const { tmpdir } = require('node:os');
+const path = require('node:path');
 const engine = require('../prototypes/final-fantasy-arena/engine.js');
 const { roster } = require('../prototypes/final-fantasy-arena/roster.js');
 const tools = require('../prototypes/final-fantasy-arena/character-edits.js');
@@ -180,6 +183,88 @@ test('pictures upload to the database and come back at their path', async () => 
   await call(editor, 'DELETE', '/characters/thief');
 });
 
+test('pictures on persistent storage bypass the art database and survive a new editor instance', async t => {
+  const pictureDirectory = await mkdtemp(path.join(tmpdir(), 'ff-edit-art-'));
+  t.after(() => rm(pictureDirectory, { recursive: true, force: true }));
+  const db = database();
+  const resolveUser = async req => req.user;
+  const legacyEditor = createEditor({ resolveUser, getCollection: db.collection, retryMs: 0 });
+  const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+  const legacy = await call(legacyEditor, 'POST', '/art', png, { type: 'image/png' });
+  assert.equal(legacy.status, 200);
+  const legacyPath = legacy.json().path.replace(/^editor/, '');
+  const options = { resolveUser, pictureDirectory, retryMs: 0 };
+  const offline = createEditor({
+    ...options,
+    getCollection() { assert.fail('Disk pictures should not use a database collection'); },
+  });
+  const picture = Buffer.concat([png, Buffer.from('new')]);
+  const upload = () => call(offline, 'POST', '/art', picture, { type: 'image/png' });
+  const [first, second] = await Promise.all([upload(), upload()]);
+  assert.equal(first.status, 200);
+  assert.deepEqual(first.json(), second.json());
+  const uploadedPath = first.json().path.replace(/^editor/, '');
+  assert.deepEqual(await readdir(pictureDirectory), [path.basename(uploadedPath)]);
+  const reopened = createEditor({ ...options, getCollection: db.collection });
+  const fetched = await call(reopened, 'GET', uploadedPath);
+  assert.equal(fetched.status, 200);
+  assert.deepEqual(fetched.body, picture);
+  const old = await call(reopened, 'GET', legacyPath);
+  assert.equal(old.status, 200);
+  assert.deepEqual(old.body, png);
+});
+
+test('a picture upload can recover when the database saves it but the reply times out', async () => {
+  const db = database();
+  const art = db.collection('ff_character_edit_art');
+  const writes = [];
+  let readTimeout;
+  const editor = createEditor({
+    resolveUser: async req => req.user,
+    getCollection: name => name === 'ff_character_edit_art' ? {
+      async updateOne(filter, update, options) {
+        writes.push({ filter, options });
+        await art.updateOne(filter, update, options);
+        if (writes.length === 1) throw Object.assign(new Error('Database response timed out'), { name: 'MongoOperationTimeoutError' });
+      },
+      async findOne(filter, options) {
+        readTimeout = options.timeoutMS;
+        return art.findOne(filter);
+      },
+    } : db.collection(name),
+    retryMs: 0,
+  });
+  const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+  const up = await call(editor, 'POST', '/art', png, { type: 'image/png' });
+  assert.equal(up.status, 200);
+  assert.equal(writes.length, 2);
+  assert.deepEqual(writes[0], writes[1]);
+  assert.ok(writes[0].options.timeoutMS > 6000);
+  assert.equal(db.stores.ff_character_edit_art.length, 1);
+  const back = await call(editor, 'GET', '/' + up.json().path.replace(/^editor\//, ''));
+  assert.deepEqual(back.body, png);
+  assert.equal(readTimeout, writes[0].options.timeoutMS);
+});
+
+test('a picture upload reports a readable timeout and stops after one retry', async () => {
+  const db = database();
+  let attempts = 0;
+  const editor = createEditor({
+    resolveUser: async req => req.user,
+    getCollection: name => name === 'ff_character_edit_art' ? {
+      async updateOne() {
+        attempts += 1;
+        throw Object.assign(new Error('Database response timed out'), { name: 'MongoNetworkTimeoutError' });
+      },
+    } : db.collection(name),
+    retryMs: 0,
+  });
+  const result = await call(editor, 'POST', '/art', Buffer.from('89504e47', 'hex'), { type: 'image/png' });
+  assert.equal(result.status, 503);
+  assert.match(result.json().error, /picture storage connection timed out/);
+  assert.equal(attempts, 2);
+});
+
 test('testers can load the current roster and art, while editing requires an administrator', async () => {
   const { editor } = setup();
   const player = await call(editor, 'PUT', '/characters/warrior', { name: 'Hacked' }, { user: { username: 'pat', role: 'player' } });
@@ -187,7 +272,7 @@ test('testers can load the current roster and art, while editing requires an adm
   const tester = { username: 'tester', role: 'player', finalFantasyArenaTester: true };
   const script = await call(editor, 'GET', '/edits.js', undefined, { user: tester });
   assert.equal(script.status, 200);
-  assert.match(String(script.body), /FFArenaAdminUnlock = \{"admin":false,"ids":\["ninja","master","knight","black-wizard","white-wizard","red-wizard","soldier-of-light","astos","vampire-lord","lich","marilith","kraken","tiamat","warmech"\],"tester":true,"testerIds":\["ninja","master","knight","black-wizard","white-wizard","red-wizard","soldier-of-light","astos","vampire-lord","lich","marilith","kraken","tiamat","warmech"\]\}/);
+  assert.match(String(script.body), /FFArenaAdminUnlock = \{"admin":false,"ids":\["ninja","master","knight","black-wizard","white-wizard","red-wizard","soldier-of-light","vampire-lord","lich","marilith","kraken","tiamat","warmech"\],"tester":true,"testerIds":\["ninja","master","knight","black-wizard","white-wizard","red-wizard","soldier-of-light","vampire-lord","lich","marilith","kraken","tiamat","warmech"\]\}/);
   for (const [verb, route, body] of [
     ['GET', '/characters'], ['PUT', '/characters/warrior', { name: 'Changed' }],
     ['PUT', '/unlocks/vampire-lord', { on: false }], ['PUT', '/tester-unlocks/vampire-lord', { on: false }], ['POST', '/art', 'data'],
@@ -198,6 +283,29 @@ test('testers can load the current roster and art, while editing requires an adm
   assert.equal(nobody.status, 401);
   assert.equal(byId('warrior').name, 'Warrior (FFI)');
   assert.equal((await call(editor, 'PUT', '/characters/nobody', {})).status, 404);
+});
+
+test('only kito receives the archived Ranger kit, as a private preview outside the server roster', async () => {
+  const { db, editor } = setup();
+  const ranger = structuredClone(require('../prototypes/final-fantasy-arena/ranger.cjs'));
+  ranger.hpMax = 103;
+  ranger.mission = { name: 'On the Trail' };
+  await db.collection('ff_made_characters').replaceOne({ _id: 'approval-ranger' }, {
+    _id: 'approval-ranger', status: 'retired', fighter: ranger,
+  }, { upsert: true });
+  const owner = await call(editor, 'GET', '/edits.js', undefined, { user: { username: 'Kito', role: 'admin' } });
+  assert.equal(owner.headers['cache-control'], 'no-store');
+  const fighter = JSON.parse(owner.body.match(/globalThis\.FFArenaPrivateFighter = (.+);/)[1]);
+  assert.equal(fighter.id, 'ranger');
+  assert.equal(fighter.hpMax, 103);
+  assert.equal(fighter.mission, undefined);
+  assert.equal(fighter.allowIron, true);
+  assert.equal(byId('ranger'), undefined);
+  for (const user of [{ username: 'other', role: 'admin' }, { username: 'kito', role: 'player', finalFantasyArenaTester: true }]) {
+    const script = await call(editor, 'GET', '/edits.js', undefined, { user });
+    assert.equal(script.status, 200);
+    assert.doesNotMatch(script.body, /FFArenaPrivateFighter|Ranger \(FF3\)/);
+  }
 });
 
 test('without the database, nothing is saved and the page is told why', async () => {
@@ -224,37 +332,38 @@ test('the Characters & Skills page is served through the private arena access ch
 
 test('the Unlocked for admins switch: the Vampire Lord starts on, a mission character can be switched, and it is remembered', async () => {
   const { db, editor } = setup();
+  const viewer = { user: { username: 'another-admin', role: 'admin' } };
   const list = await call(editor, 'GET', '/characters');
-  assert.deepEqual(list.json().adminUnlocks, ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'soldier-of-light', 'astos', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech']);
-  const script = await call(editor, 'GET', '/edits.js');
-  assert.match(String(script.body), /globalThis\.FFArenaAdminUnlock = \{"admin":true,"ids":\["ninja","master","knight","black-wizard","white-wizard","red-wizard","soldier-of-light","astos","vampire-lord","lich","marilith","kraken","tiamat","warmech"\],"tester":false,"testerIds":\["ninja","master","knight","black-wizard","white-wizard","red-wizard","soldier-of-light","astos","vampire-lord","lich","marilith","kraken","tiamat","warmech"\]\};/);
+  assert.deepEqual(list.json().adminUnlocks, ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'soldier-of-light', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech']);
+  const script = await call(editor, 'GET', '/edits.js', undefined, viewer);
+  assert.match(String(script.body), /globalThis\.FFArenaAdminUnlock = \{"admin":true,"ids":\["ninja","master","knight","black-wizard","white-wizard","red-wizard","soldier-of-light","vampire-lord","lich","marilith","kraken","tiamat","warmech"\],"tester":false,"testerIds":\["ninja","master","knight","black-wizard","white-wizard","red-wizard","soldier-of-light","vampire-lord","lich","marilith","kraken","tiamat","warmech"\]\};/);
   // Off, then saved for the next server.
   const off = await call(editor, 'PUT', '/unlocks/vampire-lord', { on: false });
   assert.equal(off.status, 200);
-  assert.deepEqual(off.json().adminUnlocks, ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'soldier-of-light', 'astos', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech']);
+  assert.deepEqual(off.json().adminUnlocks, ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'soldier-of-light', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech']);
   assert.equal(db.stores.ff_admin_unlocks[0].on, false);
   assert.equal(db.stores.ff_admin_unlocks[0].updatedBy, 'kito');
-  const changed = await call(editor, 'GET', '/edits.js');
+  const changed = await call(editor, 'GET', '/edits.js', undefined, viewer);
   assert.notEqual(changed.headers.etag, script.headers.etag);
-  assert.match(String(changed.body), /"ids":\["ninja","master","knight","black-wizard","white-wizard","red-wizard","soldier-of-light","astos","lich","marilith","kraken","tiamat","warmech"\]/);
+  assert.match(String(changed.body), /"ids":\["ninja","master","knight","black-wizard","white-wizard","red-wizard","soldier-of-light","lich","marilith","kraken","tiamat","warmech"\]/);
   const again = createEditor({ resolveUser: async req => req.user, getCollection: db.collection, retryMs: 0 });
   assert.equal(await again.load(), true);
-  assert.deepEqual(again.adminUnlocks(), ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'soldier-of-light', 'astos', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech']);
+  assert.deepEqual(again.adminUnlocks(), ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'soldier-of-light', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech']);
   // On again.
   const on = await call(editor, 'PUT', '/unlocks/vampire-lord', { on: true });
-  assert.deepEqual(on.json().adminUnlocks, ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'soldier-of-light', 'astos', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech']);
+  assert.deepEqual(on.json().adminUnlocks, ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'soldier-of-light', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech']);
   // Starters have no mission, so no switch; unknown characters and unclear answers are refused.
   assert.equal((await call(editor, 'PUT', '/unlocks/warrior', { on: true })).status, 400);
   assert.equal((await call(editor, 'PUT', '/unlocks/nobody', { on: true })).status, 404);
   assert.equal((await call(editor, 'PUT', '/unlocks/vampire-lord', { on: 'yes' })).status, 400);
   // Only administrators can flip it.
   assert.equal((await call(editor, 'PUT', '/unlocks/vampire-lord', { on: false }, { user: { username: 'player', role: 'user' } })).status, 403);
-  assert.deepEqual(editor.adminUnlocks(), ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'soldier-of-light', 'astos', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech']);
+  assert.deepEqual(editor.adminUnlocks(), ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'soldier-of-light', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech']);
 });
 
 test('the Unlocked for testers switch: every mission character starts on, one can be switched off and on, and it is remembered', async () => {
   const { db, editor } = setup();
-  const all = ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'soldier-of-light', 'astos', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech'];
+  const all = ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'soldier-of-light', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech'];
   assert.deepEqual((await call(editor, 'GET', '/characters')).json().testerUnlocks, all);
   const tester = { username: 'icecube45', role: 'player', finalFantasyArenaTester: true };
   const before = await call(editor, 'GET', '/edits.js', undefined, { user: tester });
@@ -268,7 +377,7 @@ test('the Unlocked for testers switch: every mission character starts on, one ca
   assert.equal((db.stores.ff_admin_unlocks || []).length, 0);
   const after = await call(editor, 'GET', '/edits.js', undefined, { user: tester });
   assert.notEqual(after.headers.etag, before.headers.etag);
-  assert.match(String(after.body), /"testerIds":\["master","knight","black-wizard","white-wizard","red-wizard","soldier-of-light","astos","vampire-lord","lich","marilith","kraken","tiamat","warmech"\]/);
+  assert.match(String(after.body), /"testerIds":\["master","knight","black-wizard","white-wizard","red-wizard","soldier-of-light","vampire-lord","lich","marilith","kraken","tiamat","warmech"\]/);
   // A new server remembers it.
   const again = createEditor({ resolveUser: async req => req.user, getCollection: db.collection, retryMs: 0 });
   assert.equal(await again.load(), true);
@@ -507,6 +616,13 @@ test('administrators can save and undo existing mission names, goals and ranks t
   const reset = await call(editor, 'DELETE', path);
   assert.equal(reset.status, 200);
   assert.deepEqual(byId('ninja').mission, original);
+});
+
+test('Astos cannot be switched on for administrators or testers', async () => {
+  const { editor } = setup();
+  for (const path of ['/unlocks/astos', '/tester-unlocks/astos']) {
+    assert.equal((await call(editor, 'PUT', path, { on: true })).status, 403);
+  }
 });
 
 test('Punch’s combo thresholds have clear editor labels and earlier threshold edits carry over', () => {

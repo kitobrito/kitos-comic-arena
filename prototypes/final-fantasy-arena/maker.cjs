@@ -28,6 +28,7 @@ const catalog = require('./maker-catalog.js');
 const tools = require('./character-edits.js');
 const { roster } = require('./roster.js');
 const { makerOwners } = require('../../maker-owners.cjs');
+const { canPreviewRanger } = require('./permissions.cjs');
 
 const ENTRIES = 'ff_made_characters';
 const EDITS = 'ff_character_edits';
@@ -62,7 +63,7 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
     /** The live characters, laid on the roster through the editor (or straight on, without one). */
     function publish(list) {
         live = list;
-        const fighters = list.map((entry) => entry.fighter);
+        const fighters = list.map((entry) => require('./ranger-barrage.cjs')(entry.fighter));
         // Existing launch posts are stored in the database with the former branding.
         const rebrand = (text) => text.replace(/Final Fantasy Arena/gi, 'Fantasy Arena');
         const news = list.filter((entry) => entry.news).map(({ news }) => ({
@@ -77,9 +78,18 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
     async function refresh() {
         const store = collection(ENTRIES);
         if (!store) return false;
+        // Withdraw Ranger from play, review and scheduling without deleting the archived kit.
+        if (!loaded && store.updateMany) {
+            await store.updateMany(
+                { 'fighter.id': 'ranger', status: { $in: ['live','scheduled','waiting','pending','changes','art'] } },
+                { $set: { status: 'retired', retiredAt: now().toISOString() },
+                  $unset: { batch: '', releaseAt: '', news: '' }, $inc: { revision: 1 } }
+            );
+        }
         const list = await store.find({ status: 'live' }).toArray();
         list.sort((a, b) => String(a.launchedAt || '').localeCompare(String(b.launchedAt || '')));
-        publish(list);
+        publish(list.filter(entry => entry.fighter.id !== 'ranger'));
+        if (!loaded) console.info('Fantasy Arena Ranger withdrawn: live roster and approval queue disabled');
         loaded = true;
         return true;
     }
@@ -89,6 +99,12 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
         refresh().catch(() => {});
     }
 
+    if (retryMs) {
+        const run = () => loaded && require('./release-batch.cjs').due({store:collection(ENTRIES),now,newsPost,refresh})
+            .catch(error=>console.error('Character release check',error.message));
+        setInterval(run,15000).unref?.();
+        run();
+    }
     const send = (res, status, body) => {
         res.statusCode = status;
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -177,6 +193,10 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
         const parts = url.pathname.replace(/^\/+|\/+$/g, '').split('/').map((part) => decodeURIComponent(part));
         const method = req.method;
         if (method === 'GET' && parts[0] === 'launched.json') return send(res, 200, { ok: true, launched: live.map(view) });
+        if (parts[0] === 'approval') return require('./approval.cjs')({
+            store, roster, user, send, res, method, id: parts[1], refresh, now, newsPost, launchProblems, withArt,
+            readJson: async () => JSON.parse((await readBody(req, MAX_JSON)).toString('utf8')),
+        });
         if (parts[0] !== 'entries') return send(res, 404, { error: 'Not found.' });
         if (!store) return send(res, 503, { error: 'The database is not connected, so characters cannot be saved.' });
         const owner = isOwner(user);
@@ -185,7 +205,7 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
         if (parts.length === 1 && method === 'GET') {
             const list = await store.find({ status: { $in: ['draft', 'art', 'live', 'replaced', 'rolled-back', 'retired'] } }).toArray();
             list.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
-            return send(res, 200, { ok: true, owner, entries: list.map(view) });
+            return send(res, 200, { ok: true, owner, entries: list.filter(entry => entry.fighter?.id !== 'ranger' || canPreviewRanger(user)).map(view) });
         }
         if (parts.length === 1 && method === 'POST') {
             let body;
@@ -209,7 +229,7 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
             return send(res, 200, { ok: true, entry: view(entry) });
         }
         const entry = await store.findOne({ _id: parts[1] });
-        if (!entry) return send(res, 404, { error: 'That character was not found.' });
+        if (!entry || (entry.fighter?.id === 'ranger' && !canPreviewRanger(user))) return send(res, 404, { error: 'That character was not found.' });
         const action = parts[2] || '';
         const save = async (fields) => {
             Object.assign(entry, fields, { updatedBy: user.username, updatedAt: now().toISOString() });
@@ -254,6 +274,7 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
             const problems = launchProblems(entry);
             if (problems.length) return send(res, 422, { error: 'Not ready to launch yet.', problems });
             const id = entry.fighter.id;
+            if (entry.kind === 'new' && id === 'ranger') return send(res, 409, { error: 'Ranger has been withdrawn.' });
             if (entry.kind === 'new' && rosterIds().includes(id)) return send(res, 409, { error: 'Another character already has this name.' });
             const fighter = withArt(entry.fighter, entry.art);
             const previous = await store.findOne({ status: 'live', 'fighter.id': id });

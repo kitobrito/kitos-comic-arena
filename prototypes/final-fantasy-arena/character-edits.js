@@ -314,8 +314,8 @@
     if (wins !== base.wins) change.wins = wins;
     if (streak !== (base.streak || 0)) change.streak = streak;
     if ('wins' in change || 'streak' in change) {
-      const { MODES, missionText } = catalog();
-      const modes = base.modes || MODES.map(({ id }) => id);
+      const { MODES, missionModes, missionText } = catalog();
+      const modes = missionModes(base.modes);
       const targetName = id => original(id)?.name.replace(/ \(FF[^)]*\)$/, '') || id;
       if (base.each) {
         change.text = `Complete a separate streak of ${wins} ${modes.map(id => MODES.find(mode => mode.id === id).name).join(' or ')} wins with each of these characters on your team: ${base.characters.map(targetName).join(', ')}.`;
@@ -324,6 +324,7 @@
           characters: base.characters || [], need: base.need, inRow: Boolean(base.inRow || streak === wins) }, targetName);
         if (streak && streak < wins) change.text += ` The wins must include ${streak} in a row.`;
         if (base.requiresMission) change.text += ` Unlock ${targetName(base.requiresMission)} first.`;
+        if (base.encounter) change.text += ' Defeat Astos in the trial to unlock him.';
       }
     }
     return change;
