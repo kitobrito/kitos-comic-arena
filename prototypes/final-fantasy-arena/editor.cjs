@@ -56,7 +56,7 @@ const TOURNAMENT_NEWS = [{
     link: { text: 'Open Fantasy Arena tournaments', href: '/fantasy/tournaments' },
 }];
 // Mission characters administrators can play from the start until someone switches them off (kito, Dec 26).
-const ADMIN_UNLOCKED_FROM_THE_START = ['ranger', 'soldier-of-light', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'warmech'];
+const ADMIN_UNLOCKED_FROM_THE_START = ['soldier-of-light', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'warmech'];
 const { canPlay, isAdmin, isTester } = require('./permissions.cjs');
 const PICTURE_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
 const MAX_PICTURE = 4 * 1024 * 1024;

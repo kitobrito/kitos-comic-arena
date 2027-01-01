@@ -24,6 +24,7 @@ async function transition({ store, newsPost, now }, items, action, by, when, gro
         const e = await store.findOne({ _id: item.id, revision: item.revision }, { session });
         if (
           !e ||
+          e.fighter?.id === 'ranger' ||
           e.status !== (group ? 'scheduled' : 'waiting') ||
           (group && e.batch !== group) ||
           (!group && action === 'cancel')

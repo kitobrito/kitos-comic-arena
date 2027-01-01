@@ -427,6 +427,13 @@ async function load(id, message = '') {
     button($('tabs'), entry.fighter.name, () => {
       if (!dirty || confirm('Discard unsaved edits?')) show(entry);
     });
+  if (!entries.length) {
+    dirty = false;
+    $('review').replaceChildren();
+    $('queue').replaceChildren();
+    $('notice').textContent = [message, 'No characters awaiting approval.'].filter(Boolean).join(' ');
+    return;
+  }
   show(entries.find((e) => e.fighter.id === id) || entries[0]);
   queue();
   $('notice').textContent = message;

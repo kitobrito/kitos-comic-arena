@@ -77,20 +77,18 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
     async function refresh() {
         const store = collection(ENTRIES);
         if (!store) return false;
-        if (!loaded && retryMs) await require('./release-ranger.cjs')(store, now, newsPost);
+        // Withdraw Ranger from play, review and scheduling without deleting the archived kit.
+        if (!loaded && store.updateMany) {
+            await store.updateMany(
+                { 'fighter.id': 'ranger', status: { $in: ['live','scheduled','waiting','pending','changes','art'] } },
+                { $set: { status: 'retired', retiredAt: now().toISOString() },
+                  $unset: { batch: '', releaseAt: '', news: '' }, $inc: { revision: 1 } }
+            );
+        }
         const list = await store.find({ status: 'live' }).toArray();
         list.sort((a, b) => String(a.launchedAt || '').localeCompare(String(b.launchedAt || '')));
-        publish(list);
-        if (!loaded) {
-            const ranger = list.find(entry => entry.fighter.id === 'ranger');
-            if (ranger) {
-                const { mission, allowIron, immediateBounce } = ranger.fighter;
-                console.info('Fantasy Arena Ranger live', JSON.stringify({
-                    news: ranger.news?.key, wins: mission?.wins, each: mission?.each,
-                    characters: mission?.characters, allowIron, immediateBounce,
-                }));
-            }
-        }
+        publish(list.filter(entry => entry.fighter.id !== 'ranger'));
+        if (!loaded) console.info('Fantasy Arena Ranger withdrawn: live roster and approval queue disabled');
         loaded = true;
         return true;
     }
@@ -101,7 +99,7 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
     }
 
     if (retryMs) {
-        const run = () => require('./release-batch.cjs').due({store:collection(ENTRIES),now,newsPost,refresh})
+        const run = () => loaded && require('./release-batch.cjs').due({store:collection(ENTRIES),now,newsPost,refresh})
             .catch(error=>console.error('Character release check',error.message));
         setInterval(run,15000).unref?.();
         run();
@@ -275,7 +273,7 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
             const problems = launchProblems(entry);
             if (problems.length) return send(res, 422, { error: 'Not ready to launch yet.', problems });
             const id = entry.fighter.id;
-            if (entry.kind === 'new' && id === 'ranger') return send(res, 409, { error: 'Use Character Approval for Ranger.' });
+            if (entry.kind === 'new' && id === 'ranger') return send(res, 409, { error: 'Ranger has been withdrawn.' });
             if (entry.kind === 'new' && rosterIds().includes(id)) return send(res, 409, { error: 'Another character already has this name.' });
             const fighter = withArt(entry.fighter, entry.art);
             const previous = await store.findOne({ status: 'live', 'fighter.id': id });

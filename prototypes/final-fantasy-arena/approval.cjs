@@ -1,7 +1,7 @@
 'use strict';
 
 const { COST_TYPES, cleanClasses } = require('./character-edits.js');
-const candidates = [require('./ranger.cjs')];
+const candidates = [];
 const key = (id) => 'approval-' + id;
 const fail = (message) => {
   throw new RangeError(message);
@@ -115,7 +115,7 @@ module.exports = async function approval({
   ).filter(
     (e) =>
       e.kind === 'new' &&
-      e.fighter &&
+      e.fighter && e.fighter.id !== 'ranger' &&
       !candidates.some((c) => c.id === e.fighter.id) &&
       (e.status !== 'art' || (!launchProblems(e).length && e.art?.sheets?.idle)),
   );
