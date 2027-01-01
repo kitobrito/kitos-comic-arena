@@ -279,6 +279,7 @@ function show(entry) {
     }[entry.status],
   );
   make('h2', intro, f.name);
+  if (entry.privateReview) make('p', intro, 'Private review for Kito. Ranger stays available in private practice.', 'meta');
   f.hpMax ??= 100;
   make('p', intro, f.hpMax + ' HP · ' + f.job, 'meta');
   make('p', intro, f.description);
@@ -348,6 +349,7 @@ function show(entry) {
     ['waiting', 'Approved, but release will wait'],
     ['live', 'Approved, release now with news post'],
   ]) {
+    if (entry.privateReview && action === 'live') continue;
     button(
       actions,
       label,
@@ -369,7 +371,7 @@ function queue() {
   const box = $('queue');
   box.replaceChildren();
   make('h2', box, 'Release queue');
-  const ready = entries.filter((e) => e.status === 'waiting');
+  const ready = entries.filter((e) => e.status === 'waiting' && !e.privateReview);
   const selected = new Set();
   for (const e of ready) {
     const label = make('label', box);
