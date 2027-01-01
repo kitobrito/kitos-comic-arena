@@ -39,6 +39,8 @@ function edit(base, body, roster) {
         const time = /turns|delay/i.test(field);
         effect[field] = number(input.effects[j][field], time ? 1 : 0, time ? 10 : field === 'maxCost' ? 6 : 100);
       }
+      if (effect.type === 'arrowBarrage' && (effect.bonus > 10 || effect.amount + effect.bonus > 20))
+        fail('Arrow Barrage allows up to 10 bonus damage and 20 total damage.');
       if (effect.cap < effect.amount) fail('Maximum damage must cover base damage.');
     }
   }
@@ -121,6 +123,7 @@ module.exports = async function approval({
     const entries = await Promise.all(
       candidates.map(async (fighter) => {
         const entry = await store.findOne({ _id: key(fighter.id) });
+        if (entry) require('./ranger-barrage.cjs')(entry.fighter);
         return entry || { fighter, status: 'pending', revision: 0 };
       }),
     );

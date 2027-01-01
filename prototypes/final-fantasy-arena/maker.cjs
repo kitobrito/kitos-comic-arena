@@ -62,7 +62,7 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
     /** The live characters, laid on the roster through the editor (or straight on, without one). */
     function publish(list) {
         live = list;
-        const fighters = list.map((entry) => entry.fighter);
+        const fighters = list.map((entry) => require('./ranger-barrage.cjs')(entry.fighter));
         // Existing launch posts are stored in the database with the former branding.
         const rebrand = (text) => text.replace(/Final Fantasy Arena/gi, 'Fantasy Arena');
         const news = list.filter((entry) => entry.news).map(({ news }) => ({

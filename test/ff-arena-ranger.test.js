@@ -95,15 +95,28 @@ for (const [arrow, hp, kind] of [
     }
   });
 }
-test('Arrow Barrage cannot overlap and hits for 10, 20, 30 and 40', () => {
+test('Arrow Barrage cannot overlap and caps consecutive hits at 10, 20, 20 and 20', () => {
   const { game, hero, foes, cast, round } = battle();
   cast(1);
   round();
   assert.equal(engine.usable(game, hero, 1).ok, false);
-  for (const hp of [90, 70, 40, 0]) {
+  for (const hp of [90, 70, 50, 30]) {
     assert.equal(foes[2].hp, hp);
     round();
   }
+});
+test('Arrow Barrage resets its bonus after a turn on a different target', () => {
+  const { game, foes, cast, round } = battle();
+  cast(1);
+  round();
+  round();
+  assert.equal(foes[2].hp, 70);
+  game.random = () => 0;
+  round();
+  assert.equal(foes[0].hp, 90);
+  game.random = () => 0.99;
+  round();
+  assert.equal(foes[2].hp, 60);
 });
 test('returns stack up to two random Aether and 32 damage', () => {
   const { game, hero, foes, cast, round } = battle(() => 0);
@@ -202,6 +215,12 @@ test('only admins may review, comments persist, a mission is mandatory and stale
   const data = { fighter, revision: 0, action: 'changes' };
   assert.equal((await request(data)).status, 422);
   data.comment = 'Please check damage';
+  fighter.skills[1].effects[0].bonus = 11;
+  assert.equal((await request(data)).status, 422);
+  fighter.skills[1].effects[0].bonus = 10;
+  fighter.skills[1].effects[0].amount = 11;
+  assert.equal((await request(data)).status, 422);
+  fighter.skills[1].effects[0].amount = 10;
   assert.equal((await request(data)).status, 200);
   assert.equal((await request(data)).status, 409);
   data.revision++;

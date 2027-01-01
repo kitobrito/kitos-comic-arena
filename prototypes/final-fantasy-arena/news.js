@@ -16,6 +16,13 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   ...(globalThis.FFArenaAdminUnlock?.admin ? [{
+    key: 'ff-arena-ranger-barrage-cap',
+    id: '6a211c110000000000000181',
+    date: '2027-01-01',
+    title: 'Ranger review: Arrow Barrage caps at 20 damage',
+    paragraphs: ['The first hit deals 10 damage. Consecutive hits on the same enemy deal 20 each. The bonus resets if that enemy goes a turn without taking damage from Arrow Barrage.'],
+    link: { text: 'Review Ranger', href: '/fantasy-arena/approval.html' },
+  }, {
     key: 'ff-arena-character-approval',
     id: '6a211c110000000000000180',
     date: '2027-01-01',

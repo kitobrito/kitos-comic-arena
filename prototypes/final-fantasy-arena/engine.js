@@ -1310,10 +1310,14 @@
     return marked.length ? marked : list;
   }
   function barrageHit(game,source,target,skill,events,status) {
-    const e = skill.effects[0];
-    const bonus = status.last === game.turn-2 && status.slot === target.slot ? status.bonus+e.bonus : 0;
-    const dealt = hurt(game,source,target,e.amount+bonus,skill,events,{fromSkill:true});
-    Object.assign(status,{last:dealt > 0 ? game.turn : null,slot:target.slot,bonus});
+    // Ranger (kito): "only increase its own damage by 10 total (20 max)".
+    const effect = skill.effects[0];
+    const consecutive = status.last === game.turn - 2 && status.slot === target.slot;
+    const bonus = consecutive ? Math.min(10, effect.bonus) : 0;
+    const damage = Math.min(20, effect.amount + bonus);
+    const dealt = hurt(game, source, target, damage, skill, events, { fromSkill: true });
+    status.last = dealt > 0 ? game.turn : null;
+    status.slot = target.slot;
   }
 
   function apply(game, source, target, effect, skill, events, ctx) {
