@@ -46,8 +46,8 @@ const garland = {
     },
     passive: {
         id: 'garland-cycle-of-battle', name: 'The Cycle of Battle', icon: 'art/garland-cycle-of-battle-px36.png',
-        description: 'At the end of every turn, Garland gains 1 Chaos stack, up to 6, and heals 2 HP per stack. Each stack also grants 5 damage reduction. His third skill becomes Earthquake at 0–1 stacks, Cyclone at 2–3, Blaze at 4–5 and Soul of Chaos at 6.',
-        chaos: { max: 6, reduction: 5, heal: 2 },
+        description: 'At the end of each of his own turns, Garland gains 1 Chaos stack, up to 6. At the end of every turn, he heals 2 HP per stack. His third skill becomes Earthquake at 0–1 stacks, Cyclone at 2–3, Blaze at 4–5 and Soul of Chaos at 6.',
+        chaos: { max: 6, heal: 2, stackOnOwnTurn: true },
     },
     skills: [
         move('twin-blades', 'Twin Blades', [...random, ...random], 1, physical, 'twin',

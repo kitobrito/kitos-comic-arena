@@ -90,7 +90,7 @@ test('every skill lists the numbers the engine reads, labelled in words', () => 
   const warrior = byId('warrior');
   assert.deepEqual(tools.numbers(warrior, warrior.skills[0]).map(n => [n.path, n.label, n.value]), [
     ['effects.0.amount', 'Damage', 20],
-    ['modes.dual-wield.hits', 'While Dual Wield Mode: hits', 2],
+    ['modes.dual-wield.hits', 'While Dual Wield Mode: strikes per use', 2],
     ['modes.dual-wield.scale', 'While Dual Wield Mode: share of damage per hit', 0.5],
   ]);
   assert.deepEqual(tools.passiveNumbers(byId('monk').passive).map(n => [n.path, n.value]), [['comboMax', 10]]);

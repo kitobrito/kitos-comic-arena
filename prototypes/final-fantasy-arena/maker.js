@@ -10,10 +10,11 @@
  */
 (function () {
   var C = window.FFArenaMaker;
+  var UI = window.FFArenaEditorUI;
   var H = window.FFHome;
   var data = window.FFArenaRoster || { roster: [], aether: {}, classes: {} };
   var box = document.getElementById('ff-maker');
-  if (!C || !H || !box) return;
+  if (!C || !H || !UI || !box) return;
   var ROOT = H.ROOT;
   var API = ROOT + 'maker/entries';
   var state = { entries: [], owner: false, open: null, dirty: false };
@@ -51,6 +52,7 @@
     return { toggle: toggle, text: said };
   }
   function field(label, input, help, explain) {
+    input.setAttribute('aria-label', label);
     if (!explain) {
       var row = el('label', 'ff-ed-field');
       row.append(el('span', 'ff-ed-label', label), input);
@@ -62,7 +64,6 @@
     var head = el('span', 'ff-maker-tip-head');
     var t = tip(explain);
     head.append(el('span', 'ff-ed-label', label), t.toggle);
-    input.setAttribute('aria-label', label);
     box.append(head, t.text, input);
     if (help) box.appendChild(hint(help));
     return box;
@@ -269,6 +270,7 @@
     var conditions = el('details', 'ff-maker-conditions');
     var recipientHint = hint('');
     var type = select(Object.keys(C.EFFECTS).map(function (key) { return { value: key, name: C.EFFECTS[key].name }; }), effect.type || 'damage', function () { effect = { type: type.value }; drawParams(); });
+    UI.groupEffects(type);
     var on = select(C.RECIPIENTS.map(function (r) { return { value: r.id, name: r.name }; }), effect.on || 'target', function (value) { showRecipient(value); });
     var count = input(effect.count || '', 'number'); count.min = 1; count.max = 3;
     var countRow = field('How many it picks at random', count, '1 to 3', 'For effects that land on random or different enemies or allies: how many of them get it.');
@@ -290,13 +292,12 @@
       params.replaceChildren.apply(params, parts.map(function (part) { return part.node; }));
     }
     var conds = C.CONDITIONS.map(function (param) { var made = paramField(param, effect[param.key]); made.key = param.key; return made; });
-    conditions.appendChild(el('summary', '', 'Conditions: only do this effect when… (optional)'));
+    conditions.appendChild(el('summary', '', 'Conditions for this effect'));
     conditions.appendChild(el('p', 'ff-maker-help', 'Leave these blank and this effect always happens. Fill in one or more and it only happens when all of them are true. The skill\'s other effects still happen either way.'));
     conds.forEach(function (part) { conditions.appendChild(part.node); });
     if (C.CONDITIONS.some(function (param) { return effect[param.key] != null && effect[param.key] !== ''; })) conditions.open = true;
     var head = el('div', 'ff-maker-effect-head');
-    head.append(field('Effect', type, '', 'What this part of the skill does. Its explanation shows just below once picked, with the numbers it needs.'),
-      field('Lands on', on, '', 'Who gets this effect. The target is whoever the player aims the skill at. The other choices pick people around the target or from your own team, so one skill can hurt the target and heal your team.'));
+    head.append(field('Effect type', type), field('Who gets this effect', on));
     var moves = el('div', 'ff-maker-moves');
     moves.appendChild(el('span', 'ff-maker-note', 'This effect:'));
     moves.append(button('Move up', '', function () { var i = list.indexOf(item); if (i > 0) { list.splice(i, 1); list.splice(i - 1, 0, item); redraw(); touch(); } }),
@@ -329,7 +330,14 @@
     function redraw() { holder.replaceChildren.apply(holder, items.map(function (item) { return item.node; })); }
     (effects || []).forEach(function (effect) { items.push(effectEditor(effect, items, redraw)); });
     redraw();
-    var add = button('Add another effect', '', function () { if (items.length >= 8) return; items.push(effectEditor({ type: 'damage', amount: 20 }, items, redraw)); redraw(); touch(); });
+    var add = button('Add effect', '', function () {
+      if (items.length >= 8) return;
+      var item = effectEditor({ type: 'damage', amount: 20 }, items, redraw);
+      items.push(item);
+      redraw();
+      touch();
+      item.node.querySelector('select').focus();
+    });
     wrap.append(holder, add);
     return { node: wrap, read: function () { return items.map(function (item) { return item.read(); }); } };
   }
@@ -338,7 +346,10 @@
   function statesOf(body) {
     var found = {};
     (body.skills || []).forEach(function (skill) {
-      (skill.effects || []).forEach(function (effect) { if (effect.type === 'mode') found[effect.mode || C.slug(effect.label || '')] = effect.label || effect.mode; });
+      (skill.effects || []).forEach(function (effect) {
+        if (effect.type === 'mode') found[effect.mode || C.slug(effect.label || '')] = effect.label || effect.mode;
+        if (effect.type === 'awakeningBreath') found.awakening = skill.name || 'Awakening Breath';
+      });
     });
     return Object.keys(found).filter(Boolean).map(function (id) { return { value: id, name: found[id] }; });
   }
@@ -426,11 +437,14 @@
     var effects = effectsList(skill.effects || []);
     var modes = modesEditor(skill, states);
     var row = el('div', 'ff-ed-row');
-    row.append(field('Cooldown (turns)', cooldown, '', 'How many of your own turns the skill waits before it can be used again. 0 means it can be used every turn.'),
-      field('Times it hits', hits, '', 'Every effect of the skill happens this many times in one use, like a skill that strikes twice.'),
-      field('Combo points it needs', combo, 'Blank: none', 'The skill can only be used once the user has stored this many combo points. Needs a passive that stores combo points.'));
-    set.append(field('Name', name), field('Description', description, 'Leave it blank and it is written from the effects.'), write, cost.node, row, classes.node,
-      field('Target', target, '', 'Who the player aims the skill at. Each effect then lands on that target, or on whoever its Lands on says.'), targetHint, countRow, effects.node, modes.node);
+    var targetField = field('Who the player targets', target);
+    targetField.appendChild(targetHint);
+    row.append(field('Cooldown (turns)', cooldown, '0 lets players use it every turn.'), targetField);
+    set.append(field('Skill name', name), row, countRow, cost.node, effects.node,
+      UI.optional('Skill classes and tags', classes.node),
+      UI.optional('Hit count and combo requirements', field('Strikes per use', hits, 'Each strike applies the skill’s effects.'),
+        field('Combo points needed', combo, 'Leave blank if the skill does not require combo points.')),
+      modes.node, UI.optional('Player description', field('Player description', description, 'Leave blank to write it from the effects.'), write));
     if (rework && skill.icon) { var pic = el('img', 'ff-maker-skill-pic'); pic.src = H.art(skill.icon); pic.alt = ''; set.insertBefore(pic, set.children[1]); }
     function read() {
       var m = modes.read();
@@ -451,21 +465,27 @@
     var wins = input(mission.wins || 5, 'number'); wins.min = 1; wins.max = 100;
     var minLevel = select(Array.from({ length: 10 }, function (_, tier) {
       var level = tier * 5 + 1;
-      return { value: String(level), name: 'Level ' + level + ' · ' + (100 + tier * 50) + ' points' };
+      var rank = window.FFArenaRanks?.forLevel(level).name;
+      return { value: String(level), name: (rank ? rank + ' · ' : '') + 'Level ' + level + ' · ' + (100 + tier * 50) + ' points' };
     }), String(mission.minLevel || 1));
-    var inRow = check('In a row', mission.inRow, 'A loss with the ticked characters on your team starts the count again.');
+    var inRow = check('Require a win streak', mission.inRow, 'A loss with the required characters on your team restarts the streak.');
     var groups = C.GROUPS.map(function (group) { var row = check('Any ' + group.name.toLowerCase(), (mission.groups || []).indexOf(group.id) !== -1); return { id: group.id, row: row }; });
     var chars = data.roster.map(function (f) { var row = check(f.name, (mission.characters || []).indexOf(f.id) !== -1); return { id: f.id, row: row }; });
     var need = select([{ value: 'any', name: 'Any one of the ticked characters' }, { value: 'all', name: 'All of the ticked characters together' }], mission.need || 'any');
     var modes = C.MODES.map(function (mode) { var row = check(mode.name, !mission.modes || mission.modes.indexOf(mode.id) !== -1); return { id: mode.id, row: row }; });
     var text = area(mission.text || '', 2);
-    var who = el('div', 'ff-maker-multi'); who.appendChild(el('span', 'ff-ed-label', 'With a team that has'));
+    var who = el('div', 'ff-ed-mission-team');
     groups.forEach(function (g) { who.appendChild(g.row); }); chars.forEach(function (c) { who.appendChild(c.row); });
-    who.appendChild(hint('Tick nothing and any team counts.'));
-    var where = el('div', 'ff-maker-multi'); where.appendChild(el('span', 'ff-ed-label', 'In these games'));
+    var team = UI.optional('Required teammates', hint(mission.each ? 'Each selected character has a separate streak.' : 'Leave all unchecked to count any team.'), who);
+    team.open = Boolean((mission.characters || []).length || (mission.groups || []).length);
+    var where = el('div', 'ff-maker-multi'); where.appendChild(el('span', 'ff-ed-label', 'Eligible battle types'));
     modes.forEach(function (m) { where.appendChild(m.row); });
-    body.append(field('Mission name', name, 'Blank: "Unlock" and the character\'s name'), field('Wins needed', wins, '1 to 100', 'Battles won against the computer or other players. Local games on one screen never count.'), field('Required rank', minLevel, 'Applies to mission progress and point purchases.'), inRow, who, field('How the ticked characters count', need), where,
-      field('What the mission says', text, 'Leave it blank and it is written from the objectives.'));
+    body.className = 'ff-ed-optional-body';
+    body.append(field('Mission name', name, 'Blank uses the character’s name.'),
+      field(mission.each ? 'Consecutive wins per character' : 'Wins needed', wins),
+      field('Required rank', minLevel, 'Applies to mission progress and point purchases.'));
+    if (!mission.each) body.append(inRow, field('How selected teammates count', need));
+    body.append(team, where, UI.optional('Player description', field('Mission description', text, 'Leave blank to write it from the objectives.')));
     function show() { body.hidden = !locked.box.checked; }
     locked.box.addEventListener('change', show); show();
     wrap.append(locked, body);
@@ -598,16 +618,20 @@
       var label = rework ? (i < 4 ? 'Skill ' + (i + 1) : 'Alternate skill') : 'Skill ' + (i + 1);
       return skillEditor(skill, label, states, rework);
     });
-    var mission = missionEditor(body.mission);
+    var mission = missionEditor(body.mission && { ...body.mission, each: entry.fighter?.mission?.each });
     var news = area(entry.newsText || '', 2);
     var newsSet = el('fieldset', 'ff-ed-skill');
     newsSet.appendChild(el('legend', '', 'News post'));
     newsSet.appendChild(field('What the launch news post says', news, 'Blank: written for you. Every launch gets a news post with the character\'s kit.'));
-    form.append(who, passive.node);
-    skills.forEach(function (s) { form.appendChild(s.node); });
-    form.append(mission.node, newsSet);
     var art = state.owner && entry.fighter && editable ? artEditor(entry) : null;
-    if (art) form.appendChild(art.node);
+    var sections = [{ name: 'Character', node: who }, { name: 'Passive', node: passive.node }, { name: 'Unlock mission', node: mission.node }];
+    skills.forEach(function (s, i) {
+      var skill = body.skills[i];
+      sections.push({ name: skill.name || 'Skill ' + (i + 1), node: s.node, icon: skill.icon && H.art(skill.icon) });
+    });
+    if (art) sections.push({ name: 'Art and animations', node: art.node });
+    sections.push({ name: 'Release news', node: newsSet });
+    UI.sections(form, sections, jumpToMission ? mission.node : null);
     if (!editable) form.querySelectorAll('input, select, textarea, .ff-maker-effects button, .ff-maker-modes button').forEach(function (node) { node.disabled = true; });
     if (entry.status === 'live') {
       var editMission = button('Edit unlock mission', 'ff-chars-primary', function () {
@@ -633,7 +657,7 @@
         return json;
       });
     }
-    var bar = el('div', 'ff-ed-bar ff-maker-bar');
+    var bar = el('div', 'ff-ed-footer ff-maker-bar');
     var explained = [];
     function act(label, className, run, about) {
       if (about) explained.push([label, about]);
@@ -644,7 +668,16 @@
       });
     }
     if (editable) {
-      bar.appendChild(act('Save', 'ff-chars-primary', function () { return save().then(function () { return entry.problems.length ? 'Saved. Fix the points at the top before sending it.' : 'Saved.'; }); }, 'Keeps your changes. Nothing reaches the game until kito launches it.'));
+      var saveActions = el('div', 'ff-ed-actions');
+      var saving = null;
+      function saveDraft() {
+        saving = saving || save().then(function () { return entry.problems.length ? 'Draft saved. Review the items above before sending it.' : 'Draft saved.'; })
+          .finally(function () { saving = null; });
+        return saving;
+      }
+      saveActions.append(act('Save draft', 'ff-chars-primary', saveDraft), status);
+      form.insertBefore(saveActions, form.querySelector('.ff-ed-navigation'));
+      bar.appendChild(act('Save', 'ff-chars-primary', saveDraft, 'Keeps your changes in this draft until kito launches it.'));
       bar.appendChild(act('Try it in a practice battle', '', function () {
         return save().then(function () { if (entry.problems.length) throw new Error('Fix the points at the top first.'); window.open(ROOT + '?try=' + encodeURIComponent(entry.id), '_blank'); return 'Opened a practice battle in a new tab.'; });
       }, 'Saves, then opens a battle against the computer in a new tab with this version, so you can test it. Only you see it.'));
@@ -669,7 +702,7 @@
       else bar.appendChild(act('Take out of the game', 'ff-chars-danger', function () { if (!window.confirm('Take this character out of the game?')) return 'Kept.'; return api(entry.id + '/retire', 'POST', {}).then(load).then(drawList).then(function () { return 'Taken out of the game.'; }); }, 'Removes this made character from the game. It stays in the list.'));
     }
     bar.appendChild(button('Back to the list', '', function () { if (state.dirty && !window.confirm('Leave without saving?')) return; load().then(drawList); }));
-    var top = bar.cloneNode(false);
+    if (!editable) bar.appendChild(status);
     form.appendChild(bar);
     if (explained.length) {
       var guide = el('details', 'ff-maker-conditions ff-maker-buttons-help');
@@ -679,11 +712,8 @@
       guide.appendChild(list);
       form.appendChild(guide);
     }
-    box.replaceChildren(status, form);
-    form.insertBefore(top, form.children[2]);
-    top.appendChild(el('span', 'ff-maker-note', 'Save and the buttons are at the bottom.'));
-    if (jumpToMission) mission.node.scrollIntoView({ block: 'start' });
-    else window.scrollTo(0, box.getBoundingClientRect().top + window.scrollY - 10);
+    box.replaceChildren(form);
+    window.scrollTo(0, box.getBoundingClientRect().top + window.scrollY - 10);
   }
 
   window.addEventListener('beforeunload', function (event) { if (state.open && state.dirty) { event.preventDefault(); event.returnValue = ''; } });

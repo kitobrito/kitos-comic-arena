@@ -82,18 +82,46 @@ test('Garland unlocks at Black Mage rank after a separate four-win streak with e
     assert.equal(missions.unlocked(state, garland, 16), true);
 });
 
-test('Chaos grows once on either side’s turn, changes the third skill and caps without raising attack damage', () => {
+test('Chaos stacks grow only on Garland’s turns while healing continues on both sides’ turns', () => {
     const { game, knight } = setup();
-    knight.hp = 20;
-    const names = ['Earthquake', 'Earthquake', 'Cyclone', 'Cyclone', 'Blaze', 'Blaze', 'Soul of Chaos', 'Soul of Chaos'];
-    const health = [20, 22, 26, 32, 40, 50, 62, 74];
-    for (let turn = 0; turn < names.length; turn++) {
-        assert.equal(E.skillAt(game, knight, 2).name, names[turn]);
-        assert.equal(knight.hp, health[turn]);
+    knight.hp = 10;
+    const names = ['Earthquake', 'Earthquake', 'Cyclone', 'Cyclone', 'Blaze', 'Blaze', 'Soul of Chaos'];
+    for (let ownTurn = 1; ownTurn <= 7; ownTurn++) {
+        const previousHealth = knight.hp;
+        const stacks = Math.min(ownTurn, 6);
+        const ownEvents = pass(game);
+        assert.equal(ownEvents.find(event => event.type === 'chaos')?.chaos, stacks);
+        assert.equal(knight.chaos, stacks);
+        assert.equal(E.skillAt(game, knight, 2).name, names[stacks]);
         assert.equal(E.skillAt(game, knight, 0).effects[0].amount, 15);
-        pass(game);
+        assert.equal(knight.hp, Math.min(100, previousHealth + 2 * stacks));
+        const enemyEvents = pass(game);
+        assert.equal(enemyEvents.some(event => event.type === 'chaos'), false);
+        assert.equal(knight.chaos, stacks);
+        assert.equal(knight.hp, Math.min(100, previousHealth + 4 * stacks));
     }
     assert.equal(knight.chaos, 6);
+});
+
+test('six Chaos stacks heal Garland but do not reduce damage in a new battle', () => {
+    const { game, knight } = setup();
+    knight.chaos = 6;
+    pass(game);
+    cast(game, 0, 0, self);
+    assert.equal(knight.hp, 68);
+    pass(game);
+    assert.equal(knight.hp, 80);
+});
+
+test('Garland’s first Chaos stack waits for his own turn if the opponent goes first', () => {
+    const game = E.create({ teams: [side1, side0], roster: catalog, random: E.seeded(14) });
+    const knight = game.teams[1][0];
+    knight.hp = 40;
+    assert.equal(pass(game).some(event => event.type === 'chaos'), false);
+    assert.equal(knight.chaos || 0, 0);
+    assert.equal(knight.hp, 40);
+    assert.equal(pass(game).find(event => event.type === 'chaos')?.chaos, 1);
+    assert.equal(knight.hp, 42);
 });
 
 test('Chain Impact is reciprocal, confines secondary damage, and adds pierceable reduction', () => {
@@ -105,13 +133,13 @@ test('Chain Impact is reciprocal, confines secondary damage, and adds pierceable
     assert.deepEqual(E.targets(game, enemy, 0).candidates, [knight]);
     assert.match(E.checkPlan(game, 1, [{ slot: 0, skill: 0, target: { side: 0, slot: 1 } }]), /can't be chosen/);
     cast(game, 0, 0, self);
-    assert.equal(knight.hp, 88);
+    assert.equal(knight.hp, 83);
     assert.equal(healer.hp, 100);
     assert.equal(game.teams[0][2].hp, 100);
     pass(game);
     pass(game);
     cast(game, 0, 1, self);
-    assert.equal(knight.hp, 63);
+    assert.equal(knight.hp, 54);
     pass(game);
     assert.equal(E.targets(game, knight, 0).candidates.length, 3);
 });
@@ -150,6 +178,7 @@ test('Earthquake taxes skills, bars new invulnerability on a chained foe and Cyc
     cast(cyclone.game, 0, 1, foe);
     pass(cyclone.game);
     pass(cyclone.game);
+    cyclone.knight.chaos = 2;
     cast(cyclone.game, 0, 2, foe);
     assert.equal(E.has(cyclone.game, cyclone.enemy, 'paralyzed'), true);
     assert.equal(E.stunned(cyclone.game, cyclone.enemy), true);

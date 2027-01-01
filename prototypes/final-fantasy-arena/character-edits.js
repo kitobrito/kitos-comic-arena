@@ -61,6 +61,7 @@
 
   // ---- Numbers: every number in a skill's effects, its mode versions, its bonus and what it requires.
   const TYPE = {
+    awakeningBreath: 'Awakening Breath',
     damage: 'Damage', afflict: 'Affliction damage', heal: 'Heal', defense: 'Destructible defense', reduce: 'Damage reduction',
     invulnerable: 'Invulnerable', stun: 'Stun', combo: 'Combo points', luck: 'Luck points', comboStrike: 'Combo strike', channel: 'Damage each turn',
     chain: 'Chain damage', sleep: 'Sleep', tax: 'Extra random aether', bleed: 'Bleed damage', steal: 'Items stolen',
@@ -68,6 +69,7 @@
     expose: 'Expose', busy: 'Busy', cleanse: 'Cleanse', taunt: 'Taunt', fracture: 'Fractured', electrify: 'Electrified', burnAether: 'Remove aether', fastChannel: 'Next harmful skill all at once',
   };
   const FIELD = {
+    discount: 'random Aether discount', reflectPercent: 'damage reflected (%)', defense: 'destructible defense per turn',
     turns: 'turns', now: 'first hit', bonus: 'bonus damage on the next hit', extra: 'damage for each new skill they use',
     low: 'extra on targets at 50 health or less', cooldownUp: 'cooldown added per revive', luck: 'Luck points spent',
     luckOnEnd: 'Luck points when it ends', healMissing: 'share of missing health healed on the last hit',
@@ -80,15 +82,19 @@
     extendAfflict: 'turns added to the user\'s affliction effects', extendMax: 'most turns those can have left',
   };
   function effectLabel(effect, field) {
-    const kind = effect.type === 'mode' ? (effect.label || effect.mode) : (TYPE[effect.type] || effect.type);
+    const kind = effect.type === 'mode' ? (effect.label || effect.mode) : (TYPE[effect.type] || readable(effect.type));
     if (effect.type === 'afflict' && field === 'amount') return effect.once ? 'Affliction damage' : 'Affliction damage each turn';
     if (field === 'amount' || field === 'count') return kind;
     if (field === 'turns') return `${kind}: turns`;
-    return `${kind}: ${FIELD[field] || field}`;
+    return `${kind}: ${FIELD[field] || readable(field)}`;
   }
+  const readable = (key = '') => key.replace(/([a-z])([A-Z])/g, (_, first, next) => first + ' ' + next.toLowerCase());
   function modeLabel(fighter, mode) {
     for (const skill of skillsOf(fighter)) {
-      for (const effect of skill.effects || []) if (effect.type === 'mode' && effect.mode === mode) return effect.label || mode;
+      for (const effect of skill.effects || []) {
+        if (effect.type === 'mode' && effect.mode === mode) return effect.label || mode;
+        if (effect.type === 'awakeningBreath' && mode === 'awakening') return skill.name;
+      }
     }
     return mode;
   }
@@ -102,7 +108,8 @@
       const during = `While ${modeLabel(fighter, parts[1])}`;
       const mode = skill.modes[parts[1]] || {};
       if (parts[2] === 'effects') return `${during}: ${effectLabel(mode.effects?.[Number(parts[3])] || {}, parts[4])}`;
-      return `${during}: ${({ cooldown: 'cooldown', steals: 'items stolen', hits: 'hits', scale: 'share of damage per hit' })[parts[2]] || parts[2]}`;
+      if (parts[2] === 'extraHitsAtCombo') return `${during}: combo points for bonus hit ${Number(parts[3]) + 1}`;
+      return `${during}: ${({ steals: 'items stolen', hits: 'strikes per use', scale: 'share of damage per hit' })[parts[2]] || readable(parts[2])}`;
     }
     return path;
   }

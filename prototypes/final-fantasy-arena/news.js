@@ -17,6 +17,24 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-garland-chaos-healing',
+    id: '6a211c110000000000000199',
+    date: '2027-01-01',
+    title: 'Garland builds Chaos on his own turns',
+    paragraphs: ['Garland gains one Chaos stack at the end of each of his own turns. He heals for 2 HP per stack at the end of every turn. Chaos still changes his third skill. Chain Impact is now the source of his personal damage reduction.'],
+    sections: [{ character: 'garland', skills: [], passive: true }],
+    link: { text: 'View Garland in Characters & Skills', href: '/fantasy/characters?character=garland' },
+  },
+  {
+    key: 'ff-arena-master-awakening-breath-renewal',
+    id: '6a211c11000000000000019a',
+    date: '2027-01-01',
+    title: 'Master’s Awakening Breath reflects damage and renews his defense',
+    paragraphs: ['Awakening Breath now costs 1 Random Aether. For three turns it reduces the random cost of Master’s skills by 1, sends back 15% of the damage he takes, and gives him 10 fresh destructible defense each turn. Its cooldown is 4 turns.'],
+    sections: [{ character: 'master', skills: ['master-awakening-breath'] }],
+    link: { text: 'View Master in Characters & Skills', href: '/fantasy/characters?character=master' },
+  },
+  {
     key: 'ff-arena-astos-trial-reinforcements',
     id: '6a211c110000000000000197',
     date: '2027-01-01',
