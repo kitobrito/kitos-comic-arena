@@ -12,6 +12,7 @@ function createLaunchState({ envPublic = () => process.env.FANTASY_ARENA_PUBLIC 
         live: envPublic() || saved.launched === true,
         maintenance: saved.maintenance,
         revision: saved.revision,
+        ...(saved.release ? { release: saved.release } : {}),
     });
 
     function accept(doc) {
