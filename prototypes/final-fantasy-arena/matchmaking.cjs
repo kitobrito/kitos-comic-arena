@@ -56,7 +56,6 @@ const SEARCH_LIMIT = 10;
 // the same level the first time they're read; experienceVersion 2 marks a total saved under the new table.
 const Ladder = require('../../ladder-levels.cjs');
 const Ranks = require('./ranks.js');
-const MAX_LEVEL = Ladder.MAX_LEVEL;
 const levelFor = Ladder.levelFor;
 const experienceChange = Ladder.experienceChange;
 function rankedOf(user) {
@@ -180,8 +179,7 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
         return { ladder: players.slice(0, 10).map(row), streaks: byValue('streak'), bestStreaks: byValue('bestStreak'), players: players.length };
     }
     function botProfile(account) {
-        // The shared list goes up to level 50, like the ladders it comes from.
-        return { name: account.username, avatarUrl: avatarOf(account.avatarUrl), level: Math.min(MAX_LEVEL, Math.max(1, Math.floor(Number(account.level) || 1))),
+        return { name: account.username, avatarUrl: avatarOf(account.avatarUrl), level: Ranks.botLevel(account.level),
             wins: Math.max(0, Number(account.wins) || 0), losses: Math.max(0, Number(account.losses) || 0), bot: true };
     }
     function randomTeam() {
