@@ -77,9 +77,20 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
     async function refresh() {
         const store = collection(ENTRIES);
         if (!store) return false;
+        if (!loaded && retryMs) await require('./release-ranger.cjs')(store, now, newsPost);
         const list = await store.find({ status: 'live' }).toArray();
         list.sort((a, b) => String(a.launchedAt || '').localeCompare(String(b.launchedAt || '')));
         publish(list);
+        if (!loaded) {
+            const ranger = list.find(entry => entry.fighter.id === 'ranger');
+            if (ranger) {
+                const { mission, allowIron, immediateBounce } = ranger.fighter;
+                console.info('Fantasy Arena Ranger live', JSON.stringify({
+                    news: ranger.news?.key, wins: mission?.wins, each: mission?.each,
+                    characters: mission?.characters, allowIron, immediateBounce,
+                }));
+            }
+        }
         loaded = true;
         return true;
     }

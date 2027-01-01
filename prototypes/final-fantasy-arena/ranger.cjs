@@ -1,7 +1,7 @@
 'use strict';
 
 // Ranger (kito, Dec 31): "instead of putting him in the game straight away".
-// Only the admin review handler imports this template. Maker publishes a snapshot on release.
+// Maker publishes a snapshot of the approved kit and mission on release.
 const sprite = {
   base: 'art/sprites/ranger-',
   w: 240,

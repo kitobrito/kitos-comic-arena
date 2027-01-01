@@ -35,7 +35,7 @@ function battle(random = () => 0.99) {
   }
   return { hero, foes, game, cast, round };
 }
-test('Ranger is staged only. Every skill round trips and the strips match the right-facing spec', () => {
+test('Ranger loads through Maker rather than the static roster. Every skill round trips and the strips match the right-facing spec', () => {
   assert.ok(!roster.includes(ranger) && !roster.some((f) => f.id === 'ranger'));
   for (const skill of ranger.skills) {
     const problems = [];
@@ -327,4 +327,75 @@ test('a manual batch releases both approved characters and rejects a stale repla
     assert.ok(entry.news);
   }
   await assert.rejects(batches.transition(ctx, items, 'release', 'admin'));
+});
+
+test('startup releases Ranger once with news, returning Iron and two separate five-win streaks', async () => {
+  const store = database();
+  const missions = require(root + 'missions');
+  const snapshots = [];
+  const start = () => maker({
+    getCollection: () => store,
+    editor: { setLaunched: (fighters, news) => snapshots.push({fighters, news}) },
+    retryMs: 60000,
+  });
+  start();
+  await new Promise(resolve => setImmediate(resolve));
+  start();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(store.docs.size, 1);
+  assert.equal(snapshots.length, 2);
+  const {fighters,news} = snapshots[1];
+  const [f] = fighters;
+  assert.equal(news.length, 1);
+  assert.equal(news[0].sections[0].character, 'ranger');
+  assert.match(news[0].paragraphs.join(' '), /Ninja.*Thief/);
+  assert.equal(f.allowIron, true);
+  assert.equal(f.immediateBounce, false);
+  assert.equal(f.skills[0].ammunition.length, 7);
+  const {game,hero,cast,round} = battle(() => 0);
+  hero.fighter = f;
+  hero.arrow = 'fire';
+  cast(0);
+  round();
+  round();
+  assert.equal(hero.arrow, 'iron');
+  const state = missions.fresh();
+  const play = (team, won = true, mode = 'quick') =>
+    missions.recordBattle(state, {roster:fighters, team, won, mode, level:1});
+  const counts = () => missions.progress(state,f).each.map(e=>e.count);
+  play(['ninja','thief'],true,'bot');
+  assert.deepEqual(counts(),[0,0]);
+  play(['ninja','thief']);
+  assert.deepEqual(counts(),[1,1]);
+  play(['thief'],false);
+  assert.deepEqual(counts(),[1,0]);
+  for(let i=0;i<4;i++) play(['ninja'],true,'ranked');
+  play(['ninja'],false);
+  assert.deepEqual(counts(),[5,0]);
+  for(let i=0;i<4;i++) play(['thief']);
+  assert.equal(missions.progress(state,f).done,false);
+  play(['thief']);
+  assert.equal(missions.progress(state,f).done,true);
+});
+
+test('Ranger release keeps the saved mission, history, balance and combat selections', async () => {
+  const store = database();
+  const fighter = structuredClone(ranger);
+  fighter.allowIron = false;
+  fighter.immediateBounce = true;
+  fighter.skills[0].effects[0].iron = 22;
+  fighter.mission = { id:'ranger', name:'Saved mission', wins:4, characters:['warrior'] };
+  await store.insertOne({_id:'approval-ranger', status:'waiting', fighter, revision:2, history:[{comment:'Ready'}]});
+  const release = require(root + 'release-ranger.cjs');
+  await release(store,()=>new Date(),()=>({paragraphs:[]}));
+  const entry = store.docs.get('approval-ranger');
+  assert.equal(entry.status,'live');
+  assert.equal(entry.history[0].comment,'Ready');
+  assert.deepEqual(entry.fighter.mission,fighter.mission);
+  assert.equal(entry.fighter.allowIron,false);
+  assert.equal(entry.fighter.immediateBounce,true);
+  assert.equal(entry.fighter.skills[0].effects[0].iron,22);
+  entry.status='retired';
+  await release(store,()=>new Date(),()=>assert.fail('cannot reopen a retired release'));
+  assert.equal(store.docs.get('approval-ranger').status,'retired');
 });
