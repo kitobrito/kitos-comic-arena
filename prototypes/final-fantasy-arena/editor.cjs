@@ -58,7 +58,10 @@ const TOURNAMENT_NEWS = [{
 }];
 // Mission characters administrators can play from the start until someone switches them off (kito, Dec 26).
 const ADMIN_UNLOCKED_FROM_THE_START = ['soldier-of-light', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'warmech'];
-const { canPlay, isAdmin, isTester } = require('./permissions.cjs');
+const { canPlay, isAdmin, isTester, canPreviewRanger } = require('./permissions.cjs');
+const rangerTemplate = require('./ranger.cjs');
+const updateBarrageText = require('./ranger-barrage.cjs');
+const arrowDetails = require('./arrow-details.js');
 const PICTURE_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
 const PICTURE_CONTENT_TYPES = Object.fromEntries(Object.entries(PICTURE_TYPES).map(([type, extension]) => [extension, type]));
 const MAX_PICTURE = 4 * 1024 * 1024;
@@ -305,12 +308,27 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
 
         if (rosterScript) {
             const tester = isTester(user);
+            const preview = canPreviewRanger(user);
             const etag = `"${moduleVersion}-${version}-${Number(admin)}${Number(tester)}"`;
-            if (req.headers['if-none-match'] === etag) { res.statusCode = 304; res.setHeader('ETag', etag); return res.end(); }
+            if (!preview && req.headers['if-none-match'] === etag) { res.statusCode = 304; res.setHeader('ETag', etag); return res.end(); }
+            let previewLine = '';
+            if (preview) {
+                const archived = await collection('ff_made_characters')?.findOne({ _id: 'approval-ranger' }, { timeoutMS: 1000 }).catch(() => null);
+                const ranger = updateBarrageText(structuredClone(archived?.fighter?.id === 'ranger' ? archived.fighter : rangerTemplate));
+                ranger.allowIron ??= true;
+                ranger.immediateBounce ??= false;
+                if (ranger.allowIron && ranger.passive.description === rangerTemplate.passive.description) {
+                    ranger.passive.description = ranger.passive.description.replace('a random elemental arrow', 'a random arrow (including Iron)');
+                }
+                ranger.skills[0].ammunition = arrowDetails(ranger.skills[0].effects[0]);
+                delete ranger.mission;
+                delete ranger.unlock;
+                previewLine = `globalThis.FFArenaPrivateFighter = ${JSON.stringify(ranger)};\n`;
+            }
             // Both lists go to administrators and testers, so the mission box can say who a character is open to.
             const unlockLine = `globalThis.FFArenaAdminUnlock = ${JSON.stringify({ admin, ids: adminUnlocks(), tester, testerIds: testerUnlocks() })};`;
-            return send(res, 200, `${moduleText}\nglobalThis.FFArenaMadeNews = ${JSON.stringify(madeNews)};\nglobalThis.FFArenaEdits.apply(globalThis.FFArenaRoster.roster, ${JSON.stringify(tools.edits())}, ${JSON.stringify(tools.launched())});\n${unlockLine}\n`,
-                { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'private, no-cache', ETag: etag });
+            return send(res, 200, `${moduleText}\nglobalThis.FFArenaMadeNews = ${JSON.stringify(madeNews)};\nglobalThis.FFArenaEdits.apply(globalThis.FFArenaRoster.roster, ${JSON.stringify(tools.edits())}, ${JSON.stringify(tools.launched())});\n${unlockLine}\n${previewLine}`,
+                { 'Content-Type': 'text/javascript; charset=utf-8', Vary: 'Cookie', ...(preview ? {} : { 'Cache-Control': 'private, no-cache', ETag: etag }) });
         }
         if (rosterArt) {
             const match = /^([a-f0-9]{24})\.(png|jpg|webp|gif)$/.exec(parts[1]);

@@ -285,6 +285,29 @@ test('testers can load the current roster and art, while editing requires an adm
   assert.equal((await call(editor, 'PUT', '/characters/nobody', {})).status, 404);
 });
 
+test('only kito receives the archived Ranger kit, as a private preview outside the server roster', async () => {
+  const { db, editor } = setup();
+  const ranger = structuredClone(require('../prototypes/final-fantasy-arena/ranger.cjs'));
+  ranger.hpMax = 103;
+  ranger.mission = { name: 'On the Trail' };
+  await db.collection('ff_made_characters').replaceOne({ _id: 'approval-ranger' }, {
+    _id: 'approval-ranger', status: 'retired', fighter: ranger,
+  }, { upsert: true });
+  const owner = await call(editor, 'GET', '/edits.js', undefined, { user: { username: 'Kito', role: 'admin' } });
+  assert.equal(owner.headers['cache-control'], 'no-store');
+  const fighter = JSON.parse(owner.body.match(/globalThis\.FFArenaPrivateFighter = (.+);/)[1]);
+  assert.equal(fighter.id, 'ranger');
+  assert.equal(fighter.hpMax, 103);
+  assert.equal(fighter.mission, undefined);
+  assert.equal(fighter.allowIron, true);
+  assert.equal(byId('ranger'), undefined);
+  for (const user of [{ username: 'other', role: 'admin' }, { username: 'kito', role: 'player', finalFantasyArenaTester: true }]) {
+    const script = await call(editor, 'GET', '/edits.js', undefined, { user });
+    assert.equal(script.status, 200);
+    assert.doesNotMatch(script.body, /FFArenaPrivateFighter|Ranger \(FF3\)/);
+  }
+});
+
 test('without the database, nothing is saved and the page is told why', async () => {
   const editor = createEditor({ resolveUser: async req => req.user, getCollection: () => null, retryMs: 0 });
   const response = await call(editor, 'PUT', '/characters/warrior', { name: 'Warlord' });
@@ -309,9 +332,10 @@ test('the Characters & Skills page is served through the private arena access ch
 
 test('the Unlocked for admins switch: the Vampire Lord starts on, a mission character can be switched, and it is remembered', async () => {
   const { db, editor } = setup();
+  const viewer = { user: { username: 'another-admin', role: 'admin' } };
   const list = await call(editor, 'GET', '/characters');
   assert.deepEqual(list.json().adminUnlocks, ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'soldier-of-light', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech']);
-  const script = await call(editor, 'GET', '/edits.js');
+  const script = await call(editor, 'GET', '/edits.js', undefined, viewer);
   assert.match(String(script.body), /globalThis\.FFArenaAdminUnlock = \{"admin":true,"ids":\["ninja","master","knight","black-wizard","white-wizard","red-wizard","soldier-of-light","vampire-lord","lich","marilith","kraken","tiamat","warmech"\],"tester":false,"testerIds":\["ninja","master","knight","black-wizard","white-wizard","red-wizard","soldier-of-light","vampire-lord","lich","marilith","kraken","tiamat","warmech"\]\};/);
   // Off, then saved for the next server.
   const off = await call(editor, 'PUT', '/unlocks/vampire-lord', { on: false });
@@ -319,7 +343,7 @@ test('the Unlocked for admins switch: the Vampire Lord starts on, a mission char
   assert.deepEqual(off.json().adminUnlocks, ['ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'soldier-of-light', 'lich', 'marilith', 'kraken', 'tiamat', 'warmech']);
   assert.equal(db.stores.ff_admin_unlocks[0].on, false);
   assert.equal(db.stores.ff_admin_unlocks[0].updatedBy, 'kito');
-  const changed = await call(editor, 'GET', '/edits.js');
+  const changed = await call(editor, 'GET', '/edits.js', undefined, viewer);
   assert.notEqual(changed.headers.etag, script.headers.etag);
   assert.match(String(changed.body), /"ids":\["ninja","master","knight","black-wizard","white-wizard","red-wizard","soldier-of-light","lich","marilith","kraken","tiamat","warmech"\]/);
   const again = createEditor({ resolveUser: async req => req.user, getCollection: db.collection, retryMs: 0 });

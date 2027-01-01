@@ -220,7 +220,7 @@
     reset.addEventListener('click', () => submit(null));
   }
 
-  window.FFAppearance = { setLayout, init(currentAvatar, saveAvatar) {
+  window.FFAppearance = { setLayout, wireAvatar, init(currentAvatar, saveAvatar) {
     wireBackground();
     wireAvatar(currentAvatar, saveAvatar);
   } };
