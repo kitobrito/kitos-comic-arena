@@ -301,7 +301,7 @@ function show(entry) {
         ? 'Scheduled for ' + new Date(entry.releaseAt).toLocaleString()
         : 'Review closed',
     );
-    make('p', box, f.mission?.text);
+    if (f.mission) make('p', box, f.mission.name + ' · ' + f.mission.text);
     return;
   }
   if (f.id === 'ranger') {
@@ -318,16 +318,21 @@ function show(entry) {
     ]);
   }
   make('h3', box, 'Unlock mission');
-  make('p', box, f.missionOptional ? 'Leave blank to make this character available from the start.' : 'Required for release. Wins count in Ranked and Quick battles.');
-  const m = (f.mission ||= {});
-  m.character = m.characters?.[0] || '';
-  const fields = make('div', box, null, 'fields');
-  field(fields, 'Mission name', m, 'name');
-  field(fields, 'Wins', m, 'wins', 'number');
-  field(fields, 'Required teammate', m, 'character', 'text', [
-    ['', 'Choose teammate'],
-    ...team.map((t) => [t.id, t.name]),
-  ]);
+  if (f.mission?.each) {
+    make('h4', box, f.mission.name);
+    make('p', box, f.mission.text);
+  } else {
+    make('p', box, f.missionOptional ? 'Leave blank to make this character available from the start.' : 'Required for release. Wins count in Ranked and Quick battles.');
+    const m = (f.mission ||= {});
+    m.character = m.characters?.[0] || '';
+    const fields = make('div', box, null, 'fields');
+    field(fields, 'Mission name', m, 'name');
+    field(fields, 'Wins', m, 'wins', 'number');
+    field(fields, 'Required teammate', m, 'character', 'text', [
+      ['', 'Choose teammate'],
+      ...team.map((t) => [t.id, t.name]),
+    ]);
+  }
   const decision = make('section', root);
   make('h3', decision, 'Review decision');
   if (['sora', 'garland'].includes(f.id)) {

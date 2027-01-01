@@ -212,6 +212,9 @@ test('pictures on persistent storage bypass the art database and survive a new e
   const old = await call(reopened, 'GET', legacyPath);
   assert.equal(old.status, 200);
   assert.deepEqual(old.body, png);
+  const cached = await call(offline, 'GET', legacyPath);
+  assert.equal(cached.status, 200);
+  assert.deepEqual(cached.body, png);
 });
 
 test('a picture upload can recover when the database saves it but the reply times out', async () => {

@@ -17,6 +17,7 @@
   var ROOT = H.ROOT;
   var API = ROOT + 'maker/entries';
   var state = { entries: [], owner: false, open: null, dirty: false };
+  var reworkTarget = new URLSearchParams(location.search).get('rework');
   var STATUS = { draft: 'Draft', art: 'Waiting for art', live: 'In the game', replaced: 'Earlier version', 'rolled-back': 'Rolled back', retired: 'Taken out' };
 
   // ---- Small helpers.
@@ -138,7 +139,7 @@
     tools.appendChild(once(button('Make a new character', 'ff-chars-primary'), function () {
       return api('', 'POST', { kind: 'new' }).then(function (json) { openEntry(json.entry); });
     }));
-    var pick = select([{ value: '', name: 'Rework a character…' }].concat(data.roster.map(function (f) { return { value: f.id, name: f.name }; })), '');
+    var pick = select([{ value: '', name: 'Rework a character…' }].concat(data.roster.map(function (f) { return { value: f.id, name: f.name }; })), reworkTarget || '');
     pick.classList.add('ff-maker-rework');
     tools.append(pick, once(button('Start the Rework', ''), function () {
       if (!pick.value) { say('Pick the character to rework first.', true); return Promise.resolve(); }
@@ -661,5 +662,11 @@
   }
 
   window.addEventListener('beforeunload', function (event) { if (state.open && state.dirty) { event.preventDefault(); event.returnValue = ''; } });
-  load().then(drawList);
+  load().then(function () {
+    var draft = reworkTarget && state.entries.find(function (entry) {
+      return entry.kind === 'rework' && entry.reworkOf === reworkTarget && ['draft', 'art'].includes(entry.status);
+    });
+    if (draft) openEntry(draft);
+    else drawList();
+  });
 }());

@@ -113,6 +113,26 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
     let loading = null;
     let balanceWrites = Promise.resolve();
     let draftIndex;
+    const pictureReads = new Map();
+
+    function readLegacyPicture(art, filename, id, extension) {
+        if (!pictureReads.has(filename)) {
+            const read = (async () => {
+                const picture = await art.findOne({ _id: id }, { timeoutMS: PICTURE_TIMEOUT_MS });
+                if (!picture) return null;
+                // Mongo returns a Binary; the test collection returns a Buffer.
+                const bytes = Buffer.isBuffer(picture.data) ? picture.data : Buffer.from(picture.data.buffer ?? picture.data);
+                if (pictureDirectory && PICTURE_TYPES[picture.type] === extension) {
+                    await writePicture(pictureDirectory, filename, bytes).catch(error => {
+                        console.warn('Fantasy Arena could not cache an older picture:', error.code || error.name);
+                    });
+                }
+                return { bytes, type: picture.type };
+            })().finally(() => pictureReads.delete(filename));
+            pictureReads.set(filename, read);
+        }
+        return pictureReads.get(filename);
+    }
 
     function inBalanceOrder(write) {
         const next = balanceWrites.then(write);
@@ -348,11 +368,9 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
             }
             const art = collection(ART);
             if (!art) return send(res, 404, { error: 'Not found.' });
-            const picture = await art.findOne({ _id: match[1] }, { timeoutMS: PICTURE_TIMEOUT_MS });
+            const picture = await readLegacyPicture(art, match[0], match[1], match[2]);
             if (!picture) return send(res, 404, { error: 'Not found.' });
-            // The database hands back a Binary (its bytes in .buffer); the test stand-in keeps the Buffer itself.
-            const bytes = Buffer.isBuffer(picture.data) ? picture.data : Buffer.from(picture.data.buffer ?? picture.data);
-            return send(res, 200, bytes, { ...headers, 'Content-Type': picture.type });
+            return send(res, 200, picture.bytes, { ...headers, 'Content-Type': picture.type });
         }
         if (method === 'GET' && parts[0] === 'characters' && parts.length === 1) {
             return send(res, 200, { ok: true, saving: Boolean(collection(EDITS)), edits: tools.edits(), adminUnlocks: adminUnlocks(), testerUnlocks: testerUnlocks() });
@@ -403,8 +421,7 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
                     if (empty) await store.deleteOne({ id }, { session });
                     else await store.replaceOne({ id }, { ...edit, updatedBy: user.username, updatedAt: new Date() }, { upsert: true, session });
                 };
-                const previous = await store.findOne({ id });
-                let change = changesFrom(previous);
+                let change;
                 let draftAdded = false;
                 let savedTogether = false;
                 if (news && withTransaction) {
@@ -495,6 +512,9 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
     const handler = function finalFantasyEditor(req, res) {
         handle(req, res).catch((error) => {
             console.error('Final Fantasy editor error:', error);
+            if (!res.headersSent && PICTURE_STORE_ERRORS.has(error.name)) {
+                return send(res, 503, { error: 'The editor’s storage connection timed out. Please try again.' });
+            }
             if (!res.headersSent) send(res, 500, { error: 'Something went wrong. Please try again.' });
         });
     };
