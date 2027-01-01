@@ -5,7 +5,7 @@
 // served directly (see isFinalFantasySourcePath, used by server.js).
 const { readFile } = require('node:fs/promises');
 const { join, normalize, sep } = require('node:path');
-const { canPlay, isAdmin } = require('./permissions.cjs');
+const { canPlay, isAdmin, canPreviewRanger } = require('./permissions.cjs');
 
 const TYPES = {
     '.html': 'text/html; charset=utf-8',
@@ -30,7 +30,14 @@ module.exports = function createFinalFantasyArenaHandler({ resolveUser, reposito
             const user = await resolveUser(req);
             const url = new URL(req.url, 'http://localhost');
             const name = decodeURIComponent(url.pathname).replace(/^\/+/, '') || 'index.html';
-            const makerFile = ['approval.html', 'approval.js', 'approval.css', 'art/ranger-review.mp4', 'maker.html', 'maker.js', 'maker-catalog.js'].includes(normalize(name));
+            const normalizedName = normalize(name);
+            const rangerArt = /^art\/(?:smooth\/|sprites\/)?ranger-/.test(normalizedName);
+            if (rangerArt && !canPreviewRanger(user)) {
+                res.statusCode = user ? 403 : 401;
+                res.end('Not found.');
+                return;
+            }
+            const makerFile = ['approval.html', 'approval.js', 'approval.css', 'maker.html', 'maker.js', 'maker-catalog.js'].includes(normalizedName);
             const allowed = makerFile ? isAdmin(user) : canPlay(user);
             if (!allowed) {
                 res.statusCode = user ? 403 : 401;
@@ -54,7 +61,7 @@ module.exports = function createFinalFantasyArenaHandler({ resolveUser, reposito
             // Music and cinematics: iPhones need media to support being loaded in parts
             // (Range requests). It stays in this browser's cache like the pictures.
             if (ext === '.mp3' || ext === '.mp4') {
-                res.setHeader('Cache-Control', 'private, max-age=86400');
+                if (!rangerArt) res.setHeader('Cache-Control', 'private, max-age=86400');
                 res.setHeader('Accept-Ranges', 'bytes');
                 const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers?.range || '').trim());
                 if (range && (range[1] || range[2])) {
@@ -75,7 +82,7 @@ module.exports = function createFinalFantasyArenaHandler({ resolveUser, reposito
             // Pictures and versioned scripts can stay in this browser's own cache: the battle screen redraws
             // its cards often, and without this every redraw downloaded every picture again (and showed broken
             // pictures for the minute a new deploy was starting). The page itself is never cached.
-            if (['.png', '.jpg', '.webp', '.svg', '.woff2'].includes(ext) || (['.js', '.css'].includes(ext) && url.searchParams.has('v'))) {
+            if (!rangerArt && (['.png', '.jpg', '.webp', '.svg', '.woff2'].includes(ext) || (['.js', '.css'].includes(ext) && url.searchParams.has('v')))) {
                 res.setHeader('Cache-Control', 'private, max-age=86400');
             }
             res.end(req.method === 'HEAD' ? undefined : content);
