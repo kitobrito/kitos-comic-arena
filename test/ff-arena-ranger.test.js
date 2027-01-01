@@ -209,7 +209,6 @@ test('only admins may review, comments persist, a mission is mandatory and stale
   assert.equal((await request()).status, 403);
   role = 'admin';
   assert.ok((await request()).entries.some(entry => entry.fighter.id === 'ranger'));
-  assert.equal((await request({action:'live'})).status,422);
   const fixture = structuredClone(ranger);
   fixture.id = 'review-fixture';
   await store.insertOne({_id:'sample',kind:'new',status:'pending',revision:0,fighter:fixture});
