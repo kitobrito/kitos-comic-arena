@@ -551,7 +551,7 @@
   function fatChocoboMission(list) {
     const copy = el('div', {}, el('h3', {}, 'The Fat Chocobo'),
       el('p', {}, fatChocobo.unlocked ? 'Complete. Choose your summon from Barrett’s character panel.'
-        : 'Win eight Practice, Quick, or Ranked battles in a row with Barrett Wallace on your team.'),
+        : 'Win eight Quick or Ranked battles in a row with Barrett Wallace on your team.'),
       missionBar(fatChocobo));
     const icon = el('img', { src: 'art/barrett-wallace-fat-chocobo.png', alt: '' });
     return list ? el('section', { id: 'mission-fat-chocobo', class: `ff-mission-row${fatChocobo.unlocked ? ' is-done' : ''}` }, icon, copy)
@@ -561,7 +561,7 @@
   function titanMissionBox(list) {
     const copy = el('div', {}, el('h3', {}, 'Anger of the Land'),
       el('p', {}, titanMission.unlocked ? 'Complete. Equip Anger of the Land from Barrett’s Summons menu.'
-        : 'Win 30 Practice, Quick, or Ranked battles with Barrett Wallace on your team. The wins do not have to be consecutive.'),
+        : 'Win 30 Quick or Ranked battles with Barrett Wallace on your team. The wins do not have to be consecutive.'),
       missionBar(titanMission));
     return list ? el('section', { id: 'mission-anger-of-the-land', class: `ff-mission-row${titanMission.unlocked ? ' is-done' : ''}` },
       el('img', { src: 'art/barrett-wallace-titan.png', alt: '' }), copy)
@@ -570,7 +570,8 @@
 
   function renderMissions() {
     const rows = M ? M.list(roster) : [];
-    $('#missions-body').replaceChildren(el('p', { class: 'ff-hint' }, unlockBalance()), fatChocoboMission(true), titanMissionBox(true), ...(rows.length ? rows.map(({ fighter, mission }) => {
+    $('#missions-body').replaceChildren(el('p', { class: 'ff-hint' }, unlockBalance()),
+      el('p', { class: 'ff-hint' }, 'Ranked and Quick battles count toward mission wins and streaks. Practice keeps your current progress.'), fatChocoboMission(true), titanMissionBox(true), ...(rows.length ? rows.map(({ fighter, mission }) => {
       const now = M.progress(missionState, fighter);
       return el('section', { class: `ff-mission-row${now.done ? ' is-done' : ''}` },
         el('img', { src: fighter.portrait, alt: '' }),
@@ -2449,6 +2450,29 @@
     }, true);
     document.addEventListener('pointercancel', () => { down = null; last = null; }, true);
   }
+  function watchDialogDoubleTap() {
+    for (const dialog of document.querySelectorAll('dialog.ff-dialog:not(#handoff)')) {
+      let last = null;
+      dialog.addEventListener('close', () => { last = null; });
+      dialog.addEventListener('click', event => {
+        const bounds = dialog.getBoundingClientRect();
+        const { clientX: x, clientY: y, timeStamp: t } = event;
+        const outside = x < bounds.left || x >= bounds.right || y < bounds.top || y >= bounds.bottom;
+        if (!dialog.open || event.target !== dialog || !outside || event.detail === 0) {
+          last = null;
+          return;
+        }
+        if (last && t - last.t <= DOUBLE_TAP_MS && Math.hypot(x - last.x, y - last.y) <= 36) {
+          last = null;
+          if (typeof dialog.requestClose === 'function') dialog.requestClose();
+          else if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
+          return;
+        }
+        last = { x, y, t };
+      });
+    }
+  }
+
   // A line in the Selected Move box after a skill is put on someone, saying how to take it back.
   function cancelTip(fighterUnit) {
     const whose = fighterUnit && fighterUnit.side === viewSide() ? 'your' : 'the enemy';
@@ -3605,8 +3629,8 @@
     const solo = battle.mode !== 'local';
     const won = solo ? game.winner === viewSide() : true;
     if (battle.mode === 'bot') { reportPractice(game, won); }
-    // Missions: a practice, Quick or Ranked win with a job character on your team counts toward the Vampire Lord.
-    const moved = M && battle.mode !== 'tournament' ? M.recordBattle(missionState, { roster, team: game.teams[viewSide()].map(fighterUnit => fighterUnit.id), mode: battle.mode === 'practice' ? 'bot' : battle.mode, won, level: unlockAccount?.level || 1 }) : [];
+    // Mission goals and streaks are updated only for qualifying Ranked and Quick battles.
+    const moved = M && battle.mode !== 'tournament' ? M.recordBattle(missionState, { roster, team: game.teams[viewSide()].map(fighterUnit => fighterUnit.id), mode: battle.mode, won, level: unlockAccount?.level || 1 }) : [];
     if (moved.length) M.save(missionState);
     defaultInfo();
     $('#end-title').textContent = solo ? (won ? 'VICTORY' : 'DEFEAT') : `${battle.names[game.winner].toUpperCase()} WINS`;
@@ -4206,6 +4230,7 @@
     });
     $('#pb-confirm').addEventListener('click', pressReady);
     watchDoubleTap();
+    watchDialogDoubleTap();
     // Phones: the music and sound controls open in their own window (the Selected Move box keeps its room).
     $('#pb-sound-open')?.addEventListener('click', () => $('#sound-dialog').showModal());
     $('#pb-view-ally').addEventListener('click', () => { battle.view = 'ally'; renderBattle(); });

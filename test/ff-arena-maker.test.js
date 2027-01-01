@@ -189,20 +189,22 @@ test('a launched character plays real battles: two targets, random targets, a di
   }
 });
 
-test('its mission: 2 wins in a row in Practice or Ranked with both the Warrior and the Thief', () => {
+test('its mission: 2 wins in a row in Ranked with both the Warrior and the Thief', () => {
   const made = roster.find(f => f.id === 'made-dragoon-test');
   const state = M.fresh();
   const record = (team, mode, won) => M.recordBattle(state, { roster, team, mode, won });
   record(['warrior', 'thief', 'monk'], 'bot', true);
+  assert.equal(M.progress(state, made).count, 0, 'legacy Practice games no longer count');
+  record(['warrior', 'thief', 'monk'], 'ranked', true);
   assert.equal(M.progress(state, made).count, 1);
-  record(['warrior', 'monk', 'red-mage'], 'bot', true);
+  record(['warrior', 'monk', 'red-mage'], 'ranked', true);
   assert.equal(M.progress(state, made).count, 1, 'without the Thief it doesn\'t count');
   record(['warrior', 'thief', 'monk'], 'quick', true);
   assert.equal(M.progress(state, made).count, 1, 'Quick games don\'t count for this one');
   record(['warrior', 'thief', 'monk'], 'ranked', false);
   assert.equal(M.progress(state, made).count, 0, 'a loss starts the count again');
   record(['warrior', 'thief', 'monk'], 'ranked', true);
-  record(['warrior', 'thief', 'monk'], 'bot', true);
+  record(['warrior', 'thief', 'monk'], 'ranked', true);
   assert.ok(M.unlocked(state, made));
 });
 

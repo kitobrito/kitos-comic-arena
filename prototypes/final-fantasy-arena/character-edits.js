@@ -313,8 +313,8 @@
     if (wins !== base.wins) change.wins = wins;
     if (streak !== (base.streak || 0)) change.streak = streak;
     if ('wins' in change || 'streak' in change) {
-      const { MODES, missionText } = catalog();
-      const modes = base.modes || MODES.map(({ id }) => id);
+      const { MODES, missionModes, missionText } = catalog();
+      const modes = missionModes(base.modes);
       const targetName = id => original(id)?.name.replace(/ \(FF[^)]*\)$/, '') || id;
       if (base.each) {
         change.text = `Complete a separate streak of ${wins} ${modes.map(id => MODES.find(mode => mode.id === id).name).join(' or ')} wins with each of these characters on your team: ${base.characters.map(targetName).join(', ')}.`;

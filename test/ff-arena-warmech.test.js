@@ -67,7 +67,7 @@ test('his mission: 10 wins with Tiamat on the team, 4 of them in a row (kito, De
   assert.deepEqual(warmech.mission.characters, ['tiamat']);
   assert.equal(warmech.mission.group, undefined, 'no Job needed');
   const state = missions.fresh();
-  const play = (won, team = ['tiamat', 'lich', 'kraken']) => missions.recordBattle(state, { roster, team, won, mode: 'bot' });
+  const play = (won, team = ['tiamat', 'lich', 'kraken']) => missions.recordBattle(state, { roster, team, won, mode: 'quick' });
   for (let i = 0; i < 3; i++) play(true);
   play(true, ['warrior', 'monk', 'thief']); // no Tiamat: doesn't count or break the streak
   play(false); // a loss with Tiamat breaks it

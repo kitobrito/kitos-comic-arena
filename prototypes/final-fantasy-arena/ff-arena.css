@@ -308,7 +308,7 @@ body:has(#battle:not([hidden])) {
 
 /* ---- Dialogs ------------------------------------------------------------------------------------ */
 .ff-dialog { color: #fff; padding: 18px 22px; max-width: min(440px, 92vw); }
-.ff-dialog::backdrop { background: rgba(2, 4, 20, .6); }
+.ff-dialog::backdrop { background: rgba(2, 4, 20, .6); touch-action: manipulation; }
 .ff-dialog p { font-size: 14px; color: #e7ecff; }
 .ff-dialog-buttons { display: flex; gap: 10px; justify-content: flex-end; margin-top: 12px; }
 /* Confirm turn (kito, Dec 26): pick the aether for random costs, then drag the turn's skills into order. */
