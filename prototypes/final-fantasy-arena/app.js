@@ -8,7 +8,8 @@
   const { roster, aether: AETHER_INFO, affinities: AFFINITY_INFO = {}, classes: CLASS_INFO = {} } = window.FFArenaRoster;
   const privateFighter = window.FFArenaPrivateFighter;
   if (privateFighter) roster.push(privateFighter);
-  const isPrivateFighter = id => privateFighter?.id === id;
+  let reviewFighterId = null;
+  const isPrivateFighter = id => privateFighter?.id === id || reviewFighterId === id;
   const hasPrivateFighter = team => team.some(isPrivateFighter);
   // Each class name with its short explanation on hover (kito's three tiers, roster.js).
   const classText = name => CLASS_INFO.damage?.[name] || CLASS_INFO.action?.[name] || CLASS_INFO.tags?.[name] || '';
@@ -640,7 +641,10 @@
     battle.cinematicStart = null;
     battle.cinematicEnd = null;
     const cinematics = new Set(battle.game.teams.flatMap(team => team.flatMap(unit => unit.fighter.skills.map(skill => skill.cinematic))));
-    for (const name of cinematics) if (E.summonPresentation(name)) window.FFArenaTetra?.preload(name);
+    for (const name of cinematics) {
+      if (name === 'sora-keyhole') window.FFArenaKeyhole?.preload();
+      else if (E.summonPresentation(name)) window.FFArenaTetra?.preload(name);
+    }
     $('#select').hidden = true;
     $('#battle').hidden = false;
     $('#battle-end').hidden = true;
@@ -705,7 +709,7 @@
     .reduce((most, status) => Math.max(most, status.stacks || 0), 0);
   /** Works out one step of a turn (run gives its events) and plays it, showing health and falls as they happen. */
   async function playStep(game, run) {
-    const shown = new Map(game.teams.flat().map(fighterUnit => [shownKey(fighterUnit), { hp: fighterUnit.hp, alive: fighterUnit.alive, executed: fighterUnit.executed, wrath: fighterUnit.wrath || 0,
+    const shown = new Map(game.teams.flat().map(fighterUnit => [shownKey(fighterUnit), { hp: fighterUnit.hp, alive: fighterUnit.alive, executed: fighterUnit.executed, banishedUntil: fighterUnit.banishedUntil, wrath: fighterUnit.wrath || 0,
       used: { ...(fighterUnit.used || {}) }, limit: fighterUnit.limit, limitBreak: E.limitBreak(fighterUnit), stealth: fighterUnit.statuses.some(status => status.kind === 'stealth' && status.until > game.turn),
       resonance: resonanceOn(game, fighterUnit) }]));
     battle.shown = shown;
@@ -892,6 +896,9 @@
     leech: status => `Loses ${status.amount} health each turn to ${status.source}, ${status.amount + (status.low || 0)} at 50 health or less.`,
     freeze: () => 'Cooldowns paralyzed: everything cooling down waits a turn longer.',
     mark: status => `The next new skill ${status.source} uses on them steals ${status.amount} health.`,
+    soraMark: status => status.mode === 'keyhole' ? 'Sora can target this enemy with Sealing The Keyhole on his next turn.'
+      : ['upward', 'rising'].includes(status.mode) ? 'This enemy is marked for the next strike in Sora’s Keyblade combo.'
+        : 'Upward Slash triggers the effect of this mark.',
     expose: () => 'Can\'t reduce damage or become invulnerable.',
     busy: status => `Can't use a new skill during ${status.label || status.skill}.`,
     // White Wizard (kito, Dec 30).
@@ -2057,7 +2064,7 @@
       if (actor.gauge) drawLimit(actor.gauge, actor.unit);
     }
     return {
-      reset() { window.FFArenaTetra?.stop(); actors.clear(); angelsShown.clear(); game = null; },
+      reset() { window.FFArenaTetra?.stop(); window.FFArenaKeyhole?.stop(); actors.clear(); angelsShown.clear(); game = null; },
       drawLimit(ref) {
         const actor = actors.get(key(ref));
         if (actor?.gauge) drawLimit(actor.gauge, actor.unit);
@@ -2073,6 +2080,14 @@
             return { spec, src: spec?.frames[idle] ? spriteSrc(spec, idle) : null, portrait: fighter.portrait,
               facesRight: (spec?.facing?.[idle] || spec?.faces) === 'right', damage, stunned };
           }) });
+      },
+      keyhole(target, start, duration) {
+        const spec = target.fighter.sprite;
+        return window.FFArenaKeyhole?.play({
+          field: fieldHidden() ? null : $('#pb-scene'), start, duration,
+          target: { id: target.id, spec, src: spec?.frames.idle ? spriteSrc(spec, 'idle') : null, portrait: faceOf(target),
+            facesRight: (spec?.facing?.idle || spec?.faces) === 'right' },
+        });
       },
       /** Plays one of `source`'s effect sheets over `target` (Kraken's ink splash on whoever he blinds). */
       overlayOn(source, name, target) {
@@ -2244,6 +2259,7 @@
         for (const actor of actors.values()) {
           actor.node.classList.toggle('is-dead', !standing(actor.unit));
           actor.node.classList.toggle('is-executed', Boolean(shownOf(actor.unit).executed));
+          actor.node.classList.toggle('is-banished', Boolean(shownOf(actor.unit).banishedUntil));
           actor.node.classList.toggle('is-stunned', E.stunned(battle.game, actor.unit));
           actor.node.classList.toggle('is-focus', battle.view === (actor.unit.side === me ? 'ally' : 'enemy')
             && (actor.unit.side === me ? battle.focus.ally : battle.focus.enemy) === actor.unit.slot);
@@ -2995,6 +3011,13 @@
             stopTimer();
             const start = battle.cinematicStart ?? performance.now();
             battle.cinematicEnd = start + presentation.duration;
+            if (event.cinematic === 'sora-keyhole') {
+              const outcome = events.slice(at + 1).find(item => item.type === 'banish' || item.type === 'cast');
+              const target = outcome?.type === 'banish' && unit(outcome.target);
+              if (target) await Scene.keyhole(target, start, presentation.duration);
+              if (battle.game !== game) return;
+              break;
+            }
             const opponents = [];
             if (event.cinematic === 'fat-chocobo' || event.cinematic === 'anger-of-the-land') {
               const outcomes = [];
@@ -3269,6 +3292,16 @@
         case 'capped':
           number(event.target, `PROTERA ${event.limit}`, 'small heal');
           await wait(220);
+          break;
+        case 'banish':
+          setShown(event.target, { alive: false, banishedUntil: true });
+          number(event.target, 'BANISHED', 'small');
+          Scene.update(viewSide(), 1 - viewSide());
+          break;
+        case 'returnFromBanish':
+          setShown(event.target, { alive: true, banishedUntil: false, hp: event.hp });
+          fx(() => Scene.revive(event.target));
+          Scene.update(viewSide(), 1 - viewSide());
           break;
         case 'revive':
           // Life: they stand back up (the heal that follows brings their health back).
@@ -4294,17 +4327,21 @@
     const id = new URLSearchParams(location.search).get('try');
     if (!id) return;
     try {
-      const response = await fetch(`maker/entries/${encodeURIComponent(id)}`, { credentials: 'same-origin', cache: 'no-store' });
+      const approval = id === 'approval-sora';
+      const response = await fetch(approval ? 'maker/approval' : `maker/entries/${encodeURIComponent(id)}`, { credentials: 'same-origin', cache: 'no-store' });
       const json = await response.json();
-      const fighter = json.entry?.fighter;
+      const entry = approval ? json.entries?.find(item => item.fighter?.id === 'sora') : json.entry;
+      const fighter = entry?.fighter;
       if (!response.ok || !fighter) throw new Error(json.error || 'That character could not be loaded.');
-      const art = json.entry.art || {};
+      const art = entry.art || {};
       const made = JSON.parse(JSON.stringify(fighter));
       if (art.portrait) made.portrait = art.portrait;
       if (art.render) made.render = art.render;
       delete made.mission;
+      if (approval) reviewFighterId = made.id;
       const at = roster.findIndex(other => other.id === made.id);
       if (at >= 0) roster[at] = made; else roster.push(made);
+      byId.set(made.id, made);
       pick.team = [made.id, ...roster.filter(other => other.id !== made.id && !isLocked(other)).slice(0, 2).map(other => other.id)];
       pick.mode = 'bot';
       startMatch();

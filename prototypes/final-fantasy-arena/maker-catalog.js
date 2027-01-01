@@ -98,6 +98,11 @@
     boltStun: { name: 'Bolt stun', harmful: true, text: 'Stuns helpful skills, or all skills on a target affected by the user’s Slow.', params: [turns(5)] },
     fog: { name: 'Fog', text: 'Prevents misses and gives each ally a Physical dodge, then a Magical dodge.', params: [turns(5), { key: 'lingers', label: 'Lasts through the user’s next turn', kind: 'bool' }] },
     execute: { name: 'Reaper execute', harmful: true, text: 'Defeats a target fully stunned by the user’s Bolt while the user has Fog.', params: [] },
+    soraMark: { name: 'Sora mark', harmful: true, text: 'Marks this target for a follow-up from the same caster.',
+      params: [{ key: 'mode', label: 'Mark name', kind: 'text' }, turns(5)] },
+    soraTrigger: { name: 'Trigger Sora marks', harmful: true, text: 'Triggers spell and Ragnarok marks when Upward Slash connects.',
+      params: [n('fire', 'Fire affliction damage', 0, 100, { default: 15 }), n('thunder', 'Thunder team piercing damage', 0, 100, { default: 10 }), turns(5)] },
+    banish: { name: 'Banish', harmful: true, text: 'Removes a target from active play until they return with their remaining HP.', params: [turns(5)] },
     damage: { name: 'Damage', harmful: true, text: 'Deals damage. Damage reduction and destructible defense take some of it, unless it is piercing.',
       params: [n('amount', 'Damage', 0, 200, { default: 20 }), { key: 'piercing', label: 'Piercing (ignores damage reduction)', kind: 'bool' },
         { key: 'luckPiercing', label: 'Piercing when the skill spends a Luck point on a bleed (Dagger Stab)', kind: 'bool', needs: 'luck' },
@@ -106,6 +111,8 @@
         // Black Wizard (kito, Dec 29): ZAP! on Fractured enemies, NUKE, QUAKE making BANE last longer.
         { key: 'vsKind', label: 'More damage if the user made the target', kind: 'status', optional: true },
         n('vsAmount', 'That much more damage', 0, 100, { optional: true }),
+        { key: 'soraBonus', label: 'Required Sora mark for bonus damage', kind: 'text' },
+        n('soraBonusAmount', 'Bonus damage against that marked target', 0, 100, { optional: true }),
         n('consume', 'More damage for each of the user\'s other skills on them, then those effects end (NUKE)', 0, 50, { optional: true }),
         // Red Wizard (kito, Dec 30): more Arcane Resonance stacks from this hit.
         n('resonance', 'More Arcane Resonance stacks it gives (needs that passive)', 0, 5, { optional: true }),
@@ -270,6 +277,7 @@
     n('userBelow', 'Only if the user has this much health or less', 1, 99, { optional: true }),
     { key: 'ifHas', label: 'Only if the target is', kind: 'status', optional: true },
     { key: 'ifNot', label: 'Only if the target is not', kind: 'status', optional: true },
+    { key: 'soraMark', label: 'Only if the target has this Sora mark from the user', kind: 'text' },
     n('chance', 'Chance it happens (%)', 1, 100, { optional: true }),
     // Red Wizard (kito, Dec 30): Powerful Fire after Thunder Bolt, and back.
     { key: 'ifUsedLastTurn', label: 'Only if the user used this skill (its id) on their last turn', kind: 'text', max: 60 },
@@ -388,6 +396,7 @@
     if (base?.requires?.notMode) skill.requires = { ...(skill.requires || {}), notMode: base.requires.notMode, ...(base.requires.reason ? { reason: base.requires.reason } : {}) };
     if (base?.requires?.limitBreak) skill.requires = { ...(skill.requires || {}), limitBreak: true };
     if (base?.requires?.reaper) skill.requires = { ...(skill.requires || {}), reaper: true };
+    if (base?.requires?.soraMark) skill.requires = { ...(skill.requires || {}), soraMark: base.requires.soraMark };
     const effects = (Array.isArray(raw?.effects) ? raw.effects : []).slice(0, 8)
       .map((effect, i) => {
         const cleaned = cleanEffect(effect, `${where}, effect ${i + 1}`, problems, passive);

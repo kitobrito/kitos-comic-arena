@@ -1,7 +1,7 @@
 'use strict';
 
 const { COST_TYPES, cleanClasses } = require('./character-edits.js');
-const candidates = [];
+const candidates = [require('./sora.cjs')];
 const key = (id) => 'approval-' + id;
 const fail = (message) => {
   throw new RangeError(message);
@@ -23,8 +23,9 @@ function edit(base, body, roster) {
   f.hpMax = number(body.hpMax, 1, 999);
   f.description = words(body.description, 800);
   if (f.passive) f.passive.description = words(body.passive.description, 1200);
-  for (const [i, skill] of f.skills.entries()) {
-    const input = body.skills[i];
+  const rows = f.skills.flatMap((skill, i) => [[skill, body.skills[i]],
+    ...(skill.sequence ? skill.tools.map((form, j) => [form, body.skills[i].tools[j]]) : [])]);
+  for (const [skill, input] of rows) {
     skill.name = words(input.name, 40);
     skill.description = words(input.description, 1600);
     skill.cooldown = number(input.cooldown, 0, 10);
@@ -180,7 +181,7 @@ module.exports = async function approval({
       updatedBy: user.username,
     };
     if (status === 'live') {
-      if (!fighter.mission) fail('Create an unlock mission before release.');
+      if (!fighter.mission && !fighter.missionOptional) fail('Create an unlock mission before release.');
       if (roster.some((x) => x.id === fighter.id)) return conflict();
       Object.assign(entry, { launchedBy: user.username, launchedAt: date, news: newsPost(entry, fighter, date) });
     }

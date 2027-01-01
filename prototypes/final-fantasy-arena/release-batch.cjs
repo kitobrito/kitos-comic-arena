@@ -30,7 +30,7 @@ async function transition({ store, newsPost, now }, items, action, by, when, gro
           (!group && action === 'cancel')
         )
           throw new RangeError('Review changed. Reload before trying again.');
-        if (action !== 'cancel' && !e.fighter.mission?.wins)
+        if (action !== 'cancel' && !e.fighter.mission?.wins && !e.fighter.missionOptional)
           throw new RangeError('Every character needs a mission.');
         docs.push(e);
       }

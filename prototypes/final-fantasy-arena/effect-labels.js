@@ -22,6 +22,7 @@
   // Each status kind's name over the head, most important first (the order they stack in).
   const NAMES = {
     aimedArrow: () => 'Targeted', iceDelay: () => 'Delayed', paralyzed: () => 'Paralyzed',
+    soraMark: status => status.mode === 'keyhole' ? 'Keyhole Mark' : ['upward', 'rising'].includes(status.mode) ? '' : 'Marked',
     boomerangMark: () => 'Marked', ricochet: () => 'Ricochet',
     // Sleep is a stun with extra damage on top, so it reads as one (kito, Dec 26: "Change to Stunned").
     sleep: () => 'Stunned',
