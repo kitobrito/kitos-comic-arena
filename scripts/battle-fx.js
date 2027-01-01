@@ -920,10 +920,9 @@
         await loadData();
         const recipe = (reducedMotion() ? null : DEATHS[ctx.kill]) || DEATHS.shatter;
         const stage = makeStage(rect);
-        // The enemy side of the board is mirrored (scaleX(-1)); mirror the stage the same way so the
-        // portrait doesn't flip the moment it starts to die. (`scale`, not `transform`: recipes animate
-        // the stage's transform.)
-        if (card.closest?.('.enemy-characters')) stage.style.scale = '-1 1';
+        // Fantasy Arena mirrors the portrait itself. The other battle board mirrors its enemy row.
+        // Keep that orientation on the overlay, independently of the recipe's animated transform.
+        if (parseFloat(getComputedStyle(face).scale) < 0 || card.closest?.('.enemy-characters')) stage.style.scale = '-1 1';
         face.classList.add('bfx-dying');
         if (ctx.label) {
             const stamp = document.createElement('div');

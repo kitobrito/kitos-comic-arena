@@ -17,6 +17,14 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-knockout-portrait-facing',
+    id: '6a211c110000000000000198',
+    date: '2027-01-01',
+    title: 'Enemy portraits keep facing the same way during knockouts',
+    paragraphs: ['Enemy portraits now keep their direction throughout the knockout animation in both the Classic and Modern battle layouts.'],
+    link: { text: 'Play Fantasy Arena', href: '/fantasy-arena/' },
+  },
+  {
     key: 'ff-arena-astos-trial-reinforcements',
     id: '6a211c110000000000000197',
     date: '2027-01-01',
