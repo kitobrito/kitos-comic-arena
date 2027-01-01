@@ -3,6 +3,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
+const { mkdtemp, readdir, rm } = require('node:fs/promises');
+const { tmpdir } = require('node:os');
+const path = require('node:path');
 const engine = require('../prototypes/final-fantasy-arena/engine.js');
 const { roster } = require('../prototypes/final-fantasy-arena/roster.js');
 const tools = require('../prototypes/final-fantasy-arena/character-edits.js');
@@ -178,6 +181,37 @@ test('pictures upload to the database and come back at their path', async () => 
   await call(editor, 'PUT', '/characters/thief', { portrait: path });
   assert.equal(byId('thief').portrait, path);
   await call(editor, 'DELETE', '/characters/thief');
+});
+
+test('pictures on persistent storage bypass the art database and survive a new editor instance', async t => {
+  const pictureDirectory = await mkdtemp(path.join(tmpdir(), 'ff-edit-art-'));
+  t.after(() => rm(pictureDirectory, { recursive: true, force: true }));
+  const db = database();
+  const resolveUser = async req => req.user;
+  const legacyEditor = createEditor({ resolveUser, getCollection: db.collection, retryMs: 0 });
+  const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+  const legacy = await call(legacyEditor, 'POST', '/art', png, { type: 'image/png' });
+  assert.equal(legacy.status, 200);
+  const legacyPath = legacy.json().path.replace(/^editor/, '');
+  const options = { resolveUser, pictureDirectory, retryMs: 0 };
+  const offline = createEditor({
+    ...options,
+    getCollection() { assert.fail('Disk pictures should not use a database collection'); },
+  });
+  const picture = Buffer.concat([png, Buffer.from('new')]);
+  const upload = () => call(offline, 'POST', '/art', picture, { type: 'image/png' });
+  const [first, second] = await Promise.all([upload(), upload()]);
+  assert.equal(first.status, 200);
+  assert.deepEqual(first.json(), second.json());
+  const uploadedPath = first.json().path.replace(/^editor/, '');
+  assert.deepEqual(await readdir(pictureDirectory), [path.basename(uploadedPath)]);
+  const reopened = createEditor({ ...options, getCollection: db.collection });
+  const fetched = await call(reopened, 'GET', uploadedPath);
+  assert.equal(fetched.status, 200);
+  assert.deepEqual(fetched.body, picture);
+  const old = await call(reopened, 'GET', legacyPath);
+  assert.equal(old.status, 200);
+  assert.deepEqual(old.body, png);
 });
 
 test('a picture upload can recover when the database saves it but the reply times out', async () => {
