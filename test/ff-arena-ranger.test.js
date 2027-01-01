@@ -208,8 +208,8 @@ test('only admins may review, comments persist, a mission is mandatory and stale
     );
   assert.equal((await request()).status, 403);
   role = 'admin';
-  assert.ok(!(await request()).entries.some(entry => entry.fighter.id === 'ranger'));
-  assert.equal((await request({action:'live'})).status,404);
+  assert.ok((await request()).entries.some(entry => entry.fighter.id === 'ranger'));
+  assert.equal((await request({action:'live'})).status,422);
   const fixture = structuredClone(ranger);
   fixture.id = 'review-fixture';
   await store.insertOne({_id:'sample',kind:'new',status:'pending',revision:0,fighter:fixture});
@@ -244,7 +244,7 @@ test('only admins may review, comments persist, a mission is mandatory and stale
   assert.equal(handler.news().length, 1);
   assert.equal(roster.find((f) => f.id === 'review-fixture').mission.wins, 2);
 });
-test('Kito can review the archived Ranger kit privately and hold his decision without releasing him', async () => {
+test('admins share Ranger’s approval review and cannot release him', async () => {
   const store = database();
   const archived = structuredClone(ranger);
   archived.skills[0].effects[0].iron = 21;
@@ -270,8 +270,11 @@ test('Kito can review the archived Ranger kit privately and hold his decision wi
   assert.deepEqual(handler.news(), []);
   assert.ok(!roster.some(fighter => fighter.id === 'ranger'));
   username = 'another-admin';
-  assert.equal((await request()).entries.some(item => item.fighter.id === 'ranger'), false);
-  assert.equal((await request({ ...form, action: 'pending' })).status, 404);
+  const shared = (await request()).entries.find(item => item.fighter.id === 'ranger');
+  assert.equal(shared.status, 'waiting');
+  assert.equal(shared.fighter.skills[0].effects[0].iron, 21);
+  assert.equal((await request({ ...form, revision: shared.revision, action: 'live' })).status, 422);
+  assert.equal((await request({ ...form, revision: shared.revision, action: 'pending' })).status, 200);
 });
 
 test('a scheduled batch can be canceled, resumes after restart and publishes exactly once', async () => {
@@ -325,7 +328,8 @@ test('ricochet strikes a different target next turn', () => {
 });
 
 test('testers cannot load approval UI, its video or the review endpoint', async () => {
-  const resolveUser = async () => ({ finalFantasyArenaTester: true });
+  let user = { finalFantasyArenaTester: true };
+  const resolveUser = async () => user;
   const access = require(root + 'access.cjs')({ resolveUser });
   const request = (handler, url) =>
     new Promise((resolve) =>
@@ -334,7 +338,7 @@ test('testers cannot load approval UI, its video or the review endpoint', async 
         {
           setHeader() {},
           end() {
-            resolve(this.statusCode);
+            resolve(this.statusCode ?? 200);
           },
         },
       ),
@@ -342,7 +346,11 @@ test('testers cannot load approval UI, its video or the review endpoint', async 
   for (const path of ['approval.html', 'approval.css', 'approval.js', 'art/ranger-review.mp4']) {
     assert.equal(await request(access, '/' + path), 403);
   }
+  assert.equal(await request(access, '/art/sprites/ranger-idle.png'), 403);
   assert.equal(await request(maker({ resolveUser, retryMs: 0 }), '/approval'), 403);
+  user = { username: 'another-admin', role: 'admin' };
+  assert.equal(await request(access, '/art/sprites/ranger-idle.png'), 200);
+  assert.equal(await request(access, '/art/ranger-review.mp4'), 200);
 });
 
 test('a manual batch releases both approved characters and rejects a stale replay', async () => {

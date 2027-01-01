@@ -4,7 +4,6 @@ const { COST_TYPES, cleanClasses } = require('./character-edits.js');
 const { sora, refreshSoraSprite } = require('./sora.cjs');
 const ranger = require('./ranger.cjs');
 const garland = require('./garland.cjs');
-const { canPreviewRanger } = require('./permissions.cjs');
 const updateBarrageText = require('./ranger-barrage.cjs');
 const key = (id) => 'approval-' + id;
 const fail = (message) => {
@@ -95,7 +94,7 @@ module.exports = async function approval({
   withArt,
 }) {
   if (!store) return send(res, 503, { error: 'The character database is offline.' });
-  const candidates = canPreviewRanger(user) ? [sora, ranger, garland] : [sora, garland];
+  const candidates = [sora, ranger, garland];
   if (method === 'POST' && id === 'batch') {
     try {
       const b = await readJson();

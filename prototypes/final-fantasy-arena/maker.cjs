@@ -79,7 +79,7 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
     async function refresh() {
         const store = collection(ENTRIES);
         if (!store) return false;
-        // Retire earlier public Ranger records while leaving Kito's private review intact.
+        // Retire earlier public Ranger records while preserving the administrator review.
         if (!loaded && store.updateMany) {
             await store.updateMany(
                 { 'fighter.id': 'ranger', rangerReview: { $ne: true }, status: { $in: ['live','scheduled','waiting','pending','changes','art'] } },

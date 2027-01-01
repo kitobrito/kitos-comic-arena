@@ -279,7 +279,7 @@ function show(entry) {
     }[entry.status],
   );
   make('h2', intro, f.name);
-  if (entry.privateReview) make('p', intro, 'Private review for Kito. Ranger stays available in private practice.', 'meta');
+  if (entry.privateReview) make('p', intro, 'Available for administrator review. Kito can also try Ranger in private practice.', 'meta');
   f.hpMax ??= 100;
   make('p', intro, f.hpMax + ' HP · ' + f.job, 'meta');
   make('p', intro, f.description);
