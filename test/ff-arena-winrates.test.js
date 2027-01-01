@@ -173,7 +173,7 @@ test('the Win Rates page is served to administrators and testers only, and linke
 test('practice battles are sent from the arena, and the news post explains the page', () => {
   const app = fs.readFileSync(path.join(folder, 'app.js'), 'utf8');
   assert.match(app, /fetch\('winrates\/practice'/);
-  assert.match(app, /if \(battle\.mode === 'bot'\) \{[^\n]*reportPractice\(game, won\)/);
+  assert.match(app, /if \(battle\.mode === 'bot' && !privateBattle\) \{[^\n]*reportPractice\(game, won\)/);
   const news = require('../prototypes/final-fantasy-arena/news.js');
   const post = news.find(entry => entry.key === 'ff-arena-win-rates');
   assert.ok(post);

@@ -28,6 +28,7 @@ const catalog = require('./maker-catalog.js');
 const tools = require('./character-edits.js');
 const { roster } = require('./roster.js');
 const { makerOwners } = require('../../maker-owners.cjs');
+const { canPreviewRanger } = require('./permissions.cjs');
 
 const ENTRIES = 'ff_made_characters';
 const EDITS = 'ff_character_edits';
@@ -204,7 +205,7 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
         if (parts.length === 1 && method === 'GET') {
             const list = await store.find({ status: { $in: ['draft', 'art', 'live', 'replaced', 'rolled-back', 'retired'] } }).toArray();
             list.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
-            return send(res, 200, { ok: true, owner, entries: list.map(view) });
+            return send(res, 200, { ok: true, owner, entries: list.filter(entry => entry.fighter?.id !== 'ranger' || canPreviewRanger(user)).map(view) });
         }
         if (parts.length === 1 && method === 'POST') {
             let body;
@@ -228,7 +229,7 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
             return send(res, 200, { ok: true, entry: view(entry) });
         }
         const entry = await store.findOne({ _id: parts[1] });
-        if (!entry) return send(res, 404, { error: 'That character was not found.' });
+        if (!entry || (entry.fighter?.id === 'ranger' && !canPreviewRanger(user))) return send(res, 404, { error: 'That character was not found.' });
         const action = parts[2] || '';
         const save = async (fields) => {
             Object.assign(entry, fields, { updatedBy: user.username, updatedAt: now().toISOString() });

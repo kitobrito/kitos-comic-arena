@@ -6,6 +6,10 @@
  * of each turn (scripts/energy-fx.js). */
 (() => {
   const { roster, aether: AETHER_INFO, affinities: AFFINITY_INFO = {}, classes: CLASS_INFO = {} } = window.FFArenaRoster;
+  const privateFighter = window.FFArenaPrivateFighter;
+  if (privateFighter) roster.push(privateFighter);
+  const isPrivateFighter = id => privateFighter?.id === id;
+  const hasPrivateFighter = team => team.some(isPrivateFighter);
   // Each class name with its short explanation on hover (kito's three tiers, roster.js).
   const classText = name => CLASS_INFO.damage?.[name] || CLASS_INFO.action?.[name] || CLASS_INFO.tags?.[name] || '';
   const classList = skill => (skill.classes.length ? skill.classes.map((name, i) => [i ? ', ' : '', el('abbr', { title: classText(name === 'Action' ? 'Ongoing' : name) }, name === 'Action' ? 'Ongoing' : name)]).flat() : 'None');
@@ -189,7 +193,7 @@
   }
 
   function rememberPickedTeam(team) {
-    try { localStorage.setItem(PICKED_TEAM_KEY, JSON.stringify(team)); }
+    try { localStorage.setItem(PICKED_TEAM_KEY, JSON.stringify(team.filter(id => !isPrivateFighter(id)))); }
     catch { /* The selection still works if browser storage is unavailable. */ }
   }
 
@@ -216,6 +220,7 @@
           fighter.blank ? el('span', { class: 'ff-detail-extra' }, `Main Aether: ${AETHER_INFO[fighter.mainAether].name}`)
             : fighter.unlock ? el('span', { class: 'ff-detail-extra' }, `Unlock: ${fighter.unlock}`) : null),
         el('p', { class: 'ff-detail-text ff-rich' }, rich(fighter.description)),
+        isPrivateFighter(fighter.id) ? el('p', { class: 'ff-hint' }, 'Private preview · Practice vs Computer only') : null,
         fighter.blank ? el('span', { class: 'ff-tag' }, 'BLANK STARTER') : null,
         missionBox(fighter),
         fighter.id === 'barrett-wallace' ? [fatChocoboMission(false), titanMissionBox(false)] : null,
@@ -268,9 +273,12 @@
   // server redraw just these, not the whole character select (kito, Dec 29: picking a mode lagged on iPhone and
   // sometimes took two taps while the whole screen was being redrawn every few seconds).
   function renderMatchBar() {
+    const privateTeam = hasPrivateFighter(pick.team);
     $('#trial-mode').hidden = !missionState.astosTrial?.ready;
-    $('#start').disabled = online.soloStarting || pick.team.length !== 3 || Boolean(online.queue) || Boolean(online.invite) || (pick.mode === 'private' && !online.privateTo);
-    $('#start').textContent = pick.mode === 'private' ? (online.invite ? 'Invite Sent' : online.privateTo ? `Invite ${online.privateTo}` : 'Pick a Player')
+    $('#start').disabled = online.soloStarting || pick.team.length !== 3 || Boolean(online.queue) || Boolean(online.invite) ||
+      (privateTeam && (pick.mode !== 'bot' || Boolean(online.starting))) || (pick.mode === 'private' && !online.privateTo);
+    $('#start').textContent = privateTeam && pick.mode === 'bot' ? 'Start Private Practice'
+      : pick.mode === 'private' ? (online.invite ? 'Invite Sent' : online.privateTo ? `Invite ${online.privateTo}` : 'Pick a Player')
       : pick.mode === 'astos-trial' ? 'Fight Astos'
       : isOnline(pick.mode) ? `Find ${pick.mode === 'ranked' ? 'a Ranked' : 'a Quick'} Game` : 'Start Match';
     document.querySelectorAll('#modes button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.mode === pick.mode)));
@@ -281,6 +289,7 @@
     if (pick.team.includes(id)) { pick.team = pick.team.filter(member => member !== id); sfx('removeFromTeam'); }
     else if (pick.team.length < 3 && !isLocked(byId.get(id))) { pick.team.push(id); sfx('addToTeam'); }
     else { sfx('deny'); return; }
+    if (hasPrivateFighter(pick.team)) pick.mode = 'bot';
     rememberPickedTeam(pick.team);
     renderSelect();
   }
@@ -318,7 +327,7 @@
 
   function renderSaved() {
     if (!$('#saved-box')) return;
-    $('#team-save').disabled = pick.team.length !== 3 || saved.busy;
+    $('#team-save').disabled = pick.team.length !== 3 || saved.busy || hasPrivateFighter(pick.team);
     $('#saved-note').textContent = saved.note || (saved.teams.length ? '' : 'Pick three characters, then press Save Team.');
     const key = JSON.stringify([saved.teams, saved.armed, pick.team, [...byId.keys()].filter(id => isLocked(byId.get(id)))]);
     if ($('#saved-list').dataset.key === key) return;
@@ -353,7 +362,7 @@
   }
 
   function openSaveTeam() {
-    if (pick.team.length !== 3) return;
+    if (pick.team.length !== 3 || hasPrivateFighter(pick.team)) return;
     const names = pick.team.map(id => byId.get(id));
     $('#save-team-faces').replaceChildren(...names.map(member => el('img', { src: member.portrait, alt: member.name })));
     const current = saved.teams.find(entry => entry.team.every((id, at) => pick.team[at] === id));
@@ -368,7 +377,7 @@
   async function saveTeam() {
     const name = $('#save-team-name').value.replace(/\s+/g, ' ').trim().slice(0, 24);
     if (!name) { $('#save-team-status').textContent = 'Give the team a name.'; return; }
-    if (pick.team.length !== 3 || saved.busy) return;
+    if (pick.team.length !== 3 || saved.busy || hasPrivateFighter(pick.team)) return;
     const team = pick.team.slice();
     const replacing = saved.teams.some(entry => sameTeamName(entry.name, name));
     saved.busy = true;
@@ -462,6 +471,10 @@
 
   function chooseTrial() {
     if ($('#missions-dialog').open) $('#missions-dialog').close();
+    if (hasPrivateFighter(pick.team)) {
+      if (battle.game) backToSelect();
+      return;
+    }
     pick.mode = 'astos-trial';
     if (battle.game) backToSelect();
     else renderMatchBar();
@@ -604,10 +617,12 @@
     .flatMap(entry => E.effectiveSkill(battle.game, battle.game.teams[E.active(battle.game)][entry.slot], entry.skill).cost);
 
   function startMatch() {
+    const privateTeam = hasPrivateFighter(pick.team);
+    if (privateTeam && (pick.mode !== 'bot' || pick.team.length !== 3 || online.queue || online.invite || online.starting)) return;
     if (pick.mode === 'private') return sendInvite();
-    if (pick.mode === 'astos-trial' || (pick.mode === 'bot' && online.me)) return startSolo(pick.mode === 'bot' ? 'practice' : pick.mode);
+    if (pick.mode === 'astos-trial' || (pick.mode === 'bot' && online.me && !privateTeam)) return startSolo(pick.mode === 'bot' ? 'practice' : pick.mode);
     if (isOnline(pick.mode)) return joinQueue(pick.mode);
-    const others = roster.filter(fighter => !fighter.mission?.encounter).sort(() => Math.random() - 0.5).slice(0, 3).map(fighter => fighter.id);
+    const others = roster.filter(fighter => !fighter.mission?.encounter && !isPrivateFighter(fighter.id)).sort(() => Math.random() - 0.5).slice(0, 3).map(fighter => fighter.id);
     battle.mode = pick.mode;
     battle.names = pick.mode === 'bot' ? ['You', 'Computer'] : ['Player 1', 'Player 2'];
     battle.side = 0; battle.online = null; battle.players = null;
@@ -3628,9 +3643,10 @@
     fx(() => window.BattleFX?.defeat(losers));
     const solo = battle.mode !== 'local';
     const won = solo ? game.winner === viewSide() : true;
-    if (battle.mode === 'bot') { reportPractice(game, won); }
+    const privateBattle = game.teams[0].some(fighterUnit => isPrivateFighter(fighterUnit.id));
+    if (battle.mode === 'bot' && !privateBattle) { reportPractice(game, won); }
     // Mission goals and streaks are updated only for qualifying Ranked and Quick battles.
-    const moved = M && battle.mode !== 'tournament' ? M.recordBattle(missionState, { roster, team: game.teams[viewSide()].map(fighterUnit => fighterUnit.id), mode: battle.mode, won, level: unlockAccount?.level || 1 }) : [];
+    const moved = M && battle.mode !== 'tournament' && !privateBattle ? M.recordBattle(missionState, { roster, team: game.teams[viewSide()].map(fighterUnit => fighterUnit.id), mode: battle.mode, won, level: unlockAccount?.level || 1 }) : [];
     if (moved.length) M.save(missionState);
     defaultInfo();
     $('#end-title').textContent = solo ? (won ? 'VICTORY' : 'DEFEAT') : `${battle.names[game.winner].toUpperCase()} WINS`;
@@ -3719,7 +3735,10 @@
     } else if (online.invite) {
       $('#queue-text').textContent = `Waiting for ${online.invite.to} to answer… ${clock(online.invite.waited)}`;
     }
-    document.querySelectorAll('#modes button').forEach(button => { button.disabled = Boolean(online.queue || online.invite); });
+    const privateTeam = hasPrivateFighter(pick.team);
+    document.querySelectorAll('#modes button').forEach(button => {
+      button.disabled = Boolean(online.queue || online.invite) || (privateTeam && button.dataset.mode !== 'bot');
+    });
     renderPrivate();
     renderInvites();
     renderResetStats();
@@ -3819,7 +3838,7 @@
   function renderInvites() {
     const box = $('#invite-list');
     if (!box) return;
-    const ready = pick.team.length === 3;
+    const ready = pick.team.length === 3 && !hasPrivateFighter(pick.team);
     // Drawn again only when something on them changes, so the cards don't flash each time the page checks in.
     const key = JSON.stringify([ready, online.invites.map(invite => [invite.from, invite.level, invite.avatarUrl])]);
     if (box.dataset.key === key) return;
@@ -3835,7 +3854,7 @@
   }
   async function answerInvite(from, yes) {
     online.error = '';
-    if (yes && pick.team.length !== 3) return;
+    if (yes && (pick.team.length !== 3 || hasPrivateFighter(pick.team))) return;
     online.invites = online.invites.filter(invite => invite.from !== from);
     renderMatchBar();
     const result = await api(yes ? 'accept' : 'decline', yes ? { from, team: pick.team.slice() } : { from });

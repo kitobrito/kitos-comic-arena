@@ -1553,10 +1553,10 @@ body.ff-layout-classic .ff-battle { background: #02031a url('art/character-selec
 .cl .ff-card.cl-card { --face: calc(15 * var(--c)); }
 .cl-hat {
   position: absolute; z-index: 2; pointer-events: none; image-rendering: pixelated;
-  width: calc(var(--face) * 1.22); height: calc(var(--face) * 1.22); left: calc(var(--face) * -.08); top: calc(var(--face) * -.18);
+  width: calc(var(--face) * 1.22); height: calc(var(--face) * 1.22); left: calc(var(--face) * -.13); top: calc(var(--face) * -.23);
   filter: drop-shadow(calc(.25 * var(--c)) calc(.3 * var(--c)) 0 rgba(0, 0, 0, .55));
 }
-.cl-foe .cl-hat { left: auto; right: calc(var(--face) * -.08); transform: scaleX(-1); }
+.cl-foe .cl-hat { left: auto; right: calc(var(--face) * -.13); transform: scaleX(-1); }
 @media (max-aspect-ratio: 3/4) { .cl .ff-card.cl-card { --face: calc(19 * var(--c)); } }
 /* ---- Status effect names over heads (effect-labels.js, kito Dec 26) ------------------------------- */
 /* Each harmful effect an enemy put on a fighter (Stunned, Asleep, Silenced...) floats over their head until it ends.
@@ -1974,7 +1974,7 @@ body.ff-hide-field .ff-card.is-dead .ff-card-tags { display: none; }
 .ff-pcard-avatar { display: block; width: 100%; height: 100%; object-fit: cover; box-sizing: border-box; border: calc(.4 * var(--u)) solid #f3f5ff; border-radius: calc(1 * var(--u)); background: #05082e; image-rendering: pixelated; }
 .ff-pcard-hat {
   position: absolute; pointer-events: none; image-rendering: pixelated; width: calc(var(--pf) * 1.22); height: calc(var(--pf) * 1.22);
-  left: calc(var(--pf) * -.08); top: calc(var(--pf) * -.18); filter: drop-shadow(calc(.25 * var(--u)) calc(.3 * var(--u)) 0 rgba(0, 0, 0, .55));
+  left: calc(var(--pf) * -.13); top: calc(var(--pf) * -.23); filter: drop-shadow(calc(.25 * var(--u)) calc(.3 * var(--u)) 0 rgba(0, 0, 0, .55));
 }
 .ff-pcard-main { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(1 * var(--u)); }
 .ff-pcard-rank { margin: 0; display: flex; align-items: baseline; justify-content: space-between; gap: calc(1.6 * var(--u)); min-width: 0; }
