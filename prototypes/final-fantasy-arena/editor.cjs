@@ -60,6 +60,10 @@ const ADMIN_UNLOCKED_FROM_THE_START = ['soldier-of-light', 'vampire-lord', 'lich
 const { canPlay, isAdmin, isTester } = require('./permissions.cjs');
 const PICTURE_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
 const MAX_PICTURE = 4 * 1024 * 1024;
+const PICTURE_TIMEOUT_MS = 15_000;
+const PICTURE_STORE_ERRORS = new Set([
+    'MongoOperationTimeoutError', 'MongoNetworkTimeoutError', 'MongoNetworkError', 'MongoServerSelectionError',
+]);
 const MAX_JSON = 256 * 1024;
 const MAX_BALANCE_CONTENT = 240000;
 const BALANCE_KEY = /^balance-[a-f0-9-]{36}$/;
@@ -296,7 +300,7 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
             const match = /^([a-f0-9]{24})\.(png|jpg|webp|gif)$/.exec(parts[1]);
             const art = collection(ART);
             if (!match || !art) return send(res, 404, { error: 'Not found.' });
-            const picture = await art.findOne({ _id: match[1] });
+            const picture = await art.findOne({ _id: match[1] }, { timeoutMS: PICTURE_TIMEOUT_MS });
             if (!picture) return send(res, 404, { error: 'Not found.' });
             // The database hands back a Binary (its bytes in .buffer); the test stand-in keeps the Buffer itself.
             const bytes = Buffer.isBuffer(picture.data) ? picture.data : Buffer.from(picture.data.buffer ?? picture.data);
@@ -410,7 +414,21 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
             }
             if (!data.length) return send(res, 400, { error: 'The picture was empty.' });
             const id = createHash('sha1').update(data).digest('hex').slice(0, 24);
-            await art.updateOne({ _id: id }, { $setOnInsert: { type, data, uploadedBy: user.username, uploadedAt: new Date() } }, { upsert: true });
+            const update = { $setOnInsert: { type, data, uploadedBy: user.username, uploadedAt: new Date() } };
+            const savePicture = () => art.updateOne({ _id: id }, update, { upsert: true, timeoutMS: PICTURE_TIMEOUT_MS });
+            try {
+                await savePicture();
+            } catch (error) {
+                if (!PICTURE_STORE_ERRORS.has(error.name)) throw error;
+                // The first write may already have succeeded. Retrying the same content ID is safe.
+                try {
+                    await savePicture();
+                } catch (retryError) {
+                    if (!PICTURE_STORE_ERRORS.has(retryError.name)) throw retryError;
+                    console.warn('Fantasy Arena picture upload failed after retry:', retryError.message);
+                    return send(res, 503, { error: 'The picture storage connection timed out. Try uploading the same picture again.' });
+                }
+            }
             return send(res, 200, { ok: true, path: `editor/art/${id}.${extension}` });
         }
         return send(res, 404, { error: 'Not found.' });

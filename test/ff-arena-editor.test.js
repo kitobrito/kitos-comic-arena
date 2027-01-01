@@ -180,6 +180,57 @@ test('pictures upload to the database and come back at their path', async () => 
   await call(editor, 'DELETE', '/characters/thief');
 });
 
+test('a picture upload can recover when the database saves it but the reply times out', async () => {
+  const db = database();
+  const art = db.collection('ff_character_edit_art');
+  const writes = [];
+  let readTimeout;
+  const editor = createEditor({
+    resolveUser: async req => req.user,
+    getCollection: name => name === 'ff_character_edit_art' ? {
+      async updateOne(filter, update, options) {
+        writes.push({ filter, options });
+        await art.updateOne(filter, update, options);
+        if (writes.length === 1) throw Object.assign(new Error('Database response timed out'), { name: 'MongoOperationTimeoutError' });
+      },
+      async findOne(filter, options) {
+        readTimeout = options.timeoutMS;
+        return art.findOne(filter);
+      },
+    } : db.collection(name),
+    retryMs: 0,
+  });
+  const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+  const up = await call(editor, 'POST', '/art', png, { type: 'image/png' });
+  assert.equal(up.status, 200);
+  assert.equal(writes.length, 2);
+  assert.deepEqual(writes[0], writes[1]);
+  assert.ok(writes[0].options.timeoutMS > 6000);
+  assert.equal(db.stores.ff_character_edit_art.length, 1);
+  const back = await call(editor, 'GET', '/' + up.json().path.replace(/^editor\//, ''));
+  assert.deepEqual(back.body, png);
+  assert.equal(readTimeout, writes[0].options.timeoutMS);
+});
+
+test('a picture upload reports a readable timeout and stops after one retry', async () => {
+  const db = database();
+  let attempts = 0;
+  const editor = createEditor({
+    resolveUser: async req => req.user,
+    getCollection: name => name === 'ff_character_edit_art' ? {
+      async updateOne() {
+        attempts += 1;
+        throw Object.assign(new Error('Database response timed out'), { name: 'MongoNetworkTimeoutError' });
+      },
+    } : db.collection(name),
+    retryMs: 0,
+  });
+  const result = await call(editor, 'POST', '/art', Buffer.from('89504e47', 'hex'), { type: 'image/png' });
+  assert.equal(result.status, 503);
+  assert.match(result.json().error, /picture storage connection timed out/);
+  assert.equal(attempts, 2);
+});
+
 test('testers can load the current roster and art, while editing requires an administrator', async () => {
   const { editor } = setup();
   const player = await call(editor, 'PUT', '/characters/warrior', { name: 'Hacked' }, { user: { username: 'pat', role: 'player' } });
