@@ -17,6 +17,23 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-practice-and-battle-display',
+    id: '6a211c11000000000000019b',
+    date: '2027-01-01',
+    title: 'Untimed Practice and a cleaner battle view',
+    paragraphs: ['Practice turns now wait for you to confirm. Hide Battlefield removes the cobblestone field. Portraits and other game images stay put when dragged. Sora now appears as Sora (Kingdom Hearts).'],
+    link: { text: 'Play Fantasy Arena', href: '/fantasy-arena/' },
+  },
+  {
+    key: 'ff-arena-swords-of-light-pierceable',
+    id: '6a211c11000000000000019c',
+    date: '2027-01-01',
+    title: 'Piercing damage bypasses Swords of Light',
+    paragraphs: ['Warrior of Light still gives his team 10 damage reduction per sword. Piercing attacks now get through that protection.'],
+    sections: [{ character: 'soldier-of-light', skills: [], passive: true }],
+    link: { text: 'View Warrior of Light in Characters & Skills', href: '/fantasy/characters?character=soldier-of-light' },
+  },
+  {
     key: 'ff-arena-garland-chaos-healing',
     id: '6a211c110000000000000199',
     date: '2027-01-01',

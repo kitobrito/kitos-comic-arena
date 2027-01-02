@@ -1466,8 +1466,8 @@
         .map(name => [name, { w: 132, h: 104, ax: 66, feet: 91 }])),
     },
     passive: { id: 'soldier-of-light-swords', name: 'Swords of Light', icon: 'art/warrior-of-light-swords-px36.png',
-      description: 'Whenever Warrior of Light finishes a skill, a Sword of Light forms around him, up to 3. His team gains 10 unpierceable damage reduction per sword. If he starts his turn with 3 swords, he throws them, dealing 10 piercing damage to the enemy team and bypassing invulnerability. He loses all 3 swords.',
-      swordsOfLight: { max: 3, reduction: 10, damage: 10 },
+      description: 'Whenever Warrior of Light finishes a skill, a Sword of Light forms around him, up to 3. His team gains 10 damage reduction per sword. If he starts his turn with 3 swords, he throws them, dealing 10 piercing damage to the enemy team and bypassing invulnerability. He loses all 3 swords.',
+      swordsOfLight: { max: 3, reduction: 10, damage: 10, pierceable: true },
     },
     skills: [
       {

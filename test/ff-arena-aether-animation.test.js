@@ -25,7 +25,8 @@ test('resyncing the same turn does not replay the Aether animation or grant more
   let timerStarts = 0;
   const noop = () => {};
   const { startTurn, resync } = vm.runInNewContext(`${startTurnCode}\n${resyncCode}\n({ startTurn, resync });`, {
-    battle, E, isOnline: () => true, TURN_SECONDS: 60,
+    battle, E, isOnline: () => true, untimedPractice: () => battle.mode === 'practice',
+    turnDeadline: view => view.turnEndsIn == null ? null : Date.now() + view.turnEndsIn, TURN_SECONDS: 60,
     renderBattle: noop, defaultInfo: noop, stopTimer: noop, closeConfirm: noop,
     Scene: { reset: noop }, watchMyTurn: noop, sfx: name => sounds.push(name),
     startTimer: () => { timerStarts++; },

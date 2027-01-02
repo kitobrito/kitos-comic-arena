@@ -190,6 +190,24 @@ test('all six job upgrades count Ranked and Quick wins while Astos qualification
   }
 });
 
+test('Practice keeps the player’s turn open past the competitive timer', async () => {
+  const { call, clock } = setup();
+  const opened = await call('kito', 'POST', '/solo', { mode: 'practice', team: ['warrior', 'monk', 'thief'] });
+  assert.equal(opened.statusCode, 200);
+  assert.equal(opened.body.match.turnEndsIn, null);
+  clock.now += 1000;
+  const waiting = (await call('kito', 'GET', '/state')).body.match;
+  assert.equal(waiting.actions.length, waiting.firstSide, 'the bot still plays promptly when it goes first');
+  clock.now += 90_000;
+  const later = (await call('kito', 'GET', '/state')).body.match;
+  assert.equal(later.turnEndsIn, null);
+  assert.deepEqual(later.actions, waiting.actions);
+  const submitted = await call('kito', 'POST', '/turn', { match: later.id, revision: later.actions.length,
+    action: { plan: [], exchanges: [], payment: [] } });
+  assert.equal(submitted.statusCode, 200);
+  assert.equal(submitted.body.match.actions.length, later.actions.length + 1);
+});
+
 test('the same seed always gives the same battle', () => {
   const setupGame = () => E.replay({ teams: [['warrior', 'monk', 'thief'], ['red-mage', 'white-mage', 'black-mage']], roster, seed: 12345, firstSide: 1 });
   const a = setupGame();

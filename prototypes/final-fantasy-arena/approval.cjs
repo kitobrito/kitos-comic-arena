@@ -1,7 +1,7 @@
 'use strict';
 
 const { COST_TYPES, cleanClasses } = require('./character-edits.js');
-const { sora, refreshSoraSprite } = require('./sora.cjs');
+const { sora, refreshSora } = require('./sora.cjs');
 const ranger = require('./ranger.cjs');
 const garland = require('./garland.cjs');
 const refreshGarlandPassive = require('./garland-passive.cjs');
@@ -140,7 +140,7 @@ module.exports = async function approval({
             status: entry?.rangerReview ? entry.status : 'pending' };
         }
         if (!entry) return { fighter, status: 'pending', revision: 0 };
-        const reviewed = refreshGarlandPassive(refreshSoraSprite(entry.fighter));
+        const reviewed = refreshGarlandPassive(refreshSora(entry.fighter));
         if (fighter.mission?.each && (['pending', 'waiting', 'changes', 'scheduled'].includes(entry.status) ||
           (entry.status === 'live' && !reviewed.mission?.each))) {
           const { mission, unlock, missionOptional } = fighter;

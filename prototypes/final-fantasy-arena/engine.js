@@ -905,8 +905,10 @@
     if (!affliction && !direct && !has(game, target, 'expose')) {
       const reductions = statusesOf(game, target, 'reduce')
         .filter(status => (!piercing || status.unpierceable) && matches(status.against, classesOf(skill)));
-      const swordReduction = living(game, target.side).reduce((sum, ally) =>
-        sum + (ally.lightSwords || 0) * (ally.fighter.passive?.swordsOfLight?.reduction || 0), 0);
+      const swordReduction = living(game, target.side).reduce((sum, ally) => {
+        const swords = ally.fighter.passive?.swordsOfLight;
+        return !swords || (piercing && swords.pierceable) ? sum : sum + (ally.lightSwords || 0) * swords.reduction;
+      }, 0);
       const chained = !piercing && garlandOutgoingChain(game, target);
       const chaos = !piercing && !ignoresHelp(game, target) ? (target.chaos || 0) * (target.fighter.passive?.chaos?.reduction || 0) : 0;
       const chainReduction = chained && !ignoresHelp(game, target) ? garlandChain(game, target, chained).amount : 0;

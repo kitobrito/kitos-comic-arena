@@ -1,7 +1,7 @@
 'use strict';
 
 const { isAdmin } = require('./permissions.cjs');
-const { sora, refreshSoraSprite } = require('./sora.cjs');
+const { sora, refreshSora } = require('./sora.cjs');
 const { LAUNCH_KEY } = require('./launch.cjs');
 
 const RELEASE = 'fantasy-arena-public-release';
@@ -51,7 +51,7 @@ async function launchPublicRelease({ users, appState, madeCharacters, news, sess
 
         const soraKey = { _id: 'approval-sora' };
         const stored = await madeCharacters.findOne(soraKey, options);
-        const fighter = refreshSoraSprite(stored?.fighter?.id === sora.id ? stored.fighter : sora);
+        const fighter = refreshSora(stored?.fighter?.id === sora.id ? stored.fighter : sora);
         if (stored?.status !== 'live') {
             await madeCharacters.updateOne(soraKey, {
                 $set: { fighter, kind: 'new', status: 'live', launchedAt: at, launchedBy: account.username },

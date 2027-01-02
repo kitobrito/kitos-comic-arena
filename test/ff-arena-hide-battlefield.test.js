@@ -26,9 +26,8 @@ test('the choice is kept in this browser and marks the page', () => {
   assert.match(app, /document\.body\.classList\.toggle\('ff-hide-field', hideField\)/);
 });
 
-test('only the characters are hidden, and both layouts stay as they are', () => {
-  assert.match(css, /body\.ff-hide-field \.pb-actor, body\.ff-hide-field \.pb-bolt \{ display: none; \}/);
-  assert.doesNotMatch(css, /body\.ff-hide-field #pb-scene/, 'the battlefield box itself stays');
+test('the whole battlefield is hidden while the controls stay in place', () => {
+  assert.match(css, /body\.ff-hide-field #pb-scene \{ display: none; \}/);
   assert.doesNotMatch(css, /body\.ff-hide-field \.pb \{/, 'the modern layout is not rearranged');
   assert.doesNotMatch(css, /body\.ff-hide-field \.cl \{|body\.ff-hide-field \.cl-mid/, 'the classic layout is not rearranged');
 });

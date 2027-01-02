@@ -1005,6 +1005,9 @@ body:has(#select:not([hidden]))::before { display: none; }
 .pb-clock .ff-gauge { grid-area: gauge; height: calc(.9 * var(--u)); }
 .pb-clock .pb-aether { grid-area: aether; grid-column: auto; flex-wrap: nowrap; justify-content: space-around; }
 .pb-clock .pb-aether-total { display: none; }
+#battle.ff-untimed :is(.ff-timer, .cl-timer, .pb-time, .pb-clock .ff-gauge) { display: none; }
+#battle.ff-untimed .pb-clock { grid-template-columns: minmax(0, 1fr); grid-template-areas: "aether"; }
+#battle img, #select img { -webkit-user-drag: none; }
 
 /* Descriptions: the key words (numbers with what they count, skill names, game terms) in brighter,
    bolder white over a softer white for the rest. */
@@ -1635,12 +1638,8 @@ body.ff-layout-classic .ff-battle { background: #02031a url('art/character-selec
 #cl-art { grid-column: 1 / -1; }
 @media (max-aspect-ratio: 3/4) { #cl-art { grid-column: auto; } }
 
-/* ---- Battlefield hidden (kito, Dec 26) -----------------------------------------------------------
-   The characters fighting on the battlefield can be switched off (Battlefield: Show / Hide on character select, or in the
-   battle menus). Only the characters go: both layouts stay as they are, with the empty battlefield in its place. The
-   effect names that floated over a fighter's head show on their card instead (.ff-card-tags). */
-body.ff-hide-field .pb-actor, body.ff-hide-field .pb-bolt { display: none; }
-body.ff-hide-field .pb-missile { display: none; }
+/* Hide the field and its frame while keeping the controls in place. Status names move onto the cards. */
+body.ff-hide-field #pb-scene { display: none; }
 .ff-card-tags { display: none; }
 body.ff-hide-field .ff-card-tags {
   display: flex; left: var(--tag-x, 0%); top: var(--tag-y, 60%); bottom: auto; z-index: 4; translate: var(--tag-shift, 0%) 0;

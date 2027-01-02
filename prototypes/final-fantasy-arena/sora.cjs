@@ -32,7 +32,7 @@ const blizzard = move('blizzard', 'Sora Blizzard', randomPair, 0, magical, 'ice'
     [{ type: 'damage', amount: 25 }, { type: 'stun', against: ['Physical', 'Magical'], turns: 1 }, mark('blizzard')]);
 
 const sora = {
-    id: 'sora', name: 'Sora (Kingdom of Hearts)', group: 'hero', job: 'Hero', hpMax: 100, mainAether: 'strength', missionOptional: true,
+    id: 'sora', name: 'Sora (Kingdom Hearts)', group: 'hero', job: 'Hero', hpMax: 100, mainAether: 'strength', missionOptional: true,
     description: 'A Keyblade wielder who chains strikes and elemental spells before sealing a marked enemy away.',
     portrait: 'art/sora-face-pixel.png', render: 'art/sora-full-body-pixel.png',
     sprite: {
@@ -59,9 +59,11 @@ const sora = {
     ],
 };
 
-function refreshSoraSprite(fighter) {
-    if (fighter?.id !== sora.id || fighter.sprite?.base !== sora.sprite.base) return fighter;
-    return { ...fighter, sprite: { ...fighter.sprite, assetVersion: sora.sprite.assetVersion } };
+function refreshSora(fighter) {
+    if (fighter?.id !== sora.id) return fighter;
+    const sprite = fighter.sprite?.base === sora.sprite.base
+        ? { ...fighter.sprite, assetVersion: sora.sprite.assetVersion } : fighter.sprite;
+    return { ...fighter, name: sora.name, sprite };
 }
 
-module.exports = { sora, refreshSoraSprite };
+module.exports = { sora, refreshSora };

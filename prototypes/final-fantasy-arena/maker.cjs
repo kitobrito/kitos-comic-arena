@@ -29,7 +29,7 @@ const tools = require('./character-edits.js');
 const { roster } = require('./roster.js');
 const { makerOwners } = require('../../maker-owners.cjs');
 const { canPreviewRanger } = require('./permissions.cjs');
-const { refreshSoraSprite } = require('./sora.cjs');
+const { refreshSora } = require('./sora.cjs');
 const garland = require('./garland.cjs');
 const refreshGarlandPassive = require('./garland-passive.cjs');
 
@@ -57,6 +57,13 @@ const clone = (value) => JSON.parse(JSON.stringify(value));
 const isAdmin = (user) => String(user?.role || '').trim().toLowerCase() === 'admin';
 const ANIMATIONS = ['idle', 'attack', 'cast', 'hurt', 'ko', 'victory', 'stun', 'heavy', 'special'];
 
+function refreshLightSwords(fighter) {
+    const passive = fighter?.passive;
+    if (fighter?.id !== 'soldier-of-light' || !passive?.swordsOfLight) return fighter;
+    const description = passive.description.replace(/\bunpierceable (damage reduction)/i, '$1');
+    return { ...fighter, passive: { ...passive, description, swordsOfLight: { ...passive.swordsOfLight, pierceable: true } } };
+}
+
 module.exports = function createFinalFantasyMaker({ resolveUser, getCollection = () => null, editor = null, owners = process.env.FF_MAKER_OWNERS, retryMs = 5000, now = () => new Date() }) {
     const collection = (name) => getCollection(name) || null;
     const { isOwner } = makerOwners(owners);
@@ -66,6 +73,9 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
     /** The live characters, laid on the roster through the editor (or straight on, without one). */
     function publish(list) {
         list = list.map(entry => {
+            if (entry.fighter.id === 'sora' || entry.fighter.id === 'soldier-of-light') {
+                return { ...entry, fighter: refreshSora(refreshLightSwords(entry.fighter)) };
+            }
             if (entry.fighter.id !== garland.id) return entry;
             const fighter = { ...refreshGarlandPassive(entry.fighter) };
             if (fighter.mission?.each) return { ...entry, fighter };
@@ -78,9 +88,9 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
             return { ...entry, fighter, news };
         });
         live = list;
-        const fighters = list.map(entry => refreshSoraSprite(require('./ranger-barrage.cjs')(entry.fighter)));
+        const fighters = list.map(entry => require('./ranger-barrage.cjs')(entry.fighter));
         // Existing launch posts are stored in the database with the former branding.
-        const rebrand = (text) => text.replace(/Final Fantasy Arena/gi, 'Fantasy Arena');
+        const rebrand = (text) => text.replace(/Final Fantasy Arena/gi, 'Fantasy Arena').replaceAll('Sora (Kingdom of Hearts)', 'Sora (Kingdom Hearts)');
         const news = list.filter((entry) => entry.news).map(({ news }) => ({
             ...news,
             title: rebrand(news.title),
@@ -138,13 +148,13 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
         _id: undefined, id: entry._id, characterId: entry.fighter?.id,
     });
     function check(entry, body) {
-        const base = entry.kind === 'rework' ? refreshGarlandPassive(entry.base) : null;
+        const base = entry.kind === 'rework' ? refreshLightSwords(refreshGarlandPassive(entry.base)) : null;
         const { fighter, problems } = catalog.cleanCharacter(body, { base, rosterIds: rosterIds() });
         if (entry.kind === 'new') {
             const taken = rosterIds().includes(fighter.id) && !live.some((other) => other._id === entry._id && other.fighter.id === fighter.id);
             if (taken) problems.push('Another character already has this name. Pick a different one.');
         }
-        return { fighter: refreshGarlandPassive(fighter), problems };
+        return { fighter: refreshSora(refreshLightSwords(refreshGarlandPassive(fighter))), problems };
     }
     // The art kito adds before a launch, laid on the character.
     function withArt(fighter, art = {}) {
