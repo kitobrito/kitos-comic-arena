@@ -24,8 +24,7 @@
     aimedArrow: () => 'Targeted', iceDelay: () => 'Delayed', paralyzed: () => 'Paralyzed',
     soraMark: status => status.mode === 'keyhole' ? 'Keyhole Mark' : ['upward', 'rising'].includes(status.mode) ? '' : 'Marked',
     boomerangMark: () => 'Marked', ricochet: () => 'Ricochet',
-    // Sleep is a stun with extra damage on top, so it reads as one (kito, Dec 26: "Change to Stunned").
-    sleep: () => 'Stunned',
+    sleep: () => 'Sleep',
     // Nuclear Strike (Warmech, kito Dec 30) stuns only Physical and Tactical skills: "Phys/Tac Stun".
     stun: status => (status.against?.length ? `${status.against.map(name => SHORT[name] || name).join('/')} Stun`
       : status.only === 'harmful' ? 'Harmful Stun' : status.only === 'helpful' ? 'Helpful Stun' : 'Stunned'),
@@ -97,8 +96,11 @@
       if (old) { old.halted = old.halted && Boolean(status.halted); continue; }
       shown.set(key, { key, text, kind: status.kind, halted: Boolean(status.halted), source: status.source, skill: status.skill, ...(flames ? { flames } : {}) });
     }
-    // A full stun already says everything a stun on only harmful or only helpful skills would.
-    if (shown.has('Stunned')) { for (const key of [...shown.keys()]) if (key.endsWith(' Stun')) shown.delete(key); }
+    // Sleep already prevents all skills. A separate stun can show when the target wakes.
+    const asleep = shown.has('Sleep');
+    if (asleep || shown.has('Stunned')) {
+      for (const key of shown.keys()) if (key.endsWith(' Stun') || (asleep && key === 'Stunned')) shown.delete(key);
+    }
     return [...shown.values()];
   }
 
