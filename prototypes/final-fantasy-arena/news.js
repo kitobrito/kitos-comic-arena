@@ -16,6 +16,14 @@
   // by maker.cjs with the mission and full kit only when the character goes live.
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
+  {
+    key: 'ff-arena-avatar-save-feedback',
+    id: '6a211c1100000000000001a3',
+    date: '2027-01-02',
+    title: 'Avatar uploads recognize more phone photos',
+    paragraphs: ['Choose a photo up to 12 MB and check the square preview, then press Save avatar. Fantasy Arena checks that the new picture is available before confirming the save. If a save fails, you can retry with the same preview.'],
+    link: { text: 'Open your profile', href: '/fantasy/profile' },
+  },
   ...(globalThis.FFArenaApprovalFighters?.some(fighter => fighter.id === 'ranger') ? [{
     key: 'ff-arena-review-ranger-viking',
     id: '6a211c1100000000000001a2',

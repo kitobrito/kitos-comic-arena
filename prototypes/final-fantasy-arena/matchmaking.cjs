@@ -684,7 +684,12 @@ module.exports = function createFinalFantasyMatchmaking({ resolveUser, getUsers 
             avatar = { encoded, version: randomUUID() };
         }
         const update = avatar ? { $set: { 'finalFantasyArena.avatar': avatar } } : { $unset: { 'finalFantasyArena.avatar': '' } };
-        const result = await users.updateOne({ username: user.username }, update);
+        let result;
+        try {
+            result = await users.updateOne({ username: user.username }, update, { timeoutMS: 8000 });
+        } catch {
+            return { status: 503, body: { error: 'Your avatar could not be saved right now. Try again.' } };
+        }
         if (result?.matchedCount === 0) return { status: 404, body: { error: 'Player not found.' } };
         ladderCache = null;
         return { status: 200, body: { avatarUrl: playerAvatar({ ...user, finalFantasyArena: { avatar } }) } };

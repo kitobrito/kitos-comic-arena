@@ -83,14 +83,21 @@
   }
 
   async function resizeImage(file, avatar) {
-    if (!file || !/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 12 * 1024 * 1024) {
+    const commonType = /^image\/(jpeg|png|webp)$/i.test(file?.type || '');
+    const avatarFile = avatar && (/^image\/(?:jpg|pjpeg|heic|heif)$/i.test(file?.type || '') ||
+      /\.(?:jpe?g|png|webp|hei[cf])$/i.test(file?.name || ''));
+    if (!file || (!commonType && !avatarFile) || file.size > 12 * 1024 * 1024) {
       throw new Error('Choose a JPG, PNG, or WebP image up to 12 MB.');
     }
     const url = URL.createObjectURL(file);
     try {
       const image = new Image();
       image.src = url;
-      await image.decode();
+      try {
+        await image.decode();
+      } catch {
+        throw new Error('Your browser could not open this image. Try a JPG, PNG, or WebP copy.');
+      }
       const { naturalWidth: width, naturalHeight: height } = image;
       if (!width || !height) throw new Error('The image could not be read.');
       const canvas = document.createElement('canvas');
@@ -107,7 +114,7 @@
         ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
       }
       const limit = avatar ? 18_000 : 780_000;
-      for (const quality of [.88, .74, .58, .42]) {
+      for (const quality of (avatar ? [.88, .74, .58, .42, .28] : [.88, .74, .58, .42])) {
         const jpeg = canvas.toDataURL('image/jpeg', quality);
         if (jpeg.length <= limit) return jpeg;
       }
@@ -202,6 +209,35 @@
     });
   }
 
+  async function saveAvatarImage(image) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15_000);
+    try {
+      const response = await fetch('/fantasy-arena/api/avatar', {
+        method: 'POST', credentials: 'same-origin', cache: 'no-store', signal: controller.signal,
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !Object.hasOwn(result, 'avatarUrl')) {
+        throw new Error(result.error || 'Your avatar could not be saved. Try again.');
+      }
+      if (image) {
+        if (!result.avatarUrl) throw new Error('The server did not return your new avatar. Try again.');
+        const saved = await fetch(result.avatarUrl, { credentials: 'same-origin', signal: controller.signal });
+        if (!saved.ok || !saved.headers.get('Content-Type')?.startsWith('image/jpeg') || !(await saved.blob()).size) {
+          throw new Error('Your avatar was saved, but the picture could not be loaded. Try again.');
+        }
+      }
+      return result.avatarUrl;
+    } catch (error) {
+      if (controller.signal.aborted) throw new Error('The avatar request timed out. Try again.');
+      if (error instanceof TypeError) throw new Error('Could not reach the avatar server. Try again.');
+      throw error;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
   function wireAvatar(currentAvatar, saveAvatar) {
     const dialog = $('avatar-settings');
     const preview = $('avatar-preview');
@@ -235,11 +271,11 @@
         pending = image;
         preview.src = image;
         save.disabled = false;
-        status.textContent = '';
-      } catch {
+        status.textContent = 'Preview ready. Press Save avatar to apply it.';
+      } catch (error) {
         if (request !== revision) return;
         preview.src = currentAvatar() || defaultAvatar;
-        status.textContent = 'Choose a readable JPG, PNG, or WebP image up to 12 MB.';
+        status.textContent = error.message || 'This image could not be prepared.';
       } finally {
         if (request === revision) file.value = '';
       }
@@ -267,7 +303,7 @@
     reset.addEventListener('click', () => submit(null));
   }
 
-  window.FFAppearance = { setLayout, wireAvatar, init(currentAvatar, saveAvatar) {
+  window.FFAppearance = { setLayout, wireAvatar, saveAvatarImage, init(currentAvatar, saveAvatar) {
     wirePanelColor();
     wireBackground();
     wireAvatar(currentAvatar, saveAvatar);
