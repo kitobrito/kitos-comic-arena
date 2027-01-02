@@ -28,7 +28,7 @@ const catalog = require('./maker-catalog.js');
 const tools = require('./character-edits.js');
 const { roster } = require('./roster.js');
 const { makerOwners } = require('../../maker-owners.cjs');
-const { canPreviewRanger } = require('./permissions.cjs');
+const { canPreviewApprovals } = require('./permissions.cjs');
 const { refreshSora } = require('./sora.cjs');
 const garland = require('./garland.cjs');
 const refreshGarlandPassive = require('./garland-passive.cjs');
@@ -55,7 +55,7 @@ function readBody(req, limit) {
 }
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const isAdmin = (user) => String(user?.role || '').trim().toLowerCase() === 'admin';
-const ANIMATIONS = ['idle', 'attack', 'cast', 'hurt', 'ko', 'victory', 'stun', 'heavy', 'special'];
+const { withArt, ANIMATIONS, launchProblems } = require('./maker-art.cjs');
 
 function refreshLightSwords(fighter) {
     const passive = fighter?.passive;
@@ -156,27 +156,6 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
         }
         return { fighter: refreshSora(refreshLightSwords(refreshGarlandPassive(fighter))), problems };
     }
-    // The art kito adds before a launch, laid on the character.
-    function withArt(fighter, art = {}) {
-        const out = clone(fighter);
-        if (art.portrait) out.portrait = art.portrait;
-        if (art.render) out.render = art.render;
-        for (const skill of tools.skillsOf(out)) if (art.icons?.[skill.id]) skill.icon = art.icons[skill.id];
-        // Every alternate version is a copy inside its slot (jack, swap): keep their pictures in step.
-        for (const skill of out.skills || []) {
-            for (const alt of Object.values(skill.jack || {})) if (art.icons?.[alt.id]) alt.icon = art.icons[alt.id];
-            if (skill.swap && art.icons?.[skill.swap.id]) skill.swap.icon = art.icons[skill.swap.id];
-        }
-        const sheets = Object.fromEntries(Object.entries(art.sheets || {}).filter(([name, file]) => ANIMATIONS.includes(name) && ART.test(file)));
-        if (Object.keys(sheets).length && art.frame?.w && art.frame?.h) {
-            out.sprite = {
-                base: '', sheets, w: art.frame.w, h: art.frame.h, ax: art.frame.ax ?? Math.round(art.frame.w / 2), feet: art.frame.feet ?? art.frame.h - 8,
-                faces: art.frame.faces === 'right' ? 'right' : 'left', frames: Object.fromEntries(Object.keys(sheets).map((name) => [name, art.frames?.[name] || 1])),
-            };
-            for (const skill of tools.skillsOf(out)) if (art.anims?.[skill.id] && sheets[art.anims[skill.id]]) skill.anim = art.anims[skill.id];
-        }
-        return out;
-    }
     function cleanArt(body, fighter) {
         const out = { icons: {}, sheets: {}, frames: {}, anims: {} };
         const pic = (value) => (typeof value === 'string' && ART.test(value) ? value : undefined);
@@ -200,19 +179,6 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
         }
         return out;
     }
-    /** What still stops a launch, in plain words. */
-    function launchProblems(entry) {
-        const problems = [...(entry.problems || [])];
-        const art = entry.art || {};
-        if (entry.kind === 'new') {
-            if (!art.portrait) problems.push('Add a face picture.');
-            for (const skill of entry.fighter.skills) if (!art.icons?.[skill.id]) problems.push(`Add a picture for ${skill.name}.`);
-        }
-        if (Object.keys(art.sheets || {}).length && !(art.frame?.w && art.frame?.h)) problems.push('Give the animation frame size (width and height of one frame).');
-        if (Object.keys(art.sheets || {}).length && !art.sheets.idle) problems.push('Add a standing (idle) animation, or take the other animations out.');
-        return problems;
-    }
-
     async function handle(req, res) {
         const user = await resolveUser(req);
         if (!isAdmin(user)) return send(res, user ? 403 : 401, { error: 'Only administrators can use the character maker.' });
@@ -223,7 +189,7 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
         const method = req.method;
         if (method === 'GET' && parts[0] === 'launched.json') return send(res, 200, { ok: true, launched: live.map(view) });
         if (parts[0] === 'approval') return require('./approval.cjs')({
-            store, roster, user, send, res, method, id: parts[1], refresh, now, newsPost, launchProblems, withArt,
+            store, roster, user, send, res, method, id: parts[1], refresh, now, newsPost, withArt,
             readJson: async () => JSON.parse((await readBody(req, MAX_JSON)).toString('utf8')),
         });
         if (parts[0] !== 'entries') return send(res, 404, { error: 'Not found.' });
@@ -234,7 +200,7 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
         if (parts.length === 1 && method === 'GET') {
             const list = await store.find({ status: { $in: ['draft', 'art', 'live', 'replaced', 'rolled-back', 'retired'] } }).toArray();
             list.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
-            return send(res, 200, { ok: true, owner, entries: list.filter(entry => entry.fighter?.id !== 'ranger' || canPreviewRanger(user)).map(view) });
+            return send(res, 200, { ok: true, owner, entries: list.filter(entry => entry.fighter?.id !== 'ranger' || canPreviewApprovals(user)).map(view) });
         }
         if (parts.length === 1 && method === 'POST') {
             let body;
@@ -258,7 +224,7 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
             return send(res, 200, { ok: true, entry: view(entry) });
         }
         const entry = await store.findOne({ _id: parts[1] });
-        if (!entry || (entry.fighter?.id === 'ranger' && !canPreviewRanger(user))) return send(res, 404, { error: 'That character was not found.' });
+        if (!entry || (entry.fighter?.id === 'ranger' && !canPreviewApprovals(user))) return send(res, 404, { error: 'That character was not found.' });
         const action = parts[2] || '';
         const save = async (fields) => {
             Object.assign(entry, fields, { updatedBy: user.username, updatedAt: now().toISOString() });
@@ -361,7 +327,7 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
                 'Sora chains three Keyblade strikes and cycles Fire, Thunder, and Blizzard. Continue the Keyblade chain on the same enemy to mark them for Sealing The Keyhole.',
                 'Sealing The Keyhole banishes its target for two turns and features that enemy in the animation. His recut pixel sprites have cleaner outlines and a smaller scale. His portraits are available in Smooth and Pixel.',
             ] : [])], sections: [{ character: fighter.id, text: reworked ? 'The skills this Rework changed.' : 'Their full kit.', ...(changed.length ? { skills: changed } : {}) }],
-            link: !reworked && ['sora', 'garland'].includes(fighter.id) ? { text: `View ${fighter.name.split(' (')[0]} in Characters & Skills`, href: `/fantasy/characters?character=${fighter.id}` }
+            link: !reworked && ['sora', 'garland', 'viking'].includes(fighter.id) ? { text: `View ${fighter.name.split(' (')[0]} in Characters & Skills`, href: `/fantasy/characters?character=${fighter.id}` }
                 : { text: 'Play Fantasy Arena', href: '/fantasy-arena/' },
         };
     }

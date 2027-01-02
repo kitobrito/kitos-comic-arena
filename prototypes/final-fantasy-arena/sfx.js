@@ -35,6 +35,10 @@
   // from the Character Maker, say) plays the sound for its damage class.
   const SKILL_FOLDER = 'audio/sfx/skills/';
   const SKILL_SOUNDS = {
+    'viking-bloodlust': 'big-hit',
+    'viking-thors-hammer': 'thundara',
+    'viking-axe-throw': 'small-slash',
+    'viking-berserker-rage': 'strength-up',
     'ranger-aimed-arrow': 'hit',
     'ranger-barrage': 'big-hit',
     'ranger-mark': 'strength-up',

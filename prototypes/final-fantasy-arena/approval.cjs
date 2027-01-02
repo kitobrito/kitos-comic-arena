@@ -1,10 +1,7 @@
 'use strict';
 
 const { COST_TYPES, cleanClasses } = require('./character-edits.js');
-const { sora, refreshSora } = require('./sora.cjs');
-const ranger = require('./ranger.cjs');
-const garland = require('./garland.cjs');
-const refreshGarlandPassive = require('./garland-passive.cjs');
+const { candidates, readApprovals } = require('./approval-roster.cjs');
 const refreshRangerReview = require('./ranger-review.cjs');
 const key = (id) => 'approval-' + id;
 const fail = (message) => {
@@ -93,11 +90,9 @@ module.exports = async function approval({
   refresh,
   now,
   newsPost,
-  launchProblems,
   withArt,
 }) {
   if (!store) return send(res, 503, { error: 'The character database is offline.' });
-  const candidates = [sora, ranger, garland];
   if (method === 'POST' && id === 'batch') {
     try {
       const b = await readJson();
@@ -118,44 +113,8 @@ module.exports = async function approval({
       throw error;
     }
   }
-  // New Maker characters with completed artwork can join the same queue.
-  const drafts = (
-    await store.find({ status: { $in: ['art', 'pending', 'waiting', 'changes', 'scheduled'] } }).toArray()
-  ).filter(
-    (e) =>
-      e.kind === 'new' &&
-      e.fighter && e.fighter.id !== 'ranger' &&
-      !candidates.some((c) => c.id === e.fighter.id) &&
-      (e.status !== 'art' || (!launchProblems(e).length && e.art?.sheets?.idle)),
-  );
-  if (method === 'GET') {
-    const entries = await Promise.all(
-      candidates.map(async (fighter) => {
-        const entry = await store.findOne({ _id: key(fighter.id) });
-        if (fighter.id === 'ranger') {
-          const kit = refreshRangerReview(structuredClone(entry?.fighter || fighter));
-          kit.allowIron ??= true;
-          return { ...entry, fighter: kit, privateReview: true, revision: entry?.revision || 0,
-            status: entry?.rangerReview ? entry.status : 'pending' };
-        }
-        if (!entry) return { fighter, status: 'pending', revision: 0 };
-        const reviewed = refreshGarlandPassive(refreshSora(entry.fighter));
-        if (fighter.mission?.each && (['pending', 'waiting', 'changes', 'scheduled'].includes(entry.status) ||
-          (entry.status === 'live' && !reviewed.mission?.each))) {
-          const { mission, unlock, missionOptional } = fighter;
-          return { ...entry, fighter: { ...reviewed, mission, unlock, missionOptional } };
-        }
-        return { ...entry, fighter: reviewed };
-      }),
-    );
-    for (const draft of drafts)
-      entries.push({
-        ...draft,
-        revision: draft.revision || 0,
-        fighter: draft.status === 'art' ? withArt(draft.fighter, draft.art) : draft.fighter,
-      });
-    return send(res, 200, { entries, team: roster.map(({ id, name }) => ({ id, name })) });
-  }
+  const { drafts, entries } = await readApprovals(store);
+  if (method === 'GET') return send(res, 200, { entries, team: roster.map(({ id, name }) => ({ id, name })) });
   const draft = drafts.find((e) => e._id === id);
   const base = draft
     ? draft.status === 'art'
@@ -179,11 +138,7 @@ module.exports = async function approval({
     if (!['pending', 'waiting', 'changes', 'live'].includes(status)) fail('Unknown decision.');
     if (privateReview && status === 'live') fail('Ranger is available for private review only.');
     const fighter = edit(privateReview ? refreshRangerReview(old?.fighter || base) : base, body.fighter, roster);
-    if (fighter.id === 'ranger') {
-      fighter.skills[0].ammunition = require('./arrow-details.js')(fighter.skills[0].effects[0]);
-      if (typeof body.fighter.allowIron === 'boolean') fighter.allowIron = body.fighter.allowIron;
-      else if (status === 'waiting') fail('Choose an ammunition rule before approval.');
-    }
+    if (privateReview) fighter.skills[0].ammunition = require('./arrow-details.js')(fighter.skills[0].effects[0]);
     const date = now().toISOString();
     const history = old?.history || [];
     const comment = body.comment?.trim();

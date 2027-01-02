@@ -20,6 +20,7 @@ function database() {
   const collection = name => {
     const docs = stores[name] || (stores[name] = []);
     const match = (query, doc) => Object.entries(query).every(([key, value]) => {
+      if (value && Object.hasOwn(value, '$in')) return value.$in.includes(doc[key]);
       if (value && Object.hasOwn(value, '$ne')) return doc[key] !== value.$ne;
       if (value && Object.hasOwn(value, '$size')) return doc[key]?.length === value.$size;
       return doc[key] === value;
@@ -288,7 +289,7 @@ test('testers can load the current roster and art, while editing requires an adm
   assert.equal((await call(editor, 'PUT', '/characters/nobody', {})).status, 404);
 });
 
-test('only kito receives the archived Ranger kit, as a private preview outside the server roster', async () => {
+test('only Kito receives pending, waiting and archived approval kits in the private roster', async () => {
   const { db, editor } = setup();
   const ranger = structuredClone(require('../prototypes/final-fantasy-arena/ranger.cjs'));
   ranger.hpMax = 103;
@@ -296,18 +297,24 @@ test('only kito receives the archived Ranger kit, as a private preview outside t
   await db.collection('ff_made_characters').replaceOne({ _id: 'approval-ranger' }, {
     _id: 'approval-ranger', status: 'retired', fighter: ranger,
   }, { upsert: true });
+  const custom = { ...structuredClone(ranger), id: 'test-approval-job', name: 'Approval Job' };
+  await db.collection('ff_made_characters').replaceOne({ _id: 'approval-test-job' }, {
+    _id: 'approval-test-job', kind: 'new', status: 'waiting', fighter: custom,
+  }, { upsert: true });
   const owner = await call(editor, 'GET', '/edits.js', undefined, { user: { username: 'Kito', role: 'admin' } });
   assert.equal(owner.headers['cache-control'], 'no-store');
-  const fighter = JSON.parse(owner.body.match(/globalThis\.FFArenaPrivateFighter = (.+);/)[1]);
-  assert.equal(fighter.id, 'ranger');
+  const fighters = JSON.parse(owner.body.match(/globalThis\.FFArenaApprovalFighters = (.+);/)[1]);
+  const fighter = fighters.find(f => f.id === 'ranger');
   assert.equal(fighter.hpMax, 103);
-  assert.equal(fighter.mission, undefined);
-  assert.equal(fighter.allowIron, true);
+  assert.equal(fighter.passive.rotateArrows, true);
+  assert.ok(fighters.some(f => f.id === 'viking'));
+  assert.ok(fighters.some(f => f.id === 'test-approval-job'));
   assert.equal(byId('ranger'), undefined);
+  assert.equal(byId('viking'), undefined);
   for (const user of [{ username: 'other', role: 'admin' }, { username: 'kito', role: 'player', finalFantasyArenaTester: true }]) {
     const script = await call(editor, 'GET', '/edits.js', undefined, { user });
     assert.equal(script.status, 200);
-    assert.doesNotMatch(script.body, /FFArenaPrivateFighter|Ranger \(FF3\)/);
+    assert.doesNotMatch(script.body, /FFArenaApprovalFighters|Ranger \(FF3\)|Viking \(FF3\)/);
   }
 });
 
@@ -401,8 +408,8 @@ test('the mission box says who a locked character is open to: admins, testers, o
   const source = fs.readFileSync(path.join(__dirname, '../prototypes/final-fantasy-arena/app.js'), 'utf8');
   const start = source.indexOf('  const ADMIN_UNLOCK =');
   const end = source.indexOf('  const byId = new Map');
-  const note = (unlock, fighter) => new Function('window', 'M', 'missionState', 'unlockAccount', `${source.slice(start, end)}; return { accessNote, isLocked };`)(
-    { FFArenaAdminUnlock: unlock }, { unlocked: () => false }, {});
+  const note = (unlock, fighter) => new Function('window', 'M', 'missionState', 'unlockAccount', 'isPrivateFighter', `${source.slice(start, end)}; return { accessNote, isLocked };`)(
+    { FFArenaAdminUnlock: unlock }, { unlocked: () => false }, {}, {}, () => false);
   const ninja = { id: 'ninja', mission: { name: 'Shadow' } };
   const both = { ids: ['ninja'], testerIds: ['ninja'] };
   assert.equal(note({ ...both, admin: true, tester: false }).accessNote(ninja), 'Unlocked for admins and testers: you can play this character now.');

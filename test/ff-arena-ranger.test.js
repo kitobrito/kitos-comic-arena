@@ -54,14 +54,24 @@ test('Ranger loads through Maker rather than the static roster. Every skill roun
     assert.equal(png.readUInt32BE(20), h);
   }
 });
-test('Iron waits until next turn, then equips a different visible arrow', () => {
-  const { game, hero, foes, cast, round } = battle();
+test('Ranger rotates arrows every own turn without repeating and can roll Iron again without firing', () => {
+  const { hero, round } = battle(() => 0);
+  assert.equal(hero.arrow, 'iron');
+  round();
+  assert.equal(hero.arrow, 'fire');
+  round();
+  assert.equal(hero.arrow, 'iron');
+});
+test('Aimed Arrow waits and fires the arrow selected before the next rotation', () => {
+  const { game, hero, foes, cast, round } = battle(() => 0);
+  assert.equal(hero.arrow, 'iron');
   cast(0);
   round();
   assert.equal(foes[0].hp, 100);
+  assert.equal(engine.skillAt(game, hero, 0).anim, 'fire');
   round();
   assert.equal(foes[0].hp, 75);
-  assert.equal(engine.skillAt(game, hero, 0).anim, 'demon');
+  assert.equal(hero.arrow, 'iron');
 });
 for (const [arrow, hp, kind] of [
   ['fire', 70, 'afflict'],
@@ -100,6 +110,7 @@ test('Arrow Barrage cannot overlap and caps consecutive hits at 10, 20, 20 and 2
   cast(1);
   round();
   assert.equal(engine.usable(game, hero, 1).ok, false);
+  assert.equal(engine.cooldownLeft(game, hero, 1), 3);
   for (const hp of [90, 70, 50, 30]) {
     assert.equal(foes[2].hp, hp);
     round();
@@ -140,8 +151,10 @@ test('marks trigger immediate shots and reset cooldown', () => {
   const { game, hero, foes, cast, round } = battle();
   cast(2);
   round();
+  hero.arrow = 'iron';
   cast(0);
   assert.equal(foes[0].hp, 75);
+  assert.equal(hero.arrow, 'iron', 'firing does not rotate the arrow');
   assert.equal(engine.cooldownLeft(game, hero, 0), 0);
 });
 test('Duck and Roll protects for one turn', () => {
@@ -253,6 +266,8 @@ test('admins share Ranger’s approval review and cannot release him', async () 
   archived.skills[1].description = 'Deals damage to a random enemy. If any enemies are marked by Boomerang, it targets one of them.';
   archived.skills[2] = { id: 'ranger-boomerang', name: 'Boomerang', effects: [{ type: 'boomerang' }] };
   archived.immediateBounce = false;
+  delete archived.passive.rotateArrows;
+  archived.skills[1].cooldown = 0;
   await store.insertOne({ _id: 'approval-ranger', status: 'retired', revision: 4, fighter: archived });
   let username = 'kito';
   const handler = maker({ getCollection: () => store, resolveUser: async () => ({ username, role: 'admin' }), retryMs: 0 });
@@ -270,6 +285,7 @@ test('admins share Ranger’s approval review and cannot release him', async () 
   assert.equal(entry.fighter.skills[0].effects[0].iron, 21);
   assert.match(entry.fighter.skills[0].description, /Ranger’s Mark/);
   assert.deepEqual(entry.fighter.skills[1].classes, ['Physical', 'Channeled']);
+  assert.equal(entry.fighter.skills[1].cooldown, 3);
   assert.match(entry.fighter.skills[1].description, /Ranger’s Mark/);
   assert.deepEqual(entry.fighter.skills[2], ranger.skills[2]);
   assert.equal(entry.fighter.immediateBounce, undefined);
@@ -317,7 +333,7 @@ test('a scheduled batch can be canceled, resumes after restart and publishes exa
   }
 });
 test('Ranger’s Mark releases a pending arrow before it would normally fire', () => {
-  const { game, hero, foes, cast, round } = battle();
+  const { game, hero, foes, cast, round } = battle(() => 0);
   cast(0);
   round();
   cast(2);

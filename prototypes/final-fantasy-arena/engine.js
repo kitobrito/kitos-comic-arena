@@ -141,6 +141,7 @@
     // Ninja Tools: the tool her slot 3 starts the battle on.
     for (const team of game.teams) for (const unit of team) rollTool(game, unit);
     for (const team of game.teams) for (const unit of team) rollAffinity(game, unit);
+    for (const unit of living(game, game.firstSide)) rollArrow(game, unit);
     const first = gain(game, game.firstSide, 1);
     // Red Mage's Jack of All Trades: the starting side's one aether counts as the first living character's.
     for (const team of game.teams) for (const unit of team) {
@@ -683,7 +684,7 @@
   }
 
   function addStatus(game, source, target, effect, skill, events, extra = {}) {
-    if (source.duel || target.duel) return;
+    if ((source.duel || target.duel) && effect.type !== 'pain') return;
     if (['invulnerable', 'stealth'].includes(effect.type) && has(game, target, 'noInvulnerability')) {
       events.push({ type: 'ignored', target: ref(target), skill: skill.name });
       return;
@@ -873,7 +874,8 @@
     // Wrath of a Snake: every sword stack adds to every hit its owner deals.
     // `noWrath` (Flame Sword's burn, kito Dec 28): that damage gets nothing from the stacks.
     const wrath = amount > 0 && !noWrath && source.fighter.passive?.wrath ? (source.wrath || 0) * source.fighter.passive.wrath : 0;
-    let damage = Math.max(0, amount + wrath + vulnerable + soak + repeat - damageDown);
+    const rage = amount > 0 && target.side !== source.side && modeStacks(game, source, 'berserker-rage') ? 5 : 0;
+    let damage = Math.max(0, amount + wrath + vulnerable + soak + repeat + rage - damageDown);
     // Sleep: the next skill that damages them hits harder, and any damage wakes them.
     const sleep = statusesOf(game, target, 'sleep')[0];
     if (sleep && fromSkill) damage += sleep.bonus;
@@ -927,10 +929,9 @@
         if (shield.left <= 0) shield.until = game.turn;
       }
     }
-    // Awakening Breath (kito, Dec 29: "cannot have his health reduced below 1HP"): no damage takes him under 1 health.
-    if (statusesOf(game, target, 'endure').length) damage = Math.min(damage, Math.max(0, target.hp - 1));
+    damage = deferPain(game, source, target, damage, events);
     const before = target.hp;
-    target.hp = Math.max(0, target.hp - damage);
+    takeHealth(game, target, damage);
     if (hits && (absorbed || before > target.hp)) {
       hits.hits += 1;
       hits.damage += before - target.hp;
@@ -971,6 +972,49 @@
       }
     }
     return dealt;
+  }
+
+  function takeHealth(game, target, damage) {
+    const floor = statusesOf(game, target, 'endure').length ? 1 : 0;
+    target.hp = Math.max(floor, target.hp - damage);
+  }
+
+  function loseHealth(game, source, target, damage, skill, events) {
+    const before = target.hp;
+    takeHealth(game, target, deferPain(game, source, target, damage, events));
+    events.push({ type: 'damage', target: ref(target), amount: before - target.hp, hp: target.hp, skill: skill.name });
+    if (!target.hp) defeat(game, source, target, skill, events);
+  }
+
+  // Ignore Pain splits the final damage after mitigation. Save one stack per hit
+  // and distribute any rounding remainder to the earliest shares.
+  function deferPain(game, source, target, damage, events) {
+    const passive = target.fighter.passive;
+    if (!passive?.ignorePain || damage <= 1) return damage;
+    const parts = modeStacks(game, target, 'berserker-rage') ? 3 : 2;
+    const now = Math.ceil(damage / parts);
+    const remaining = damage - now;
+    addStatus(game, target, target, { type: 'pain', amount: remaining, turns: parts }, passive, events,
+      { label: 'Pain', uncleansable: true, unignorable: true, shares: parts - 1, attacker: ref(source) });
+    return now;
+  }
+
+  function settlePain(game, side, events) {
+    for (const unit of living(game, side)) {
+      for (const stack of live(game, unit, 'pain')) {
+        if (stack.at === game.turn) continue;
+        if (unit.duel) { stack.until += 2; continue; }
+        const before = unit.hp;
+        const due = Math.ceil(stack.amount / stack.shares);
+        stack.amount -= due;
+        stack.shares--;
+        if (!stack.amount) stack.until = game.turn;
+        takeHealth(game, unit, due);
+        events.push({ type: 'damage', target: ref(unit), amount: before - unit.hp, hp: unit.hp, skill: stack.skill });
+        if (!unit.hp) { defeat(game, unitAt(game, stack.attacker) || unit, unit, fromStatusOf(stack), events); break; }
+      }
+    }
+    checkWinner(game);
   }
 
   const awakeningOf = (game, unit) => statusesOf(game, unit, 'mode').find(status => status.awakeningBreath);
@@ -1311,15 +1355,16 @@
   }
 
   /** One effect on one target. ctx: { bonus, scale } for this cast (Spellbook, Flurry, Dual Wield). */
-  // Ranger (kito): "If the target is or becomes marked by Boomerang" and
-  // "the equipped arrow remains unchanged until it is fired".
+  // Ranger (kito): switch to a different random arrow each turn, with Iron in the pool.
   const ammunition = ['iron','fire','ice','lightning','earth','holy','demon'];
+  function rollArrow(game, unit) {
+    if (unit.fighter.passive?.rotateArrows) unit.arrow = pickOne(game, ammunition.filter(arrow => arrow !== unit.arrow));
+  }
   function loadedArrow(skill, arrow) {
     const detail = skill.ammunition?.find(a=>a.key===arrow);
     return { ...skill, description:detail ? detail.description+' '+skill.description : skill.description, icon: 'art/ranger-' + arrow + '-px36.png', anim: arrow, projectile: arrow + '-shot' };
   }
-  function fireArrow(game, source, target, skill, events, marked) {
-    const arrow = source.arrow || 'iron';
+  function fireArrow(game, source, target, skill, events, marked, arrow = source.arrow || 'iron') {
     const e = skill.effects[0];
     if (marked) source.readyAt[source.fighter.skills.findIndex(s => s.id === skill.id)] = game.turn;
     events.push({ type:'channelPulse', actor:ref(source), target:ref(target), skillId:skill.id,
@@ -1347,12 +1392,10 @@
       case 'holy': status(target,'silence'); mend(game,source,source,e.heal,skill,events); break;
       case 'demon':
         status(target,'healBlock');
-        source.hp = Math.max(0,source.hp-e.loss);
-        events.push({type:'damage',target:ref(source),amount:e.loss,hp:source.hp,skill:skill.name});
-        if (!source.hp) defeat(game,source,source,skill,events);
+        loseHealth(game, source, source, e.loss, skill, events);
         break;
     }
-    source.arrow = pickOne(game,ammunition.filter(a => a !== arrow && (a !== 'iron' || source.fighter.allowIron)));
+    if (!source.fighter.passive?.rotateArrows) source.arrow = pickOne(game,ammunition.filter(a => a !== arrow && (a !== 'iron' || source.fighter.allowIron)));
   }
 
   // Resolve pending shots after this turn's skills so a new mark can still refresh the cooldown.
@@ -1363,7 +1406,7 @@
         if (aim.at >= game.turn || aim.casterSide !== side) continue;
         aim.until = game.turn;
         const archer = game.teams[side][aim.casterSlot];
-        fireArrow(game,archer,target,archer.fighter.skills.find(s=>s.id===aim.skillId),events,false);
+        fireArrow(game,archer,target,archer.fighter.skills.find(s=>s.id===aim.skillId),events,false,aim.arrow);
       }
     }
     checkWinner(game);
@@ -1379,7 +1422,7 @@
       if (aim.casterSide !== source.side || (effect.type === 'rangerMark' && aim.casterSlot !== source.slot)) continue;
       aim.until = game.turn;
       const archer = game.teams[aim.casterSide][aim.casterSlot];
-      fireArrow(game,archer,target,archer.fighter.skills.find(s=>s.id === aim.skillId),events,true);
+      fireArrow(game,archer,target,archer.fighter.skills.find(s=>s.id === aim.skillId),events,true,aim.arrow);
     }
   }
   const isRangerMarked = (game,source,target) =>
@@ -1463,7 +1506,7 @@
     switch (effect.type) {
       case 'aimedArrow':
         if (isRangerMarked(game,source,target)) fireArrow(game,source,target,skill,events,true);
-        else addStatus(game,source,target,{type:'aimedArrow',turns:2},skill,events);
+        else addStatus(game,source,target,{type:'aimedArrow',turns:2},skill,events, { arrow: source.fighter.passive?.rotateArrows ? source.arrow : undefined });
         break;
       case 'rangerMark':
         markRangerTarget(game,source,target,skill,events,effect);
@@ -1887,6 +1930,14 @@
       case 'endure':
         addStatus(game, source, target, effect, skill, events, { harmful: false });
         break;
+      case 'shedPain': {
+        if (!target.alive) break;
+        for (const stack of live(game, target, 'pain').slice(0, effect.amount)) {
+          stack.until = game.turn;
+          events.push({ type: 'cancel', target: ref(target), kind: 'pain', skill: stack.skill, why: 'removed', by: skill.name });
+        }
+        break;
+      }
       case 'awakeningBreath': {
         const status = addStatus(game, source, target, { ...effect, type: 'mode', mode: 'awakening', label: skill.name, refresh: true }, skill, events,
           { awakeningBreath: true, discount: effect.discount, reflectPercent: effect.reflectPercent, defense: effect.defense });
@@ -2738,6 +2789,8 @@
     if (game.winner !== null) return events;
     endGarlandTurn(game, active(game), events);
     if (game.winner !== null) return events;
+    settlePain(game, active(game), events);
+    if (game.winner !== null) return events;
     // Sleep (kito, Dec 27): a sleeping character's cooldowns are paralyzed. A turn they spend asleep doesn't count
     // toward any cooldown, so whatever is cooling down picks up where it stopped once they wake.
     const sleepers = living(game, active(game)).filter(unit => has(game, unit, 'sleep') || has(game,unit,'paralyzed'));
@@ -2766,7 +2819,10 @@
     if (game.winner === null) releaseLightSwords(game, side, events);
     if (game.winner === null) {
       for (const unit of living(game, side)) awakeningDefense(game, unit, awakeningOf(game, unit), events);
-      for (const unit of living(game, side)) rollAffinity(game, unit);
+      for (const unit of living(game, side)) {
+        rollAffinity(game, unit);
+        rollArrow(game, unit);
+      }
       // Ninja Tools: slot 3 takes out a different tool as each of her turns starts.
       for (const unit of living(game, side)) {
         const tool = rollTool(game, unit);
