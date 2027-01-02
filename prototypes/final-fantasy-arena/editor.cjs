@@ -61,7 +61,7 @@ const ADMIN_UNLOCKED_FROM_THE_START = ['soldier-of-light', 'vampire-lord', 'lich
 const { launchState } = require('./launch.cjs');
 const { canPlay, isAdmin, isTester, canPreviewRanger } = require('./permissions.cjs');
 const rangerTemplate = require('./ranger.cjs');
-const updateBarrageText = require('./ranger-barrage.cjs');
+const refreshRangerReview = require('./ranger-review.cjs');
 const arrowDetails = require('./arrow-details.js');
 const PICTURE_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
 const PICTURE_CONTENT_TYPES = Object.fromEntries(Object.entries(PICTURE_TYPES).map(([type, extension]) => [extension, type]));
@@ -337,9 +337,8 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
             let previewLine = '';
             if (preview) {
                 const archived = await collection('ff_made_characters')?.findOne({ _id: 'approval-ranger' }, { timeoutMS: 1000 }).catch(() => null);
-                const ranger = updateBarrageText(structuredClone(archived?.fighter?.id === 'ranger' ? archived.fighter : rangerTemplate));
+                const ranger = refreshRangerReview(structuredClone(archived?.fighter?.id === 'ranger' ? archived.fighter : rangerTemplate));
                 ranger.allowIron ??= true;
-                ranger.immediateBounce ??= false;
                 if (ranger.allowIron && ranger.passive.description === rangerTemplate.passive.description) {
                     ranger.passive.description = ranger.passive.description.replace('a random elemental arrow', 'a random arrow (including Iron)');
                 }

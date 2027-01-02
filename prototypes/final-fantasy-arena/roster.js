@@ -1181,9 +1181,9 @@
       },
       {
         id: 'white-wizard-holy', name: 'Holy', icon: 'art/white-wizard-holy-px36.png', anim: 'nova', overlay: 'holy-pillars', overlayWait: 480,
-        description: 'Deals 20 damage to all enemies and heals your team 20HP.',
-        cost: ['wisdom', 'random'], cooldown: 2, classes: ['Magical', 'Instant'], target: 'enemies',
-        effects: [{ type: 'damage', amount: 20 }, { type: 'heal', amount: 20, on: 'allies' }],
+        description: 'Deals 15 affliction damage to all enemies and heals your team for 15 HP.',
+        cost: ['wisdom', 'random'], cooldown: 1, classes: ['Affliction', 'Instant'], target: 'enemies',
+        effects: [{ type: 'afflict', amount: 15, once: true }, { type: 'heal', amount: 15, on: 'allies' }],
       },
       {
         id: 'white-wizard-protera', name: 'Protera', icon: 'art/white-wizard-protera-px36.png',

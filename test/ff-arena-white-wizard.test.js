@@ -47,12 +47,12 @@ test('the White Wizard is a Job with the kit on kito\'s sheet, unlocked through 
   assert.deepEqual(wizard.skills.map(line), [
     'Focused Holy|wisdom|1|Affliction,Channeled|anyone',
     'Guardian Spirit|intelligence+wisdom|4|Tactical,Instant,Invisible|ally',
-    'Holy|wisdom+random|2|Magical,Instant|enemies',
+    'Holy|wisdom+random|1|Affliction,Instant|enemies',
     'Protera|random|4|Tactical,Instant|ally',
   ]);
   assert.equal(wizard.skills[FOCUSED].description, 'Heals one ally 15HP every turn for 3 turns or deals 15 affliction damage to one enemy every turn for 3 turns.');
   assert.equal(wizard.skills[GUARDIAN].description, 'For 3 turns, one ally is given a guardian angel that watches over them. Every turn, they heal 15HP and if they die their health will instead be set to 30HP, they are made Invulnerable for 1 turn, and this effect will end. This skill is invisible.');
-  assert.equal(wizard.skills[HOLY].description, 'Deals 20 damage to all enemies and heals your team 20HP.');
+  assert.equal(wizard.skills[HOLY].description, 'Deals 15 affliction damage to all enemies and heals your team for 15 HP.');
   assert.equal(wizard.skills[PROTERA].description, 'The next 3 enemy damaging skills that deal damage to White Wizard or one selected ally will have their damage capped to 25. While affected, the target receives 5 extra HP from every healing effect. This cannot be used on an already affected ally.');
   assert.equal(wizard.passive, undefined, 'his sheet has no passive');
   assert.deepEqual(wizard.mission, { id: 'white-wizard', minLevel: 1, name: 'From Faith to Divinity', wins: 5, characters: ['white-mage'], modes: ['ranked', 'quick'], text: wizard.mission.text });
@@ -113,11 +113,11 @@ test('Focused Holy is Channeled: it ends when he uses a new skill (after that tu
   const { game, foes } = setup();
   cast(game, 0, FOCUSED, foe(0)); // 85
   pass(game); pass(game);
-  cast(game, 0, HOLY, foe(0)); // his turn ends first: Focused Holy's second hit (70), then Holy (50), and Focused Holy ends
-  assert.equal(foes[0].hp, 50);
+  cast(game, 0, HOLY, foe(0)); // his turn ends first: Focused Holy's second hit (70), then Holy (55), and Focused Holy ends
+  assert.equal(foes[0].hp, 55);
   assert.equal(engine.statusesOf(game, foes[0], 'afflict').length, 0);
   pass(game); pass(game); pass(game);
-  assert.equal(foes[0].hp, 50, 'no third hit');
+  assert.equal(foes[0].hp, 55, 'no third hit');
   const stun = setup();
   cast(stun.game, 0, FOCUSED, foe(0));
   stun.him.statuses.push({ kind: 'stun', until: 99, casterSide: 1, casterSlot: 0, classes: ['Instant'], action: 'Instant', harmful: true });
@@ -134,12 +134,19 @@ test('Focused Holy on an enemy ends if they become invulnerable', () => {
   assert.equal(engine.statusesOf(game, foes[0], 'afflict').length, 0);
 });
 
-test('Holy: 20 damage to all enemies and heals his whole team 20', () => {
-  const { game, mates, foes } = setup();
+test('Holy deals 15 affliction damage and heals each ally for 15 HP, with one turn of cooldown', () => {
+  const { game, him, mates, foes } = setup();
   mates[0].hp = 50; mates[1].hp = 90; mates[2].hp = 10;
-  cast(game, 0, HOLY, foe(0));
-  assert.deepEqual(hp(foes), [80, 80, 80]);
-  assert.deepEqual(hp(mates), [70, 100, 30]);
+  foes[0].statuses.push({ kind: 'reduce', amount: 20, until: game.turn + 2, casterSide: 1, casterSlot: 0, action: 'Instant' });
+  const events = cast(game, 0, HOLY, foe(0));
+  assert.equal(events.filter(event => event.type === 'damage' && event.affliction).length, 3);
+  assert.deepEqual(hp(foes), [85, 85, 85]);
+  assert.deepEqual(hp(mates), [65, 100, 25]);
+  pass(game); pass(game);
+  assert.equal(engine.cooldownLeft(game, him, HOLY), 1);
+  pass(game); pass(game);
+  assert.equal(engine.cooldownLeft(game, him, HOLY), 0);
+  assert.deepEqual(hp(foes), [85, 85, 85], 'Holy has no lingering damage');
 });
 
 test('Guardian Spirit: heals 15 now and as he ends each of his next 2 turns; invisible to the enemy team', () => {
@@ -233,12 +240,12 @@ test('Protera adds 5 HP to direct healing and each healing tick, with the normal
   pass(game); pass(game);
   mates.forEach(unit => { unit.hp = 30; });
   cast(game, 0, HOLY, foe(0));
-  assert.deepEqual(hp(mates), [50, 55, 50]);
+  assert.deepEqual(hp(mates), [45, 50, 45]);
   pass(game); pass(game);
   cast(game, 0, FOCUSED, mate(1));
-  assert.equal(mates[1].hp, 75);
+  assert.equal(mates[1].hp, 70);
   pass(game); pass(game); pass(game);
-  assert.equal(mates[1].hp, 95);
+  assert.equal(mates[1].hp, 90);
   pass(game); pass(game);
   assert.equal(mates[1].hp, 100);
   assert.equal(cap.uses, 3, 'healing does not spend Protera');

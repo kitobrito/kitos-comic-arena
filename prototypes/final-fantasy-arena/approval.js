@@ -311,11 +311,6 @@ function show(entry) {
       ['false', 'Only the six elemental arrows'],
       ['true', 'Iron can return too'],
     ]);
-    field(box, 'Ricochet timing', f, 'immediateBounce', 'boolean', [
-      ['', 'Choose hit timing'],
-      ['false', 'Damage and mark next turn'],
-      ['true', 'Damage now, mark next turn'],
-    ]);
   }
   make('h3', box, 'Unlock mission');
   if (f.mission?.each) {

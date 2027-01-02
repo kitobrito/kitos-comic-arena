@@ -5,7 +5,7 @@ const { sora, refreshSora } = require('./sora.cjs');
 const ranger = require('./ranger.cjs');
 const garland = require('./garland.cjs');
 const refreshGarlandPassive = require('./garland-passive.cjs');
-const updateBarrageText = require('./ranger-barrage.cjs');
+const refreshRangerReview = require('./ranger-review.cjs');
 const key = (id) => 'approval-' + id;
 const fail = (message) => {
   throw new RangeError(message);
@@ -133,9 +133,8 @@ module.exports = async function approval({
       candidates.map(async (fighter) => {
         const entry = await store.findOne({ _id: key(fighter.id) });
         if (fighter.id === 'ranger') {
-          const kit = updateBarrageText(structuredClone(entry?.fighter || fighter));
+          const kit = refreshRangerReview(structuredClone(entry?.fighter || fighter));
           kit.allowIron ??= true;
-          kit.immediateBounce ??= false;
           return { ...entry, fighter: kit, privateReview: true, revision: entry?.revision || 0,
             status: entry?.rangerReview ? entry.status : 'pending' };
         }
@@ -179,14 +178,11 @@ module.exports = async function approval({
     const status = body.action;
     if (!['pending', 'waiting', 'changes', 'live'].includes(status)) fail('Unknown decision.');
     if (privateReview && status === 'live') fail('Ranger is available for private review only.');
-    const fighter = edit(privateReview ? old?.fighter || base : base, body.fighter, roster);
+    const fighter = edit(privateReview ? refreshRangerReview(old?.fighter || base) : base, body.fighter, roster);
     if (fighter.id === 'ranger') {
       fighter.skills[0].ammunition = require('./arrow-details.js')(fighter.skills[0].effects[0]);
-      for (const field of ['allowIron', 'immediateBounce']) {
-        if (typeof body.fighter[field] === 'boolean') fighter[field] = body.fighter[field];
-        else if (['waiting', 'live'].includes(status))
-          fail('Choose both ammunition and ricochet rules before approval.');
-      }
+      if (typeof body.fighter.allowIron === 'boolean') fighter.allowIron = body.fighter.allowIron;
+      else if (status === 'waiting') fail('Choose an ammunition rule before approval.');
     }
     const date = now().toISOString();
     const history = old?.history || [];
