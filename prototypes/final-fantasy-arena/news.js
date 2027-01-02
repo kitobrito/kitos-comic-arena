@@ -17,6 +17,15 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-black-mage-sleep-label',
+    id: '6a211c1100000000000001a0',
+    date: '2027-01-02',
+    title: 'Black Mage’s Sleep shows its own status label',
+    paragraphs: ['Targets affected by Sleep now show “Sleep” above them.'],
+    sections: [{ character: 'black-mage', skills: ['black-mage-sleep'] }],
+    link: { text: 'View Black Mage in Characters & Skills', href: '/fantasy/characters?character=black-mage' },
+  },
+  {
     key: 'ff-arena-sora-battle-size',
     id: '6a211c11000000000000019f',
     date: '2027-01-02',
