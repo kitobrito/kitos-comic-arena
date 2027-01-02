@@ -179,3 +179,16 @@ test('saved Sora reviews use the recut bundled sprites without changing their ba
     const custom = { ...saved, sprite: { ...saved.sprite, base: 'art/sprites/custom-' } };
     assert.deepEqual(refreshSora(custom), { ...custom, name: 'Sora (Kingdom Hearts)' });
 });
+
+test('the released Sora runs in for all three Keyblade moves using their individual strike frames', () => {
+    const saved = structuredClone(sora);
+    delete saved.sprite.dashMotion;
+    const slot = saved.skills[0];
+    for (const skill of [slot, ...slot.tools]) delete skill.fx;
+    const released = refreshSora(saved);
+    assert.equal(released.sprite.dashMotion, 'walk');
+    assert.ok(released.sprite.frames.walk > 1);
+    assert.deepEqual([released.skills[0], ...released.skills[0].tools].map(skill => [skill.anim, skill.fx.delivery]),
+        [['slash', 'melee'], ['thrust', 'melee'], ['slam', 'melee']]);
+    assert.deepEqual(released.skills.slice(1), saved.skills.slice(1));
+});

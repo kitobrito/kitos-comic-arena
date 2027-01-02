@@ -20,8 +20,9 @@
     key: 'ff-arena-sora-battle-size',
     id: '6a211c11000000000000019f',
     date: '2027-01-02',
-    title: 'Sora is a little larger on the battlefield',
-    paragraphs: ['Sora’s battle sprite is about 10% larger so he is easier to see alongside the other fighters.'],
+    title: 'Sora’s Keyblade combo closes the distance',
+    paragraphs: ['Sora runs up to the target for Upward Slash, Rising Thrust, and Downward Slash. His battle sprite is about 10% larger.'],
+    sections: [{ character: 'sora', skills: ['sora-upward-slash', 'sora-rising-thrust', 'sora-downward-slash'] }],
     link: { text: 'View Sora in Characters & Skills', href: '/fantasy/characters?character=sora' },
   },
   {
