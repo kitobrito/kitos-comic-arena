@@ -17,6 +17,14 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-sora-battle-size',
+    id: '6a211c11000000000000019f',
+    date: '2027-01-02',
+    title: 'Sora is a little larger on the battlefield',
+    paragraphs: ['Sora’s battle sprite is about 10% larger so he is easier to see alongside the other fighters.'],
+    link: { text: 'View Sora in Characters & Skills', href: '/fantasy/characters?character=sora' },
+  },
+  {
     key: 'ff-arena-panel-color-and-cooldown-info',
     id: '6a211c11000000000000019d',
     date: '2027-01-02',

@@ -36,7 +36,7 @@ const sora = {
     description: 'A Keyblade wielder who chains strikes and elemental spells before sealing a marked enemy away.',
     portrait: 'art/sora-face-pixel.png', render: 'art/sora-full-body-pixel.png',
     sprite: {
-        base: 'art/sprites/sora-', assetVersion: 'sora-2', w: 440, h: 230, ax: 110, feet: 211, faces: 'right', size: 1.18,
+        base: 'art/sprites/sora-', assetVersion: 'sora-2', w: 440, h: 230, ax: 110, feet: 211, faces: 'right', size: 1.3,
         frames: { idle: 3, walk: 4, hurt: 2, victory: 3, ko: 3, dodge: 3, slash: 3, thrust: 3, slam: 3, light: 5, fire: 5, thunder: 4, ice: 6 },
     },
     skills: [
@@ -62,7 +62,7 @@ const sora = {
 function refreshSora(fighter) {
     if (fighter?.id !== sora.id) return fighter;
     const sprite = fighter.sprite?.base === sora.sprite.base
-        ? { ...fighter.sprite, assetVersion: sora.sprite.assetVersion } : fighter.sprite;
+        ? { ...fighter.sprite, assetVersion: sora.sprite.assetVersion, size: sora.sprite.size } : fighter.sprite;
     return { ...fighter, name: sora.name, sprite };
 }
 

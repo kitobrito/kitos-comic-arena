@@ -170,10 +170,11 @@ test('every Sora battle strip has the expected frame size and both art settings 
 });
 
 test('saved Sora reviews use the recut bundled sprites without changing their balance or custom art', () => {
-    const saved = { ...sora, name: 'Sora (Kingdom of Hearts)', hpMax: 105, sprite: { ...sora.sprite, assetVersion: 'sora-1' } };
+    const saved = { ...sora, name: 'Sora (Kingdom of Hearts)', hpMax: 105, sprite: { ...sora.sprite, assetVersion: 'sora-1', size: 1.18 } };
     assert.equal(refreshSora(saved).sprite.assetVersion, 'sora-2');
     assert.equal(refreshSora(saved).hpMax, 105);
     assert.equal(refreshSora(saved).name, 'Sora (Kingdom Hearts)');
+    assert.equal(refreshSora(saved).sprite.size, 1.3);
     assert.equal(saved.sprite.assetVersion, 'sora-1');
     const custom = { ...saved, sprite: { ...saved.sprite, base: 'art/sprites/custom-' } };
     assert.deepEqual(refreshSora(custom), { ...custom, name: 'Sora (Kingdom Hearts)' });
