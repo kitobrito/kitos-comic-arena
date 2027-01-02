@@ -13,6 +13,13 @@
   'use strict';
   var KEY = 'ff-arena-art-v1';
   var SMOOTH = {
+    'viking-face-pixel.png': 'smooth/viking-face.jpg',
+    'viking-full-body-pixel.png': 'smooth/viking-full-body.jpg',
+    'viking-bloodlust-px36.png': 'smooth/viking-bloodlust.jpg',
+    'viking-thors-hammer-px36.png': 'smooth/viking-thors-hammer.jpg',
+    'viking-axe-throw-px36.png': 'smooth/viking-axe-throw.jpg',
+    'viking-berserker-rage-px36.png': 'smooth/viking-berserker-rage.jpg',
+    'viking-ignore-pain-px36.png': 'smooth/viking-ignore-pain.jpg',
     'ranger-iron-px36.png': 'smooth/ranger-iron.jpg',
     'ranger-fire-px36.png': 'smooth/ranger-fire.jpg',
     'ranger-ice-px36.png': 'smooth/ranger-ice.jpg',

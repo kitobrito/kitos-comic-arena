@@ -69,6 +69,7 @@
  *   { type: 'counter', turns, amount, stun, against }  the first harmful skill used on them does nothing; its user
  *                                              takes `amount` damage and is stunned for `stun` turns (Uncounterable skills get through)
  *   { type: 'reflect', turns, against }        the first harmful skill used on them lands on its user instead (Unreflectable gets through)
+ *   { type: 'shedPain', amount }             clears that many of Viking’s oldest Pain stacks.
  *   { type: 'ignore', what, turns }            they ignore harmful effects from the other team: what is 'stun', 'damage',
  *                                              'nonDamage' or 'harmful' (True skills can't be ignored)
  *   `against: ['Physical', ...]` on invulnerable, reduce, counter or reflect makes it work only on skills of those damage classes.

@@ -101,15 +101,16 @@ const ranger = {
   hpMax: 100,
   mainAether: 'vitality',
   description:
-    'A marksman who switches ammunition after every shot and marks enemies to guide his arrows.',
+    'A marksman who switches ammunition every turn and marks enemies to guide his arrows.',
   portrait: 'art/ranger-face-pixel.png',
   render: 'art/ranger-full-body-pixel.png',
   sprite,
   passive: {
     name: 'Elemental Arrows',
+    rotateArrows: true,
     icon: icon('passive'),
     description:
-      'The Ranger begins battle with an Iron Arrow equipped. Whenever an arrow from Aimed Arrow is fired, the Ranger equips a random elemental arrow different from the one just fired. The equipped arrow remains until it is fired and is visible to both teams.',
+      'At the start of each of the Ranger’s turns, he equips a random arrow from the seven types, including Iron. The same type cannot appear twice in a row. Both teams can see the equipped arrow.',
   },
   skills: [
     skill(
@@ -139,7 +140,7 @@ const ranger = {
         loss: 15,
         turns: 1,
       },
-      'Shoots an arrow at one enemy at the end of next turn. If the target is or becomes marked by Ranger’s Mark, this skill activates immediately and refreshes its cooldown. The first arrow fired is always an Iron Arrow. Subsequent arrows have different effects depending on the Ranger’s current elemental ammunition.',
+      'Shoots an arrow at one enemy at the end of next turn. If the target is or becomes marked by Ranger’s Mark, this skill activates immediately and refreshes its cooldown. This shot uses the arrow equipped when Aimed Arrow is cast.',
     ),
     skill(
       'barrage',
@@ -147,7 +148,7 @@ const ranger = {
       'barrage',
       'fan',
       ['random', 'random'],
-      0,
+      3,
       ['Physical', 'Channeled'],
       'randomEnemy',
       { type: 'arrowBarrage', amount: 10, turns: 4, bonus: 10 },

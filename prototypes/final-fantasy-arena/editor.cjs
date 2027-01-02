@@ -59,10 +59,8 @@ const TOURNAMENT_NEWS = [{
 // Mission characters administrators can play from the start until someone switches them off (kito, Dec 26).
 const ADMIN_UNLOCKED_FROM_THE_START = ['soldier-of-light', 'vampire-lord', 'lich', 'marilith', 'kraken', 'tiamat', 'ninja', 'master', 'knight', 'black-wizard', 'white-wizard', 'red-wizard', 'warmech'];
 const { launchState } = require('./launch.cjs');
-const { canPlay, isAdmin, isTester, canPreviewRanger } = require('./permissions.cjs');
-const rangerTemplate = require('./ranger.cjs');
-const refreshRangerReview = require('./ranger-review.cjs');
-const arrowDetails = require('./arrow-details.js');
+const { canPlay, isAdmin, isTester, canPreviewApprovals } = require('./permissions.cjs');
+const { readApprovals } = require('./approval-roster.cjs');
 const PICTURE_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
 const PICTURE_CONTENT_TYPES = Object.fromEntries(Object.entries(PICTURE_TYPES).map(([type, extension]) => [extension, type]));
 const MAX_PICTURE = 4 * 1024 * 1024;
@@ -331,21 +329,20 @@ module.exports = function createFinalFantasyEditor({ resolveUser, getCollection 
 
         if (rosterScript) {
             const tester = isTester(user);
-            const preview = canPreviewRanger(user);
+            const preview = canPreviewApprovals(user);
             const etag = `"${moduleVersion}-${version}-${Number(admin)}${Number(tester)}${Number(launchState.released())}"`;
             if (!preview && req.headers['if-none-match'] === etag) { res.statusCode = 304; res.setHeader('ETag', etag); return res.end(); }
             let previewLine = '';
             if (preview) {
-                const archived = await collection('ff_made_characters')?.findOne({ _id: 'approval-ranger' }, { timeoutMS: 1000 }).catch(() => null);
-                const ranger = refreshRangerReview(structuredClone(archived?.fighter?.id === 'ranger' ? archived.fighter : rangerTemplate));
-                ranger.allowIron ??= true;
-                if (ranger.allowIron && ranger.passive.description === rangerTemplate.passive.description) {
-                    ranger.passive.description = ranger.passive.description.replace('a random elemental arrow', 'a random arrow (including Iron)');
+                const { entries } = await readApprovals(collection('ff_made_characters'), { fallback: true });
+                const rosterIds = new Set(roster.map(fighter => fighter.id));
+                const previews = [];
+                for (const { fighter, status } of entries) {
+                    if (status === 'live' || rosterIds.has(fighter.id)) continue;
+                    rosterIds.add(fighter.id);
+                    previews.push(fighter);
                 }
-                ranger.skills[0].ammunition = arrowDetails(ranger.skills[0].effects[0]);
-                delete ranger.mission;
-                delete ranger.unlock;
-                previewLine = `globalThis.FFArenaPrivateFighter = ${JSON.stringify(ranger)};\n`;
+                previewLine = `globalThis.FFArenaApprovalFighters = ${JSON.stringify(previews)};\n`;
             }
             // Both lists go to administrators and testers, so the mission box can say who a character is open to.
             const unlockLine = `globalThis.FFArenaReleased = ${launchState.released()};\nglobalThis.FFArenaAdminUnlock = ${JSON.stringify({ admin, ids: adminUnlocks(), tester, testerIds: testerUnlocks() })};`;

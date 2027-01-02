@@ -16,6 +16,18 @@
   // by maker.cjs with the mission and full kit only when the character goes live.
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
+  ...(globalThis.FFArenaApprovalFighters?.some(fighter => fighter.id === 'ranger') ? [{
+    key: 'ff-arena-review-ranger-viking',
+    id: '6a211c1100000000000001a2',
+    date: '2027-01-02',
+    title: 'Ranger and Viking in Character Approvals',
+    paragraphs: [
+      'Ranger equips a different random arrow at the start of each turn, including Iron. Arrow Barrage has a 3-turn cooldown.',
+      'Viking (FF3) is ready for review. Characters in Character Approvals are automatically available to Kito in private practice.',
+    ],
+    sections: [{ character: 'ranger', skills: ['ranger-barrage'], passive: true }, { character: 'viking' }],
+    link: { text: 'Open Character Approvals', href: '/fantasy-arena/approval.html' },
+  }] : []),
   {
     key: 'ff-arena-holy-flurry-balance',
     id: '6a211c1100000000000001a1',

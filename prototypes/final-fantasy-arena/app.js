@@ -6,10 +6,10 @@
  * of each turn (scripts/energy-fx.js). */
 (() => {
   const { roster, aether: AETHER_INFO, affinities: AFFINITY_INFO = {}, classes: CLASS_INFO = {} } = window.FFArenaRoster;
-  const privateFighter = window.FFArenaPrivateFighter;
-  if (privateFighter) roster.push(privateFighter);
-  let reviewFighterId = null;
-  const isPrivateFighter = id => privateFighter?.id === id || reviewFighterId === id;
+  const approvalFighters = window.FFArenaApprovalFighters || [];
+  const previewIds = new Set(approvalFighters.map(fighter => fighter.id));
+  roster.push(...approvalFighters);
+  const isPrivateFighter = id => previewIds.has(id);
   const hasPrivateFighter = team => team.some(isPrivateFighter);
   // Each class name with its short explanation on hover (kito's three tiers, roster.js).
   const classText = name => CLASS_INFO.damage?.[name] || CLASS_INFO.action?.[name] || CLASS_INFO.tags?.[name] || '';
@@ -33,7 +33,7 @@
   const openToTesters = fighter => Boolean(fighter.mission && (ADMIN_UNLOCK.testerIds || []).includes(fighter.id));
   const adminFree = fighter => Boolean(ADMIN_UNLOCK.admin && openToAdmins(fighter));
   const testerFree = fighter => Boolean(ADMIN_UNLOCK.tester === true && openToTesters(fighter));
-  const isLocked = fighter => Boolean(M && fighter.mission && !M.unlocked(missionState, fighter, unlockAccount?.level || 1) && !adminFree(fighter) && !testerFree(fighter));
+  const isLocked = fighter => !isPrivateFighter(fighter.id) && Boolean(M && fighter.mission && !M.unlocked(missionState, fighter, unlockAccount?.level || 1) && !adminFree(fighter) && !testerFree(fighter));
   // The line under the mission bar says who the character is open to: admins, testers, or both.
   const accessNote = fighter => {
     if (!adminFree(fighter) && !testerFree(fighter)) return null;
@@ -847,6 +847,8 @@
   const ITEM_INFO = Object.fromEntries(roster.flatMap(fighter => allSkills(fighter).flatMap(skill => skill.items || []))
     .map(item => [item.id, item]));
   const STATUS_TEXT = {
+    pain: status => `Pain: ${status.amount} HP of delayed damage remains in this stack.`,
+    rangerMark: () => 'Aimed Arrow fires immediately at this enemy. Arrow Barrage prioritizes them.',
     invulnerable: status => (status.against?.length ? `Invulnerable to ${status.against.join(' and ')} skills.` : 'Invulnerable: harmful skills can\'t target them.'),
     stun: status => (status.only ? `Their ${status.only} skills are stunned.` : 'Stunned: can\'t use skills.'),
     defense: status => `Has ${status.left} destructible defense.`,
@@ -4397,22 +4399,24 @@
     const id = new URLSearchParams(location.search).get('try');
     if (!id) return;
     try {
-      const approval = ['approval-sora', 'approval-garland'].includes(id);
+      const approval = id.startsWith('approval-');
       const response = await fetch(approval ? 'maker/approval' : `maker/entries/${encodeURIComponent(id)}`, { credentials: 'same-origin', cache: 'no-store' });
       const json = await response.json();
       const entry = approval ? json.entries?.find(item => item.fighter?.id === id.slice('approval-'.length)) : json.entry;
       const fighter = entry?.fighter;
-      if (!response.ok || !fighter) throw new Error(json.error || 'That character could not be loaded.');
+      if (!response.ok || !fighter || (entry.privateReview && !isPrivateFighter(fighter.id))) {
+        throw new Error(json.error || 'That character could not be loaded.');
+      }
       const art = entry.art || {};
       const made = JSON.parse(JSON.stringify(fighter));
       if (art.portrait) made.portrait = art.portrait;
       if (art.render) made.render = art.render;
       delete made.mission;
-      if (approval) reviewFighterId = made.id;
+      previewIds.add(made.id);
       const at = roster.findIndex(other => other.id === made.id);
       if (at >= 0) roster[at] = made; else roster.push(made);
       byId.set(made.id, made);
-      pick.team = [made.id, ...roster.filter(other => other.id !== made.id && !isLocked(other)).slice(0, 2).map(other => other.id)];
+      pick.team = [made.id, ...roster.filter(other => other.id !== made.id && !isPrivateFighter(other.id) && !isLocked(other)).slice(0, 2).map(other => other.id)];
       pick.mode = 'bot';
       startMatch();
     } catch (error) {

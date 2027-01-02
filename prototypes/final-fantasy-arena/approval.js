@@ -265,7 +265,7 @@ function show(entry) {
   for (const [i, b] of [...$('tabs').children].entries()) b.classList.toggle('active', entries[i] === entry);
   const hero = make('section', root, null, 'hero');
   const intro = make('div', hero);
-  picture(intro, ['ranger', 'sora', 'garland'].includes(f.id) ? `art/smooth/${f.id}-full-body.jpg` : f.render || f.portrait, '', 'portrait');
+  picture(intro, ['ranger', 'sora', 'garland', 'viking'].includes(f.id) ? `art/smooth/${f.id}-full-body.jpg` : f.render || f.portrait, '', 'portrait');
   make(
     'small',
     intro,
@@ -304,14 +304,6 @@ function show(entry) {
     if (f.mission) make('p', box, f.mission.name + ' · ' + f.mission.text);
     return;
   }
-  if (f.id === 'ranger') {
-    make('h3', box, 'Combat rules');
-    field(box, 'After the opening shot', f, 'allowIron', 'boolean', [
-      ['', 'Choose ammunition pool'],
-      ['false', 'Only the six elemental arrows'],
-      ['true', 'Iron can return too'],
-    ]);
-  }
   make('h3', box, 'Unlock mission');
   if (f.mission?.each) {
     make('h4', box, f.mission.name);
@@ -330,7 +322,7 @@ function show(entry) {
   }
   const decision = make('section', root);
   make('h3', decision, 'Review decision');
-  if (['sora', 'garland'].includes(f.id)) {
+  if (['sora', 'garland', 'viking'].includes(f.id)) {
     const name = f.name.split(' (')[0];
     button(decision, `Try ${name} in a practice battle`, () => window.open(`/fantasy-arena/?try=approval-${f.id}`, '_blank', 'noopener'));
   }

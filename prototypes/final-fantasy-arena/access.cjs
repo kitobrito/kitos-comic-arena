@@ -4,6 +4,7 @@
 // tools use the arena's access rules, including during the private playtest.
 const { readFile } = require('node:fs/promises');
 const { join, normalize, sep } = require('node:path');
+const { roster } = require('./roster.js');
 const { canPlay, isAdmin, isPublic, isTester } = require('./permissions.cjs');
 
 const TYPES = {
@@ -39,8 +40,9 @@ module.exports = function createFinalFantasyArenaHandler({ resolveUser, reposito
             }
             if (name === 'account.html') { res.statusCode = 404; res.end(); return; }
             const user = await resolveUser(req);
-            const rangerArt = /^art\/(?:smooth\/|sprites\/)?ranger-/.test(normalizedName);
-            if (rangerArt && !isAdmin(user)) {
+            const artOwner = /^art\/(?:smooth\/|sprites\/)?(ranger|viking)-/.exec(normalizedName)?.[1];
+            const privateArt = artOwner && !roster.some(fighter => fighter.id === artOwner);
+            if (privateArt && !isAdmin(user)) {
                 res.statusCode = user ? 403 : 401;
                 res.end('Not found.');
                 return;
@@ -86,7 +88,7 @@ module.exports = function createFinalFantasyArenaHandler({ resolveUser, reposito
             // Music and cinematics: iPhones need media to support being loaded in parts
             // (Range requests). It stays in this browser's cache like the pictures.
             if (ext === '.mp3' || ext === '.mp4') {
-                if (!rangerArt) res.setHeader('Cache-Control', 'private, max-age=86400');
+                if (!privateArt) res.setHeader('Cache-Control', 'private, max-age=86400');
                 res.setHeader('Accept-Ranges', 'bytes');
                 const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers?.range || '').trim());
                 if (range && (range[1] || range[2])) {
@@ -107,7 +109,7 @@ module.exports = function createFinalFantasyArenaHandler({ resolveUser, reposito
             // Pictures and versioned scripts can stay in this browser's own cache: the battle screen redraws
             // its cards often, and without this every redraw downloaded every picture again (and showed broken
             // pictures for the minute a new deploy was starting). The page itself is never cached.
-            if (!rangerArt && (['.png', '.jpg', '.webp', '.svg', '.woff2'].includes(ext) || (['.js', '.css'].includes(ext) && url.searchParams.has('v')))) {
+            if (!privateArt && (['.png', '.jpg', '.webp', '.svg', '.woff2'].includes(ext) || (['.js', '.css'].includes(ext) && url.searchParams.has('v')))) {
                 res.setHeader('Cache-Control', 'private, max-age=86400');
             }
             res.end(req.method === 'HEAD' ? undefined : content);
