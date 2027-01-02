@@ -17,6 +17,23 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-panel-color-and-cooldown-info',
+    id: '6a211c11000000000000019d',
+    date: '2027-01-02',
+    title: 'Choose your panel color and read enemy skill cooldowns',
+    paragraphs: ['Open Panel color under Match options to recolor the interface. When you read an enemy skill, its standard cooldown is visible. The number of turns it still has left stays hidden.'],
+    link: { text: 'Play Fantasy Arena', href: '/fantasy-arena/' },
+  },
+  {
+    key: 'ff-arena-gatling-gun-streak-reset',
+    id: '6a211c11000000000000019e',
+    date: '2027-01-02',
+    title: 'Barrett’s Gatling Gun streak resets when he changes skills',
+    paragraphs: ['Gatling Gun adds a pair of shots on consecutive uses. Using a different skill or ending Barrett’s turn without using a skill resets the streak.'],
+    sections: [{ character: 'barrett-wallace', skills: ['barrett-wallace-gatling-gun'] }],
+    link: { text: 'View Barrett in Characters & Skills', href: '/fantasy/characters?character=barrett-wallace' },
+  },
+  {
     key: 'ff-arena-practice-and-battle-display',
     id: '6a211c11000000000000019b',
     date: '2027-01-01',
