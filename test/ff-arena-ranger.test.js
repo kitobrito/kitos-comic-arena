@@ -118,28 +118,30 @@ test('Arrow Barrage resets its bonus after a turn on a different target', () => 
   round();
   assert.equal(foes[2].hp, 60);
 });
-test('returns stack up to two random Aether and 32 damage', () => {
-  const { game, hero, foes, cast, round } = battle(() => 0);
-  for (const [cost, hp] of [
-    [0, 92],
-    [1, 76],
-    [2, 44],
-    [2, 12],
-  ]) {
-    assert.equal(engine.effectiveSkill(game, hero, 2).cost.length, cost);
-    cast(2);
+test('Ranger’s Mark costs no Aether, deals no damage and is visible for three turns', () => {
+  const { game, hero, foes, cast, round } = battle();
+  const aether = { ...game.aether[0] };
+  assert.deepEqual(engine.effectiveSkill(game, hero, 2).cost, []);
+  cast(2, 1);
+  assert.deepEqual(game.aether[0], aether);
+  assert.equal(foes[1].hp, 100);
+  for (let i = 0; i < 3; i++) {
+    for (const viewer of [0, 1]) {
+      const marks = engine.effectsOn(game, foes[1], viewer).filter(s => s.kind === 'rangerMark');
+      assert.equal(marks.length, 1);
+    }
     round();
-    assert.equal(foes[0].hp, hp);
   }
-  round();
-  assert.equal(engine.effectiveSkill(game, hero, 2).cost.length, 0);
+  assert.equal(engine.statusesOf(game, foes[1], 'rangerMark').length, 0);
+  cast(0, 1);
+  assert.equal(foes[1].hp, 100, 'an expired mark cannot release the arrow immediately');
 });
 test('marks trigger immediate shots and reset cooldown', () => {
   const { game, hero, foes, cast, round } = battle();
   cast(2);
   round();
   cast(0);
-  assert.equal(foes[0].hp, 67);
+  assert.equal(foes[0].hp, 75);
   assert.equal(engine.cooldownLeft(game, hero, 0), 0);
 });
 test('Duck and Roll protects for one turn', () => {
@@ -214,7 +216,6 @@ test('only admins may review, comments persist, a mission is mandatory and stale
   await store.insertOne({_id:'sample',kind:'new',status:'pending',revision:0,fighter:fixture});
   const fighter = (await request()).entries.find(entry => entry._id === 'sample').fighter;
   fighter.allowIron = false;
-  fighter.immediateBounce = false;
   fighter.skills[0].effects[0].iron = 20;
   const data = { fighter, revision: 0, action: 'changes' };
   assert.equal((await request(data)).status, 422);
@@ -247,6 +248,11 @@ test('admins share Ranger’s approval review and cannot release him', async () 
   const store = database();
   const archived = structuredClone(ranger);
   archived.skills[0].effects[0].iron = 21;
+  archived.skills[0].description = archived.skills[0].description.replace('Ranger’s Mark', 'Boomerang');
+  archived.skills[1].classes = ['Physical', 'Ongoing'];
+  archived.skills[1].description = 'Deals damage to a random enemy. If any enemies are marked by Boomerang, it targets one of them.';
+  archived.skills[2] = { id: 'ranger-boomerang', name: 'Boomerang', effects: [{ type: 'boomerang' }] };
+  archived.immediateBounce = false;
   await store.insertOne({ _id: 'approval-ranger', status: 'retired', revision: 4, fighter: archived });
   let username = 'kito';
   const handler = maker({ getCollection: () => store, resolveUser: async () => ({ username, role: 'admin' }), retryMs: 0 });
@@ -262,6 +268,11 @@ test('admins share Ranger’s approval review and cannot release him', async () 
   assert.equal(entry.privateReview, true);
   assert.equal(entry.status, 'pending');
   assert.equal(entry.fighter.skills[0].effects[0].iron, 21);
+  assert.match(entry.fighter.skills[0].description, /Ranger’s Mark/);
+  assert.deepEqual(entry.fighter.skills[1].classes, ['Physical', 'Channeled']);
+  assert.match(entry.fighter.skills[1].description, /Ranger’s Mark/);
+  assert.deepEqual(entry.fighter.skills[2], ranger.skills[2]);
+  assert.equal(entry.fighter.immediateBounce, undefined);
   const form = { fighter: entry.fighter, revision: entry.revision };
   assert.equal((await request({ ...form, action: 'live' })).status, 422);
   assert.equal((await request({ ...form, action: 'waiting' })).status, 200);
@@ -305,25 +316,30 @@ test('a scheduled batch can be canceled, resumes after restart and publishes exa
     assert.equal(d.news.key, d._id);
   }
 });
-test('Boomerang marks a pending target before the shot resolves', () => {
+test('Ranger’s Mark releases a pending arrow before it would normally fire', () => {
   const { game, hero, foes, cast, round } = battle();
   cast(0);
   round();
   cast(2);
-  assert.equal(foes[0].hp, 67);
+  assert.equal(foes[0].hp, 75);
   assert.ok(hero.readyAt[0] <= game.turn);
   round();
-  assert.equal(foes[0].hp, 67);
+  assert.equal(foes[0].hp, 75);
 });
-test('ricochet strikes a different target next turn', () => {
-  const { game, foes, cast, round } = battle();
-  const rolls = [0.8, 0.1, 0];
-  game.random = () => rolls.shift() ?? 0.8;
-  cast(2);
+test('Channeled Arrow Barrage prioritizes the marked enemy and ends after Ranger uses a new skill', () => {
+  const { game, hero, foes, cast, round } = battle();
+  cast(2, 0);
   round();
-  assert.equal(foes[1].hp, 100);
+  cast(1);
+  assert.deepEqual(foes.map(foe => foe.hp), [90, 100, 100]);
+  assert.equal(engine.statusesOf(game, hero, 'barraging')[0].action, 'Channeled');
   round();
-  assert.equal(foes[1].hp, 92);
+  const events = cast(3);
+  assert.deepEqual(foes.map(foe => foe.hp), [70, 100, 100]);
+  assert.ok(events.some(event => event.kind === 'barraging' && event.type === 'cancel'));
+  round();
+  round();
+  assert.deepEqual(foes.map(foe => foe.hp), [70, 100, 100]);
 });
 
 test('testers cannot load approval UI, its video or the review endpoint', async () => {

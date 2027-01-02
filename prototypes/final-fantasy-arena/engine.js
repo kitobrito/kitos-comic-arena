@@ -21,7 +21,7 @@
   // Players call aether by its colour, so the battle log does too.
   const AETHER_WORDS = { strength: 'Red', intelligence: 'Blue', vitality: 'Green', wisdom: 'White' };
   const COST_TYPES = [...AETHER, 'random'];
-  const HARMFUL = new Set(['aimedArrow','arrowBarrage','boomerang','iceDelay','paralyzed','boomerangMark','ricochet','damage', 'afflict', 'stun', 'comboStrike', 'channel', 'chain', 'sleep', 'tax', 'bleed', 'steal', 'silence',
+  const HARMFUL = new Set(['aimedArrow','arrowBarrage','boomerang','iceDelay','paralyzed','boomerangMark','rangerMark','ricochet','damage', 'afflict', 'stun', 'comboStrike', 'channel', 'chain', 'sleep', 'tax', 'bleed', 'steal', 'silence',
     'leech', 'freeze', 'mark', 'expose', 'burnAether', 'stealAether', 'healBlock', 'healDown', 'damageDown', 'nextDamageDown', 'nextStrikeDown', 'vulnerable',
     // Kraken (kito, Dec 28): blind, Tentacle Counter's hidden counter on an enemy (snare) and Waterga's soak.
     'blind', 'snare', 'soak',
@@ -450,7 +450,6 @@
       .filter(enemy => !isHarmful(skill) || reachable(game, enemy, skill))
       // Metsubushi (kito, Dec 29: "make it unusable on an already affected enemy"): not on an enemy who still has its effects.
       .filter(enemy => !skill.unlessAffected || !live(game, enemy).some(status => status.harmful && status.skillId === skill.id));
-    if (skill.effects?.[0]?.type === 'arrowBarrage') enemies = barrageTargets(game,enemies);
     if (skill.requires?.reaper) enemies = enemies.filter(enemy => canReap(game, unit, enemy));
     if (skill.requires?.soraMark) enemies = enemies.filter(enemy => soraMark(game, unit, enemy, skill.requires.soraMark));
     // Sword Lunge's taunt (kito, Dec 29: "forces them to only be able to target Knight with new harmful skills for 1 turn"):
@@ -458,6 +457,7 @@
     const forced = isHarmful(skill) && garlandForcedTarget(game, unit);
     const taunt = forced || (isHarmful(skill) && statusesOf(game, unit, 'taunt').map(status => unitAt(game, status.to)).find(to => to?.alive));
     if (taunt) enemies = enemies.filter(enemy => enemy === taunt);
+    if (skill.effects?.[0]?.type === 'arrowBarrage') enemies = barrageTargets(game,unit,enemies);
     // Life can also be used on a fallen ally.
     // Protera (kito's sheet, Dec 30: "This cannot be used on an already affected ally"): `unlessAffected` keeps it off an
     // ally who still has its effect, as it keeps Metsubushi off an enemy.
@@ -1371,16 +1371,22 @@
 
   function markBoomerang(game,source,target,skill,events) {
     if (!target.alive || ignores(game,target,'boomerangMark')) return;
-    addStatus(game,source,target,{type:'boomerangMark',turns:skill.effects[0].turns,lingers:true,refresh:true},skill,events);
+    markRangerTarget(game,source,target,skill,events,{type:'boomerangMark',turns:skill.effects[0].turns,lingers:true});
+  }
+  function markRangerTarget(game,source,target,skill,events,effect) {
+    if (!target.alive || !addStatus(game,source,target,{...effect,refresh:true},skill,events)) return;
     for (const aim of statusesOf(game,target,'aimedArrow')) {
-      if (aim.casterSide !== source.side) continue;
+      if (aim.casterSide !== source.side || (effect.type === 'rangerMark' && aim.casterSlot !== source.slot)) continue;
       aim.until = game.turn;
       const archer = game.teams[aim.casterSide][aim.casterSlot];
       fireArrow(game,archer,target,archer.fighter.skills.find(s=>s.id === aim.skillId),events,true);
     }
   }
-  function barrageTargets(game,list) {
-    const marked = list.filter(u=>has(game,u,'boomerangMark'));
+  const isRangerMarked = (game,source,target) =>
+    has(game,target,'boomerangMark') || fromCaster(game,target,'rangerMark',source).length > 0;
+
+  function barrageTargets(game,source,list) {
+    const marked = list.filter(target=>isRangerMarked(game,source,target));
     return marked.length ? marked : list;
   }
   function barrageHit(game,source,target,skill,events,status) {
@@ -1456,8 +1462,11 @@
     };
     switch (effect.type) {
       case 'aimedArrow':
-        if (has(game,target,'boomerangMark')) fireArrow(game,source,target,skill,events,true);
+        if (isRangerMarked(game,source,target)) fireArrow(game,source,target,skill,events,true);
         else addStatus(game,source,target,{type:'aimedArrow',turns:2},skill,events);
+        break;
+      case 'rangerMark':
+        markRangerTarget(game,source,target,skill,events,effect);
         break;
       case 'boomerang': {
         const amount = Math.min(effect.cap,effect.amount * 2 ** (source.returns || 0));
@@ -1680,7 +1689,10 @@
         hurt(game, source, target, strike(points * effect.perPoint), skill, events, { piercing: effect.piercing, fromSkill: true });
         break;
       }
-      case 'combo': addCombo(target, effect.amount, events); break;
+      case 'combo':
+        if (skill.id === 'monk-flurry-of-punches') grantFlurryCombo(game, source, skill, events);
+        else addCombo(target, effect.amount, events);
+        break;
       case 'luck': addLuck(target, effect.amount, events); break;
       case 'tax': {
         // Doesn't stack: a second Dagger Stab refreshes the one that's there.
@@ -1953,6 +1965,12 @@
     }
   }
 
+  function grantFlurryCombo(game, source, skill, events) {
+    if (source.channelComboAt?.[skill.id] === game.turn) return;
+    source.channelComboAt = { ...source.channelComboAt, [skill.id]: game.turn };
+    addCombo(source, 1, events);
+  }
+
   function channelTick(game, source, target, effect, skill, events, last, { strike = amount => amount, accelerated = false, silence = false } = {}) {
     const amount = strike(effect.amount, classesOf(skill).includes('Affliction'));
     if (effect.drainHealth) leech(game, source, target, amount, skill, events);
@@ -1960,8 +1978,9 @@
     if (last && effect.finalDamage && target.alive) {
       hurt(game, source, target, strike(effect.finalDamage), skill, events, { piercing: true, fromSkill: true });
     }
-    // Area channels can place an effect on each target, but a capped skill grants combo once per caster per turn.
-    if (effect.combo && (!effect.comboOncePerTurn || source.channelComboAt?.[skill.id] !== game.turn)) {
+    // Older saves can lack the per-turn flag on Flurry's area ticks.
+    if (skill.id === 'monk-flurry-of-punches') grantFlurryCombo(game, source, skill, events);
+    else if (effect.combo && (!effect.comboOncePerTurn || source.channelComboAt?.[skill.id] !== game.turn)) {
       if (effect.comboOncePerTurn) source.channelComboAt = { ...source.channelComboAt, [skill.id]: game.turn };
       addCombo(source, effect.combo, events);
     }
@@ -2581,7 +2600,7 @@
           } else {
             const foes = living(game,other(side)).filter(u=>reachable(game,u,move));
             if (foes.length) {
-              const foe = pickOne(game,barrageTargets(game,foes));
+              const foe = pickOne(game,barrageTargets(game,source,foes));
               events.push({type:'channelPulse',actor:ref(source),target:ref(foe),skillId:move.id});
               barrageHit(game,source,foe,move,events,status);
             }

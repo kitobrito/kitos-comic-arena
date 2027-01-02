@@ -92,6 +92,8 @@
         n(key,key,/turns|delay/i.test(key)?1:0,/turns|delay/i.test(key)?10:100,{default:[25,15,15,5,2,15,2,15,10,20,15,15,40,15,1][i]}))},
     boomerang: {name:'Boomerang', harmful:true, text:'Mark a target and roll for a return or ricochet.',
       params:['amount','turns','returnPct','bouncePct','cap','maxCost'].map((key,i)=>n(key,key,key==='turns'?1:0,key==='maxCost'?6:100,{default:[8,1,50,50,32,2][i]}))},
+    rangerMark: {name:'Ranger’s Mark', harmful:true, text:'Visibly marks an enemy for the caster’s Aimed Arrow and Arrow Barrage.',
+      params:[{ ...turns(), default: 3 }]},
     arrowBarrage: {name:'Arrow Barrage', harmful:true, text:'Prefer marked enemies. Consecutive hits gain a single bonus of up to 10 damage, capped at 20 total.',
       params:[n('amount','Damage',0,20,{default:10}),n('turns','Duration',1,10,{default:4}),n('bonus','Consecutive bonus',0,10,{default:10})]},
     slow: { name: 'Slow', harmful: true, text: 'Raises cooldowns and weakens the next new harmful skill.', params: [turns(5)] },

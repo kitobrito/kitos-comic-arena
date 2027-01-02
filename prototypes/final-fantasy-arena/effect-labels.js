@@ -23,7 +23,7 @@
   const NAMES = {
     aimedArrow: () => 'Targeted', iceDelay: () => 'Delayed', paralyzed: () => 'Paralyzed',
     soraMark: status => status.mode === 'keyhole' ? 'Keyhole Mark' : ['upward', 'rising'].includes(status.mode) ? '' : 'Marked',
-    boomerangMark: () => 'Marked', ricochet: () => 'Ricochet',
+    rangerMark: () => 'Ranger’s Mark', boomerangMark: () => 'Marked', ricochet: () => 'Ricochet',
     // Sleep is a stun with extra damage on top, so it reads as one (kito, Dec 26: "Change to Stunned").
     sleep: () => 'Stunned',
     // Nuclear Strike (Warmech, kito Dec 30) stuns only Physical and Tactical skills: "Phys/Tac Stun".

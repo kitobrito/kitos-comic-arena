@@ -88,7 +88,7 @@ module.exports = function createFinalFantasyMaker({ resolveUser, getCollection =
             return { ...entry, fighter, news };
         });
         live = list;
-        const fighters = list.map(entry => require('./ranger-barrage.cjs')(entry.fighter));
+        const fighters = list.map(entry => entry.fighter);
         // Existing launch posts are stored in the database with the former branding.
         const rebrand = (text) => text.replace(/Final Fantasy Arena/gi, 'Fantasy Arena').replaceAll('Sora (Kingdom of Hearts)', 'Sora (Kingdom Hearts)');
         const news = list.filter((entry) => entry.news).map(({ news }) => ({

@@ -182,6 +182,27 @@ test('Black Belt: Flurry hits all enemies for three turns and Punch hits twice d
   assert.equal(monk.combo, 8);
 });
 
+test('Black Belt: older Flurry effects share a single point per turn across enemies', () => {
+  const game = setup(['monk', 'warrior', 'black-mage']);
+  const monk = game.teams[0][0];
+  monk.fighter = structuredClone(monk.fighter);
+  const flurry = monk.fighter.skills[skill('monk', 'Flurry of Punches')];
+  delete flurry.effects[0].comboOncePerTurn;
+  flurry.effects[0].combo = 3;
+  flurry.effects.push({ type: 'combo', amount: 1, on: 'self' });
+
+  use(game, 0, 'Flurry of Punches');
+  assert.equal(monk.combo, 1);
+  assert.deepEqual(game.teams[1].map(enemy => enemy.hp), [90, 90, 90]);
+  fullRound(game);
+  assert.equal(monk.combo, 2);
+  fullRound(game);
+  assert.equal(monk.combo, 3);
+  assert.deepEqual(game.teams[1].map(enemy => enemy.hp), [70, 70, 70]);
+  fullRound(game);
+  assert.equal(monk.combo, 3);
+});
+
 test('Black Belt: overlapping Flurries stack damage and still grant only one combo point per turn', () => {
   const game = setup(['monk', 'warrior', 'black-mage']);
   const monk = game.teams[0][0];

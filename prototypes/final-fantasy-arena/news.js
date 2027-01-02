@@ -17,6 +17,21 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   {
+    key: 'ff-arena-holy-flurry-balance',
+    id: '6a211c1100000000000001a1',
+    date: '2027-01-02',
+    title: 'White Wizard’s Holy and Black Belt’s Flurry of Punches',
+    paragraphs: [
+      'Holy now deals 15 affliction damage to every enemy and heals each ally for 15 HP. Its cooldown is 1 turn.',
+      'Flurry of Punches grants Black Belt 1 combo point per turn, even if it hits several enemies or two Flurries overlap.',
+    ],
+    sections: [
+      { character: 'white-wizard', skills: ['white-wizard-holy'] },
+      { character: 'monk', skills: ['monk-flurry-of-punches'] },
+    ],
+    link: { text: 'View Characters & Skills', href: '/fantasy/characters' },
+  },
+  {
     key: 'ff-arena-panel-color-and-cooldown-info',
     id: '6a211c11000000000000019d',
     date: '2027-01-02',

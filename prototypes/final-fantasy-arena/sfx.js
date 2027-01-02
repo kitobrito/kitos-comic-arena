@@ -37,7 +37,7 @@
   const SKILL_SOUNDS = {
     'ranger-aimed-arrow': 'hit',
     'ranger-barrage': 'big-hit',
-    'ranger-boomerang': 'hit',
+    'ranger-mark': 'strength-up',
     'ranger-roll': 'haste',
     'sora-upward-slash': 'hit',
     'sora-rising-thrust': 'hit',
