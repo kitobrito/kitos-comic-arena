@@ -38,6 +38,50 @@
     apply();
   }
 
+  function wirePanelColor() {
+    const key = 'ff-arena-panel-color-v1';
+    const normal = '#1b2ab6';
+    const valid = value => /^#[a-f0-9]{6}$/i.test(value || '');
+    const dialog = $('panel-color-settings');
+    const picker = $('panel-color-picker');
+    const hex = $('panel-color-hex');
+    const status = $('panel-color-status');
+    let current = '';
+
+    function paintColor(value) {
+      current = valid(value) ? value.toLowerCase() : '';
+      const root = document.documentElement;
+      if (current) root.style.setProperty('--ff-panel-choice', current);
+      else root.style.removeProperty('--ff-panel-choice');
+      root.toggleAttribute('data-ff-panel-theme', Boolean(current));
+      picker.value = hex.value = current || normal;
+    }
+    function saveColor() {
+      try {
+        if (current) localStorage.setItem(key, current);
+        else localStorage.removeItem(key);
+        status.textContent = '';
+      } catch {
+        status.textContent = 'The color applies now, but your browser could not save it.';
+      }
+    }
+    try { paintColor(localStorage.getItem(key)); } catch { paintColor(''); }
+    $('panel-color-open').addEventListener('click', () => dialog.showModal());
+    picker.addEventListener('input', () => paintColor(picker.value));
+    picker.addEventListener('change', saveColor);
+    hex.addEventListener('change', () => {
+      if (!valid(hex.value.trim())) {
+        hex.value = current || normal;
+        status.textContent = 'Enter a hex color such as #3a9072.';
+        return;
+      }
+      paintColor(hex.value.trim());
+      saveColor();
+    });
+    $('panel-color-reset').addEventListener('click', () => { paintColor(''); saveColor(); });
+    dialog.addEventListener('close', saveColor);
+  }
+
   async function resizeImage(file, avatar) {
     if (!file || !/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 12 * 1024 * 1024) {
       throw new Error('Choose a JPG, PNG, or WebP image up to 12 MB.');
@@ -224,6 +268,7 @@
   }
 
   window.FFAppearance = { setLayout, wireAvatar, init(currentAvatar, saveAvatar) {
+    wirePanelColor();
     wireBackground();
     wireAvatar(currentAvatar, saveAvatar);
   } };

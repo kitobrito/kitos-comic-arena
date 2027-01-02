@@ -1411,7 +1411,7 @@
     skills: [
       {
         id: 'barrett-wallace-gatling-gun', name: 'Gatling Gun', icon: 'art/barrett-wallace-gatling-gun-px36.png', anim: 'gatling', projectile: 'bullet',
-        description: 'Deals 10 physical damage to a random enemy and 5 piercing damage to a random enemy. This strikes one additional time each consecutive use (stacks). Passing a turn resets the streak.',
+        description: 'Deals 10 physical damage to a random enemy and 5 piercing damage to a random enemy. Repeat both shots once more for each consecutive turn Barrett uses Gatling Gun. Using a different skill or ending his turn without using a skill resets the streak.',
         cost: ['random'], cooldown: 0, classes: ['Physical', 'Instant'], target: 'randomEnemy', consecutivePairs: true,
         effects: [{ type: 'damage', amount: 10 }, { type: 'damage', amount: 5, piercing: true }],
       },

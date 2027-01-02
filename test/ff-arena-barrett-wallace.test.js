@@ -50,7 +50,25 @@ test('Gatling repeats both shots on consecutive turns and passing breaks the str
   assert.equal(source.limit, 10, 'one charge for both shots');
   pairOfTurns(game);
   assert.deepEqual(hits(cast(game, 0)), [10, 5, 10, 5]);
+  E.endTurn(game);
+  assert.equal(source.consecutivePairs, 2);
+  E.endTurn(game);
+  assert.equal(source.consecutivePairs, 2, 'an enemy turn does not reset the streak');
+  E.endTurn(game);
+  assert.equal(source.consecutivePairs, 0, 'ending Barrett’s turn without a skill clears the streak');
+  E.endTurn(game);
+  assert.deepEqual(hits(cast(game, 0)), [10, 5]);
+});
+
+test('using another Barrett skill clears Gatling Gun’s streak immediately', () => {
+  const { game, source } = setup();
+  cast(game, 0);
   pairOfTurns(game);
+  cast(game, 0);
+  pairOfTurns(game);
+  assert.equal(source.consecutivePairs, 2);
+  cast(game, 3, 0, him);
+  assert.equal(source.consecutivePairs, 0);
   pairOfTurns(game);
   assert.deepEqual(hits(cast(game, 0)), [10, 5]);
 });

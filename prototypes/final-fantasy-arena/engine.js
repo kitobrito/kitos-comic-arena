@@ -1008,7 +1008,7 @@
   }
   /** Red Wizard: whether the user used that skill on their last turn (Powerful Fire after Thunder Bolt and back). */
   const usedLastTurn = (game, unit, id) => unit.usedAt?.[id] === game.turn - 2;
-  const gatlingRounds = (game, unit, skill) => usedLastTurn(game, unit, skill.id) ? (unit.consecutivePairs || 1) + 1 : 1;
+  const gatlingRounds = (game, unit, skill) => unit.consecutivePairs && usedLastTurn(game, unit, skill.id) ? unit.consecutivePairs + 1 : 1;
 
   /**
    * Protera (kito's sheet, Dec 30): "The next 3 enemy damaging skills that deal damage to White Wizard or one selected ally
@@ -2054,6 +2054,7 @@
       // Red Wizard: which skill he used this turn (Powerful Fire and Thunder Bolt each do more after the other).
       const rounds = skill.consecutivePairs ? gatlingRounds(game, unit, skill) : 0;
       if (rounds) unit.consecutivePairs = rounds;
+      else if (unit.consecutivePairs) unit.consecutivePairs = 0;
       unit.usedAt = { ...unit.usedAt, [skill.id]: game.turn };
       const limitSpent = skill.spendLimit ? unit.limit : 0;
       // Each new harmful skill charges once, except the two skills that empty the bar.
@@ -2709,6 +2710,9 @@
   function endTurn(game) {
     const events = [];
     if (game.winner !== null) return events;
+    for (const unit of game.teams[active(game)]) {
+      if (unit.consecutivePairs && unit.usedAt?.[unit.lastSkill?.id] !== game.turn) unit.consecutivePairs = 0;
+    }
     endOfTurnEffects(game, active(game), events);
     pendingShots(game,active(game),events);
     hydraEndTurn(game, active(game), events);

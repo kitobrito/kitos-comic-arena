@@ -169,12 +169,12 @@
     ? el('span', { class: 'ff-costs', 'aria-label': costs.map(cost => AETHER_INFO[cost].name).join(', ') }, costs.map(crystal))
     : el('span', { class: 'ff-costs-none' }, 'None');
 
-  function skillMeta(skill, showCooldown = true) {
+  function skillMeta(skill) {
     if (skill.empty) return el('div', { class: 'ff-skill-meta' }, el('span', {}, 'Waiting for its real skill.'));
     if (skill.passive) return el('div', { class: 'ff-skill-meta' }, el('span', {}, el('b', {}, 'Passive: '), 'Always on'));
     return el('div', { class: 'ff-skill-meta' },
       el('span', {}, el('b', {}, 'Cost: '), costCrystals(skill.cost)),
-      showCooldown ? el('span', {}, el('b', {}, 'Cooldown: '), skill.cooldown ? String(skill.cooldown) : 'None') : null,
+      el('span', {}, el('b', {}, 'Cooldown: '), skill.cooldown ? String(skill.cooldown) : 'None'),
       el('span', {}, el('b', {}, 'Classes: '), classList(skill)));
   }
 
@@ -1175,6 +1175,7 @@
     const skill = viewedSkill(fighterUnit, index);
     const live = viewedSkill(fighterUnit, index, true);
     const ownSkill = !battle.game || fighterUnit.side === viewSide();
+    const meta = ownSkill ? live : { ...live, cooldown: skill.cooldown };
     const notes = [];
     if (live.cost.join() !== skill.cost.join() || live.hits > 1) notes.push(`Right now it costs ${live.cost.length ? live.cost.map(cost => AETHER_INFO[cost].name).join(' + ') : 'nothing'}${live.hits > 1 ? ` and casts ${live.hits} times` : ''}.`);
     // Red Mage: her other kind of skill improved this one for this turn.
@@ -1203,10 +1204,10 @@
     if (battle.game && E.affinityMatch(fighterUnit, skill)) {
       notes.push(`It matches the ${AFFINITY_INFO[fighterUnit.affinity]?.name || fighterUnit.affinity} affinity: ${fighterUnit.fighter.passive.affinityBonus} more damage this turn.`);
     }
-    info(el('h3', {}, `${fighterUnit.fighter.name}: ${skill.name}`), el('p', { class: 'ff-rich' }, rich(skill.description)), itemsLine(skill), skillMeta(live, ownSkill),
+    info(el('h3', {}, `${fighterUnit.fighter.name}: ${skill.name}`), el('p', { class: 'ff-rich' }, rich(skill.description)), itemsLine(skill), skillMeta(meta),
       ...notes.map(note => el('p', { class: 'ff-hint ff-now' }, note)));
     phoneMove({ icon: skill.icon, title: skill.name, tag: `${fighterUnit.fighter.name} Skill`,
-      lines: [el('p', { class: 'ff-rich' }, rich(skill.description)), itemsLine(skill), phoneMeta(live, ownSkill),
+      lines: [el('p', { class: 'ff-rich' }, rich(skill.description)), itemsLine(skill), phoneMeta(meta),
         ...notes.map(note => el('p', { class: 'ff-hint' }, note))] });
   }
   function showPassive(fighterUnit) {
@@ -1321,11 +1322,11 @@
     return el('span', { class: `ff-costup ${where}`, title: `Costs ${extra} extra random Aether right now`,
       'aria-label': `Costs ${extra} extra random Aether right now` }, `+${extra}`);
   }
-  function phoneMeta(skill, showCooldown = true) {
+  function phoneMeta(skill) {
     if (skill.empty || skill.passive) return null;
     return el('p', { class: 'pb-meta' },
       el('b', {}, 'Cost'), costCrystals(skill.cost), el('i', {}, '|'),
-      showCooldown ? [el('b', {}, 'Cooldown'), skill.cooldown ? String(skill.cooldown) : 'None', el('i', {}, '|')] : null,
+      el('b', {}, 'Cooldown'), skill.cooldown ? String(skill.cooldown) : 'None', el('i', {}, '|'),
       el('b', {}, 'Classes'), classList(skill));
   }
   // The Selected Move box (modern layout) and the classic layout's info box show the same thing. `lines` is a list of
