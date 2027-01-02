@@ -7,7 +7,7 @@ const sprite = {
   w: 240,
   h: 176,
   ax: 94,
-  assetVersion: 'ranger-2',
+  assetVersion: 'ranger-3',
   feet: 166,
   faces: 'right',
   size: 1.25,
@@ -34,11 +34,14 @@ const sprite = {
     roll: 8,
     barrage: 5,
     fan: 4,
+    mark: 8,
+    'mark-target': 8,
     throw: 7,
     spin: 11,
     catch: 5,
   },
   overlays: {
+    'mark-target': { w: 96, h: 144 },
     'iron-shot': {
       w: 240,
       h: 120,
@@ -82,7 +85,7 @@ function skill(key, name, anim, projectile, cost, cooldown, classes, target, eff
   return {
     id: 'ranger-' + key,
     name,
-    icon: icon(key === 'mark' ? 'boomerang' : anim),
+    icon: icon(anim),
     anim,
     ...(projectile ? { projectile } : {}),
     cost,
@@ -157,7 +160,7 @@ const ranger = {
     skill(
       'mark',
       'Ranger’s Mark',
-      'iron',
+      'mark',
       null,
       [],
       0,

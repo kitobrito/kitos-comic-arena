@@ -7,7 +7,11 @@ const ranger = require('./ranger.cjs');
 module.exports = function refreshRangerReview(fighter) {
     if (fighter?.id !== ranger.id) return fighter;
     const updated = structuredClone(fighter);
-    if (updated.passive?.rotateArrows) return updated;
+    // Saved reviews also need the current skill 3 art and animation assets.
+    updated.sprite = structuredClone(ranger.sprite);
+    const mark = updated.skills.find(skill => skill.id === 'ranger-mark');
+    if (mark) Object.assign(mark, { icon: ranger.skills[2].icon, anim: ranger.skills[2].anim });
+    if (updated.passive?.rotateArrows && mark) return updated;
 
     updated.passive = { ...updated.passive, rotateArrows: true, description: ranger.passive.description };
     const markSlot = updated.skills.findIndex(skill => skill.id === 'ranger-boomerang');
