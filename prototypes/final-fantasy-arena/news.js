@@ -17,6 +17,14 @@
   // Characters launched from the character maker bring their own posts (maker.cjs, sent with editor/edits.js), newest first.
   ...((typeof globalThis !== 'undefined' && Array.isArray(globalThis.FFArenaMadeNews)) ? globalThis.FFArenaMadeNews : []),
   ...(globalThis.FFArenaApprovalFighters?.some(fighter => fighter.id === 'ranger') ? [{
+    key: 'ff-arena-review-ranger-mark',
+    id: '6a211c1100000000000001a3',
+    date: '2027-01-02',
+    title: 'Ranger’s Mark tracks the chosen enemy',
+    paragraphs: ['Ranger raises his spyglass. A red arrow and crosshair stay on the marked enemy for all three turns. The skill has new artwork and animation frames in Character Approval.'],
+    sections: [{ character: 'ranger', skills: ['ranger-mark'] }],
+    link: { text: 'Open Character Approvals', href: '/fantasy-arena/approval.html' },
+  }, {
     key: 'ff-arena-review-ranger-viking',
     id: '6a211c1100000000000001a2',
     date: '2027-01-02',

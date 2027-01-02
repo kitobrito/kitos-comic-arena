@@ -2416,3 +2416,43 @@ body.ff-hide-field .ff-card.is-dead .ff-card-tags { display: none; }
   font: 600 9px/1.1 system-ui, sans-serif;
   white-space: nowrap;
 }
+
+/* Ranger’s Mark is attached to the victim, independent of the caster's animation. */
+.pb-actor.is-ranger-marked:not(.is-dead):not(.is-banished)::after,
+.ff-card.is-ranger-marked:not(.is-dead)::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: 2;
+  left: 50%;
+  transform: translateX(-50%);
+  background: url('art/sprites/ranger-mark-target.png') 0 0 / 800% 100% no-repeat;
+  image-rendering: pixelated;
+  animation: ff-mark-pulse 1s steps(8) infinite;
+}
+.pb-actor.is-ranger-marked::after {
+  width: calc(var(--sprite-h) * .68);
+  height: calc(var(--sprite-h) * 1.02);
+  bottom: calc(var(--sprite-h) * .08);
+}
+.pb-actor.is-ranger-marked > .ff-tags { --head: 1.1 !important; }
+.ff-card.is-ranger-marked::after { height: 85%; aspect-ratio: 2 / 3; top: 0; }
+@keyframes ff-mark-pulse { to { background-position-x: 114.285714%; } }
+@media (prefers-reduced-motion: reduce) {
+  .pb-actor.is-ranger-marked::after, .ff-card.is-ranger-marked::after { animation: none !important; }
+}
+/* Match the portrait size and padding so the marker clears names, HP and status slots. */
+.pb .pb-card.is-ranger-marked::after {
+  height: calc(8 * var(--u));
+  left: calc(4.4 * var(--u));
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+@media (max-aspect-ratio: 3/4) {
+  .pb .pb-card.is-ranger-marked::after {
+    height: calc(7 * var(--u));
+    left: calc(3.8 * var(--u));
+    top: calc(.3 * var(--u));
+    transform: translateX(-50%);
+  }
+}

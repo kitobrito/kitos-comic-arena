@@ -17,7 +17,7 @@
   const E = window.FFArenaEngine;
   const NEWS = window.FFArenaNews || [];
   // Bump when battle sprite sheets (art/sprites/) are recut, so browsers drop their cached copies.
-  const SPRITE_VERSION = 'ranger-2';
+  const SPRITE_VERSION = 'ranger-3';
   // Missions (missions.js): a fighter with a mission stays locked until it's done. Kept in this browser for now.
   const M = window.FFArenaMissions;
   let unlockAccount = null;
@@ -695,6 +695,11 @@
   // that finishes them lands (kito, Dec 26). battle.shown is null between turns: then it's the real state.
   const shownKey = ref => `${ref.side}-${ref.slot}`;
   const shownOf = fighterUnit => battle.shown?.get(shownKey(fighterUnit)) || fighterUnit;
+  // Use the resolved unit (side + slot), never the focused portrait or a fixed row.
+  const markedByRanger = (game, fighterUnit) => E.effectsOn(game, fighterUnit, viewSide())
+    .some(status => status.kind === 'rangerMark');
+  const showRangerMark = fighterUnit => standing(fighterUnit) && (battle.shown
+    ? shownOf(fighterUnit).rangerMark : markedByRanger(battle.game, fighterUnit));
   const hpOf = fighterUnit => shownOf(fighterUnit).hp;
   const standing = fighterUnit => shownOf(fighterUnit).alive;
   // The Ninja's Stealth as far as the turn has played (her Stealth loop stands in for her idle while she has it).
@@ -727,7 +732,7 @@
   async function playStep(game, run) {
     const shown = new Map(game.teams.flat().map(fighterUnit => [shownKey(fighterUnit), { hp: fighterUnit.hp, alive: fighterUnit.alive, executed: fighterUnit.executed, banishedUntil: fighterUnit.banishedUntil, duel: fighterUnit.duel, chaos: fighterUnit.chaos, wrath: fighterUnit.wrath || 0,
       used: { ...(fighterUnit.used || {}) }, limit: fighterUnit.limit, limitBreak: E.limitBreak(fighterUnit), stealth: fighterUnit.statuses.some(status => status.kind === 'stealth' && status.until > game.turn),
-      resonance: resonanceOn(game, fighterUnit) }]));
+      rangerMark: markedByRanger(game, fighterUnit), resonance: resonanceOn(game, fighterUnit) }]));
     battle.shown = shown;
     try {
       await playEvents(run());
@@ -793,7 +798,7 @@
     const game = battle.game;
     return withPortraitTip(el('button', {
       type: 'button',
-      class: `ff-card character-card${standing(fighterUnit) ? '' : ' is-dead'}${targetable ? ' is-targetable' : ''}${E.stunned(game, fighterUnit) ? ' is-stunned' : ''}`,
+      class: `ff-card character-card${showRangerMark(fighterUnit) ? ' is-ranger-marked' : ''}${standing(fighterUnit) ? '' : ' is-dead'}${targetable ? ' is-targetable' : ''}${E.stunned(game, fighterUnit) ? ' is-stunned' : ''}`,
       dataset: { characterId: fighterUnit.id, sideIndex: String(fighterUnit.side), slot: String(fighterUnit.slot) },
       'aria-label': `${fighterUnit.fighter.name}, ${hpOf(fighterUnit)} health${targetable ? ', can be targeted' : ''}`,
       onclick: () => clickCard(fighterUnit),
@@ -1402,7 +1407,7 @@
     while (slots.length < 6) slots.push(el('span', { class: 'pb-slot', 'aria-hidden': 'true' }));
     const open = () => phoneCardClick(fighterUnit);
     return withPortraitTip(pickAnywhere(el('div', {
-      class: `ff-card character-card pb-card${standing(fighterUnit) ? '' : ' is-dead'}${targetable ? ' is-targetable' : ''}${E.stunned(game, fighterUnit) ? ' is-stunned' : ''}${focused ? ' is-focus' : ''}`,
+      class: `ff-card character-card pb-card${showRangerMark(fighterUnit) ? ' is-ranger-marked' : ''}${standing(fighterUnit) ? '' : ' is-dead'}${targetable ? ' is-targetable' : ''}${E.stunned(game, fighterUnit) ? ' is-stunned' : ''}${focused ? ' is-focus' : ''}`,
       role: 'button', tabindex: '0',
       dataset: { characterId: fighterUnit.id, sideIndex: String(fighterUnit.side), slot: String(fighterUnit.slot) },
       'aria-label': `${fighterUnit.fighter.name}, ${hpOf(fighterUnit)} health${targetable ? ', can be targeted' : ''}`,
@@ -1632,7 +1637,7 @@
     const open = () => classicCardClick(fighterUnit);
     const peeked = battle.peek && battle.peek.side === fighterUnit.side && battle.peek.slot === fighterUnit.slot;
     return withPortraitTip(el('div', {
-      class: `ff-card character-card cl-card${standing(fighterUnit) ? '' : ' is-dead'}${targetable ? ' is-targetable' : ''}${E.stunned(game, fighterUnit) ? ' is-stunned' : ''}${peeked ? ' is-focus' : ''}`,
+      class: `ff-card character-card cl-card${showRangerMark(fighterUnit) ? ' is-ranger-marked' : ''}${standing(fighterUnit) ? '' : ' is-dead'}${targetable ? ' is-targetable' : ''}${E.stunned(game, fighterUnit) ? ' is-stunned' : ''}${peeked ? ' is-focus' : ''}`,
       role: 'button', tabindex: '0',
       dataset: { characterId: fighterUnit.id, sideIndex: String(fighterUnit.side), slot: String(fighterUnit.slot) },
       'aria-label': `${fighterUnit.fighter.name}, ${hpOf(fighterUnit)} health${targetable ? ', can be targeted' : ''}`,
@@ -2088,6 +2093,9 @@
       return count > 0 ? [...rest, resonanceLabel(fighterUnit, Math.min(count, 3))] : rest;
     }
     function drawTags(actor) {
+      const marked = showRangerMark(actor.unit);
+      actor.node.classList.toggle('is-ranger-marked', marked);
+      for (const card of cardsOf(actor.unit)) card.classList.toggle('is-ranger-marked', marked);
       const Labels = window.FFArenaEffectLabels;
       if (!Labels || !battle.game) return;
       const playing = Boolean(battle.shown);
@@ -3189,6 +3197,7 @@
           // An Invisible skill's effect is hidden from the other team: from the team it's on when an enemy put it there
           // (Tentacle Counter), from the enemies when its user put it on their own team (Guardian Spirit).
           if (event.invisible && (event.caster ? event.caster.side !== viewSide() : event.target.side === viewSide())) break;
+          if (event.kind === 'rangerMark') setShown(event.target, { rangerMark: true });
           if (event.kind === 'blind') {
             // Kraken's ink flies onto whoever he blinds.
             const inker = event.actor && unit(event.actor)?.fighter.sprite;
@@ -3554,6 +3563,7 @@
           await wait(220);
           break;
         case 'cancel':
+          if (event.kind === 'rangerMark') setShown(event.target, { rangerMark: markedByRanger(battle.game, unit(event.target)) });
           // Stealth ends quietly as the Ninja uses a new skill: she steps out of it into the move.
           if (event.kind === 'stealth') { setShown(event.target, { stealth: false }); fx(() => Scene.withdraw(event.target, 'stealth')); break; }
           fx(() => Scene.announce(event.target));

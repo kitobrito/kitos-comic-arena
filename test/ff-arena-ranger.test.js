@@ -397,3 +397,32 @@ test('a manual batch releases both approved characters and rejects a stale repla
   }
   await assert.rejects(batches.transition(ctx, items, 'release', 'admin'));
 });
+
+test('only the selected enemy carries the mark in either view through all six half-turns', () => {
+  for (const slot of [0, 1, 2]) {
+    const { game, cast, foes } = battle();
+    cast(2, slot);
+    for (let step = 0; step <= 6; step++) {
+      for (const viewer of [0, 1]) {
+        const marked = game.teams.flat().filter(unit =>
+          engine.effectsOn(game, unit, viewer).some(status => status.kind === 'rangerMark'));
+        assert.deepEqual(marked, step < 6 ? [foes[slot]] : []);
+      }
+      if (step < 6) engine.endTurn(game);
+    }
+  }
+});
+
+test('saved Ranger reviews receive Mark frames and artwork while keeping edited balance', () => {
+  const saved = structuredClone(ranger);
+  saved.skills[2].cooldown = 4;
+  saved.skills[2].anim = 'iron';
+  saved.skills[2].icon = 'art/ranger-boomerang-px36.png';
+  delete saved.sprite.frames.mark;
+  const updated = require(root + 'ranger-review.cjs')(saved);
+  assert.equal(updated.skills[2].cooldown, 4);
+  assert.equal(updated.skills[2].anim, 'mark');
+  assert.equal(updated.skills[2].icon, 'art/ranger-mark-px36.png');
+  assert.equal(updated.sprite.frames.mark, 8);
+  assert.equal(updated.sprite.frames['mark-target'], 8);
+});

@@ -20,6 +20,7 @@
     'viking-axe-throw-px36.png': 'smooth/viking-axe-throw.jpg',
     'viking-berserker-rage-px36.png': 'smooth/viking-berserker-rage.jpg',
     'viking-ignore-pain-px36.png': 'smooth/viking-ignore-pain.jpg',
+    'ranger-mark-px36.png': 'smooth/ranger-mark.jpg',
     'ranger-iron-px36.png': 'smooth/ranger-iron.jpg',
     'ranger-fire-px36.png': 'smooth/ranger-fire.jpg',
     'ranger-ice-px36.png': 'smooth/ranger-ice.jpg',

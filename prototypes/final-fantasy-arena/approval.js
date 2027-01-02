@@ -65,12 +65,12 @@ async function api(path = '', body, method = 'PUT') {
 }
 function preview(parent, f) {
   const spec = f.sprite;
-  const names = Object.keys(spec.frames);
+  const names = Object.keys(spec.frames).filter(key => f.id !== 'ranger' || !['throw', 'spin', 'catch'].includes(key));
   const path = (key) =>
     spec.sheets?.[key] || spec.base + key + '.png' + (spec.assetVersion ? '?v=' + spec.assetVersion : '');
   if (f.id === 'ranger') {
     const video = make('video', parent);
-    video.src = 'art/ranger-review.mp4?v=2';
+    video.src = 'art/ranger-review.mp4?v=3';
     video.controls = true;
     video.loop = true;
     video.muted = true;
@@ -113,7 +113,7 @@ function preview(parent, f) {
     'text',
     names.map((key, i) => [
       key,
-      (key.endsWith('-shot')
+      (key === 'mark' ? 'Ranger’s Mark' : key === 'mark-target' ? 'Mark on enemy' : key.endsWith('-shot')
         ? 'Projectile ' + (i - 4) / 2
         : f.id === 'ranger' && i >= 5 && i <= 17
           ? 'Aimed Arrow ' + (i - 3) / 2
