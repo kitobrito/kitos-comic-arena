@@ -3958,9 +3958,10 @@
   // What the server says about you: your Ranked record, whether you're queued, and any battle you're in.
   async function showOnlineState(given) {
     clearTimeout(online.poll);
+    const avatarRevision = online.avatarRevision;
     const state = given || (await api('state')).body;
     if (!state || !state.me) return;
-    online.me = state.me;
+    online.me = avatarRevision === online.avatarRevision || !online.me ? state.me : { ...state.me, avatarUrl: online.me.avatarUrl };
     syncMissions(state.missions);
     syncTrial(state.astosTrial);
     syncBarrettSummons(state.fatChocobo, state.titan);
@@ -4375,9 +4376,8 @@
     $('#pb-layout').addEventListener('click', () => { $('#pb-menu').close(); setLayout(layout === 'classic' ? 'modern' : 'classic'); });
     document.querySelectorAll('.ff-layout-pick [data-layout]').forEach(button => button.addEventListener('click', () => setLayout(button.dataset.layout)));
     window.FFAppearance?.init(() => online.me?.avatarUrl, async image => {
-      const result = await api('avatar', { image });
-      if (!result.ok) throw new Error(result.body.error || 'Your avatar could not be saved.');
-      const { avatarUrl } = result.body;
+      const avatarUrl = await window.FFAppearance.saveAvatarImage(image);
+      online.avatarRevision = (online.avatarRevision || 0) + 1;
       if (online.me) online.me.avatarUrl = avatarUrl;
       renderPlayerCard();
       return avatarUrl;

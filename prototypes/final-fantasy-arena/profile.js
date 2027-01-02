@@ -325,7 +325,7 @@
     () => $('profile-avatar').src,
     async image => {
       if (!data?.self) throw new Error('Open your own profile to change your avatar.');
-      const { avatarUrl } = await send('api/avatar', { image });
+      const avatarUrl = await window.FFAppearance.saveAvatarImage(image);
       data.player.avatarUrl = avatarUrl;
       const src = asset(avatarUrl || 'art/avatar-player.png');
       $('profile-avatar').src = src;
